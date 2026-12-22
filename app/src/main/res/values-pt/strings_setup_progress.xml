@@ -4,6 +4,8 @@
     <string name="setup_progress_none">Nada está sendo configurado.</string>
     <string name="setup_progress_installing">Configurando: %1$s</string>
     <string name="setup_progress_failed">Não terminou: %1$s</string>
+    <string name="setup_progress_font">Instalando a fonte do terminal</string>
+    <string name="setup_progress_font_failed">A fonte do terminal não foi baixada</string>
     <string name="setup_progress_models">Baixando modelos de IA</string>
     <string name="setup_progress_models_waiting">O download do modelo de IA está aguardando</string>
     <string name="setup_progress_models_failed">Um modelo de IA não foi baixado</string>

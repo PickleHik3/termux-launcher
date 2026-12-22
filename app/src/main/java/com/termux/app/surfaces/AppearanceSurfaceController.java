@@ -382,6 +382,11 @@ public final class AppearanceSurfaceController {
 
     /** What the surface needs from the activity. */
     public interface Host {
+        /** The picker was opened for itself (setup's wallpaper step): Back leaves, with no editor under it. */
+        default boolean pickerStandsAlone() {
+            return false;
+        }
+
         @NonNull Context context();
 
         /** The window root the editor's host and backdrop stand in; null before it exists. */
@@ -950,11 +955,13 @@ public final class AppearanceSurfaceController {
             OverviewPage overview = mOverview;
             if (overview != null && overview.consumeBack())
                 return true;
-            hideWallpaper();
+            if (!mHost.pickerStandsAlone()) {
+                hideWallpaper();
+                return true;
+            }
+        } else if (mEditor.consumeBack()) {
             return true;
         }
-        if (mEditor.consumeBack())
-            return true;
         rememberWhere();
         leave(() -> {
             mClosingByUser = true;

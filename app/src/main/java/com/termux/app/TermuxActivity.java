@@ -3547,7 +3547,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return mWallpaperStillRefused;
                     }
                     @Override public boolean isAppearanceEditorOpen() {
-                        return mAppearance.isOpen();
+                        return mAppearance.isOpen() || mAppearanceHandover.pending() != null;
                     }
                     @Override public android.app.Activity activity() {
                         return TermuxActivity.this;
@@ -3555,8 +3555,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public com.termux.app.look.TrmxLookStore looks() {
                         return trmxLooks();
                     }
-                    @Override public void applyLook(String lookId) {
+                    @Override public void applyLook(String lookId, int textPx) {
                         applyFirstLaunchLook(lookId);
+                        if (textPx <= 0 || mPreferences == null) return;
+                        mPreferences.setFontSize(textPx);
+                        if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.applyGlobalFontSize();
                     }
                 });
         }
@@ -13216,8 +13219,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             if (mAppearance.reopen(carried, reveal == null ? null : reveal::signal))
                 mAppearanceFromSettings = fromSettings;
-            else if (reveal != null)
-                reveal.signal();
+            else {
+                if (reveal != null) reveal.signal();
+                resumeSetupWizardAfterPicker();
+            }
         };
         if (root != null) root.post(open);
         else open.run();
@@ -26038,6 +26043,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this;
         }
 
+        @Override public boolean pickerStandsAlone() {
+            return mSetupWizard != null && mSetupWizard.isSuspended();
+        }
+
         @Nullable @Override public ViewGroup content() {
             return com.termux.app.window.WindowLayers.windowRoot(TermuxActivity.this);
         }
@@ -29471,8 +29480,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return true;
             }
             // Home's swipe past its last page into an empty Terminal (ADR 0008): the same fresh shell the Terminal entry starts there.
+            // A terminal already in a Workspace is not one of the wall's own windows, but it is the
+            // one to land on: choosing Terminal only at setup must not open a second beside it.
             @Override public boolean canStartShell() {
                 return isSplitPanesEnabled() && mPaneController != null
+                    && (mTilingDesktop == null || !mTilingDesktop.hasTerminal())
                     && getTermuxTerminalSessionClient() != null;
             }
             @Override public boolean startShell() {
@@ -30781,6 +30793,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * com.termux.app.chrome.TrmxBackPolicy#keyboardTakesBack}).
      */
     private boolean closeKeyboardForBack() {
+        // The wallpaper picker covers the keyboard: a press spent on it would seem to do nothing.
+        if (mAppearance.isWallpaperShown()) return false;
         boolean onHome = homeInFrontNow();
         // A keyboard the drawer is already sliding out is going: the next press is the drawer's.
         com.termux.app.launcher.drawer.AppDrawerController drawer = drawerHoldingKeyboard();

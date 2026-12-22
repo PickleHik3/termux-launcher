@@ -74,7 +74,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         /** Asks for POST_NOTIFICATIONS; the host calls {@link #onNotificationPermissionResult}. */
         void requestNotificationPermission();
 
-        /** The Appearance editor is open: the card sheet waits for the next start. */
+        /** The Appearance editor is open, or coming back after a relaunch: the card sheet waits for the next start. */
         boolean isAppearanceEditorOpen();
 
         /** The activity, for a step's permission request or system page. */
@@ -86,8 +86,10 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         /**
          * The flow finished on a Look: it becomes the Look everywhere, every surface's own values
          * and Global's corners, tint and grain go back to what ships.
+         *
+         * @param textPx the terminal's text size, or 0 to leave it
          */
-        void applyLook(@NonNull String lookId);
+        void applyLook(@NonNull String lookId, int textPx);
 
         /** Turns the launcher to its Home page, with no animation: the Layout step's Home screen pick. */
         void showHome();
@@ -98,6 +100,9 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
     private static final long POSE_MS = 280L;
     private static final int TOP_GAP_DP = 16;
     private static final int GAP_DP = 8;
+    /** The stage over the Dock ({@link SetupSection#createStage}): no taller, and none when shorter. */
+    private static final int STAGE_MAX_DP = 176;
+    private static final int STAGE_MIN_DP = 64;
     private static final float MIN_SCALE = 0.2f;
     private static final float MINIATURE_SHEET_FRACTION = 0.53f;
     private static final float REVIEW_SHEET_FRACTION = 0.78f;
@@ -119,6 +124,8 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
     private int mIndex;
     private int mFurthest;
     @Nullable private FrameLayout mLayer;
+    /** What the step up stands over the Dock; null for most. */
+    @Nullable private View mStage;
     @Nullable private SetupSheetView mSheet;
     /** The card sheet after the wizard; set instead of {@link #mSheet} while it is up. */
     @Nullable private SetupCardSheet mCards;
@@ -219,11 +226,16 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
                 if (isActive())
                     mHost.showHome();
             }
+            @Override public void pickWallpaper() {
+                if (isActive())
+                    suspendForPicker();
+            }
             @Override public boolean wallpaperRefused() {
                 return mHost.wallpaperRefused();
             }
         });
         root.addOnLayoutChangeListener(mRootResized);
+        root.getViewTreeObserver().addOnGlobalLayoutListener(mDockMoved);
         mSuspended = false;
         mSections.clear();
         if (mGuideOnly) {
@@ -256,6 +268,11 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             .addView(mLayer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         showSection(mIndex, false);
+        // The activity was rebuilt under the picker, which comes back by itself: the flow waits again.
+        if (resumed && FlowResume.isPicking()) {
+            if (mHost.isAppearanceEditorOpen()) stepAside();
+            else FlowResume.picking(false);
+        }
     }
 
     /** Whether this version of the flow was finished before, so this run is a repeat. */
@@ -300,6 +317,30 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             view.post(this::relayout);
     };
 
+    /** The Dock's foot in the launcher the stage was last laid over; -1 with none. */
+    private float mStageDockFoot = -1f;
+
+    /** The Dock settles late (the picker closing, the keyboard moving): the stage follows it. */
+    private final android.view.ViewTreeObserver.OnGlobalLayoutListener mDockMoved = () -> {
+        View root = mRoot;
+        if (mStage != null && root != null && isActive() && mCards == null
+            && dockFoot(root) != mStageDockFoot)
+            root.post(this::relayout);
+    };
+
+    /** The Dock the stage stands over, or null for a rail or no Dock at all. */
+    @Nullable
+    private View stageDock() {
+        View dock = mHost.findView(R.id.control_bar);
+        return dock != null && dock.isShown() && dock.getWidth() > dock.getHeight() ? dock : null;
+    }
+
+    private float dockFoot(@NonNull View root) {
+        View dock = stageDock();
+        // Without a Dock across the foot, the launcher's own foot stands on the sheet.
+        return dock == null ? root.getHeight() : rootTopInContent(dock, root) + dock.getHeight();
+    }
+
     /** Fits the miniature and the card to the window again, after a turn. */
     public void relayout() {
         if (isActive() && mCards != null)
@@ -341,7 +382,13 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
     private void suspendForPicker() {
         if (!mOpen || mSuspended)
             return;
+        stepAside();
+        mHost.openWallpaperPicker();
+    }
+
+    private void stepAside() {
         mSuspended = true;
+        FlowResume.picking(true);
         FrameLayout layer = mLayer;
         if (layer != null)
             layer.setVisibility(View.GONE);
@@ -355,7 +402,6 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             unclip(root);
         }
         mHost.holdPaneWall(false);
-        mHost.openWallpaperPicker();
     }
 
     /** The picker is done: the sheet and the miniature come back on the same section. */
@@ -363,6 +409,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         if (!mOpen || !mSuspended)
             return;
         mSuspended = false;
+        FlowResume.picking(false);
         mHost.holdPaneWall(true);
         FrameLayout layer = mLayer;
         if (layer != null)
@@ -407,6 +454,12 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
                 : words != 0 ? words : last ? R.string.setup_finish : R.string.setup_continue),
             index > 0);
         mShown = section;
+        if (mStage != null && mLayer != null)
+            mLayer.removeView(mStage);
+        mStage = section.createStage(context, state);
+        if (mStage != null && mLayer != null)
+            mLayer.addView(mStage, 0, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.TOP));
         layout(animate);
         section.onShown();
     }
@@ -456,10 +509,38 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             return;
         }
         float density = mHost.context().getResources().getDisplayMetrics().density;
+        if (mStage != null) {
+            layoutStage(mStage, root, content, mWindowHeightPx - sheetHeight, density, animate);
+            return;
+        }
         float top = mHost.statusBarInsetTop() + TOP_GAP_DP * density;
         float bottom = mWindowHeightPx - sheetHeight - GAP_DP * density;
         float scale = Math.max(MIN_SCALE, Math.min(1f, (bottom - top) / root.getHeight()));
         moveRoot(scale, top - rootTopInContent(root, content), animate);
+    }
+
+    /** Lifts the launcher at its real size until its Dock stands on the sheet, the stage over the Dock. */
+    private void layoutStage(@NonNull View stage, @NonNull View root, @NonNull ViewGroup content,
+                             int sheetTop, float density, boolean animate) {
+        float gap = GAP_DP * density;
+        float rootTop = rootTopInContent(root, content);
+        View dock = stageDock();
+        float dockBottom = dockFoot(root);
+        float dockTop = dock == null ? dockBottom : dockBottom - dock.getHeight();
+        mStageDockFoot = dockBottom;
+        float lift = Math.min(0f, sheetTop - gap - rootTop - dockBottom);
+        moveRoot(1f, lift, animate);
+        float bottom = Math.min(sheetTop, rootTop + dockTop + lift) - gap;
+        float room = bottom - mHost.statusBarInsetTop() - gap;
+        int height = Math.round(Math.min(room, STAGE_MAX_DP * density));
+        boolean fits = height >= STAGE_MIN_DP * density;
+        stage.setVisibility(fits ? View.VISIBLE : View.GONE);
+        if (!fits) return;
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) stage.getLayoutParams();
+        params.height = height;
+        params.topMargin = Math.round(bottom) - height;
+        params.leftMargin = params.rightMargin = Math.round(gap);
+        stage.setLayoutParams(params);
     }
 
     private static float rootTopInContent(@NonNull View root, @NonNull View content) {
@@ -545,6 +626,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         if (layer != null && layer.getParent() instanceof ViewGroup)
             ((ViewGroup) layer.getParent()).removeView(layer);
         mLayer = null;
+        mStage = null;
         mSheet = null;
         // The picks (a pasted key among them) end with the flow.
         mState = null;
@@ -553,8 +635,10 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         // The steps hold the picks' views (a pasted key among them): they go with the flow.
         mSections.clear();
         mCards = null;
-        if (root != null)
+        if (root != null) {
             root.removeOnLayoutChangeListener(mRootResized);
+            root.getViewTreeObserver().removeOnGlobalLayoutListener(mDockMoved);
+        }
         mRoot = null;
         mHost.holdPaneWall(false);
     }
@@ -628,6 +712,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         FlowResume.clear();
         markDone(true);
         String look = state.lookId();
+        int textPx = LookSection.textPx(mHost.context(), state.picks());
         // The Look step offered the access a glass Look blurs the wallpaper with: leaving it is an
         // answer, and Settings has it from here. Solid needs none, so it leaves the question open.
         TermuxAppSharedPreferences prefs = mHost.preferences();
@@ -636,7 +721,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             prefs.setWallpaperReadPermissionPrompted(true);
         close(true);
         if (look != null)
-            mHost.applyLook(look);
+            mHost.applyLook(look, textPx);
     }
 
     @Override

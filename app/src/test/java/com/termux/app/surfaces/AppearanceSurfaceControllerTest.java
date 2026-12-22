@@ -98,6 +98,20 @@ public class AppearanceSurfaceControllerTest {
         assertEquals("the editor's session is untouched", 0, editor.leaves);
     }
 
+    /** Setup's wallpaper step waits behind the picker: no editor it never opened comes up instead. */
+    @Test
+    public void backFromAPickerOpenedForItselfLeavesTheEditorToo() {
+        host.pickerStandsAlone = true;
+        surface.resumeWallpaper();
+        settle();
+
+        assertTrue(surface.onBack());
+        settle();
+
+        assertFalse(surface.isOpen());
+        assertTrue(host.closedByUser);
+    }
+
     @Test
     public void thePhotoPicksReturnBringsThePickerBackOverTheAppearanceCard() {
         surface.resumeWallpaper();
@@ -912,6 +926,12 @@ public class AppearanceSurfaceControllerTest {
         FakeHost(@NonNull Activity activity) {
             mActivity = activity;
             page = new FakePage(activity);
+        }
+
+        boolean pickerStandsAlone;
+
+        @Override public boolean pickerStandsAlone() {
+            return pickerStandsAlone;
         }
 
         @NonNull @Override public Context context() {

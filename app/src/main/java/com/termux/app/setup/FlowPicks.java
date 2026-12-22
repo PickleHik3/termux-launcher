@@ -41,6 +41,11 @@ final class FlowPicks {
      * its rows start switched to. Continue on the card clears it.
      */
     boolean skipped;
+    /** The terminal's font, a catalog id; {@link FirstFont#KEEP} leaves the one there is. */
+    @NonNull String font = FirstFont.KEEP;
+    /** The terminal's text size in dp; 0 leaves the one there is. */
+    int textDp;
+    boolean textSeeded;
     /** The card has set its starting picks; a card built again keeps what the person chose. */
     boolean seeded;
     /** The flow's end has started these picks; a second end of the same run starts nothing more. */

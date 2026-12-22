@@ -24,7 +24,10 @@ import com.termux.app.install.InstallRun;
 import com.termux.app.install.InstallScreen;
 import com.termux.app.setup.MesaFirstSetup;
 import com.termux.app.setup.MesaSetupRun;
+import com.termux.app.setup.FirstFont;
 import com.termux.app.setup.ShellNews;
+import com.termux.app.fonts.FontInstallCoordinator;
+import com.termux.app.fragments.settings.termux.TermuxFontsPreferencesFragment;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -51,6 +54,7 @@ public final class SetupProgress {
     @NonNull private List<TaiDownloadHub.Snapshot> downloads = Collections.emptyList();
     @Nullable private SetupStatus told;
     private final InstallRun.Listener onInstall = this::changed;
+    private final FontInstallCoordinator.Listener onFont = progress -> changed();
     private final TaiDownloadHub.Listener onDownloads = now -> {
         downloads = now;
         changed();
@@ -80,6 +84,7 @@ public final class SetupProgress {
         InstallRun.get(app).addListener(onInstall);
         // Hands over what is downloading right away.
         TaiDownloadHub.get(app).addListener(onDownloads);
+        FontInstallCoordinator.getInstance(app).addListener(onFont);
         told = shown();
     }
 
@@ -87,6 +92,7 @@ public final class SetupProgress {
         if (!watchers.remove(watcher) || !watchers.isEmpty()) return;
         InstallRun.get(app).removeListener(onInstall);
         TaiDownloadHub.get(app).removeListener(onDownloads);
+        FontInstallCoordinator.getInstance(app).removeListener(onFont);
     }
 
     /** Looks again after something that tells nobody by itself: the terminal's setup, the graphics step. */
@@ -128,6 +134,7 @@ public final class SetupProgress {
     public void dismiss(@NonNull SetupStatus status) {
         dismissed.add(status);
         if (status.about == SetupStatus.About.SHELL) ShellNews.told(app);
+        if (status.about == SetupStatus.About.FONT && status.kind == SetupStatus.Kind.ATTENTION) FirstFont.told(app);
         changed();
     }
 
@@ -156,6 +163,9 @@ public final class SetupProgress {
                 parts.modelFailedAtMs = Math.max(parts.modelFailedAtMs, download.updatedAtMs);
         }
         parts.graphicsWaiting = MesaSetupRun.cardState(app) == MesaFirstSetup.CardState.WAITING;
+        FirstFont.State font = FirstFont.state(app);
+        parts.fontLive = font == FirstFont.State.INSTALLING;
+        parts.fontFailed = font == FirstFont.State.FAILED;
         parts.shellReady = run.state() != InstallRun.State.RUNNING && ShellNews.ready(app);
         return SetupStatus.of(parts);
     }
@@ -169,6 +179,8 @@ public final class SetupProgress {
             case MODELS: return context.getString(attention ? R.string.setup_progress_models_failed
                 : status.kind == SetupStatus.Kind.WAITING ? R.string.setup_progress_models_waiting
                 : R.string.setup_progress_models);
+            case FONT: return context.getString(attention ? R.string.setup_progress_font_failed
+                : R.string.setup_progress_font);
             case SHELL: return context.getString(R.string.setup_progress_shell_ready);
             case GRAPHICS: return context.getString(R.string.setup_progress_graphics_waiting);
             case INSTALL:
@@ -221,6 +233,14 @@ public final class SetupProgress {
             }
             intent = SettingsActivity.createFragmentIntent(context, TaiModelCentreFragment.class,
                 R.string.tai_model_centre_title);
+        } else if (status != null && status.about == SetupStatus.About.FONT) {
+            if (settings != null) {
+                settings.openScreen(TermuxFontsPreferencesFragment.class,
+                    R.string.termux_fonts_preferences_title, null);
+                return;
+            }
+            intent = SettingsActivity.createFragmentIntent(context, TermuxFontsPreferencesFragment.class,
+                R.string.termux_fonts_preferences_title);
         } else if (status != null && status.about == SetupStatus.About.GRAPHICS) {
             if (settings != null) {
                 settings.openScreen(X11DisplayPreferencesFragment.class,

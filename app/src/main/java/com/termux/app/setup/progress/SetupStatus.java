@@ -29,7 +29,7 @@ public final class SetupStatus {
     }
 
     /** What it is about, which is also where a tap goes. */
-    public enum About { TERMINAL, INSTALL, MODELS, GRAPHICS, SHELL }
+    public enum About { TERMINAL, INSTALL, MODELS, GRAPHICS, SHELL, FONT }
 
     @NonNull public final Kind kind;
     @NonNull public final About about;
@@ -63,6 +63,10 @@ public final class SetupStatus {
         /** When a model download last failed or ran out of space, or 0. */
         long modelFailedAtMs;
         boolean graphicsWaiting;
+        /** The terminal font the first launch asked for is on its way. */
+        boolean fontLive;
+        /** It did not arrive; the font from before is still in use. */
+        boolean fontFailed;
         /** The Trmx setup asked for is in: new terminals open in Fish. */
         boolean shellReady;
     }
@@ -81,11 +85,13 @@ public final class SetupStatus {
         }
         if (parts.modelFailedAtMs > 0L)
             all.add(new SetupStatus(Kind.ATTENTION, About.MODELS, null, "models" + parts.modelFailedAtMs));
+        if (parts.fontFailed) all.add(new SetupStatus(Kind.ATTENTION, About.FONT, null, "font"));
         if (parts.shellReady) all.add(new SetupStatus(Kind.READY, About.SHELL, null, "shell"));
         if (parts.install == InstallRun.State.RUNNING)
             all.add(new SetupStatus(Kind.WORKING, About.INSTALL, parts.job, ""));
         else if (parts.next != null)
             all.add(new SetupStatus(Kind.WORKING, About.INSTALL, parts.next, ""));
+        if (parts.fontLive) all.add(new SetupStatus(Kind.WORKING, About.FONT, null, ""));
         if (parts.modelsLive) all.add(new SetupStatus(Kind.WORKING, About.MODELS, null, ""));
         if (parts.modelsWaiting && !parts.modelsLive)
             all.add(new SetupStatus(Kind.WAITING, About.MODELS, null, ""));

@@ -93,8 +93,9 @@ earlier picks still count.
    is allowed.
 6. **Getting around**: short demos, one row open at a time. You can open them again from
    **Settings → System → About & help → Getting around**.
-7. **Look**: pick **Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**. This step has no
-   **Skip**. If you are updating, it replaces your current look: each surface's Opacity and Blur
+7. **Appearance**: pick a Look (**Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**), the
+   terminal's font and its text size, and see each on a sample terminal. **Wallpaper** opens the
+   wallpaper picker. A font you do not have yet downloads after setup. This step has no **Skip**. If you are updating, it replaces your current look: each surface's Opacity and Blur
    and Global's corners, tint and grain go back to what ships. Your wallpaper, pages and layouts
    stay.
 

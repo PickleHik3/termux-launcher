@@ -40,6 +40,11 @@ final class FirstLaunchJobs {
     static void start(@NonNull Context context, @NonNull FlowPicks picks) {
         if (!claim(picks)) return;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        try {
+            FirstFont.start(app, picks.font);
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Could not start the font", e);
+        }
         FirstTimeSetupPlan.Jobs jobs;
         try {
             jobs = FirstTimeSetupPlan.jobs(picks, FirstTimeSetupFacts.read(app, false));
