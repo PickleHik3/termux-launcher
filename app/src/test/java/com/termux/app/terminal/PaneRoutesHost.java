@@ -35,10 +35,20 @@ final class PaneRoutesHost extends FakeTerminalHost {
         super(FakeTerminalHost.testContext(), FakeTerminalHost.testProperties());
         trmxPanes = new TrmxPanes() {
             @NonNull @Override public List<Pane> panes() {
-                return new ArrayList<>(stack);
+                List<Pane> now = new ArrayList<>();
+                for (Pane p : stack) {
+                    now.add(new Pane(p.id, p.place, p.name, p.kind, p.shell != null && p.shell == currentSession, p.shell));
+                }
+                return now;
             }
             @Override public boolean focus(long id) {
-                return true;
+                for (Pane window : stack) {
+                    if (window.id != id) continue;
+                    currentSession = window.shell;
+                    setCurrent(window.shell);
+                    return true;
+                }
+                return false;
             }
             @Override public boolean close(long id) {
                 return stack.removeIf(window -> window.id == id);
