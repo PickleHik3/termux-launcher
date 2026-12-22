@@ -56,7 +56,7 @@
     <string name="flow_review_preparing_home">Encore en préparation. L’accueil fonctionne déjà, et vous pourrez y ouvrir le terminal dès qu’il sera prêt.</string>
     <string name="flow_review_preparing">Encore en préparation. Vous pourrez continuer dès qu’il sera prêt.</string>
     <string name="flow_review_failed_home">Sa préparation a échoué. L’accueil fonctionne sans lui ; réessayez maintenant ou plus tard.</string>
-    <string name="flow_review_failed">Sa préparation a échoué. Vérifiez votre connexion et réessayez.</string>
+    <string name="flow_review_failed">Sa préparation a échoué. Vérifiez votre connexion et l’espace libre, puis réessayez.</string>
     <string name="flow_review_unsupported">Ce téléphone ne peut pas l’exécuter. Les détails expliquent pourquoi.</string>
     <string name="flow_review_starts">Démarre avec</string>
     <string name="flow_review_access">Pour vos choix</string>

@@ -4,15 +4,20 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedItem;
 
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 
 import java.util.Arrays;
 import java.util.List;
 
+@RunWith(RobolectricTestRunner.class)
 public class FlowPinsTest {
 
     private static final AppRef PHONE = new AppRef("phone", "phone.Main");
@@ -42,6 +47,17 @@ public class FlowPinsTest {
         FlowPins.read(null, picks, FlowPins.pinsOf(Arrays.asList(PHONE)));
         assertEquals("new", told.toString());
         assertEquals("phone", order(picks.pins));
+    }
+
+    @Test
+    public void aFlowThatEndsBeforeThePinsAreReadStillStoresThem() {
+        android.content.Context context = RuntimeEnvironment.getApplication();
+        FlowPicks picks = new FlowPicks();
+        picks.pinsReading = true;
+        FlowPins.save(context, picks);
+        FlowPins.read(context, picks, FlowPins.pinsOf(Arrays.asList(PHONE, FILES)));
+        assertEquals("phone files",
+            order(LauncherConfigRepository.getInstance(context).loadPinnedItems()));
     }
 
     @Test

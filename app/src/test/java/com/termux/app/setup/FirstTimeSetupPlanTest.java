@@ -54,6 +54,22 @@ public class FirstTimeSetupPlanTest {
     }
 
     @Test
+    public void aPhoneThatCannotRunTheTerminalQueuesNothingThatWaitsForIt() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = seeded(facts);
+        picks.shellSeeded = true;
+        picks.trmxShell = true;
+        picks.guiApps = true;
+        picks.voiceDictate = true;
+        assertFalse(FirstTimeSetupPlan.jobs(picks, facts).storeItems.isEmpty());
+        facts.noTerminal = true;
+        FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(picks, facts);
+        assertTrue(jobs.storeItems.isEmpty());
+        assertFalse(jobs.linuxApps);
+        assertFalse("speech needs no terminal", jobs.models.isEmpty());
+    }
+
+    @Test
     public void linuxAppsInstallOnceAndOnlyWhenPicked() {
         FirstTimeSetupPlan.Facts facts = fresh();
         FlowPicks picks = seeded(facts);

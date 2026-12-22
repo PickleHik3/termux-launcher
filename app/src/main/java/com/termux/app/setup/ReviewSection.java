@@ -115,12 +115,13 @@ final class ReviewSection implements SetupSection {
         mState = state;
         mSaid = said(context);
         FirstTimeSetupPlan.Facts facts = FirstTimeSetupFacts.read(context, state.updater());
+        TerminalState terminal = state.terminal();
+        facts.noTerminal = terminal == TerminalState.UNSUPPORTED;
         FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(state.picks(), facts);
         List<SetupStatus> outstanding = SetupProgress.get(context).allOutstanding();
         LinearLayout page = FlowRows.page(context);
         mPage = page;
         mAccess.begin(state);
-        TerminalState terminal = state.terminal();
         SetupUi.headline(page, terminal == TerminalState.READY ? R.string.flow_review_title
             : terminal == TerminalState.FAILED ? R.string.flow_review_title_failed
             : terminal == TerminalState.UNSUPPORTED ? R.string.flow_review_title_unsupported

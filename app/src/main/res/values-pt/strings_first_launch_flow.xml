@@ -56,7 +56,7 @@
     <string name="flow_review_preparing_home">Ainda em preparo. O Início já funciona, e você pode abrir o terminal por ali quando estiver pronto.</string>
     <string name="flow_review_preparing">Ainda em preparo. Você pode continuar assim que estiver pronto.</string>
     <string name="flow_review_failed_home">Não foi possível prepará-lo. O Início funciona sem ele, e você pode tentar de novo agora ou depois.</string>
-    <string name="flow_review_failed">Não foi possível prepará-lo. Verifique a conexão e tente de novo.</string>
+    <string name="flow_review_failed">Não foi possível prepará-lo. Verifique a conexão e o espaço livre e tente de novo.</string>
     <string name="flow_review_unsupported">Este telefone não consegue executá-lo. Os detalhes explicam o motivo.</string>
     <string name="flow_review_starts">Começa com</string>
     <string name="flow_review_access">Para o que você escolheu</string>

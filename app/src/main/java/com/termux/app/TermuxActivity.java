@@ -2731,7 +2731,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Start the {@link TermuxService} and make it run regardless of who is bound to it
             Intent serviceIntent = new Intent(this, TermuxService.class);
             // Someone new hears what the app is before its notification makes Android ask about it.
-            if (isFirstLaunch()) TermuxService.holdNotification(true);
+            if (isFirstLaunch()) TermuxService.holdNotification();
             // A service that shows nothing is not promised to; the launcher in front may start it.
             if (Build.VERSION.SDK_INT >= 26 && !TermuxService.isNotificationHeld()) {
                 startForegroundService(serviceIntent);

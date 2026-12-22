@@ -59,7 +59,7 @@
     <string name="flow_review_preparing_home">Still being prepared. Home works meanwhile, and you can open the terminal from there once it is ready.</string>
     <string name="flow_review_preparing">Still being prepared. You can go on as soon as it is ready.</string>
     <string name="flow_review_failed_home">It could not be set up. Home works without it, and you can try again now or later.</string>
-    <string name="flow_review_failed">It could not be set up. Check your connection and try again.</string>
+    <string name="flow_review_failed">It could not be set up. Check your connection and free space, then try again.</string>
     <string name="flow_review_unsupported">This phone can’t run it. Details says why.</string>
     <string name="flow_review_starts">Starts with</string>
     <string name="flow_review_access">For what you chose</string>

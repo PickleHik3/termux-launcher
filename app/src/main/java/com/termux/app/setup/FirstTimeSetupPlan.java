@@ -66,6 +66,8 @@ final class FirstTimeSetupPlan {
         /** Store items and models on their way already, from an earlier setup: never asked for twice. */
         @NonNull final Set<String> onTheWay = new HashSet<>();
         boolean linuxOnTheWay;
+        /** This phone cannot run the terminal ({@link TerminalState#UNSUPPORTED}), nor what runs in it. */
+        boolean noTerminal;
         /** The shell new terminals open in, by name. */
         @NonNull String loginShell = LoginShell.STOCK;
         /** That shell is Fish with the store's setup. */
@@ -219,6 +221,12 @@ final class FirstTimeSetupPlan {
         addExtras(jobs, picks, facts);
         jobs.storeItems.removeAll(facts.onTheWay);
         jobs.models.removeAll(facts.onTheWay);
+        if (facts.noTerminal) {
+            // They would wait for a terminal that never comes.
+            jobs.storeItems.clear();
+            jobs.stockShell = false;
+            jobs.linuxApps = false;
+        }
         return jobs;
     }
 

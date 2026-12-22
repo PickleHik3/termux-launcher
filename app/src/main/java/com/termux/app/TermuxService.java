@@ -285,9 +285,12 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * it starts the service, which it then does without promising a notification.
      */
     private static volatile boolean sNotificationHeld;
+    /** It has been in the shade since this process started, so Android has asked: holding it has no use. */
+    private static volatile boolean sNotificationShown;
 
-    static void holdNotification(boolean held) {
-        sNotificationHeld = held;
+    /** Holds the notification back, unless it has been shown already. */
+    static void holdNotification() {
+        sNotificationHeld = !sNotificationShown;
     }
 
     static boolean isNotificationHeld() {
@@ -308,6 +311,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * Make service run in foreground mode.
      */
     private void runStartForeground() {
+        sNotificationShown = true;
         setupNotificationChannel();
         startForeground(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification());
     }

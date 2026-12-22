@@ -56,7 +56,7 @@
     <string name="flow_review_preparing_home">Ещё готовится. Главный экран уже работает, терминал можно будет открыть оттуда, когда он будет готов.</string>
     <string name="flow_review_preparing">Ещё готовится. Продолжить можно, как только он будет готов.</string>
     <string name="flow_review_failed_home">Настроить его не удалось. Главный экран работает и без него, повторить можно сейчас или позже.</string>
-    <string name="flow_review_failed">Настроить его не удалось. Проверьте подключение и повторите.</string>
+    <string name="flow_review_failed">Настроить его не удалось. Проверьте подключение и свободное место и повторите.</string>
     <string name="flow_review_unsupported">Этот телефон не может его запустить. Причина указана в подробностях.</string>
     <string name="flow_review_starts">Начинается с</string>
     <string name="flow_review_access">Для выбранного</string>

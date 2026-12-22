@@ -777,7 +777,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         HomeSleep.save(context, picks);
         if (picks.homeClock && state.useAs().showsHomePage())
             mHost.addHomeClock();
-        FirstLaunchJobs.start(context, picks);
+        FirstLaunchJobs.start(context, picks, state.terminal());
         FlowResume.clear();
         markDone(true);
         String look = picks.lookId;
