@@ -67,7 +67,7 @@ final class LandingSlide {
 
     /** The windows the page was given while the slide ran; applied when it ends. */
     @Nullable private List<Windows.Box> mBoxes;
-    @Nullable private Map<Long, Integer> mWindowOf;
+    @Nullable private Map<Long, Windows.Box> mClips;
     @Nullable private List<Windows.Edge> mEdges;
     private float mEdgeScaleY = 1f;
     @Nullable private ValueAnimator mAnimator;
@@ -257,7 +257,7 @@ final class LandingSlide {
         mTargets.add(created ? null : target);
         mRects.add(r);
         prepare(frame, r);
-        frame.setWindowBox(null);
+        frame.setWindowBox(null, null);
         step(frame, r, 0f);
     }
 
@@ -285,10 +285,10 @@ final class LandingSlide {
     }
 
     /** The page's windows as the render set them; held back so a frame on its way is not cut by its new window. */
-    void holdWindows(@NonNull List<Windows.Box> boxes, @NonNull Map<Long, Integer> windowOf,
+    void holdWindows(@NonNull List<Windows.Box> boxes, @NonNull Map<Long, Windows.Box> clips,
                      @NonNull List<Windows.Edge> edges, float edgeScaleY) {
         mBoxes = boxes;
-        mWindowOf = windowOf;
+        mClips = clips;
         mEdges = edges;
         mEdgeScaleY = edgeScaleY;
     }
@@ -360,9 +360,9 @@ final class LandingSlide {
         }
         page.setHandlesShown(true);
         List<Windows.Box> boxes = mBoxes;
-        Map<Long, Integer> windowOf = mWindowOf;
+        Map<Long, Windows.Box> clips = mClips;
         List<Windows.Edge> edges = mEdges;
-        if (boxes != null && windowOf != null && edges != null) page.setWindows(boxes, windowOf, edges, mEdgeScaleY);
+        if (boxes != null && clips != null && edges != null) page.setWindows(boxes, clips, edges, mEdgeScaleY);
         mHost.slideEnded(this);
     }
 

@@ -1748,6 +1748,7 @@
     <string name="tai_centre_kind_from_link">по ссылке</string>
     <string name="tai_centre_meta_voice_input">голосовой ввод</string>
     <string name="tai_centre_pill_waiting">В очереди</string>
+    <bool name="tai_centre_ordinal_is_english">false</bool>
     <string name="tai_centre_pill_waiting_at">В очереди · номер %1$s</string>
     <string name="tai_centre_pill_checking">Проверка файла…</string>
     <string name="tai_centre_pill_paused">Приостановлено</string>
@@ -2771,11 +2772,9 @@
     <string name="termux_fonts_tuning_title">Тонкая настройка</string>
     <string name="termux_fonts_nerd_icons_title">Значки Nerd Font</string>
     <string name="termux_fonts_nerd_icons_summary">Показывает значки из приглашений и списков файлов с любым шрифтом.</string>
-    <string name="termux_fonts_ligatures_title">Лигатуры</string>
-    <string name="termux_fonts_ligatures_none_summary">Установите шрифт, чтобы выбрать</string>
-    <string name="termux_fonts_ligatures_never">Всегда (disable_ligatures never)</string>
-    <string name="termux_fonts_ligatures_cursor">Кроме курсора (disable_ligatures cursor)</string>
-    <string name="termux_fonts_ligatures_always">Выключены (disable_ligatures always)</string>
+    <string name="termux_fonts_ligatures_title">Соединять знаки вроде -&gt; и !=</string>
+    <string name="termux_fonts_ligatures_summary">Рисует их одним знаком и разделяет под курсором.</string>
+    <string name="termux_fonts_ligatures_none_summary">Установите шрифт, чтобы включить</string>
     <string name="termux_fonts_weight_title">Насыщенность</string>
     <string name="termux_fonts_weight_static_summary">Насыщенность меняется только у вариативных шрифтов</string>
     <string name="termux_fonts_weight_summary">wght %1$d (ось %2$d–%3$d)</string>

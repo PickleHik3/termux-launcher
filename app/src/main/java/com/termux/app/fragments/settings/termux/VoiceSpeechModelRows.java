@@ -172,7 +172,7 @@ final class VoiceSpeechModelRows {
     private String idleUnloadLabel(int minutes) {
         String[] labels = fragment.getResources().getStringArray(R.array.termux_ai_stt_idle_unload_entries);
         String[] values = fragment.getResources().getStringArray(R.array.termux_ai_stt_idle_unload_values);
-        String label = minutes <= 0 ? fragment.getString(R.string.termux_ai_disabled) : minutes + " min";
+        String label = minutes <= 0 ? fragment.getString(R.string.termux_ai_disabled) : fragment.getString(R.string.tai_override_minutes, String.valueOf(minutes));
         for (int i = 0; i < values.length && i < labels.length; i++) {
             if (values[i].equals(String.valueOf(minutes))) label = labels[i];
         }

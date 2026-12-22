@@ -487,13 +487,13 @@ final class DockThingCards {
         holder.addView(column, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         if (keys) DockEditorCards.extraKeys(column, controller);
-        TextView reset = DockEditorLook.text(context, context.getString(R.string.dock_editor_reset), 14);
-        reset.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), 0xB3));
-        reset.setGravity(Gravity.CENTER_VERTICAL);
-        reset.setMinHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP));
+        com.google.android.material.button.MaterialButton reset = new com.google.android.material.button.MaterialButton(
+            context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        reset.setText(R.string.dock_editor_reset);
         reset.setOnClickListener(v -> controller.resetNow());
         LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT);
+        at.gravity = Gravity.CENTER_HORIZONTAL;
         at.topMargin = DockEditorLook.dp(context, ROW_GAP_DP);
         column.addView(reset, at);
     }

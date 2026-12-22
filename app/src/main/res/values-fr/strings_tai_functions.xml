@@ -67,4 +67,5 @@
     <string name="tai_fn_speed_title">Vitesse</string>
     <string name="tai_fn_window_title">Fenêtre de saisie vocale</string>
     <string name="tai_fn_window_value">%1$d secondes · Changer</string>
+    <string name="tai_fn_device_tier">Niveau %1$d</string>
 </resources>

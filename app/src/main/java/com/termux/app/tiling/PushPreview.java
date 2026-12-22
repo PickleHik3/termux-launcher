@@ -7,35 +7,56 @@ import java.util.List;
 
 /**
  * A push drag's look, worked out as it begins (ADR 0019's preview, for windows): the drag's state is
- * sampled at its ends, at home and where it began, and each move reads every pane of the window
- * between two samples. Between them each edge of each pane moves in a straight line, so the
- * frames are moved and cut (or grown) by translation and outline alone: nothing is allocated or
- * laid out per move, and the release lays out once ({@link Windows.Drag#to}).
+ * sampled over its whole travel, and each move reads every pane and every gap of the window between
+ * two samples. The samples stand at the drag's ends, at home, where it began, and wherever between
+ * them something stops moving in a straight line (a pane reaching its least size, a push meeting its
+ * part's edge), so the frames are moved and cut (or grown) by translation and outline alone: nothing is
+ * allocated or laid out per move, and the release lays out once ({@link Windows.Drag#to}) where the
+ * last move left them.
  *
  * <p>Rectangles are in strip coordinates, as the layout places the frames.
  */
 public final class PushPreview {
 
+    /** Numbers per pane: left, top, width, height, then where it may show (left, top, right, bottom). */
+    private static final int PANE = 8;
+    /** Numbers per gap: its handle's middle (x, y) and how long a stretch of it shows. */
+    private static final int GAP = 3;
+    /** How far a straight line between two samples may stand off the layout, px. */
+    private static final float SLACK_PX = 0.5f;
+    /** How often a stretch between two samples is halved looking for a bend. */
+    private static final int DEPTH = 9;
+    /** The most samples a plan takes, whatever the layout. */
+    private static final int MOST = 64;
+
     /** The window's panes, in the order of the samples' rows. */
     @NonNull public final long[] ids;
     /** Whether the edge moves sideways (between side-by-side panes) or up and down. */
     public final boolean sideways;
+    /** The window, the place of its first gap among the page's edges, and which of its gaps is dragged. */
+    public final int window;
+    private final int mFirstEdge;
+    private final int mDragged;
+    private final int mGaps;
     @NonNull private final float[] travels;
-    /** [sample][pane * 4 + (left, top, width, height)]. */
-    @NonNull private final float[][] rects;
-    @NonNull private final float[] centres;
+    /** [sample][the panes' numbers, then the gaps']. */
+    @NonNull private final float[][] rows;
     private final float minTravel;
     private final float maxTravel;
     private final float homeTravel;
     private final int origin;
 
-    private PushPreview(@NonNull long[] ids, boolean sideways, @NonNull float[] travels, @NonNull float[][] rects,
-                        @NonNull float[] centres, float minTravel, float maxTravel, float homeTravel, int origin) {
+    private PushPreview(@NonNull long[] ids, @NonNull Windows.Edge edge, int firstEdge, int dragged, int gaps,
+                        @NonNull float[] travels, @NonNull float[][] rows, float minTravel, float maxTravel,
+                        float homeTravel, int origin) {
         this.ids = ids;
-        this.sideways = sideways;
+        this.sideways = !edge.horizontal;
+        this.window = edge.window;
+        mFirstEdge = firstEdge;
+        mDragged = dragged;
+        mGaps = gaps;
         this.travels = travels;
-        this.rects = rects;
-        this.centres = centres;
+        this.rows = rows;
         this.minTravel = minTravel;
         this.maxTravel = maxTravel;
         this.homeTravel = homeTravel;
@@ -49,39 +70,97 @@ public final class PushPreview {
         float min = drag.minTravel();
         float max = drag.maxTravel();
         float home = Math.max(min, Math.min(max, drag.homeTravel()));
-        List<Float> samples = new ArrayList<>();
+        long[] ids = state.windows.get(edge.window).panes();
+        int first = -1;
+        int gaps = 0;
+        int dragged = 0;
+        List<Windows.Edge> edges = Windows.arrange(state, metrics).edges;
+        for (int i = 0; i < edges.size(); i++) {
+            Windows.Edge e = edges.get(i);
+            if (e.window != edge.window) continue;
+            if (first < 0) first = i;
+            if (java.util.Arrays.equals(e.path, edge.path)) dragged = gaps;
+            gaps++;
+        }
+        List<Float> ends = new ArrayList<>();
         for (float d : new float[] {min, home, 0f, max}) {
             boolean seen = false;
-            for (float s : samples) seen |= Math.abs(s - d) < 0.01f;
-            if (!seen) samples.add(d);
+            for (float s : ends) seen |= Math.abs(s - d) < 0.01f;
+            if (!seen) ends.add(d);
         }
-        java.util.Collections.sort(samples);
-        long[] ids = state.windows.get(edge.window).panes();
+        java.util.Collections.sort(ends);
+        List<Float> samples = new ArrayList<>();
+        List<float[]> rows = new ArrayList<>();
+        for (int k = 0; k < ends.size(); k++) {
+            float d = ends.get(k);
+            float[] row = row(drag, state, metrics, ids, edge.window, gaps, d);
+            if (k > 0) bends(drag, state, metrics, ids, edge.window, gaps, samples, rows, d, row, DEPTH);
+            samples.add(d);
+            rows.add(row);
+        }
         float[] travels = new float[samples.size()];
-        float[][] rects = new float[samples.size()][ids.length * 4];
-        float[] centres = new float[samples.size()];
         int origin = 0;
-        for (int k = 0; k < samples.size(); k++) {
-            float d = samples.get(k);
-            travels[k] = d;
-            if (Math.abs(d) < 0.01f) origin = k;
-            Windows.Arranged arranged = Windows.arrange(d == 0f ? state : drag.to(d), metrics);
-            for (Windows.Placed p : arranged.placed) {
-                for (int i = 0; i < ids.length; i++) {
-                    if (ids[i] != p.id) continue;
-                    rects[k][i * 4] = p.left;
-                    rects[k][i * 4 + 1] = p.top;
-                    rects[k][i * 4 + 2] = p.right - p.left;
-                    rects[k][i * 4 + 3] = p.bottom - p.top;
-                }
-            }
-            for (Windows.Edge e : arranged.edges) {
-                if (e.window == edge.window && java.util.Arrays.equals(e.path, edge.path)) {
-                    centres[k] = edge.horizontal ? (e.top + e.bottom) / 2f : (e.left + e.right) / 2f;
-                }
+        for (int k = 0; k < travels.length; k++) {
+            travels[k] = samples.get(k);
+            if (Math.abs(travels[k]) < 0.01f) origin = k;
+        }
+        return new PushPreview(ids, edge, Math.max(0, first), dragged, gaps, travels, rows.toArray(new float[0][]), min,
+            max, home, origin);
+    }
+
+    /** Adds the samples between the last one and ({@code to}, {@code end}) that a straight line would miss. */
+    private static void bends(@NonNull Windows.Drag drag, @NonNull Windows.State state, @NonNull Windows.Metrics metrics,
+                              @NonNull long[] ids, int window, int gaps, @NonNull List<Float> samples,
+                              @NonNull List<float[]> rows, float to, @NonNull float[] end, int depth) {
+        float from = samples.get(samples.size() - 1);
+        if (depth == 0 || to - from < 2f || samples.size() >= MOST) return;
+        float[] start = rows.get(rows.size() - 1);
+        float mid = (from + to) / 2f;
+        float[] row = row(drag, state, metrics, ids, window, gaps, mid);
+        boolean straight = true;
+        // Two points inside: a bend symmetrical about the middle would pass at the middle alone.
+        float third = from + (to - from) / 3f;
+        float[] other = row(drag, state, metrics, ids, window, gaps, third);
+        for (int i = 0; i < row.length && straight; i++) {
+            straight = Math.abs((start[i] + end[i]) / 2f - row[i]) <= SLACK_PX
+                && Math.abs(start[i] + (end[i] - start[i]) / 3f - other[i]) <= SLACK_PX;
+        }
+        if (straight) return;
+        bends(drag, state, metrics, ids, window, gaps, samples, rows, mid, row, depth - 1);
+        samples.add(mid);
+        rows.add(row);
+        bends(drag, state, metrics, ids, window, gaps, samples, rows, to, end, depth - 1);
+    }
+
+    /** The window's panes and gaps after a travel of {@code d}. */
+    @NonNull
+    private static float[] row(@NonNull Windows.Drag drag, @NonNull Windows.State state, @NonNull Windows.Metrics metrics,
+                               @NonNull long[] ids, int window, int gaps, float d) {
+        float[] row = new float[ids.length * PANE + gaps * GAP];
+        Windows.Arranged arranged = Windows.arrange(d == 0f ? state : drag.to(d), metrics);
+        for (Windows.Placed p : arranged.placed) {
+            for (int i = 0; i < ids.length; i++) {
+                if (ids[i] != p.id) continue;
+                int at = i * PANE;
+                row[at] = p.left;
+                row[at + 1] = p.top;
+                row[at + 2] = p.right - p.left;
+                row[at + 3] = p.bottom - p.top;
+                row[at + 4] = p.clip.left;
+                row[at + 5] = p.clip.top;
+                row[at + 6] = p.clip.right;
+                row[at + 7] = p.clip.bottom;
             }
         }
-        return new PushPreview(ids, !edge.horizontal, travels, rects, centres, min, max, home, origin);
+        int at = ids.length * PANE;
+        for (Windows.Edge e : arranged.edges) {
+            if (e.window != window || at + GAP > row.length) continue;
+            row[at] = e.handleX();
+            row[at + 1] = e.handleY();
+            row[at + 2] = e.shownLength();
+            at += GAP;
+        }
+        return row;
     }
 
     /** The finger's travel along the edge ({@code dx} or {@code dy}) as the edge may follow it. */
@@ -95,37 +174,70 @@ public final class PushPreview {
     }
 
     public float leftAt(int i, float d) {
-        return at(i * 4, d);
+        return at(i * PANE, d);
     }
 
     public float topAt(int i, float d) {
-        return at(i * 4 + 1, d);
+        return at(i * PANE + 1, d);
     }
 
     public float widthAt(int i, float d) {
-        return at(i * 4 + 2, d);
+        return at(i * PANE + 2, d);
     }
 
     public float heightAt(int i, float d) {
-        return at(i * 4 + 3, d);
+        return at(i * PANE + 3, d);
+    }
+
+    /** Where pane {@code i} may show after a travel of {@code d} ({@link Windows.Placed#clip}). */
+    public float clipLeftAt(int i, float d) {
+        return at(i * PANE + 4, d);
+    }
+
+    public float clipTopAt(int i, float d) {
+        return at(i * PANE + 5, d);
+    }
+
+    public float clipRightAt(int i, float d) {
+        return at(i * PANE + 6, d);
+    }
+
+    public float clipBottomAt(int i, float d) {
+        return at(i * PANE + 7, d);
     }
 
     /** The most pane {@code i} grows past its size as the drag began, px: how far past its bounds it may be drawn. */
     public float maxGrowth(int i) {
         float most = 0f;
-        for (float[] r : rects) {
-            most = Math.max(most, r[i * 4 + 2] - rects[origin][i * 4 + 2]);
-            most = Math.max(most, r[i * 4 + 3] - rects[origin][i * 4 + 3]);
+        for (float[] r : rows) {
+            most = Math.max(most, r[i * PANE + 2] - rows[origin][i * PANE + 2]);
+            most = Math.max(most, r[i * PANE + 3] - rows[origin][i * PANE + 3]);
         }
         return most;
     }
 
-    /** The edge's middle across it after a travel of {@code d}. */
-    public float centreAt(float d) {
-        int k = segment(d);
-        if (travels.length == 1) return centres[0];
-        float t = (d - travels[k]) / (travels[k + 1] - travels[k]);
-        return centres[k] + (centres[k + 1] - centres[k]) * t;
+    /** Which gap of this plan the page's edge {@code index} is; -1 for one of another window. */
+    public int gapOf(int index) {
+        int gap = index - mFirstEdge;
+        return gap >= 0 && gap < mGaps ? gap : -1;
+    }
+
+    /** The gap the finger drags. */
+    public int dragged() {
+        return mDragged;
+    }
+
+    /** Where gap {@code gap}'s handle stands after a travel of {@code d}, and how much of the gap shows. */
+    public float handleXAt(int gap, float d) {
+        return at(ids.length * PANE + gap * GAP, d);
+    }
+
+    public float handleYAt(int gap, float d) {
+        return at(ids.length * PANE + gap * GAP + 1, d);
+    }
+
+    public float shownLengthAt(int gap, float d) {
+        return at(ids.length * PANE + gap * GAP + 2, d);
     }
 
     /** Whether a travel of {@code d} leaves the anchored pane at its home. */
@@ -134,10 +246,10 @@ public final class PushPreview {
     }
 
     private float at(int column, float d) {
-        if (travels.length == 1) return rects[0][column];
+        if (travels.length == 1) return rows[0][column];
         int k = segment(d);
         float t = (d - travels[k]) / (travels[k + 1] - travels[k]);
-        return rects[k][column] + (rects[k + 1][column] - rects[k][column]) * t;
+        return rows[k][column] + (rows[k + 1][column] - rows[k][column]) * t;
     }
 
     /** The sample before {@code d}: its segment runs to the next one. */

@@ -127,6 +127,25 @@ public class ControlBarEditorStageTest {
         return DockRow.of(DockRow.Show.ALWAYS, true, items);
     }
 
+    /** Its tallest item in the air leaves the row at its height: the Dock stands still under a carry. */
+    @Test public void theDockKeepsItsHeightWhileItsTallestItemIsCarried() {
+        front(Place.home(0), shipped);
+        stage.setBoard(true);
+        stage.show(DockLayoutKind.TERMINAL, false, 0);
+        int stood = view.morphBoundsPx();
+        DockLayout stored = shipped.of(DockLayoutKind.TERMINAL);
+        DockEdit.Spot apps = null;
+        for (int row = 0; row < stored.rows().size(); row++) {
+            for (DockItem item : stored.itemsOf(row, 0)) {
+                if (item.block() == DockBlock.PINNED_APPS) apps = DockEdit.Spot.of(row, 0, item.first(), item.line());
+            }
+        }
+
+        stage.preview(DockEdit.lifted(stored, apps, false));
+
+        assertEquals(stood, view.morphBoundsPx());
+    }
+
     /** A picture of Home's board for a look: the top row first, then the Dock's rows (build/reports/status-items). */
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Config(sdk = Build.VERSION_CODES.TIRAMISU)

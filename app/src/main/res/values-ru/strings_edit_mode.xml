@@ -122,8 +122,6 @@
     <string name="edit_mode_apps_per_page">Приложений на странице</string>
     <string name="edit_mode_apps_per_page_fewer">Меньше приложений на странице</string>
     <string name="edit_mode_apps_per_page_more">Больше приложений на странице</string>
-    <string name="edit_mode_dock_icons_smaller">Значки мельче</string>
-    <string name="edit_mode_dock_icons_bigger">Значки крупнее</string>
     <string name="edit_mode_dock_icon_spacing">Промежуток</string>
     <string name="edit_mode_dock_icon_spacing_less">Меньше промежуток между значками</string>
     <string name="edit_mode_dock_icon_spacing_more">Больше промежуток между значками</string>

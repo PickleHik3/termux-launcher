@@ -115,7 +115,7 @@
         <item>Termux</item>
         <item>libghostty</item>
     </string-array>
-    <string-array name="trmx_settings_keyboard_layout_labels" translatable="false">
+    <string-array name="trmx_settings_keyboard_layout_labels">
         <item>QWERTY</item>
         <item>QWERTZ</item>
         <item>AZERTY</item>

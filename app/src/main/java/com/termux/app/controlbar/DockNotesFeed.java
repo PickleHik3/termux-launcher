@@ -1,19 +1,15 @@
 package com.termux.app.controlbar;
 
 import android.content.Context;
-import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.LruCache;
 
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.WorkerThread;
 
+import com.termux.app.launcher.icon.PackageIcons;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.launcher.widget.builtin.NotificationsWidgetData;
 import com.termux.app.launcher.widget.builtin.NotificationsWidgetView;
@@ -55,7 +51,7 @@ final class DockNotesFeed {
             thread.setDaemon(true);
             return thread;
         });
-    @NonNull private final LruCache<String, Drawable> mIcons = new LruCache<>(ICONS);
+    @NonNull private PackageIcons mIcons = new PackageIcons(1);
     private int mIconPx;
     private int mTicket;
     private boolean mQueued;
@@ -92,7 +88,7 @@ final class DockNotesFeed {
     @MainThread
     void refresh(int iconPx) {
         if (iconPx != mIconPx) {
-            mIcons.evictAll();
+            mIcons = new PackageIcons(ICONS * 4 * Math.max(1, iconPx * iconPx));
             mIconPx = iconPx;
         }
         if (!mAccess.getAsBoolean()) {
@@ -139,7 +135,7 @@ final class DockNotesFeed {
     void release() {
         mTicket++;
         mDirty = false;
-        mIcons.evictAll();
+        mIcons.clear();
     }
 
     @WorkerThread
@@ -150,37 +146,18 @@ final class DockNotesFeed {
                 NotificationsWidgetView.readRows(mContext), System.currentTimeMillis(), LIMIT,
                 LauncherCtlNotificationListener.activeSilentKeys(), LauncherCtlNotificationListener.replyableKeys());
             Map<String, Drawable> icons = new HashMap<>();
-            PackageManager pm = mContext.getPackageManager();
+            PackageIcons held = mIcons;
             int drawn = 0;
             for (NotificationsWidgetData.Item item : snapshot.items) {
                 if (drawn >= ICONS) break;
                 if (icons.containsKey(item.packageName)) continue;
-                Drawable icon = mIcons.get(item.packageName);
-                if (icon == null) {
-                    icon = draw(pm, item.packageName, iconPx);
-                    if (icon != null) mIcons.put(item.packageName, icon);
-                }
+                Drawable icon = held.read(mContext, item.packageName, iconPx);
                 if (icon != null) icons.put(item.packageName, icon);
                 drawn++;
             }
             return new DockNotes(snapshot.items, icons);
         } catch (RuntimeException e) {
             return DockNotes.EMPTY;
-        }
-    }
-
-    /** {@code packageName}'s icon rasterised {@code px} square, or null. */
-    @WorkerThread
-    private Drawable draw(@NonNull PackageManager pm, @NonNull String packageName, int px) {
-        if (px <= 0) return null;
-        try {
-            Drawable source = pm.getApplicationIcon(packageName);
-            Bitmap bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
-            source.setBounds(0, 0, px, px);
-            source.draw(new Canvas(bitmap));
-            return new BitmapDrawable(mContext.getResources(), bitmap);
-        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
-            return null;
         }
     }
 }

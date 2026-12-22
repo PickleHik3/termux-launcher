@@ -198,8 +198,11 @@
     </plurals>
     <string name="dock_board_link">Identique au Terminal</string>
     <string name="dock_board_linked">Les applis Linux utilisent le Dock du Terminal. Désactivez pour leur donner le leur.</string>
+    <string name="dock_board_railed">Tenez votre téléphone à la verticale pour modifier le Dock.</string>
     <string name="dock_editor_number">Numéro</string>
     <string name="dock_table_items">Widgets</string>
+    <string name="dock_table_widgets_apps">Applis et média</string>
+    <string name="dock_table_widgets_system">Système et informations</string>
     <string name="dock_table_multiplexer">Fenêtres et panneaux</string>
     <string name="dock_table_launcher">Lanceur</string>
     <string name="dock_table_terminal">Terminal et clavier</string>
@@ -220,4 +223,7 @@
     <string name="dock_no_display_open">Aucun affichage ouvert</string>
     <string name="dock_shelf_stands">%1$s est dans le Dock</string>
     <string name="dock_button_moved">Bouton déplacé</string>
+    <!-- Now playing in the widget list, while nothing plays. -->
+    <string name="dock_sample_song">Titre du morceau</string>
+    <string name="dock_sample_artist">Artiste</string>
 </resources>

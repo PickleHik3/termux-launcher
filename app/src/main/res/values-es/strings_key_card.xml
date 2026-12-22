@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_card_title">Tecla %1$s</string>
+    <string name="key_card_nothing">Nada</string>
+    <string name="key_card_as_shipped">De fábrica</string>
+    <string name="key_card_reset">Restablecer tecla</string>
+    <string name="key_card_tap">Tocar</string>
+    <string name="key_card_swipe_up">Deslizar hacia arriba</string>
+    <string name="key_card_swipe_down">Deslizar hacia abajo</string>
+    <string name="key_card_swipe_left">Deslizar hacia la izquierda</string>
+    <string name="key_card_swipe_right">Deslizar hacia la derecha</string>
+    <string name="key_card_swipe_up_left">Deslizar arriba a la izquierda</string>
+    <string name="key_card_swipe_up_right">Deslizar arriba a la derecha</string>
+    <string name="key_card_swipe_down_left">Deslizar abajo a la izquierda</string>
+    <string name="key_card_swipe_down_right">Deslizar abajo a la derecha</string>
+</resources>

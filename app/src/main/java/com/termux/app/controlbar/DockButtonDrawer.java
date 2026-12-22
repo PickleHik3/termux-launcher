@@ -133,7 +133,7 @@ final class DockButtonDrawer {
             String name = mNamed && iconFace && button.up() == null && numberOf(button.tap()) == null
                 && button.tap().kind() == DockAct.Kind.ACTION
                 ? DockActionFace.name(mContext, button.tap().value()) : null;
-            mNames.add(name == null ? null : nameLine(name, width));
+            mNames.add(name == null ? null : nameLine(name));
             DockAct upAct = button.up();
             mUpIcons.add(upAct != null && DockButtonLook.upIcon(button) != 0 ? iconOf(upAct) : null);
             String up = DockButtonLook.upLegend(mContext, button);
@@ -144,7 +144,7 @@ final class DockButtonDrawer {
 
     /** The Button names setting: an icon button carries its name under the icon. */
     private boolean mNamed;
-    @NonNull private final List<Layout> mNames = new ArrayList<>();
+    @NonNull private final List<NameLine> mNames = new ArrayList<>();
     @NonNull private final TextPaint mNamePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     /** A name's size, and the most it grows to with the font scale: it shares its cell with the icon. */
     private static final float NAME_SP = 9f;
@@ -154,11 +154,11 @@ final class DockButtonDrawer {
         mNamed = on;
     }
 
-    /** {@code name} as the line under an icon in {@code width}; made when placing, never per frame. */
+    /** {@code name} as the line under an icon; made when placing, never per frame. */
     @NonNull
-    Layout nameLine(@NonNull String name, int width) {
+    NameLine nameLine(@NonNull String name) {
         mNamePaint.setTextSize(Math.min(mKit.sp(NAME_SP), dp(NAME_MAX_DP)));
-        return fittedLine(name, new TextPaint(mNamePaint), width, Layout.Alignment.ALIGN_CENTER);
+        return new NameLine(name, new TextPaint(mNamePaint));
     }
 
     /** The number a number button's {@code act} carries ("3" for Go to pane 3), or null. */
@@ -506,10 +506,11 @@ final class DockButtonDrawer {
             switch (face) {
                 case TOOL_GLYPH:
                 case ACTION_ICON:
-                    Layout name = i < mNames.size() ? mNames.get(i) : null;
+                    NameLine name = i < mNames.size() ? mNames.get(i) : null;
                     Drawable faceIcon = i < mFaceIcons.size() ? mFaceIcons.get(i) : null;
                     if (name != null) {
-                        mTools.drawNamed(canvas, faceIcon, cell, dp(ToolDrawer.TOOL_ICON_DP), legendInk, name);
+                        mTools.drawNamed(canvas, faceIcon, cell, dp(ToolDrawer.TOOL_ICON_DP), legendInk, name,
+                            pills, cap ? mPlate : null, corner);
                     } else {
                         mTools.drawIcon(canvas, faceIcon, cell, dp(ToolDrawer.TOOL_ICON_DP), legendInk);
                     }

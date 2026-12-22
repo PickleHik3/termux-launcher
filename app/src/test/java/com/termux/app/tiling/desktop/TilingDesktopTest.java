@@ -594,9 +594,10 @@ public class TilingDesktopTest {
             handle[0] = centre[1];
         });
 
-        assertEquals("the handle followed the finger", y + 60f, handle[0], 6f);
-        assertEquals("the top pane grew by the finger's travel", topBefore[3] + 60, bounds(top)[3], 3);
-        assertEquals("the bottom one slid down by it", bottomBefore[1] + 60, bounds(bottom)[1], 3);
+        float travel = 60f - slop();
+        assertEquals("the handle followed the finger", y + travel, handle[0], 6f);
+        assertEquals("the top pane grew by the finger's travel", topBefore[3] + travel, bounds(top)[3], 3);
+        assertEquals("the bottom one slid down by it", bottomBefore[1] + travel, bounds(bottom)[1], 3);
     }
 
     @Test public void splitGoesPastTheLoopInsideTheWindowDownToTheLeastPane() {
@@ -1887,7 +1888,7 @@ public class TilingDesktopTest {
         });
 
         assertNull("the handle is gone", view.gapHandleCentre());
-        assertEquals("the app laid out taller on release", belowBefore[3] + 120, bounds(below)[3], 2);
+        assertEquals("the app laid out taller on release", belowBefore[3] + 120 - slop(), bounds(below)[3], 2);
         assertEquals("the terminal kept its size", topBefore[3], bounds(top)[3], 2);
         assertEquals("the terminal did not resize", 0, terminalResizes[0]);
         assertEquals("the Linux app resized once", 1, appResizes[0]);
@@ -1908,8 +1909,124 @@ public class TilingDesktopTest {
             seen[1] = inRoot(bottom)[1];
         });
 
-        assertEquals("the handle went with the finger", y + 100f, seen[0], 6f);
-        assertEquals("the bottom window slid with it", at[1] + 100f, seen[1], 3f);
+        assertEquals("the handle went with the finger", y + 100f - slop(), seen[0], 6f);
+        assertEquals("the bottom window slid with it", at[1] + 100f - slop(), seen[1], 3f);
+    }
+
+    /** What a drag's finger crosses before the gap moves (less the px that says which way it went). */
+    private float slop() {
+        return android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
+    }
+
+    /** The page's strip as it draws now. */
+    private static android.graphics.Bitmap drawn(@NonNull TilingDesktopView.Page page) {
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+            page.mStrip.getWidth(), page.mStrip.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        page.mStrip.draw(new android.graphics.Canvas(bitmap));
+        return bitmap;
+    }
+
+    @Test public void theHandleStaysOnItsGapsMiddleAndLightsWhereverAlongItTheFingerIs() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        TilingDesktopView.Page page = pageOf(bottom);
+        com.termux.app.tiling.Windows.Edge edge = page.mEdges.get(0);
+        int middle = Math.round((edge.left + edge.right) / 2f);
+        int gapY = Math.round((edge.top + edge.bottom) / 2f);
+        int resting = drawn(page).getPixel(middle, gapY);
+        int[] at = inRoot(bottom);
+        // Far from the middle, along the same gap.
+        float x = at[0] + bottom.getWidth() * 0.85f;
+        float y = at[1] - 2f;
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200L));
+        assertTrue("lit where it stands, before the finger moves", drawn(page).getPixel(middle, gapY) != resting);
+        touch(android.view.MotionEvent.ACTION_UP, now, now + 200, x, y);
+        idle();
+
+        drag(x, y, 0f, 100f, 5, () -> {
+            float[] centre = view.gapHandleCentre();
+            assertEquals("the middle of the gap, not the finger", at[0] + bottom.getWidth() / 2f, centre[0], 2f);
+        });
+    }
+
+    @Test public void aDragMovesTheGapFromWhereItStoodNotByTheSlopTheFingerCrossed() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int[] at = inRoot(frame(desktop, 2));
+        float slop = android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
+        float gap = pageOf(frame(desktop, 2)).mEdges.get(0).handleY();
+        float[] from = new float[] {at[0] + 40f, at[1] - 2f};
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        touch(android.view.MotionEvent.ACTION_MOVE, now, now + 16, from[0], from[1] + slop + 1f);
+        float[] centre = view.gapHandleCentre();
+        assertNotNull("the drag runs", centre);
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        assertEquals("the gap has barely moved", gap + inRoot(page.mStrip)[1], centre[1], 3f);
+        touch(android.view.MotionEvent.ACTION_UP, now, now + 32, from[0], from[1] + slop + 1f);
+        idle();
+    }
+
+    @Test public void aPaneMadeLongerInAGridNeverShowsItsNeighbourOverThePaneBelow() {
+        TilingDesktop desktop = gridOverOne();
+        TilingDesktopView.PaneFrame grown = frame(desktop, 3);
+        TilingDesktopView.PaneFrame pushed = frame(desktop, 5);
+        int[] big = inRoot(frame(desktop, 2));
+        int[] at = inRoot(pushed);
+        assertTrue("5 stands under 3", at[1] > inRoot(grown)[1] && at[0] == inRoot(grown)[0]);
+
+        drag(at[0] + pushed.getWidth() / 2f, at[1] - 2f, 0f, 80f + slop(), 6, () -> {
+            assertTrue("it was pushed on", inRoot(pushed)[1] > at[1] + 70);
+            assertTrue("and is cut above the pane below while the finger moves", shownBottom(pushed) <= big[1]);
+        });
+
+        assertTrue("and once it is let go", shownBottom(pushed) <= big[1]);
+        assertEquals("the pane below has not moved", big[1], inRoot(frame(desktop, 2))[1]);
+    }
+
+    /** Panes 1 and 3 over 4 and 5, all above pane 2. */
+    private TilingDesktop gridOverOne() {
+        TilingDesktop desktop = twoRows();
+        long[][] splits = {{1, 1}, {1, 0}, {3, 0}};
+        for (long[] split : splits) {
+            desktop.focusPane(split[0]);
+            idle();
+            assertTrue(desktop.splitFocused(split[1] == 1));
+            idle();
+        }
+        return desktop;
+    }
+
+    @Test public void aPushedPanesHiddenEndLeavesTheCursorToThePaneOverIt() {
+        TilingDesktop desktop = gridOverOne();
+        // The pushed pane is the one looked at first: 2 in the grid, 5 below it.
+        assertTrue(desktop.runPaneMove(5, PaneMove.of(PaneMove.Kind.SWAP_DOWN)));
+        idle();
+        TilingDesktopView.PaneFrame pushed = frame(desktop, 2);
+        int[] big = inRoot(frame(desktop, 5));
+        int[] at = inRoot(pushed);
+        assertTrue("5 lies under the grid", big[1] == at[1] + pushed.getHeight() + 8);
+        drag(at[0] + pushed.getWidth() / 2f, at[1] - 2f, 0f, 80f + slop(), 6, () -> { });
+        desktop.focusPane(3);
+        idle();
+
+        WorkspaceTrackpad trackpad = trackpadOn(desktop);
+        // Beside the title pill, on the pane's own body.
+        trackpad.warpForTest(at[0] + pushed.getWidth() - 40f, big[1] + 40f);
+        assertTrue("2 is laid out on under there", inRoot(pushed)[1] + pushed.getHeight() > big[1] + 45);
+        trackpad.button(TrackpadGesture.LEFT, true, android.os.SystemClock.uptimeMillis());
+        trackpad.button(TrackpadGesture.LEFT, false, android.os.SystemClock.uptimeMillis());
+        idle();
+        assertEquals(5, desktop.frontFocusedPaneId());
+    }
+
+    /** Where what shows of {@code frame} ends, in the root. */
+    private int shownBottom(TilingDesktopView.PaneFrame frame) {
+        android.graphics.Rect clip = frame.getClipBounds();
+        return inRoot(frame)[1] + (clip == null ? frame.getHeight() : clip.bottom);
     }
 
     @Test public void theRestHandlesAreDrawnByTheStripSoTheyFollowItsSlide() {
@@ -3593,12 +3710,21 @@ public class TilingDesktopTest {
         boolean atBottom = frame.mTabBar.atBottom();
 
         desktop.linuxEdgeRows(70, 0xFF112233, 0xFF445566);
+        rowStands();
         assertEquals("the row facing the bar", atBottom ? 0xFF445566 : 0xFF112233, frame.mTabBar.barColour());
         assertFalse("no fade", frame.mTabBar.fades());
 
         desktop.linuxEdgeRows(70, 0, 0);
+        assertFalse("a frame without it is not worth a change", tint == frame.mTabBar.barColour());
+        rowStands();
         assertEquals("the tint is back", tint, frame.mTabBar.barColour());
         assertFalse("and still straight", frame.mTabBar.fades());
+    }
+
+    /** Long enough for the row facing a bar to be taken at its word ({@link SteadyRow}); it says nothing more. */
+    private static void rowStands() {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(SteadyRow.RESTLESS_HOLD_MS));
     }
 
     @Test public void aShellBoundAfterItsBarWasSetIsWatchedForItsRow() {
@@ -3609,6 +3735,34 @@ public class TilingDesktopTest {
         assertNotNull(terminal);
         assertSame("the bar watches the terminal bound after it", terminal, frame.joinedTerminal());
         assertTrue(terminal.hasEdgeRowListener());
+    }
+
+    /** A tab switched to, or a Workspace come back to, shows a new terminal view that has drawn nothing yet. */
+    @Test public void aShellNewlyShownWearsTheRowItFirstDrawsAtOnce() {
+        TilingDesktop desktop = start();
+        idle();
+        TilingDesktopView.PaneFrame frame = frame(desktop, 1);
+        TerminalView terminal = host.panes.getViewForSession(host.live.get(desktop.handleOf(1)));
+        int tint = frame.mTabBar.barColour();
+
+        drewEdgeRows(terminal, 0xFF112233);
+        assertEquals("no blink of glass first", 0xFF112233, frame.mTabBar.barColour());
+
+        drewEdgeRows(terminal, 0);
+        assertEquals("one frame without it changes nothing", 0xFF112233, frame.mTabBar.barColour());
+        rowStands();
+        assertEquals(tint, frame.mTabBar.barColour());
+    }
+
+    /** {@code terminal} drew a frame whose top and bottom rows are {@code colour}, as its sampler tells it. */
+    private static void drewEdgeRows(TerminalView terminal, int colour) {
+        org.robolectric.util.ReflectionHelpers.setField(terminal, "mEdgeTopColors", new int[] {colour});
+        org.robolectric.util.ReflectionHelpers.setField(terminal, "mEdgeBottomColors", new int[] {colour});
+        org.robolectric.util.ReflectionHelpers.setField(terminal, "mEdgeColorsColumns", 1);
+        org.robolectric.util.ReflectionHelpers.setField(terminal, "mEdgeColorsRows", 1);
+        TerminalView.EdgeRowListener told =
+            org.robolectric.util.ReflectionHelpers.getField(terminal, "mEdgeRowListener");
+        told.onEdgeRowsChanged();
     }
 
     @Test public void aDetachedFrameLeavesNoListenerOnItsTerminalAndJoinsAgainOnAttach() {
@@ -5143,6 +5297,122 @@ public class TilingDesktopTest {
         assertEquals("a top bar needs no shift", 0f, tile.titleBarShiftPx(), 0f);
     }
 
+    @Test public void liftingATopPaneByItsPillAndHoldingItThereStaysOnTheWorkspace() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        for (int i = 0; i < 2; i++) desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.movePane(2, Place.workspace(2));
+        desktop.movePane(3, Place.workspace(2));
+        desktop.focusPane(2);
+        idle();
+        assertEquals(2f, view(desktop).position(), 0f);
+        TilingDesktopView.PaneFrame top = frame(desktop, 2);
+        TitleBar.Box pill = top.mTabBar.pillBox();
+        int[] at = inRoot(top);
+        float x = at[0] + pill.centerX();
+        float y = at[1] + pill.centerY();
+        assertTrue("the pill stands in the top edge's band", y < 48f * activity.getResources().getDisplayMetrics().density);
+        long t0 = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, t0, t0, x, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, x - 60f, y);
+        assertTrue("the lift began a carry", desktop.isNavigating());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(3000L));
+        assertEquals("lifting it did not ask to leave", 2f, view(desktop).position(), 0f);
+
+        // The first move after the lift only takes the touch over from the pill.
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, android.os.SystemClock.uptimeMillis(), x - 60f, y - 1f);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, android.os.SystemClock.uptimeMillis(), x - 60f, -20f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(3000L));
+        assertEquals("pushing on up does", 1f, view(desktop).position(), 0f);
+        touch(android.view.MotionEvent.ACTION_CANCEL, t0, android.os.SystemClock.uptimeMillis(), x - 60f, 0f);
+        idle();
+    }
+
+    /** Pane 1 carried from Workspace 1's middle to the bottom edge; panes 2 and 3, 3 on Workspace 2. */
+    private TilingDesktop carriedToTheBottom() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        for (int i = 0; i < 2; i++) desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.movePane(3, Place.workspace(2));
+        desktop.focusPane(1);
+        idle();
+        float[] from = centreOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), 500f,
+            view(desktop).getHeight() - 2f);
+        return desktop;
+    }
+
+    @Test public void aFingerHeldStillAtAnEdgeGoesOnFromPlaceToPlaceWithReducedMotion() {
+        TilingDesktop desktop = carriedToTheBottom();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(3000L));
+        assertEquals("past Workspace 2, to the new one below", 3f, view(desktop).position(), 0f);
+    }
+
+    @Test public void leavingTheModeWhileTheViewSlidesRestsOnAPlace() {
+        host.motion = true;
+        TilingDesktop desktop = carriedToTheBottom();
+        animatorScale(1f);
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16L));
+        try {
+            for (int i = 0; i < 100 && view(desktop).position() == 1f; i++)
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(32L));
+            assertTrue("sliding", view(desktop).position() < 2f);
+            view(desktop).moveTo(1, false);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400L));
+            assertEquals("nothing is added to the place set", 1f, view(desktop).position(), 0f);
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+            animatorScale(0f);
+        }
+        assertTrue(desktop.leaveNavigation());
+        idle();
+        assertEquals(1f, view(desktop).position(), 0f);
+    }
+
+    @Test public void aCarryLetGoWhileTheViewSlidesLandsOnThePlaceItWasGoingTo() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        float[] from = centreOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        float bottom = view(desktop).getHeight() - 2f;
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), 500f, bottom);
+        float seen = 1f;
+        // Here animators end at once, and an idle runs every frame waiting; this one is watched frame by frame.
+        animatorScale(1f);
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16L));
+        try {
+            for (int i = 0; i < 100 && seen == 1f; i++) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(32L));
+                seen = view(desktop).position();
+            }
+            assertTrue("the view slides there, not in one jump: " + seen, seen > 1f && seen < 2f);
+            touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), 500f, bottom);
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+            animatorScale(0f);
+        }
+        idle();
+        assertEquals("pane 1 went along", Place.workspace(2), desktop.stack().placeOf(1));
+    }
+
     @Test public void endWindowDwellDoesNotOverrideAnInwardRelease() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -6424,6 +6694,12 @@ public class TilingDesktopTest {
         return false;
     }
 
+    /** The system's animator scale: 0 in these tests, so animators end at once. */
+    private static void animatorScale(float scale) {
+        org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class, "setDurationScale",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, scale));
+    }
+
     private static void idle() {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
@@ -6936,12 +7212,12 @@ public class TilingDesktopTest {
         }
         assertTrue("the edge's drag runs, its handle shows", view.showsGapHandle());
         assertNotNull(view.gapHandleCentre());
-        assertEquals("the handle went with the cursor", y + 100f, view.gapHandleCentre()[1], 6f);
+        assertEquals("the handle went with the cursor", y + 100f - slop(), view.gapHandleCentre()[1], 6f);
         trackpad.button(TrackpadGesture.LEFT, false, now + 100L);
         idle();
 
         assertFalse(view.showsGapHandle());
-        assertEquals("the top window grew by the drag", topBefore[3] + 100, bounds(top)[3], 6);
+        assertEquals("the top window grew by the drag", topBefore[3] + 100 - slop(), bounds(top)[3], 6);
     }
 
     @Test public void theModeGoingOffMidDragCancelsTheCursorsTouch() {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_gui_apps_row_running">Instalando. Toca para ver el progreso</string>
+    <string name="settings_gui_apps_row_waiting">Esperando a que termine otra instalación</string>
+    <string name="settings_gui_apps_row_unfinished">La instalación no terminó. Toca para seguir</string>
+    <string name="settings_gui_apps_row_next_step">Instalado. Toca para el siguiente paso</string>
+    <string name="settings_gui_apps_stage_installed">Las apps de Linux están instaladas. Toca Siguiente para continuar.</string>
+    <string name="settings_gui_apps_stage_unfinished">La última instalación no terminó. Puedes empezarla de nuevo.</string>
+    <string name="settings_gui_apps_install_again">Instalar de nuevo</string>
+</resources>

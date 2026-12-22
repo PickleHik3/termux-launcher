@@ -153,7 +153,9 @@ input → Dock layout** opens the same page. Your Dock stands at the bottom, and
 is in the list above it. **Home**, **Terminal** and **Display** at the top choose which Dock you
 edit.
 
-- **Add.** Tap something in the list, or hold it and drag it down to where you want it. The chips and
+- **Add.** Tap something in the list, or hold it and drag it down to where you want it. The Dock then
+  shows the places it can go. A widget that is already on this Dock is greyed; a tap on it shows you
+  where. A button can go in more than once, unless it is on the top bar. The chips and
   the search bar find the rest: Suggested, Widgets, Launcher, Windows, Terminal, Keys and Macros.
   **App…**, first in Launcher, adds any app as its own button.
 - **Move.** Drag an item. The others make room, and letting go on **New row**, just above the Dock,
@@ -165,6 +167,7 @@ edit.
   with** puts it on one plate with the item to its left or right, and **Divider** draws a line between
   them. **This row** sets when the row shows and its pages. Tap the item again to close its card.
 - **Rows that show only while typing** have a small keyboard at their side.
+- **Hold your phone upright.** The Dock cannot be arranged in landscape.
 - **Undo** takes back one step at a time. **Reset this Dock**, at the end of the list, puts the
   default back.
 

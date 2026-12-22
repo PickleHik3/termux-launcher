@@ -132,7 +132,8 @@ public final class TrmxSettings {
         if (change != null) {
             applier().apply(change);
             Toast.makeText(context, context.getString(R.string.trmx_settings_reset_done,
-                change.declaration.title, label(context, change.declaration, change.newValue)),
+                TrmxSettingWords.name(context, change.declaration),
+                label(context, change.declaration, change.newValue)),
                 Toast.LENGTH_SHORT).show();
         }
         return true;

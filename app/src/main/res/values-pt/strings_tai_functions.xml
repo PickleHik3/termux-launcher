@@ -67,4 +67,5 @@
     <string name="tai_fn_speed_title">Velocidade</string>
     <string name="tai_fn_window_title">Janela da digitação por voz</string>
     <string name="tai_fn_window_value">%1$d segundos · Mudar</string>
+    <string name="tai_fn_device_tier">Nível %1$d</string>
 </resources>

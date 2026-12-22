@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_sheet_title">Añadir</string>
+    <string name="add_sheet_replace_title">Reemplazar por</string>
+    <string name="add_section_widgets">Widgets</string>
+    <string name="add_section_apps">Apps</string>
+    <string name="add_section_pages">Páginas</string>
+    <string name="add_search_widgets">Buscar widgets</string>
+    <string name="add_search_apps">Buscar apps</string>
+    <string name="add_apps_no_matches">Ninguna app coincide con la búsqueda.</string>
+    <string name="add_pages_no_matches">Ninguna página coincide con la búsqueda.</string>
+    <string name="add_nothing_fits">Nada de aquí cabe en ese lugar</string>
+    <string name="add_widgets_unavailable">Los widgets van en Inicio. Abre Inicio para añadir uno.</string>
+    <string name="add_page_home">Página de Inicio</string>
+    <string name="add_page_workspace">Workspace</string>
+    <string name="widget_undo_failed">No se pudo recuperar el diseño</string>
+    <string name="edit_widget_replace">Reemplazar este widget</string>
+    <string name="edit_widget_card">Tarjeta</string>
+    <string name="edit_widget_bare">Sin fondo</string>
+    <string name="edit_widget_narrower">Más estrecho</string>
+    <string name="edit_widget_wider">Más ancho</string>
+    <string name="edit_widget_shorter">Más bajo</string>
+    <string name="edit_widget_taller">Más alto</string>
+</resources>

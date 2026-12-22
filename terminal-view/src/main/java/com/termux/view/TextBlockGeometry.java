@@ -22,14 +22,14 @@ final class TextBlockGeometry {
 
     /**
      * How many times normal size a block's text is drawn: its scale, cut by the {@code n/d}
-     * fraction of the block height when one was asked for. A demoted block — one that did not fit
+     * fraction of the block height when one under 1 was asked for. A demoted block — one that did not fit
      * the screen and sits on a single row — draws at normal size, keeping its record so that a
      * later resize can promote it back.
      */
     static float sizeScale(int scale, int numerator, int denominator, boolean demoted) {
         if (demoted) return 1f;
         float size = Math.max(1, scale);
-        if (numerator > 0 && denominator > 0)
+        if (numerator > 0 && numerator < denominator)
             size = size * numerator / denominator;
         return size > 0f ? size : 1f;
     }

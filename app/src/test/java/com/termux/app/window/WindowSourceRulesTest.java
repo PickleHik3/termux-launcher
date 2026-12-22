@@ -230,6 +230,8 @@ public class WindowSourceRulesTest {
         "app/SuggestionBarView.java:2",
         // elevation for a shadow or lift: classify when its layer moves
         "app/fragments/settings/termux/GraphicsAccelerationFragment.java:1",
+        // lift shadow of a widget carried off Edit Dock's list (it draws over the rest by child order)
+        "app/editmode/add/DockShelfFlow.java:1",
         // Z doubles as draw order: the layer number replaces it
         "app/help/HelpOverlayView.java:1",
         // elevation for a shadow or lift: classify when its layer moves

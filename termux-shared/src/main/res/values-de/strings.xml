@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE resources [
+    <!ENTITY TERMUX_APP_NAME "Trmx Launcher">
+    <!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
+]>
+<resources>
+    <string name="msg_directory_absolute_path">Absoluter Pfad des Ordners %1$s: „%2$s“</string>
+    <string name="error_app_not_installed_or_disabled_warning">Die App %1$s (%2$s) ist nicht installiert oder deaktiviert.</string>
+    <string name="error_get_package_context_failed_title">Paketkontext konnte nicht abgerufen werden</string>
+    <string name="error_get_package_context_failed_message">Der Paketkontext für das Paket „%1$s“ konnte nicht abgerufen werden. Vielleicht ist das Paket nicht installiert oder hat eine andere APK-Signatur als diese App.</string>
+    <string name="error_get_package_context_failed_help_url_message">Weitere Details unter %1$s.</string>
+    <string name="error_get_component_state_failed">Status der Komponente %1$s/%2$s konnte nicht abgerufen werden</string>
+    <string name="error_enable_component_failed">Komponente %1$s/%2$s konnte nicht aktiviert werden</string>
+    <string name="error_disable_component_failed">Komponente %1$s/%2$s konnte nicht deaktiviert werden</string>
+    <string name="error_failed_to_request_permissions">Berechtigungen konnten mit Anfragecode %1$d nicht angefordert werden: %2$s</string>
+    <string name="error_attempted_to_check_for_permissions_not_requested">Es wurden Berechtigungen geprüft, die nicht im App-Manifest stehen: %1$s</string>
+    <string name="error_attempted_to_ask_for_permissions_not_requested">Es wurden Berechtigungen angefordert, die nicht im App-Manifest stehen: %1$s</string>
+    <string name="error_has_not_requested_legacy_external_storage">Das Paket „%1$s“ hat targetSdkVersion %2$d und läuft auf Android-SDK %3$d, hat aber `requestLegacyExternalStorage` im App-Manifest nicht auf `true` gesetzt</string>
+    <string name="msg_requires_dump_and_package_usage_stats_permissions">Benötigt die Berechtigungen `DUMP` und `PACKAGE_USAGE_STATS`</string>
+    <string name="error_display_over_other_apps_permission_not_granted">%1$s braucht die Berechtigung „Über anderen Apps einblenden“, um unter Android >= 10 Aktivitäten und Dienste aus dem Hintergrund zu starten. Erteile sie unter Android-Einstellungen -> Apps -> %1$s -> Erweitert -> Über anderen Apps einblenden. Der Name kann je nach Gerät abweichen; bei Xiaomi geht es zum Beispiel um Pop-up-Fenster im Hintergrund. Gerätespezifische Probleme findest du unter https://dontkillmyapp.com.</string>
+    <string name="error_allow_external_apps_ungranted">Für %1$s muss die Eigenschaft `allow-external-apps` in der Datei `%2$s` auf `true` gesetzt sein.</string>
+    <string name="title_report_text">Berichtstext</string>
+    <string name="msg_report_truncated">**Bericht gekürzt**\n\nDer Bericht ist zu groß, um ihn hier anzuzeigen. Wähle `In Datei speichern` im Optionsmenü (3 Punkte oben rechts) und öffne ihn in einem externen Texteditor.\n\n##\n\n</string>
+    <string name="title_share_with">Teilen mit</string>
+    <string name="title_open_url_with">URL öffnen mit</string>
+    <string name="msg_storage_permission_not_granted">Die Speicherberechtigung wurde nicht erteilt.</string>
+    <string name="msg_file_saved_successfully">Die Datei %1$s wurde unter „%2$s“ gespeichert</string>
+    <string name="error_sending_sigkill_to_process">SIGKILL wird an den Prozess gesendet, auf Wunsch des Nutzers oder weil Android den Ausführungsdienst beendet</string>
+    <string name="error_executable_unset">Programm „%1$s“ für den Shell-Befehl nicht gesetzt</string>
+    <string name="error_execution_cancelled">Die Ausführung wurde abgebrochen, weil der Ausführungsdienst beendet wird</string>
+    <string name="error_failed_to_execute_termux_session_command">&TERMUX_APP_NAME;-Sitzungsbefehl „%1$s“ konnte nicht ausgeführt werden</string>
+    <string name="error_failed_to_execute_app_shell_command">App-Shell-Befehl „%1$s“ konnte nicht ausgeführt werden</string>
+    <string name="error_exception_received_while_executing_app_shell_command">Beim Ausführen des App-Shell-Befehls „%1$s“ ist eine Ausnahme aufgetreten.\nAusnahme: %2$s</string>
+    <string name="msg_report_issue">Wenn du dieses Problem melden möchtest, kopiere den Text über das Optionsmenü (3 Punkte oben rechts) und erstelle ein Issue unter einem der folgenden Links. \n\nWenn du einen Absturzbericht einreichst, beschreibe bitte, was du getan hast, als der Absturz auftrat, und wenn möglich, wie er sich wiederholen lässt. \n\nReiche ihn in dem Repository ein, zu dem der Bericht gehört. Issues mit **(teilweisen) Screenshots** statt kopiertem Text oder einer Datei dieses Berichts **werden wahrscheinlich geschlossen**. Du kannst gerätespezifische Angaben entfernen, die du für privat hältst, nicht teilen möchtest oder die für das Problem unwichtig sind. \n\nMelde Probleme mit dieser App in ihrem eigenen Repository, github.com/PickleHik3/termux-launcher, und nicht in den ursprünglichen Termux-Repositorys: Dies ist ein inoffizieller Fork, und dort kann man dir damit nicht helfen.</string>
+    <string name="msg_termux_app_required_by_app">Die App %1$s benötigt &TERMUX_APP_NAME;, um &TERMUX_APP_NAME;-Befehle auszuführen.</string>
+    <string name="error_termux_app_package_context_not_accessible">Auf die App &TERMUX_APP_NAME; (Paketkontext) kann nicht zugegriffen werden.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">Die App %1$s kann nicht auf den $PREFIX-Ordner von &TERMUX_APP_NAME; zugreifen. Vielleicht hast du &TERMUX_APP_NAME; nicht installiert oder eingerichtet, oder &TERMUX_APP_NAME; und %1$s haben verschiedene APK-Signaturen, weil sie aus unterschiedlichen Quellen stammen. Es kann auch sein, dass der $PREFIX-Ordner „&TERMUX_PREFIX_DIR_PATH;“ von &TERMUX_APP_NAME; nicht existiert oder ihm Lese-, Schreib- und Ausführungsrechte fehlen.</string>
+    <string name="action_yes">Ja</string>
+    <string name="action_no">Nein</string>
+    <string name="action_copy">Kopieren</string>
+    <string name="action_share">Teilen</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_save_to_file">In Datei speichern</string>
+    <string name="msg_storage_permission_granted_on_request">Speicherberechtigung wurde auf Anfrage erteilt</string>
+    <string name="msg_storage_permission_not_granted_on_request">Speicherberechtigung wurde auf Anfrage nicht erteilt</string>
+    <string name="log_level_off">Aus</string>
+    <string name="log_level_normal">Normal</string>
+    <string name="log_level_debug">Debug</string>
+    <string name="log_level_verbose">Ausführlich</string>
+    <string name="log_level_unknown">*Unbekannt*</string>
+    <string name="log_level_value">Logcat-Protokollstufe auf „%1$s“ gesetzt</string>
+    <string name="a11y_special_key_latched_on">an, gesperrt</string>
+    <string name="a11y_special_key_off">aus</string>
+    <string name="a11y_special_key_on">an</string>
+</resources>

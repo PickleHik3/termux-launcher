@@ -88,7 +88,7 @@ A switch on the **Apps** item's card (**Edit Dock**), on by default. On, an Apps
 tall or more holds a row of app icons a line; off, it holds one row that grows with the item: icons,
 touch targets and the set Spacing alike. On a one-line item the switch is greyed out, with a hint
 that it works from two rows tall. Stored as
-`bar.app_rows`. Its Icon size row shows only − and +, no percentage. Code: `AppDeckLayout.Geometry.multiRow`.
+`bar.app_rows`. Its Icon size row is a slider with no percentage. Code: `AppDeckLayout.Geometry.multiRow`.
 _Avoid_: two-row dock, double dock
 
 **Frequent apps** (decided 2026-12-22):
@@ -188,8 +188,8 @@ _Dock layouts (ADR 0051): a swipe up anywhere on the bar no longer opens it; it 
 **Status item** (ADR 0051 and 0052 as amended 2026-12-09):
 One part of status the Dock editor places like a button: the Place chip, the Window marks, CPU,
 Memory, GPU, Battery, Weather, Notifications, Text size, Clock and Now playing. Each stands once, in
-a cell of the **Dock** or of the **top row**, and is offered in **Edit Dock**'s table while it is
-not placed. A reading draws in its own cell and opens the **status popover**; Text size switches
+a cell of the **Dock** or of the **top row**, and is greyed in **Edit Dock**'s list while it
+stands there. A reading draws in its own cell and opens the **status popover**; Text size switches
 the terminal's text size. Code: `DockBlock`, `StatusItems`, `StatusItemCells`.
 _Avoid_: status block, status piece, reading slot (the older cluster)
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="use_as_title">Verwenden als</string>
+    <string name="use_as_question">Wie willst du ihn nutzen?</string>
+    <string name="use_as_home">Startbildschirm</string>
+    <string name="use_as_terminal_home">Terminal-Startbildschirm</string>
+    <string name="use_as_terminal">Nur Terminal</string>
+    <string name="settings_general_launcher_header">Launcher</string>
+</resources>
