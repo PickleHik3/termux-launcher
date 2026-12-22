@@ -2348,7 +2348,7 @@ public final class TerminalEmulator {
                         mScreen.clearLineWrap(previousRow);
                         setCursorRowCol(previousRow, mRightMargin - 1);
                     }
-                } else {
+                } else if (mCursorCol > 0) {
                     setCursorCol(mCursorCol - 1);
                 }
                 break;
@@ -2361,7 +2361,9 @@ public final class TerminalEmulator {
                 //       printf "\033[41m\t\r\033[42m\tXX\033[0m\n"
                 // the first cells are created with a red background, but when tabbing over
                 // them again with a green background they are not overwritten.
-                mCursorCol = nextTabStop(1);
+                int tabCol = nextTabStop(1);
+                if (tabCol != mCursorCol) mAboutToAutoWrap = false;
+                mCursorCol = tabCol;
                 break;
             // Line feed (LF, \n).
             case 10:
@@ -3105,9 +3107,10 @@ public final class TerminalEmulator {
     }
 
     private int nextTabStop(int numTabs) {
-        for (int i = mCursorCol + 1; i < mColumns; i++) if (mTabStop[i] && --numTabs == 0)
-            return Math.min(i, mRightMargin);
-        return mRightMargin - 1;
+        final int lastColumn = lineEnd(mCursorCol) - 1;
+        for (int i = mCursorCol + 1; i < lastColumn; i++) if (mTabStop[i] && --numTabs == 0)
+            return i;
+        return lastColumn;
     }
 
     /**
@@ -3900,7 +3903,10 @@ public final class TerminalEmulator {
         state.mSavedUnderlineStyle = mUnderlineStyle;
         state.mSavedUnderlineColor = mUnderlineColor;
         state.mSavedDecFlags = mCurrentDecSetFlags;
-        state.mSavedAboutToAutoWrap = mAboutToAutoWrap && mCursorCol == mRightMargin - 1;
+        state.mSavedOnFilledRow = mAboutToAutoWrap && mCursorCol == mFilledRowCursorCol
+            && mCursorRow == mFilledRowCursorRow;
+        state.mSavedAboutToAutoWrap = state.mSavedOnFilledRow
+            || (mAboutToAutoWrap && mCursorCol == lineEnd(mCursorCol) - 1);
         state.mUseLineDrawingG0 = mUseLineDrawingG0;
         state.mUseLineDrawingG1 = mUseLineDrawingG1;
         state.mUseLineDrawingUsesG0 = mUseLineDrawingUsesG0;
@@ -3913,7 +3919,10 @@ public final class TerminalEmulator {
         SavedScreenState state = (mScreen == mMainBuffer) ? mSavedStateMain : mSavedStateAlt;
         setCursorRowCol(state.mSavedCursorRow, state.mSavedCursorCol);
         mAboutToAutoWrap = state.mSavedAboutToAutoWrap && mCursorCol == state.mSavedCursorCol
-            && mCursorCol == mRightMargin - 1;
+            && (state.mSavedOnFilledRow || mCursorCol == lineEnd(mCursorCol) - 1);
+        final boolean onFilledRow = mAboutToAutoWrap && state.mSavedOnFilledRow;
+        mFilledRowCursorCol = onFilledRow ? mCursorCol : -1;
+        mFilledRowCursorRow = onFilledRow ? mCursorRow : -1;
         mEffect = state.mSavedEffect;
         mForeColor = state.mSavedForeColor;
         mBackColor = state.mSavedBackColor;
@@ -5060,8 +5069,8 @@ public final class TerminalEmulator {
             return;
         final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
         stepPastFilledRow();
-        if (mCursorCol + blockColumns > mRightMargin
-            || (autoWrap && mAboutToAutoWrap && mCursorCol == mRightMargin - 1)) {
+        if (mCursorCol + blockColumns > lineEnd(mCursorCol)
+            || (autoWrap && mAboutToAutoWrap && mCursorCol == lineEnd(mCursorCol) - 1)) {
             // Like a wide character, a block that does not fit goes to the next line whole.
             if (!autoWrap) return;
             mScreen.setLineWrap(mCursorRow);
@@ -5090,8 +5099,8 @@ public final class TerminalEmulator {
         mLastGraphemeRow = topRow;
         mLastGraphemeColumn = anchorColumn;
         mCursorRow = topRow;
-        if (autoWrap) mAboutToAutoWrap = (anchorColumn == mRightMargin - blockColumns);
-        mCursorCol = Math.min(anchorColumn + blockColumns, mRightMargin - 1);
+        if (autoWrap) mAboutToAutoWrap = (anchorColumn == lineEnd(anchorColumn) - blockColumns);
+        mCursorCol = Math.min(anchorColumn + blockColumns, lineEnd(anchorColumn) - 1);
         mLastGraphemeCursorRow = mCursorRow;
         mLastGraphemeCursorCol = mCursorCol;
         mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
@@ -5671,7 +5680,7 @@ public final class TerminalEmulator {
         final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
         final int displayWidth = WcWidth.width(codePoint);
         if (displayWidth > 0) stepPastFilledRow();
-        final boolean cursorInLastColumn = mCursorCol == mRightMargin - 1;
+        final boolean cursorInLastColumn = mCursorCol == lineEnd(mCursorCol) - 1;
         if (autoWrap) {
             if (cursorInLastColumn && ((mAboutToAutoWrap && displayWidth == 1) || displayWidth == 2)) {
                 mScreen.setLineWrap(mCursorRow);
@@ -5687,6 +5696,7 @@ public final class TerminalEmulator {
             // autowrap is disabled is not obvious - it's ignored here.
             return;
         }
+        final int lineEnd = lineEnd(mCursorCol);
         if (mInsertMode && displayWidth > 0) {
             insertCells(mCursorCol, mCursorRow, displayWidth);
         }
@@ -5702,11 +5712,19 @@ public final class TerminalEmulator {
         mLastGraphemeRow = mCursorRow;
         mLastGraphemeColumn = column;
         if (autoWrap && displayWidth > 0)
-            mAboutToAutoWrap = (mCursorCol == mRightMargin - displayWidth);
-        mCursorCol = Math.min(mCursorCol + displayWidth, mRightMargin - 1);
+            mAboutToAutoWrap = (mCursorCol == lineEnd - displayWidth);
+        mCursorCol = Math.min(mCursorCol + displayWidth, lineEnd - 1);
         mLastGraphemeCursorRow = mCursorRow;
         mLastGraphemeCursorCol = mCursorCol;
         mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
+    }
+
+    /**
+     * The column a line written at {@code column} ends before: the right margin, or the edge of the
+     * screen for a cursor that was put to the right of that margin, as in xterm.
+     */
+    private int lineEnd(int column) {
+        return column < mRightMargin ? mRightMargin : mColumns;
     }
 
     /**
@@ -5718,7 +5736,7 @@ public final class TerminalEmulator {
         // A sized block says itself how many cells its text takes.
         if (mScreen.isTextSizeCell(mLastGraphemeColumn, mLastGraphemeRow)) return;
         final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
-        if (mLastGraphemeColumn == mRightMargin - 1) {
+        if (mLastGraphemeColumn == lineEnd(mLastGraphemeColumn) - 1) {
             // Without a next line to go to it stays in its one cell.
             if (!autoWrap || mRightMargin - mLeftMargin < 2) return;
             mScreen.setChar(mLastGraphemeColumn, mLastGraphemeRow, ' ', getStyle(), mUnderlineColor,
@@ -5740,8 +5758,8 @@ public final class TerminalEmulator {
         if (mInsertMode && mScreen.canWidenCell(column, mLastGraphemeRow))
             insertCells(column + 1, mLastGraphemeRow, 1);
         final int width = mScreen.widenCell(column, mLastGraphemeRow) ? 2 : 1;
-        if (autoWrap) mAboutToAutoWrap = column == mRightMargin - width;
-        mCursorCol = Math.min(column + width, mRightMargin - 1);
+        if (autoWrap) mAboutToAutoWrap = column == lineEnd(column) - width;
+        mCursorCol = Math.min(column + width, lineEnd(column) - 1);
         mLastGraphemeCursorRow = mCursorRow;
         mLastGraphemeCursorCol = mCursorCol;
         mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
@@ -5750,8 +5768,9 @@ public final class TerminalEmulator {
     /** Move what is at {@code column} and after it {@code cells} to the right, up to the right margin. */
     private void insertCells(int column, int row, int cells) {
         final int destination = column + cells;
-        if (destination < mRightMargin)
-            mScreen.blockCopy(column, row, mRightMargin - destination, 1, destination, row);
+        final int end = lineEnd(column);
+        if (destination < end)
+            mScreen.blockCopy(column, row, end - destination, 1, destination, row);
     }
 
     /**
@@ -5762,7 +5781,7 @@ public final class TerminalEmulator {
     private void stepPastFilledRow() {
         if (mFilledRowCursorCol < 0) return;
         if (mAboutToAutoWrap && mCursorCol == mFilledRowCursorCol && mCursorRow == mFilledRowCursorRow
-            && mCursorCol < mRightMargin - 1) {
+            && mCursorCol < lineEnd(mCursorCol) - 1) {
             mCursorCol++;
             mAboutToAutoWrap = false;
         }
@@ -5852,6 +5871,7 @@ public final class TerminalEmulator {
         setDecsetinternalBit(DECSET_BIT_AUTOWRAP, true);
         setDecsetinternalBit(DECSET_BIT_CURSOR_ENABLED, true);
         mSavedStateMain.mSavedAboutToAutoWrap = mSavedStateAlt.mSavedAboutToAutoWrap = false;
+        mSavedStateMain.mSavedOnFilledRow = mSavedStateAlt.mSavedOnFilledRow = false;
         mSavedDecSetFlags = mSavedStateMain.mSavedDecFlags = mSavedStateAlt.mSavedDecFlags = mCurrentDecSetFlags;
         // XXX: Should we set terminal driver back to IUTF8 with termios?
         mUtf8Index = mUtf8ToFollow = 0;
@@ -6295,6 +6315,9 @@ public final class TerminalEmulator {
 
         /** The cursor stood on the character that filled its row, so the next one wraps. */
         boolean mSavedAboutToAutoWrap;
+
+        /** That row has got room since, see {@link #stepPastFilledRow}. */
+        boolean mSavedOnFilledRow;
 
         boolean mUseLineDrawingG0, mUseLineDrawingG1, mUseLineDrawingUsesG0 = true;
     }

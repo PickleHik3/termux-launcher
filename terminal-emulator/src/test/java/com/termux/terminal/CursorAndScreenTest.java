@@ -262,6 +262,9 @@ public class CursorAndScreenTest extends TerminalTestCase {
 		withTerminalSized(4, 3).enterString("abcd\033[?1049hzz\033[?1049lx").assertLinesAre("abcd", "x   ", "    ");
 		// Nothing waited: the character under the cursor is replaced.
 		withTerminalSized(4, 3).enterString("abcd\033[1;4H\0337\033[3;1Hz\0338x").assertLinesAre("abcx", "    ", "z   ");
+		// So does one whose row has got room since.
+		withTerminalSized(4, 3).enterString("abcd");
+		resize(6, 3).enterString("\0337\0338x").assertLinesAre("abcdx ", "      ", "      ");
 		// The row got wider while the alternate screen was up.
 		withTerminalSized(4, 3).enterString("abcd\033[?1049hzz");
 		resize(6, 3).enterString("\033[?1049lx").assertLinesAre("abcdx ", "      ", "      ");
@@ -271,5 +274,7 @@ public class CursorAndScreenTest extends TerminalTestCase {
 	public void testIndexAndBackTabEndTheWaitingWrap() {
 		withTerminalSized(4, 2).enterString("abcd\0336\0339x").assertLinesAre("abcx", "    ");
 		withTerminalSized(4, 2).enterString("abcd\033[Z\tx").assertLinesAre("abcx", "    ");
+		withTerminalSized(6, 2).enterString("abcdef");
+		resize(8, 2).enterString("\tx").assertLinesAre("abcdef x", "        ");
 	}
 }

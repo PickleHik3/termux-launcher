@@ -164,4 +164,15 @@ public class ScrollRegionTest extends TerminalTestCase {
 		}
 	}
 
+	/** Backspace left of the left margin stops at the first column, so an erase after it has a cell to erase. */
+	public void testBackspaceLeftOfTheLeftMarginStaysOnTheScreen() {
+		withTerminalSized(6, 2).enterString("abcdef\033[?69h\033[3;5s\033[1;1H\b").assertCursorAt(0, 0);
+		enterString("\033[K").assertLinesAre("      ", "      ");
+	}
+
+	/** Right of the right margin a line runs to the edge of the screen, wide characters and all. */
+	public void testTextRightOfTheRightMarginRunsToTheEdge() {
+		withTerminalSized(8, 2).enterString("\033[?69h\033[1;4s\033[1;6Hxyz").assertLinesAre("     xyz", "        ");
+		withTerminalSized(6, 2).enterString("\033[?69h\033[1;4s\033[1;6H\u6f22").assertLinesAre("      ", "\u6f22    ");
+	}
 }
