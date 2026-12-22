@@ -3854,9 +3854,10 @@ public class LauncherCtlApiServer {
             "  # error code in that body (not_owned, pane_not_found, ...) is never swallowed.\n" +
             "  need_server\n" +
             "  if [ \"$#\" -ge 3 ]; then\n" +
-            "    out=$(curl -sS --connect-timeout 2 --max-time \"$API_MAX_TIME\" -X \"$1\" -w '\\n%{http_code}' \\\n" +
+            "    # On stdin: a long text does not fit in one argument.\n" +
+            "    out=$(printf '%s' \"$3\" | curl -sS --connect-timeout 2 --max-time \"$API_MAX_TIME\" -X \"$1\" -w '\\n%{http_code}' \\\n" +
             "      -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" \\\n" +
-            "      --data \"$3\" \"$BASE$2\")\n" +
+            "      --data-binary @- \"$BASE$2\")\n" +
             "  else\n" +
             "    out=$(curl -sS --connect-timeout 2 --max-time \"$API_MAX_TIME\" -X \"$1\" -w '\\n%{http_code}' \\\n" +
             "      -H \"Authorization: Bearer $TOKEN\" \"$BASE$2\")\n" +

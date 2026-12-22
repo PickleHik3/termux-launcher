@@ -969,8 +969,10 @@ public final class TerminalActionDispatcher {
                         return error(400, "bad_request", "Missing 'text'");
                     }
                     String text = arguments.optString("text", "");
-                    client.signals().clipboardWriteFromApi(text);
-                    return ok().put("length", text.length());
+                    int copied = client.signals().clipboardWriteFromApi(text);
+                    JSONObject answer = ok().put("length", copied);
+                    if (copied < text.length()) answer.put("truncated", true);
+                    return answer;
                 }
                 case TOOL_CLIPBOARD_READ: {
                     TermuxTerminalSessionActivityClient client = host.sessionClient();

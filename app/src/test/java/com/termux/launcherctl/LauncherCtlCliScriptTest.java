@@ -372,6 +372,21 @@ public class LauncherCtlCliScriptTest {
         assertEquals(refusal + "\n", refused.out);
     }
 
+    /** One argument to a program holds 128 KB on Linux, so a long text cannot travel as one. */
+    @Test
+    public void aTextLongerThanOneArgumentReachesTheLauncherWhole() throws Exception {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; text.length() < 300_000; i++) text.append("line ").append(i).append(" é\n");
+        File input = new File(work, "long.txt");
+        Files.write(input.toPath(), text.toString().getBytes(StandardCharsets.UTF_8));
+        server.answer(200, "application/json", "{\"ok\":true}");
+        Run result = runReading(input, null, "clipboard", "copy");
+        assertEquals(result.err, 0, result.code);
+        Request request = server.requests.poll();
+        assertEquals("POST /v1/clipboard", request.line);
+        assertEquals("{\"text\":\"" + text.toString().trim().replace("\n", "\\n") + "\"}", request.body);
+    }
+
     @Test
     public void theScriptsWaitCeilingIsTheServers() {
         String text = LauncherCtlApiServer.launcherctlCliScript("/bin");
@@ -381,6 +396,10 @@ public class LauncherCtlCliScriptTest {
     }
 
     private Run run(@Nullable String pane, String... args) throws Exception {
+        return runReading(new File("/dev/null"), pane, args);
+    }
+
+    private Run runReading(@NonNull File input, @Nullable String pane, String... args) throws Exception {
         List<String> command = new ArrayList<>();
         command.add("sh");
         command.add(script.getAbsolutePath());
@@ -392,7 +411,7 @@ public class LauncherCtlCliScriptTest {
         env.put("PATH", path == null ? "/usr/bin:/bin" : path);
         env.put("HOME", home.getAbsolutePath());
         if (pane != null) env.put("TERMUX_LAUNCHER_PANE", pane);
-        builder.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
+        builder.redirectInput(ProcessBuilder.Redirect.from(input));
         Process process = builder.start();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         Thread errReader = new Thread(() -> copy(process.getErrorStream(), err));

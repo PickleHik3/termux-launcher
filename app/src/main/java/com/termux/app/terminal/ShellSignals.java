@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.notice.AppNotice;
+import com.termux.shared.data.DataUtils;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.terminal.KittyNotification;
@@ -295,10 +296,13 @@ public final class ShellSignals {
      * {@code termux-clipboard-set} shim over it), which writes whether or not the launcher is on
      * screen. Termux:API always has, and a script run from another app's foreground is asking on
      * purpose. The escape keeps the on-screen rule: any program printing to a pane can emit it.
+     *
+     * @return how many characters of {@code text} went on the clipboard, which cuts a long one
      */
-    public void clipboardWriteFromApi(@NonNull String text) {
+    public int clipboardWriteFromApi(@NonNull String text) {
         ShareUtils.copyTextToClipboard(mContext, text);
         mHistory.record(text);
+        return Math.min(text.length(), DataUtils.TRANSACTION_SIZE_LIMIT_IN_BYTES);
     }
 
     /**
