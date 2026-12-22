@@ -1,6 +1,9 @@
 package com.termux.app.sound;
 
 import android.content.Context;
+import android.os.FileObserver;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -39,6 +42,8 @@ import java.util.concurrent.TimeUnit;
  * <p>Nothing runs until something may want sound — the first terminal session or the first Linux
  * app ({@link #onNeed}) — and nothing runs at all while the Sound switch is off, while
  * {@code pulseaudio} is not installed, or while the user has a setup of their own (decision 7).
+ * A need that found no {@code pulseaudio} is met when one is installed ({@link ServerArrival}):
+ * the terminal it was installed from would otherwise autospawn Termux's own server.
  * The server, the bus and the helper are the launcher's own children, each watched by a thread
  * that blocks on its exit ({@link SupervisedProcess}); no timer and no poll keeps any of it alive.
  *
@@ -118,6 +123,10 @@ public final class LauncherSound {
     private volatile boolean fixedRefused;
     /** Whether the media bridge is running; worker only. */
     private boolean mediaRunning;
+    /** Starts a server that is installed after it was needed; worker only. */
+    @NonNull private final ServerArrival arrival;
+    /** Watches the prefix's {@code bin} while {@code pulseaudio} is not there; worker only. */
+    @Nullable private FileObserver binWatch;
 
     private LauncherSound(@NonNull Context context) {
         this.context = context.getApplicationContext();
@@ -132,6 +141,22 @@ public final class LauncherSound {
 
             @Nullable @Override public String run(@NonNull List<String> argv) {
                 return runCommand(argv);
+            }
+        });
+        Handler main = new Handler(Looper.getMainLooper());
+        arrival = new ServerArrival(new ServerArrival.Host() {
+            @Override public boolean ready() {
+                return serverRuns();
+            }
+
+            @Override public void later(long delayMs, @NonNull Runnable task) {
+                main.postDelayed(() -> worker.execute(task), delayMs);
+            }
+
+            @Override public void arrived() {
+                Logger.logInfo(LOG_TAG, "pulseaudio was installed; starting the launcher's server");
+                status = Status.IDLE;
+                ensureRunning();
             }
         });
     }
@@ -206,6 +231,8 @@ public final class LauncherSound {
     public void onContainersMaybeChanged() {
         worker.execute(() -> {
             DistroDisplayProfile.refreshInstalled();
+            // An install the watch missed.
+            if (status == Status.NOT_INSTALLED && canExecute(SoundPaths.PULSEAUDIO)) arrival.appeared();
             try {
                 if (!soundEnabled() || status != Status.RUNNING) return;
                 if (Boolean.TRUE.equals(userSetup)) return;
@@ -256,6 +283,7 @@ public final class LauncherSound {
     private void ensureRunning() {
         try {
             if (!soundEnabled()) {
+                stopAwaitingServer();
                 shutDown();
                 userSetup = null;
                 userServerAside = false;
@@ -265,8 +293,15 @@ public final class LauncherSound {
             if (!canExecute(SoundPaths.PULSEAUDIO)) {
                 shutDown();
                 status = Status.NOT_INSTALLED;
+                awaitServer();
                 return;
             }
+            if (status == Status.NOT_INSTALLED && !serverRuns()) {
+                // Its package is still being installed.
+                arrival.appeared();
+                return;
+            }
+            stopAwaitingServer();
             if (!server.isWanted()) {
                 stopPieces();
                 if (!clearTheWay()) return;
@@ -302,6 +337,37 @@ public final class LauncherSound {
         } catch (IOException | RuntimeException e) {
             Logger.logErrorExtended(LOG_TAG, "Sound did not start: " + e.getMessage());
         }
+    }
+
+    /**
+     * Something wanted sound and there is no server: watch for one to be installed. The watch is
+     * taken afresh each time, since the one before may be on a {@code bin} that was replaced.
+     */
+    private void awaitServer() {
+        if (binWatch != null) binWatch.stopWatching();
+        String name = new File(SoundPaths.PULSEAUDIO).getName();
+        // dpkg moves the finished file into place; pacman writes it there.
+        binWatch = new FileObserver(SoundPaths.BIN, FileObserver.CREATE | FileObserver.MOVED_TO) {
+            @Override public void onEvent(int event, @Nullable String path) {
+                if (name.equals(path)) worker.execute(arrival::appeared);
+            }
+        };
+        binWatch.startWatching();
+        // Installed between the look that found none and the watch.
+        if (canExecute(SoundPaths.PULSEAUDIO)) arrival.appeared();
+    }
+
+    private void stopAwaitingServer() {
+        arrival.cancel();
+        if (binWatch == null) return;
+        binWatch.stopWatching();
+        binWatch = null;
+    }
+
+    /** Whether the installed server runs, its libraries included. */
+    private boolean serverRuns() {
+        return SoundFiles.saysVersion(
+            runCommand(SoundFiles.argv(SoundPaths.PULSEAUDIO, "--version")));
     }
 
     /** SIGKILL every server of the launcher's own, found by its command line in {@code /proc}. */
