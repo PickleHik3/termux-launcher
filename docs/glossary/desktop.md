@@ -187,7 +187,8 @@ One phone-sized group of **panes** inside a **Workspace**. A Workspace is a row 
 phone rests on exactly one. A new pane from the keys splits the focused one along its longer side
 until the window holds three (four in a window wider than tall); the next opens a full-screen window to
 the right, as leader+Shift+Return always does (ADR 0050). With the Workspace's **Auto tile** off every
-new pane is a window of its own. Panes pushed aside by a resize stay inside their own window. The Dock
+new pane is a window of its own. **One Linux app at a time** (Settings, Linux apps) gives each Linux app a
+window of its own whatever Auto tile says, and nothing opens beside one unasked; panes already placed stay. Panes pushed aside by a resize stay inside their own window. The Dock
 has a **window pip** per window and Overview a card per window; a hold on the pip opens the window's
 card, Rename and Close (spec `project-docs/active/windows-and-workspaces-2026-12-12.md`). Action ids
 say `window.*`. Code: `Windows` (`Windows.Window`, `Windows.Shape`), `WindowPlacement`. Spec:

@@ -395,6 +395,16 @@ public final class SettingDeclarations {
         .saidAs("open linux apps in their own windows", "use wayland", "go back to x11")
         .notOffered();
 
+    /** Linux apps open full size, and nothing opens beside one unasked; read when a pane opens. */
+    @NonNull
+    public static final SettingDeclaration LINUX_APPS_ALONE = SettingDeclaration.bool(
+        "linux.one_at_a_time", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_LINUX_APPS_ALONE, TERMUX_APP.DEFAULT_VALUE_LINUX_APPS_ALONE,
+        SettingRefresh.LISTENER).described("One Linux app at a time",
+        "Opens each Linux app full size. You can still split or float it yourself.")
+        .saidAs("open linux apps full screen", "linux apps are too small",
+            "stop putting linux apps side by side");
+
     // ---- Camera cutout ----
 
     /** How the bar's rail and Floats keep clear of the camera: the phone's own report, or Custom. */
@@ -968,7 +978,7 @@ public final class SettingDeclarations {
             NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, MOST_USED_PAGE, OPEN_ONLY_MATCH,
             PALETTE_GLANCE, SEARCH_PREFIX_ENABLED,
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
-            TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
+            TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, LINUX_APPS_ALONE, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
             TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_APP_ROWS, BAR_STATUS_PLACE, DOCK_HINTS, DOCK_NAMES, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,

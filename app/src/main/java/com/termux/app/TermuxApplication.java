@@ -131,6 +131,8 @@ public class TermuxApplication extends Application {
             surfacePreferences.pinDrawerViewType(freshInstall);
             // An upgrade keeps its Dock without names under the icons.
             surfacePreferences.pinDockNames(freshInstall);
+            // An upgrade's Linux apps keep opening as they did.
+            surfacePreferences.pinLinuxAppsAlone(freshInstall);
             // An upgrade starts the Drawer's Bottom search bar from its default, once.
             surfacePreferences.forgetDrawerSearchBottom(freshInstall);
             // An upgrade keeps the drawer categories it had; a newer default is offered, not added.

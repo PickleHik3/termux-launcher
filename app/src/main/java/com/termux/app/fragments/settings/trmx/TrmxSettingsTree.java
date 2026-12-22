@@ -336,6 +336,7 @@ public final class TrmxSettingsTree {
         link(PAGES + "GuiAppsSetupGuideFragment", R.string.trmx_settings_linux_setup_summary);
         row(SettingDeclarations.LINUX_DISPLAY_SERVER.id, R.array.trmx_settings_display_server_labels,
             Need.WAYLAND);
+        row(SettingDeclarations.LINUX_APPS_ALONE.id, 0, Need.WAYLAND);
         link(PAGES + "DesktopsPreferencesFragment", R.string.trmx_settings_desktops_summary);
         link(PAGES + "X11AppsPreferencesFragment", R.string.settings_x11_apps_title,
             R.string.trmx_settings_linux_apps_summary);

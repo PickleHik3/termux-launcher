@@ -54,6 +54,72 @@ public class WindowsTest {
         assertEquals("bottom of " + p.id, b, p.bottom, EPS);
     }
 
+    // ---- One Linux app at a time -------------------------------------------------------------------
+
+    /** Opens {@code spec} in Workspace 1 and answers how its panes stand, a window as "id+id". */
+    private static String opened(TilingStack stack, java.util.Map<TilingWorkspace, Windows.State> book,
+                                 boolean alone, PaneSpec spec) {
+        stack.openIn(Place.workspace(1), spec, false);
+        TilingWorkspace workspace = stack.workspace(1);
+        Windows.State state = PaneDrop.windowsOf(workspace, book, PHONE.withLinuxAlone(alone));
+        book.put(workspace, state);
+        List<String> windows = new ArrayList<>();
+        for (Windows.Window window : state.windows) {
+            StringBuilder panes = new StringBuilder();
+            for (long id : window.panes()) panes.append(stack.pane(id).kind() == PaneKind.LINUX_APP ? 'L' : 's');
+            windows.add(panes.toString());
+        }
+        return String.join(" ", windows);
+    }
+
+    @Test
+    public void aLinuxAppOpensAloneAndNothingOpensBesideItUntilItIsSplitByHand() {
+        PaneSpec shell = PaneSpec.shell("/home");
+        PaneSpec app = PaneSpec.linuxApp("org.x.app", "App");
+        TilingStack stack = TilingStack.empty(1);
+        java.util.Map<TilingWorkspace, Windows.State> book = new java.util.HashMap<>();
+        opened(stack, book, true, shell);
+        assertEquals("shells still tile", "ss", opened(stack, book, true, shell));
+        assertEquals("ss L", opened(stack, book, true, app));
+        assertEquals("the next app too", "ss L L", opened(stack, book, true, app));
+        assertEquals("a shell does not squeeze it", "ss L L s", opened(stack, book, true, shell));
+
+        TilingWorkspace workspace = stack.workspace(1);
+        Windows.State now = book.get(workspace);
+        long shellId = now.windows.get(3).panes()[0];
+        long appId = now.windows.get(2).panes()[0];
+        Windows.State split = Windows.split(Windows.remove(now, shellId), appId, shellId, false, PHONE);
+        assertNotNull(split);
+        book.put(workspace, split);
+        Windows.State kept = PaneDrop.windowsOf(workspace, book, PHONE.withLinuxAlone(true));
+        assertEquals("a split by hand holds", 2, kept.windows.get(2).panes().length);
+    }
+
+    @Test
+    public void aLinuxAppBehindAnotherTabIsNotSqueezedEither() {
+        TilingStack stack = TilingStack.empty(1);
+        java.util.Map<TilingWorkspace, Windows.State> book = new java.util.HashMap<>();
+        opened(stack, book, true, PaneSpec.shell("/home"));
+        opened(stack, book, true, PaneSpec.linuxApp("org.x.app", "App"));
+        TilingWorkspace workspace = stack.workspace(1);
+        long shell = book.get(workspace).windows.get(0).panes()[0];
+        long app = book.get(workspace).windows.get(1).panes()[0];
+        assertTrue(stack.joinTab(shell, app));
+        stack.focusPane(shell);
+        book.put(workspace, PaneDrop.windowsOf(workspace, book, PHONE.withLinuxAlone(true)));
+        assertEquals("s s", opened(stack, book, true, PaneSpec.shell("/home")));
+    }
+
+    @Test
+    public void withItOffLinuxAppsTileAsBefore() {
+        TilingStack stack = TilingStack.empty(1);
+        java.util.Map<TilingWorkspace, Windows.State> book = new java.util.HashMap<>();
+        opened(stack, book, false, PaneSpec.shell("/home"));
+        assertEquals("sL", opened(stack, book, false, PaneSpec.linuxApp("org.x.app", "App")));
+        // Turned on later, what stands stays as it was.
+        assertEquals("sL L", opened(stack, book, true, PaneSpec.linuxApp("org.x.app", "App")));
+    }
+
     // ---- new windows split where you are (ADR 0050) ----------------------------------------------
 
     @Test

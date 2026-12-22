@@ -41,6 +41,9 @@ public final class PaneLook {
         /** Whether a window of one tile keeps its frame (Frame a single pane); off leaves it bare. */
         default boolean frameSinglePane() { return true; }
 
+        /** Whether Linux apps open in a window of their own (One Linux app at a time); no look, so not in {@link #fingerprint}. */
+        default boolean linuxAppsAlone() { return false; }
+
         /** Whether a pane alone in its Workspace, without a frame, still says its title over it. */
         default boolean titleOfLonePane() { return true; }
 

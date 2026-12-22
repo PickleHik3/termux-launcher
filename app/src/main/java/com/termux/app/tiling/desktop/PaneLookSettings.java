@@ -77,6 +77,8 @@ public final class PaneLookSettings implements PaneLook.Source {
         return mPreferences.isTrmxWindowsFrameSinglePane() && titleOfLonePane();
     }
 
+    @Override public boolean linuxAppsAlone() { return mPreferences.isLinuxAppsAlone(); }
+
     @Override public boolean titleOfLonePane() {
         return !com.termux.app.look.TrmxLooks.MINIMAL.equals(mLooks.look());
     }

@@ -1096,6 +1096,26 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_HINTS);
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_LINUX_APPS_ALONE}. */
+    public boolean isLinuxAppsAlone() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_APPS_ALONE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_LINUX_APPS_ALONE);
+    }
+
+    /** Once: an install from before Linux apps opened alone keeps them tiling. */
+    public synchronized void pinLinuxAppsAlone(boolean freshInstall) {
+        if (mSharedPreferences == null) return;
+        if (SharedPreferenceUtils.getBoolean(mSharedPreferences,
+                TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_APPS_ALONE_PINNED, false)) return;
+        if (!freshInstall && !mSharedPreferences.contains(TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_APPS_ALONE)) {
+            SharedPreferenceUtils.setBoolean(mSharedPreferences,
+                TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_APPS_ALONE, false, false);
+        }
+        SharedPreferenceUtils.setBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_APPS_ALONE_PINNED, true, false);
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_DOCK_NAMES}. */
     public boolean isTrmxDockNames() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,

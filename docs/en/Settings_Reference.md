@@ -122,6 +122,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Scrollback | `terminal.scrollback` | 100 to 50000 | 2000 | How many lines a terminal keeps for scrolling back. |
 | Bell | `terminal.bell` | vibrate, beep, ignore | vibrate | What a terminal does when a program rings its bell. |
 | Display server | `linux.display_server` | x11, wayland | x11 | Whether Linux apps open on X11 or on Wayland, each app in its own window. |
+| One Linux app at a time | `linux.one_at_a_time` | false, true | true | Opens each Linux app full size. You can still split or float it yourself. |
 | Camera cutout | `cutout.mode` | automatic, custom | automatic | Keeps clear of the camera where the phone reports it, or where you place it. |
 | Room around the camera | `cutout.inset` | 0 to 24 | 4 | How much space is kept clear around the camera cutout, in dp. |
 | Key sound | `keyboard.key_sound` | false, true | false | Plays a click as you type on the launcher keyboard. |
