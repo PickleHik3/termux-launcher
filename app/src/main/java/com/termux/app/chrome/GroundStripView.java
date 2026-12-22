@@ -485,6 +485,29 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         }
     }
 
+    /** From where the Dock covers its whole width on this frame, in the stack's coordinates; NaN before it is known. */
+    private float mDockCoverPx = Float.NaN;
+
+    /**
+     * The Dock covers its whole width from {@code coverPx} of the stack on this frame: between Home
+     * and Workspace 1 the Workspace's tint reaches that line, as its page does
+     * ({@link com.termux.app.tiling.SlideFloor#reachPx}). Redraws only while that moves the tint.
+     */
+    public void setDockCover(float coverPx) {
+        if (Float.compare(coverPx, mDockCoverPx) == 0) return;
+        View stack = mStack;
+        float before = stack == null ? 0f : stackReach(stack);
+        mDockCoverPx = coverPx;
+        if (stack == null || stackReach(stack) == before || !tintInSight()) return;
+        followHoles();
+        stackChanged();
+    }
+
+    /** How far down the stack's tint reaches from its top, px. */
+    private float stackReach(@NonNull View stack) {
+        return com.termux.app.tiling.SlideFloor.reachPx(mStackShare, stack.getHeight(), mDockCoverPx);
+    }
+
     /**
      * How much of the bands shows (0..255): whole on Home, none once the stack moves and its bands
      * carry Home's tint ({@link WorkspaceGround#pageAlpha}); whole without a Workspaces' view.
@@ -792,7 +815,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float x = screenX - mStackAt[0];
         float y = screenY - mStackAt[1];
         int tint;
-        if (x < 0f || y < 0f || x >= stack.getWidth() || y >= stack.getHeight()) {
+        if (x < 0f || y < 0f || x >= stack.getWidth() || y >= stackReach(stack)) {
             tint = WorkspaceGround.outside(homeGround(), color, mStackShare);
         } else {
             float extent = stackBands(stack, color);
@@ -833,7 +856,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
 
     /** {@link #stackBands(View)} with {@code color} where the Workspace stands. */
     private float stackBands(@NonNull View stack, int color) {
-        float extent = mStackSideways ? stack.getWidth() : stack.getHeight();
+        float extent = mStackSideways ? stack.getWidth() : stackReach(stack);
         if (extent > 0f) {
             WorkspaceGround.bands(mStackBands, mStackGrounds, homeGround(), color, mStackShare,
                 extent, mFeatherPx);
@@ -962,7 +985,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float sx0 = mStackAt[0];
         float sy0 = mStackAt[1];
         float sx1 = sx0 + stack.getWidth();
-        float sy1 = sy0 + stack.getHeight();
+        float sy1 = sy0 + stackReach(stack);
         canvas.save();
         canvas.translate(-originX, -originY);
         if (mBareGlass != null && glassAlpha > 0) {
@@ -1130,7 +1153,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float left = mStackAt[0];
         float top = mStackAt[1];
         float right = left + stack.getWidth();
-        float bottom = top + stack.getHeight();
+        float bottom = top + stackReach(stack);
         int crossing = 0;
         for (int i = 0; i < mHoleCount; i++) {
             int at = i * WorkspaceGround.HOLE_STRIDE;

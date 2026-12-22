@@ -81,6 +81,23 @@ public class WorkspaceGroundTest {
     }
 
     @Test
+    public void theTintRunsOnToADockThatSankBelowTheWorkspaces() {
+        // The keyboard goes down with the slide: the Dock's top stands at 190, the Workspaces' view
+        // still ends at 160. The Workspace's tint goes on to the Dock, with no edge at 160.
+        strip.setStackPosition(0.5f, false);
+        strip.setDockCover(190f);
+        Bitmap drawn = draw();
+        assertEquals("Home's half", 0, alphaAt(drawn, 50, 70));
+        assertEquals(0xCC, alphaAt(drawn, 50, 150));
+        assertEquals("under the view's bottom", 0xCC, alphaAt(drawn, 50, 185));
+        assertTrue("behind the Dock it fades in", Math.abs(alphaAt(drawn, 50, 196) - 0x66) <= 2);
+        assertEquals("the ink reads what is drawn", 0xCC, strip.groundUnder(new Rect(40, 180, 60, 188)) >>> 24);
+        // The seam rides the Workspace's top edge, which reaches the Dock too.
+        int seam = alphaAt(drawn, 50, 95);
+        assertTrue("a soft seam on the edge (" + seam + ")", seam > 0 && seam < 0xCC);
+    }
+
+    @Test
     public void besideHomeTheTintRidesTheWorkspacesLeftEdge() {
         strip.setStackPosition(0.5f, true);
         Bitmap drawn = draw();

@@ -748,6 +748,7 @@ public final class ControlBarLayout {
             rideSheet(restTranslationPx());
             ridePeek(translationPx);
             ridePills();
+            tellDockCover();
             return;
         }
         int gap = marginPx();
@@ -788,6 +789,47 @@ public final class ControlBarLayout {
             mToldOutlineTopAbovePx = outlineTop;
             mLauncher.barRode();
         }
+        tellDockCover();
+    }
+
+    /** Hears from where the Dock covers its whole width in the Workspaces' view. */
+    public interface DockCoverListener {
+        /**
+         * It does from {@code coverPx} of that view down on this frame, its top past its round
+         * corners: below the view's bottom while the keyboard goes down on the way to Home, whose
+         * Workspaces keep their room, so what slides under the Dock reaches this line and its
+         * corners show no wallpaper.
+         */
+        void onDockCover(float coverPx);
+    }
+
+    @Nullable private DockCoverListener mDockCoverListener;
+    /** The line last told; NaN before the first. */
+    private float mToldDockCoverPx = Float.NaN;
+
+    /** Sets who hears where the Dock covers its width; told at once where that is now. */
+    public void setDockCoverListener(@Nullable DockCoverListener listener) {
+        mDockCoverListener = listener;
+        mToldDockCoverPx = Float.NaN;
+        tellDockCover();
+    }
+
+    /**
+     * Tells from where the Dock covers its whole width in the Workspaces' view, when that moved:
+     * the outline a row draws now, or beside a rail the stack as it is drawn, past the round
+     * corners. Asked by every ride and by every frame of a slide through the places, whose morph
+     * changes the outline without one.
+     */
+    public void tellDockCover() {
+        View workspaces = mWorkspaces;
+        if (mDockCoverListener == null || workspaces == null || workspaces.getHeight() <= 0) return;
+        float above = !mBar.form().isRail() ? drawnOutlineTopAbovePx()
+            : ControlBarPlacement.bottomAbovePx(mLauncher.keptBottomPx(),
+                ControlBarPlacement.drawnStackPx(stackDrawnPx(false), mStackTranslationPx), 0);
+        float cover = hostBottom() - above + mBar.outlineCornerPx() - workspaces.getTop();
+        if (Float.compare(cover, mToldDockCoverPx) == 0) return;
+        mToldDockCoverPx = cover;
+        mDockCoverListener.onDockCover(cover);
     }
 
     /** The outline's drawn top last told ({@link Host#barRode}); MIN_VALUE before the first. */

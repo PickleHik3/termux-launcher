@@ -101,7 +101,16 @@ public class ControlBarRideViewTest {
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
         DockTestRows.installShipped(bar);
         bar.view().setId(View.generateViewId());
-        layout = new ControlBarLayout(bar, host, accessory, null, new ControlBarLayout.Host() {
+        layout = layoutOver(null);
+        host.addView(bar.view(), host.indexOfChild(accessory), layout.firstParams());
+        host.addView(bar.keyboardPeekView(), host.indexOfChild(accessory) + 1, layout.keyboardPeekParams());
+        bar.pairKeyboardGrip(grip);
+        bar.onFrontChanged();
+        settle();
+    }
+
+    private ControlBarLayout layoutOver(View workspaces) {
+        return new ControlBarLayout(bar, host, accessory, workspaces, new ControlBarLayout.Host() {
             @Override public int keptBottomPx() { return 0; }
             @Override public int gestureBottomPx() { return gesture; }
             // The in-app keyboard stays laid out while it is down.
@@ -123,11 +132,6 @@ public class ControlBarRideViewTest {
             }
             @Override public void barMoved() { barMoves++; }
         });
-        host.addView(bar.view(), host.indexOfChild(accessory), layout.firstParams());
-        host.addView(bar.keyboardPeekView(), host.indexOfChild(accessory) + 1, layout.keyboardPeekParams());
-        bar.pairKeyboardGrip(grip);
-        bar.onFrontChanged();
-        settle();
     }
 
     private void settle() {
@@ -154,6 +158,26 @@ public class ControlBarRideViewTest {
 
     private void runPosted() {
         while (!posted.isEmpty()) posted.remove(0).run();
+    }
+
+    /**
+     * Emulator, 12-22: the panes ended on the Dock's top line while it sank, so its round corners
+     * showed bare wallpaper until the slide landed. What slides beneath reaches past the corners.
+     */
+    @Test public void whatSlidesUnderTheDockReachesPastItsRoundCorners() {
+        View workspaces = new View(host.getContext());
+        host.addView(workspaces, 0, new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 400));
+        ControlBarLayout over = layoutOver(workspaces);
+        ((ControlBarView) bar.view()).setCornerRadiusPx(20f);
+        settle();
+        float[] cover = {Float.NaN};
+        over.setDockCoverListener(px -> cover[0] = px);
+        for (float reveal : new float[] {1f, 0.5f, 0f}) {
+            over.ride(StackScene.keyboardTranslationPx(reveal, KEYBOARD));
+            float top = H - over.drawnOutlineTopAbovePx();
+            assertTrue("the Dock is round", bar.outlineCornerPx() > 0f);
+            assertEquals("at " + reveal, top + bar.outlineCornerPx(), cover[0], 0.5f);
+        }
     }
 
     private float barDrawnBottom() {

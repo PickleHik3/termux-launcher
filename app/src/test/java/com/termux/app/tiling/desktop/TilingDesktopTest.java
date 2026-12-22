@@ -1306,6 +1306,32 @@ public class TilingDesktopTest {
     }
 
     /**
+     * Pong, 12-22: on the way to Home with the keyboard up, the panes were cut where the Dock had
+     * stood, over bare wallpaper, while the Dock sank with the keyboard. The page leaves by as much
+     * as the Dock sank, so it ends behind it and leaves no strip of itself over Home.
+     */
+    @Test public void withTheKeyboardUpAWorkspaceLeavesBehindTheDockThatSank() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        desktop.setKeyboardUp(() -> true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 1));
+        desktop.setDockCover(1200f);
+        assertEquals("at rest on its Workspace", 0f, page.getTranslationY(), 0f);
+
+        desktop.homePress(false);
+        desktop.setDockCover(1700f);
+        idle();
+
+        assertEquals("gone as far as the Dock", 1700f, page.getTranslationY(), 0f);
+        desktop.setDockCover(1650f);
+        assertEquals("and stands on it as it moves", 1650f, page.getTranslationY(), 0f);
+    }
+
+    /**
      * Office, 12-17: the focused pushed pane, lifted over the keyboard so its cursor row shows,
      * stood cut to the sliver its window left it, a header over the pane above. Lifted it shows
      * whole; put back it dissolves again.
