@@ -23,7 +23,7 @@ import java.io.IOException;
  * Plays one recorded clip from the app's assets, fitted inside its own bounds and centred: a
  * scene of the first launch, and the demos inside the setup cards' rows. Silent and looping unless told
  * otherwise. It holds a decoder only between {@link #start} and {@link #stop}; leaving the
- * window stops it, so a closed row or a closed flow keeps nothing.
+ * window stops it, so a closed row or a closed flow keeps nothing, and so does leaving the app.
  */
 final class DemoClipView extends FrameLayout implements TextureView.SurfaceTextureListener {
 
@@ -106,6 +106,14 @@ final class DemoClipView extends FrameLayout implements TextureView.SurfaceTextu
         stop();
     }
 
+    /** The activity left the screen or came back: its texture outlives that, so the clip is let go here. */
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility == VISIBLE) open();
+        else release();
+    }
+
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec), height = MeasureSpec.getSize(heightSpec);
@@ -153,8 +161,11 @@ final class DemoClipView extends FrameLayout implements TextureView.SurfaceTextu
             if (mPlayer == p && mWanted) p.start();
         });
         player.setOnCompletionListener(p -> {
+            if (mPlayer != p || mLoop) return;
+            // Played: coming back to the app does not start it over.
+            mWanted = false;
             Runnable onEnd = mOnEnd;
-            if (mPlayer == p && !mLoop && onEnd != null) onEnd.run();
+            if (onEnd != null) onEnd.run();
         });
         player.setOnErrorListener((p, what, extra) -> {
             Logger.logWarn(LOG_TAG, "The clip " + asset + " stopped: " + what + "/" + extra);
