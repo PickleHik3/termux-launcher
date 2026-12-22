@@ -42,7 +42,7 @@ public class WindowsTest {
         return state;
     }
 
-    private static Windows.Placed at(Windows.Arranged arranged, long id) {
+    static Windows.Placed at(Windows.Arranged arranged, long id) {
         for (Windows.Placed p : arranged.placed) if (p.id == id) return p;
         throw new AssertionError("no window " + id);
     }
@@ -1018,5 +1018,53 @@ public class WindowsTest {
         assertEquals(shortened.placements.get(1), shown.placements.get(1));
         assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {false, false}, BARE, k));
         assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {true, false}, PHONE, k));
+    }
+
+    /** Four panes in a grid (1 and 2 over 3 and 4) above pane 5. */
+    static Windows.State gridOverOne() {
+        Windows.State state = Windows.split(open(1), 1, 5, false, PHONE);
+        state = Windows.split(state, 1, 2, true, PHONE);
+        state = Windows.split(state, 1, 3, false, PHONE);
+        return Windows.split(state, 2, 4, false, PHONE);
+    }
+
+    @Test
+    public void aPaneMadeLongerInsideAPartPushesItsNeighbourUnderThatPartsEdgeNotOverThePaneBelow() {
+        Windows.State state = gridOverOne();
+        Windows.Placed big = at(Windows.arrange(state, PHONE), 5);
+        Windows.Arranged pushed = Windows.arrange(
+            Windows.beginDrag(state, Windows.edgeBetween(state, 2, 4, PHONE), 1, PHONE).to(100f), PHONE);
+
+        Windows.Placed four = at(pushed, 4);
+        assertTrue("pane 4 was pushed on at its own size", four.bottom > big.top);
+        assertEquals("but shows only down to the grid's edge", big.top - GAP, four.clip.bottom, EPS);
+        assertRect(at(pushed, 5), big.left, big.top, big.right, big.bottom);
+        assertTrue("and has not left the grid", four.clip.bottom - four.top >= 28f);
+    }
+
+    @Test
+    public void aGapPushedOutOfItsPartHasNoHandleAndTakesNoFinger() {
+        // Pane 4 split in two, then pushed: the gap inside it goes under the grid's edge.
+        Windows.State state = Windows.split(gridOverOne(), 4, 6, false, PHONE);
+        Windows.Drag drag = Windows.beginDrag(state, Windows.edgeBetween(state, 2, 4, PHONE), 1, PHONE);
+        state = drag.to(drag.maxTravel());
+        Windows.Arranged pushed = Windows.arrange(state, PHONE);
+        Windows.Edge hidden = Windows.edgeBetween(state, 4, 6, PHONE);
+        Windows.Placed five = at(pushed, 5);
+        assertTrue("the gap was pushed out of the grid", hidden.handleY() > hidden.clip.bottom);
+
+        assertEquals(0f, hidden.shownLength(), EPS);
+        TilingInput.Zone zone = TilingInput.edgeZoneAt(hidden.handleX(), hidden.handleY(), W, -50f, H + 50f,
+            0f, 0f, W, H, pushed.edges, 0f, 24f);
+        assertTrue("a finger there is on pane 5 or its own gap, not the hidden one",
+            zone.kind != TilingInput.Zone.Kind.EDGE || pushed.edges.get(zone.column).touches(five.id));
+    }
+
+    @Test
+    public void focusingAPanePushedUnderItsPartsEdgeBringsItAllIn() {
+        Windows.State state = gridOverOne();
+        state = Windows.beginDrag(state, Windows.edgeBetween(state, 2, 4, PHONE), 1, PHONE).to(100f);
+        Windows.Placed four = at(Windows.arrange(Windows.focus(state, 4), PHONE), 4);
+        assertTrue("whole again inside the grid", four.bottom <= four.clip.bottom + EPS && four.top >= four.clip.top - EPS);
     }
 }

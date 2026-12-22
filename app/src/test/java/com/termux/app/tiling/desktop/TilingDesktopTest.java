@@ -594,9 +594,10 @@ public class TilingDesktopTest {
             handle[0] = centre[1];
         });
 
-        assertEquals("the handle followed the finger", y + 60f, handle[0], 6f);
-        assertEquals("the top pane grew by the finger's travel", topBefore[3] + 60, bounds(top)[3], 3);
-        assertEquals("the bottom one slid down by it", bottomBefore[1] + 60, bounds(bottom)[1], 3);
+        float travel = 60f - slop();
+        assertEquals("the handle followed the finger", y + travel, handle[0], 6f);
+        assertEquals("the top pane grew by the finger's travel", topBefore[3] + travel, bounds(top)[3], 3);
+        assertEquals("the bottom one slid down by it", bottomBefore[1] + travel, bounds(bottom)[1], 3);
     }
 
     @Test public void splitGoesPastTheLoopInsideTheWindowDownToTheLeastPane() {
@@ -1887,7 +1888,7 @@ public class TilingDesktopTest {
         });
 
         assertNull("the handle is gone", view.gapHandleCentre());
-        assertEquals("the app laid out taller on release", belowBefore[3] + 120, bounds(below)[3], 2);
+        assertEquals("the app laid out taller on release", belowBefore[3] + 120 - slop(), bounds(below)[3], 2);
         assertEquals("the terminal kept its size", topBefore[3], bounds(top)[3], 2);
         assertEquals("the terminal did not resize", 0, terminalResizes[0]);
         assertEquals("the Linux app resized once", 1, appResizes[0]);
@@ -1908,8 +1909,96 @@ public class TilingDesktopTest {
             seen[1] = inRoot(bottom)[1];
         });
 
-        assertEquals("the handle went with the finger", y + 100f, seen[0], 6f);
-        assertEquals("the bottom window slid with it", at[1] + 100f, seen[1], 3f);
+        assertEquals("the handle went with the finger", y + 100f - slop(), seen[0], 6f);
+        assertEquals("the bottom window slid with it", at[1] + 100f - slop(), seen[1], 3f);
+    }
+
+    /** What a drag's finger crosses before the gap moves (less the px that says which way it went). */
+    private float slop() {
+        return android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
+    }
+
+    /** The page's strip as it draws now. */
+    private static android.graphics.Bitmap drawn(@NonNull TilingDesktopView.Page page) {
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+            page.mStrip.getWidth(), page.mStrip.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        page.mStrip.draw(new android.graphics.Canvas(bitmap));
+        return bitmap;
+    }
+
+    @Test public void theHandleStaysOnItsGapsMiddleAndLightsWhereverAlongItTheFingerIs() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        TilingDesktopView.Page page = pageOf(bottom);
+        com.termux.app.tiling.Windows.Edge edge = page.mEdges.get(0);
+        int middle = Math.round((edge.left + edge.right) / 2f);
+        int gapY = Math.round((edge.top + edge.bottom) / 2f);
+        int resting = drawn(page).getPixel(middle, gapY);
+        int[] at = inRoot(bottom);
+        // Far from the middle, along the same gap.
+        float x = at[0] + bottom.getWidth() * 0.85f;
+        float y = at[1] - 2f;
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200L));
+        assertTrue("lit where it stands, before the finger moves", drawn(page).getPixel(middle, gapY) != resting);
+        touch(android.view.MotionEvent.ACTION_UP, now, now + 200, x, y);
+        idle();
+
+        drag(x, y, 0f, 100f, 5, () -> {
+            float[] centre = view.gapHandleCentre();
+            assertEquals("the middle of the gap, not the finger", at[0] + bottom.getWidth() / 2f, centre[0], 2f);
+        });
+    }
+
+    @Test public void aDragMovesTheGapFromWhereItStoodNotByTheSlopTheFingerCrossed() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int[] at = inRoot(frame(desktop, 2));
+        float slop = android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
+        float gap = pageOf(frame(desktop, 2)).mEdges.get(0).handleY();
+        float[] from = new float[] {at[0] + 40f, at[1] - 2f};
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        touch(android.view.MotionEvent.ACTION_MOVE, now, now + 16, from[0], from[1] + slop + 1f);
+        float[] centre = view.gapHandleCentre();
+        assertNotNull("the drag runs", centre);
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        assertEquals("the gap has barely moved", gap + inRoot(page.mStrip)[1], centre[1], 3f);
+        touch(android.view.MotionEvent.ACTION_UP, now, now + 32, from[0], from[1] + slop + 1f);
+        idle();
+    }
+
+    @Test public void aPaneMadeLongerInAGridNeverShowsItsNeighbourOverThePaneBelow() {
+        // 1 and 3 over 4 and 5, all above pane 2.
+        TilingDesktop desktop = twoRows();
+        long[][] splits = {{1, 1}, {1, 0}, {3, 0}};
+        for (long[] split : splits) {
+            desktop.focusPane(split[0]);
+            idle();
+            assertTrue(desktop.splitFocused(split[1] == 1));
+            idle();
+        }
+        TilingDesktopView.PaneFrame grown = frame(desktop, 3);
+        TilingDesktopView.PaneFrame pushed = frame(desktop, 5);
+        int[] big = inRoot(frame(desktop, 2));
+        int[] at = inRoot(pushed);
+        assertTrue("5 stands under 3", at[1] > inRoot(grown)[1] && at[0] == inRoot(grown)[0]);
+
+        drag(at[0] + pushed.getWidth() / 2f, at[1] - 2f, 0f, 80f + slop(), 6, () -> {
+            assertTrue("it was pushed on", inRoot(pushed)[1] > at[1] + 70);
+            assertTrue("and is cut above the pane below while the finger moves", shownBottom(pushed) <= big[1]);
+        });
+
+        assertTrue("and once it is let go", shownBottom(pushed) <= big[1]);
+        assertEquals("the pane below has not moved", big[1], inRoot(frame(desktop, 2))[1]);
+    }
+
+    /** Where what shows of {@code frame} ends, in the root. */
+    private int shownBottom(TilingDesktopView.PaneFrame frame) {
+        android.graphics.Rect clip = frame.getClipBounds();
+        return inRoot(frame)[1] + (clip == null ? frame.getHeight() : clip.bottom);
     }
 
     @Test public void theRestHandlesAreDrawnByTheStripSoTheyFollowItsSlide() {
@@ -6936,12 +7025,12 @@ public class TilingDesktopTest {
         }
         assertTrue("the edge's drag runs, its handle shows", view.showsGapHandle());
         assertNotNull(view.gapHandleCentre());
-        assertEquals("the handle went with the cursor", y + 100f, view.gapHandleCentre()[1], 6f);
+        assertEquals("the handle went with the cursor", y + 100f - slop(), view.gapHandleCentre()[1], 6f);
         trackpad.button(TrackpadGesture.LEFT, false, now + 100L);
         idle();
 
         assertFalse(view.showsGapHandle());
-        assertEquals("the top window grew by the drag", topBefore[3] + 100, bounds(top)[3], 6);
+        assertEquals("the top window grew by the drag", topBefore[3] + 100 - slop(), bounds(top)[3], 6);
     }
 
     @Test public void theModeGoingOffMidDragCancelsTheCursorsTouch() {

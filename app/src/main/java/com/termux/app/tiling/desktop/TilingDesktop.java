@@ -4241,14 +4241,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // Each window clips its own panes; the edges between them carry the handles (ADR 0048).
             // Folded, the focused pane stands over every window.
             boolean windowed = fullScreen == null && maxed == layout && (covered == null || !covered.folded());
-            Map<Long, Integer> windowOf = new HashMap<>();
-            if (windowed) for (Windows.Placed p : arranged.placed) windowOf.put(p.id, p.window);
+            Map<Long, Windows.Box> clips = windowed ? arranged.clips() : Collections.<Long, Windows.Box>emptyMap();
             // A row that hides its neighbours (folded, maximised, full screen) has none to drag into.
             page.setRowMode(fullScreen != null ? 3 : maxed != layout ? 2 : covered != null && covered.folded() ? 1 : 0);
             // Shortened above the keyboard every pane still shows whole: its edges drag as ever, where they show.
             boolean shortened = covered != null && covered.shortened();
             // Shortened above the keyboard, the windows shorten with their panes: a pushed pane still dissolves at the edge.
-            page.setWindows(shortened ? covered.windows(arranged.windows) : arranged.windows, windowOf, windowed && (covered == null || shortened) ? arranged.edges
+            page.setWindows(shortened ? covered.windows(arranged.windows) : arranged.windows,
+                shortened ? covered.clips(clips) : clips, windowed && (covered == null || shortened) ? arranged.edges
                 : Collections.<Windows.Edge>emptyList(), shortened ? covered.scaleY : 1f);
             // The panes a bare window shows: no rim, no corners. Maximised over the room, a pane is framed.
             Set<Long> bareIds = new HashSet<>();
