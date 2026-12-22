@@ -282,7 +282,11 @@ public class AppDrawerContentCategoriesTest {
         search.setCatalogue(Collections.singletonList(before));
         search.setCatalogue(Collections.singletonList(after));
         layout();
-        assertSame(after, bucket(AppDrawerCategory.SOCIAL).previews().get(0));
+        List<LauncherAppEntry> shown = new java.util.ArrayList<>();
+        for (AppDrawerCategoryBucket tile : content.getCategoryView().getTileAdapter().buckets())
+            shown.addAll(tile.previews());
+        assertFalse(shown.isEmpty());
+        for (LauncherAppEntry entry : shown) assertSame(after, entry);
     }
 
     @Test public void zeroCatalogueShowsNonFocusableEmptyStateAndLeavesBodyAsCloseChrome() {
