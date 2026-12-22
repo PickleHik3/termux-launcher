@@ -818,8 +818,10 @@ public final class DockEdit {
 
     @NonNull
     private static DockParting.Body body(@NonNull DockItem item, int first) {
-        // Only the Apps item gives up width: what no longer fits it goes to its next page.
-        int least = item.block() == DockBlock.PINNED_APPS ? leastWidth(item) : item.width();
+        // Only the app items give up width: a pin that no longer fits goes to the next page, and the
+        // Frequent apps show as many as fit.
+        int least = item.block() == DockBlock.PINNED_APPS || item.block() == DockBlock.FREQUENT_APPS
+            ? leastWidth(item) : item.width();
         return new DockParting.Body(item.line(), item.height(), first, item.width(), least);
     }
 
@@ -1643,6 +1645,16 @@ public final class DockEdit {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         return finish(layouts, kind, layouts.of(kind).withLook(look), null);
+    }
+
+    /** Which apps {@code kind}'s Frequent apps item shows; the layout's usual is kept as no choice. */
+    @NonNull
+    public static Result setFrequentShow(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
+                                         @NonNull com.termux.app.controlbar.dock.FrequentShow show) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        boolean usual = show == com.termux.app.controlbar.dock.FrequentShow.usual(kind);
+        return finish(layouts, kind, layouts.of(kind).withFrequent(usual ? null : show), null);
     }
 
     /** Linux apps follows Terminal's arrangement again; its own is dropped. */

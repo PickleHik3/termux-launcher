@@ -9,4 +9,5 @@
     <string name="app_menu_edit_dock">Editar o Dock</string>
     <string name="app_menu_remove_from_dock">Remover do Dock</string>
     <string name="app_menu_hidden">%s oculto</string>
+    <string name="app_menu_hide_from_frequent">Ocultar daqui</string>
 </resources>

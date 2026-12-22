@@ -420,7 +420,8 @@ public final class DockButtonRows {
         }
         for (DockItem item : row.itemsOf(0)) {
             if (!item.isBlock() || item.first() < 0 || item.end() > DockLayout.UNITS || item.width() < 1) continue;
-            if (item.block() == DockBlock.PINNED_APPS || item.block() == DockBlock.MARKS) continue;
+            if (item.block() == DockBlock.PINNED_APPS || item.block() == DockBlock.FREQUENT_APPS
+                || item.block() == DockBlock.MARKS) continue;
             // The place chip stays whole (the marks give way first); any other block keeps a glyph's room too.
             int glyphs = item.block() == DockBlock.PLACE ? DockCellLayouts.cellsOf(item.width()) : 1;
             float least = minCellPx * glyphs / item.width();

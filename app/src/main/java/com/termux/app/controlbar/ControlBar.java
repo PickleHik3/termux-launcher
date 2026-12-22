@@ -467,7 +467,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** Holds pinned app {@code index}: its notifications and actions, anchored to the held icon, {@code anchor}. */
         void holdPinnedApp(int index, @NonNull View anchor);
 
-
         /**
          * Who hears the keyboard's handle and peek card ({@link KeyboardHandle}): up shows the
          * launcher's keyboard, down puts it away and keeps it down; a drag moves it with the
@@ -734,6 +733,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.notes.keep(DockNotes.EMPTY);
         mFeed.dockWeather.keep(DockWeather.NONE);
         mDeckCarry = new DeckCarry(mView, this::refreshPinnedApps);
+        mView.setFrequentTiles(this::frequentTile);
         mHandle = new FullScreenHandleView(context, this::onHandleRaise);
         // A pill brings its pane back: focusing a minimised pane shows it, on Home's page too.
         mPills = new MinimisedPillsView(context, mDesktop::focusPane);
@@ -1689,6 +1689,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The layout in front's button rows to the view, and its App buttons' icons. */
     private void syncButtonRows() {
+        syncFrequentApps(false);
         syncStatusItems();
         if (mStageKind != null) {
             syncStage();
@@ -1700,6 +1701,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (layout != null) layout = layout.atRest();
         syncStatusItems();
         mView.setPinnedLook(layout == null ? PinnedLook.DEFAULT : layout.look());
+        mView.setFrequentKind(mDockKind);
         DockButtonRows rows = DockButtonRows.of(layout,
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
         if (mItemMove != null) {
@@ -1717,6 +1719,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             mView.setButtonRows(rows, mLandsItem);
             syncAzRow();
         }
+        mView.syncFrequentKind();
         mView.setDockPage(page);
     }
 
@@ -1814,8 +1817,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // With no layout read there is no Dock: status reads as in the Dock, so the top bar asks nothing.
         setStatusInDock(home == null || homeStatus);
         // The top spot draws the top row as the Dock draws any row.
+        if (mTopBar != null) mTopBar.setFrequentKind(mDockKind);
         mFeed.topButtonRows.set(DockButtonRows.of(com.termux.app.controlbar.dock.StatusItems.topAsDock(front),
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME)));
+        if (mTopBar != null) mTopBar.syncFrequentKind();
         // The top bar came or went: Home's pages start under it.
         if (topMoved && mTopHeldListener != null) mTopHeldListener.run();
         pushReading();
@@ -1944,7 +1949,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             : DockButtonRows.stagedInUse(staged, staged, typing, place);
         mView.setStaged(true, stageRows(kind));
         mView.setPinnedLook(staged == null ? PinnedLook.DEFAULT : staged.look());
+        syncFrequentApps(false);
+        mView.setFrequentKind(kind);
         mView.setButtonRows(rows, mStageGlides);
+        mView.syncFrequentKind();
         mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(typing) - 1)));
     }
 
@@ -2695,21 +2703,96 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setPinnedApps(pinnedCopies());
         // The pins on the top row, when the layout puts them there: the same pins, their own icons.
         if (mTopBar != null) mTopBar.setPinnedApps(pinnedCopies());
+        // A pin leaves the Frequent apps beside it, and an icon that changed is drawn there too.
+        mFrequentRanks.clear();
+        syncFrequentApps(true);
+    }
+
+    /** The Frequent apps item's side of the launcher; without one the item stays empty. */
+    public interface FrequentHost {
+        /** The apps {@code show} takes, the most used first; {@code besidePins} leaves out the pinned ones. */
+        @NonNull List<LauncherAppEntry> apps(@NonNull com.termux.app.controlbar.dock.FrequentShow show, boolean besidePins);
+
+        /** {@code entry} as the Dock draws it. */
+        @NonNull ControlBarView.PinnedApp tile(@NonNull LauncherAppEntry entry);
+
+        /** Opens {@code entry}, as a pinned app opens. */
+        void open(@NonNull LauncherAppEntry entry);
+
+        /** Holds {@code entry}: its menu, anchored to the held icon, {@code anchor}. */
+        void hold(@NonNull LauncherAppEntry entry, @NonNull View anchor);
+    }
+
+    @Nullable private FrequentHost mFrequentHost;
+
+    public void setFrequentHost(@NonNull FrequentHost host) {
+        mFrequentHost = host;
+        refreshFrequentApps();
+    }
+
+    /** What the Frequent apps items show, by their choice and whether pins stand beside them; read again on demand. */
+    @NonNull private final java.util.Map<String, List<LauncherAppEntry>> mFrequentRanks = new java.util.HashMap<>();
+
+    /** An app was opened, hidden or shown again, or the catalogue changed: the Frequent apps are ranked again. */
+    public void refreshFrequentApps() {
+        mFrequentRanks.clear();
+        syncFrequentApps(false);
+    }
+
+    /** The Frequent apps to the views whose rows hold them; {@code fresh}: their icons are made again. */
+    private void syncFrequentApps(boolean fresh) {
+        mView.setFrequentApps(frequentApps(false), fresh);
+        if (mTopBar != null) mTopBar.setFrequentApps(frequentApps(true), fresh);
+    }
+
+    /**
+     * The ranked apps of every layout whose rows hold the item: in the top row ({@code top}), or in
+     * the Dock's own. The Dock editor's board stands the staged layout's top row in the Dock too.
+     */
+    @NonNull
+    private java.util.Map<DockLayoutKind, List<LauncherAppEntry>> frequentApps(boolean top) {
+        java.util.Map<DockLayoutKind, List<LauncherAppEntry>> ranked = new java.util.EnumMap<>(DockLayoutKind.class);
+        if (mFrequentHost == null) return ranked;
+        for (DockLayoutKind kind : DockLayoutKind.values()) {
+            DockLayout layout = storedLayout(kind);
+            if (layout == null) continue;
+            boolean holds = false;
+            for (com.termux.app.controlbar.dock.DockRow row : layout.rows()) {
+                holds |= (row.isTop() == top || (!top && kind == mStageKind))
+                    && row.holds(com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS);
+            }
+            if (!holds) continue;
+            com.termux.app.controlbar.dock.FrequentShow show =
+                com.termux.app.controlbar.dock.FrequentShow.of(layout.frequent(), kind);
+            boolean besidePins = layout.holds(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS);
+            ranked.put(kind, mFrequentRanks.computeIfAbsent(show.id() + besidePins,
+                key -> mFrequentHost.apps(show, besidePins)));
+        }
+        return ranked;
+    }
+
+    /** {@code entry}'s tile with an icon of its own, as the pins have ({@link #ownCopy}). */
+    @NonNull
+    private ControlBarView.PinnedApp frequentTile(@NonNull LauncherAppEntry entry) {
+        return ownCopy(mFrequentHost != null ? mFrequentHost.tile(entry) : new ControlBarView.PinnedApp(null,
+            entry.label == null ? "" : entry.label, entry.appRef.packageName, entry));
     }
 
     /** The pinned apps with icons of their own: a view sets bounds on them, so no two views share one. */
     @NonNull
     private List<ControlBarView.PinnedApp> pinnedCopies() {
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
-        for (ControlBarView.PinnedApp app : mHost.pinnedApps()) {
-            Drawable icon = app.icon;
-            Drawable.ConstantState state = icon == null ? null : icon.getConstantState();
-            // An own instance: the bar sets bounds on it, and the drawer may draw the same one.
-            apps.add(new ControlBarView.PinnedApp(
-                state != null ? state.newDrawable(mView.getResources()) : icon, app.label,
-                app.packageName, app.entry, app.folderId));
-        }
+        for (ControlBarView.PinnedApp app : mHost.pinnedApps()) apps.add(ownCopy(app));
         return apps;
+    }
+
+    /** {@code app} with an icon instance of its own: a bar sets bounds on it, and the drawer may draw the same one. */
+    @NonNull
+    private ControlBarView.PinnedApp ownCopy(@NonNull ControlBarView.PinnedApp app) {
+        Drawable icon = app.icon;
+        Drawable.ConstantState state = icon == null ? null : icon.getConstantState();
+        return new ControlBarView.PinnedApp(state != null ? state.newDrawable(mView.getResources()) : icon,
+            app.label, app.packageName, app.entry, app.folderId);
     }
 
     /**
@@ -2990,6 +3073,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
+    public void onFrequentApp(@NonNull LauncherAppEntry app) {
+        if (mFrequentHost != null) mFrequentHost.open(app);
+        used();
+    }
+
+    @Override
+    public void onFrequentAppHeld(@NonNull ControlBarView from, @NonNull LauncherAppEntry app,
+                                  @NonNull android.graphics.Rect cell) {
+        if (mFrequentHost != null) mFrequentHost.hold(app, new PinnedCellAnchor(from.getContext(), from, cell));
+    }
+
+    @Override
+    public boolean onFrequentAppLift(int index, @NonNull Drawable picture, int sizePx, float dx,
+                                     float dy, float rawX, float rawY) {
+        return mDeckCarry.liftFrequent(index, picture, sizePx, dx, dy, rawX, rawY);
+    }
+
+    @Override
     public boolean onPinnedAppLift(int index, @NonNull Drawable picture, int sizePx, float dx,
                                    float dy, float rawX, float rawY) {
         return mDeckCarry.lift(index, picture, sizePx, dx, dy, rawX, rawY);
@@ -3193,6 +3294,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // Wherever the bar stands after a layout pass, the line stands under it, or in its place.
         chromeLayer.getViewTreeObserver().addOnGlobalLayoutListener(this::placeTitleLine);
         bar.setPinnedApps(pinnedCopies());
+        bar.setFrequentTiles(this::frequentTile);
+        bar.setFrequentApps(frequentApps(true), false);
         // The top spot wears the Dock's glass through the same service, one entry while it stands.
         TopSpot spot = bar.topSpot();
         if (spot != null) {

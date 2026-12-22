@@ -2236,17 +2236,17 @@ public final class SuggestionBarView extends GridLayout
     }
 
     public void showAppMenuFor(@NonNull View anchor, @NonNull LauncherAppEntry entry) {
-        showAppMenuFor(anchor, entry, true);
-    }
-
-    /**
-     * As {@link #showAppMenuFor(View, LauncherAppEntry)}; {@code pinned} false is an app the bar
-     * shows without a pin (its Frequent apps), whose card offers Pin, not Remove from dock.
-     */
-    public void showAppMenuFor(@NonNull View anchor, @NonNull LauncherAppEntry entry, boolean pinned) {
         dismissShortcutsPopup();
         AppMenuContext menu = new AppMenuContext(entry, anchor, -1, null, null);
-        menu.fromBar = pinned;
+        menu.fromBar = true;
+        showAppContextPopup(menu);
+    }
+
+    /** The menu of an app in the Dock's Frequent apps item; {@code hide} leaves it out of them. */
+    public void showFrequentAppMenuFor(@NonNull View anchor, @NonNull LauncherAppEntry entry, @NonNull Runnable hide) {
+        dismissShortcutsPopup();
+        AppMenuContext menu = new AppMenuContext(entry, anchor, -1, null, null);
+        menu.hideFromFrequent = hide;
         showAppContextPopup(menu);
     }
 
@@ -6511,11 +6511,13 @@ public final class SuggestionBarView extends GridLayout
         PinnedAppItem folderApp = folderSource ? findFolderApp(sourceFolder, context.folderEntryRef) : null;
         AppMenuPlan.Inputs inputs = new AppMenuPlan.Inputs();
         inputs.source = context.fromBar ? AppMenuPlan.Source.BAR
+            : context.hideFromFrequent != null ? AppMenuPlan.Source.FREQUENT
             : folderSource ? AppMenuPlan.Source.FOLDER_MEMBER
             : context.removeFromHome != null ? AppMenuPlan.Source.HOME
             : topPinned ? AppMenuPlan.Source.PINNED : AppMenuPlan.Source.UNPINNED;
         inputs.pinnedToDock = topPinned || context.fromBar;
-        inputs.onDock = (context.onDock || context.fromBar) && editDockListener != null;
+        inputs.onDock = (context.onDock || context.fromBar || context.hideFromFrequent != null)
+            && editDockListener != null;
         inputs.badged = !linuxApp && LauncherNotificationBadgeStore.hasBadge(packageName);
         inputs.shortcutCount = shortcutCount;
         inputs.androidPackage = !linuxApp;
@@ -6844,6 +6846,12 @@ public final class SuggestionBarView extends GridLayout
             case HIDE:
                 return appMenuItem(R.string.settings_x11_app_drawer_hide, R.drawable.ic_rl_eye_off,
                     () -> hideAppWithUndo(entry));
+            case HIDE_FROM_FREQUENT: {
+                Runnable hide = context.hideFromFrequent;
+                return appMenuItem(R.string.app_menu_hide_from_frequent, R.drawable.ic_rl_eye_off, () -> {
+                    if (hide != null) hide.run();
+                });
+            }
             case FORCE_STOP:
                 return appMenuItem(R.string.app_menu_force_stop, R.drawable.ic_ms_stop_circle,
                     () -> runRootAppAction(entry, RootAction.FORCE_STOP));
@@ -7975,6 +7983,8 @@ public final class SuggestionBarView extends GridLayout
         boolean fromDrawer;
         /** The icon was held on the Trmx bar: the card is the bar's (Remove from dock, Edit dock). */
         boolean fromBar;
+        /** Set for an app of the Dock's Frequent apps item: what its Hide row runs. */
+        @Nullable Runnable hideFromFrequent;
 
         AppMenuContext(
             @NonNull LauncherAppEntry entry,

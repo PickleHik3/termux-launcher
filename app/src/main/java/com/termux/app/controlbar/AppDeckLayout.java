@@ -168,6 +168,23 @@ public final class AppDeckLayout {
         return (apps + perPage - 1) / perPage;
     }
 
+    /** The cells of {@code page}'s apps on {@code deck}, for touch and TalkBack, added to {@code out}. */
+    static void cellsOf(@androidx.annotation.NonNull Geometry deck, int page, float density,
+                        @androidx.annotation.NonNull java.util.List<android.graphics.RectF> out) {
+        // A wide spread's cell owns its share of the row across, never more than a target down, nor
+        // more than its own row of several.
+        // Measured at the band's scale, so a small Icon size or a tight Spacing keeps a whole target down.
+        float layout = deck.layoutDensity > 0f ? deck.layoutDensity : density;
+        float half = Math.min(Math.max(deck.targetPx, COMPACT_TARGET_DP * layout), TARGET_DP * layout) / 2f;
+        if (deck.rowsShown > 1) half = Math.min(half, deck.rowPx / 2f);
+        int shown = deck.shownOn(page);
+        for (int slot = 0; slot < shown; slot++) {
+            float left = deck.slotLeft(slot);
+            float cy = deck.slotCentreY(slot);
+            out.add(new android.graphics.RectF(left, cy - half, left + deck.targetPx, cy + half));
+        }
+    }
+
     /** Where the deck stands while a swipe has travelled {@code dragPx} from page {@code page}. */
     public static float dragPosition(int page, float dragPx, float pageWidthPx, int pages) {
         float pos = page - (pageWidthPx > 0f ? dragPx / pageWidthPx : 0f);

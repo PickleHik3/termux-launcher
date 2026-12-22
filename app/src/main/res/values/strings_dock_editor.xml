@@ -96,6 +96,7 @@
     <string name="dock_editor_nothing_matches">Nothing matches.</string>
     <string name="dock_editor_scroll">Scroll</string>
     <string name="dock_editor_block_apps">Apps</string>
+    <string name="dock_editor_block_frequent">Frequent apps</string>
     <string name="dock_editor_block_az">A–Z</string>
     <string name="dock_editor_block_place">Home and Workspaces</string>
     <string name="dock_editor_block_marks">Open windows</string>
@@ -250,6 +251,13 @@
     <string name="dock_quick_drawer">App drawer</string>
     <!-- A placed Status's pieces and the Apps row's option, on their cards. -->
     <string name="dock_apps_az">A–Z row</string>
+    <string name="dock_frequent_show">Show</string>
+    <string name="dock_frequent_show_all">All apps</string>
+    <string name="dock_frequent_show_linux">Linux apps</string>
+    <string name="dock_frequent_hidden">Hidden apps</string>
+    <string name="dock_frequent_show_again">Show %s again</string>
+    <string name="dock_frequent_menu">App menu</string>
+    <string name="dock_frequent_hidden_notice">%s hidden from frequent apps</string>
     <string name="dock_apps_reflection">Reflection</string>
     <string name="dock_apps_outline">Outline</string>
     <!-- The selected item's size steps, read by TalkBack in place of the corner handle. -->

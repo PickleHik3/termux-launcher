@@ -15,6 +15,8 @@ import android.content.pm.PackageInfo;
 import android.content.pm.ResolveInfo;
 import android.os.Build;
 
+import com.termux.app.controlbar.FrequentAppsSource;
+import com.termux.app.controlbar.dock.FrequentShow;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.shared.termux.TermuxConstants;
@@ -55,7 +57,7 @@ public class LauncherAppDataProviderHiddenAppsTest {
         context.getSharedPreferences(
                 TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
                 Context.MODE_PRIVATE)
-            .edit().remove(HIDDEN_APPS_KEY).commit();
+            .edit().remove(HIDDEN_APPS_KEY).remove("app_launcher_frequent_hidden_v1").commit();
     }
 
     // -- LauncherAppDataProvider.filterHidden: pure, no package manager involved --
@@ -122,6 +124,31 @@ public class LauncherAppDataProviderHiddenAppsTest {
         provider.hiddenApps().setHidden(target.appRef, false);
         assertNotNull("un-hiding restores it to the plain listing",
             onlyEntryFor(pkg, provider.getAllAppsBlocking()));
+    }
+
+    /** The Dock's Frequent apps item leaves out its own hidden apps and, beside the pins, the pinned ones. */
+    @Test public void frequentAppsLeaveOutTheHiddenAndThePinnedWhileTheDrawerKeepsThem() {
+        for (String name : new String[] {"most", "pinned", "hidden", "never"}) installLauncherApp("com.example." + name, "com.example." + name + ".Main");
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        List<LauncherAppEntry> all = provider.getAllAppsBlocking();
+        LauncherAppEntry most = onlyEntryFor("com.example.most", all);
+        LauncherAppEntry pinned = onlyEntryFor("com.example.pinned", all);
+        LauncherAppEntry hidden = onlyEntryFor("com.example.hidden", all);
+        LauncherUsageStatsStore usage = LauncherUsageStatsStore.getInstance(context);
+        for (LauncherAppEntry opened : Arrays.asList(most, most, pinned, hidden, hidden, hidden)) {
+            usage.recordLaunch(opened.appRef.stableId());
+        }
+        LauncherConfigRepository.getInstance(context).savePinnedItems(
+            Collections.singletonList(new com.termux.app.launcher.model.PinnedAppItem(pinned.appRef)));
+        int[] changed = {0};
+        FrequentAppsSource source = new FrequentAppsSource(context, () -> changed[0]++);
+        source.hide(hidden);
+
+        assertEquals("the item is told", 1, changed[0]);
+        assertEquals(Arrays.asList(most, pinned), source.ranked(FrequentShow.ALL, false));
+        assertEquals(Collections.singletonList(most), source.ranked(FrequentShow.ALL, true));
+        assertNotNull("the drawer keeps it", onlyEntryFor("com.example.hidden", provider.getAllApps()));
+        source.close();
     }
 
     @Test public void hidingIsReadLiveEvenAfterTheCatalogueIsRescanned() {

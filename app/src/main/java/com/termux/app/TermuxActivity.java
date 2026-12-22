@@ -13030,6 +13030,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this)
                 .removeIconArtworkListener(mControlBarArtworkListener);
         }
+        if (mFrequentApps != null) {
+            mFrequentApps.close();
+            mFrequentApps = null;
+        }
         com.termux.app.place.layout.LayoutStore.shared(this).removeListener(mLayoutsListener);
         mLayoutsRelayoutHandler.removeCallbacks(mLayoutsRelayout);
         mLandedFrameSettle.drop();
@@ -13836,8 +13840,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mSuggestionBarView.setAppCatalogChangedListener(() -> {
             syncAzScrubLettersAndTint();
             syncPinnedAppsHost();
+            refreshFrequentApps();
         });
         mSuggestionBarView.setHiddenAppsChangedListener(() -> {
+            refreshFrequentApps();
             if (mSheets.appDrawerControllerIfBuilt() != null) {
                 mSheets.appDrawerControllerIfBuilt().onAppCatalogChanged();
             }
@@ -15116,6 +15122,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mSuggestionBarView.setAppCatalogChangedListener(() -> {
             syncAzScrubLettersAndTint();
             syncPinnedAppsHost();
+            refreshFrequentApps();
         });
         mSuggestionBarView.setOverflowInteractionListener(new SuggestionBarView.OverflowInteractionListener() {
             @Override
@@ -31017,7 +31024,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The drawer's catalogue is not the dock's: it refreshes even with the suggestion bar
             // switched off or its view not built yet.
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this)
-                .refreshAsync(null, null);
+                .refreshAsync(null, this::refreshFrequentApps);
         }
         if (mSheets.appDrawerControllerIfBuilt() != null) {
             mSheets.appDrawerControllerIfBuilt().onAppCatalogChanged();
@@ -36855,6 +36862,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBarArtworkListener;
     /** Feeds the Dock layouts to the bar as the store changes them (ADR 0051). */
     @Nullable private com.termux.app.controlbar.dock.DockLayoutStore.Listener mDockLayoutsListener;
+    /** What the Dock's Frequent apps item lists; null while no bar stands. */
+    @Nullable private com.termux.app.controlbar.FrequentAppsSource mFrequentApps;
+
+    /** An app was opened or hidden, or the catalogue changed: the Dock ranks its Frequent apps again. */
+    private void refreshFrequentApps() {
+        if (mControlBar != null) mControlBar.refreshFrequentApps();
+    }
+
     /**
      * Puts the control bar in the pages host, the dock's place: on the accessory stack (the
      * keyboard, when up) and above Android's navigation where the stack does not reach over it.
@@ -36866,6 +36881,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.controlbar.ControlBar.of(mTilingDesktop, () -> {
                 if (saved != null) saved.askToSave();
             }));
+        mControlBar.setFrequentHost(new FrequentAppsHost());
         mControlBar.setOnSheetBehindKeyboardChanged(this::onSheetBehindKeyboardChanged);
         mControlBar.setTintSource(this::controlBarTint);
         // A window's Rename: the launcher's own rename chip, typed with the in-app keyboard, never a system dialog.
@@ -37878,8 +37894,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Opens {@code entry} as the desktop opens an app ({@link com.termux.app.launcher.AppOpen}),
      * for the bar's search, its pinned apps and the A–Z rail: Terminal and a Linux app go to their
      * open window (a new one when there is none), an Android app over the launcher. An app that
-     * started counts as a launch, as v1's dock counts its own (only when its launch worked);
-     * going to a window that is already open is not a launch, as v1 has no such step.
+     * started counts as a launch, as v1's dock counts its own (only when its launch worked), and
+     * going back to a Linux app's open window counts as a use of it: it may stay open for days.
      */
     private void openOnDesktop(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         openOnDesktopLaunched(entry);
@@ -37902,7 +37918,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** A Dock App button's tap (ADR 0051): the app opens as a pinned icon's tap opens it. */
     private void openDockApp(@NonNull String packageName, @Nullable String activity) {
         com.termux.app.launcher.model.LauncherAppEntry entry = dockAppEntry(packageName, activity);
-        if (entry == null) return;
+        if (entry != null) openDockEntry(entry);
+    }
+
+    /** An app on the Dock opens: on the desktop where there is one, else by its launch. */
+    private void openDockEntry(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         if (mTilingDesktop != null) {
             openOnDesktop(entry);
             return;
@@ -37925,7 +37945,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 break;
             case GO_TO_WINDOW:
                 if (com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef)) mTilingDesktop.showTerminal();
-                else mTilingDesktop.showLinuxApp(linuxWindowMatcher(entry));
+                else {
+                    mTilingDesktop.showLinuxApp(linuxWindowMatcher(entry));
+                    recordControlBarLaunch(entry);
+                }
                 break;
             case LAUNCH_NEW_WINDOW:
                 launched = com.termux.app.launcher.LauncherAppLauncher.launchEntryNewWindow(
@@ -38461,6 +38484,40 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return false;
     }
 
+    /** The Dock's Frequent apps item: the launcher's stores behind it, listened to from its first ask. */
+    private final class FrequentAppsHost implements com.termux.app.controlbar.ControlBar.FrequentHost {
+        @NonNull private com.termux.app.controlbar.FrequentAppsSource source() {
+            if (mFrequentApps == null) {
+                mFrequentApps = new com.termux.app.controlbar.FrequentAppsSource(TermuxActivity.this,
+                    () -> mArrangementAutosaveHandler.post(TermuxActivity.this::refreshFrequentApps));
+            }
+            return mFrequentApps;
+        }
+
+        @NonNull @Override public List<com.termux.app.launcher.model.LauncherAppEntry> apps(
+                @NonNull com.termux.app.controlbar.dock.FrequentShow show, boolean besidePins) {
+            // The stores outlive the activity: nothing listens again once it is gone.
+            return isDestroyed() ? Collections.emptyList() : source().ranked(show, besidePins);
+        }
+
+        @NonNull @Override public com.termux.app.controlbar.ControlBarView.PinnedApp tile(
+                @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+            return source().tile(entry);
+        }
+
+        @Override public void open(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+            openDockEntry(entry);
+        }
+
+        @Override public void hold(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry,
+                                   @NonNull View anchor) {
+            if (mSuggestionBarView == null) return;
+            mSuggestionBarView.showFrequentAppMenuFor(anchor, entry, () -> {
+                if (mFrequentApps != null) mFrequentApps.hide(entry);
+            });
+        }
+    }
+
     /** What the control bar reads and does through the activity. */
     private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
         @NonNull @Override public com.termux.app.controlbar.KeyboardHandle.Listener keyboardHandle() {
@@ -38575,20 +38632,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (index < 0 || index >= mControlBarPinned.size() || mControlBarPinned.get(index) == null) return;
             // As the bar's search opens a result: Terminal goes to the terminal open (a new one only
             // when there is none), a Linux app to its window; round 4: every tap opened a Workspace.
-            if (mTilingDesktop != null) {
-                openOnDesktop(mControlBarPinned.get(index));
-                return;
-            }
-            if (com.termux.app.launcher.LauncherAppLauncher.launchEntry(TermuxActivity.this,
-                    mControlBarPinned.get(index))) {
-                recordControlBarLaunch(mControlBarPinned.get(index));
-            }
+            openDockEntry(mControlBarPinned.get(index));
         }
 
         @Override public void holdPinnedApp(int index, @NonNull View anchor) {
             if (index < 0 || index >= mControlBarPinned.size() || mSuggestionBarView == null
                 || mControlBarPinned.get(index) == null) return;
-            mSuggestionBarView.showAppMenuFor(anchor, mControlBarPinned.get(index), true);
+            mSuggestionBarView.showAppMenuFor(anchor, mControlBarPinned.get(index));
         }
 
         @Override public void openSearch() {

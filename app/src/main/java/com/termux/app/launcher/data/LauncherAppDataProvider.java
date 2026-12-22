@@ -64,6 +64,7 @@ public final class LauncherAppDataProvider {
     private final List<Runnable> pendingRefreshCallbacks = new ArrayList<>();
     private final List<WeakReference<IconArtworkListener>> artworkListeners = new ArrayList<>();
     private final LauncherHiddenAppsStore hiddenAppsStore;
+    private final LauncherHiddenAppsStore frequentHiddenAppsStore;
     private boolean loaded;
     /** The catalogue in force holds an entry resolved from a stand-in. See {@link #onIconPackLanded}. */
     private boolean catalogueHasStandIns;
@@ -76,6 +77,7 @@ public final class LauncherAppDataProvider {
         this.iconResolver = new LauncherIconResolver(this.context);
         this.iconPackRepository = IconPackRepository.getInstance(this.context);
         this.hiddenAppsStore = new LauncherHiddenAppsStore(this.context);
+        this.frequentHiddenAppsStore = LauncherHiddenAppsStore.ofFrequentApps(this.context);
         this.iconStore = new LauncherIconStore(
             this.context.getResources(),
             // Sized by the phone already, so only a memory step-down shrinks it (ADR 0065).
@@ -724,6 +726,12 @@ public final class LauncherAppDataProvider {
     @NonNull
     public LauncherHiddenAppsStore hiddenApps() {
         return hiddenAppsStore;
+    }
+
+    /** The apps the user hid from the Dock's Frequent apps item; the drawer still shows them. */
+    @NonNull
+    public LauncherHiddenAppsStore frequentHiddenApps() {
+        return frequentHiddenAppsStore;
     }
 
     @NonNull

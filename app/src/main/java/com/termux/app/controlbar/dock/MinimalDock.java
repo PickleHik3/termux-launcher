@@ -18,7 +18,8 @@ public final class MinimalDock {
     private MinimalDock() {}
 
     private static final Set<DockBlock> AWAY = EnumSet.of(DockBlock.CPU, DockBlock.MEMORY, DockBlock.GPU,
-        DockBlock.BATTERY, DockBlock.WEATHER, DockBlock.MEDIA, DockBlock.PINNED_APPS, DockBlock.AZ);
+        DockBlock.BATTERY, DockBlock.WEATHER, DockBlock.MEDIA, DockBlock.PINNED_APPS, DockBlock.FREQUENT_APPS,
+        DockBlock.AZ);
 
     /** {@code layout} as Minimal draws it; {@code alone} while the Workspace holds one pane at most. */
     @NonNull

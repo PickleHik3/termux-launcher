@@ -138,12 +138,17 @@ final class ToolDrawer {
             if (name != null) drawNamed(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink, name);
             else drawIcon(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink);
         }
-        if (!pinnedToo) return;
-        for (int i = 0; i < mPinnedCells.size() && first + i < pinned.size(); i++) {
+        if (pinnedToo) drawApps(canvas, mPinnedCells, pinned, first, dotPackages);
+    }
+
+    /** The apps of {@code pinned} from {@code first} on as plain icons with their dots, one in each of {@code cells}. */
+    void drawApps(@NonNull Canvas canvas, @NonNull List<RectF> cells, @NonNull List<ControlBarView.PinnedApp> pinned,
+                  int first, @NonNull Set<String> dotPackages) {
+        for (int i = 0; i < cells.size() && first + i < pinned.size(); i++) {
             ControlBarView.PinnedApp app = pinned.get(first + i);
             Drawable icon = app.icon;
             if (icon == null) continue;
-            RectF cell = mPinnedCells.get(i);
+            RectF cell = cells.get(i);
             int size = Math.round(dp(PINNED_ICON_DP));
             int l = Math.round(cell.centerX() - size / 2f);
             int t = Math.round(cell.centerY() - size / 2f);

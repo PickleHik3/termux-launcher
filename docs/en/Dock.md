@@ -37,6 +37,7 @@ removed, the whole Dock included.
   keyboard. A key keeps Termux's gestures: swipe up for its second key, hold to repeat or to lock a
   modifier. These are what the extra keys were.
 - **Apps.** Your pinned apps on a glass deck. Swipe sideways to turn the deck's pages. Made two lines tall or more, it shows a row of apps on each line; turn off **Rows of apps** in its card for one row of bigger icons instead (the switch is greyed out while Apps is one row tall). In edit mode the item's card has two switches, **Reflection** and **Outline**, both on by default and kept for each Dock layout: Reflection mirrors each icon under it, and with Outline off the icons stand bare, with no glass plane around them.
+- **Frequent apps.** The apps you open most, as many as fit. Hold an icon and drag it onto your pinned apps to pin it, or hold it and tap **Hide from here** to leave it out. In edit mode, **Show** in the item's card picks all apps or only Linux apps, and hidden apps are listed there to bring back.
 - **A–Z.** See [A–Z](#az) below.
 - **Where you are.** The Workspaces reel, the Workspace numbers and the window marks.
 - **Status items.** CPU, Memory, GPU, Battery, Weather, Notifications, Clock and Now playing.

@@ -214,6 +214,18 @@ final class DeckArtFeed {
         if (bead) askBead(mBeadAccent);
     }
 
+    /** Holds no app and drops everything rendered: nothing shows this feed's art until apps are set again. */
+    void release() {
+        if (mApps.isEmpty()) return;
+        setApps(java.util.Collections.emptyList());
+        mSize++;
+        if (mRenders != null) mRenders.invalidateAll(mDensity);
+        mShadow = null;
+        mShadowAsked = false;
+        mBead = null;
+        mBeadAsked = false;
+    }
+
     /** The bead for {@code accent}: rendered off the main thread once per accent and size. */
     void askBead(int accent) {
         Renders renders = mRenders;
