@@ -111,22 +111,14 @@ final class TrmxSettingRows {
         row.setPersistent(false);
         row.setTitle(item.titleRes);
         if (item.summaryRes != 0) row.setSummary(item.summaryRes);
-        if (item.page.endsWith("KeyboardLayoutEditorFragment")) {
-            // The editor on the launcher layout (it opens only with the layout named); saving it
-            // makes it the one in use, nothing before.
+        if (TrmxSettingsTree.isLayoutEditor(item.page)) {
             row.setOnPreferenceClickListener(clicked -> {
                 Context host = context;
                 while (host instanceof android.content.ContextWrapper
                     && !(host instanceof com.termux.app.activities.SettingsActivity))
                     host = ((android.content.ContextWrapper) host).getBaseContext();
-                if (host instanceof com.termux.app.activities.SettingsActivity) {
-                    android.os.Bundle args = new android.os.Bundle();
-                    args.putString(com.termux.app.fragments.settings.termux
-                        .KeyboardLayoutEditorFragment.ARG_LAYOUT_ID, "main");
-                    ((com.termux.app.activities.SettingsActivity) host).openScreen(
-                        com.termux.app.fragments.settings.termux.KeyboardLayoutEditorFragment.class,
-                        item.titleRes, args);
-                }
+                if (host instanceof com.termux.app.activities.SettingsActivity)
+                    TrmxSettingsNavigator.openLayoutEditor((com.termux.app.activities.SettingsActivity) host, item.titleRes);
                 return true;
             });
         } else {

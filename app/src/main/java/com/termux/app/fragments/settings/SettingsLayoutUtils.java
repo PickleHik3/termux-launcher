@@ -58,19 +58,21 @@ public final class SettingsLayoutUtils {
     }
 
     private static void applyLayouts(@NonNull PreferenceGroup screen, boolean rootRows) {
-        boolean seenCategory = false;
+        boolean opensPage = true;
         for (int i = 0; i < screen.getPreferenceCount(); i++) {
             Preference preference = screen.getPreference(i);
             if (preference instanceof PreferenceCategory) {
                 preference.setIconSpaceReserved(false);
-                // The first section header on a page has no hairline divider above it.
-                preference.setLayoutResource(seenCategory
-                    ? R.layout.preference_settings_category
-                    : R.layout.preference_settings_category_first);
-                seenCategory = true;
+                // Less air above a header that opens the page; one under other rows keeps it all.
+                preference.setLayoutResource(opensPage
+                    ? R.layout.preference_settings_category_first
+                    : R.layout.preference_settings_category);
+                opensPage = false;
                 applyChildLayouts((PreferenceGroup) preference, rootRows);
             } else {
                 applyItemLayout(preference, rootRows);
+                // The search field keeps its own air below.
+                if (preference.isVisible() && !(preference instanceof SettingsSearchPreference)) opensPage = false;
             }
         }
     }
@@ -163,7 +165,7 @@ public final class SettingsLayoutUtils {
         String key = preference.getKey();
         if (key == null) return false;
         return EDITOR_DOOR_KEYS.contains(key)
-            || key.endsWith(".KeyboardLayoutEditorFragment")
+            || com.termux.app.fragments.settings.trmx.TrmxSettingsTree.isLayoutEditor(key)
             || key.startsWith(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.CARD_KEY_PREFIX)
             || key.equals(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_KEY_PREFIX
                 + com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_ARRANGE_DOCK);

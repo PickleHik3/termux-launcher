@@ -124,7 +124,7 @@ final class TrmxSearchResults {
             row.setSummary(summary(entry, valueText(context, registry.declaration(entry.id), registry.get(entry.id))));
             row.setSingleLineTitle(true);
             SettingsLayoutUtils.applyRowLayout(row);
-            if (entry.kind == TrmxSettingsSearch.Kind.EDIT_MODE) {
+            if (entry.kind == TrmxSettingsSearch.Kind.EDIT_MODE || TrmxSettingsTree.isLayoutEditor(entry.page)) {
                 row.setWidgetLayoutResource(R.layout.preference_widget_editor_door);
             }
             row.setOnPreferenceClickListener(clicked -> {

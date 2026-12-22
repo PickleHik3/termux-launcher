@@ -100,6 +100,10 @@ public final class TrmxChangedFragment extends PreferenceFragmentCompat {
         @Override
         public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
             super.onBindViewHolder(holder);
+            // The button's 48dp holds the glyph's own air: the glyph stands in the chevrons' column.
+            View row = holder.itemView;
+            row.setPaddingRelative(row.getPaddingStart(), row.getPaddingTop(),
+                row.getResources().getDimensionPixelSize(R.dimen.settings_space_xs), row.getPaddingBottom());
             View reset = holder.findViewById(R.id.trmx_settings_reset);
             if (reset != null) reset.setOnClickListener(button -> {
                 if (TrmxSettings.reset(button.getContext(), mId)) mAfterReset.run();
