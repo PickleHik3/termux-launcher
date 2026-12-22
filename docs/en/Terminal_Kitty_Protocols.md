@@ -186,8 +186,8 @@ after; Pixie dust follows kitty's particles.
 default. It needs Android 13 or newer. The CRT and TFT looks cover every terminal pane and the Dock,
 bars and keyboard around them. Starfield shows in the panes only. **Effect strength** sets how much
 of the effect you see, and **Screen curve** (CRT only) how far the panes bend like a tube; the bars
-stay flat so every key is where you touch it. Home itself stays clear: only the terminals floating
-on it wear the effect.
+stay flat so every key is where you touch it. Home itself stays clear: a terminal floating on it
+wears the same effect, and a Terminal widget has a **Screen effect** of its own in its settings.
 
 ## Kitty graphics Tier 2
 <!-- asked: how do I display PNG images in terminal | kitty graphics images are not showing | terminal image previews -->
