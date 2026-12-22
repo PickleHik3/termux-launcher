@@ -218,13 +218,7 @@ public final class DeckPins {
     /** A copy of {@code folder} to put back later: its shape and its apps as they are now. */
     @NonNull
     public static PinnedFolderItem snapshot(@NonNull PinnedFolderItem folder) {
-        PinnedFolderItem copy = new PinnedFolderItem(folder.id, folder.title);
-        copy.rows = folder.rows;
-        copy.cols = folder.cols;
-        copy.tintOverrideEnabled = folder.tintOverrideEnabled;
-        copy.tintColor = folder.tintColor;
-        copy.drawerAnchor = folder.drawerAnchor;
-        copy.dockOnly = folder.dockOnly;
+        PinnedFolderItem copy = folder.emptyCopy(folder.id);
         copy.apps.addAll(folder.apps);
         return copy;
     }

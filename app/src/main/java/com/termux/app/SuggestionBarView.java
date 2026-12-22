@@ -343,6 +343,8 @@ public final class SuggestionBarView extends GridLayout
     private final Map<String, WeakReference<View>> launchTargetViewsByPackage = new HashMap<>();
     private final Map<View, ValueAnimator> launchTouchAnimators = new WeakHashMap<>();
     private final Map<String, LauncherAppEntry> resolvedRefCache = new HashMap<>();
+    /** The {@link LauncherAppDataProvider#catalogueRevision} those were looked up in. */
+    private int resolvedRefCatalogue;
     /**
      * What {@link #resolvePinnedApp} last answered per pinned item, so a dock rebuild does not
      * load each override or pinned-pack drawable from its pack again. Keyed on the item, its
@@ -2637,9 +2639,7 @@ public final class SuggestionBarView extends GridLayout
         for (PinnedItem item : pinnedItems) {
             if (item instanceof PinnedAppItem) {
                 PinnedAppItem appItem = (PinnedAppItem) item;
-                // The launcher's own entries (Terminal, Display) are not installed apps: a catalogue
-                // reload that has not resolved them yet must not take them off the dock.
-                if (com.termux.app.launcher.LauncherEntries.isEntry(appItem.appRef)) {
+                if (staysPinnedUnlisted(appItem.appRef)) {
                     cleaned.add(appItem);
                     continue;
                 }
@@ -2663,7 +2663,7 @@ public final class SuggestionBarView extends GridLayout
                 List<PinnedAppItem> normalizedFolderApps = new ArrayList<>();
                 for (int i = folder.apps.size() - 1; i >= 0; i--) {
                     PinnedAppItem folderApp = folder.apps.get(i);
-                    AppRef normalizedRef = com.termux.app.launcher.LauncherEntries.isEntry(folderApp.appRef)
+                    AppRef normalizedRef = staysPinnedUnlisted(folderApp.appRef)
                         ? folderApp.appRef : resolveNormalizedPinnedRef(folderApp.appRef);
                     if (normalizedRef == null) {
                         changed = true;
@@ -2714,6 +2714,17 @@ public final class SuggestionBarView extends GridLayout
         // was, and the row must not draw a dock the store does not hold.
         pinnedItems = configRepository.loadPinnedItems();
         pinnedPageIndex = DockPagingModel.clampPage(pinnedPageIndex, getPinnedPagesCount());
+    }
+
+    /**
+     * Whether a pin stays when the catalogue does not list it. The launcher's own entries (Terminal,
+     * Display) are not installed apps: a catalogue reload that has not resolved them yet must not
+     * take them off the dock. Nor does switching Show Linux apps in drawer off uninstall one.
+     */
+    private boolean staysPinnedUnlisted(@NonNull AppRef ref) {
+        return com.termux.app.launcher.LauncherEntries.isEntry(ref)
+            || (com.termux.app.x11.X11Apps.isLinuxApp(ref)
+                && !LauncherAppDataProvider.getInstance(getContext()).hasLinuxApps());
     }
 
     @Nullable
@@ -5050,12 +5061,18 @@ public final class SuggestionBarView extends GridLayout
     @Nullable
     private LauncherAppEntry resolveRef(@NonNull AppRef ref) {
         String cacheKey = ref.stableId();
+        if (appDataProvider == null) {
+            appDataProvider = LauncherAppDataProvider.getInstance(getContext());
+        }
+        int catalogue = appDataProvider.catalogueRevision();
+        if (catalogue != resolvedRefCatalogue) {
+            // Not every refresh comes through this row: the palette and the Linux apps have their own.
+            resolvedRefCache.clear();
+            resolvedRefCatalogue = catalogue;
+        }
         LauncherAppEntry cached = resolvedRefCache.get(cacheKey);
         if (cached != null) {
             return cached;
-        }
-        if (appDataProvider == null) {
-            appDataProvider = LauncherAppDataProvider.getInstance(getContext());
         }
         if (!TextUtils.isEmpty(ref.activityName)) {
             LauncherAppEntry exact = appDataProvider.findByRef(ref);
@@ -5065,8 +5082,10 @@ public final class SuggestionBarView extends GridLayout
             }
         }
         // The launcher's entries share one made-up package: the by-package fallbacks below would
-        // answer a Display pin the catalogue does not list with the Terminal entry.
-        if (com.termux.app.launcher.LauncherEntries.isEntry(ref)) return null;
+        // answer a Display pin the catalogue does not list with the Terminal entry. So do the Linux
+        // apps: a removed one would come back as another.
+        if (com.termux.app.launcher.LauncherEntries.isEntry(ref)
+            || com.termux.app.x11.X11Apps.isLinuxApp(ref)) return null;
         if (injectedSuggestionButtons == null) {
             LauncherAppEntry resolved = appDataProvider.findDefaultByPackage(ref.packageName);
             if (resolved != null) {
@@ -8116,11 +8135,17 @@ public final class SuggestionBarView extends GridLayout
     ) {
         Map<String, PinnedIconOverride> existingOverrides = folderIconOverridesByStableId(folder);
         List<PinnedAppItem> selectedApps = new ArrayList<>();
+        Set<String> shown = new HashSet<>();
         for (LauncherAppEntry app : source) {
+            shown.add(app.appRef.stableId());
             if (selectedIds.contains(app.appRef.stableId())) {
                 AppRef ref = resolveForSelectionRef(app.appRef);
                 selectedApps.add(new PinnedAppItem(ref, existingOverrides.get(ref.stableId())));
             }
+        }
+        // What the list could not show was never unticked.
+        for (PinnedAppItem app : folder.apps) {
+            if (!shown.contains(app.appRef.stableId()) && staysPinnedUnlisted(app.appRef)) selectedApps.add(app);
         }
         return normalizePinnedAppItems(selectedApps);
     }
@@ -9479,11 +9504,7 @@ public final class SuggestionBarView extends GridLayout
         }
         if (item instanceof PinnedFolderItem) {
             PinnedFolderItem folder = (PinnedFolderItem) item;
-            PinnedFolderItem copy = new PinnedFolderItem(folder.id, folder.title);
-            copy.rows = folder.rows;
-            copy.cols = folder.cols;
-            copy.tintOverrideEnabled = folder.tintOverrideEnabled;
-            copy.tintColor = folder.tintColor;
+            PinnedFolderItem copy = folder.emptyCopy(folder.id);
             for (PinnedAppItem folderApp : folder.apps) {
                 AppRef ref = folderApp.appRef;
                 copy.apps.add(new PinnedAppItem(ref.copy(), folderApp.iconOverride));
