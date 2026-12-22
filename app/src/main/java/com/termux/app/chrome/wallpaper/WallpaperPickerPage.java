@@ -1308,13 +1308,14 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         }
         if (mApplyAtOnce) {
             addPlusTile();
-            fillGridRow();
+            // With no photos yet the app's own share the plus tile's row.
+            if (mRecentTiles > 0 || mTrmx.isEmpty()) fillGridRow();
             addTrmxTiles();
         }
         stripChanged();
     }
 
-    /** The wallpapers that come with the app, a row of their own under the photos. */
+    /** The wallpapers that come with the app, in a row of their own under the photos. */
     private void addTrmxTiles() {
         for (Map.Entry<String, File> entry : mTrmx.entrySet()) {
             Tile tile = addTile(WallpaperSlots.Choice.photo(entry.getValue()),
@@ -1400,7 +1401,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     private void fillGridRow() {
         LinearLayout last = (LinearLayout) mStrip.getChildAt(mStrip.getChildCount() - 1);
         while (last.getChildCount() < GRID_COLUMNS) {
-            addToGrid(new View(mContext));
+            addToGrid(new GridCell(mContext));
         }
     }
 

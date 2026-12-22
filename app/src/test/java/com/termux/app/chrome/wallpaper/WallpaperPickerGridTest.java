@@ -149,5 +149,14 @@ public class WallpaperPickerGridTest {
         assertEquals("Ridge", ridge.getContentDescription());
         ridge.performClick();
         assertEquals("a try takes no photo's place", 4, page.recentTileCount());
+
+        // With few photos the row above is mostly empty cells, which leave the height to the row below.
+        strip = strip(page(1, true, trmx));
+        strip.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.AT_MOST));
+        assertEquals(strip.getChildAt(0).getMeasuredHeight(), strip.getChildAt(1).getMeasuredHeight());
+
+        assertEquals("with no photos they stand beside the plus tile", 1,
+            strip(page(0, true, trmx)).getChildCount());
     }
 }
