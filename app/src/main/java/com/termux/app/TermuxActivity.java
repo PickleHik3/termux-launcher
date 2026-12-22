@@ -5460,6 +5460,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         mChrome.ledger().markAllBackdropsDirty();
         mAppliedPaneStyleKey = null;
+        applyPaneLook();
     }
 
     /** {@link com.termux.app.chrome.LiveBlurPolicy} as it stands this instant; the switch first, so off costs nothing. */
@@ -36329,6 +36330,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return chip == null ? "" : chip.appId;
                 }, () -> runOnUiThread(this::applyPaneLook));
             mPaneLook.setGlass(this::paneGlass);
+            mPaneLook.setRefraction(() -> mFancierGlassLook);
             // A Float is raised and its glass clear: its title bar's words follow what shows through.
             mPaneLook.setFloatTitleInk((rect, theme) -> {
                 com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.FLOAT);

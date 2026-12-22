@@ -131,6 +131,21 @@ public class TrmxEditModeSearchTest {
     }
 
     @Test
+    public void aHitOnEditLayoutOpensTheEditorOnTheLauncherLayout() {
+        com.termux.app.activities.SettingsActivity activity = Robolectric.buildActivity(
+            com.termux.app.activities.SettingsActivity.class).setup().get();
+        TrmxSettingsNavigator.openPage(activity,
+            com.termux.app.fragments.settings.termux.KeyboardLayoutEditorFragment.class.getName(), null);
+        activity.getSupportFragmentManager().executePendingTransactions();
+        androidx.fragment.app.Fragment shown = activity.getSupportFragmentManager()
+            .findFragmentById(com.termux.R.id.settings);
+        assertTrue(String.valueOf(shown),
+            shown instanceof com.termux.app.fragments.settings.termux.KeyboardLayoutEditorFragment);
+        assertEquals("main", shown.requireArguments().getString(
+            com.termux.app.fragments.settings.termux.KeyboardLayoutEditorFragment.ARG_LAYOUT_ID));
+    }
+
+    @Test
     public void holdingAnEditModeHitOffersCopyAsConfigWithItsLine() {
         TrmxSettings.registry(context).set("look.keyboard.opacity", "35");
         TrmxSettingsSearch.Entry hit = editModeHit("opacity", "Keyboard opacity");

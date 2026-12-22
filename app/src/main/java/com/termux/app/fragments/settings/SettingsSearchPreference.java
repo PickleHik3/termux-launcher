@@ -160,9 +160,9 @@ public final class SettingsSearchPreference extends Preference {
         // do the opposite and hand the field its focus and caret back, or the keyboard drops
         // mid-word. A tap into the field does not always arrive as a click, so focus itself is
         // what marks the reader's interest.
-        input.setOnFocusChangeListener((view, hasFocus) -> {
-            if (hasFocus) mUserFocused = true;
-        });
+        View.OnFocusChangeListener own = input.getOnFocusChangeListener();
+        if (own instanceof FocusWatch) own = ((FocusWatch) own).mFieldsOwn;
+        input.setOnFocusChangeListener(new FocusWatch(this, own));
         if (mUserFocused || !mQuery.isEmpty()) {
             mUserFocused = true;
             if (!input.hasFocus()) input.requestFocus();
@@ -192,5 +192,22 @@ public final class SettingsSearchPreference extends Preference {
         };
         input.addTextChangedListener(watcher);
         input.setTag(R.id.settings_search_input, watcher);
+    }
+
+    /** Notes the reader's interest, and passes the focus on to the field's own listener (its clear button's). */
+    private static final class FocusWatch implements View.OnFocusChangeListener {
+        @NonNull private final SettingsSearchPreference mSearch;
+        @Nullable final View.OnFocusChangeListener mFieldsOwn;
+
+        FocusWatch(@NonNull SettingsSearchPreference search, @Nullable View.OnFocusChangeListener fieldsOwn) {
+            mSearch = search;
+            mFieldsOwn = fieldsOwn;
+        }
+
+        @Override
+        public void onFocusChange(View view, boolean hasFocus) {
+            if (hasFocus) mSearch.mUserFocused = true;
+            if (mFieldsOwn != null) mFieldsOwn.onFocusChange(view, hasFocus);
+        }
     }
 }

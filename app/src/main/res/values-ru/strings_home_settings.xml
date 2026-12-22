@@ -20,7 +20,7 @@
     <string name="settings_home_gestures_helper_summary">Включите службу спец. возможностей лаунчера или подключите Shizuku, чтобы жестом блокировать экран, открывать уведомления и быстрые настройки</string>
     <string name="home_gesture_needs_helper">Для этого жеста включите службу спец. возможностей лаунчера или подключите Shizuku</string>
     <string name="home_gesture_shade_failed">Shizuku не смог это открыть. Проверьте, что он запущен.</string>
-    <string name="home_gesture_no_app">Выберите приложение для этого жеста: Настройки › Главный экран</string>
+    <string name="home_gesture_no_app">Выберите приложение для этого жеста: Настройки › Жесты</string>
     <string name="settings_home_icon_scale_title">Размер значков</string>
     <string name="settings_home_label_size_title">Размер надписей</string>
     <string name="settings_home_label_two_lines_title">Надписи в две строки</string>

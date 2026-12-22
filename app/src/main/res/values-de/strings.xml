@@ -219,7 +219,7 @@
     <string name="settings_home_widgets_header">Home-Widgets</string>
     <string name="settings_widget_pane_enabled_title">Home-Widgets</string>
     <string name="settings_widget_pane_enabled_summary">Zeigt eine Widget-Seite neben dem Terminal</string>
-    <string name="widget_picker_no_space">Kein Platz für ein %1$d × %2$d großes Widget auf dieser %3$d × %4$d großen Seite. In den Einstellungen kannst du das Raster vergrößern.</string>
+    <string name="widget_picker_no_space">Kein Platz für ein %1$d × %2$d großes Widget auf dieser %3$d × %4$d großen Seite. Im Bearbeitungsmodus kannst du das Raster vergrößern.</string>
     <string name="termux_x11_no_display">Kein Display läuft.</string>
     <string name="termux_x11_start_failed">Das Display konnte nicht starten.</string>
     <string name="termux_x11_start_failed_generic">Das Display wurde beim Start beendet.</string>
@@ -259,7 +259,7 @@
     <string name="settings_gui_apps_starter_desktop">Desktop</string>
     <string name="settings_gui_apps_desktop_none">Kein Desktop</string>
     <string name="settings_gui_apps_desktop_none_summary">Nur die Apps oben</string>
-    <string name="settings_gui_apps_desktop_note">Damit der Desktop mit dem Display öffnet, wähle ihn bei „Starten mit“ unter Einstellungen › Linux-Apps.</string>
+    <string name="settings_gui_apps_desktop_note">Damit der Desktop mit dem Display öffnet, wähle ihn bei „Starten mit“ unter Einstellungen › Workspace › Start.</string>
     <string name="settings_gui_apps_step_source">Quelle</string>
     <string name="settings_gui_apps_step_linux">Linux</string>
     <string name="settings_gui_apps_step_apps">Apps</string>
@@ -2759,9 +2759,9 @@
     <string name="weather_card_today">HEUTE</string>
     <string name="weather_card_unavailable">Wetter nicht verfügbar</string>
     <string name="weather_card_unavailable_location">Das Wetter braucht einen Standort</string>
-    <string name="weather_card_location_ask">Sieh die Vorhersage für deinen Ort. Das Wetter nutzt deinen ungefähren Standort oder einen Ort, den du unter Einstellungen → Statusleiste wählst.</string>
+    <string name="weather_card_location_ask">Sieh die Vorhersage für deinen Ort. Das Wetter nutzt deinen ungefähren Standort oder einen Ort, den du im Widget „Wetter“ wählst.</string>
     <string name="weather_card_allow_location">Standort erlauben</string>
-    <string name="weather_card_unavailable_place">%1$s wurde nicht gefunden. Prüfe Einstellungen → Statusleiste.</string>
+    <string name="weather_card_unavailable_place">%1$s wurde nicht gefunden. Tippe auf das Widget „Wetter“, um einen anderen Ort zu wählen.</string>
     <string name="open_guide_title">Zurechtfinden</string>
     <string name="open_guide_summary">Kurze Vorführungen, wie du dich in Trmx bewegst.</string>
     <string name="termux_ai_import_profile">Formateinstellungen des Modells</string>
@@ -3259,7 +3259,7 @@
         <item quantity="other">%d Karten offen</item>
     </plurals>
     <string name="setup_cards_title">Einrichtungskarten</string>
-    <string name="setup_cards_line">Öffnet nur von selbst, wenn eine neue Karte erscheint; du findest sie jederzeit unter Einstellungen › Allgemein › Einrichtung.</string>
+    <string name="setup_cards_line">Öffnet nur von selbst, wenn eine neue Karte erscheint.</string>
     <string name="setup_cards_open_launcher">Launcher öffnen</string>
     <string name="setup_cards_settings">Einstellungen</string>
     <string name="setup_cards_continue">Weiter</string>

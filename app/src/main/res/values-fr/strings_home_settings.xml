@@ -20,7 +20,7 @@
     <string name="settings_home_gestures_helper_summary">Activez le service d’accessibilité du lanceur, ou connectez Shizuku, pour verrouiller l’écran ou ouvrir notifications et réglages rapides d’un geste</string>
     <string name="home_gesture_needs_helper">Activez le service d’accessibilité du lanceur ou connectez Shizuku pour ce geste</string>
     <string name="home_gesture_shade_failed">Shizuku n’a pas pu l’ouvrir. Vérifiez qu’il est lancé.</string>
-    <string name="home_gesture_no_app">Choisissez une appli pour ce geste dans Paramètres › Accueil</string>
+    <string name="home_gesture_no_app">Choisissez une appli pour ce geste dans Paramètres › Gestes</string>
     <string name="settings_home_icon_scale_title">Taille des icônes</string>
     <string name="settings_home_label_size_title">Taille des libellés</string>
     <string name="settings_home_label_two_lines_title">Libellés sur deux lignes</string>
