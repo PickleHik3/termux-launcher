@@ -542,7 +542,7 @@ public final class LauncherAppDataProvider {
         void onIconArtworkInvalidated();
 
         /**
-         * An app was updated or installed, and the catalogue lists it now. Drawings are filed by
+         * An app was updated or installed and the catalogue lists it now, or one left it. Drawings are filed by
          * {@link LauncherAppEntry#artworkId}, so asking again with the new entries is all it takes.
          * For a surface that no refresh of its own redraws.
          */
@@ -739,7 +739,7 @@ public final class LauncherAppDataProvider {
     }
 
     private void applySnapshotLocked(@NonNull Snapshot snapshot) {
-        if (loaded && bringsArtwork(cachedById, snapshot.byId))
+        if (loaded && changesIcons(cachedById, snapshot.byId))
             mainHandler.post(() -> tellArtworkListeners(IconArtworkListener::onAppIconsUpdated));
         catalogueRevision++;
         cachedApps = immutableEntryList(snapshot.apps);
@@ -757,9 +757,10 @@ public final class LauncherAppDataProvider {
         notifyAll();
     }
 
-    /** Whether {@code next} lists an app {@code previous} did not, or another version of one it did. */
-    private static boolean bringsArtwork(@NonNull Map<String, LauncherAppEntry> previous,
+    /** Whether an app came, went or changed its version between {@code previous} and {@code next}. */
+    private static boolean changesIcons(@NonNull Map<String, LauncherAppEntry> previous,
                                          @NonNull Map<String, LauncherAppEntry> next) {
+        if (previous.size() != next.size()) return true;
         for (Map.Entry<String, LauncherAppEntry> listed : next.entrySet()) {
             LauncherAppEntry before = previous.get(listed.getKey());
             if (before == null || before.artworkVersion != listed.getValue().artworkVersion) return true;

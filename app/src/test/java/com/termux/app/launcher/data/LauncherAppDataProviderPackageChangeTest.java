@@ -1,5 +1,6 @@
 package com.termux.app.launcher.data;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -68,6 +69,30 @@ public class LauncherAppDataProviderPackageChangeTest {
             onlyEntryFor(sideloaded, apps));
         assertSame("an untouched package keeps its entry",
             heldEntry, onlyEntryFor(held, apps));
+    }
+
+    /** What draws apps by itself, the Dock's pins among them, hears of an app that left the list too. */
+    @Test public void anAppThatLeavesTheCatalogueIsNewsToWhatDrawsIt() {
+        String gone = "com.example.gone";
+        installLauncherApp(gone, gone + ".Main");
+        installLauncherApp("com.example.held", "com.example.held.Main");
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        provider.getAllAppsBlocking();
+        int[] told = {0};
+        LauncherAppDataProvider.IconArtworkListener listener = new LauncherAppDataProvider.IconArtworkListener() {
+            @Override public void onIconArtworkInvalidated() { }
+            @Override public void onAppIconsUpdated() { told[0]++; }
+        };
+        provider.addIconArtworkListener(listener);
+
+        Intent launcher = new Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER);
+        packages.removeResolveInfosForIntent(launcher, gone);
+        provider.refreshAsync(Collections.emptySet(), null);
+        provider.loadBlockingForTest();
+        shadowOf(android.os.Looper.getMainLooper()).idle();
+
+        assertNull("sanity: it left the list", onlyEntryFor(gone, provider.getAllApps()));
+        assertEquals(1, told[0]);
     }
 
     private void installLauncherApp(String pkg, String activity) {

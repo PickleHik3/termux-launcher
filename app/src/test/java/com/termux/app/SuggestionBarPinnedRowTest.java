@@ -178,10 +178,10 @@ public class SuggestionBarPinnedRowTest {
 
     /** Every Linux app is listed under one package, so looking one up by its package finds any of them. */
     @Test public void aRemovedLinuxAppsPinNeverBecomesAnotherLinuxApp() {
-        AppRef kept = com.termux.app.x11.X11Apps.ref("kept.desktop");
+        AppRef kept = com.termux.app.x11.X11Apps.ref("kept");
         LauncherConfigRepository store = new LauncherConfigRepository(new Store());
         store.savePinnedItems(java.util.Arrays.<PinnedItem>asList(new PinnedAppItem(LauncherEntries.terminal()),
-            new PinnedAppItem(com.termux.app.x11.X11Apps.ref("removed.desktop"))));
+            new PinnedAppItem(com.termux.app.x11.X11Apps.ref("removed"))));
         bar.setConfigRepository(store);
         ReflectionHelpers.setField(bar, "allApps", new ArrayList<>(Collections.singletonList(
             new com.termux.app.launcher.model.LauncherAppEntry(kept, "Kept", null))));
@@ -198,10 +198,10 @@ public class SuggestionBarPinnedRowTest {
     @Test public void linuxPinsStayWhileTheDrawerDoesNotListLinuxApps() {
         PinnedFolderItem folder = new PinnedFolderItem("tools", "Tools");
         folder.apps.add(new PinnedAppItem(LauncherEntries.terminal()));
-        folder.apps.add(new PinnedAppItem(com.termux.app.x11.X11Apps.ref("gimp.desktop")));
+        folder.apps.add(new PinnedAppItem(com.termux.app.x11.X11Apps.ref("gimp")));
         LauncherConfigRepository store = new LauncherConfigRepository(new Store());
         store.savePinnedItems(java.util.Arrays.<PinnedItem>asList(folder,
-            new PinnedAppItem(com.termux.app.x11.X11Apps.ref("firefox.desktop")),
+            new PinnedAppItem(com.termux.app.x11.X11Apps.ref("firefox")),
             new PinnedAppItem(new AppRef("com.example.gone", "com.example.gone.Main"))));
         bar.setConfigRepository(store);
         ReflectionHelpers.setField(bar, "allApps", new ArrayList<>(Collections.singletonList(
@@ -214,8 +214,28 @@ public class SuggestionBarPinnedRowTest {
         List<PinnedItem> left = store.loadPinnedItems();
         assertEquals("only the uninstalled Android app is gone", 2, left.size());
         assertEquals(2, ((PinnedFolderItem) left.get(0)).apps.size());
-        assertEquals(com.termux.app.x11.X11Apps.ref("firefox.desktop").stableId(),
+        assertEquals(com.termux.app.x11.X11Apps.ref("firefox").stableId(),
             ((PinnedAppItem) left.get(1)).appRef.stableId());
+    }
+
+    /** Choose apps cannot show a Linux app the catalogue does not list, so saving must not untick it. */
+    @Test public void savingAFoldersAppsKeepsTheLinuxAppsItCouldNotShow() {
+        AppRef alpha = new AppRef("com.example.alpha", "com.example.alpha.Main");
+        PinnedFolderItem folder = new PinnedFolderItem("tools", "Tools");
+        folder.apps.add(new PinnedAppItem(alpha));
+        folder.apps.add(new PinnedAppItem(com.termux.app.x11.X11Apps.ref("gimp")));
+        List<com.termux.app.launcher.model.LauncherAppEntry> shown = new ArrayList<>(Collections.singletonList(
+            new com.termux.app.launcher.model.LauncherAppEntry(alpha, "Alpha", null)));
+        ReflectionHelpers.setField(bar, "allApps", shown);
+        catalogueListsDisplay(false);
+
+        List<PinnedAppItem> saved = ReflectionHelpers.callInstanceMethod(bar, "collectSelectedFolderApps",
+            ReflectionHelpers.ClassParameter.from(PinnedFolderItem.class, folder),
+            ReflectionHelpers.ClassParameter.from(List.class, shown),
+            ReflectionHelpers.ClassParameter.from(java.util.Set.class, Collections.singleton(alpha.stableId())));
+
+        assertEquals(2, saved.size());
+        assertEquals(com.termux.app.x11.X11Apps.ref("gimp").stableId(), saved.get(1).appRef.stableId());
     }
 
     /** The Display entry is in the catalogue exactly while Linux apps are listed. */

@@ -8135,11 +8135,17 @@ public final class SuggestionBarView extends GridLayout
     ) {
         Map<String, PinnedIconOverride> existingOverrides = folderIconOverridesByStableId(folder);
         List<PinnedAppItem> selectedApps = new ArrayList<>();
+        Set<String> shown = new HashSet<>();
         for (LauncherAppEntry app : source) {
+            shown.add(app.appRef.stableId());
             if (selectedIds.contains(app.appRef.stableId())) {
                 AppRef ref = resolveForSelectionRef(app.appRef);
                 selectedApps.add(new PinnedAppItem(ref, existingOverrides.get(ref.stableId())));
             }
+        }
+        // What the list could not show was never unticked.
+        for (PinnedAppItem app : folder.apps) {
+            if (!shown.contains(app.appRef.stableId()) && staysPinnedUnlisted(app.appRef)) selectedApps.add(app);
         }
         return normalizePinnedAppItems(selectedApps);
     }

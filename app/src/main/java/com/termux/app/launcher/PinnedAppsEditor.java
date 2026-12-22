@@ -40,6 +40,7 @@ import com.termux.R;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.data.LauncherUsageStatsStore;
+import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedFolderItem;
@@ -633,7 +634,11 @@ public final class PinnedAppsEditor {
         if (item instanceof PinnedAppItem) {
             LauncherAppEntry entry = appByStableId.get(((PinnedAppItem) item).appRef.stableId());
             if (entry != null) return entry.label;
-            return ((PinnedAppItem) item).appRef.packageName;
+            AppRef ref = ((PinnedAppItem) item).appRef;
+            // Every Linux app has the same package: its file's name tells it from the others.
+            return com.termux.app.x11.X11Apps.isLinuxApp(ref)
+                ? com.termux.app.x11.X11Apps.desktopFileNameOf(com.termux.app.x11.X11Apps.desktopId(ref))
+                : ref.packageName;
         }
         if (item instanceof PinnedFolderItem) {
             String title = ((PinnedFolderItem) item).title;
