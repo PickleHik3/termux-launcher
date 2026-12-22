@@ -5,8 +5,6 @@
     <string name="wallpaper_kind_shader">Shader</string>
     <string name="wallpaper_kind_label">Tipo de papel de parede</string>
     <string name="wallpaper_moving_needs_live_blur">Papéis de parede com movimento funcionam com o Desfoque ao vivo ligado, em Configurações › Sistema › Bateria e desempenho.</string>
-    <string name="shader_list_heading">Shaders</string>
-    <string name="shader_examples_heading">Exemplos</string>
     <string name="shader_gallery_heading">Galeria</string>
     <string name="shader_gallery_offline">Não é possível acessar a galeria agora</string>
     <string name="shader_gallery_tile">%1$s, da galeria</string>

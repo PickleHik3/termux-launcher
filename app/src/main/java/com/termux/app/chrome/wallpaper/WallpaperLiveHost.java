@@ -447,6 +447,10 @@ public final class WallpaperLiveHost {
                 mStartedKnown = true;
                 VideoStaging.sweepOnce(app);
             });
+            // Before the first list reads them; nothing of this visit is tried yet.
+            final WallpaperMotion playing = readStored();
+            IO.execute(() -> com.termux.app.chrome.scene.ShippedShaders.sweep(app,
+                playing.kind == WallpaperMotion.Kind.SHADER ? playing.id : null));
             showKind(LiveSceneLogic.startKind(readStored(), true));
             // A notification's door opened the picker on one shader: its editor comes up.
             ShaderEditorRequest waiting = ShaderEditorRequest.attach(mRequestTarget);
@@ -1226,11 +1230,24 @@ public final class WallpaperLiveHost {
         goTo(Page.EDITOR, true);
     }
 
+    /** The copy of {@code example} already saved, the one playing first; null when there is none. */
+    @Nullable
+    private String playingCopy(@NonNull ShaderExamples.Example example) {
+        WallpaperMotion now = readStored();
+        return com.termux.app.chrome.scene.ShippedShaders.copyOf(mContext, example,
+            now.kind == WallpaperMotion.Kind.SHADER ? now.id : null);
+    }
+
     /** A bundled example in the editor; nothing is saved until Apply, which saves a copy. */
     private void openExample(@NonNull String slug) {
         if (mList == null || mEditor == null || mReleased) return;
         ShaderExamples.Example example = ShaderExamples.find(mContext, slug);
         if (example == null || example.source == null) return;
+        String copy = playingCopy(example);
+        if (copy != null) {
+            openShader(copy, false);
+            return;
+        }
         mEditor.showExample(example.meta(), example.source, LiveSceneLogic.showsBackToPhoto(readStored()),
             mPicker.alsoPhone().isChecked(), heldReason());
         mEditorSaved = false;
@@ -1416,6 +1433,12 @@ public final class WallpaperLiveHost {
         if (mList == null || mEditor == null || mReleased) return;
         ShaderExamples.Example example = ShaderExamples.find(mContext, slug);
         if (example == null || example.source == null) return;
+        // The copy an earlier tap made plays again, so one shader never becomes a row of them.
+        String copy = playingCopy(example);
+        if (copy != null) {
+            pickShader(copy);
+            return;
+        }
         final ShaderStore.Meta meta = example.meta();
         final String id = ShaderStore.newId();
         final String source = example.source;

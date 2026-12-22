@@ -18,6 +18,7 @@ import com.termux.R;
 import com.termux.app.chrome.scene.SceneThumbView;
 import com.termux.app.chrome.scene.ShaderExamples;
 import com.termux.app.chrome.scene.ShaderStore;
+import com.termux.app.chrome.scene.ShippedShaders;
 import com.termux.app.chrome.scene.WallpaperMotion;
 
 import java.io.File;
@@ -270,14 +271,11 @@ public final class ShaderListPage {
         });
     }
 
-    /** Back to photo shows while a video or a shader is in use; the heading gives its room to the row then. */
+    /** Back to photo shows while a video or a shader is in use. */
     private void applyBackState(@NonNull WallpaperMotion stored) {
         boolean back = LiveSceneLogic.showsBackToPhoto(stored);
         int backVis = back ? View.VISIBLE : View.GONE;
         if (mBack.getVisibility() != backVis) mBack.setVisibility(backVis);
-        View heading = mRoot.findViewById(R.id.shader_list_heading);
-        int headingVis = back ? View.GONE : View.VISIBLE;
-        if (heading.getVisibility() != headingVis) heading.setVisibility(headingVis);
     }
 
     /** Shows the saved shaders with the one in {@code stored} marked, and Back to photo while one moves. */
@@ -287,24 +285,39 @@ public final class ShaderListPage {
         final Context app = mContext.getApplicationContext();
         IO.execute(() -> {
             final List<Loaded> loaded = new ArrayList<>();
+            final List<ShaderExamples.Example> bundled = ShaderExamples.load(app);
+            String playing = null;
             for (ShaderStore.Entry e : ShaderStore.list(app)) {
                 String source = ShaderStore.readText(ShaderStore.sourceFile(app, e.id));
+                // Cleared away since it was listed (ShippedShaders.sweep, on the host's worker).
+                if (source == null && !ShaderStore.sourceFile(app, e.id).isFile()) continue;
                 ShaderStore.Meta meta = ShaderStore.readMeta(app, e.id);
+                boolean inUse = LiveSceneLogic.inUse(stored, e.id);
+                // An untouched copy of a bundled shader is that shader: its own tile stands for it.
+                ShippedShaders.Kind kind = ShippedShaders.kindOf(bundled, source, meta);
+                if (kind == ShippedShaders.Kind.BUNDLED) {
+                    for (ShaderExamples.Example b : bundled) {
+                        if (inUse && ShippedShaders.isCopyOf(b, source, meta)) playing = b.slug;
+                    }
+                    continue;
+                }
+                if (kind == ShippedShaders.Kind.RETIRED && !inUse) continue;
                 loaded.add(new Loaded(e, source, ShaderStore.textureFile(app, e.id, meta),
                     ShaderStore.depthFile(app, e.id, meta), meta.knobs));
             }
             final List<Loaded> examples = new ArrayList<>();
             File home = null;
-            for (ShaderExamples.Example e : ShaderExamples.load(app)) {
+            for (ShaderExamples.Example e : bundled) {
                 // A scene drawn over the photo shows the Home photo it would take.
                 if (e.overPhoto() && home == null) home = WallpaperSlots.homePhoto(app);
                 examples.add(new Loaded(new ShaderStore.Entry(e.slug, e.name), e.source,
                     e.overPhoto() ? home : null, null));
             }
+            final String playingSlug = playing;
             mRoot.post(() -> {
                 if (mReleased || generation != mGeneration) return;
                 mShownGeneration = generation;
-                show(loaded, examples, stored);
+                show(loaded, examples, stored, playingSlug);
             });
         });
         loadGallery(generation, app);
@@ -521,8 +534,9 @@ public final class ShaderListPage {
         return out;
     }
 
+    /** @param playingSlug the bundled shader whose copy is in use, or null */
     private void show(@NonNull List<Loaded> loaded, @NonNull List<Loaded> examples,
-                      @NonNull WallpaperMotion stored) {
+                      @NonNull WallpaperMotion stored, @Nullable String playingSlug) {
         LayoutInflater inflater = LayoutInflater.from(mContext);
         // A rebuild keeps where the row stood; a first fill opens on the leading end, whichever way
         // the page runs (an empty row has no position to keep).
@@ -535,22 +549,13 @@ public final class ShaderListPage {
         final float radius = 16f * dm.density;
         final int accent = com.google.android.material.color.MaterialColors.getColor(mContext,
             androidx.appcompat.R.attr.colorPrimary, 0);
-        for (ShaderEditorLogic.Slot slot : ShaderEditorLogic.listOrder(loaded.size(), examples.size())) {
-            if (slot.kind == ShaderEditorLogic.Slot.EXAMPLES_HEADING) {
-                TextView heading = new TextView(mContext);
-                heading.setText(R.string.shader_examples_heading);
-                heading.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
-                heading.setTextColor(com.google.android.material.color.MaterialColors.getColor(mContext,
-                    com.google.android.material.R.attr.colorOnSurface, 0));
-                heading.setSingleLine(true);
-                heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                heading.setAccessibilityHeading(true);
-                heading.setPaddingRelative(0, 0, Math.round(TILE_GAP_DP * dm.density), 0);
-                mGrid.addView(heading, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                continue;
-            }
-            final boolean example = slot.kind == ShaderEditorLogic.Slot.EXAMPLE;
+        int ownInUse = -1;
+        for (int i = 0; i < loaded.size(); i++) if (LiveSceneLogic.inUse(stored, loaded.get(i).entry.id)) ownInUse = i;
+        int bundledInUse = -1;
+        for (int i = 0; i < examples.size(); i++) if (examples.get(i).entry.id.equals(playingSlug)) bundledInUse = i;
+        for (ShaderEditorLogic.Slot slot
+            : ShaderEditorLogic.listOrder(loaded.size(), examples.size(), ownInUse, bundledInUse)) {
+            final boolean example = slot.bundled;
             final Loaded l = example ? examples.get(slot.index) : loaded.get(slot.index);
             final String id = l.entry.id;
             View tile = inflater.inflate(R.layout.live_scene_tile, null, false);
@@ -558,7 +563,7 @@ public final class ShaderListPage {
             ((SceneThumbView) tile.findViewById(R.id.live_scene_thumb)).setShader(l.source, l.texture, l.depth, l.knobs);
             TextView name = tile.findViewById(R.id.live_scene_name);
             name.setText(l.entry.name);
-            boolean inUse = !example && LiveSceneLogic.inUse(stored, id);
+            boolean inUse = slot.index == (example ? bundledInUse : ownInUse);
             // In use: a border round the thumbnail (the chip is too wide for a third of the page).
             tile.findViewById(R.id.live_scene_in_use).setVisibility(View.GONE);
             LiveAspectFrame frame = tile.findViewById(R.id.live_scene_frame);
@@ -606,7 +611,7 @@ public final class ShaderListPage {
     }
 
     /**
-     * Sizes every tile from the height the page has: that room less the heading, the two buttons
+     * Sizes every tile from the height the page has: that room less the two buttons
      * and one name line (at this font scale) is the thumbnail's height, and its width follows the
      * phone's aspect. Sets a tile's size only when it differs.
      */
@@ -620,8 +625,6 @@ public final class ShaderListPage {
         View content = mRoot.findViewById(R.id.shader_list_content);
         int fixed = content.getPaddingTop() + content.getPaddingBottom()
             + blockHeight(mRoot.findViewById(R.id.shader_list_buttons), width);
-        View heading = mRoot.findViewById(R.id.shader_list_heading);
-        if (heading.getVisibility() != View.GONE) fixed += blockHeight(heading, width);
         if (mBack.getVisibility() != View.GONE) fixed += blockHeight(mBack, width);
         // The name's block is what a tile is taller than its thumbnail by, at this font scale.
         View probe = mTiles.get(0);
@@ -655,7 +658,7 @@ public final class ShaderListPage {
         applyBackState(stored);
         List<Loaded> loaded = new ArrayList<>();
         for (String n : names) loaded.add(new Loaded(new ShaderStore.Entry(n, n), null, null, null));
-        show(loaded, new ArrayList<>(), stored);
+        show(loaded, new ArrayList<>(), stored, null);
     }
 
     /** The gallery as read: {@code scenes}, or null with {@code failed} when it could not be; for tests. */
