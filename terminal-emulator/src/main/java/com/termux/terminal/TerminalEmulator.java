@@ -5066,10 +5066,7 @@ public final class TerminalEmulator {
         final int topRow = (rowsBelowMargin > 0) ? mCursorRow - rowsBelowMargin : mCursorRow;
         final int anchorColumn = mCursorCol;
         if (mInsertMode) {
-            int destinationColumn = anchorColumn + blockColumns;
-            if (destinationColumn < mRightMargin)
-                mScreen.blockCopy(anchorColumn, topRow, mRightMargin - destinationColumn, 1,
-                    destinationColumn, topRow);
+            insertCells(anchorColumn, topRow, blockColumns);
         }
         mScreen.writeTextBlock(anchorColumn, topRow, text, record, getStyle(), mUnderlineColor,
             mCurrentHyperlinkId);
@@ -5657,13 +5654,7 @@ public final class TerminalEmulator {
             && mAboutToAutoWrap == mLastGraphemeAboutToAutoWrap;
         if (mGraphemeClusterer.accept(codePoint, precedingCellIsCurrent)) {
             mScreen.appendCodePointToCell(mLastGraphemeColumn, mLastGraphemeRow, codePoint);
-            if (mGraphemeClusterer.shouldWidenCell()
-                && mScreen.widenCell(mLastGraphemeColumn, mLastGraphemeRow)) {
-                mCursorCol = Math.min(mCursorCol + 1, mRightMargin - 1);
-                mAboutToAutoWrap = mCursorCol == mRightMargin - 1;
-                mLastGraphemeCursorCol = mCursorCol;
-                mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
-            }
+            if (mGraphemeClusterer.shouldWidenCell()) widenFlag(codePoint);
             return;
         }
         final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
@@ -5686,10 +5677,7 @@ public final class TerminalEmulator {
             return;
         }
         if (mInsertMode && displayWidth > 0) {
-            // Move character to right one space.
-            int destCol = mCursorCol + displayWidth;
-            if (destCol < mRightMargin)
-                mScreen.blockCopy(mCursorCol, mCursorRow, mRightMargin - destCol, 1, destCol, mCursorRow);
+            insertCells(mCursorCol, mCursorRow, displayWidth);
         }
         int offsetDueToCombiningChar = ((displayWidth <= 0 && mCursorCol > 0 && !mAboutToAutoWrap) ? 1 : 0);
         int column = mCursorCol - offsetDueToCombiningChar;
@@ -5708,6 +5696,51 @@ public final class TerminalEmulator {
         mLastGraphemeCursorRow = mCursorRow;
         mLastGraphemeCursorCol = mCursorCol;
         mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
+    }
+
+    /**
+     * The flag whose second letter just joined the first takes two cells. Its first letter was
+     * written as a character of one cell, so what a wide character does as it is written is done
+     * here: going to the next line when the row has one cell left, and inserting its other cell.
+     */
+    private void widenFlag(int secondLetter) {
+        // A sized block says itself how many cells its text takes.
+        if (mScreen.isTextSizeCell(mLastGraphemeColumn, mLastGraphemeRow)) return;
+        final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
+        if (mLastGraphemeColumn == mRightMargin - 1) {
+            // Without a next line to go to it stays in its one cell.
+            if (!autoWrap || mRightMargin - mLeftMargin < 2) return;
+            mScreen.setChar(mLastGraphemeColumn, mLastGraphemeRow, ' ', getStyle(), mUnderlineColor,
+                mCurrentHyperlinkId);
+            mScreen.setLineWrap(mCursorRow);
+            if (mCursorRow + 1 < mBottomMargin) {
+                mCursorRow++;
+            } else {
+                scrollDownOneLine();
+            }
+            if (mInsertMode) insertCells(mLeftMargin, mCursorRow, 1);
+            mScreen.setChar(mLeftMargin, mCursorRow, mGraphemeClusterer.firstCodePoint(), getStyle(),
+                mUnderlineColor, mCurrentHyperlinkId);
+            mScreen.appendCodePointToCell(mLeftMargin, mCursorRow, secondLetter);
+            mLastGraphemeColumn = mLeftMargin;
+            mLastGraphemeRow = mCursorRow;
+        }
+        final int column = mLastGraphemeColumn;
+        if (mInsertMode && mScreen.canWidenCell(column, mLastGraphemeRow))
+            insertCells(column + 1, mLastGraphemeRow, 1);
+        final int width = mScreen.widenCell(column, mLastGraphemeRow) ? 2 : 1;
+        if (autoWrap) mAboutToAutoWrap = column == mRightMargin - width;
+        mCursorCol = Math.min(column + width, mRightMargin - 1);
+        mLastGraphemeCursorRow = mCursorRow;
+        mLastGraphemeCursorCol = mCursorCol;
+        mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
+    }
+
+    /** Move what is at {@code column} and after it {@code cells} to the right, up to the right margin. */
+    private void insertCells(int column, int row, int cells) {
+        final int destination = column + cells;
+        if (destination < mRightMargin)
+            mScreen.blockCopy(column, row, mRightMargin - destination, 1, destination, row);
     }
 
     /**

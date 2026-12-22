@@ -918,6 +918,15 @@ public final class TerminalBuffer implements TerminalContent {
         allocateFullLineIfNecessary(externalToInternalRow(row)).appendCodePointToCell(column, codePoint);
     }
 
+    boolean isTextSizeCell(int column, int row) {
+        return allocateFullLineIfNecessary(externalToInternalRow(row)).isTextSizeCell(column);
+    }
+
+    boolean canWidenCell(int column, int row) {
+        if (row < 0 || row >= mScreenRows || column < 0 || column >= mColumns) return false;
+        return allocateFullLineIfNecessary(externalToInternalRow(row)).canWidenCell(column);
+    }
+
     public boolean widenCell(int column, int row) {
         if (row < 0 || row >= mScreenRows || column < 0 || column >= mColumns) return false;
         return allocateFullLineIfNecessary(externalToInternalRow(row)).widenCell(column);

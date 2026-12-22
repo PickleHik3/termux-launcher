@@ -68,6 +68,11 @@ final class GraphemeClusterer {
         return joins;
     }
 
+    /** The code point the current grapheme starts with, or -1 when there is none. */
+    int firstCodePoint() {
+        return mFirstCodePoint;
+    }
+
     boolean shouldWidenCell() {
         return isRegionalIndicator(mFirstCodePoint) && isRegionalIndicator(mLastCodePoint);
     }
