@@ -420,7 +420,17 @@ public final class InstallRun {
     /** Runs the last job again (its first step finishes what the last one left half-done). */
     @MainThread
     public void retry() {
-        if (canRetry() && job != null) launch(job);
+        InstallJob again = job;
+        if (!canRetry() || again == null) return;
+        boolean cut = state == State.INTERRUPTED;
+        launch(again);
+        if (!cut) return;
+        // The launcher closed over all of them at once: one Try again picks them all up, in line.
+        for (Unfinished kept : new ArrayList<>(unfinished)) {
+            if (kept.state != State.INTERRUPTED || kept.job.command.isEmpty()) continue;
+            unfinished.remove(kept);
+            start(kept.job);
+        }
     }
 
     /** The jobs that did not finish and were followed by another, oldest first. */

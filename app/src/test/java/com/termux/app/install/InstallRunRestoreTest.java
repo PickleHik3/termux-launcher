@@ -75,6 +75,21 @@ public class InstallRunRestoreTest {
         assertTrue(run.canRetry());
     }
 
+    @Test public void oneTryAgainPicksUpEverythingTheClosingCutOff() {
+        Context context = ApplicationProvider.getApplicationContext();
+        InstallRun run = InstallRun.get(context);
+        run.start(InstallJob.of(InstallJob.Kind.FIRST_SETUP, "tools"));
+        run.start(InstallJob.of(InstallJob.Kind.LINUX_APPS, "apps"));
+        InstallRun.forgetForTest();
+        run = InstallRun.get(context);
+
+        run.retry();
+
+        assertEquals("tools", run.job().command);
+        assertEquals("apps", run.next().command);
+        assertTrue("nothing is left asking to be tried again", run.unfinished().isEmpty());
+    }
+
     /** No shell exists here, so every run fails: what happens to a failed one when the next takes over. */
     @Test public void aJobThatFailedBeforeTheNextOneStaysToBeTriedAgain() throws Exception {
         InstallRun run = InstallRun.get(ApplicationProvider.getApplicationContext());
