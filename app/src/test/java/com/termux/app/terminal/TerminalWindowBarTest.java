@@ -491,7 +491,7 @@ public class TerminalWindowBarTest {
     @Test
     public void busyPillForAGlyphNamedProcessStillShowsItsName() {
         TerminalWindowBar.WindowItem item =
-            TerminalWindowBar.itemForForegroundProcess("pacman", null).withBusy(true);
+            TerminalWindowBar.itemForForegroundProcess(ApplicationProvider.getApplicationContext(), "pacman", null).withBusy(true);
         assertTrue("the label must carry \"pacman\" beside its icon, not the icon alone",
             item.label.endsWith(" pacman"));
 
@@ -508,7 +508,7 @@ public class TerminalWindowBarTest {
     @Test
     public void itemForForegroundProcessPrefersTheOpenFileForEditors() {
         TerminalWindowBar.WindowItem item =
-            TerminalWindowBar.itemForForegroundProcess("nvim", "app.js");
+            TerminalWindowBar.itemForForegroundProcess(ApplicationProvider.getApplicationContext(), "nvim", "app.js");
         assertTrue(item.label.endsWith(" app.js"));
         assertEquals("nvim editing app.js", item.spokenLabel);
     }
@@ -517,13 +517,13 @@ public class TerminalWindowBarTest {
     @Test
     public void anAgentPaneWearsTheAgentsGlyph() {
         TerminalWindowBar.WindowItem claude =
-            TerminalWindowBar.itemForForegroundProcess("claude", null);
+            TerminalWindowBar.itemForForegroundProcess(ApplicationProvider.getApplicationContext(), "claude", null);
         assertEquals(new String(Character.toChars(0xEC82)), TerminalWindowBar.glyphOf(claude.label));
         assertEquals("claude", claude.label.substring(TerminalWindowBar.leadingGlyphEnd(claude.label)).trim());
-        TerminalWindowBar.WindowItem codex = TerminalWindowBar.itemForNamed("build", "codex");
+        TerminalWindowBar.WindowItem codex = TerminalWindowBar.itemForNamed(ApplicationProvider.getApplicationContext(), "build", "codex");
         assertEquals(new String(Character.toChars(0xEC81)), TerminalWindowBar.glyphOf(codex.label));
         TerminalWindowBar.WindowItem unknown =
-            TerminalWindowBar.itemForForegroundProcess("mystery", null);
+            TerminalWindowBar.itemForForegroundProcess(ApplicationProvider.getApplicationContext(), "mystery", null);
         assertEquals(ProcessGlyphs.DEFAULT, TerminalWindowBar.glyphOf(unknown.label));
     }
 
@@ -531,7 +531,7 @@ public class TerminalWindowBarTest {
     @Test
     public void terminalBrowserWearsItsWholeNameAndTheGlobe() {
         TerminalWindowBar.WindowItem browser =
-            TerminalWindowBar.itemForForegroundProcess("terminal-browser", null);
+            TerminalWindowBar.itemForForegroundProcess(ApplicationProvider.getApplicationContext(), "terminal-browser", null);
         assertEquals(new String(Character.toChars(0xF059F)), TerminalWindowBar.glyphOf(browser.label));
         assertEquals("terminal-browser", TerminalWindowBar.titleOf(browser.label));
         // Every other long name is still cut to nine.

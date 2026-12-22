@@ -912,7 +912,8 @@ public final class LauncherCategorySortService extends Service {
     private void ensureChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) return;
+        if (manager == null) return;
+        // Made again each time: an existing channel only takes the name, in today's language.
         NotificationChannel channel = new NotificationChannel(CHANNEL_ID, getString(R.string.category_sort_channel_name), NotificationManager.IMPORTANCE_LOW);
         channel.setDescription(getString(R.string.category_sort_channel_description));
         manager.createNotificationChannel(channel);

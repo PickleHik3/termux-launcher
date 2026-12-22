@@ -1748,6 +1748,7 @@
     <string name="tai_centre_kind_from_link">по ссылке</string>
     <string name="tai_centre_meta_voice_input">голосовой ввод</string>
     <string name="tai_centre_pill_waiting">В очереди</string>
+    <bool name="tai_centre_ordinal_is_english">false</bool>
     <string name="tai_centre_pill_waiting_at">В очереди · номер %1$s</string>
     <string name="tai_centre_pill_checking">Проверка файла…</string>
     <string name="tai_centre_pill_paused">Приостановлено</string>

@@ -2088,6 +2088,8 @@
         <string name="tai_centre_meta_default">default</string>
         <string name="tai_centre_meta_voice_input">voice input</string>
         <string name="tai_centre_pill_waiting">Waiting</string>
+        <!-- Whether the line below takes "3rd" or "3": it goes with the text, not the phone. -->
+        <bool name="tai_centre_ordinal_is_english">true</bool>
         <string name="tai_centre_pill_waiting_at">Waiting · %1$s in line</string>
         <string name="tai_centre_pill_checking">Checking file…</string>
         <string name="tai_centre_pill_paused">Paused</string>

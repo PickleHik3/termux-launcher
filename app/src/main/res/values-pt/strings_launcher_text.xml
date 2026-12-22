@@ -123,6 +123,7 @@
     <string name="video_variant_no_original">O vídeo original não existe mais.</string>
     <string name="video_variant_failed">Não foi possível preparar a versão de %1$d fps.</string>
     <string name="window_tab_spoken">%1$s em %2$s</string>
+    <string name="window_tab_spoken_editing">%1$s editando %2$s</string>
     <string name="window_tab_spoken_terminal">terminal</string>
     <string name="window_tab_spoken_number">janela %1$d</string>
     <string name="stats_card_app">APP</string>

@@ -2936,8 +2936,10 @@ public final class TerminalWindowBar extends HorizontalScrollView {
      * name says which window it is, the glyph says what it is doing.
      */
     @NonNull
-    public static WindowItem itemForNamed(@NonNull String name, @Nullable String processName) {
-        String spokenProcess = processName == null ? "terminal" : processName;
+    public static WindowItem itemForNamed(@NonNull Context context, @NonNull String name,
+                                          @Nullable String processName) {
+        String spokenProcess = processName == null
+            ? context.getString(R.string.window_tab_spoken_terminal) : processName;
         return new WindowItem(processGlyph(processName) + " " + name,
             name + ", " + spokenProcess);
     }
@@ -2965,11 +2967,12 @@ public final class TerminalWindowBar extends HorizontalScrollView {
      * spinning ring the moment it became busy, with nothing left beside the ring to read.
      */
     @NonNull
-    public static WindowItem itemForForegroundProcess(@NonNull String processName,
+    public static WindowItem itemForForegroundProcess(@NonNull Context context,
+                                                       @NonNull String processName,
                                                        @Nullable String openFile) {
         if (openFile != null) {
             return itemForResolved(processName, truncateFile(openFile),
-                processName + " editing " + openFile);
+                context.getString(R.string.window_tab_spoken_editing, processName, openFile));
         }
         return itemForResolved(processName, truncateProcess(processName), processName);
     }

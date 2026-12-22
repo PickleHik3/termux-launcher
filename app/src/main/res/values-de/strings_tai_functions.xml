@@ -15,8 +15,8 @@
     <string name="tai_fn_raw_text">Rohtext</string>
     <string name="tai_fn_off">Aus</string>
     <string name="tai_fn_not_set">Nicht festgelegt · Modell hinzufügen</string>
-    <string name="tai_fn_remote">Entfernt · %1$s</string>
-    <string name="tai_fn_remote_setup">Entferntes Modell einrichten</string>
+    <string name="tai_fn_remote">Remote · %1$s</string>
+    <string name="tai_fn_remote_setup">Remote-Modell einrichten</string>
     <string name="tai_fn_gpu">GPU</string>
     <string name="tai_fn_cpu">CPU</string>
     <string name="tai_fn_level_light">Leicht</string>
@@ -42,7 +42,7 @@
     <string name="tai_fn_sheet_subtitle">Wähle, was diese Funktion verwendet.</string>
     <string name="tai_fn_section_automatic">Automatisch</string>
     <string name="tai_fn_section_on_phone">Auf diesem Handy</string>
-    <string name="tai_fn_section_remote">Entfernt</string>
+    <string name="tai_fn_section_remote">Remote</string>
     <string name="tai_fn_section_without">Ohne Modell</string>
     <string name="tai_fn_section_get">Modell holen</string>
     <string name="tai_fn_section_extras">Einstellungen</string>
@@ -53,7 +53,7 @@
     <string name="tai_fn_plan_reason_pick">Deine Wahl</string>
     <string name="tai_fn_plan_reason_measured">Auf diesem Handy gemessen</string>
     <string name="tai_fn_plan_reason_default">Für dieses Handy empfohlen</string>
-    <string name="tai_fn_plan_reason_remote">Entfernt · dein Anbieter</string>
+    <string name="tai_fn_plan_reason_remote">Remote · dein Anbieter</string>
     <string name="tai_fn_plan_offer">%1$s verwenden: %2$s× schneller auf diesem Handy</string>
     <string name="tai_fn_gpu_wrong">Antworten sehen falsch aus? CPU verwenden</string>
     <string name="tai_fn_gpu_retry">GPU erneut versuchen</string>

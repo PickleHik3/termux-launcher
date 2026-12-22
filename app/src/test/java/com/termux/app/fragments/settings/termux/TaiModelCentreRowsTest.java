@@ -21,7 +21,6 @@ import org.robolectric.annotation.ConscryptMode;
 
 import java.util.Arrays;
 import java.util.EnumSet;
-import java.util.Locale;
 
 /**
  * The Model centre's row-state mapping: one download record in, the row's pill, meta line, bar and
@@ -197,17 +196,17 @@ public class TaiModelCentreRowsTest {
 
     @Test
     public void ordinalsReadRightPastTheTeens() {
-        assertEquals("1st", TaiModelCentreRows.ordinal(1, Locale.UK));
-        assertEquals("2nd", TaiModelCentreRows.ordinal(2, Locale.UK));
-        assertEquals("3rd", TaiModelCentreRows.ordinal(3, Locale.UK));
-        assertEquals("4th", TaiModelCentreRows.ordinal(4, Locale.UK));
-        assertEquals("11th", TaiModelCentreRows.ordinal(11, Locale.UK));
-        assertEquals("12th", TaiModelCentreRows.ordinal(12, Locale.UK));
-        assertEquals("13th", TaiModelCentreRows.ordinal(13, Locale.UK));
-        assertEquals("21st", TaiModelCentreRows.ordinal(21, Locale.UK));
-        assertEquals("112th", TaiModelCentreRows.ordinal(112, Locale.UK));
+        assertEquals("1st", TaiModelCentreRows.ordinal(1, true));
+        assertEquals("2nd", TaiModelCentreRows.ordinal(2, true));
+        assertEquals("3rd", TaiModelCentreRows.ordinal(3, true));
+        assertEquals("4th", TaiModelCentreRows.ordinal(4, true));
+        assertEquals("11th", TaiModelCentreRows.ordinal(11, true));
+        assertEquals("12th", TaiModelCentreRows.ordinal(12, true));
+        assertEquals("13th", TaiModelCentreRows.ordinal(13, true));
+        assertEquals("21st", TaiModelCentreRows.ordinal(21, true));
+        assertEquals("112th", TaiModelCentreRows.ordinal(112, true));
         // "Na fila · posição 3", never "posição 3rd".
-        assertEquals("3", TaiModelCentreRows.ordinal(3, new Locale("pt")));
+        assertEquals("3", TaiModelCentreRows.ordinal(3, false));
     }
 
     @Test

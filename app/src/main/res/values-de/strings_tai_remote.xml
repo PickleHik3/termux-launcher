@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tai_remote_row_title">Entferntes Modell</string>
+    <string name="tai_remote_row_title">Remote-Modell</string>
     <string name="tai_remote_row_summary_off">Ein Modell von Google, OpenRouter, Groq, Mistral oder deinem eigenen Server verwenden</string>
     <string name="tai_remote_row_summary_on">%1$s auf %2$s</string>
-    <string name="tai_remote_screen_title">Entferntes Modell</string>
+    <string name="tai_remote_screen_title">Remote-Modell</string>
     <string name="tai_remote_server_header">Server</string>
     <string name="tai_remote_model_header">Modell</string>
     <string name="tai_remote_actions_header">Verwalten</string>
@@ -49,7 +49,7 @@
     <string name="tai_remote_images_unchecked">%1$s · nicht geprüft</string>
     <string name="tai_remote_images_checking">Es wird geprüft, ob es Bilder versteht…</string>
     <string name="tai_remote_routing_title">Wann verwenden</string>
-    <string name="tai_remote_routing_prefer_remote">Entferntes bevorzugen</string>
+    <string name="tai_remote_routing_prefer_remote">Remote bevorzugen</string>
     <string name="tai_remote_routing_local_first">Nur wenn kein lokales Modell passt</string>
     <string name="tai_remote_test_title">Verbindung testen</string>
     <string name="tai_remote_test_summary">Eine kurze Nachricht senden und die Antwortzeit messen</string>
@@ -58,8 +58,8 @@
     <string name="tai_remote_test_needs_setup">Lege zuerst Serveradresse und Modell fest</string>
     <string name="tai_remote_remove_title">Entfernen</string>
     <string name="tai_remote_remove_summary">Adresse, Schlüssel und Modell vergessen</string>
-    <string name="tai_remote_remove_confirm_title">Entferntes Modell entfernen?</string>
+    <string name="tai_remote_remove_confirm_title">Remote-Modell entfernen?</string>
     <string name="tai_remote_remove_confirm_message">Serveradresse, API-Schlüssel und Modell werden von diesem Handy gelöscht.</string>
     <string name="tai_remote_remove_action">Entfernen</string>
-    <string name="tai_remote_removed">Entferntes Modell wurde entfernt</string>
+    <string name="tai_remote_removed">Remote-Modell wurde entfernt</string>
 </resources>

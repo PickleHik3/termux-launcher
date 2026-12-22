@@ -34032,7 +34032,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (session == null) {
             return windowName == null
                 ? com.termux.app.terminal.TerminalWindowBar.itemFor(this, null, index)
-                : com.termux.app.terminal.TerminalWindowBar.itemForNamed(windowName, null);
+                : com.termux.app.terminal.TerminalWindowBar.itemForNamed(this, windowName, null);
         }
         int pid = session.getPid();
         com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
@@ -34042,10 +34042,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (windowName != null) {
             String process = info != null && !info.idle ? glyphProcessFor(info)
                 : com.termux.app.terminal.TerminalWindowBar.processName(session.getTitle());
-            return com.termux.app.terminal.TerminalWindowBar.itemForNamed(windowName, process);
+            return com.termux.app.terminal.TerminalWindowBar.itemForNamed(this, windowName, process);
         }
         if (info != null && !info.idle && info.processName != null) {
-            return com.termux.app.terminal.TerminalWindowBar.itemForForegroundProcess(
+            return com.termux.app.terminal.TerminalWindowBar.itemForForegroundProcess(this,
                 glyphProcessFor(info), info.openFile);
         }
         // Idle or not yet resolved: directory basename via the existing title/cwd derivation.

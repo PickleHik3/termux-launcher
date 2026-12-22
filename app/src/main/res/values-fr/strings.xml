@@ -1722,6 +1722,7 @@
     <string name="tai_centre_kind_from_link">depuis un lien</string>
     <string name="tai_centre_meta_voice_input">saisie vocale</string>
     <string name="tai_centre_pill_waiting">En attente</string>
+    <bool name="tai_centre_ordinal_is_english">false</bool>
     <string name="tai_centre_pill_waiting_at">En attente · position %1$s</string>
     <string name="tai_centre_pill_checking">Vérification du fichier…</string>
     <string name="tai_centre_pill_paused">En pause</string>

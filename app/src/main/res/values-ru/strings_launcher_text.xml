@@ -126,6 +126,7 @@
     <string name="video_variant_no_original">Исходного видео больше нет.</string>
     <string name="video_variant_failed">Не удалось подготовить версию %1$d кадр/с.</string>
     <string name="window_tab_spoken">%1$s в %2$s</string>
+    <string name="window_tab_spoken_editing">%1$s, открыт файл %2$s</string>
     <string name="window_tab_spoken_terminal">терминал</string>
     <string name="window_tab_spoken_number">окно %1$d</string>
     <string name="stats_card_app">ПРИЛ.</string>

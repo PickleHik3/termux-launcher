@@ -1256,7 +1256,7 @@
     <string name="notif_history_mask_title">Ocultar códigos de un solo uso</string>
     <string name="notif_history_mask_summary">Los códigos se ocultan antes de guardar una notificación.</string>
     <string name="notif_history_clear">Borrar historial</string>
-    <string name="notif_history_clear_confirm_title">¿Borrar el historial de notificaciones?</string>
+    <string name="notif_history_clear_confirm_title">¿Borrar el historial de avisos?</string>
     <string name="notif_history_clear_confirm_message">Se eliminan todas las notificaciones guardadas. Las apps registradas siguen marcadas.</string>
     <string name="notif_history_cleared">Historial de avisos borrado</string>
     <string name="notif_history_apps_section">Apps</string>
@@ -1722,6 +1722,7 @@
     <string name="tai_centre_kind_from_link">desde enlace</string>
     <string name="tai_centre_meta_voice_input">entrada de voz</string>
     <string name="tai_centre_pill_waiting">En espera</string>
+    <bool name="tai_centre_ordinal_is_english">false</bool>
     <string name="tai_centre_pill_waiting_at">En espera · puesto %1$s</string>
     <string name="tai_centre_pill_checking">Comprobando archivo…</string>
     <string name="tai_centre_pill_paused">En pausa</string>
@@ -3032,7 +3033,7 @@
     <string name="help_topic_appearance_step1">En Global, toca Mínimo, Nítido, Esmerilado, Tintado, Sólido, Prisma o Personalizado.</string>
     <string name="help_topic_appearance_step2">Opacidad, Desenfoque y Tinte están debajo de cada Look.</string>
     <string name="help_topic_appearance_back">Deshacer quita un cambio, Revertir los quita todos y Listo los conserva.</string>
-    <string name="help_topic_appearance_aliases">modo de edición, editar, apariencia, look, mínimo, transparente, esmerilado, tintado, sólido, prisma, personalizado, cristal, desenfoque, colores, editor, personalizar</string>
+    <string name="help_topic_appearance_aliases">modo de edición, editar, apariencia, look, mínimo, nítido, transparente, esmerilado, tintado, sólido, prisma, personalizado, cristal, desenfoque, colores, editor, personalizar</string>
     <string name="help_topic_themes_title">Colores, fuentes y fondo de pantalla</string>
     <string name="help_topic_themes_summary">Haz tuyos los colores, el fondo de pantalla y las fuentes del launcher.</string>
     <string name="help_topic_themes_action">Los colores, el fondo y los iconos están en el modo de edición; las fuentes de la terminal, en Ajustes, Workspace, Fuentes de la terminal.</string>

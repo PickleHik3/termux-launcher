@@ -1696,6 +1696,7 @@
     <string name="tai_centre_kind_from_link">per Link</string>
     <string name="tai_centre_meta_voice_input">Spracheingabe</string>
     <string name="tai_centre_pill_waiting">Wartet</string>
+    <bool name="tai_centre_ordinal_is_english">false</bool>
     <string name="tai_centre_pill_waiting_at">Wartet · Platz %1$s</string>
     <string name="tai_centre_pill_checking">Datei wird geprüft…</string>
     <string name="tai_centre_pill_paused">Pausiert</string>
