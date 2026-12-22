@@ -94,8 +94,8 @@ you. **Sort apps into categories** is for the rest, and offers two ways:
 
 A row above the categories says when a model has better places for your apps: after you delete a
 category, fill one, or keep suggested categories. Tap **Review** to see each app with where it is
-and where it would go, untick any you want to keep, and tap **Move**. The row stays until you answer
-it. If a sort didn't finish, the row offers **Try again**.
+and where it would go, untick any you want to keep, and tap **Move**. Moves that look wrong come first,
+under **Check these**, and only happen if you tick them. The row stays until you answer it. If a sort didn't finish, the row offers **Try again**.
 
 ## The Terminal entry
 <!-- asked: how do I open the terminal from Home | the Terminal entry won't open | open terminal -->

@@ -959,6 +959,8 @@
     <string name="app_drawer_category_review_title_fill">Move apps into %1$s</string>
     <string name="app_drawer_category_review_title_resort">Where the apps go now</string>
     <string name="app_drawer_category_review_title_list">Move apps to your new categories</string>
+    <string name="app_drawer_category_review_check">Check these</string>
+    <string name="app_drawer_category_review_rest">The rest</string>
     <string name="app_drawer_category_review_apply">Move</string>
     <string name="app_drawer_category_review_discard">Don\'t move</string>
     <string name="app_drawer_category_review_later">Not now</string>

@@ -831,6 +831,8 @@
     <string name="app_drawer_category_review_title_fill">Переместить приложения в «%1$s»</string>
     <string name="app_drawer_category_review_title_resort">Куда теперь попадут приложения</string>
     <string name="app_drawer_category_review_title_list">Переместить приложения в новые категории</string>
+    <string name="app_drawer_category_review_check">Проверьте эти</string>
+    <string name="app_drawer_category_review_rest">Остальные</string>
     <string name="app_drawer_category_review_apply">Переместить</string>
     <string name="app_drawer_category_review_discard">Не перемещать</string>
     <string name="app_drawer_category_review_later">Не сейчас</string>

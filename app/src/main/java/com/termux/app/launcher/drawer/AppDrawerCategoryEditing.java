@@ -332,7 +332,7 @@ final class AppDrawerCategoryEditing {
     /** Takes the AI category or turns it down for good; each app is shown with where it is now. */
     private void offerAi() {
         List<LauncherCategoryMoves.Move> moves = aiMoves;
-        boolean[] ticked = AppDrawerCategoryMovesDialog.allTicked(moves);
+        boolean[] ticked = AppDrawerCategoryMovesDialog.firstTicks(moves);
         AppDrawerCategoryMovesDialog.moves(context, list.current().adopting(AppDrawerCategory.AI.slug),
                 context.getString(R.string.app_drawer_category_ai_title), moves, ticked)
             .setPositiveButton(R.string.app_drawer_category_ai_add, (d, which) -> addAi(moves, ticked))
