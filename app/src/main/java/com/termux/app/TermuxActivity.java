@@ -36977,6 +36977,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .addListener(mControlBarPinnedListener);
         mControlBarArtworkListener = new com.termux.app.launcher.data.LauncherAppDataProvider.IconArtworkListener() {
             @Override public void onIconArtworkInvalidated() {
+                mLaunchIconColorCache.evictAll();
                 mArrangementAutosaveHandler.post(() -> {
                     if (mControlBar == null) return;
                     mControlBar.refreshPinnedApps();

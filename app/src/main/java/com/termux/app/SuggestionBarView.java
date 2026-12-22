@@ -343,6 +343,8 @@ public final class SuggestionBarView extends GridLayout
     private final Map<String, WeakReference<View>> launchTargetViewsByPackage = new HashMap<>();
     private final Map<View, ValueAnimator> launchTouchAnimators = new WeakHashMap<>();
     private final Map<String, LauncherAppEntry> resolvedRefCache = new HashMap<>();
+    /** The {@link LauncherAppDataProvider#catalogueRevision} those were looked up in. */
+    private int resolvedRefCatalogue;
     /**
      * What {@link #resolvePinnedApp} last answered per pinned item, so a dock rebuild does not
      * load each override or pinned-pack drawable from its pack again. Keyed on the item, its
@@ -5050,12 +5052,18 @@ public final class SuggestionBarView extends GridLayout
     @Nullable
     private LauncherAppEntry resolveRef(@NonNull AppRef ref) {
         String cacheKey = ref.stableId();
+        if (appDataProvider == null) {
+            appDataProvider = LauncherAppDataProvider.getInstance(getContext());
+        }
+        int catalogue = appDataProvider.catalogueRevision();
+        if (catalogue != resolvedRefCatalogue) {
+            // Not every refresh comes through this row: the palette and the Linux apps have their own.
+            resolvedRefCache.clear();
+            resolvedRefCatalogue = catalogue;
+        }
         LauncherAppEntry cached = resolvedRefCache.get(cacheKey);
         if (cached != null) {
             return cached;
-        }
-        if (appDataProvider == null) {
-            appDataProvider = LauncherAppDataProvider.getInstance(getContext());
         }
         if (!TextUtils.isEmpty(ref.activityName)) {
             LauncherAppEntry exact = appDataProvider.findByRef(ref);

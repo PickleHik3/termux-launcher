@@ -64,6 +64,8 @@ public final class LauncherAppDataProvider {
     private final Map<Character, List<LauncherAppEntry>> letterBuckets = new HashMap<>();
     private final List<Runnable> pendingRefreshCallbacks = new ArrayList<>();
     private final List<WeakReference<IconArtworkListener>> artworkListeners = new ArrayList<>();
+    /** Written under the lock, read without it. */
+    private volatile int catalogueRevision;
     private final LauncherHiddenAppsStore hiddenAppsStore;
     private final LauncherHiddenAppsStore frequentHiddenAppsStore;
     private boolean loaded;
@@ -572,6 +574,11 @@ public final class LauncherAppDataProvider {
         for (IconArtworkListener listener : live) what.accept(listener);
     }
 
+    /** Moves on whenever another catalogue is served: an entry looked up under an older one is asked for again. */
+    public int catalogueRevision() {
+        return catalogueRevision;
+    }
+
     public synchronized boolean hasLoadedApps() {
         return loaded;
     }
@@ -729,6 +736,7 @@ public final class LauncherAppDataProvider {
     private void applySnapshotLocked(@NonNull Snapshot snapshot) {
         if (loaded && bringsArtwork(cachedById, snapshot.byId))
             mainHandler.post(() -> tellArtworkListeners(IconArtworkListener::onAppIconsUpdated));
+        catalogueRevision++;
         cachedApps = immutableEntryList(snapshot.apps);
         cachedById.clear();
         cachedById.putAll(snapshot.byId);

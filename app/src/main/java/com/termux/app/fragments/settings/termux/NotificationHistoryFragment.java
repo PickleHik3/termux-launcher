@@ -4,9 +4,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.drawable.Drawable;
+import android.graphics.drawable.BitmapDrawable;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
@@ -15,7 +13,6 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
-import android.util.LruCache;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -39,6 +36,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.termux.R;
+import com.termux.app.launcher.data.LauncherAppDataProvider;
+import com.termux.app.launcher.icon.PackageIcons;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.notice.AppNotice;
 import com.termux.launcherctl.LauncherCtlNotificationStore;
@@ -83,10 +82,13 @@ public class NotificationHistoryFragment extends Fragment implements TaiBenchLis
     private static final class AppInfo {
         @NonNull final String packageName;
         @NonNull final String label;
+        /** Which version of the app the row draws: an update brings another icon. */
+        final long version;
 
-        AppInfo(@NonNull String packageName, @NonNull String label) {
+        AppInfo(@NonNull String packageName, @NonNull String label, long version) {
             this.packageName = packageName;
             this.label = label;
+            this.version = version;
         }
     }
 
@@ -98,12 +100,7 @@ public class NotificationHistoryFragment extends Fragment implements TaiBenchLis
     });
     private final TaiBenchListAdapter adapter = new TaiBenchListAdapter(this);
     /** Small, byte-bounded icon store: the list can be hundreds of apps long. */
-    private final LruCache<String, Bitmap> icons = new LruCache<String, Bitmap>(ICON_CACHE_BYTES) {
-        @Override
-        protected int sizeOf(String key, Bitmap value) {
-            return value.getByteCount();
-        }
-    };
+    private final PackageIcons icons = new PackageIcons(ICON_CACHE_BYTES);
     @Nullable private List<AppInfo> apps;
     @NonNull private String query = "";
     @Nullable private TermuxAppSharedPreferences preferences;
@@ -141,7 +138,8 @@ public class NotificationHistoryFragment extends Fragment implements TaiBenchLis
         super.onStart();
         preferences = TermuxAppSharedPreferences.build(requireContext());
         rebuild();
-        if (apps == null) load();
+        // Again on every return: an app may have been updated, installed or removed meanwhile.
+        load();
     }
 
     @Override
@@ -160,7 +158,7 @@ public class NotificationHistoryFragment extends Fragment implements TaiBenchLis
 
     @Override
     public void onDestroyView() {
-        icons.evictAll();
+        icons.clear();
         super.onDestroyView();
     }
 
@@ -185,7 +183,8 @@ public class NotificationHistoryFragment extends Fragment implements TaiBenchLis
                     String pkg = info.activityInfo.packageName;
                     if (byPackage.containsKey(pkg)) continue;
                     CharSequence label = info.loadLabel(pm);
-                    byPackage.put(pkg, new AppInfo(pkg, label == null ? pkg : label.toString()));
+                    byPackage.put(pkg, new AppInfo(pkg, label == null ? pkg : label.toString(),
+                        LauncherAppDataProvider.artworkVersionOf(pm, pkg)));
                 }
             } catch (RuntimeException ignored) {
             }
@@ -264,7 +263,7 @@ public class NotificationHistoryFragment extends Fragment implements TaiBenchLis
             }
             for (AppInfo info : ordered) {
                 boolean on = checked.contains(info.packageName);
-                items.add(new TaiBenchListAdapter.Item(TYPE_APP, info.packageName, info.packageName + '|' + on, info));
+                items.add(new TaiBenchListAdapter.Item(TYPE_APP, info.packageName, info.packageName + '|' + on + '|' + info.version, info));
             }
         }
         adapter.submit(items);
@@ -539,39 +538,19 @@ public class NotificationHistoryFragment extends Fragment implements TaiBenchLis
 
     private void bindIcon(@NonNull ImageView target, @NonNull String packageName) {
         target.setTag(packageName);
-        Bitmap cached = icons.get(packageName);
-        if (cached != null) {
-            target.setImageBitmap(cached);
-            return;
-        }
-        target.setImageDrawable(null);
+        // The one held stands until the app's icon as it is now has been read.
+        target.setImageDrawable(icons.peek(packageName));
         Context app = target.getContext().getApplicationContext();
         if (executor.isShutdown()) return;
         int px = TaiBenchViews.dp(app, ICON_DP);
         executor.execute(() -> {
-            Bitmap bitmap = render(app, packageName, px);
-            if (bitmap == null) return;
+            BitmapDrawable icon = icons.read(app, packageName, px);
+            if (icon == null) return;
             handler.post(() -> {
-                if (!isAdded()) return;
-                icons.put(packageName, bitmap);
-                if (packageName.equals(target.getTag())) target.setImageBitmap(bitmap);
+                if (isAdded() && packageName.equals(target.getTag()) && target.getDrawable() != icon)
+                    target.setImageDrawable(icon);
             });
         });
-    }
-
-    /** The app's icon rasterised at the size it is drawn, so the cache holds only what shows. */
-    @Nullable
-    private static Bitmap render(@NonNull Context app, @NonNull String packageName, int px) {
-        try {
-            Drawable drawable = app.getPackageManager().getApplicationIcon(packageName);
-            Bitmap bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
-            Canvas canvas = new Canvas(bitmap);
-            drawable.setBounds(0, 0, px, px);
-            drawable.draw(canvas);
-            return bitmap;
-        } catch (PackageManager.NameNotFoundException | RuntimeException | OutOfMemoryError e) {
-            return null;
-        }
     }
 
     @NonNull
