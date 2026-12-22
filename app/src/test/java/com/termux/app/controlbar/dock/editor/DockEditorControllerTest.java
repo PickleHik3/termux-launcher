@@ -798,6 +798,32 @@ public class DockEditorControllerTest {
             Collections.singletonList(DockEditorGesturesTest.row(0, 110, 160)));
     }
 
+    /** The cells say where what is held can go: a full row shows none, and a taken cell is not a free one. */
+    @Test
+    public void theCellsShowWhereWhatIsHeldCanGo() {
+        controller.open();
+        stage.geometry = oneRowGeometry();
+        DockEditorStage.Row row = stage.geometry.rows.get(0);
+        assertFalse("nothing held", controller.rowTakes(row, null));
+        assertTrue(controller.beginCarry(DockButton.of(DockAct.key("tab")), null));
+        assertTrue(controller.rowTakes(row, null));
+        controller.holdCancel();
+        List<DockItem> full = new ArrayList<>();
+        for (int i = 0; i < DockEditorGestures.CELLS; i++) {
+            full.add(DockItem.button(DockButton.of(DockAct.key("f" + i)), i * DockLayout.LEAST_WIDTH, DockLayout.LEAST_WIDTH));
+        }
+        storeTerminal(DockRow.of(DockRow.Show.ALWAYS, true, full.subList(0, 11)));
+        controller.close();
+        controller.open();
+        assertFalse(controller.cellFree(0, 0, 10));
+        assertTrue(controller.cellFree(0, 0, 11));
+        storeTerminal(DockRow.of(DockRow.Show.ALWAYS, true, full));
+        controller.close();
+        controller.open();
+        assertTrue(controller.beginCarry(DockButton.of(DockAct.key("tab")), null));
+        assertFalse("twelve buttons at their least leave no room", controller.rowTakes(row, null));
+    }
+
     @Test
     public void aHeldButtonIsAddedAtTheCellItIsLiftedOverAsOneStep() {
         controller.open();
@@ -805,9 +831,8 @@ public class DockEditorControllerTest {
         controller.openSheet();
         assertTrue(controller.beginHold(DockButton.of(DockAct.key("tab")), null));
         DockEditorController.Placement over = controller.holdAt(280, 130);
-        // Finger at 280 px: 260 px into the 400 px line, unit 1638; the button stands centred on it.
-        int under = (280 - 20) * DockLayout.UNITS / 400;
-        int first = under - DockLayout.STANDARD_WIDTH / 2;
+        // Finger at 280 px: 260 px into the 400 px line; the button stands centred on it, on the nearest cell.
+        int first = 7 * DockEditorGestures.CELL_UNITS;
         assertEquals("Drop{0/0/" + first + "}", over.drop.toString());
         assertTrue(over.valid);
         assertTrue(controller.holdRelease(280, 130));
@@ -1215,7 +1240,9 @@ public class DockEditorControllerTest {
         for (int i = 0; i < full.length; i++) full[i] = key("k" + i, i);
         DockLayouts shipped = DockLayoutDefaults.shipped(false, false, false);
         stored = DockLayouts.linked(DockLayout.of(Arrays.asList(
-            row(DockRow.Show.TOP, false), row(DockRow.Show.ALWAYS, false, full))),
+            row(DockRow.Show.TOP, false), row(DockRow.Show.ALWAYS, false, full),
+            row(DockRow.Show.ALWAYS, false, full), row(DockRow.Show.ALWAYS, false, full),
+            row(DockRow.Show.KEYBOARD_DOWN, false, full))),
             shipped.of(DockLayoutKind.TERMINAL));
         DockLayouts before = stored;
         controller.open();
@@ -1226,6 +1253,31 @@ public class DockEditorControllerTest {
         String said = screen.notices.get(screen.notices.size() - 1);
         assertNotEquals(DockEdit.AZ_NOT_ON_TOP, said);
         assertEquals("the Dock row's refusal: no room", com.termux.app.controlbar.dock.DockRefusal.NO_ROOM.english, said);
+    }
+
+    /** A tap always finds a place while there is one: a full Dock gets a row, a second clock one that shows while typing. */
+    @Test
+    public void onEditDockATapWithNoRoomMakesARow() {
+        DockItem[] full = new DockItem[DockLayout.UNITS / C];
+        for (int i = 0; i < full.length; i++) full[i] = key("k" + i, i);
+        storeTerminal(row(DockRow.Show.KEYBOARD_DOWN, false, full));
+        controller.open();
+        controller.setBoard(true);
+        controller.picked(entry("block:clock"));
+        List<DockRow> rows = stored.of(DockLayoutKind.TERMINAL).rows();
+        assertEquals(2, rows.size());
+        assertTrue(rows.get(0).holds(DockBlock.CLOCK));
+        assertEquals(DockRow.Show.ALWAYS, rows.get(0).show());
+        assertEquals("undone in one step", 1, controller.changes());
+
+        storeTerminal(new DockRow(Collections.singletonList(Collections.singletonList(
+            DockItem.block(DockBlock.CLOCK, 0, 630))), DockRow.Show.KEYBOARD_DOWN, true));
+        controller.close();
+        controller.open();
+        controller.picked(entry("block:clock"));
+        rows = stored.of(DockLayoutKind.TERMINAL).rows();
+        assertEquals(DockRow.Show.TYPING, rows.get(0).show());
+        assertTrue(rows.get(0).holds(DockBlock.CLOCK) && rows.get(1).holds(DockBlock.CLOCK));
     }
 
     private DockPickerCatalogue.Entry entry(@NonNull String id) {
@@ -1433,8 +1485,8 @@ public class DockEditorControllerTest {
         // Cell 4, the lower half of the band: line 2.
         assertTrue(controller.holdRelease(200, 170));
         DockItem tab = terminalItem(0, 0, "tab");
-        // Centred on the unit under the finger (180 px into the 400 px line).
-        assertEquals(180 * DockLayout.UNITS / 400 - DockLayout.STANDARD_WIDTH / 2, tab.first());
+        // Centred under the finger (180 px into the 400 px line), on the nearest cell.
+        assertEquals(4 * DockEditorGestures.CELL_UNITS, tab.first());
         assertEquals(1, tab.line());
         DockItem esc = terminalItem(0, 0, "esc");
         assertEquals(4 * C, esc.first());

@@ -564,6 +564,7 @@ final class ReadingDrawer {
     private void drawMedia(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull DockItemForm.Form form,
                            @Nullable ReadingGlyphs glyphs, @NonNull String clock, int waiting) {
         com.termux.app.statusbar.TopPaneMediaState state = glyphs == null ? null : glyphs.mediaState();
+        if (state == null) state = mSampleMedia;
         if (state == null) {
             // Nothing plays: the item draws nothing. The Layout board shows its note, so the item can be found and moved.
             releaseCover();
@@ -842,6 +843,7 @@ final class ReadingDrawer {
             case MEDIA: {
                 float pad = dp(ITEM_PAD_DP);
                 String title = glyphs == null ? "" : glyphs.mediaTitle();
+                if (title.isEmpty() && mSampleMedia != null) title = mSampleMedia.title;
                 // Nothing plays: the item draws nothing, but for its note on the Layout board.
                 if (title.isEmpty()) {
                     if (mBoard) drawIdleNote(canvas, cell);
@@ -869,6 +871,13 @@ final class ReadingDrawer {
 
     void setBoard(boolean board) {
         mBoard = board;
+    }
+
+    /** What Now playing shows while nothing plays: a song in the widget list's picture, null on the Dock itself. */
+    @Nullable private com.termux.app.statusbar.TopPaneMediaState mSampleMedia;
+
+    void setSampleMedia(@Nullable com.termux.app.statusbar.TopPaneMediaState sample) {
+        mSampleMedia = sample;
     }
 
     /** Now playing's note, dim, in the middle of {@code cell}: what the Layout board shows while nothing plays. */

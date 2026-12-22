@@ -89,6 +89,22 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @Override public boolean typing() { return mTyping.getAsBoolean(); }
     @Override public int dockInk() { return mDockInk.getAsInt(); }
 
+    /** Cuts the Dock's own glass at a corner radius, for a tile so far in from the list's left edge. */
+    public interface DockGlass {
+        @Nullable android.graphics.drawable.Drawable cut(float radiusPx, @NonNull java.util.function.IntSupplier leftPx);
+    }
+
+    @Nullable private DockGlass mDockGlass;
+
+    public void setDockGlass(@Nullable DockGlass glass) {
+        mDockGlass = glass;
+    }
+
+    @Nullable
+    android.graphics.drawable.Drawable dockGlass(float radiusPx, @NonNull java.util.function.IntSupplier leftPx) {
+        return mDockGlass == null ? null : mDockGlass.cut(radiusPx, leftPx);
+    }
+
     @Override
     public void readExtraKeys(@NonNull Consumer<DockExtraKeysSource.Pages> answer) {
         // The file is read on the activity's background thread; the answer comes back on the main one.
