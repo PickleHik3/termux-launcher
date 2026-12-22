@@ -209,16 +209,16 @@ public final class GlassPrograms {
         program.setLocal(local);
     }
 
+    /** The screen effect's curve on the picture ({@link ScreenCurve}), in the slab's pixels. */
+    public void curve(float bend, @NonNull float[] rect) {
+        if (mProgram != null) mProgram.setCurve(bend, rect[0], rect[1], rect[2], rect[3]);
+        if (mPrevious != null) mPrevious.setCurve(bend, rect[0], rect[1], rect[2], rect[3]);
+    }
+
     /** The rounded rect the rim runs along, in the slab's pixels. */
     public void rect(float left, float top, float right, float bottom, float cornerRadiusPx) {
         if (mProgram != null) mProgram.setRect(left, top, right, bottom, cornerRadiusPx);
         if (mPrevious != null) mPrevious.setRect(left, top, right, bottom, cornerRadiusPx);
-    }
-
-    /** The star-free ring and its smoothing, px, around the frame's corners. */
-    public void starless(float ringPx, float smoothPx) {
-        if (mProgram != null) mProgram.setStarless(ringPx, smoothPx);
-        if (mPrevious != null) mPrevious.setStarless(ringPx, smoothPx);
     }
 
     /** The program the picture is drawn through, or null when it is drawn plain. */

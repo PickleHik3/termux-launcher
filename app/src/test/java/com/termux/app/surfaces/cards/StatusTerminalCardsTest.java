@@ -493,8 +493,7 @@ public class StatusTerminalCardsTest {
         int frost = 8;
 
         @Override public boolean starfieldOffered() {
-            return com.termux.app.terminal.PaneRetroEffect.starfieldOffered(33,
-                com.termux.app.terminal.PaneRetroEffect.terminalGlassOn(true, frost, 0, true));
+            return frost > 0;
         }
         @Override public int effect() {
             return TerminalCard.effectIndex(stored, starfieldOffered());

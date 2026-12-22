@@ -157,44 +157,12 @@ public class PerformancePreferencesFragment extends MaterialPreferenceFragment {
         if (effect != null) {
             Reason reason = PerformanceRowPolicy.terminalEffect(facts);
             effect.setEnabled(reason.enabled());
-            boolean starfield = PaneRetroEffect.starfieldOffered(Build.VERSION.SDK_INT,
-                PaneRetroEffect.terminalGlassOn(prefs.isUseSystemWallpaperEnabled(),
-                    prefs.getTerminalGlassBlurRadius(),
-                    prefs.getTerminalGlassGrain(), prefs.isTerminalBorderEnabled()));
-            offerEffects(effect, starfield);
-            // A stored Starfield that is not offered reads as None, and stays stored: the row
-            // only shows what is stored, so showing it saves nothing.
-            String shown = shownEffect(prefs.getTerminalRetroEffect(), starfield);
-            if (shown != null && !shown.equals(effect.getValue())) {
-                boolean persistent = effect.isPersistent();
-                effect.setPersistent(false);
-                effect.setValue(shown);
-                effect.setPersistent(persistent);
-            }
             // A list shows no value of its own, so a greyed one names the choice the preset wrote.
             CharSequence entry = effect.getEntry();
             effect.setSummary(reason == Reason.SET_BY_LOW_MEMORY_PRESET && entry != null
                 ? getString(R.string.settings_performance_set_by_preset_value, entry)
                 : summary(reason, R.string.settings_performance_terminal_effect_summary));
         }
-    }
-
-    /** The effect the list shows for {@code stored}: None for a Starfield that is not offered. */
-    @Nullable
-    static String shownEffect(@Nullable String stored, boolean starfieldOffered) {
-        if (!starfieldOffered && PaneRetroStyle.STARFIELD.id().equals(stored))
-            return PaneRetroStyle.NONE.id();
-        return stored;
-    }
-
-    /** The effect list without Starfield (the last entry) unless it is offered. */
-    private void offerEffects(@NonNull ListPreference effect, boolean starfieldOffered) {
-        CharSequence[] entries = getResources().getTextArray(R.array.settings_terminal_retro_effect_entries);
-        CharSequence[] values = getResources().getTextArray(R.array.settings_terminal_retro_effect_values);
-        int count = starfieldOffered ? entries.length : entries.length - 1;
-        if (effect.getEntries() != null && effect.getEntries().length == count) return;
-        effect.setEntries(java.util.Arrays.copyOf(entries, count));
-        effect.setEntryValues(java.util.Arrays.copyOf(values, count));
     }
 
     /**

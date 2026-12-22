@@ -1331,6 +1331,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         layerStage = stage != null ? stage : NO_STAGE;
     }
 
+    /** Whether a Linux window has the whole screen. */
+    public boolean isFullscreen() {
+        return fullscreen.isFullscreen();
+    }
+
     /** The frame pipeline's armed step: a promoted window leaves its layer before a frame that moves it. */
     public void beforeDraw() {
         layer.beforeDraw();

@@ -180,6 +180,8 @@
     <string name="edit_mode_cursor_bar">Barra</string>
     <string name="edit_mode_cursor_underline">Sublinhado</string>
     <string name="edit_mode_cursor_blink">Cursor piscante</string>
+    <string name="edit_mode_effect_strength">Intensidade do efeito</string>
+    <string name="edit_mode_effect_curve">Curvatura da tela</string>
     <string name="edit_mode_effects">Efeitos</string>
     <string name="edit_mode_effects_show">Mostrar efeitos</string>
     <string name="edit_mode_effects_hide">Ocultar efeitos</string>

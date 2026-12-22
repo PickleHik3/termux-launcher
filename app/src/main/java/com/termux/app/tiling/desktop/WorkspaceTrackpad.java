@@ -99,6 +99,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
     @NonNull private final float[] mArea = new float[4];
     @NonNull private final int[] mDeskAt = new int[2];
     @NonNull private final int[] mViewAt = new int[2];
+    @NonNull private final float[] mPicturePoint = new float[2];
     @NonNull private final MotionEvent.PointerProperties[] mProps = {new MotionEvent.PointerProperties()};
     @NonNull private final MotionEvent.PointerCoords[] mCoords = {new MotionEvent.PointerCoords()};
     private final Runnable mHold = this::holdDue;
@@ -518,7 +519,10 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         }
     }
 
-    /** Desktop point into {@code view}'s own px, in {@link #mCoords}; false when the view is not on screen. */
+    /**
+     * Desktop point into {@code view}'s own px, in {@link #mCoords}; false when the view is not on
+     * screen. A terminal whose picture is bent gets the point that shows there, as a touch does.
+     */
     private boolean toView(@NonNull View view, float x, float y) {
         if (!view.isAttachedToWindow()) return false;
         mDesk.locationInWindow(mDeskAt);
@@ -526,6 +530,15 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         mCoords[0].clear();
         mCoords[0].x = x + mDeskAt[0] - mViewAt[0];
         mCoords[0].y = y + mDeskAt[1] - mViewAt[1];
+        TerminalView.PictureMap map = view instanceof TerminalView
+            ? ((TerminalView) view).getPictureMap() : null;
+        if (map != null) {
+            mPicturePoint[0] = mCoords[0].x;
+            mPicturePoint[1] = mCoords[0].y;
+            map.source(mPicturePoint);
+            mCoords[0].x = mPicturePoint[0];
+            mCoords[0].y = mPicturePoint[1];
+        }
         return true;
     }
 

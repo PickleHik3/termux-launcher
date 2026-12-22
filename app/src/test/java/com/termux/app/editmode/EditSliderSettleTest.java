@@ -137,7 +137,6 @@ public class EditSliderSettleTest {
         @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
         @Override public void openSettings() { }
         @Override public boolean refractionTunable() { return false; }
-        @Override public boolean terminalGlassOn() { return true; }
     }
 
     /** The same, with a front place the test moves between Home (0) and a Workspace. */

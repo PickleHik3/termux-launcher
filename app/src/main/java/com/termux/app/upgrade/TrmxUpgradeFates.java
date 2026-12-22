@@ -98,6 +98,8 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.TERMINAL_CONTRAST.id, Fate.FRESH);
         m.put(SettingDeclarations.CURSOR_TRAIL.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT.id, Fate.FRESH);
+        m.put(SettingDeclarations.TERMINAL_EFFECT_STRENGTH.id, Fate.FRESH);
+        m.put(SettingDeclarations.TERMINAL_EFFECT_CURVE.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_SCREEN_EVENTS.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT_COMPOSITE.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_ADAPTIVE_LEGIBILITY.id, Fate.FRESH);

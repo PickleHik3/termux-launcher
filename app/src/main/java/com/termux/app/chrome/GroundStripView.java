@@ -340,6 +340,22 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         stackChanged();
     }
 
+    private float mBareCurve;
+    /** The curve's rect on screen, and the same in the glass's own px. */
+    @NonNull private final float[] mBareCurveRect = new float[4];
+    @NonNull private final float[] mBareCurveOwn = new float[4];
+
+    /**
+     * The bare window's picture is curved by {@code bend} over {@code rect} on screen, 0 for a flat
+     * one: its glass here is curved by the same map, so the two meet with no seam.
+     */
+    public void setBareCurve(float bend, @NonNull float[] rect) {
+        if (bend == mBareCurve && (bend == 0f || java.util.Arrays.equals(rect, mBareCurveRect))) return;
+        mBareCurve = bend;
+        System.arraycopy(rect, 0, mBareCurveRect, 0, 4);
+        stackChanged();
+    }
+
     /** {@link #setChromeSeesWindow}. */
     private boolean mChromeSeesWindow;
     private int mWindowGround;
@@ -1093,6 +1109,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         Rect bounds = glass.getBounds();
         if (bounds.left != l || bounds.top != t || bounds.right != r || bounds.bottom != b)
             glass.setBounds(l, t, r, b);
+        for (int i = 0; i < 4; i++) mBareCurveOwn[i] = mBareCurveRect[i] - mBareAt[i & 1];
+        ScreenCurve.apply(glass, mBareCurve, mBareCurveOwn);
         glass.draw(canvas);
         canvas.restoreToCount(save);
     }

@@ -171,6 +171,8 @@
     <string name="edit_mode_contrast">Contraste</string>
     <string name="edit_mode_cursor_trail">Estela del cursor</string>
     <string name="edit_mode_effect">Efecto de pantalla</string>
+    <string name="edit_mode_effect_strength">Intensidad del efecto</string>
+    <string name="edit_mode_effect_curve">Curvatura de la pantalla</string>
     <string name="edit_mode_font_size">Tamaño de la fuente de la terminal</string>
     <string name="edit_mode_colour_scheme">Colores de la terminal</string>
     <string name="edit_mode_scheme_wallpaper">Colores del fondo de pantalla</string>

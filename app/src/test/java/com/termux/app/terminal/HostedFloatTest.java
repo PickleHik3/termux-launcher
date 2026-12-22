@@ -128,6 +128,43 @@ public class HostedFloatTest {
     }
 
     @Test
+    @Config(sdk = android.os.Build.VERSION_CODES.TIRAMISU)
+    public void aWidgetKeepsItsOwnScreenEffectAndAFloatFollowsTheOneTheTerminalsShare() {
+        TerminalSession inWidget = terminal();
+        TerminalSession inFloat = terminal();
+        FrameLayout floatFrame = new FrameLayout(mCell.getContext());
+        mCell.addView(floatFrame);
+        mSlot.effect = PaneRetroStyle.NONE;
+        mController.attachHostedFloat(mController.openHostedFloat(inWidget,
+            HostedOwner.terminalWidget(WIDGET_ID)), mSlot);
+        mController.attachHostedFloat(mController.openHostedFloat(inFloat,
+            HostedOwner.workspacePane(1)), new Slot(floatFrame, mCell));
+
+        mController.setRetroEffectPreference("crt_green");
+        assertEquals("not asked for", PaneRetroStyle.NONE, effectOn(mSlot.paneFrame));
+        assertEquals(PaneRetroStyle.CRT_GREEN, effectOn(floatFrame));
+
+        // Chosen in the widget's settings: it is dressed again in place.
+        mSlot.effect = PaneRetroStyle.TFT;
+        mController.attachHostedFloat(mController.hostedFloatFor(
+            HostedOwner.terminalWidget(WIDGET_ID)), mSlot);
+        assertEquals(PaneRetroStyle.TFT, effectOn(mSlot.paneFrame));
+        mController.setRetroEffectPreference("none");
+        assertEquals("its own outlasts the shared one", PaneRetroStyle.TFT, effectOn(mSlot.paneFrame));
+        assertEquals(PaneRetroStyle.NONE, effectOn(floatFrame));
+    }
+
+    @NonNull
+    private static PaneRetroStyle effectOn(@NonNull ViewGroup slot) {
+        for (int i = 0; i < slot.getChildCount(); i++) {
+            View child = slot.getChildAt(i);
+            if (child instanceof PaneContentFrame) return ((PaneContentFrame) child).retroStyle();
+            if (child instanceof ViewGroup) return effectOn((ViewGroup) child);
+        }
+        throw new AssertionError("no pane in the slot");
+    }
+
+    @Test
     public void itsPaneIsDrawnInItsWidgetAndLeavesWithIt() {
         TerminalSession shell = terminal();
         TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
@@ -488,6 +525,8 @@ public class HostedFloatTest {
     private static final class Slot implements HostedFloatSlot {
         final FrameLayout paneFrame;
         final View cell;
+        /** Its own screen effect; null for a slot that has none of its own. */
+        @Nullable PaneRetroStyle effect;
 
         Slot(@NonNull FrameLayout paneFrame, @NonNull View cell) {
             this.paneFrame = paneFrame;
@@ -496,6 +535,7 @@ public class HostedFloatTest {
 
         @Override @NonNull public FrameLayout paneFrame() { return paneFrame; }
         @Override @NonNull public View liftTarget() { return cell; }
+        @Override @Nullable public PaneRetroStyle ownScreenEffect() { return effect; }
         @Override public float cornerRadiusPx() { return 24f; }
         @Override public int groundAlpha() { return 255; }
     }

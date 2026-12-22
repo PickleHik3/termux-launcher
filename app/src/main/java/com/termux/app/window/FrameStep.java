@@ -79,7 +79,9 @@ public enum FrameStep {
     LINUX_LAYER,
 
     /**
-     * The Wallpaper tint's holes ({@code GroundStripView#followHoles}): armed while the tint is in
+     * What stands under the Workspace: the screen effect's tint of the wallpaper
+     * ({@code RetroVeilView#followBehind}) and the Wallpaper tint's holes
+     * ({@code GroundStripView#followHoles}): armed while either is in
      * sight on a Workspace, it reads where the windows stand before every drawn frame and redraws
      * the tint only when one moved, before the glass commit records what Live glass shows. Never
      * asks for a frame: at rest it costs nothing.

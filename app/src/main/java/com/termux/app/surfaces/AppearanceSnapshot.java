@@ -88,6 +88,8 @@ final class AppearanceSnapshot {
     private final String mTrailStyle;
     private final boolean mTrailEnabled;
     private final String mRetroEffect;
+    private final int mRetroStrength;
+    private final int mRetroCurve;
     /** The rows #286 moved onto the cards: the terminal's font size and effect switches, and
      * the floating keyboard's shapes (this orientation's). */
     private final int mFontSize;
@@ -174,6 +176,8 @@ final class AppearanceSnapshot {
         mTrailStyle = prefs.getTerminalCursorTrailStyle();
         mTrailEnabled = prefs.isTerminalCursorTrailEnabled();
         mRetroEffect = prefs.getTerminalRetroEffect();
+        mRetroStrength = prefs.getTerminalRetroStrength();
+        mRetroCurve = prefs.getTerminalRetroCurve();
         mFontSize = prefs.getFontSize();
         mScreenEvents = prefs.isTerminalScreenEventsEnabled();
         mRetroComposite = prefs.isTerminalRetroCompositeEnabled();
@@ -288,6 +292,8 @@ final class AppearanceSnapshot {
         prefs.setTerminalCursorTrailStyle(mTrailStyle);
         prefs.setTerminalCursorTrailEnabled(mTrailEnabled);
         prefs.setTerminalRetroEffect(mRetroEffect);
+        prefs.setTerminalRetroStrength(mRetroStrength);
+        prefs.setTerminalRetroCurve(mRetroCurve);
         prefs.setFontSize(mFontSize);
         prefs.setTerminalScreenEventsEnabled(mScreenEvents);
         prefs.setTerminalRetroCompositeEnabled(mRetroComposite);
@@ -340,6 +346,7 @@ final class AppearanceSnapshot {
             .append('|').append(mDockButtonCount).append('|').append(mDim).append('|').append(mSoft)
             .append('|').append(java.util.Arrays.toString(mTerminalBackground))
             .append('|').append(mContrast).append('|').append(mAdaptiveLegibility).append('|').append(mTrailStyle).append('|').append(mTrailEnabled)
+            .append('|').append(mRetroStrength).append('|').append(mRetroCurve)
             .append('|').append(mRetroEffect).append('|').append(mClockStyle)
             .append('|').append(mFontSize).append('|').append(mScreenEvents)
             .append('|').append(mRetroComposite).append('|').append(mKeyboardFloatingWidth)

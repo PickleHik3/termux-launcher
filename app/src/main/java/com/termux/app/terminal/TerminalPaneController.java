@@ -505,8 +505,8 @@ public class TerminalPaneController {
     private final int[] mCursorViewLocationScratch = new int[2];
     private final int[] mCursorOverlayLocationScratch = new int[2];
     private final float[] mCursorBentScratch = new float[2];
-    /** Scratch for the frame's screen ({@link PaneContentFrame#retroScreen}). */
-    private final float[] mCursorScreenScratch = new float[4];
+    /** Scratch for the rect the frame's picture bends over ({@link PaneContentFrame#retroBend}). */
+    private final float[] mCursorBendRectScratch = new float[4];
     /** The text sizing block the cursor stands in: row, column, rows, columns. */
     private final int[] mCursorBlockScratch = new int[4];
 
@@ -603,25 +603,21 @@ public class TerminalPaneController {
             frame.getLocationOnScreen(mCursorViewLocationScratch);
             float frameX = (mCursorViewLocationScratch[0] - mCursorOverlayLocationScratch[0]) * unscaleX;
             float frameY = (mCursorViewLocationScratch[1] - mCursorOverlayLocationScratch[1]) * unscaleY;
-            // The trail stays on the screen the effect is drawn on: inside the bezel while one is
-            // worn, the whole frame otherwise.
-            frame.retroScreen(mCursorScreenScratch);
-            float[] screen = mCursorScreenScratch;
+            float bend = frame.retroBend(mCursorBendRectScratch);
+            float[] card = mCursorBendRectScratch;
             out.hasClip = true;
-            out.clipLeft = frameX + screen[0];
-            out.clipTop = frameY + screen[1];
-            out.clipRight = frameX + screen[2];
-            out.clipBottom = frameY + screen[3];
+            out.clipLeft = frameX + card[0];
+            out.clipTop = frameY + card[1];
+            out.clipRight = frameX + card[2];
+            out.clipBottom = frameY + card[3];
             clipToAncestorClips(frame, unscaleX, unscaleY, out);
             // A bent CRT card shows the cursor somewhere else than it sits; aim the trail there.
-            PaneRetroStyle retro = frame.retroStyle();
-            if (retro.usesCrt()) {
-                PaneRetroEffect.displayedPoint(retro, screen[0], screen[1], screen[2], screen[3],
-                    out.left - frameX, out.top - frameY, mCursorBentScratch);
+            if (bend > 0f) {
+                ScreenBend.shown(bend, card, out.left - frameX, out.top - frameY, mCursorBentScratch);
                 float left = frameX + mCursorBentScratch[0];
                 float top = frameY + mCursorBentScratch[1];
-                PaneRetroEffect.displayedPoint(retro, screen[0], screen[1], screen[2], screen[3],
-                    out.right - frameX, out.bottom - frameY, mCursorBentScratch);
+                ScreenBend.shown(bend, card, out.right - frameX, out.bottom - frameY,
+                    mCursorBentScratch);
                 out.left = left;
                 out.top = top;
                 out.right = frameX + mCursorBentScratch[0];
@@ -724,14 +720,19 @@ public class TerminalPaneController {
     public void setRetroEffectPreference(@Nullable String id) {
         mRetroEffectId = id;
         PaneRetroStyle style = PaneRetroStyle.fromId(id);
-        for (PaneContentFrame frame : mPaneFrames.values()) {
-            frame.setRetroStyle(style);
-            // The slab's edge light goes under the bezel and comes back without it.
-            PaneGlassBackdropView backdrop = frame.findViewById(R.id.terminal_pane_glass);
-            if (backdrop != null && backdrop.getVisibility() == View.VISIBLE
-                    && PaneGlass.isActive(mSurfaceStyle))
-                PaneGlass.applyEdgeLight(mSurfaceStyle, frame, backdrop);
+        for (Map.Entry<TerminalSession, PaneContentFrame> entry : mPaneFrames.entrySet()) {
+            PaneRetroStyle own = ownScreenEffectOf(entry.getKey());
+            entry.getValue().setRetroStyle(own != null ? own : style);
         }
+    }
+
+    /** The screen effect of the slot showing {@code session}, when it has one of its own; else null. */
+    @Nullable
+    private PaneRetroStyle ownScreenEffectOf(@NonNull TerminalSession session) {
+        Window hosted = hostedFloatOf(session);
+        HostedFloatContainer container = hosted == null ? null : mHostedContainers.get(hosted);
+        HostedFloatSlot slot = container == null ? null : container.slot();
+        return slot == null ? null : slot.ownScreenEffect();
     }
 
     /**
@@ -1554,6 +1555,12 @@ public class TerminalPaneController {
                 frame.setRimStrokePx(0f);
                 PaneRim rim = mBorderStates.remove(session);
                 if (rim != null) rim.clear(frame);
+                PaneRetroStyle own = slot.ownScreenEffect();
+                frame.setRetroStyle(own != null ? own : PaneRetroStyle.fromId(mRetroEffectId));
+                frame.setGlassListener((bend, rect, tint) -> {
+                    tellSlotCurve(slot, frame, bend, rect);
+                    setTint(slot, tint);
+                });
             }
             // A bare Workspace pane reaches under the top bar: its grid starts below it.
             TerminalView view = session == null ? null : mPaneViews.get(session);
@@ -1577,8 +1584,48 @@ public class TerminalPaneController {
             slot.woreGround(worn);
         }
 
+        @NonNull private final float[] mCurveInSlot = new float[4];
+
+        /** The slot's glass takes the picture's bend, over its rect moved into the slot's own px. */
+        private void tellSlotCurve(@NonNull HostedFloatSlot slot, @NonNull PaneContentFrame frame,
+                                   float bend, @NonNull float[] rect) {
+            float x = 0f;
+            float y = 0f;
+            View stop = slot.paneFrame();
+            for (View v = frame; v != stop; v = (View) v.getParent()) {
+                x += v.getLeft();
+                y += v.getTop();
+                if (!(v.getParent() instanceof View)) return;
+            }
+            for (int i = 0; i < 4; i++) mCurveInSlot[i] = rect[i] + ((i & 1) == 0 ? x : y);
+            slot.curved(bend, mCurveInSlot);
+        }
+
+        private int mTint = 0xFFFFFFFF;
+
+        /** The ground under the picture, here and round it, takes the phosphor's colour. */
+        private void setTint(@NonNull HostedFloatSlot slot, int tint) {
+            if (tint == mTint) return;
+            mTint = tint;
+            slot.tinted(tint);
+            invalidate();
+        }
+
+        @Override
+        protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
+            // Over the slot's glass and this ground, under the picture, which has its own.
+            if (mTint != 0xFFFFFFFF) canvas.drawColor(mTint, android.graphics.PorterDuff.Mode.MULTIPLY);
+            super.dispatchDraw(canvas);
+        }
+
         void leaveSlot() {
             putLiftBack();
+            PaneContentFrame worn = mWindow.active == null ? null : mPaneFrames.get(mWindow.active.session);
+            if (worn != null) worn.setGlassListener(null);
+            if (mSlot != null) {
+                mSlot.curved(0f, mCurveInSlot);
+                setTint(mSlot, 0xFFFFFFFF);
+            }
             // The band under a Workspace's top bar was the slot's: the view leaves it behind.
             TerminalSession session = mWindow.active == null ? null : mWindow.active.session;
             TerminalView view = session == null ? null : mPaneViews.get(session);

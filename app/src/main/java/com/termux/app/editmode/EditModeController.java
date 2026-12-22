@@ -41,6 +41,7 @@ import com.termux.app.look.TrmxLooks;
 import com.termux.app.look.TrmxProperty;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.look.TrmxSurface;
+import com.termux.app.terminal.TerminalSampleTile;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -226,14 +227,6 @@ public final class EditModeController {
 
         /** Whether the user has colours of their own (a colors.properties the app did not write) to go back to. */
         default boolean hasOwnColours() {
-            return false;
-        }
-
-        /**
-         * Whether the terminal's glass is on ({@code PaneRetroEffect.terminalGlassOn}): the
-         * Starfield effect draws on it, so its chip stands only while it is.
-         */
-        default boolean terminalGlassOn() {
             return false;
         }
 
@@ -482,6 +475,21 @@ public final class EditModeController {
         }
     }
 
+    /** A tile of one of the Terminal tab's strips: the value it writes, its cell, sample and name. */
+    private static final class SampleChoice {
+        final String value;
+        final View cell;
+        final TerminalSampleTile tile;
+        final TextView label;
+
+        SampleChoice(String value, View cell, TerminalSampleTile tile, TextView label) {
+            this.value = value;
+            this.cell = cell;
+            this.tile = tile;
+            this.label = label;
+        }
+    }
+
     /** A switch over a {@link EditSession.Keyed} setting: a number 1 or 0, or a choice "on…" or "off". */
     private static final class KeyedSwitch {
         final String key;
@@ -557,8 +565,14 @@ public final class EditModeController {
     @NonNull private final List<Chip> mContrastChips = new ArrayList<>();
     /** Global's Form chips: Docked or Floating, both bars' shape (spec one-bar-geometry-2026-12-13). */
     @NonNull private final List<Chip> mFormChips = new ArrayList<>();
-    @NonNull private final List<Chip> mTrailChips = new ArrayList<>();
-    @NonNull private final List<Chip> mEffectChips = new ArrayList<>();
+    /** The Terminal tab's two strips: the cursor's trails and the screen effects, each as it looks. */
+    @NonNull private final List<SampleChoice> mTrailTiles = new ArrayList<>();
+    @NonNull private final List<SampleChoice> mEffectTiles = new ArrayList<>();
+    /** The effect tiles' programs, while the card stands. */
+    @Nullable private TerminalSampleTile.Painter mSamplePainter;
+    /** The effect's sliders: Strength while there is an effect, Curve while it is a CRT. */
+    @Nullable private View mStrengthRow;
+    @Nullable private View mCurveRow;
     @NonNull private final List<Chip> mSchemeChips = new ArrayList<>();
     @NonNull private final List<Chip> mCursorChips = new ArrayList<>();
     @NonNull private final List<Chip> mTearChips = new ArrayList<>();
@@ -1224,8 +1238,12 @@ public final class EditModeController {
         mWorkspacesPlaceChips.clear();
         mContrastChips.clear();
         mFormChips.clear();
-        mTrailChips.clear();
-        mEffectChips.clear();
+        for (SampleChoice choice : mTrailTiles) choice.tile.stop();
+        mTrailTiles.clear();
+        mEffectTiles.clear();
+        mSamplePainter = null;
+        mStrengthRow = null;
+        mCurveRow = null;
         mSchemeChips.clear();
         mCursorChips.clear();
         mTearChips.clear();
@@ -5875,29 +5893,20 @@ public final class EditModeController {
                 context.getString(R.string.edit_mode_cursor_underline)}));
         keyedSwitch(context, textTab, R.string.edit_mode_cursor_blink, EditSession.Keyed.CURSOR_BLINK,
             true);
-        labelled(context, textTab, R.string.edit_mode_cursor_trail, scrolling(context, choiceRow(context, mTrailChips,
-            EditSession.Keyed.CURSOR_TRAIL,
-            context.getResources().getStringArray(R.array.appearance_editor_cursor_trail_values),
-            context.getResources().getStringArray(R.array.appearance_editor_cursor_trail_entries))));
-        labelled(context, textTab, R.string.edit_mode_effect, scrolling(context, choiceRow(context, mEffectChips, EditSession.Keyed.EFFECT,
-            context.getResources().getStringArray(R.array.settings_terminal_retro_effect_values),
-            context.getResources().getStringArray(R.array.settings_terminal_retro_effect_entries))));
-        textTab.addView(effectsHeader(context));
-        LinearLayout effects = new LinearLayout(context);
-        effects.setOrientation(LinearLayout.VERTICAL);
-        keyedSwitch(context, effects, R.string.edit_mode_screen_events, EditSession.Keyed.SCREEN_EVENTS,
-            false);
-        keyedSwitch(context, effects, R.string.edit_mode_composite, EditSession.Keyed.COMPOSITE, false);
-        keyedSwitch(context, effects, R.string.edit_mode_idle_animations,
-            EditSession.Keyed.IDLE_ANIMATIONS, false);
-        labelled(context, effects, R.string.edit_mode_glitch_rate, choiceRow(context, mTearChips, EditSession.Keyed.IDLE_TEAR_RATE,
-            new String[] {"rare", "sometimes", "often"}, new String[] {
-                context.getString(R.string.edit_mode_glitch_rare),
-                context.getString(R.string.edit_mode_glitch_sometimes),
-                context.getString(R.string.edit_mode_glitch_often)}));
-        textTab.addView(effects);
-        mEffectsBox = effects;
-        setVisible(effects, false);
+        String[] trails = context.getResources().getStringArray(
+            R.array.appearance_editor_cursor_trail_values);
+        textTab.addView(sampleStrip(context, R.string.edit_mode_cursor_trail, mTrailTiles,
+            EditSession.Keyed.CURSOR_TRAIL, trails, context.getResources().getStringArray(
+                R.array.appearance_editor_cursor_trail_entries)));
+        for (SampleChoice choice : mTrailTiles) {
+            choice.tile.trail("off".equals(choice.value) ? null
+                : com.termux.app.terminal.CursorTrailStyle.fromId(choice.value));
+        }
+        // The trails play once when their strip comes into view; a pick plays its own again.
+        mTrailTiles.get(0).cell.addOnLayoutChangeListener((view, l, t, r, bottom, ol, ot, or, ob) -> {
+            if (r - l > 0 && or - ol == 0) view.post(() -> playTrails(null));
+        });
+        if (com.termux.app.terminal.PaneRetroEffect.available()) addEffectRows(context, textTab, keyed);
         LinearLayout displayTab = displayTab(context, keyed);
         addTabs(context, card, Card.WINDOWS, new int[] {R.string.edit_mode_tab_look,
             R.string.edit_mode_tab_shape, R.string.edit_mode_tab_text, R.string.edit_mode_tab_display},
@@ -6338,33 +6347,170 @@ public final class EditModeController {
         for (Chip chip : mTitleBarChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mDisplayChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mWorkspacesPlaceChips) showKeyedChip(chip, keyed, accent);
-        for (Chip chip : mTrailChips) showKeyedChip(chip, keyed, accent);
-        showEffectChips(keyed, accent);
+        refreshSamples(keyed, accent);
         for (Chip chip : mCursorChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mTearChips) showKeyedChip(chip, keyed, accent);
         refreshKeyedSwitches(keyed);
     }
 
+    /** The strips' tiles are this wide: three and a part of the next show there is more to scroll to. */
+    static final int SAMPLE_WIDTH_DP = 96;
+    static final int SAMPLE_HEIGHT_DP = 68;
+    static final int SAMPLE_GAP_DP = 8;
+
     /**
-     * The effect chips: Starfield's stands only where it is offered
-     * ({@link com.termux.app.terminal.PaneRetroEffect#starfieldOffered}); a stored Starfield that
-     * is not offered stays stored and reads as None.
+     * A strip of the Terminal tab: its label, and under it one tile per choice, each drawn as the
+     * choice looks with its name below, in one row that scrolls sideways. A tap wears it.
      */
-    private void showEffectChips(@NonNull EditSession.Keyed keyed, int accent) {
-        boolean offered = com.termux.app.terminal.PaneRetroEffect.starfieldOffered(
-            android.os.Build.VERSION.SDK_INT,
-            mHost instanceof PanesHost && ((PanesHost) mHost).terminalGlassOn());
-        String starfield = EditSession.Keyed.EFFECT + "="
-            + com.termux.app.terminal.PaneRetroStyle.STARFIELD.id();
-        String none = EditSession.Keyed.EFFECT + "="
-            + com.termux.app.terminal.PaneRetroStyle.NONE.id();
-        boolean readsNone = !offered && com.termux.app.terminal.PaneRetroStyle.STARFIELD.id()
-            .equals(keyed.get(EditSession.Keyed.EFFECT));
-        for (Chip chip : mEffectChips) {
-            if (chip.value.equals(starfield)) setVisible(chip.view, offered);
-            if (readsNone && chip.value.equals(none)) showChip(chip.view, true, accent);
-            else showKeyedChip(chip, keyed, accent);
+    @NonNull
+    private View sampleStrip(@NonNull Context context, int labelRes,
+                             @NonNull List<SampleChoice> choices, @NonNull String key,
+                             @NonNull String[] values, @NonNull String[] names) {
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        RowCapsules.single(box);
+        box.addView(rowLabel(context, labelRes));
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setBaselineAligned(false);
+        for (int i = 0; i < values.length; i++) {
+            String value = values[i];
+            String name = i < names.length ? names[i] : value;
+            LinearLayout cell = new LinearLayout(context);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setContentDescription(name);
+            TerminalSampleTile tile = new TerminalSampleTile(context);
+            cell.addView(tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(SAMPLE_HEIGHT_DP)));
+            TextView label = new TextView(context);
+            label.setText(name);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            label.setTextColor(MaterialColors.getColor(context,
+                com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
+            label.setGravity(Gravity.CENTER);
+            label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            ChipFit.apply(label, 8, 12);
+            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(20));
+            labelParams.topMargin = dp(4);
+            cell.addView(label, labelParams);
+            cell.setOnClickListener(view -> {
+                if (mSession == null) return;
+                mSession.setKeyedChoice(key, value);
+                refresh();
+                if (choices == mTrailTiles) playTrails(value);
+            });
+            LinearLayout.LayoutParams cellParams = new LinearLayout.LayoutParams(dp(SAMPLE_WIDTH_DP),
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) cellParams.setMarginStart(dp(SAMPLE_GAP_DP));
+            row.addView(cell, cellParams);
+            choices.add(new SampleChoice(value, cell, tile, label));
         }
+        HorizontalScrollView scroll = scrolling(context, row);
+        scroll.setHorizontalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(dp(24));
+        // Opened on the choice in force, which may stand past the strip's edge.
+        scroll.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l > 0 && or - ol == 0) view.post(() -> revealWorn(scroll, choices));
+        });
+        box.addView(scroll);
+        return box;
+    }
+
+    private static void revealWorn(@NonNull HorizontalScrollView scroll,
+                                   @NonNull List<SampleChoice> choices) {
+        for (SampleChoice choice : choices) {
+            if (!choice.cell.isSelected()) continue;
+            scroll.scrollTo(choice.cell.getLeft() - (scroll.getWidth() - choice.cell.getWidth()) / 2, 0);
+            return;
+        }
+    }
+
+    /** Plays the trail named {@code value}, or every one for null. */
+    private void playTrails(@Nullable String value) {
+        boolean still = com.termux.app.ReducedMotion.isEnabled(mHost.context());
+        for (SampleChoice choice : mTrailTiles) {
+            if (value == null || value.equals(choice.value)) choice.tile.play(still);
+        }
+    }
+
+    /** One of the effect's percent sliders, in a run of its own so its capsule goes with it. */
+    @NonNull
+    private View effectSlider(@NonNull Context context, @NonNull LinearLayout tab,
+                              @NonNull EditSession.Keyed keyed, @NonNull String key, int labelRes) {
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        mRows.add(addSliderRow(context, box, EditSession.Setting.keyedNumber(key), null, null, 0, 100,
+            5, R.string.edit_mode_percent, labelRes, () -> keyedNumber(keyed, key)));
+        tab.addView(box);
+        return box;
+    }
+
+    /**
+     * The screen effects: their strip, their sliders and what moves in them. Only a phone that can
+     * draw them has them.
+     */
+    private void addEffectRows(@NonNull Context context, @NonNull LinearLayout textTab,
+                               @NonNull EditSession.Keyed keyed) {
+        mSamplePainter = new TerminalSampleTile.Painter();
+        textTab.addView(sampleStrip(context, R.string.edit_mode_effect, mEffectTiles,
+            EditSession.Keyed.EFFECT,
+            context.getResources().getStringArray(R.array.settings_terminal_retro_effect_values),
+            context.getResources().getStringArray(R.array.settings_terminal_retro_effect_entries)));
+        mStrengthRow = effectSlider(context, textTab, keyed, EditSession.Keyed.EFFECT_STRENGTH,
+            R.string.edit_mode_effect_strength);
+        mCurveRow = effectSlider(context, textTab, keyed, EditSession.Keyed.EFFECT_CURVE,
+            R.string.edit_mode_effect_curve);
+        textTab.addView(effectsHeader(context));
+        LinearLayout effects = new LinearLayout(context);
+        effects.setOrientation(LinearLayout.VERTICAL);
+        keyedSwitch(context, effects, R.string.edit_mode_screen_events, EditSession.Keyed.SCREEN_EVENTS,
+            false);
+        keyedSwitch(context, effects, R.string.edit_mode_composite, EditSession.Keyed.COMPOSITE, false);
+        keyedSwitch(context, effects, R.string.edit_mode_idle_animations,
+            EditSession.Keyed.IDLE_ANIMATIONS, false);
+        labelled(context, effects, R.string.edit_mode_glitch_rate, choiceRow(context, mTearChips, EditSession.Keyed.IDLE_TEAR_RATE,
+            new String[] {"rare", "sometimes", "often"}, new String[] {
+                context.getString(R.string.edit_mode_glitch_rare),
+                context.getString(R.string.edit_mode_glitch_sometimes),
+                context.getString(R.string.edit_mode_glitch_often)}));
+        textTab.addView(effects);
+        mEffectsBox = effects;
+        setVisible(effects, false);
+    }
+
+    /** The two strips as the settings are: the choice in force ringed, the effects at their sliders. */
+    private void refreshSamples(@NonNull EditSession.Keyed keyed, int accent) {
+        if (mTrailTiles.isEmpty()) return;
+        int hairline = MaterialColors.getColor(mHost.context(),
+            com.google.android.material.R.attr.colorOutlineVariant, 0x33FFFFFF);
+        Object trail = keyed.get(EditSession.Keyed.CURSOR_TRAIL);
+        // A trail that is off reads "off:style": the off tile is the one ringed.
+        String worn = trail instanceof String && ((String) trail).startsWith("off") ? "off"
+            : String.valueOf(trail);
+        for (SampleChoice choice : mTrailTiles) wear(choice, choice.value.equals(worn), accent, hairline);
+        com.termux.app.terminal.PaneRetroStyle effect = com.termux.app.terminal.PaneRetroStyle.fromId(
+            String.valueOf(keyed.get(EditSession.Keyed.EFFECT)));
+        for (SampleChoice choice : mEffectTiles) {
+            com.termux.app.terminal.PaneRetroStyle style =
+                com.termux.app.terminal.PaneRetroStyle.fromId(choice.value);
+            wear(choice, style == effect, accent, hairline);
+            if (mSamplePainter != null) {
+                choice.tile.wear(style, mSamplePainter,
+                    keyedNumber(keyed, EditSession.Keyed.EFFECT_STRENGTH),
+                    keyedNumber(keyed, EditSession.Keyed.EFFECT_CURVE),
+                    keyedNumber(keyed, EditSession.Keyed.COMPOSITE) != 0);
+            }
+        }
+        if (mStrengthRow != null) {
+            setVisible(mStrengthRow, effect != com.termux.app.terminal.PaneRetroStyle.NONE);
+        }
+        if (mCurveRow != null) setVisible(mCurveRow, effect.usesCrt());
+    }
+
+    private static void wear(@NonNull SampleChoice choice, boolean worn, int accent, int hairline) {
+        choice.cell.setSelected(worn);
+        choice.tile.setWorn(worn, accent, hairline);
     }
 
     private void showKeyedChip(@NonNull Chip chip, @NonNull EditSession.Keyed keyed, int accent) {

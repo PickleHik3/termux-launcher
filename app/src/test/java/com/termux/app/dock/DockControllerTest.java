@@ -550,7 +550,6 @@ public class DockControllerTest {
         @Override public float glassOriginTop() { return 0f; }
         @Override public boolean isGlassTouchLightAllowed() { return true; }
         @Override public int resolveDockAccentColor() { return 0xFF3366CC; }
-        @Nullable @Override public Drawable deckSlabOr(@Nullable Drawable glass) { return glass; }
         @NonNull @Override public SeamCrossing seam() { return seam; }
         @Nullable @Override public PageKind dockDesignTravelledTo() { return travelledTo; }
         @Override public void setDockDesignTravelledTo(@Nullable PageKind page) {

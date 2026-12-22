@@ -6225,12 +6225,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             }
 
             @Override public boolean starfieldOffered() {
-                TermuxAppSharedPreferences prefs = prefs();
-                return prefs != null && com.termux.app.terminal.PaneRetroEffect.starfieldOffered(
-                    android.os.Build.VERSION.SDK_INT,
-                    com.termux.app.terminal.PaneRetroEffect.terminalGlassOn(
-                        prefs.isUseSystemWallpaperEnabled(), prefs.getTerminalGlassBlurRadius(), prefs.getTerminalGlassGrain(),
-                        prefs.isTerminalBorderEnabled()));
+                return com.termux.app.terminal.PaneRetroEffect.available();
             }
 
             @Override public void setEffect(int index) {

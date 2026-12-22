@@ -124,7 +124,8 @@ public final class SettingsSearchIndex {
      */
     private static boolean hiddenOnThisPhone(@Nullable String key) {
         return "terminal_engine".equals(key)
-            || (("terminal_retro_effect".equals(key) || "terminal_screen_events".equals(key)
+            || (("terminal_retro_effect".equals(key) || "terminal_retro_strength".equals(key)
+                || "terminal_retro_curve".equals(key) || "terminal_screen_events".equals(key)
                 || "terminal_retro_composite".equals(key))
                 && !com.termux.app.terminal.PaneRetroEffect.available())
             || ("terminal_clipboard_read_reset".equals(key)

@@ -652,7 +652,8 @@ public final class TrmxGlassWear {
      * effect copies the program's uniforms as they are. A software canvas draws the picture plain.
      */
     @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
-    static final class RefractedPicture extends Drawable implements Drawable.Callback {
+    static final class RefractedPicture extends Drawable implements Drawable.Callback,
+            ScreenCurve.Curved {
         @NonNull private final Drawable mPicture;
         @NonNull private final GlassRefraction.Program mProgram;
         @NonNull private final android.graphics.RenderNode mNode =
@@ -685,6 +686,28 @@ public final class TrmxGlassWear {
             mNodeWidth = (bounds.width() + REFRACTION_SCALE - 1) / REFRACTION_SCALE;
             mNodeHeight = (bounds.height() + REFRACTION_SCALE - 1) / REFRACTION_SCALE;
             mNode.setPosition(0, 0, mNodeWidth, mNodeHeight);
+            makeEffect();
+        }
+
+        private float mCurveBend;
+        @NonNull private final float[] mCurveRect = new float[4];
+
+        @Override
+        public void setScreenCurve(float bend, float left, float top, float right, float bottom) {
+            float[] r = mCurveRect;
+            if (bend == mCurveBend && (bend == 0f
+                || (r[0] == left && r[1] == top && r[2] == right && r[3] == bottom))) return;
+            mCurveBend = bend;
+            r[0] = left;
+            r[1] = top;
+            r[2] = right;
+            r[3] = bottom;
+            makeEffect();
+            invalidateSelf();
+        }
+
+        /** The effect copies its uniforms: made again as the bounds or the curve moves. */
+        private void makeEffect() {
             if (mNodeWidth <= 0 || mNodeHeight <= 0) return;
             GlassRefraction.rimRect(mRim, 0f, 0f, mNodeWidth, mNodeHeight, mReachPx, mSeams);
             // The program is the surface's, shared with whatever picture replaced this one
@@ -692,6 +715,13 @@ public final class TrmxGlassWear {
             mProgram.setLook(mLook);
             mProgram.setRect(mRim[0], mRim[1], mRim[2], mRim[3],
                 GlassRefraction.rectRadiusPx(mRim[0], mRim[1], mRim[2], mRim[3], mRadiusPx));
+            // A curved picture reads past the node at the corners, which holds nothing there: the
+            // samples are held to its edge.
+            if (mCurveBend > 0f) mProgram.setFrameSize(mNodeWidth, mNodeHeight);
+            else mProgram.setFrameUnbounded();
+            float s = REFRACTION_SCALE;
+            mProgram.setCurve(mCurveBend, mCurveRect[0] / s, mCurveRect[1] / s, mCurveRect[2] / s,
+                mCurveRect[3] / s);
             mNode.setRenderEffect(mProgram.effect());
         }
 
@@ -770,7 +800,7 @@ public final class TrmxGlassWear {
      * event or a landed frame swaps the picture without the owner dressing again.
      */
     public static final class SwappingGlass extends DrawableWrapper
-            implements UnderLight.Lit, GlassCorner.Rounded {
+            implements UnderLight.Lit, GlassCorner.Rounded, ScreenCurve.Curved {
         /** The light beneath ({@link UnderLight}), handed to every glass this one shows. */
         private int mUnderColour;
         private float mUnderStrength;
@@ -790,6 +820,7 @@ public final class TrmxGlassWear {
             if (glass != null) {
                 glass.setBounds(bounds);
                 if (mCornerPx >= 0f) GlassCorner.apply(glass, mCornerPx);
+                if (mCurveBend > 0f) ScreenCurve.apply(glass, mCurveBend, mCurveRect);
                 lights = UnderLight.apply(glass, mUnderColour, mUnderStrength);
                 if (mOnLightsChanged != null) UnderLight.watch(glass, mGlassChanged);
             }
@@ -820,6 +851,20 @@ public final class TrmxGlassWear {
             Runnable listener = mOnLightsChanged;
             if (listener != null) listener.run();
         };
+
+        /** The screen effect's curve as last set, kept across a swap of the picture. */
+        private float mCurveBend;
+        @NonNull private final float[] mCurveRect = new float[4];
+
+        @Override
+        public void setScreenCurve(float bend, float left, float top, float right, float bottom) {
+            mCurveBend = bend;
+            mCurveRect[0] = left;
+            mCurveRect[1] = top;
+            mCurveRect[2] = right;
+            mCurveRect[3] = bottom;
+            ScreenCurve.apply(getDrawable(), bend, mCurveRect);
+        }
 
         /** The outline's corner as last set, kept across a swap of the picture; -1 until set. */
         private float mCornerPx = -1f;

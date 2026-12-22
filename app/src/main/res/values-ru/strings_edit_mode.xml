@@ -182,6 +182,8 @@
     <string name="edit_mode_cursor_bar">Черта</string>
     <string name="edit_mode_cursor_underline">Подчёркивание</string>
     <string name="edit_mode_cursor_blink">Мигающий курсор</string>
+    <string name="edit_mode_effect_strength">Сила эффекта</string>
+    <string name="edit_mode_effect_curve">Изгиб экрана</string>
     <string name="edit_mode_effects">Эффекты</string>
     <string name="edit_mode_effects_show">Показать эффекты</string>
     <string name="edit_mode_effects_hide">Скрыть эффекты</string>

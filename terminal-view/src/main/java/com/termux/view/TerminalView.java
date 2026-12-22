@@ -5139,6 +5139,30 @@ public final class TerminalView extends View {
         return mEmulator.getContent().text(0, mTopRow, mEmulator.mColumns, mTopRow + mEmulator.mRows);
     }
 
+    /**
+     * Where the owner draws this view's points when it bends the picture on its way to the screen
+     * (a CRT effect). Both directions take and leave the point in this view's px.
+     */
+    public interface PictureMap {
+        /** Where the view's own point shows. */
+        void shown(@NonNull float[] point);
+
+        /** The view's own point that shows here. */
+        void source(@NonNull float[] point);
+    }
+
+    @Nullable private PictureMap mPictureMap;
+
+    /** How the picture is bent, for what stands over the view in a window of its own; null for flat. */
+    public void setPictureMap(@Nullable PictureMap map) {
+        mPictureMap = map;
+    }
+
+    @Nullable
+    public PictureMap getPictureMap() {
+        return mPictureMap;
+    }
+
     public int getCursorX(float x) {
         return (int) ((x - getHorizontalContentOffset()) / mRenderer.mFontWidth);
     }

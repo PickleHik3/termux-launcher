@@ -15,10 +15,10 @@ import java.util.Set;
 
 public class PaneRetroStyleTest {
 
-    @Test public void onlyStarfieldAndNoneLeaveTheCardPlain() {
+    @Test public void onlyStarfieldAndNoneLeaveTheChromePlain() {
         for (PaneRetroStyle s : PaneRetroStyle.values())
             assertEquals(s.name(), s != PaneRetroStyle.NONE && s != PaneRetroStyle.STARFIELD,
-                s.drawsOnCard());
+                s.wearsVeil());
         assertFalse(PaneRetroStyle.STARFIELD.usesCrt());
     }
 

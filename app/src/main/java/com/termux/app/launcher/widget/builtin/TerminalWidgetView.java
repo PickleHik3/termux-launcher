@@ -14,6 +14,15 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.terminal.HostedFloatSlot;
+import com.termux.app.terminal.PaneRetroEffect;
+import com.termux.app.terminal.PaneRetroStyle;
+import com.termux.app.terminal.TerminalSampleTile;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * The Terminal widget: a live shell on a Home page, typed into in place. The widget is the frame
@@ -144,6 +153,52 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
 
     /** Whether the card shows that its shell ended. */
     public boolean isShowingEnded() { return ended; }
+
+    // ----- the screen effect ----------------------------------------------------------------
+
+    /** The widget's own screen effect in its settings; absent is none. */
+    static final String KEY_EFFECT = "screen_effect";
+
+    /** The screen effects, each as a small terminal wearing it; none on a phone that draws none. */
+    @NonNull @Override public List<ConfigField> configFields() {
+        if (!PaneRetroEffect.available()) return Collections.emptyList();
+        Context context = getContext();
+        String[] values = getResources().getStringArray(R.array.settings_terminal_retro_effect_values);
+        String[] names = getResources().getStringArray(R.array.settings_terminal_retro_effect_entries);
+        List<ConfigField.Option> options = new ArrayList<>();
+        for (int i = 0; i < values.length; i++) {
+            options.add(new ConfigField.Option(values[i], names[i]));
+        }
+        // The sliders are the Terminal card's: a widget has its own look, not its own amounts.
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context, false);
+        int strength = prefs == null ? TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_STRENGTH
+            : prefs.getTerminalRetroStrength();
+        int curve = prefs == null ? TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_CURVE
+            : prefs.getTerminalRetroCurve();
+        boolean composite = prefs != null && prefs.isTerminalRetroCompositeEnabled();
+        TerminalSampleTile.Painter painter = new TerminalSampleTile.Painter();
+        return Collections.singletonList(ConfigField.choice(KEY_EFFECT,
+            context.getString(R.string.edit_mode_effect), PaneRetroStyle.NONE.id(), options,
+            (tileContext, value) -> TerminalSampleTile.effectSample(tileContext, value, painter,
+                strength, curve, composite)));
+    }
+
+    /** The widget's own, None included: it never follows the one the other terminals share. */
+    @Override @NonNull public PaneRetroStyle ownScreenEffect() {
+        return PaneRetroStyle.fromId(config().getString(KEY_EFFECT));
+    }
+
+    /** The slab under the card takes the terminal's bend, its rect moved into the widget's px. */
+    @Override public void curved(float bend, @NonNull float[] rect) {
+        float x = 0f;
+        float y = 0f;
+        for (View v = paneFrame(); v != this; v = (View) v.getParent()) {
+            x += v.getLeft();
+            y += v.getTop();
+            if (!(v.getParent() instanceof View)) return;
+        }
+        curveGlass(bend, new float[] {rect[0] + x, rect[1] + y, rect[2] + x, rect[3] + y});
+    }
 
     // ----- hosted float slot ----------------------------------------------------------------
 

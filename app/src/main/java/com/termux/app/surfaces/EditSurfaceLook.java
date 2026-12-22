@@ -339,6 +339,12 @@ public final class EditSurfaceLook {
         return disc;
     }
 
+    /** The ground a terminal's sample stands on: {@code lit} at its top right, down to {@code ground}. */
+    public static void sampleGround(@NonNull View view, @ColorInt int lit, @ColorInt int ground) {
+        view.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,
+            new int[] {lit, ground}));
+    }
+
     // ---- SEGMENTS, PANEL ----
 
     /** The share of a hairline's ink and of a panel's, and a track's and a chosen segment's, as alphas. */

@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config;
 
 /** The control sweep over edit mode's cards (see {@link SweepBase}). */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w360dp-h740dp")
+@Config(sdk = Build.VERSION_CODES.TIRAMISU, application = Application.class, qualifiers = "w360dp-h740dp")
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 public class EditCardsSweepTest extends SweepBase {
 

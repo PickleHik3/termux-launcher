@@ -80,7 +80,6 @@ public class EditModeLooksCardsTest {
     /** Settings › Workspace › Glass refraction, as the host reads it. */
     private boolean refraction = true;
     /** Terminal glass on, as the host reads it ({@code PaneRetroEffect.terminalGlassOn}). */
-    private boolean glass = true;
     private final Map<String, Object> keyed = new HashMap<>();
     private int columns = 4;
 
@@ -168,7 +167,6 @@ public class EditModeLooksCardsTest {
             @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
             @Override public void openSettings() { settingsOpened = true; }
             @Override public boolean refractionTunable() { return refraction; }
-            @Override public boolean terminalGlassOn() { return glass; }
         });
     }
 
@@ -601,31 +599,43 @@ public class EditModeLooksCardsTest {
         idle();
     }
 
-    /**
-     * Edit mode's Text tab offers Starfield by the one rule (PaneRetroEffect.starfieldOffered):
-     * on API 33+ with terminal glass on; with glass off a stored Starfield stays stored and None
-     * reads chosen.
-     */
+    /** Every effect is a tile that shows it, and a tap wears it: the one worn is the one ringed. */
     @Config(sdk = Build.VERSION_CODES.TIRAMISU)
-    @Test public void starfieldRequiresSupportedGlass() {
+    @Test public void anEffectsTileWearsIt() {
         keyed.put(EditSession.Keyed.EFFECT, "starfield");
         openTextTab();
         View starfield = find(layer, "Starfield");
-        assertNotNull("API 33 with glass on offers Starfield", starfield);
+        assertNotNull(starfield);
         assertTrue(starfield.isSelected());
-
-        glass = false;
-        openTextTab();
-        assertNull("glass off: no Starfield", find(layer, "Starfield"));
-        assertTrue("None reads chosen", find(layer, "None").isSelected());
-        assertEquals("the stored effect stays", "starfield", keyed.get(EditSession.Keyed.EFFECT));
+        find(layer, "CRT").performClick();
+        idle();
+        assertEquals("crt", keyed.get(EditSession.Keyed.EFFECT));
+        assertFalse(starfield.isSelected());
+        assertTrue(find(layer, "CRT").isSelected());
     }
 
-    /** Below API 33 the shader cannot run: no Starfield chip, glass or not. */
-    @Test public void starfieldIsNotOfferedBelowApi33() {
+    /** Strength stands with any effect, Curve only with the tube it bends; neither with none. */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @Test public void anEffectsSlidersStandOnlyWhereTheyDoSomething() {
+        keyed.put(EditSession.Keyed.EFFECT, "none");
         openTextTab();
-        assertNotNull(find(layer, "CRT"));
-        assertNull("API 28: no Starfield", find(layer, "Starfield"));
+        assertNull(findByDescription(layer, View.class, label(R.string.edit_mode_effect_strength)));
+        assertNull(findByDescription(layer, View.class, label(R.string.edit_mode_effect_curve)));
+        find(layer, "TFT grid").performClick();
+        idle();
+        assertNotNull(findByDescription(layer, View.class, label(R.string.edit_mode_effect_strength)));
+        assertNull(findByDescription(layer, View.class, label(R.string.edit_mode_effect_curve)));
+        find(layer, "CRT").performClick();
+        idle();
+        assertNotNull(findByDescription(layer, View.class, label(R.string.edit_mode_effect_curve)));
+    }
+
+    /** Below API 33 no effect can be drawn: the card offers none, and keeps the cursor's trails. */
+    @Test public void noEffectIsOfferedBelowApi33() {
+        openTextTab();
+        assertNotNull(find(layer, "Comet"));
+        assertNull(find(layer, "CRT"));
+        assertNull(find(layer, "Starfield"));
     }
 
     @Test public void tintOffersAutoAndTheWallpapersColours() {

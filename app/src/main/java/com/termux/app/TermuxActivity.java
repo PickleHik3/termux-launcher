@@ -2443,6 +2443,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         mFrames.bind(com.termux.app.window.FrameStep.WORKSPACE_GROUND, () -> {
             if (mGroundStrip != null) mGroundStrip.followHoles();
+            if (mRetroVeil != null) mRetroVeil.followBehind();
         });
         mPages.setHomeDefault(() -> mPaneWallController != null
             && mPaneWallController.goToHomePageOne(isVisible()));
@@ -4808,9 +4809,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean isTerminalPaneGlassActive() {
         // Under both Styles: a Floating card's slab, or the Docked insert's, which keeps its
         // frost, tint, grain and Legibility veil.
-        return mPreferences != null && com.termux.app.terminal.PaneRetroEffect.terminalGlassOn(
+        return mPreferences != null && isTerminalGlassOn(
             mPreferences.isUseSystemWallpaperEnabled(), mPreferences.getTerminalGlassBlurRadius(),
             mPreferences.getTerminalGlassGrain(), mPreferences.isTerminalBorderEnabled());
+    }
+
+    /** Terminal glass: the border switch over the managed wallpaper, with a Blur or a Grain. */
+    private static boolean isTerminalGlassOn(boolean systemWallpaper, int blurRadius, int grain,
+                                             boolean borderOn) {
+        return systemWallpaper && borderOn && (blurRadius > 0 || grain > 0);
     }
 
     @Nullable private com.termux.app.terminal.PaneSurfaceStyle mHomeFloatStyle;
@@ -6152,7 +6159,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // under way ends first, as its end would arm the holes again.
             endBareFade();
             strip.setVisibility(View.GONE);
-            armWorkspaceGround(false);
+            armWorkspaceGround();
             mBareGlassSpec = null;
             mBareGlassFrame = null;
             mBareGlassInk = 0;
@@ -6181,7 +6188,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mBareFade == null) wearBareGroundOn(strip);
         strip.setStackPosition(mStackPosition, mStackAxis.sideways());
         strip.setVisibility(View.VISIBLE);
-        armWorkspaceGround(strip.followsHoles());
+        armWorkspaceGround();
         syncGroundInk();
     }
 
@@ -6245,16 +6252,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void syncWorkspaceGround() {
         com.termux.app.chrome.GroundStripView strip = mGroundStrip;
         if (strip == null || strip.getVisibility() != View.VISIBLE) {
-            armWorkspaceGround(false);
+            armWorkspaceGround();
             return;
         }
         strip.setStackPosition(mStackPosition, mStackAxis.sideways());
-        armWorkspaceGround(strip.followsHoles());
+        armWorkspaceGround();
         syncGroundInk();
     }
 
-    /** The tint's holes follow the windows on every drawn frame only while the tint is in sight. */
-    private void armWorkspaceGround(boolean on) {
+    /**
+     * The Wallpaper tint's holes and the screen effect's tint follow what they stand on, on every
+     * drawn frame, only while one of them is in sight.
+     */
+    private void armWorkspaceGround() {
+        com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+        boolean on = (strip != null && strip.getVisibility() == View.VISIBLE && strip.followsHoles())
+            || (mRetroVeil != null && mRetroVeil.followsBehind());
         if (mFrames.isArmed(com.termux.app.window.FrameStep.WORKSPACE_GROUND) != on) {
             mFrames.arm(com.termux.app.window.FrameStep.WORKSPACE_GROUND, on);
         }
@@ -6354,7 +6367,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         float barsFrom = strip.stackBareAmount();
         float barsTo = in ? 1f : 0f;
         // The window's frame grows or shrinks meanwhile: the holes follow it frame by frame.
-        armWorkspaceGround(strip.followsHoles());
+        armWorkspaceGround();
         android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofFloat(0f, 1f);
         fade.setDuration(com.termux.app.tiling.desktop.StackMotion.MOVE_MS);
         fade.addUpdateListener(a -> {
@@ -6408,7 +6421,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         dressBareGlass(strip);
         // The holes follow the windows on every frame while the strip draws around them: a bare
         // window's glass is drawn even at no Wallpaper tint, so a split's frames moving show it.
-        armWorkspaceGround(strip.followsHoles());
+        armWorkspaceGround();
     }
 
     /**
@@ -9239,16 +9252,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             clearInAppKeyboardBackdrop();
             return false;
         }
-        // Under the deck look the host is the slab, not glass (wave 8): the keys draw their own
-        // opaque bed over it, and what they leave uncovered at the card's edge is the same
-        // plastic rather than a glass rim showing through. No band is measured: the legends take
-        // the deck's inks, not a tone judged on glass.
-        Drawable slab = deckSlabOr(null);
-        if (slab != null) {
-            setKeyboardHostBackground(surfaceHost, slab);
-            clearInAppKeyboardBackdrop();
-            return false;
-        }
         // Under Docked's one sheet the bar's glass runs on behind the keys, the grip band and the
         // strip under the pill to the screen's edge (DockedSheet#sheetBehindKeyboard): the host
         // paints no glass, so they read as one picture and nothing empties under the pill as the
@@ -11303,8 +11306,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The dock renders the full light model, foot included.
             // Under a joined Docked frame the frame's glass is this sheet.
             extraKeysBackground.setBackground(stackStandsDownOnFrame() ? null
-                : deckSlabOr(mChrome.glass().dockSurface(state.barAlpha,
-                    0f, 1f, false)));
+                : mChrome.glass().dockSurface(state.barAlpha, 0f, 1f, false));
             // Opacity is baked into the drawable (translucent base) so the glass light model survives.
             extraKeysBackground.setAlpha(1f);
         }
@@ -11595,7 +11597,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 statusBarSurface.setLayoutParams(layoutParams);
             }
         }
-        applyDeckBands();
 
         // Keep content out of the camera hole now that the window draws under the cutout. Only the
         // horizontal insets reach the content root: the top cutout is already covered by the
@@ -11758,7 +11759,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View side = findViewById(R.id.terminal_window_bar_background_side);
         if (side == null || side.getVisibility() != View.VISIBLE) return;
         side.setBackground(buildTerminalWindowBarBackground(host));
-        applyWindowBarDeckSlab();
     }
 
     /** The layers that draw the split bar's two cards: each card's frost, tint and rim. */
@@ -12011,10 +12011,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.endSection();
         com.termux.app.chrome.ChromeEdgeRule.TopLead previous = mStatusStripLead;
         mStatusStripLead = lead;
-        // The deck's band over the strip follows the lead this pass lays.
-        Trace.beginSection("BarInsets.deckBands");
-        applyDeckBands();
-        Trace.endSection();
         if (previous != lead) {
             // The surface the strip used to continue, or now continues, renders a different slice
             // and takes a different top seam: re-glaze it, after this pass rather than inside it.
@@ -12334,7 +12330,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public int footPx() { return mFoot.px(); }
         @Nullable @Override public Drawable plate(float barAlpha) {
             return stackStandsDownOnFrame() ? null
-                : deckSlabOr(mChrome.glass().dockSurface(barAlpha, 0f, 1f, false));
+                : mChrome.glass().dockSurface(barAlpha, 0f, 1f, false);
         }
         @Override public int outlineColor() { return resolveAccessoryOutlineColor(); }
         @Nullable @Override public com.termux.app.chrome.GroundUnderGlass ground(
@@ -16182,8 +16178,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mPreferences.setInAppKeyboardOwnKeyCornersDp(Math.round(radiusDp));
                 }
             });
-        // The effect was applied before the keyboard existed; it comes up in the deck look too.
-        applyDeckLook();
         mFloatingKeyboard = new FloatingKeyboardController(new FloatingKeyboardActivityHost());
         // Every way the keyboard goes up or down that is not the Display place's own text-focus
         // policy - the dock button, the keyboard's hide key, a tool, the wall paging, a
@@ -16773,10 +16767,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 && com.termux.app.settings.TerminalColoursAdapter.over(mPreferences).hasOwn();
         }
 
-        @Override public boolean terminalGlassOn() {
-            return isTerminalPaneGlassActive();
-        }
-
         @Override public boolean bareWindowInFront() {
             // A Float over it wears the corners and the border: the rows for them count then.
             return mBareGround != null && (mTilingDesktop == null || !mTilingDesktop.floatsInFront());
@@ -17319,6 +17309,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             ? mPreferences.getTerminalCursorTrailStyle()
                             : "off:" + mPreferences.getTerminalCursorTrailStyle();
                     case EFFECT: return mPreferences.getTerminalRetroEffect();
+                    case EFFECT_STRENGTH: return mPreferences.getTerminalRetroStrength();
+                    case EFFECT_CURVE: return mPreferences.getTerminalRetroCurve();
                     // The Home card's Icon size, Monochrome icons and Labels, v2's settings.
                     case ICON_SIZE: return com.termux.app.place.layout.IconSize.of(
                         com.termux.app.place.layout.LayoutStore.shared(TermuxActivity.this)
@@ -17427,7 +17419,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         break;
                     }
                     case EFFECT:
-                        mPreferences.setTerminalRetroEffect((String) value);
+                    case EFFECT_STRENGTH:
+                    case EFFECT_CURVE:
+                        if (EFFECT.equals(key)) mPreferences.setTerminalRetroEffect((String) value);
+                        else if (EFFECT_STRENGTH.equals(key)) mPreferences.setTerminalRetroStrength((Integer) value);
+                        else mPreferences.setTerminalRetroCurve((Integer) value);
                         applyTrailStyleAndRetroEffect();
                         applyCursorTrailEnabledToPanes();
                         break;
@@ -17565,6 +17561,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_SCREEN_EVENTS.key)
+            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_EFFECT_STRENGTH.key)
+            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_EFFECT_CURVE.key)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_EFFECT_COMPOSITE.key)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.IDLE_ANIMATIONS.key)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.IDLE_TEAR_RATE.key);
@@ -21847,7 +21845,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void applyDockFootLayout(@NonNull View container,
                                      @NonNull com.termux.app.place.BottomInsets insets) {
-        applyDeckBands();
         View column = container.findViewById(R.id.accessory_keyboard_column);
         if (column != null && column.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) column.getLayoutParams();
@@ -26700,15 +26697,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTermuxTerminalViewClient.applyPaddingFillPolicy(getTerminalView());
     }
 
-    /** The terminal effect on the chrome; built the first time the effect is applied. */
-    @Nullable private com.termux.app.chrome.ChromeRetroEffect mChromeRetroEffect;
-
     /**
-     * Push the cursor trail style and retro terminal effect preferences into the pane controller
-     * (kitty.conf {@code custom_shaders} still wins for the trail inside it) and the effect onto
-     * the chrome. The retro effect draws on terminal pane frames (never wall widget pages) and, on
-     * the Terminal only, the status bar, dock, bars and keyboard around them. Called when the controller is created,
-     * from the Appearance editor's live preview and from {@link #reloadActivityStyling}.
+     * Push the cursor trail style and the terminal effect into the pane controller (kitty.conf
+     * {@code custom_shaders} still wins for the trail inside it), and the effect's screen over the
+     * whole Workspace ({@link com.termux.app.chrome.RetroVeilView}). Called when the controller is
+     * created, from the Appearance editor's live preview and from {@link #reloadActivityStyling}.
      */
     private void applyTrailStyleAndRetroEffect() {
         if (mPreferences == null)
@@ -26718,164 +26711,51 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.terminal.PaneRetroStyle.setMaterialPrimary(
             com.google.android.material.color.MaterialColors.getColor(this,
                 androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4));
-        if (mChromeRetroEffect == null) {
-            View root = findViewById(R.id.activity_termux_root_view);
-            if (root != null) mChromeRetroEffect = new com.termux.app.chrome.ChromeRetroEffect(root);
+        com.termux.app.chrome.RetroVeilView veil = findViewById(R.id.retro_veil);
+        if (veil != null) {
+            veil.setLook(com.termux.app.terminal.PaneRetroStyle.fromId(retroEffect),
+                com.termux.app.terminal.RetroTuning.amount(mPreferences.getTerminalRetroStrength()));
+            syncRetroVeil();
         }
-        if (mChromeRetroEffect != null) {
-            mChromeRetroEffect.setOnHome(
-                settledWallPage() == com.termux.app.page.PageKind.HOME);
-            mChromeRetroEffect.setStyle(com.termux.app.terminal.PaneRetroStyle.fromId(retroEffect));
-        }
-        applyDeckLook();
         if (mPaneController == null)
             return;
         mPaneController.setCursorTrailStylePreference(mPreferences.getTerminalCursorTrailStyle());
         mPaneController.setRetroEffectPreference(retroEffect);
     }
 
-    /**
-     * Dresses the in-app keyboard as the CRT's accessory while the chrome draws a terminal effect
-     * (wave 8, the deck look): the bezel's panel colour, the effect's lights. Plain everywhere the
-     * chrome is plain, Home included.
-     */
-    private void applyDeckLook() {
-        com.termux.app.terminal.PaneRetroStyle style = mChromeRetroEffect == null
-            ? com.termux.app.terminal.PaneRetroStyle.NONE : mChromeRetroEffect.drawnStyle();
-        com.termux.app.terminal.DeckLook deck = com.termux.app.terminal.DeckLook.of(style,
-            getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfacePanelHigh,
-                R.color.termux_surface_panel_high),
-            MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4));
-        if (mInAppKeyboard != null) mInAppKeyboard.setDeckLook(deck);
-        boolean changed = !java.util.Objects.equals(mDeckLook, deck);
-        mDeckLook = deck;
-        // The window bar: its chips, the stats' display window, and the slab under them.
-        com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
-        if (bar != null) bar.setDeckLook(deck);
-        View sessionsIndicator = findViewById(R.id.terminal_sessions_indicator);
-        if (sessionsIndicator instanceof com.termux.app.statusbar.SessionsIndicatorView)
-            ((com.termux.app.statusbar.SessionsIndicatorView) sessionsIndicator).setDeckLook(deck);
-        // Every item of the row stands in the display window, in whatever order the user set.
-        for (com.termux.app.statusbar.StatusRowItem item
-                : com.termux.app.statusbar.StatusRowItem.values()) {
-            View widget = findViewById(item.widgetId);
-            if (widget instanceof com.termux.app.statusbar.StatusBarWidgetView)
-                ((com.termux.app.statusbar.StatusBarWidgetView) widget).setDeckLook(deck);
-            View dot = findViewById(item.dotId);
-            if (dot instanceof com.termux.app.statusbar.MaterialDotSeparatorView)
-                ((com.termux.app.statusbar.MaterialDotSeparatorView) dot).setDeckLook(deck);
-        }
-        com.termux.app.statusbar.DeckDisplayWindow.apply(
-            findViewById(R.id.terminal_status_stats_cluster), deck);
-        // The bands behind the system bars wear the slab with the bar and the keyboard.
-        applyDeckBands();
-        if (!changed)
-            return;
-        // Off the deck the glass pass puts the bar's own background and blur back; on it, the
-        // same pass ends by laying the slab (applyWindowBarDeckSlab). A hidden bar gets its pass
-        // when it is next shown.
-        refreshTerminalWindowBarGlass();
-        // The dock's sheet, the plank off it and the keyboard's host take the slab from their own
-        // glass pass (deckSlabOr), which is asked for here: nothing moved, so no geometry pass
-        // would book one.
-        if (mChrome != null)
-            mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME
-                | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
-    }
+    @Nullable private com.termux.app.chrome.RetroVeilView mRetroVeil;
 
-    /**
-     * Under the deck look, the slab in place of {@code glass}: the dock's sheet, the plank off the
-     * dock and the keyboard's host are opaque plastic in the bezel's tone, one unit with the keys
-     * (wave 8). Off the deck, {@code glass} itself. The host's outline still clips the slab, so a
-     * card keeps its corners and a Docked slice its square edge.
-     */
-    @Nullable
-    private Drawable deckSlabOr(@Nullable Drawable glass) {
-        com.termux.app.terminal.DeckLook deck = mDeckLook;
-        return deck == null ? glass : new com.termux.app.terminal.DeckSlabDrawable(deck);
-    }
-
-    /** The deck the chrome is wearing now; null while no terminal effect is drawn (wave 8). */
-    @Nullable private com.termux.app.terminal.DeckLook mDeckLook;
-
-    /**
-     * Under the deck look the window bar is an opaque slab in the bezel's tone instead of glass:
-     * the slab replaces the glass drawable. Runs at the end of every
-     * glass pass, so a Look or ink refresh that rebuilds the glass cannot undo it; off the deck it
-     * does nothing and the pass's own background and blur stand. The host's outline still clips the
-     * slab, so a Docked card keeps its shape.
-     */
-    private void applyWindowBarDeckSlab() {
-        com.termux.app.terminal.DeckLook deck = mDeckLook;
-        if (deck == null)
-            return;
-        View background = findViewById(R.id.terminal_window_bar_background);
-        if (background != null) {
-            android.graphics.drawable.Drawable current = background.getBackground();
-            if (!(current instanceof com.termux.app.terminal.DeckSlabDrawable)
-                    || !((com.termux.app.terminal.DeckSlabDrawable) current).deck().equals(deck))
-                background.setBackground(new com.termux.app.terminal.DeckSlabDrawable(deck));
-        }
-        View side = findViewById(R.id.terminal_window_bar_background_side);
-        if (side != null && side.getVisibility() == View.VISIBLE) {
-            android.graphics.drawable.Drawable current = side.getBackground();
-            if (!(current instanceof com.termux.app.terminal.DeckSlabDrawable)
-                    || !((com.termux.app.terminal.DeckSlabDrawable) current).deck().equals(deck))
-                side.setBackground(new com.termux.app.terminal.DeckSlabDrawable(deck));
-        }
-    }
-
-    /**
-     * Under the deck look the bands behind the system status bar and the system navigation bar are
-     * the same opaque slab as the window bar and the keyboard, laid over whatever glass is there
-     * (the status strip's, the joined Docked frame's, the stack's gap above the gesture strip). The
-     * status band wherever a strip or the frame reaches under the status bar; the navigation band
-     * under a dock standing on the bottom edge. Off the deck both are gone and the glass under them
-     * shows as it always did. Their own views, which nothing else writes.
-     */
-    private void applyDeckBands() {
-        com.termux.app.terminal.DeckLook deck = mDeckLook;
-        View status = findViewById(R.id.deck_status_band);
-        if (status != null) {
-            View root = findViewById(R.id.activity_termux_root_view);
-            int top = Math.max(mLastStatusBarInsetTop, root == null ? 0 : root.getPaddingTop());
-            boolean show = deck != null && top > 0 && (frameStandsDown()
-                || statusInsetStripLead() == com.termux.app.chrome.ChromeEdgeRule.TopLead.WINDOW_BAR);
-            if (show) {
-                ViewGroup.LayoutParams params = status.getLayoutParams();
-                if (params != null && params.height != top) {
-                    params.height = top;
-                    status.setLayoutParams(params);
-                }
-                status.setTranslationY(-top);
-                setDeckSlab(status, deck);
+    /** What stands behind the window's clear pixels, for the effect's tint there. */
+    private final com.termux.app.chrome.RetroVeilView.Behind mRetroBehind =
+        new com.termux.app.chrome.RetroVeilView.Behind() {
+            @Nullable @Override public Bitmap frame() {
+                if (mChrome == null || !wallpaperSampleable()
+                    || (mLinuxWindows != null && mLinuxWindows.isFullscreen())) return null;
+                return mChrome.blurCache().peekSharpest();
             }
-            setDeckBandShown(status, show);
-        }
-        View nav = findViewById(R.id.deck_nav_band);
-        if (nav != null) {
-            View stack = findViewById(R.id.accessory_stack_container);
-            // The band hangs below the stack, so it is laid only while the stack is.
-            boolean show = deck != null && stack != null && stack.getVisibility() == View.VISIBLE
-                && !mDock.dockFloats();
-            if (show) setDeckSlab(nav, deck);
-            setDeckBandShown(nav, show);
-        }
-    }
 
-    /** {@code view}'s background as the deck's slab, rebuilt only when the deck moved. */
-    private static void setDeckSlab(@NonNull View view,
-                                    @NonNull com.termux.app.terminal.DeckLook deck) {
-        android.graphics.drawable.Drawable current = view.getBackground();
-        if (!(current instanceof com.termux.app.terminal.DeckSlabDrawable)
-                || !((com.termux.app.terminal.DeckSlabDrawable) current).deck().equals(deck))
-            view.setBackground(new com.termux.app.terminal.DeckSlabDrawable(deck));
-    }
+            @NonNull @Override public Rect frameRect() {
+                return mChrome.blurCache().frameRectRef();
+            }
 
-    private static void setDeckBandShown(@NonNull View band, boolean shown) {
-        int visibility = shown ? View.VISIBLE : View.GONE;
-        if (band.getVisibility() != visibility) band.setVisibility(visibility);
-        if (!shown && band.getBackground() != null) band.setBackground(null);
+            @NonNull @Override public com.termux.app.chrome.WallpaperParallax parallax() {
+                return mWallpaperParallax;
+            }
+
+            @Override public int surfaces(@NonNull float[] into) {
+                return mTilingDesktop == null ? 0 : mTilingDesktop.surfaceWindowsOnScreen(into);
+            }
+        };
+
+    /** The effect's screen comes in with the Workspace as the stack leaves Home; per frame of a move. */
+    private void syncRetroVeil() {
+        if (mRetroVeil == null) {
+            mRetroVeil = findViewById(R.id.retro_veil);
+            if (mRetroVeil == null) return;
+            mRetroVeil.setBehind(mRetroBehind);
+        }
+        mRetroVeil.setShare(com.termux.app.chrome.WorkspaceGround.share(mStackPosition));
+        armWorkspaceGround();
     }
 
     /**
@@ -27643,12 +27523,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.frameStandsDown();
         }
 
-        @Nullable
-        @Override
-        public Drawable deckSlabOr(@Nullable Drawable glass) {
-            return TermuxActivity.this.deckSlabOr(glass);
-        }
-
 
         @Override
         public int azBarThicknessPx() {
@@ -28130,12 +28004,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.beginSection("Wall.settleChrome");
         try {
             doSettlePlaceChrome(page, landed);
-            // The terminal effect is the Terminal's: Home's chrome lands plain (ChromeRetroEffect).
-            Trace.beginSection("Settle.deckLook");
-            if (mChromeRetroEffect != null)
-                mChromeRetroEffect.setOnHome(page == com.termux.app.page.PageKind.HOME);
-            applyDeckLook();
-            Trace.endSection();
         } finally {
             mPlacePassGate.end();
             Trace.endSection();
@@ -33576,7 +33444,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             background.setBackground(buildTerminalWindowBarBackground(host));
             dressBarSideCard(host);
         }
-        applyWindowBarDeckSlab();
         mStatusBar.applyStatusBarStyle(host);
         applyTerminalWindowBarBackdropInsets();
     }
@@ -36386,6 +36253,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mStackAxis.sideways()) syncWallpaperParallax();
             else syncWallpaperStackPan();
             syncWorkspaceGround();
+            syncRetroVeil();
         });
         applyStackAxis(com.termux.app.tiling.StackAxis.read(
             mPreferences == null ? null : mPreferences.getTrmxWorkspacesPlace()));
@@ -37079,7 +36947,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setTitleLineListener(mTilingDesktop::setTitleLineBand);
         mTilingDesktop.setTitleLineSink(mControlBar::setTitleLine);
         mTilingDesktop.setTitleLineShare(mControlBar::followTitleLine);
-        mTilingDesktop.setBareGroundSink(this::wearBareGround);
+        mTilingDesktop.setBareGroundSink(new com.termux.app.tiling.desktop.TilingDesktop.BareGroundSink() {
+            @Override
+            public void wear(@Nullable com.termux.app.tiling.desktop.BareGround ground, boolean bare) {
+                wearBareGround(ground, bare);
+            }
+
+            @Override
+            public void curve(float bend, @NonNull float[] rect) {
+                if (mGroundStrip == null) mGroundStrip = findViewById(R.id.ground_strip);
+                if (mGroundStrip != null) mGroundStrip.setBareCurve(bend, rect);
+            }
+        });
         mControlBar.setTopBarCameraBox(mCameraBox);
         mControlBar.setTopHeldListener(this::applyHomeTopInset);
         applyBarReadingDetail();

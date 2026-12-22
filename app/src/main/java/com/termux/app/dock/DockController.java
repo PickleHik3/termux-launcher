@@ -238,8 +238,6 @@ public final class DockController {
         boolean isGlassTouchLightAllowed();
         /** The accent the dock's specular and rim glow are tinted with. */
         int resolveDockAccentColor();
-        /** {@code glass}, or the deck's slab where the deck stands in for it. */
-        @Nullable Drawable deckSlabOr(@Nullable Drawable glass);
 
         // -------------------------------------------------------------- crossing
 
