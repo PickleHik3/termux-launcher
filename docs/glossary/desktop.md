@@ -22,6 +22,13 @@ A **Workspace**'s switch, on by default and kept with it: on, a new pane splits 
 by hand. leader+T flips it for the Workspace in front. Code: `WindowPlacement`, `TilingDesktop.setAutoTile`.
 _Avoid_: auto layout, dwindle (the retired layout), tiling mode
 
+**Fit panes** (ADR 0068):
+A **Workspace**'s switch, on by default and kept with it: on, dragging a border gives one side what the
+other loses and every pane stays in view; off, a **window**'s outermost border pushes the panes beyond it
+off the window at their own size. A border inside a grid trades space either way. The `pane.fit` action
+and the Workspace's menu flip it. Code: `Windows.Metrics.trades`, `TilingDesktop.setFitPanes`.
+_Avoid_: fit width, push mode
+
 **A–Z index**:
 An item of the **Dock** like any other, placed in any row among its neighbours and given a width in
 cells (three at the least), added from **Edit Dock**'s table, moved, carried and resized like a
@@ -188,7 +195,7 @@ phone rests on exactly one. A new pane from the keys splits the focused one alon
 until the window holds three (four in a window wider than tall); the next opens a full-screen window to
 the right, as leader+Shift+Return always does (ADR 0050). With the Workspace's **Auto tile** off every
 new pane is a window of its own. **One Linux app at a time** (Settings, Linux apps) gives each Linux app a
-window of its own whatever Auto tile says, and nothing opens beside one unasked; panes already placed stay. Panes pushed aside by a resize stay inside their own window, and inside the part of it they were pushed in. The Dock
+window of its own whatever Auto tile says, and nothing opens beside one unasked; panes already placed stay. Panes pushed aside by a resize (**Fit panes** off) stay inside their own window. The Dock
 has a **window pip** per window and Overview a card per window; a hold on the pip opens the window's
 card, Rename and Close (spec `project-docs/active/windows-and-workspaces-2026-12-12.md`). Action ids
 say `window.*`. Code: `Windows` (`Windows.Window`, `Windows.Shape`), `WindowPlacement`. Spec:

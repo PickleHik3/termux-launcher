@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-11-30
 amends: 0045 §1 (a Workspace's layout is bays, not Auto's row of columns); 0038 §2 (windows carry a window pill and gaps show a handle)
-amended-by: 0050 (§2: new windows split the focused one along its longer side, three to a portrait bay and four to a landscape one, then a new bay; Auto tile per Workspace)
+amended-by: 0050 (§2: new windows split the focused one along its longer side, three to a portrait bay and four to a landscape one, then a new bay; Auto tile per Workspace); 0068 (§3: a border inside a grid trades space, and the outermost one pushes only with Fit panes off)
 ---
 
 # A Workspace is a row of bays
@@ -28,9 +28,8 @@ the keys already had.
 3. **Resizing pushes and does not shrink.** A drag changes one window, the one behind the first
    movement, with its far edge anchored. Growing it slides its bay-mates aside at their own size,
    clipped at the bay's edge and never into the next bay. Only a drag past home, which makes that
-   window smaller than its tiled size, resizes the neighbours; home then moves there. (Refined
-   2026-12-22: a push inside one part of a bay is clipped at that part's edge, so it never covers the
-   pane beyond it in the same bay.)
+   window smaller than its tiled size, resizes the neighbours; home then moves there. (Amended
+   2026-12-22 by ADR 0068: only a bay's outermost border pushes, and only with Fit panes off.)
 4. **Navigation follows the layout's shape, not its current sizes.** Where a move has two
    candidates it goes to the window focused last in that bay.
 5. **A window has a window pill, not a header.** A tap opens minimize, maximize, close and a

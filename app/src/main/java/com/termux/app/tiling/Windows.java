@@ -26,13 +26,16 @@ import java.util.Map;
  * rotating turns a T into left, top right, bottom right and back. Manual splits go further, down to
  * a minimum pane size. Closing a window lets its neighbour take its space; an empty window goes away.
  *
- * <p><b>Push.</b> Each split keeps its home (its share) and how far each side is pushed past it.
- * A drag on the edge between two panes changes one pane, the one behind the finger's first
+ * <p><b>Trade</b> (ADR 0068). An edge inside a part of a window (a grid over one long pane), and every
+ * edge of a Workspace whose Fit panes is on, moves space from one side to the other: home moves, each
+ * pane keeps a least size, and nothing is ever hidden.
+ *
+ * <p><b>Push.</b> With Fit panes off, a window's outermost edge pushes. Its split keeps its home (its
+ * share) and how far each side is pushed past it. A drag on it changes one pane, the one behind the finger's first
  * movement, its far edge pinned: outward it grows and its window-mates slide aside at their own size,
  * clipped at the window's edge; back to home undoes that; past home it becomes smaller and its
  * neighbours grow, and home moves there. Sizes may add up to more than the window, never less.
- * A push stays in the part of the window it was made in: panes pushed inside one part tuck under
- * that part's edge ({@link Placed#clip}), never over the pane beyond it.
+ * What a push moves tucks under the edge of the part it is in ({@link Placed#clip}).
  *
  * <p><b>Navigation</b> follows the shape, never the current sizes: neighbours are read off the
  * layout at home. Where a move has two candidates it goes to the pane focused last in that window.
@@ -58,6 +61,10 @@ public final class Windows {
     public static final float KEEP_VISIBLE_DP = 28f;
     /** The least a drag past home leaves a window, in dp, where no minimum pane size is given. */
     public static final float LEAST_PANE_DP = 48f;
+    /** Trading may leave a pane this share of the width a split needs: side by side on a phone has little to give otherwise. */
+    private static final float TRADE_WIDTH = 0.5f;
+    /** The most of an edge's room its two sides' least sizes may claim, so it always moves. */
+    private static final float TRADE_CLAIM = 2f / 3f;
 
     private static final float EPS = 0.5f;
 
@@ -81,13 +88,15 @@ public final class Windows {
         @Nullable final float[] bleed;
         /** One Linux app at a time: a Linux app is placed in a window of its own, and nothing is placed beside one. */
         final boolean linuxAlone;
+        /** The Workspace's Fit panes switch (ADR 0068): every edge trades space, and nothing is pushed off the window. */
+        final boolean fits;
 
         public Metrics(float width, float height, float gap, float density, float minWidth, float minHeight) {
-            this(width, height, gap, density, minWidth, minHeight, null, false);
+            this(width, height, gap, density, minWidth, minHeight, null, false, false);
         }
 
         private Metrics(float width, float height, float gap, float density, float minWidth, float minHeight,
-                        @Nullable float[] bleed, boolean linuxAlone) {
+                        @Nullable float[] bleed, boolean linuxAlone, boolean fits) {
             this.width = Math.max(0f, width);
             this.height = Math.max(0f, height);
             this.gap = Math.max(0f, gap);
@@ -96,21 +105,34 @@ public final class Windows {
             this.minHeight = Math.max(0f, minHeight);
             this.bleed = bleed;
             this.linuxAlone = linuxAlone;
+            this.fits = fits;
         }
 
         @NonNull
         public Metrics withMinimum(float minWidth, float minHeight) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits);
         }
 
         @NonNull
         public Metrics withHeight(float height) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits);
         }
 
         @NonNull
         public Metrics withLinuxAlone(boolean linuxAlone) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits);
+        }
+
+        /** The same room for a Workspace whose Fit panes is {@code fits}. */
+        @NonNull
+        public Metrics withFits(boolean fits) {
+            return fits == this.fits ? this
+                : new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits);
+        }
+
+        /** Whether the edge at {@code path} trades space between its two sides: any inside a part of a window, and all when panes fit. */
+        boolean trades(@NonNull int[] path) {
+            return fits || path.length > 0;
         }
 
         /**
@@ -123,7 +145,7 @@ public final class Windows {
         public Metrics withBare(float left, float top, float right, float bottom) {
             if (windowsShown(width, density, gap) != 1) return this;
             return new Metrics(width, height, gap, density, minWidth, minHeight, new float[] {
-                Math.max(0f, left), Math.max(0f, top), Math.max(0f, right), Math.max(0f, bottom)}, linuxAlone);
+                Math.max(0f, left), Math.max(0f, top), Math.max(0f, right), Math.max(0f, bottom)}, linuxAlone, fits);
         }
 
         /** The space between two windows side by side: the tiles' gap, or a bare window's reach both ways. */
@@ -1058,7 +1080,7 @@ public final class Windows {
     /**
      * The pane menu's Pane size: pane {@code id} takes {@code fraction} of its split (a third,
      * a half, two thirds), home moving there and pushes undone; full ({@code fraction} 1 or more)
-     * pushes its neighbour aside as far as it goes, keeping {@link #KEEP_VISIBLE_DP} of it in view.
+     * takes all its neighbour can give, or pushes it aside, keeping {@link #KEEP_VISIBLE_DP} of it in view.
      */
     @NonNull
     public static State withSize(@NonNull State state, long id, float fraction, @NonNull Metrics metrics) {
@@ -1077,7 +1099,7 @@ public final class Windows {
 
     /**
      * A resize key: pane {@code id}'s own edge across {@code sideways} (its width) or not (its
-     * height) moves {@code growPx}, pushing outward as a drag does, or past home when negative. The
+     * height) moves {@code growPx}, trading or pushing as a drag does, or smaller when negative. The
      * same state when it has no such edge.
      */
     @NonNull
@@ -1267,6 +1289,10 @@ public final class Windows {
             return mFirst;
         }
 
+        private boolean trades() {
+            return mMetrics.trades(mEdge.path);
+        }
+
         /** The least travel (back, zero or negative) and the most (on) the drag can make. */
         public float minTravel() {
             float[] r = range();
@@ -1282,6 +1308,8 @@ public final class Windows {
         public float homeTravel() {
             Split split = splitAt(mStart.windows.get(mEdge.window).root, mEdge.path);
             if (split == null) return 0f;
+            // A trade has no home to go back to but where it began.
+            if (trades()) return 0f;
             float avail = Math.max(0f, mEdge.extent - mMetrics.gap);
             float home1 = split.share * avail;
             return mFirst ? home1 - mEdge.size1 : mEdge.size2 - (avail - home1);
@@ -1291,10 +1319,27 @@ public final class Windows {
         @NonNull
         private float[] range() {
             float avail = Math.max(0f, mEdge.extent - mMetrics.gap);
+            if (trades()) {
+                float[] first = tradeRange(avail);
+                return mFirst ? first : new float[] {avail - first[1], avail - first[0]};
+            }
             float keep = KEEP_VISIBLE_DP * mMetrics.density;
             float least = Math.min(Math.max(mEdge.horizontal ? mMetrics.minHeight : mMetrics.minWidth,
                 LEAST_PANE_DP * mMetrics.density), avail / 2f);
             return new float[] {least, Math.max(least, avail - keep)};
+        }
+
+        /** The first side's least and most size in a trade: each side keeps room for its panes, or what it has when that is less. */
+        @NonNull
+        private float[] tradeRange(float avail) {
+            Split split = splitAt(mStart.windows.get(mEdge.window).root, mEdge.path);
+            if (split == null) return new float[] {mEdge.size1, mEdge.size1};
+            boolean turned = split.rows ^ mEdge.horizontal;
+            float least1 = leastOf(split.first, turned, mEdge.horizontal, mMetrics);
+            float least2 = leastOf(split.second, turned, mEdge.horizontal, mMetrics);
+            float claim = least1 + least2 <= 0f ? 1f : Math.min(1f, TRADE_CLAIM * avail / (least1 + least2));
+            float now = split.share * avail;
+            return new float[] {Math.min(now, least1 * claim), Math.max(now, avail - least2 * claim)};
         }
 
         @NonNull
@@ -1304,7 +1349,8 @@ public final class Windows {
 
         /**
          * The state for a finger {@code travel} px along the edge's axis from where it went down
-         * (right or down positive): the anchored part grows outward, comes back to home, or past
+         * (right or down positive). A trade moves the space from one side to the other. A push: the
+         * anchored part grows outward, comes back to home, or past
          * home shrinks while its neighbours grow and home moves.
          */
         @NonNull
@@ -1313,6 +1359,12 @@ public final class Windows {
             if (split == null) return mStart;
             float avail = Math.max(0f, mEdge.extent - mMetrics.gap);
             float home1 = split.share * avail;
+            if (trades()) {
+                if (avail <= 0f) return mStart;
+                float[] r = tradeRange(avail);
+                float size = Math.max(r[0], Math.min(r[1], home1 + travel));
+                return withSplit(mStart, mEdge, split.withPush(size / avail, 0f, 0f, false));
+            }
             float home2 = avail - home1;
             float keep = KEEP_VISIBLE_DP * mMetrics.density;
             float least = Math.max(mEdge.horizontal ? mMetrics.minHeight : mMetrics.minWidth,
@@ -1352,6 +1404,21 @@ public final class Windows {
         return new Drag(state, edge, first, metrics);
     }
 
+    /**
+     * The least {@code node} may be along an axis ({@code rows}: its height) in a trade: its panes'
+     * least sizes, those one after another along it keeping their shares.
+     */
+    private static float leastOf(@NonNull Node node, boolean turned, boolean rows, @NonNull Metrics m) {
+        if (node instanceof Leaf) {
+            return Math.max(rows ? m.minHeight : m.minWidth * TRADE_WIDTH, LEAST_PANE_DP * m.density);
+        }
+        Split split = (Split) node;
+        float first = leastOf(split.first, turned, rows, m);
+        float second = leastOf(split.second, turned, rows, m);
+        if ((split.rows ^ turned) != rows) return Math.max(first, second);
+        return Math.max(first / split.share, second / (1f - split.share)) + m.gap;
+    }
+
     /** A double tap on {@code edge}'s handle: its pushes are undone, home stays where it is. */
     @NonNull
     public static State unpush(@NonNull State state, @Nullable Edge edge) {
@@ -1362,21 +1429,31 @@ public final class Windows {
     }
 
     /**
-     * Fit panes: in every window, each pushed split takes its parts' sizes as they stand and scales
-     * them to the room it has, home moving there and pushes undone, so nothing reaches past its
-     * window and a pane made bigger stays the bigger one. {@code state} itself when nothing is pushed.
+     * {@code state} with no push left on an edge that trades space in {@code metrics}: each such split
+     * takes its parts' sizes as they stand and scales them to the room it has, home moving there, so
+     * nothing reaches past its part and a pane made bigger stays the bigger one. {@code state} itself
+     * when there is nothing to fit.
      */
     @NonNull
     public static State fit(@NonNull State state, @NonNull Metrics metrics) {
+        boolean pushed = false;
+        for (Window window : state.windows) pushed |= pushed(window.root);
+        if (!pushed) return state;
         State out = state;
         for (Edge edge : arrange(state, metrics).edges) {
-            if (edge.atHome) continue;
+            if (edge.atHome || !metrics.trades(edge.path)) continue;
             Split split = splitAt(out.windows.get(edge.window).root, edge.path);
             float sizes = edge.size1 + edge.size2;
             if (split == null || sizes <= 0f) continue;
             out = withSplit(out, edge, split.withPush(edge.size1 / sizes, 0f, 0f, false));
         }
         return out;
+    }
+
+    private static boolean pushed(@NonNull Node node) {
+        if (node instanceof Leaf) return false;
+        Split split = (Split) node;
+        return split.grow1 + split.grow2 > 0f || pushed(split.first) || pushed(split.second);
     }
 
     @NonNull

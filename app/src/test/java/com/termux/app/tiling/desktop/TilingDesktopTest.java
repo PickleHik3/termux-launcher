@@ -1150,9 +1150,44 @@ public class TilingDesktopTest {
         return desktop;
     }
 
+    /** {@link #twoRows} with Fit panes off: the gap between them pushes. */
+    @NonNull private TilingDesktop pushingRows() {
+        TilingDesktop desktop = twoRows();
+        assertTrue(desktop.setFitPanes(desktop.front().workspaceNumber(), false));
+        idle();
+        return desktop;
+    }
+
+    @Test public void theFitPanesKeyIsTheWorkspacesSwitchAndOnBringsAPushedPaneBack() {
+        TilingDesktop desktop = twoRows();
+        String tool = com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FIT;
+        assertTrue("on by default", desktop.isFitPanes(1));
+        int room = inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight();
+        assertTrue(desktop.onTool(tool));
+        assertFalse(desktop.isFitPanes(1));
+        assertTrue("the others keep theirs", desktop.isFitPanes(2));
+        assertTrue(desktop.stack().toJson().toString().contains("\"fitPanes\":false"));
+        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        for (boolean fits : new boolean[] {false, true}) {
+            desktop.onGapDragBegin(edge);
+            desktop.onGapDrag(edge, 0f, 100f);
+            desktop.onGapDragEnd();
+            idle();
+            TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+            int end = inRoot(bottom)[1] + bottom.getHeight();
+            if (fits) assertEquals("a resize trades", room, end, 1);
+            else assertEquals("a resize pushes", room + 100, end, 2);
+            if (fits) continue;
+            assertTrue(desktop.onTool(tool));
+            idle();
+            assertTrue(desktop.isFitPanes(1));
+            assertEquals("back inside at once", room, inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight(), 1);
+        }
+    }
+
     @Test public void aPushMovesTheFramesWithoutALayoutAndLaysOutOnlyTheAnchoredPaneOnRelease() {
         // Spec "The tiling wall", Resizing: the top pane grows, the bottom one slides at its own size.
-        TilingDesktop desktop = twoRows();
+        TilingDesktop desktop = pushingRows();
         TilingDesktopView.PaneFrame top = frame(desktop, 1);
         TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
         int[] topBefore = bounds(top);
@@ -1191,7 +1226,7 @@ public class TilingDesktopTest {
      * the Dock. It goes on under the room's air and dissolves where the view ends, at the Dock.
      */
     @Test public void aPushedPaneGoesOnUnderTheAirDownToTheDock() {
-        TilingDesktop desktop = twoRows();
+        TilingDesktop desktop = pushingRows();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         pushTheBottomPaneDown(desktop);
         TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
@@ -1207,7 +1242,7 @@ public class TilingDesktopTest {
      * over the room and dissolves at the top bar's bottom edge, where the bar's band less its gap ends.
      */
     @Test public void aPushedPaneGoesOnUnderTheAirUpToTheTopBar() {
-        TilingDesktop desktop = twoRows();
+        TilingDesktop desktop = pushingRows();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         float density = view.getResources().getDisplayMetrics().density;
         int band = inRoot(view)[1] + Math.round(120 * density);
@@ -1233,7 +1268,7 @@ public class TilingDesktopTest {
      * have with it down, so the pane no longer reached past its window's edge.
      */
     @Test public void aPushedPaneStillDissolvesWithTheKeyboardUp() {
-        TilingDesktop desktop = twoRows();
+        TilingDesktop desktop = pushingRows();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         desktop.setPaneLook(shorteningLook());
         boolean[] up = {false};
@@ -1261,7 +1296,7 @@ public class TilingDesktopTest {
      * whole; put back it dissolves again.
      */
     @Test public void aPushedPaneLiftedOverTheKeyboardShowsWhole() {
-        TilingDesktop desktop = twoRows();
+        TilingDesktop desktop = pushingRows();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         desktop.setPaneLook(shorteningLook());
         boolean[] up = {false};
@@ -1284,7 +1319,7 @@ public class TilingDesktopTest {
     }
 
     @Test public void pastHomeTheNeighbourGrowsAndADoubleTapUndoesOnlyPushes() {
-        TilingDesktop desktop = twoRows();
+        TilingDesktop desktop = pushingRows();
         int topBefore = bounds(frame(desktop, 1))[3];
         TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
         // Down first: the top pane is behind the finger and stays the one that changes.
@@ -1858,6 +1893,7 @@ public class TilingDesktopTest {
     @Test public void aFingerOnAnEdgesStripPushesWithAHandleAndOnlyTheAnchoredPaneResizesOnRelease() {
         TilingDesktop desktop = withFirefox();
         long firefox = desktop.paneOfLinux(70);
+        assertTrue(desktop.setFitPanes(desktop.front().workspaceNumber(), false));
         desktop.focusPane(1);
         idle();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
@@ -1998,29 +2034,6 @@ public class TilingDesktopTest {
             idle();
         }
         return desktop;
-    }
-
-    @Test public void aPushedPanesHiddenEndLeavesTheCursorToThePaneOverIt() {
-        TilingDesktop desktop = gridOverOne();
-        // The pushed pane is the one looked at first: 2 in the grid, 5 below it.
-        assertTrue(desktop.runPaneMove(5, PaneMove.of(PaneMove.Kind.SWAP_DOWN)));
-        idle();
-        TilingDesktopView.PaneFrame pushed = frame(desktop, 2);
-        int[] big = inRoot(frame(desktop, 5));
-        int[] at = inRoot(pushed);
-        assertTrue("5 lies under the grid", big[1] == at[1] + pushed.getHeight() + 8);
-        drag(at[0] + pushed.getWidth() / 2f, at[1] - 2f, 0f, 80f + slop(), 6, () -> { });
-        desktop.focusPane(3);
-        idle();
-
-        WorkspaceTrackpad trackpad = trackpadOn(desktop);
-        // Beside the title pill, on the pane's own body.
-        trackpad.warpForTest(at[0] + pushed.getWidth() - 40f, big[1] + 40f);
-        assertTrue("2 is laid out on under there", inRoot(pushed)[1] + pushed.getHeight() > big[1] + 45);
-        trackpad.button(TrackpadGesture.LEFT, true, android.os.SystemClock.uptimeMillis());
-        trackpad.button(TrackpadGesture.LEFT, false, android.os.SystemClock.uptimeMillis());
-        idle();
-        assertEquals(5, desktop.frontFocusedPaneId());
     }
 
     /** Where what shows of {@code frame} ends, in the root. */

@@ -15,13 +15,15 @@ public class PushPreviewTest {
     @Test
     public void everyMoveShowsThePanesAndHandlesWhereTheLayoutWouldPutThem() {
         Windows.State state = WindowsTest.gridOverOne();
-        for (long[] gap : new long[][] {{2, 4}, {4, 5}, {1, 2}}) {
-            for (int way : new int[] {1, -1}) {
-                Windows.Drag drag = Windows.beginDrag(state, Windows.edgeBetween(state, gap[0], gap[1], PHONE), way, PHONE);
-                PushPreview plan = PushPreview.of(drag, state, PHONE);
-                for (int i = 0; i <= 200; i++) {
-                    float d = drag.minTravel() + (drag.maxTravel() - drag.minTravel()) * i / 200f;
-                    assertShows(gap[0] + "|" + gap[1] + " at " + d, plan, Windows.arrange(drag.to(d), PHONE), d);
+        for (Windows.Metrics room : new Windows.Metrics[] {PHONE, PHONE.withFits(true)}) {
+            for (long[] gap : new long[][] {{2, 4}, {4, 5}, {1, 2}}) {
+                for (int way : new int[] {1, -1}) {
+                    Windows.Drag drag = Windows.beginDrag(state, Windows.edgeBetween(state, gap[0], gap[1], room), way, room);
+                    PushPreview plan = PushPreview.of(drag, state, room);
+                    for (int i = 0; i <= 200; i++) {
+                        float d = drag.minTravel() + (drag.maxTravel() - drag.minTravel()) * i / 200f;
+                        assertShows(gap[0] + "|" + gap[1] + " at " + d, plan, Windows.arrange(drag.to(d), room), d);
+                    }
                 }
             }
         }
