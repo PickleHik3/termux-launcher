@@ -53,4 +53,6 @@
     <string name="tiling_trackpad_off">Pavé tactile désactivé</string>
     <string name="tiling_auto_tile_on">Disposition auto activée</string>
     <string name="tiling_auto_tile_off">Disposition auto désactivée</string>
+    <string name="tiling_fit_panes_on">Ajuster les panneaux activé</string>
+    <string name="tiling_fit_panes_off">Ajuster les panneaux désactivé</string>
 </resources>

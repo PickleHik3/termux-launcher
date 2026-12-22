@@ -833,16 +833,19 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         }
         com.termux.app.controlbar.dock.DockGroup group = controller.groupAt(first);
         DockEditorStage.Row stood = geometry().row(first.row);
+        List<Runnable> slides = new ArrayList<>();
         if (by != null && group != null && stood != null) {
             for (Item item : stood.items) {
                 DockItem on = controller.itemAt(item.spot);
                 if (on == null || !group.holds(on)) continue;
-                controller.landFrom(on, item.bounds.left + by[0], item.bounds.top + by[1],
-                    item.bounds.right + by[0], item.bounds.bottom + by[1]);
+                slides.add(() -> controller.landFrom(on, item.bounds.left + by[0], item.bounds.top + by[1],
+                    item.bounds.right + by[0], item.bounds.bottom + by[1]));
             }
         }
         // A refusal is said in the Dock's own words by the step itself.
         if (!canceled && mGroupToRow != -1) controller.moveGroup(first, mGroupToRow, mGroupToLine, mGroupToFirst);
+        // After the step, which lays the rows out again and would drop a slide set before it.
+        for (Runnable slide : slides) slide.run();
         controller.endPreview();
     }
 
@@ -1891,27 +1894,34 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         for (DockBlock block : DockBlock.values()) {
             if (!DockPlaces.open(controller.layouts(), controller.kind(), block)) key |= 1 << block.ordinal();
         }
+        for (DockButton button : DockPlaces.buttonsOnTop(controller.layout())) key = 31 * key + button.hashCode();
         return key;
     }
 
     @Override
     public boolean stands(@NonNull AddItem item) {
         DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return false;
+        DockButton button = buttonOf(item);
+        if (button != null) return !DockPlaces.open(controller.layouts(), controller.kind(), button);
         DockBlock block = blockOf(item);
-        return block != null && controller != null && controller.isOpen()
-            && !DockPlaces.open(controller.layouts(), controller.kind(), block);
+        return block != null && !DockPlaces.open(controller.layouts(), controller.kind(), block);
     }
 
     /** The one on the Dock flashes, as one just placed does. */
     @Override
     public void showStanding(@NonNull AddItem item) {
-        DockBlock block = blockOf(item);
+        DockEditorController controller = mController;
         DockEditorOverlay overlay = mOverlay;
-        if (block == null || overlay == null) return;
+        if (controller == null || overlay == null) return;
+        DockButton given = buttonOf(item);
+        DockButton button = given == null ? null : DockPlaces.asPlaced(controller.layouts(), given);
+        DockBlock block = given == null ? blockOf(item) : null;
+        if (button == null && block == null) return;
         for (DockEditorStage.Row row : geometry().rows) {
             for (Item each : row.items) {
-                DockItem held = mController == null ? null : mController.itemAt(each.spot);
-                if (held != null && held.block() == block) {
+                DockItem held = controller.itemAt(each.spot);
+                if (held != null && (button == null ? held.block() == block : button.equals(held.button()))) {
                     overlay.flash(each);
                     return;
                 }

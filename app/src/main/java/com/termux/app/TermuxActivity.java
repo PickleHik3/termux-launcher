@@ -497,10 +497,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Runnable go = () -> {
             // A session that has closed falls back to the Terminal page.
             if (session == null) terminalHost().goToWallPage("terminal");
-            else if (focus) {
-                activateSessionInPanes(session);
-                terminalHost().goToWallPage("terminal");
-            }
+            else if (focus && !terminalHost().goToShell(session)) activateSessionInPanes(session);
             if (session != null && name != null && !name.isEmpty())
                 session.notificationActivated(name, button);
             if (unsentReply != null && !unsentReply.isEmpty()) showUnsentReplyNotice(unsentProgram, unsentReply);
@@ -2731,7 +2728,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         try {
             // Start the {@link TermuxService} and make it run regardless of who is bound to it
             Intent serviceIntent = new Intent(this, TermuxService.class);
-            if (Build.VERSION.SDK_INT >= 26) {
+            // Someone new hears what the app is before its notification makes Android ask about it.
+            if (isFirstLaunch()) TermuxService.holdNotification();
+            // A service that shows nothing is not promised to; the launcher in front may start it.
+            if (Build.VERSION.SDK_INT >= 26 && !TermuxService.isNotificationHeld()) {
                 startForegroundService(serviceIntent);
             } else {
                 startService(serviceIntent);
@@ -2741,6 +2741,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // callback if it succeeds.
             if (!bindService(serviceIntent, this, 0))
                 throw new RuntimeException("bindService() failed");
+            if (TermuxService.isNotificationHeld())
+                mQuietServiceHeld = bindService(serviceIntent, mQuietService, Context.BIND_AUTO_CREATE);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "TermuxActivity failed to start TermuxService", e);
             com.termux.app.notice.AppNotice.show(this, getString(e.getMessage() != null && e.getMessage().contains("app is in background") ? R.string.error_termux_service_start_failed_bg : R.string.error_termux_service_start_failed_general), true);
@@ -2768,6 +2770,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             final Intent launchIntent = getIntent();
             // Due cards hold the other first-run cards back until the post below has looked.
             setupWizard().expectCardsOffer();
+            // The first launch is the first thing seen, not a Home that is not set up yet.
+            if (!showSetupCards && !rerunSetup) openSetupWizardIfDue();
             contentView.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (showSetupCards) {
@@ -3348,7 +3352,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Glass takes the widget behind the subject's new pictures only while the launcher is in front.
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(true);
         com.termux.app.setup.progress.SetupProgress setup = com.termux.app.setup.progress.SetupProgress.get(this);
-        setup.setTerminalFailed(TermuxInstaller::hasFailed);
+        setup.setTerminal(TermuxInstaller::hasFailed, TermuxInstaller::isInstalling);
+        com.termux.app.install.InstallRun.get(this).setTerminalReady(
+            () -> TermuxInstaller.state() == com.termux.app.setup.TerminalState.READY);
         setup.watch(mSetupChanged);
         if (com.termux.app.setup.progress.SetupProgress.takeExplainTerminal() && TermuxInstaller.hasFailed()) {
             explainFailedSetup();
@@ -3516,21 +3522,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void holdPaneWall(boolean held) {
                         if (mPaneWallController != null)
                             mPaneWallController.setGesturesEnabled(!held);
-                        // The flow's Look step wears each Look tapped: keep every level until it
+                        // The flow's preview shows each Look tapped: keep every level until it
                         // steps aside or ends, as edit mode does.
                         if (mChrome != null) mChrome.blurCache().holdLevels("setup-flow", held);
                     }
-                    @Override public void showHome() {
-                        if (isFinishing() || isDestroyed()) return;
-                        // Home comes forward through the desktop, which keeps a Workspace in
-                        // front otherwise; the wall alone turns only when there is no desktop.
-                        if (mTilingDesktop != null)
-                            mTilingDesktop.home();
-                        else if (mPaneWallController != null)
-                            mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, false);
+                    @Override public void addHomeClock() {
+                        addFirstLaunchClock();
                     }
-                    @Override public int statusBarInsetTop() {
-                        return mLastStatusBarInsetTop;
+                    @Override public void land(boolean home) {
+                        landFromFirstLaunch(home);
+                    }
+                    @Override public com.termux.app.setup.SetupWizardController.TerminalSetup terminalSetup() {
+                        return mTerminalSetup;
                     }
                     @Override public com.termux.shared.termux.settings.preferences
                         .TermuxAppSharedPreferences preferences() {
@@ -3557,7 +3560,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return trmxLooks();
                     }
                     @Override public void applyLook(String lookId, int textPx) {
-                        applyFirstLaunchLook(lookId);
+                        if (lookId != null) applyFirstLaunchLook(lookId);
                         if (textPx <= 0 || mPreferences == null) return;
                         mPreferences.setFontSize(textPx);
                         if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.applyGlobalFontSize();
@@ -3565,6 +3568,96 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 });
         }
         return mSetupWizard;
+    }
+
+    /** The terminal's installer, as the first launch asks it. */
+    private final com.termux.app.setup.SetupWizardController.TerminalSetup mTerminalSetup =
+        new com.termux.app.setup.SetupWizardController.TerminalSetup() {
+            @Override public com.termux.app.setup.TerminalState state() {
+                return TermuxInstaller.state();
+            }
+            @Override public void retry() {
+                if (TermuxInstaller.hasFailed()) retryFailedSetup();
+            }
+            @Override public void explain() {
+                if (TermuxInstaller.hasFailed()) explainFailedSetup();
+            }
+        };
+
+    /** Whether the first launch is still to be finished by someone new to the app. */
+    private boolean isFirstLaunch() {
+        if (mPreferences == null) return false;
+        com.termux.app.setup.SetupWizardGate.Decision decision = setupWizardDecision();
+        return decision.show && !decision.updater;
+    }
+
+    @NonNull
+    private com.termux.app.setup.SetupWizardGate.Decision setupWizardDecision() {
+        return com.termux.app.setup.SetupWizardGate.decide(mPreferences.getSetupWizardVersion(),
+            mPreferences.getFirstBootTourCompletedVersion() >= 1,
+            mPreferences.isUseAsStored(),
+            mPreferences.isWallpaperReadPermissionPrompted());
+    }
+
+    /** The first launch put its clock on Home: across the top of the first page, where there is room. */
+    private void addFirstLaunchClock() {
+        if (mWidgetHostController == null || mPreferences == null) return;
+        com.termux.app.launcher.widget.LauncherWidgetRepository home = mWidgetHostController.repository();
+        for (com.termux.app.launcher.widget.LauncherWidgetRecord record : home.recordsOnPage(0))
+            if (com.termux.app.launcher.widget.builtin.BuiltinWidgetKind.CLOCK.id.equals(record.builtinKind)) return;
+        int columns = home.gridDefinition().columns;
+        int rows = Math.max(1, home.gridDefinition().rows / 3);
+        mWidgetHostController.addBuiltin(com.termux.app.launcher.widget.builtin.BuiltinWidgetKind.CLOCK.id,
+            new com.termux.app.launcher.widget.WidgetCellRect(0, 0, columns, rows), 0, home.revision(),
+            com.termux.app.launcher.widget.builtin.ClockWidgetSettings.initialBundle(
+                mPreferences.getTopPaneClockStyle(), mPreferences.isTopPaneClockAmPmEnabled()));
+    }
+
+    /** The first launch is over: Home or Workspace 1 comes up, and the notification held for it. */
+    private void landFromFirstLaunch(boolean home) {
+        if (isFinishing() || isDestroyed()) return;
+        releaseHeldNotification();
+        View root = findViewById(R.id.activity_termux_root_view);
+        // The layout just written is heard first; it turns the wall by itself.
+        Runnable land = () -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (home) {
+                // Home comes forward through the desktop, which keeps a Workspace in front
+                // otherwise; the wall alone turns only when there is no desktop.
+                if (mTilingDesktop != null) mTilingDesktop.home();
+                else if (mPaneWallController != null)
+                    mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, false);
+                return;
+            }
+            if (mTilingDesktop == null) return;
+            mTilingDesktop.goTo(com.termux.app.tiling.Place.workspace(1));
+            if (!mTilingDesktop.showTerminal()) openTrmxTerminal();
+            returnFocusToTerminalQuietly();
+        };
+        if (root != null) root.post(land);
+        else land.run();
+    }
+
+    private void releaseHeldNotification() {
+        if (mTermuxService == null) return;
+        mTermuxService.releaseNotification();
+        letGoOfQuietService();
+    }
+
+    /**
+     * Keeps the service while it shows no notification: Android stops such a one a minute after the
+     * app leaves the screen, and the activity, bound without BIND_AUTO_CREATE, would close with it.
+     */
+    private final ServiceConnection mQuietService = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder service) {}
+        @Override public void onServiceDisconnected(ComponentName name) {}
+    };
+    private boolean mQuietServiceHeld;
+
+    private void letGoOfQuietService() {
+        if (!mQuietServiceHeld) return;
+        mQuietServiceHeld = false;
+        unbindService(mQuietService);
     }
 
     /**
@@ -3716,63 +3809,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Opens the setup wizard when its version has not been finished; true when it is up, or due
-     * and waiting for the bootstrap install to end (it then opens by itself).
+     * Opens the setup wizard when its version has not been finished, or when a run of it was cut
+     * short by a new activity; true when it is up. It does not wait for the terminal: its pages say
+     * how that goes.
      */
     private boolean openSetupWizardIfDue() {
         if (mPreferences == null) return false;
-        com.termux.app.setup.SetupWizardGate.Decision decision =
-            com.termux.app.setup.SetupWizardGate.decide(mPreferences.getSetupWizardVersion(),
-                mPreferences.getFirstBootTourCompletedVersion() >= 1,
-                mPreferences.isUseAsStored(),
-                mPreferences.isWallpaperReadPermissionPrompted());
+        if (setupWizard().resumeRun()) return true;
+        com.termux.app.setup.SetupWizardGate.Decision decision = setupWizardDecision();
         if (!decision.show) return false;
-        View content = findViewById(android.R.id.content);
-        if (content != null && com.termux.app.setup.SetupWizardGate.waitsForBootstrap(
-                TermuxInstaller.isBootstrapInstalled(), mBootstrapSettled)) {
-            if (!mSetupWizardAwaitsBootstrap) {
-                mSetupWizardAwaitsBootstrap = true;
-                content.postDelayed(mSetupWizardBootstrapBackstop,
-                    SETUP_WIZARD_BOOTSTRAP_BACKSTOP_MS);
-            }
-            return true;
-        }
         setupWizard().open(decision.updater);
         return true;
     }
 
-    /** A bootstrap install this activity started is running. */
-    private boolean mBootstrapInstalling;
-    /** The wizard no longer waits for the bootstrap: an install ended, or none was needed or came. */
-    private boolean mBootstrapSettled;
-    /** The wizard is due and opens once the bootstrap install has ended. */
-    private boolean mSetupWizardAwaitsBootstrap;
-    /**
-     * How long a waiting wizard gives the bootstrap install to start. A running install always
-     * ends in {@link #onBootstrapSettled}; with none running by then, the wizard opens anyway.
-     */
-    private static final long SETUP_WIZARD_BOOTSTRAP_BACKSTOP_MS = 10_000L;
-    private final Runnable mSetupWizardBootstrapBackstop = () -> {
-        if (mSetupWizardAwaitsBootstrap && !mBootstrapInstalling) onBootstrapSettled();
-    };
-
-    /** The bootstrap install ended (installed or failed) or none ran: a waiting wizard opens. */
+    /** The bootstrap install ended (installed or failed), or none was needed. */
     private void onBootstrapSettled() {
-        mBootstrapInstalling = false;
-        mBootstrapSettled = true;
         com.termux.app.setup.progress.SetupProgress.get(this).check();
+        com.termux.app.install.InstallRun.get(this).onTerminalSettled();
         // The terminal panes say when the setup failed, or stop saying it.
         if (mTilingDesktop != null) mArrangementAutosaveHandler.post(mTilingDesktop::onShellsReady);
-        if (!mSetupWizardAwaitsBootstrap) {
-            // A retry from the wizard ended: the step up says so.
-            if (mSetupWizard != null) mSetupWizard.onActivityResumed();
-            return;
-        }
-        mSetupWizardAwaitsBootstrap = false;
-        View content = findViewById(android.R.id.content);
-        if (content != null) content.removeCallbacks(mSetupWizardBootstrapBackstop);
-        if (isFinishing() || isDestroyed()) return;
-        openSetupWizardIfDue();
+        if (mSetupWizard != null) mSetupWizard.onTerminalChanged();
     }
 
     /** The card id that opens the Getting around card by itself instead of a Setup cards page. */
@@ -12769,6 +12825,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     protected void onStop() {
         super.onStop();
+        // Out of sight, the terminal's setup needs its notification to be left alone.
+        if (mSetupWizard != null && mSetupWizard.hasIntroduced()) releaseHeldNotification();
         com.termux.app.setup.progress.SetupProgress.get(this).unwatch(mSetupChanged);
         mStatusBar.setBatteryWindowStarted(false);
         if (mControlBar != null) mControlBar.setInFront(false);
@@ -13142,10 +13200,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mSuggestionBarView.releaseResources();
         }
         if (mTermuxService != null) {
+            if (isChangingConfigurations()) mTermuxService.expectActivityBack();
             // Do not leave service and session clients with references to activity.
             mTermuxService.unsetTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
             mTermuxService = null;
         }
+        letGoOfQuietService();
         try {
             unbindService(this);
         } catch (Exception e) {
@@ -13520,11 +13580,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // Activity finished - ignore.
                 mEmptySessionRecoveryInProgress = false;
             }
-        }, this::onBootstrapSettled);
+        }, this::onBootstrapSettled, this::firstLaunchShowsSetup);
         bootstrapReturned[0] = true;
-        // A waiting setup wizard opens when the install ends, or now when none started.
         if (installing) {
-            mBootstrapInstalling = true;
+            com.termux.app.setup.progress.SetupProgress.get(this).check();
+            if (mSetupWizard != null) mSetupWizard.onTerminalChanged();
         } else {
             // A failed setup starts nothing, so a later return Home may look again.
             if (TermuxInstaller.hasFailed()) {
@@ -13547,12 +13607,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void explainFailedSetup() {
         closeAppDrawerForLinuxLaunch();
-        TermuxInstaller.explainFailure(this, () -> {
-            TermuxInstaller.forgetFailure();
-            com.termux.app.setup.progress.SetupProgress.get(this).check();
-            mTerminalWantedAfterSetup = mTilingDesktop == null || !mTilingDesktop.hasTerminal();
-            startBootstrapAndSession(null);
-        });
+        TermuxInstaller.explainFailure(this, this::retryFailedSetup);
+    }
+
+    private void retryFailedSetup() {
+        TermuxInstaller.forgetFailure();
+        com.termux.app.setup.progress.SetupProgress.get(this).check();
+        // The first launch only gets the terminal ready; where it ends says whether one opens.
+        boolean firstLaunch = mSetupWizard != null && mSetupWizard.isActive();
+        mTerminalWantedAfterSetup = !firstLaunch
+            && (mTilingDesktop == null || !mTilingDesktop.hasTerminal());
+        startBootstrapAndSession(null);
+    }
+
+    /** The first launch is up, or about to open: it tells of the terminal's setup on its own pages. */
+    private boolean firstLaunchShowsSetup() {
+        return mPreferences != null && setupWizardDecision().show;
     }
 
     /** A launch that asks for the failsafe shell, the way in when the login shell is broken. */
@@ -30600,6 +30670,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public boolean dispatchKeyEvent(KeyEvent event) {
         // Setup's practice takes the leader it teaches: the real one would open a real pane.
         if (mSetupWizard != null && mSetupWizard.onKey(event)) return true;
+        // The rest are the flow's own buttons', never the launcher's or the terminal's behind it.
+        if (event.getKeyCode() != KeyEvent.KEYCODE_BACK && mSetupWizard != null && mSetupWizard.holdsKeys())
+            return super.dispatchKeyEvent(event);
         // A bare Super opens the bar's search, a second one puts it away (#435). The press and the
         // release go together: both are taken here, or (a Linux window or the Display, which may
         // see Super itself) both are forwarded, never one of them alone.
@@ -36845,6 +36918,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .addListener(mControlBarPinnedListener);
         mControlBarArtworkListener = new com.termux.app.launcher.data.LauncherAppDataProvider.IconArtworkListener() {
             @Override public void onIconArtworkInvalidated() {
+                mLaunchIconColorCache.evictAll();
                 mArrangementAutosaveHandler.post(() -> {
                     if (mControlBar == null) return;
                     mControlBar.refreshPinnedApps();
@@ -39616,7 +39690,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (!mTilingDesktop.goToDisplay()) {
                         com.termux.app.notice.AppNotice.show(TermuxActivity.this, R.drawable.ic_rl_display,
                             getString(R.string.dock_no_display_open), false);
-                    }
+                    } else closeAppDrawerForLinuxLaunch();
                     return true;
                 }
                 // Classic: the display window comes in front of the Terminal, opened first when none is up.
@@ -39629,6 +39703,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mPaneWallController == null) return false;
                 openAssistant();
                 return true;
+            }
+            // On Trmx Home and the Workspaces are the desktop's places; the wall has Home's pages alone.
+            if (mTilingDesktop != null) {
+                // As SwitcherHost.goTo: Home's page is the wall's, so it moves first. On Home it
+                // slides there (from the AI page too), from a Workspace it jumps under the travel.
+                if (mTilingDesktop.hasHome() && mPaneWallController != null
+                    && com.termux.app.wall.PaneWallPolicy.namesHome(page)) {
+                    if (mTilingDesktop.isWorkspaceInFront())
+                        mPaneWallController.goToHomePageAt(mHomeSeam.pressPage(), false);
+                    else mPaneWallController.goTo(page);
+                }
+                if (mTilingDesktop.goToNamed(page)) {
+                    closeAppDrawerForLinuxLaunch();
+                    return true;
+                }
             }
             // Go to Terminal means a terminal: on the display window, the terminal window behind
             // it comes in front (a fresh shell when there is none).
@@ -39719,6 +39808,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             termuxSessionListNotifyUpdated();
         }
 
+        @Override public boolean goToShell(@NonNull TerminalSession session) {
+            if (mTilingDesktop == null || !mTilingDesktop.goToShell(session)) return false;
+            // A Float on Home: the wall may still show the AI page, which the desktop does not know.
+            if (!mTilingDesktop.isWorkspaceInFront() && mPaneWallController != null
+                && mPaneWallController.currentPage() != com.termux.app.page.PageKind.HOME)
+                mPaneWallController.goToHomePageAt(mTilingDesktop.front().homePage(), !isReducedMotionEnabled());
+            closeAppDrawerForLinuxLaunch();
+            return true;
+        }
+
         @Override public boolean activateSessionInPanes(TerminalSession session) {
             return TermuxActivity.this.activateSessionInPanes(session);
         }
@@ -39767,7 +39866,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mEditMode.open(null);
                 return true;
             }
-            return mTilingDesktop.onTool(toolName);
+            if (!mTilingDesktop.onTool(toolName)) return false;
+            if (com.termux.shared.termux.tools.ToolAliases.canonical(toolName)
+                .startsWith(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX)) closeAppDrawerForLinuxLaunch();
+            return true;
         }
 
         // The window routes read the stack's windows under Trmx (window list, focus, open's ids).

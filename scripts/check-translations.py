@@ -72,6 +72,11 @@ def placeholders(s):
     return sorted(set(PLACEHOLDER.findall(s)))
 
 
+def tags(e):
+    """The styles inside a text (<b>, <i>): a headline's accent words are one."""
+    return sorted({child.tag for child in e.iter() if child is not e})
+
+
 def stray_percent(s):
     return PLACEHOLDER.search(s) and "%" in PLACEHOLDER.sub("", s)
 
@@ -80,6 +85,8 @@ def problems_in(kind, english, translated, forms):
     if kind == "string":
         if placeholders(text(english)) != placeholders(text(translated)):
             yield f"placeholders {placeholders(text(translated))}, not {placeholders(text(english))}"
+        if tags(english) != tags(translated):
+            yield f"styles {tags(translated)}, not {tags(english)}"
     elif kind == "plurals":
         found = {i.get("quantity"): text(i) for i in translated}
         if set(found) != forms:

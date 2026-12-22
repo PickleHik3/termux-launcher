@@ -164,4 +164,28 @@ public class ScrollRegionTest extends TerminalTestCase {
 		}
 	}
 
+	/** Backspace left of the left margin stops at the first column, so an erase after it has a cell to erase. */
+	public void testBackspaceLeftOfTheLeftMarginStaysOnTheScreen() {
+		withTerminalSized(6, 2).enterString("abcdef\033[?69h\033[3;5s\033[1;1H\b").assertCursorAt(0, 0);
+		enterString("\033[K").assertLinesAre("      ", "      ");
+	}
+
+	/** Right of the right margin a line runs to the edge of the screen, wide characters and all. */
+	public void testTextRightOfTheRightMarginRunsToTheEdge() {
+		withTerminalSized(8, 2).enterString("\033[?69h\033[1;4s\033[1;6Hxyz").assertLinesAre("     xyz", "        ");
+		withTerminalSized(6, 2).enterString("\033[?69h\033[1;4s\033[1;6H\u6f22").assertLinesAre("      ", "\u6f22    ");
+	}
+
+	/** Right of the side margins the cursor goes on to the edge of the screen. */
+	public void testCursorOutsideTheSideMargins() {
+		withTerminalSized(10, 2).enterString("\033[?69h\033[3;5s\033[1;8H\033[C").assertCursorAt(0, 8);
+		enterString("\033[9C").assertCursorAt(0, 9);
+		// Back and forward index scroll at the margins only.
+		withTerminalSized(6, 1).enterString("abcdef\033[?69h\033[3;4s\033[1;6H\0339").assertLinesAre("abcdef").assertCursorAt(0, 5);
+		enterString("\033[1;1H\0336").assertLinesAre("abcdef").assertCursorAt(0, 0);
+	}
+
+	public void testLowerLeftCorner() {
+		withTerminalSized(6, 3).enterString("\033F").assertCursorAt(2, 0);
+	}
 }

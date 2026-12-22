@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_setup_section_recommended">Recommandé</string>
     <string name="first_setup_section_ai">Fonctions d’IA</string>
-    <string name="first_setup_section_quick">Démarrage rapide</string>
     <string name="first_setup_gui_title">Applis Linux</string>
     <string name="first_setup_gui_line">Des applis de bureau, chacune dans une fenêtre</string>
     <string name="first_setup_linux_app">%1$s (%2$s)</string>
@@ -10,9 +8,8 @@
     <string name="first_setup_linux_on_the_way">Installation en cours. Appuyez pour la voir</string>
     <string name="first_setup_linux_account">%1$s demande un nom d’utilisateur et un mot de passe. Appuyez sur Plus de choix pour l’installer.</string>
     <string name="first_setup_android_title">Intégration Android</string>
-    <string name="first_setup_android_line">Remplace Termux:API</string>
     <string name="first_setup_voice_title">Dictée vocale</string>
-    <string name="first_setup_voice_line">Parlez dans n’importe quel shell</string>
+    <string name="first_setup_voice_line">Transforme la parole en texte modifiable</string>
     <string name="first_setup_voice_english">Anglais seulement</string>
     <string name="first_setup_voice_all">Toutes les langues</string>
     <string name="first_setup_read_title">Lire à voix haute</string>

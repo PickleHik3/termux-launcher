@@ -264,6 +264,7 @@ public final class LegacyTerminalRow {
         final byte[] sourceWidths = (this == line)
             ? Arrays.copyOf(line.mCharWidths, line.mCharWidths.length) : line.mCharWidths;
         int latestNonCombiningWidth = 0;
+        boolean droppingHalvedCharacter = false;
         for (int i = x1; i < x2; i++) {
             int codePointStart = i;
             char sourceChar = sourceChars[i];
@@ -274,6 +275,11 @@ public final class LegacyTerminalRow {
                 codePoint = ' ';
                 w = 1;
                 startingFromSecondHalfOfWideChar = false;
+                droppingHalvedCharacter = true;
+            } else if (droppingHalvedCharacter) {
+                // Changed along with TerminalRow: what joined onto the halved character goes too.
+                if (w <= 0) continue;
+                droppingHalvedCharacter = false;
             }
             if (w > 0) {
                 destinationX += latestNonCombiningWidth;
@@ -576,6 +582,9 @@ public final class LegacyTerminalRow {
                 // Overwrite the contents of the next column, which mean we actually remove java characters. Due to the
                 // check at the beginning of this method we know that we are not overwriting a wide char.
                 int newNextNextColumnIndex = newNextColumnIndex + (Character.isHighSurrogate(mText[newNextColumnIndex]) ? 2 : 1);
+                // Changed along with TerminalRow: what joined onto the overwritten character goes too.
+                while (newNextNextColumnIndex < mSpaceUsed && mCharWidths[newNextNextColumnIndex] <= 0)
+                    newNextNextColumnIndex += Character.isHighSurrogate(mText[newNextNextColumnIndex]) ? 2 : 1;
                 int nextLen = newNextNextColumnIndex - newNextColumnIndex;
                 // Shift the array leftwards.
                 System.arraycopy(text, newNextNextColumnIndex, text, newNextColumnIndex, mSpaceUsed - newNextNextColumnIndex);

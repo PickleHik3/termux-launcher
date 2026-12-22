@@ -127,6 +127,45 @@ public class ControlBarEditorStageTest {
         return DockRow.of(DockRow.Show.ALWAYS, true, items);
     }
 
+    /** The editor's marks are drawn on the Dock of the same frame, not of the one before. */
+    @Test public void aNewShapeIsToldBeforeItsFrameIsDrawn() {
+        activity.setContentView(view);
+        front(Place.home(0), shipped);
+        stage.show(DockLayoutKind.TERMINAL, false, 0);
+        lay();
+        int rows = stage.geometry().rows.size();
+        List<DockRow> more = new ArrayList<>(shipped.of(DockLayoutKind.TERMINAL).rows());
+        more.add(keys("ESC"));
+        bar.setDockLayouts(shipped.with(DockLayoutKind.TERMINAL, DockLayout.of(more)));
+        view.getViewTreeObserver().dispatchOnPreDraw();
+        assertEquals(rows + 1, stage.geometry().rows.size());
+    }
+
+    /** What was let go sets out from the finger though the Dock lost a row under it; the rest go with the Dock. */
+    @Test public void whatWasLetGoStaysUnderTheFingerWhenTheDockMoves() {
+        DockItem let = DockItem.button(DockButton.of(DockAct.key("ESC")), 0, C);
+        DockItem other = DockItem.button(DockButton.of(DockAct.key("TAB")), C, C);
+        DockGlide.Piece landed = new DockGlide.Piece(let, new RectF(0, 100, 40, 140));
+        landed.landed = true;
+        List<DockGlide.Piece> after = Arrays.asList(new DockGlide.Piece(let, new RectF(0, 0, 40, 60)),
+            new DockGlide.Piece(other, new RectF(40, 0, 80, 40)));
+        DockGlide glide = new DockGlide();
+        DockPlate beside = new DockPlate(-2, -2, 42, 62, 1, 0);
+        beside.matchApps(8, 52, 4);
+        List<RectF> plates = Collections.singletonList(beside);
+        assertTrue(glide.begin(Arrays.asList(landed, new DockGlide.Piece(other, new RectF(80, 0, 120, 40))), after,
+            Collections.<RectF>emptyList(), plates,
+            Collections.<RectF>emptyList(), Collections.<RectF>emptyList()));
+        glide.settleLanded(0, -50);
+        glide.settleLanded(0, -50);
+        assertEquals(new RectF(0, 50, 40, 90), after.get(0).box);
+        assertEquals("its middle under the finger, in a taller row too", 40f, after.get(0).dy(), 0f);
+        assertEquals(new RectF(80, 0, 120, 40), after.get(1).box);
+        RectF drawn = new RectF();
+        glide.drawOnWay(plates, true, () -> DockButtonDrawer.pillShape(beside, 40, drawn));
+        assertEquals("its plate comes with it, beside the apps too", new RectF(-2, 58, 42, 82), drawn);
+    }
+
     /** Its tallest item in the air leaves the row at its height: the Dock stands still under a carry. */
     @Test public void theDockKeepsItsHeightWhileItsTallestItemIsCarried() {
         front(Place.home(0), shipped);

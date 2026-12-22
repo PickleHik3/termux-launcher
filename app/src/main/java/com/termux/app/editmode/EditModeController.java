@@ -1173,7 +1173,6 @@ public final class EditModeController {
         }
         mMiniature = null;
         mStage = null;
-        mNavBand = null;
         mThingStrip = null;
         mLayoutSwitch = null;
         mLinkRow = null;
@@ -1432,18 +1431,9 @@ public final class EditModeController {
         // below keeps the other views above the bar and must not cut the card's fill off there.
         overlay.setClipToPadding(false);
         ViewCompat.setOnApplyWindowInsetsListener(overlay, (view, insets) -> {
-            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            if (view.getPaddingBottom() != bars.bottom || view.getPaddingLeft() != bars.left
-                || view.getPaddingRight() != bars.right) {
-                view.setPadding(bars.left, 0, bars.right, bars.bottom);
-                // The band under the navigation bar follows the bar's height: stand the views again
-                // (after this pass, never from inside it).
-                view.post(this::place);
-            }
-            // The root insets, not the dispatched ones: a host above the overlay may have used the top.
-            WindowInsetsCompat root = ViewCompat.getRootWindowInsets(view);
-            WindowInsetsCompat all = root != null ? root : insets;
-            if (mOutlines != null) mOutlines.setTopInset(EditOutlinesView.topRoom(all));
+            // The ground and the sheet reach under the bars: stand the views again (after this pass,
+            // never from inside it).
+            if (followBars(view)) view.post(this::place);
             return insets;
         });
 
@@ -1502,13 +1492,6 @@ public final class EditModeController {
         mTargetsView = new MiniatureTargetsView(context, mTargetSource);
         overlay.addView(mTargetsView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
-        // Under the cards: the sheet's colour across the navigation bar's band, so the card's side
-        // gaps and bottom corners never show the desktop there.
-        mNavBand = new View(context);
-        mNavBand.setBackground(com.termux.app.surfaces.EditSurfaceLook.sheetBand(context));
-        mNavBand.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        overlay.addView(mNavBand, topParams(0));
-        setVisible(mNavBand, false);
         mPreviewColumn = buildPreviewColumn(context);
         overlay.addView(mPreviewColumn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
@@ -4934,6 +4917,22 @@ public final class EditModeController {
     }
 
     /**
+     * Keeps the overlay's views out of the system bars, wherever the screen's turn put them; whether they
+     * moved. Read from the root: the window's own root uses the insets up before the overlay is told of
+     * them, so a turn that moves the bars to another side is seen here, on the layout it brings.
+     */
+    private boolean followBars(@NonNull View overlay) {
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(overlay);
+        if (insets == null) return false;
+        if (mOutlines != null) mOutlines.setTopInset(EditOutlinesView.topRoom(insets));
+        Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+        if (overlay.getPaddingLeft() == bars.left && overlay.getPaddingRight() == bars.right
+            && overlay.getPaddingBottom() == bars.bottom) return false;
+        overlay.setPadding(bars.left, 0, bars.right, bars.bottom);
+        return true;
+    }
+
+    /**
      * Stands the screen as {@link MiniatureGeometry} says: the bar at the top, the miniature and its
      * column, the strip, the handle and the open card in the sheet (above the system keyboard).
      * Moves a view only when its place changed; the miniature's transform is the only thing that
@@ -4943,6 +4942,7 @@ public final class EditModeController {
         FrameLayout overlay = mOverlay;
         if (mTearingDown || overlay == null || !overlay.isAttachedToWindow() || overlay.getWidth() <= 0
             || overlay.getHeight() <= 0) return;
+        followBars(overlay);
         MiniatureGeometry.Room room = room(overlay);
         MiniatureGeometry.Pose pose = mArranging ? boardPose(room) : null;
         if (pose == null) pose = MiniatureGeometry.pose(room, mSheetRaised);
@@ -4961,14 +4961,6 @@ public final class EditModeController {
         // Every view stands where the pose comes to rest; a glide carries them there by translation
         // only, in step with the shell (stand(), one pose for the picture, the views and the input).
         int gap = dp(GAP_DP);
-        if (mNavBand != null) {
-            // Across the pane under a tall sheet; under the sheet's own width beside the miniature.
-            setVisible(mNavBand, room.bottomInset > 0);
-            if (room.bottomInset > 0) {
-                setFrame(mNavBand, room.width > room.height ? pose.paneLeft : 0,
-                    room.height - room.bottomInset, 0, room.bottomInset);
-            }
-        }
         if (mStrip != null) setFrame(mStrip, gap, pose.barTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
         if (mPreviewColumn != null) {
             // The Layout tab has its own head (the Home | Terminal switch): the column goes.
@@ -5034,7 +5026,10 @@ public final class EditModeController {
             MiniatureMapper map = mMiniature.mapper();
             board.drawBoard(map.scale(), map.pivotX(), map.pivotY(), map.translationX(), map.translationY());
         }
-        if (mStage != null) mStage.setHole(left, top, right, bottom, to.radiusPx);
+        if (mStage != null) {
+            float in = overlay.getPaddingLeft();
+            mStage.setHole(left + in, top, right + in, bottom, to.radiusPx);
+        }
         if (mStage != null && mMiniature != null) {
             if (to.board() && mHost instanceof LooksHost && mRoom != null) {
                 // The panel is wallpaper to its edges where the scaled shell does not reach.
@@ -6933,8 +6928,6 @@ public final class EditModeController {
     /** The plain path's side padding: it is text on the stage, not a pill, so it takes no chip padding. */
     static final int STRIP_PATH_PAD_DP = 4;
 
-    /** The sheet's colour under the system navigation bar ({@link #place}). */
-    @Nullable private View mNavBand;
     /** Edit mode's bar, meter and cards, dressed while visible; made with the first one built. */
     @Nullable private com.termux.app.surfaces.EditSurfaceLook.Dresser mLook;
 

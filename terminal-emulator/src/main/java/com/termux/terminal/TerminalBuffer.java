@@ -450,8 +450,10 @@ public final class TerminalBuffer implements TerminalContent {
      * reflows and nothing rotates, so a full-screen program's frame reads in order until it
      * repaints. Pictures stay on their rows, fitted to the new columns; those on cut rows go with
      * them. The cursor is clamped into the new screen.
+     *
+     * @return false when the row the cursor was on is gone.
      */
-    public void resizeWithoutRewrap(int newColumns, int newRows, int[] cursor, long currentStyle) {
+    public boolean resizeWithoutRewrap(int newColumns, int newRows, int[] cursor, long currentStyle) {
         TerminalRow[] lines = new TerminalRow[newRows];
         int keep = Math.min(mScreenRows, newRows);
         for (int r = 0; r < keep; r++) {
@@ -471,8 +473,10 @@ public final class TerminalBuffer implements TerminalContent {
         mScreenFirstRow = 0;
         mActiveTranscriptRows = 0;
         mColumns = newColumns;
+        boolean keptCursorRow = cursor[1] < newRows;
         cursor[0] = Math.max(0, Math.min(cursor[0], newColumns - 1));
         cursor[1] = Math.max(0, Math.min(cursor[1], newRows - 1));
+        return keptCursorRow;
     }
 
     /**
@@ -482,8 +486,9 @@ public final class TerminalBuffer implements TerminalContent {
      * @param newColumns The number of columns the screen should have.
      * @param newRows    The number of rows the screen should have.
      * @param cursor     An int[2] containing the (column, row) cursor location.
+     * @return false when the row the cursor was on left the screen, which puts the cursor at the top left.
      */
-    public void resize(int newColumns, int newRows, int newTotalRows, int[] cursor,
+    public boolean resize(int newColumns, int newRows, int newTotalRows, int[] cursor,
                        long currentStyle, boolean altScreen) {
         // newRows > mTotalRows should not normally happen since mTotalRows is TRANSCRIPT_ROWS (10000):
         if (newColumns == mColumns && newRows <= mTotalRows) {
@@ -560,6 +565,8 @@ public final class TerminalBuffer implements TerminalContent {
                     // After skipping some blank lines we encounter a non-blank line. Insert the skipped blank lines.
                     for (int i = 0; i < skippedBlankLines; i++) {
                         if (currentOutputExternalRow == mScreenRows - 1) {
+                            if (newCursorPlaced)
+                                newCursorRow--;
                             scrollDownOneLine(0, mScreenRows, currentStyle);
                         } else {
                             currentOutputExternalRow++;
@@ -605,7 +612,10 @@ public final class TerminalBuffer implements TerminalContent {
                     int codePoint = (Character.isHighSurrogate(c)) ? Character.toCodePoint(c, oldLine.mText[++i]) : c;
                     int displayWidth = oldLine.getDisplayWidthAt(
                         i - (Character.isSupplementaryCodePoint(codePoint) ? 1 : 0));
-                    if (justToCursor && newCursorPlaced && displayWidth > 0) break;
+                    // Past the cursor's own cell: a block places the cursor from its first cell,
+                    // and text printed over the cells between is still to come.
+                    if (justToCursor && newCursorPlaced && displayWidth > 0
+                        && currentOldCol > oldCursorColumn) break;
                     int sizeRecord = (displayWidth > 0) ? oldLine.getTextSizeRecord(currentOldCol) : 0;
                     if (sizeRecord != 0) {
                         // A block is replayed as a block: its cells are one column each, its text
@@ -657,16 +667,34 @@ public final class TerminalBuffer implements TerminalContent {
                                 writeTextBlock(currentOutputExternalColumn, currentOutputExternalRow,
                                     blockText, KittyTextSizing.withDemoted(sizeRecord, !fits),
                                     blockStyle, blockDecoration, blockHyperlink);
-                                if (oldCursorRow == externalOldRow && oldCursorColumn == currentOldCol) {
-                                    newCursorColumn = currentOutputExternalColumn;
+                                int coveredColumns = KittyTextSizing.isDemoted(sizeRecord)
+                                    ? cellWidth : scale * cellWidth;
+                                if (cursorAtThisRow && oldCursorColumn >= currentOldCol
+                                    && oldCursorColumn < currentOldCol + coveredColumns) {
+                                    newCursorColumn = currentOutputExternalColumn
+                                        + Math.min(oldCursorColumn - currentOldCol, placeColumns - 1);
                                     newCursorRow = currentOutputExternalRow;
                                     newCursorPlaced = true;
                                 }
                                 currentOutputExternalColumn += placeColumns;
+                            } else if (cursorAtThisRow && oldCursorColumn >= currentOldCol
+                                && oldCursorColumn < currentOldCol + (KittyTextSizing.isDemoted(sizeRecord)
+                                    ? cellWidth : scale * cellWidth)) {
+                                // Too wide for the new screen even at normal size: the block goes,
+                                // and the cursor stays where it was.
+                                newCursorColumn = Math.min(currentOutputExternalColumn
+                                    + oldCursorColumn - currentOldCol, mColumns - 1);
+                                newCursorRow = currentOutputExternalRow;
+                                newCursorPlaced = true;
                             }
                         } else if (KittyTextSizing.offsetYOf(sizeRecord) > 0) {
                             // A cell on one of the block's lower rows: the anchor is not on this
                             // row, so keep the column it took so following text stays put.
+                            if (cursorAtThisRow && oldCursorColumn == currentOldCol) {
+                                newCursorColumn = Math.min(currentOutputExternalColumn, mColumns - 1);
+                                newCursorRow = currentOutputExternalRow;
+                                newCursorPlaced = true;
+                            }
                             currentOutputExternalColumn++;
                         }
                         currentOldCol++;
@@ -694,21 +722,33 @@ public final class TerminalBuffer implements TerminalContent {
                     int offsetDueToCombiningChar = ((displayWidth <= 0 && currentOutputExternalColumn > 0) ? 1 : 0);
                     int outputColumn = currentOutputExternalColumn - offsetDueToCombiningChar;
                     if (displayWidth > 0) {
+                        // The width it had, not the code point's own: a flag's first letter is
+                        // narrower than the flag, and the second would miss its cell.
                         setChar(outputColumn, currentOutputExternalRow, codePoint, styleAtCol,
-                            decorationAtCol, hyperlinkAtCol);
+                            decorationAtCol, hyperlinkAtCol, displayWidth);
                     } else {
                         allocateFullLineIfNecessary(externalToInternalRow(currentOutputExternalRow))
                             .appendCodePointToCell(outputColumn, codePoint);
                     }
                     if (displayWidth > 0) {
-                        if (oldCursorRow == externalOldRow && oldCursorColumn == currentOldCol) {
-                            newCursorColumn = currentOutputExternalColumn;
+                        // The cursor may stand on any cell the character covers: one that fills
+                        // the row leaves it on the second.
+                        if (cursorAtThisRow && oldCursorColumn >= currentOldCol
+                            && oldCursorColumn < currentOldCol + displayWidth) {
+                            newCursorColumn = currentOutputExternalColumn + oldCursorColumn - currentOldCol;
                             newCursorRow = currentOutputExternalRow;
                             newCursorPlaced = true;
                         }
                         currentOldCol += displayWidth;
                         currentOutputExternalColumn += displayWidth;
                     }
+                }
+                if (cursorAtThisRow && !newCursorPlaced) {
+                    // What it stood on was not carried over, as a block too wide for the new
+                    // screen is not. Leave it at the end of what is left of its row, never at the top left.
+                    newCursorColumn = Math.min(currentOutputExternalColumn, mColumns - 1);
+                    newCursorRow = currentOutputExternalRow;
+                    newCursorPlaced = true;
                 }
                 // Old row has been copied. Check if we need to insert newline if old line was not wrapping:
                 if (externalOldRow != (oldScreenRows - 1) && !oldLine.mLineWrap) {
@@ -726,8 +766,11 @@ public final class TerminalBuffer implements TerminalContent {
             cursor[1] = newCursorRow;
         }
         // Handle cursor scrolling off screen:
-        if (cursor[0] < 0 || cursor[1] < 0)
+        if (cursor[0] < 0 || cursor[1] < 0) {
             cursor[0] = cursor[1] = 0;
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -870,6 +913,11 @@ public final class TerminalBuffer implements TerminalContent {
     }
 
     public void setChar(int column, int row, int codePoint, long style, int decorationColor, int hyperlinkId) {
+        setChar(column, row, codePoint, style, decorationColor, hyperlinkId, WcWidth.width(codePoint));
+    }
+
+    private void setChar(int column, int row, int codePoint, long style, int decorationColor, int hyperlinkId,
+                         int displayWidth) {
         if (row < 0 || row >= mScreenRows || column < 0 || column >= mColumns)
             throw new IllegalArgumentException("TerminalBuffer.setChar(): row=" + row + ", column=" + column + ", mScreenRows=" + mScreenRows + ", mColumns=" + mColumns);
         TerminalRow line = allocateFullLineIfNecessary(externalToInternalRow(row));
@@ -881,7 +929,7 @@ public final class TerminalBuffer implements TerminalContent {
             else
                 line.setTextSizeRecord(column, 0);
         }
-        line.setChar(column, codePoint, style, decorationColor, hyperlinkId);
+        line.setCharOfWidth(column, codePoint, style, decorationColor, hyperlinkId, displayWidth);
     }
 
     /** Attach a code point to the grapheme already stored in a cell without consuming a new cell. */
@@ -890,6 +938,15 @@ public final class TerminalBuffer implements TerminalContent {
             throw new IllegalArgumentException("TerminalBuffer.appendCodePointToCell(): row=" + row
                 + ", column=" + column + ", mScreenRows=" + mScreenRows + ", mColumns=" + mColumns);
         allocateFullLineIfNecessary(externalToInternalRow(row)).appendCodePointToCell(column, codePoint);
+    }
+
+    boolean isTextSizeCell(int column, int row) {
+        return allocateFullLineIfNecessary(externalToInternalRow(row)).isTextSizeCell(column);
+    }
+
+    boolean canWidenCell(int column, int row) {
+        if (row < 0 || row >= mScreenRows || column < 0 || column >= mColumns) return false;
+        return allocateFullLineIfNecessary(externalToInternalRow(row)).canWidenCell(column);
     }
 
     public boolean widenCell(int column, int row) {
@@ -1189,7 +1246,7 @@ public final class TerminalBuffer implements TerminalContent {
      */
     public void setOrClearEffect(int bits, boolean setOrClear, boolean reverse, boolean rectangular, int leftMargin, int rightMargin, int top, int left, int bottom, int right) {
         for (int y = top; y < bottom; y++) {
-            TerminalRow line = mLines[externalToInternalRow(y)];
+            TerminalRow line = allocateFullLineIfNecessary(externalToInternalRow(y));
             int startOfLine = (rectangular || y == top) ? left : leftMargin;
             int endOfLine = (rectangular || y + 1 == bottom) ? right : rightMargin;
             for (int x = startOfLine; x < endOfLine; x++) {

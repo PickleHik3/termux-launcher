@@ -138,12 +138,7 @@ public final class FolderTransfer {
     /** {@code folder} under another id, everything else the same (its apps shared, not copied). */
     @NonNull
     public static PinnedFolderItem withId(@NonNull PinnedFolderItem folder, @NonNull String id) {
-        PinnedFolderItem copy = new PinnedFolderItem(id, folder.title);
-        copy.rows = folder.rows;
-        copy.cols = folder.cols;
-        copy.tintOverrideEnabled = folder.tintOverrideEnabled;
-        copy.tintColor = folder.tintColor;
-        copy.drawerAnchor = folder.drawerAnchor;
+        PinnedFolderItem copy = folder.emptyCopy(id);
         copy.apps.addAll(folder.apps);
         return copy;
     }

@@ -209,6 +209,73 @@ public class ResizeTest extends TerminalTestCase {
 		resize(5, rows).assertLinesAre("ＱＲ ", "     ", "     ", "     ");
 	}
 
+	/**
+	 * A flag is one cell wide until its second letter arrives and widens it. The cells are written
+	 * directly because local tests have no Android ICU to join the letters.
+	 */
+	public void testResizeKeepsFlagsWholeAndTwoCellsWide() {
+		String flag = "\uD83C\uDDEF\uD83C\uDDF5";
+		withTerminalSized(6, 4).enterString("a  b\r\n");
+		TerminalBuffer screen = mTerminal.getScreen();
+		for (int column = 1; column <= 4; column += 3) {
+			screen.setChar(column, 0, 0x1F1EF, 0);
+			screen.appendCodePointToCell(column, 0, 0x1F1F5);
+			assertTrue(screen.widenCell(column, 0));
+		}
+		assertLinesAre("a" + flag + "b" + flag, "      ", "      ", "      ");
+		resize(8, 4).assertLinesAre("a" + flag + "b" + flag + "  ", "        ", "        ", "        ");
+		resize(5, 4).assertLinesAre("a" + flag + "b ", flag + "   ", "     ", "     ");
+	}
+
+	/** Text that fills the row holds the wrap back; on a changed width it goes on after that text, not over it. */
+	public void testOutputAfterAFullRowIsWidenedGoesOnAfterIt() {
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(8, 4).enterString("x").assertLinesAre("abcdefx ", "        ", "        ", "        ");
+		withTerminalSized(6, 4).enterString("abcd\u6f22");
+		resize(8, 4).enterString("x").assertLinesAre("abcd\u6f22x ", "        ", "        ", "        ");
+		// Narrower, it goes on in the middle of a row, or still waits at the end of one.
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(4, 4).enterString("x").assertLinesAre("abcd", "efx ", "    ", "    ");
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(3, 4).enterString("x").assertLinesAre("abc", "def", "x  ", "   ");
+		// A change of height in between forgets nothing.
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(8, 4).resize(8, 3).enterString("x").assertLinesAre("abcdefx ", "        ", "        ");
+		// A cursor moved since is where the output goes: a tab lands on its stop.
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(12, 4).enterString("\tx").assertLinesAre("abcdef  x   ", "            ", "            ", "            ");
+		// Back index moves the cursor off the filled cell without ending the wait, before or after. (What is right of
+		// the cursor goes on a resize, for the shell to draw again.)
+		withTerminalSized(6, 4).enterString("abcdef\0336");
+		resize(8, 4).enterString("x").assertLinesAre("abcdx   ", "        ", "        ", "        ");
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(8, 4).enterString("\0336x").assertLinesAre("abcdxf  ", "        ", "        ", "        ");
+		// The width did not change: nothing moves.
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(6, 3).enterString("x").assertLinesAre("abcdef", "x     ", "      ");
+	}
+
+	/** A wide character that fills the row leaves the cursor on its second half. */
+	public void testResizeKeepsTheCursorOnTheSecondHalfOfAWideCharacter() {
+		withTerminalSized(6, 4).enterString("one\r\nabcd\u6f22").assertCursorAt(1, 5);
+		resize(8, 4).assertLinesAre("one     ", "abcd\u6f22  ", "        ", "        ").assertCursorAt(1, 5);
+		resize(4, 4).assertLinesAre("one ", "abcd", "\u6f22  ", "    ").assertCursorAt(2, 1);
+		// With text after it, as when a program moves the cursor there.
+		withTerminalSized(6, 4).enterString("one\r\na\u6f22bc\033[2;3H").assertCursorAt(1, 2);
+		resize(8, 4).assertCursorAt(1, 2);
+	}
+
+	/** The same for a cursor on any cell of an enlarged block, whose text all sits in its first cell. */
+	public void testResizeKeepsTheCursorInsideASizedBlock() {
+		withTerminalSized(8, 5).enterString("one\r\n\033]66;s=2:w=2;ab\033\\\033[2;3H").assertCursorAt(1, 2);
+		resize(10, 5).assertCursorAt(1, 2);
+		withTerminalSized(8, 5).enterString("one\r\n\033]66;s=2:w=2;ab\033\\\033[3;3H").assertCursorAt(2, 2);
+		resize(10, 5).assertCursorAt(2, 2);
+		// Too wide for the new screen even at normal size, so the block itself goes.
+		withTerminalSized(8, 5).enterString("one\r\n\033]66;s=1:w=6;ab\033\\\033[2;3H").assertCursorAt(1, 2);
+		resize(4, 5).assertCursorAt(1, 2);
+	}
+
 	/** The bottom-anchored resize the host surfaces use: it may only anchor an actual bottom prompt. */
 	public void testBottomAnchoredResizeAnchorsOnlyAPromptNearTheBottomEdge() {
 		final int cols = 3;
@@ -273,4 +340,36 @@ public class ResizeTest extends TerminalTestCase {
 		assertCursorAt(1, 2).assertLinesAre("111", "$  ", "   ");
 	}
 
+	/** Blank lines between text scroll the cursor's line up like any others when they run out of room. */
+	public void testBlankLinesPushedOffTheTopTakeTheCursorAlong() {
+		withTerminalSized(6, 4).enterString("abcdef\033[4;1Hz\033[1;6H");
+		resize(2, 4).assertLinesAre("ef", "  ", "  ", "z ").assertCursorAt(0, 1);
+	}
+
+	/** A held back wrap belongs to the row it filled, and goes with it when that row leaves the screen. */
+	public void testAFilledRowThatLeftTheScreenHoldsNoWrap() {
+		withTerminalSized(4, 3).enterString("\033[2;1Hbbbb\033[3;1Hcccc\033[1;1Haaaa");
+		resize(2, 3).assertLinesAre("bb", "cc", "cc").assertCursorAt(0, 0)
+			.enterString("x").assertLinesAre("xb", "cc", "cc");
+	}
+
+	/** On the alternate screen too, for a program that does not draw again. */
+	public void testOutputAfterAFullRowIsWidenedOnTheAlternateScreen() {
+		withTerminalSized(6, 2).enterString("\033[?1049h\033[Habcdef");
+		resize(8, 2).enterString("x").assertLinesAre("abcdefx ", "        ");
+	}
+
+	/** A block too wide for the new screen goes, and the cursor inside it stays on that row. */
+	public void testCursorInADroppedBlockStaysOnItsRow() {
+		withTerminalSized(20, 4).enterString("\033]66;w=6;ab\007\033[1;2H");
+		resize(4, 4).assertCursorAt(0, 1);
+	}
+
+	/** Text printed over part of a block survives when the cursor stands on the rest of it. */
+	public void testTextOverABlockIsKeptWithTheCursorInTheBlock() {
+		withTerminalSized(10, 4).enterString("\033]66;s=2:w=2;ab\007\033[1;2HXY");
+		String before = mTerminal.getScreen().getTranscriptText();
+		resize(12, 4);
+		assertEquals(before.contains("XY"), mTerminal.getScreen().getTranscriptText().contains("XY"));
+	}
 }

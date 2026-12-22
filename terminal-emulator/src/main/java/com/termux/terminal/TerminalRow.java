@@ -314,6 +314,7 @@ public final class TerminalRow {
         final byte[] sourceWidths = (this == line)
             ? Arrays.copyOf(line.mCharWidths, line.mCharWidths.length) : line.mCharWidths;
         int latestNonCombiningWidth = 0;
+        boolean droppingHalvedCharacter = false;
         for (int i = x1; i < x2; i++) {
             int codePointStart = i;
             char sourceChar = sourceChars[i];
@@ -324,6 +325,11 @@ public final class TerminalRow {
                 codePoint = ' ';
                 w = 1;
                 startingFromSecondHalfOfWideChar = false;
+                droppingHalvedCharacter = true;
+            } else if (droppingHalvedCharacter) {
+                // What joined onto it, such as a flag's second letter, goes with it.
+                if (w <= 0) continue;
+                droppingHalvedCharacter = false;
             }
             if (w > 0) {
                 destinationX += latestNonCombiningWidth;
@@ -503,17 +509,31 @@ public final class TerminalRow {
         setChar(column, codePoint, style, decorationColor, hyperlinkId, 1, true);
     }
 
+    /**
+     * Write a code point that is {@code displayWidth} cells wide here, whatever its own width is:
+     * the first letter of a flag is one cell wide alone and two once the flag is complete.
+     */
+    void setCharOfWidth(int column, int codePoint, long style, int decorationColor, int hyperlinkId,
+                        int displayWidth) {
+        setChar(column, codePoint, style, decorationColor, hyperlinkId, displayWidth, true);
+    }
+
     /** Attach a code point to the existing grapheme without consuming another terminal cell. */
     public void appendCodePointToCell(int column, int codePoint) {
         setChar(column, codePoint, 0, TextStyle.DECORATION_COLOR_DEFAULT, 0, 0, false);
     }
 
+    /** Whether {@link #widenCell} would widen the cell at {@code column}. */
+    boolean canWidenCell(int column) {
+        if (column >= mColumns - 1 || mCharWidths[findStartOfColumn(column)] != 1) return false;
+        // A sized block already owns how many cells it covers; widening would eat its neighbour.
+        return !isTextSizeCell(column) && !isTextSizeCell(column + 1);
+    }
+
     /** Promote a one-cell grapheme to two cells, overwriting the following cell safely. */
     public boolean widenCell(int column) {
+        if (!canWidenCell(column)) return false;
         int start = findStartOfColumn(column);
-        if (mCharWidths[start] != 1 || column >= mColumns - 1) return false;
-        // A sized block already owns how many cells it covers; widening would eat its neighbour.
-        if (isTextSizeCell(column) || isTextSizeCell(column + 1)) return false;
         mStamp++;
         if (wideDisplayCharacterStartingAt(column + 1))
             setChar(column + 1, ' ', mStyle[column + 1]);
@@ -754,7 +774,7 @@ public final class TerminalRow {
             } else {
                 // Overwrite the contents of the next column, which mean we actually remove java characters. Due to the
                 // check at the beginning of this method we know that we are not overwriting a wide char.
-                int newNextNextColumnIndex = newNextColumnIndex + (Character.isHighSurrogate(mText[newNextColumnIndex]) ? 2 : 1);
+                int newNextNextColumnIndex = endOfColumnText(newNextColumnIndex);
                 int nextLen = newNextNextColumnIndex - newNextColumnIndex;
                 // Shift the array leftwards.
                 System.arraycopy(text, newNextNextColumnIndex, text, newNextColumnIndex, mSpaceUsed - newNextNextColumnIndex);

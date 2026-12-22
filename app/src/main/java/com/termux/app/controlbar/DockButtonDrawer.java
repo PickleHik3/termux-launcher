@@ -249,7 +249,7 @@ final class DockButtonDrawer {
     static float pillShape(@NonNull RectF pill, float plateHeightPx, @NonNull RectF out) {
         if (pill instanceof DockPlate && ((DockPlate) pill).matchesApps()) {
             DockPlate plate = (DockPlate) pill;
-            out.set(pill.left, plate.appsTop, pill.right, plate.appsBottom);
+            out.set(pill.left, plate.appsTop(), pill.right, plate.appsBottom());
             return Math.min(plate.appsCorner, out.height() / 2f);
         }
         int lines = pill instanceof DockPlate ? ((DockPlate) pill).lines : 1;

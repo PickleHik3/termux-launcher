@@ -329,12 +329,7 @@ public final class LauncherConfigRepository {
         boolean changed = false;
         LinkedHashMap<String, PinnedFolderItem> folders = new LinkedHashMap<>();
         for (PinnedFolderItem source : before.folders.values()) {
-            PinnedFolderItem folder = new PinnedFolderItem(source.id, source.title);
-            folder.rows = source.rows;
-            folder.cols = source.cols;
-            folder.tintOverrideEnabled = source.tintOverrideEnabled;
-            folder.tintColor = source.tintColor;
-            folder.dockOnly = source.dockOnly;
+            PinnedFolderItem folder = source.emptyCopy(source.id);
             for (PinnedAppItem app : source.apps) {
                 if (app.iconOverride != null && !validator.isAvailable(app.iconOverride)) {
                     folder.apps.add(new PinnedAppItem(app.appRef.copy()));
@@ -670,13 +665,7 @@ public final class LauncherConfigRepository {
 
     @NonNull
     private static PinnedFolderItem cloneFolder(@NonNull PinnedFolderItem source) {
-        PinnedFolderItem copy = new PinnedFolderItem(source.id, source.title);
-        copy.rows = source.rows;
-        copy.cols = source.cols;
-        copy.tintOverrideEnabled = source.tintOverrideEnabled;
-        copy.tintColor = source.tintColor;
-        copy.drawerAnchor = source.drawerAnchor;
-        copy.dockOnly = source.dockOnly;
+        PinnedFolderItem copy = source.emptyCopy(source.id);
         for (PinnedAppItem app : source.apps) copy.apps.add(cloneApp(app));
         return copy;
     }

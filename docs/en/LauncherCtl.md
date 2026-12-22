@@ -43,6 +43,30 @@ from the drawer opens on [the Linux display](X11_Display.md).
 launcherctl launch whatsapp
 ```
 
+## action
+<!-- asked: how do I go to a workspace from a script | launcherctl action says needs_user | run command palette action from shell -->
+
+```text
+launcherctl action list [--json]
+launcherctl action run <id> [NAME=VALUE...]
+```
+
+Runs what the command palette runs, by id: go Home or to a Workspace, open the app drawer, Overview,
+edit mode or Settings, change the focused pane's size. `list` prints one action per line, separated by
+tabs: its id, its name in the palette, and `NAME=` for each value it takes. The launcher has to be on
+screen.
+
+Not every action is open to a script. Closing a pane, pasting, copying or sharing a terminal's text,
+dictation, restarting the phone and a few more are refused with `needs_user`: pick those in the
+palette yourself. New panes and windows are refused too, since [`pane open`](#pane) and
+[`window open`](#window) do that and give the script a pane of its own.
+
+```sh
+launcherctl action run wall.widgets       # Home
+launcherctl action run workspace.go.2
+launcherctl action list | grep -i drawer
+```
+
 ## pane
 <!-- asked: how do I open a new terminal pane | I cannot write to a pane I did not open | list open panes -->
 

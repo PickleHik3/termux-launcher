@@ -514,4 +514,9 @@ public class KittyTextSizingTest extends TerminalTestCase {
 		assertNull(blockAt(0, 0));
 		assertNull(blockAt(0, 1));
 	}
+
+    /** A block one cell wide wraps after a full row like a character does. */
+    public void testOneCellBlockAfterAFullRowGoesToTheNextLine() {
+        withTerminalSized(4, 2).enterString("abcd\033]66;w=1;e\007").assertLinesAre("abcd", "e   ");
+    }
 }

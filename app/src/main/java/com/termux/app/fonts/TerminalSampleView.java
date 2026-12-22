@@ -39,8 +39,18 @@ public final class TerminalSampleView extends AppCompatTextView {
         setTypeface(Typeface.MONOSPACE);
     }
 
+    private boolean mStock;
+
+    /** Shows the same folder in the shell the edition comes with, or in the Trmx setup's Fish. */
+    public void showStock(boolean stock) {
+        if (stock == mStock) return;
+        mStock = stock;
+        setText(sample());
+    }
+
     @NonNull
     private CharSequence sample() {
+        if (mStock) return stockSample();
         int accent = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary);
         int ink = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface);
         SpannableStringBuilder text = new SpannableStringBuilder();
@@ -53,6 +63,14 @@ public final class TerminalSampleView extends AppCompatTextView {
         text.append(" a -> b != c ");
         add(text, " ", new BackgroundColorSpan(ink));
         return NerdFontSpans.span(getContext(), text);
+    }
+
+    @NonNull
+    private CharSequence stockSample() {
+        SpannableStringBuilder text = new SpannableStringBuilder("~/Music $ ls\ndemos  live  set.flac\n~/Music $ ");
+        add(text, " ", new BackgroundColorSpan(MaterialColors.getColor(this,
+            com.google.android.material.R.attr.colorOnSurface)));
+        return text;
     }
 
     private static void add(@NonNull SpannableStringBuilder text, @NonNull String part, @NonNull Object span) {

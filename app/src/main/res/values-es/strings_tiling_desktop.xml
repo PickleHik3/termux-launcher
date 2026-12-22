@@ -53,4 +53,6 @@
     <string name="tiling_trackpad_off">Panel táctil desactivado</string>
     <string name="tiling_auto_tile_on">Mosaico automático activado</string>
     <string name="tiling_auto_tile_off">Mosaico automático desactivado</string>
+    <string name="tiling_fit_panes_on">Ajustar paneles activado</string>
+    <string name="tiling_fit_panes_off">Ajustar paneles desactivado</string>
 </resources>

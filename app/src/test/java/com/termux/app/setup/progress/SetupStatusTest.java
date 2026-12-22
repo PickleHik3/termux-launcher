@@ -65,6 +65,18 @@ public class SetupStatusTest {
         assertNotNull("work started after all had ended is new", shown());
     }
 
+    @Test public void anInstallThatWaitsForTheTerminalIsNotCalledRunning() {
+        parts.terminalPreparing = true;
+        parts.next = InstallJob.of(InstallJob.Kind.FIRST_SETUP, "tools");
+        parts.nextWaits = true;
+        assertEquals(About.TERMINAL, SetupStatus.of(parts).get(0).about);
+        assertEquals(Kind.WORKING, SetupStatus.of(parts).get(0).kind);
+        assertEquals(Kind.WAITING, SetupStatus.of(parts).get(1).kind);
+        parts.terminalFailed = true;
+        assertEquals("a failure is not under way too", Kind.ATTENTION, SetupStatus.of(parts).get(0).kind);
+        assertEquals(2, SetupStatus.of(parts).size());
+    }
+
     @Test public void fishBeingReadyIsSaidOverOtherWorkUntilItIsSentAway() {
         parts.shellReady = true;
         dismissed.add(shown());

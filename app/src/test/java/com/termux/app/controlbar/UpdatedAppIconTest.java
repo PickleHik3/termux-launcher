@@ -6,6 +6,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.app.Activity;
 import android.app.Application;
 import android.content.ComponentName;
 import android.content.Context;
@@ -22,6 +23,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Looper;
+import android.widget.FrameLayout;
 
 import com.termux.app.SuggestionBarView;
 import com.termux.app.TermuxApplication;
@@ -30,13 +32,17 @@ import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.icon.AppDeckArt;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedIconOverride;
+import com.termux.app.statusbar.TopPaneFeed;
+import com.termux.app.statusbar.TopPaneMediaState;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
@@ -156,6 +162,42 @@ public class UpdatedAppIconTest {
         land();
 
         assertHue("after the choice", Color.BLUE, art(feed));
+    }
+
+    /** A refresh the row did not ask for (the palette's, a Linux app's with the row off) reaches its folders. */
+    @Test public void aDrawerFoldersSmallIconFollowsARefreshFromElsewhere() {
+        SuggestionBarView dock = new SuggestionBarView(context, null);
+        dock.setAppDataProvider(provider);
+        PinnedAppItem member = new PinnedAppItem(new AppRef(PKG, PKG + ".Main"));
+        assertHue("before", Color.RED, dock.getRenderedIcon(dock.resolveFolderMemberForDrawer(member), SIZE));
+
+        updateTo(Color.BLUE);
+
+        assertHue("after", Color.BLUE, dock.getRenderedIcon(dock.resolveFolderMemberForDrawer(member), SIZE));
+    }
+
+    /** The status card is kept between openings; the app playing may be updated while it is shut. */
+    @Test public void theMediaCardDrawsTheNewIconWhenOpenedAgain() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        activity.setContentView(root);
+        ReadingCardView card = new ReadingCardView(activity, () -> { });
+        packages.setApplicationIcon(PKG, new ColorDrawable(Color.RED));
+        TopPaneFeed.setListenerConnected(true);
+        TopPaneFeed.setMedia(new TopPaneMediaState(PKG, "Song", "Artist", PKG, null, 0L, 100L, true));
+        try {
+            root.addView(card);
+            card.bind(new ReadingDetails(), false);
+            card.tabAt(4).performClick();
+            assertHue("before", Color.RED, ReflectionHelpers.<Drawable>getField(card, "mMediaIcon"));
+            root.removeView(card);
+            packages.setApplicationIcon(PKG, new ColorDrawable(Color.BLUE));
+            root.addView(card);
+            assertHue("opened again", Color.BLUE, ReflectionHelpers.<Drawable>getField(card, "mMediaIcon"));
+        } finally {
+            TopPaneFeed.setMedia(null);
+            TopPaneFeed.setListenerConnected(false);
+        }
     }
 
     /** An app's icon can have a night version, and no package changes when the night comes. */

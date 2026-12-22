@@ -18,6 +18,7 @@ import com.termux.app.controlbar.dock.DockRefusal;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.edit.DockEditSession;
+import com.termux.app.controlbar.dock.edit.DockFollow;
 import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
 import com.termux.app.controlbar.dock.edit.DockPlaces;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
@@ -503,8 +504,7 @@ public final class DockEditorController {
     public void moveGroup(@NonNull DockEdit.Spot spot, int toRow, int toLine, int toFirst) {
         DockEdit.Result result = trialMoveGroup(spot, toRow, toLine, toFirst);
         if (mBoard) {
-            result = DockEdit.withoutEmptied(result, mKind,
-                toRow == DockEditorGestures.Drop.NEW_ROW ? spot.row + 1 : spot.row, linesOf(spot.row));
+            result = DockEdit.withoutEmptied(result, layouts(), mKind);
             mSelection = Selection.NONE;
         }
         if (!step(result, null)) return;
@@ -703,23 +703,13 @@ public final class DockEditorController {
         // Edit Dock: what was picked stays picked and nothing else is, and a row left empty goes.
         boolean picked = mSelection.contains(spot);
         if (!picked) mSelection = Selection.NONE;
-        return stepOutOf(result, drop.row == DockEditorGestures.Drop.NEW_ROW ? spot.row + 1 : spot.row,
-            linesOf(spot.row), picked);
+        return stepOut(result, picked);
     }
 
-    /**
-     * Applies a step that took something out of row {@code row} (its index after the step), which was
-     * {@code lines} tall: on Edit Dock what the step left empty of it goes too.
-     */
-    private boolean stepOutOf(@NonNull DockEdit.Result result, int row, int lines, boolean picks) {
-        DockEdit.Result tidy = mBoard ? DockEdit.withoutEmptied(result, mKind, row, lines) : result;
-        return step(tidy, picks ? tidy.spot() : null, tidy == result ? each -> each : removedRow(row));
-    }
-
-    /** How many lines tall row {@code row} is now; 1 for none. */
-    private int linesOf(int row) {
-        List<DockRow> rows = layout().rows();
-        return row >= 0 && row < rows.size() ? rows.get(row).lines() : 1;
+    /** Applies a step that took something out of its row: on Edit Dock a row it left empty goes too. */
+    private boolean stepOut(@NonNull DockEdit.Result result, boolean picks) {
+        DockEdit.Result tidy = mBoard ? DockEdit.withoutEmptied(result, layouts(), mKind) : result;
+        return step(tidy, picks ? tidy.spot() : null);
     }
 
     /** Whether {@code row} stands on the Dock being edited: on Edit Dock the rows of both keyboard states do. */
@@ -983,11 +973,8 @@ public final class DockEditorController {
         }
         DockLayouts before = layouts();
         DockEdit.Result result = DockEdit.removeAll(before, mKind, mSelection.items);
-        // Selected things of one row, as one item or one group is: that row may be left empty.
-        int from = mSelection.items.get(0).row;
-        for (DockEdit.Spot spot : mSelection.items) if (spot.row != from) from = -1;
         closeCardQuietly();
-        if (stepOutOf(result, from, linesOf(from), false)) {
+        if (stepOut(result, false)) {
             select(Selection.NONE);
             offerUndo(gone, before);
         }
@@ -1050,19 +1037,19 @@ public final class DockEditorController {
     public void undo() {
         if (mSession == null || railed()) return;
         endLabelSession();
-        afterSessionStep(mSession.undo(), false);
+        afterSessionStep(mSession.undo(), null);
     }
 
     public void revert() {
         if (mSession == null || railed()) return;
         endLabelSession();
-        afterSessionStep(mSession.revert(), false);
+        afterSessionStep(mSession.revert(), null);
     }
 
     /**
      * Edit mode's Undo and Revert reach the session through here: a label being typed ends (its
      * field's late commit is dropped), and the cards are built again from what the step restored.
-     * The selection stays while it still stands and the step moved no rows.
+     * What was selected stays selected where the step left it.
      */
     private final DockEditSession.JournalSteps mJournalSteps = new DockEditSession.JournalSteps() {
         @Nullable @Override public DockEdit.Result undo() {
@@ -1079,15 +1066,14 @@ public final class DockEditorController {
         DockEditSession session = mSession;
         if (session == null) return null;
         endLabelSession();
-        int rows = layout().rows().size();
+        DockLayout before = layout();
         DockEdit.Result refusal = revert ? session.revert() : session.undo();
-        // A row came back or went: what was picked, known by its row's number, may be another now.
-        afterSessionStep(refusal, layout().rows().size() == rows);
+        afterSessionStep(refusal, before);
         return refusal;
     }
 
-    /** {@code keepSelection}: what was selected stays selected where it still stands. */
-    private void afterSessionStep(@Nullable DockEdit.Result refusal, boolean keepSelection) {
+    /** {@code before}: the layout what is selected was picked in, to find it in the one now; null lets it go. */
+    private void afterSessionStep(@Nullable DockEdit.Result refusal, @Nullable DockLayout before) {
         // The layout a replacement was taken from is gone or rolled back.
         cancelPick();
         if (refusal != null) notice(refusal);
@@ -1101,7 +1087,7 @@ public final class DockEditorController {
             mHost.rememberExtraKeys(null);
         }
         closeCardQuietly();
-        mSelection = keepSelection ? stillStanding(mSelection) : Selection.NONE;
+        mSelection = before == null ? Selection.NONE : followed(mSelection, before);
         clampPage();
         refresh();
     }
@@ -1933,6 +1919,36 @@ public final class DockEditorController {
             int row = rowMap.applyAsInt(spot.row);
             if (row < 0) return Selection.NONE;
             moved.add(spot.withRow(row));
+        }
+        return Selection.items(moved);
+    }
+
+    /** What was {@code selection} in {@code before}, where it stands now; NONE once any of it is gone. */
+    @NonNull
+    private Selection followed(@NonNull Selection selection, @NonNull DockLayout before) {
+        if (selection.row >= 0) {
+            int row = DockFollow.row(before, layout(), selection.row);
+            return row < 0 ? Selection.NONE : Selection.row(row);
+        }
+        if (selection.group != null) {
+            // By the first item on the plate.
+            com.termux.app.controlbar.dock.DockGroup plate = DockEdit.groupAt(before, selection.group);
+            if (plate == null) return Selection.NONE;
+            for (DockItem item : before.itemsOf(selection.group.row, selection.group.page)) {
+                if (!plate.holds(item)) continue;
+                DockEdit.Spot now = DockFollow.item(before, layout(),
+                    DockEdit.Spot.at(selection.group.row, selection.group.page, item));
+                com.termux.app.controlbar.dock.DockGroup group = now == null ? null : groupAt(now);
+                return group == null ? Selection.NONE
+                    : Selection.group(DockEdit.Spot.of(now.row, now.page, group.first(), group.line()));
+            }
+            return Selection.NONE;
+        }
+        List<DockEdit.Spot> moved = new ArrayList<>();
+        for (DockEdit.Spot spot : selection.items) {
+            DockEdit.Spot now = DockFollow.item(before, layout(), spot);
+            if (now == null) return Selection.NONE;
+            moved.add(now);
         }
         return Selection.items(moved);
     }

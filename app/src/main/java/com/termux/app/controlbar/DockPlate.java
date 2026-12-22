@@ -17,10 +17,11 @@ final class DockPlate extends RectF {
 
     /**
      * The pinned apps' capsule this one-line plate stands beside, which it is drawn as tall and as
-     * round as ({@link #matchApps}); NaN while it stands beside none.
+     * round as ({@link #matchApps}), as the room it keeps from the plate's own edges, so that it
+     * goes where the plate goes; NaN while it stands beside none.
      */
-    float appsTop = Float.NaN;
-    float appsBottom = Float.NaN;
+    private float appsInTop = Float.NaN;
+    private float appsInBottom = Float.NaN;
     float appsCorner = Float.NaN;
     /**
      * The corner every piece in the bar wears (ControlBarPlacement#pieceCornerPx), set by the view
@@ -44,8 +45,8 @@ final class DockPlate extends RectF {
      * {@code bottom} with {@code corner}: two capsules side by side wear one height and one corner.
      */
     void matchApps(float top, float bottom, float corner) {
-        appsTop = top;
-        appsBottom = bottom;
+        appsInTop = top - this.top;
+        appsInBottom = this.bottom - bottom;
         appsCorner = corner;
     }
 
@@ -61,8 +62,18 @@ final class DockPlate extends RectF {
     /** How much of a plate's corner an item at its end keeps clear ({@link #endPadPx}). */
     static final float END_PAD_OF_CORNER = 0.5f;
 
+    /** The top of the capsule it is drawn as beside the apps, wherever it is now. */
+    float appsTop() {
+        return top + appsInTop;
+    }
+
+    /** The bottom of the capsule it is drawn as beside the apps, wherever it is now. */
+    float appsBottom() {
+        return bottom - appsInBottom;
+    }
+
     /** Whether the plate wears the pinned apps' capsule's height and corner. */
     boolean matchesApps() {
-        return lines == 1 && !down && !Float.isNaN(appsTop);
+        return lines == 1 && !down && !Float.isNaN(appsInTop);
     }
 }

@@ -1672,6 +1672,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         TopPaneFeed.removeObserver(this);
         // The card is kept between openings: it lets go of the art and the playback until shown again.
         mMedia.clear();
+        // The app may be updated before it opens again.
+        mMediaIcon = null;
+        mMediaIconPackage = null;
         super.onDetachedFromWindow();
     }
 

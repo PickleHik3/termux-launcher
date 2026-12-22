@@ -59,7 +59,7 @@ filled with the accent.
 - **Tap a number** to go to that Workspace.
 - **Tap a window mark**, or slide along the marks, to change window. **Hold** a mark for that
   window's card: **Rename** and **Close**.
-- **Hold the Workspace's own number** for its menu: **Auto tile** and **Save Workspace**.
+- **Hold the Workspace's own number** for its menu: **Auto tile**, **Fit panes** and **Save Workspace**.
 - A mark wears a state when a program in that window needs you (amber) or finished (green); see
   [Agent status](Agent_Status.md).
 
@@ -154,8 +154,8 @@ is in the list above it. **Home**, **Terminal** and **Display** at the top choos
 edit.
 
 - **Add.** Tap something in the list, or hold it and drag it down to where you want it. The Dock then
-  shows the places it can go. A widget that is already on this Dock is greyed; a tap on it shows you
-  where. A button can go in more than once, unless it is on the top bar. The chips and
+  shows the places it can go. What cannot go in again is greyed; a tap on it shows you
+  where it is. A button can go in more than once, unless it is on the top bar. The chips and
   the search bar find the rest: Suggested, Widgets, Launcher, Windows, Terminal, Keys and Macros.
   **App…**, first in Launcher, adds any app as its own button.
 - **Move.** Drag an item. The others make room, and letting go on **New row**, just above the Dock,

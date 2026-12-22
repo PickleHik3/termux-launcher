@@ -701,6 +701,13 @@ public class LauncherCtlApiServer {
                 // A text answer (config list's lines) goes out as text/plain, as print-id does.
                 HttpResponse text = textAnswer(result);
                 return text != null ? text : jsonResponse(result);
+            } else if (ActionRoutes.handles(request.method, request.path)) {
+                if ("POST".equals(request.method)) return jsonResponse(ActionRoutes.run(request.body));
+                if ("json".equals(queryParameters(request.query).get("format"))) {
+                    return jsonResponse(ActionRoutes.listJson(context));
+                }
+                return new HttpResponse(200, "text/plain; charset=utf-8",
+                    ActionRoutes.listText(context).getBytes(StandardCharsets.UTF_8), null);
             } else if (LinuxAppsRoutes.handles(request.method, request.path)) {
                 LinuxAppsRoutes.Result linux = LinuxAppsRoutes.handle(context, request.path,
                     queryParameters(request.query).get("format"), request.body);
@@ -2232,6 +2239,9 @@ public class LauncherCtlApiServer {
         rateLimiters.put("GET:/v1/battery", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/look", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/config", new SimpleRateLimiter(60, 60_000));
+        // An agent walking the launcher's screens runs a few of these a second at most.
+        rateLimiters.put("GET:/v1/actions", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:/v1/actions/run", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("GET:/v1/linux-apps", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/linux-apps/open", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/dns", new SimpleRateLimiter(60, 60_000));
@@ -3333,6 +3343,7 @@ public class LauncherCtlApiServer {
             "\n" +
             "Usage:\n" +
             "  launcherctl launch <app name, package, or activity>\n" +
+            "  launcherctl action list [--json] | run ID [NAME=VALUE...]\n" +
             "  launcherctl pane open [--cwd DIR] [--title NAME] [--tag TAG] [--no-focus] [--print-id]\n" +
             "                        [--from ID] [--direction right|left|down|up]\n" +
             "                        [--size 0.1-0.9 | --columns N | --rows N] [--] [CMD ARGS...]\n" +
@@ -3376,7 +3387,7 @@ public class LauncherCtlApiServer {
             "  launcherctl dns [sync]\n" +
             "  launcherctl media player|gone|seeked|streams ...   (the launcher's media helper)\n" +
             "\n" +
-            "Each group explains its commands and flags: launcherctl <group> --help, for launch, pane,\n" +
+            "Each group explains its commands and flags: launcherctl <group> --help, for launch, action, pane,\n" +
             "window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch,\n" +
             "battery, motion-log, look, config, layout, volume, toast, wallpaper, x11, linux-apps,\n" +
             "linux-app, dns and media.\n" +
@@ -3414,6 +3425,24 @@ public class LauncherCtlApiServer {
             "\n" +
             "Opens an Android app, matched by name, package or activity; exact matches rank first.\n" +
             "A Linux app from the drawer opens on the Linux display.\n" +
+            "EOF\n" +
+            "      ;;\n" +
+            "    action) cat <<'EOF'\n" +
+            "launcherctl action - run the command palette's actions\n" +
+            "\n" +
+            "Usage:\n" +
+            "  launcherctl action list [--json]\n" +
+            "  launcherctl action run ID [NAME=VALUE...]\n" +
+            "\n" +
+            "list prints one line per action, tab separated: its id, its name in the palette, and\n" +
+            "NAME= for each value it takes. run does what picking it in the palette does, so it goes to\n" +
+            "a place or opens a screen without a swipe. The launcher must be on screen.\n" +
+            "Some answer needs_user: closing, pasting, copying, sharing, dictation and a restart are for\n" +
+            "the person at the screen; for a new pane or window use pane open or window open.\n" +
+            "\n" +
+            "  launcherctl action run wall.widgets            # Home\n" +
+            "  launcherctl action run app.open_app_drawer\n" +
+            "  launcherctl action run workspace.go.2\n" +
             "EOF\n" +
             "      ;;\n" +
             "    pane) cat <<'EOF'\n" +
@@ -4366,7 +4395,7 @@ public class LauncherCtlApiServer {
             "esac\n" +
             "if [ \"$#\" -eq 1 ]; then\n" +
             "  case \"$cmd\" in\n" +
-            "    launch|pane|window|agent|progress|clipboard|keyboard|torch|wallpaper|x11|linux-app|media|config|layout)\n" +
+            "    launch|action|pane|window|agent|progress|clipboard|keyboard|torch|wallpaper|x11|linux-app|media|config|layout)\n" +
             "      group_help \"$cmd\" >&2\n" +
             "      exit 2\n" +
             "      ;;\n" +
@@ -4514,6 +4543,26 @@ public class LauncherCtlApiServer {
             "      *) echo \"usage: launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]\" >&2; exit 2 ;;\n" +
             "    esac\n" +
             "    ;;\n" +
+            "  action)\n" +
+            "    usage='usage: launcherctl action list [--json] | run ID [NAME=VALUE...]'\n" +
+            "    case \"${2:-}:$#\" in\n" +
+            "      list:2) api GET /v1/actions ;;\n" +
+            "      list:3) [ \"$3\" = --json ] || { echo \"$usage\" >&2; exit 2; }\n" +
+            "        api GET \"/v1/actions?format=json\" ;;\n" +
+            "      run:2) echo \"$usage\" >&2; exit 2 ;;\n" +
+            "      run:*)\n" +
+            "        [ -n \"$3\" ] || { echo \"$usage\" >&2; exit 2; }\n" +
+            "        id=$(printf '%s' \"$3\" | json_str) values=''\n" +
+            "        shift 3\n" +
+            "        for pair in \"$@\"; do\n" +
+            "          case \"$pair\" in ?*=*) ;; *) echo \"launcherctl action: not NAME=VALUE: $pair\" >&2; exit 2 ;; esac\n" +
+            "          values=\"$values${values:+,}$(printf '%s' \"${pair%%=*}\" | json_str):$(printf '%s' \"${pair#*=}\" | json_str)\"\n" +
+            "        done\n" +
+            "        api POST /v1/actions/run \"{\\\"id\\\":$id,\\\"arguments\\\":{$values}}\"\n" +
+            "        ;;\n" +
+            "      *) echo \"$usage\" >&2; exit 2 ;;\n" +
+            "    esac\n" +
+            "    ;;\n" +
             "  linux-apps)\n" +
             "    case \"${2:-}\" in\n" +
             "      '') api GET /v1/linux-apps ;;\n" +
@@ -4578,7 +4627,7 @@ public class LauncherCtlApiServer {
             "    ;;\n" +
             "  *)\n" +
             "    echo \"launcherctl: unknown command: $cmd\" >&2\n" +
-            "    echo \"launcherctl supports: launch, pane, window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch, battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app, dns, media. For local AI use tai.\" >&2\n" +
+            "    echo \"launcherctl supports: launch, action, pane, window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch, battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app, dns, media. For local AI use tai.\" >&2\n" +
             "    exit 2\n" +
             "    ;;\n" +
             "esac\n";

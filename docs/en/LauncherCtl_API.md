@@ -8,7 +8,7 @@ LauncherCtl is a localhost HTTP server that exposes an OpenAI- and Ollama-compat
 - Bind mode: `localhost` (default, `127.0.0.1`) or opt-in `lan` (`0.0.0.0`).
 - Auth: bearer token from `~/.launcherctl/token`, or `X-Api-Key: <token>` header. The token can be made optional for localhost (see [Auth](#auth)).
 - Endpoint URL: `~/.launcherctl/endpoint`.
-- CLIs: `$PREFIX/bin/tai` for local AI and `$PREFIX/bin/launcherctl` for `launcherctl launch <app name, package, or activity>`, `launcherctl pane …`, `window open`, `agent`, `notify`, `progress`, `clipboard`, `notifications`, `keyboard`, `x11 gpu`, and the device commands `vibrate`, `torch`, `battery`, `volume`, `toast` and `wallpaper`. The launcher app installs both when `TermuxActivity` starts. The shell commands one by one: [launcherctl](LauncherCtl.md).
+- CLIs: `$PREFIX/bin/tai` for local AI and `$PREFIX/bin/launcherctl` for `launcherctl launch <app name, package, or activity>`, `launcherctl action …`, `launcherctl pane …`, `window open`, `agent`, `notify`, `progress`, `clipboard`, `notifications`, `keyboard`, `x11 gpu`, and the device commands `vibrate`, `torch`, `battery`, `volume`, `toast` and `wallpaper`. The launcher app installs both when `TermuxActivity` starts. The shell commands one by one: [launcherctl](LauncherCtl.md).
 - Removed helpers: `launcherctl-mcp` and `launcher-restart` are no longer installed and are deleted on upgrade.
 
 `tai` uses this authenticated server for the local On-device AI endpoint; native AI runtime work is isolated in `:tai_runtime`.
@@ -83,7 +83,7 @@ remote page points its own hostname at `127.0.0.1` so the browser treats the API
 ## Endpoint Reference
 <!-- asked: how do i see all available api routes | i cannot find a route to restart the launcher | api route list -->
 
-The complete route surface is below. Besides the On-device AI routes there are app launch, the pane and window routes, the on-screen keyboard, the three signal routes (notification, progress, clipboard), the notification history routes, the device routes (vibrate, torch, battery, volume, toast, wallpaper), agent status, the display's GPU probe and the media helper's reports. There are no resource, event, MCP or restart routes.
+The complete route surface is below. Besides the On-device AI routes there are app launch, the command palette's actions, the pane and window routes, the on-screen keyboard, the three signal routes (notification, progress, clipboard), the notification history routes, the device routes (vibrate, torch, battery, volume, toast, wallpaper), agent status, the display's GPU probe and the media helper's reports. There are no resource, event, MCP or restart routes.
 
 ### Health and discovery
 <!-- asked: how do i test that the server is reachable | the health check endpoint returns an error | server health check -->
@@ -143,7 +143,7 @@ launcherctl launch maps
 launcherctl launch com.example.maps
 ```
 
-`launcherctl`'s other commands are `pane`, `window`, `agent`, `notify`, `progress`, `clipboard`, `notifications`, `keyboard`, `x11` and the device commands, below; [launcherctl](LauncherCtl.md) lists them as the shell sees them. Use `tai` for model and inference commands.
+`launcherctl`'s other commands are `action`, `pane`, `window`, `agent`, `notify`, `progress`, `clipboard`, `notifications`, `keyboard`, `x11` and the device commands, below; [launcherctl](LauncherCtl.md) lists them as the shell sees them. Use `tai` for model and inference commands.
 
 ### Panes
 <!-- asked: how do i open a new terminal pane from a script | i get activity not running when trying to use panes | terminal pane api -->
@@ -373,6 +373,21 @@ launcherctl pane read "$id" --lines 40
 launcherctl window focus "$id"
 launcherctl window close "$id"
 ```
+
+### Command palette actions
+<!-- asked: how do i go to a workspace over the api | actions run answers needs_user | list launcher actions -->
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/v1/actions` | The actions a script may run, one per line: id, name and arguments, tab-separated. `?format=json` adds each one's description and argument schema |
+| POST | `/v1/actions/run` | Run one: `{"id": "workspace.go.2", "arguments": {}}` |
+
+Running an action does what picking it in the command palette does. 403 `needs_user` means the
+action is not open to scripts: closing, pasting, copying, sharing, dictation, a restart, and new panes
+and windows, which the pane and window routes open; 404
+`no_action` means there is no such id, which includes the pane routes' own tools. An action that moves
+the screen answers 409 `activity_not_running` while the launcher is not on screen. Rate limits: 60 a
+minute for the list, 240 for running.
 
 ### The on-screen keyboard
 <!-- asked: how do i show the on screen keyboard from a script | the keyboard will not appear even though i called show | show keyboard -->

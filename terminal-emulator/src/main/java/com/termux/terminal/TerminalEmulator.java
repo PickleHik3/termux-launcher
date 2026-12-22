@@ -646,6 +646,12 @@ public final class TerminalEmulator {
     private boolean mAboutToAutoWrap;
 
     /**
+     * The cell a change of width left the cursor on while the wrap was held back and the row got
+     * room after it, or -1. See {@link #stepPastFilledRow}.
+     */
+    private int mFilledRowCursorCol = -1, mFilledRowCursorRow = -1;
+
+    /**
      * If the cursor blinking is enabled. It requires cursor itself to be enabled, which is controlled
      * byt whether {@link #DECSET_BIT_CURSOR_ENABLED} bit is set or not.
      */
@@ -1313,16 +1319,25 @@ public final class TerminalEmulator {
 
     private void resizeScreen() {
         final int[] cursor = { mCursorCol, mCursorRow };
+        final boolean onFilledRow = mAboutToAutoWrap
+            && (mCursorCol == mScreen.mColumns - 1
+                || (mCursorCol == mFilledRowCursorCol && mCursorRow == mFilledRowCursorRow));
+        final boolean keptCursorRow;
         if (mScreen == mAltBuffer) {
             // In place, as kitty does: the ring below would wrap the alternate screen's rows at
             // its new, smaller total and show them rotated until the program repaints.
-            mAltBuffer.resizeWithoutRewrap(mColumns, mRows, cursor, getStyle());
+            keptCursorRow = mAltBuffer.resizeWithoutRewrap(mColumns, mRows, cursor, getStyle());
         } else {
-            mScreen.resize(mColumns, mRows, mMainBuffer.mTotalRows, cursor, getStyle(),
+            keptCursorRow = mScreen.resize(mColumns, mRows, mMainBuffer.mTotalRows, cursor, getStyle(),
                 isAlternateBufferActive());
         }
         mCursorCol = cursor[0];
         mCursorRow = cursor[1];
+        // The held back wrap was that of the row the cursor was on.
+        if (!keptCursorRow) mAboutToAutoWrap = false;
+        final boolean hasRoom = onFilledRow && keptCursorRow && mCursorCol < mColumns - 1;
+        mFilledRowCursorCol = hasRoom ? mCursorCol : -1;
+        mFilledRowCursorRow = hasRoom ? mCursorRow : -1;
         resetGraphemeTracking();
     }
 
@@ -2333,7 +2348,7 @@ public final class TerminalEmulator {
                         mScreen.clearLineWrap(previousRow);
                         setCursorRowCol(previousRow, mRightMargin - 1);
                     }
-                } else {
+                } else if (mCursorCol > 0) {
                     setCursorCol(mCursorCol - 1);
                 }
                 break;
@@ -2346,7 +2361,9 @@ public final class TerminalEmulator {
                 //       printf "\033[41m\t\r\033[42m\tXX\033[0m\n"
                 // the first cells are created with a red background, but when tabbing over
                 // them again with a green background they are not overwritten.
-                mCursorCol = nextTabStop(1);
+                int tabCol = nextTabStop(1);
+                if (tabCol != mCursorCol) mAboutToAutoWrap = false;
+                mCursorCol = tabCol;
                 break;
             // Line feed (LF, \n).
             case 10:
@@ -2518,11 +2535,12 @@ public final class TerminalEmulator {
                             't':
                                 // Reverse attributes in rectangular area (DECRARA - http://www.vt100.net/docs/vt510-rm/DECRARA).
                                 boolean reverse = b == 't';
-                                // FIXME: "coordinates of the rectangular area are affected by the setting of origin mode (DECOM)".
-                                int top = Math.min(getArg(0, 1, true) - 1, effectiveBottomMargin) + effectiveTopMargin;
-                                int left = Math.min(getArg(1, 1, true) - 1, effectiveRightMargin) + effectiveLeftMargin;
-                                int bottom = Math.min(getArg(2, mRows, true) + 1, effectiveBottomMargin - 1) + effectiveTopMargin;
-                                int right = Math.min(getArg(3, mColumns, true) + 1, effectiveRightMargin - 1) + effectiveLeftMargin;
+                                // "Coordinates of the rectangular area are affected by the setting of origin mode (DECOM)".
+                                // The bottom and right are inclusive in the sequence and exclusive here.
+                                int top = Math.min(getArg(0, 1, true) - 1 + effectiveTopMargin, effectiveBottomMargin);
+                                int left = Math.min(getArg(1, 1, true) - 1 + effectiveLeftMargin, effectiveRightMargin);
+                                int bottom = Math.min(getArg(2, mRows, true) + effectiveTopMargin, effectiveBottomMargin);
+                                int right = Math.min(getArg(3, mColumns, true) + effectiveLeftMargin, effectiveRightMargin);
                                 if (mArgIndex >= 4) {
                                     if (mArgIndex >= mArgs.length)
                                         mArgIndex = mArgs.length - 1;
@@ -3090,9 +3108,10 @@ public final class TerminalEmulator {
     }
 
     private int nextTabStop(int numTabs) {
-        for (int i = mCursorCol + 1; i < mColumns; i++) if (mTabStop[i] && --numTabs == 0)
-            return Math.min(i, mRightMargin);
-        return mRightMargin - 1;
+        final int lastColumn = lineEnd(mCursorCol) - 1;
+        for (int i = mCursorCol + 1; i < lastColumn; i++) if (mTabStop[i] && --numTabs == 0)
+            return i;
+        return lastColumn;
     }
 
     /**
@@ -3368,6 +3387,7 @@ public final class TerminalEmulator {
                                 // Restore cursor position _not_ clipped to current screen (let resizeScreen() handle that):
                                 mCursorCol = col;
                                 mCursorRow = row;
+                                mAboutToAutoWrap = mSavedStateMain.mSavedAboutToAutoWrap;
                             }
                         }
                         // Check if buffer size needs to be updated:
@@ -3771,8 +3791,10 @@ public final class TerminalEmulator {
                 break;
             case // Back index (http://www.vt100.net/docs/vt510-rm/DECBI). Move left, insert blank column if start.
             '6':
-                if (mCursorCol > mLeftMargin) {
-                    mCursorCol--;
+                if (mCursorCol != mLeftMargin) {
+                    // Left of the margin it moves too, and at the edge of the screen it stays.
+                    if (mCursorCol > 0) mCursorCol--;
+                    mAboutToAutoWrap = false;
                 } else {
                     int rows = mBottomMargin - mTopMargin;
                     mScreen.blockCopy(mLeftMargin, mTopMargin, mRightMargin - mLeftMargin - 1, rows, mLeftMargin + 1, mTopMargin);
@@ -3789,8 +3811,9 @@ public final class TerminalEmulator {
                 break;
             case // Forward Index (http://www.vt100.net/docs/vt510-rm/DECFI). Move right, insert blank column if end.
             '9':
-                if (mCursorCol < mRightMargin - 1) {
-                    mCursorCol++;
+                if (mCursorCol != mRightMargin - 1) {
+                    if (mCursorCol < mColumns - 1) mCursorCol++;
+                    mAboutToAutoWrap = false;
                 } else {
                     int rows = mBottomMargin - mTopMargin;
                     mScreen.blockCopy(mLeftMargin + 1, mTopMargin, mRightMargin - mLeftMargin - 1, rows, mLeftMargin, mTopMargin);
@@ -3815,7 +3838,7 @@ public final class TerminalEmulator {
                 break;
             case // Cursor to lower-left corner of screen
             'F':
-                setCursorRowCol(0, mBottomMargin - 1);
+                setCursorRowCol(mBottomMargin - 1, 0);
                 break;
             case // Tab set
             'H':
@@ -3882,6 +3905,10 @@ public final class TerminalEmulator {
         state.mSavedUnderlineStyle = mUnderlineStyle;
         state.mSavedUnderlineColor = mUnderlineColor;
         state.mSavedDecFlags = mCurrentDecSetFlags;
+        state.mSavedOnFilledRow = mAboutToAutoWrap && mCursorCol == mFilledRowCursorCol
+            && mCursorRow == mFilledRowCursorRow;
+        state.mSavedAboutToAutoWrap = state.mSavedOnFilledRow
+            || (mAboutToAutoWrap && mCursorCol == lineEnd(mCursorCol) - 1);
         state.mUseLineDrawingG0 = mUseLineDrawingG0;
         state.mUseLineDrawingG1 = mUseLineDrawingG1;
         state.mUseLineDrawingUsesG0 = mUseLineDrawingUsesG0;
@@ -3893,6 +3920,11 @@ public final class TerminalEmulator {
     private void restoreCursor() {
         SavedScreenState state = (mScreen == mMainBuffer) ? mSavedStateMain : mSavedStateAlt;
         setCursorRowCol(state.mSavedCursorRow, state.mSavedCursorCol);
+        mAboutToAutoWrap = state.mSavedAboutToAutoWrap && mCursorCol == state.mSavedCursorCol
+            && (state.mSavedOnFilledRow || mCursorCol == lineEnd(mCursorCol) - 1);
+        final boolean onFilledRow = mAboutToAutoWrap && state.mSavedOnFilledRow;
+        mFilledRowCursorCol = onFilledRow ? mCursorCol : -1;
+        mFilledRowCursorRow = onFilledRow ? mCursorRow : -1;
         mEffect = state.mSavedEffect;
         mForeColor = state.mSavedForeColor;
         mBackColor = state.mSavedBackColor;
@@ -3951,7 +3983,7 @@ public final class TerminalEmulator {
             case 'C':
             case // "CSI${n}a" - Horizontal position relative (HPR). From ISO-6428/ECMA-48.
             'a':
-                setCursorCol(Math.min(mRightMargin - 1, mCursorCol + getArg0(1)));
+                setCursorCol(Math.min(lineEnd(mCursorCol) - 1, mCursorCol + getArg0(1)));
                 break;
             case // "CSI${n}D" - Cursor backward (CUB) ${n} columns.
             'D':
@@ -4111,6 +4143,7 @@ public final class TerminalEmulator {
                         break;
                     }
                 }
+                if (newCol != mCursorCol) mAboutToAutoWrap = false;
                 mCursorCol = newCol;
                 break;
             case '?': // Esc [ ? -- start of a private parameter byte
@@ -5037,7 +5070,9 @@ public final class TerminalEmulator {
         if (blockColumns > mRightMargin - mLeftMargin || blockRows > mBottomMargin - mTopMargin)
             return;
         final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
-        if (mCursorCol + blockColumns > mRightMargin) {
+        stepPastFilledRow();
+        if (mCursorCol + blockColumns > lineEnd(mCursorCol)
+            || (autoWrap && mAboutToAutoWrap && mCursorCol == lineEnd(mCursorCol) - 1)) {
             // Like a wide character, a block that does not fit goes to the next line whole.
             if (!autoWrap) return;
             mScreen.setLineWrap(mCursorRow);
@@ -5053,10 +5088,7 @@ public final class TerminalEmulator {
         final int topRow = (rowsBelowMargin > 0) ? mCursorRow - rowsBelowMargin : mCursorRow;
         final int anchorColumn = mCursorCol;
         if (mInsertMode) {
-            int destinationColumn = anchorColumn + blockColumns;
-            if (destinationColumn < mRightMargin)
-                mScreen.blockCopy(anchorColumn, topRow, mRightMargin - destinationColumn, 1,
-                    destinationColumn, topRow);
+            insertCells(anchorColumn, topRow, blockColumns);
         }
         mScreen.writeTextBlock(anchorColumn, topRow, text, record, getStyle(), mUnderlineColor,
             mCurrentHyperlinkId);
@@ -5069,8 +5101,8 @@ public final class TerminalEmulator {
         mLastGraphemeRow = topRow;
         mLastGraphemeColumn = anchorColumn;
         mCursorRow = topRow;
-        if (autoWrap) mAboutToAutoWrap = (anchorColumn == mRightMargin - blockColumns);
-        mCursorCol = Math.min(anchorColumn + blockColumns, mRightMargin - 1);
+        if (autoWrap) mAboutToAutoWrap = (anchorColumn == lineEnd(anchorColumn) - blockColumns);
+        mCursorCol = Math.min(anchorColumn + blockColumns, lineEnd(anchorColumn) - 1);
         mLastGraphemeCursorRow = mCursorRow;
         mLastGraphemeCursorCol = mCursorCol;
         mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
@@ -5644,18 +5676,13 @@ public final class TerminalEmulator {
             && mAboutToAutoWrap == mLastGraphemeAboutToAutoWrap;
         if (mGraphemeClusterer.accept(codePoint, precedingCellIsCurrent)) {
             mScreen.appendCodePointToCell(mLastGraphemeColumn, mLastGraphemeRow, codePoint);
-            if (mGraphemeClusterer.shouldWidenCell()
-                && mScreen.widenCell(mLastGraphemeColumn, mLastGraphemeRow)) {
-                mCursorCol = Math.min(mCursorCol + 1, mRightMargin - 1);
-                mAboutToAutoWrap = mCursorCol == mRightMargin - 1;
-                mLastGraphemeCursorCol = mCursorCol;
-                mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
-            }
+            if (mGraphemeClusterer.shouldWidenCell()) widenFlag(codePoint);
             return;
         }
         final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
         final int displayWidth = WcWidth.width(codePoint);
-        final boolean cursorInLastColumn = mCursorCol == mRightMargin - 1;
+        if (displayWidth > 0) stepPastFilledRow();
+        final boolean cursorInLastColumn = mCursorCol == lineEnd(mCursorCol) - 1;
         if (autoWrap) {
             if (cursorInLastColumn && ((mAboutToAutoWrap && displayWidth == 1) || displayWidth == 2)) {
                 mScreen.setLineWrap(mCursorRow);
@@ -5671,11 +5698,9 @@ public final class TerminalEmulator {
             // autowrap is disabled is not obvious - it's ignored here.
             return;
         }
+        final int lineEnd = lineEnd(mCursorCol);
         if (mInsertMode && displayWidth > 0) {
-            // Move character to right one space.
-            int destCol = mCursorCol + displayWidth;
-            if (destCol < mRightMargin)
-                mScreen.blockCopy(mCursorCol, mCursorRow, mRightMargin - destCol, 1, destCol, mCursorRow);
+            insertCells(mCursorCol, mCursorRow, displayWidth);
         }
         int offsetDueToCombiningChar = ((displayWidth <= 0 && mCursorCol > 0 && !mAboutToAutoWrap) ? 1 : 0);
         int column = mCursorCol - offsetDueToCombiningChar;
@@ -5689,11 +5714,80 @@ public final class TerminalEmulator {
         mLastGraphemeRow = mCursorRow;
         mLastGraphemeColumn = column;
         if (autoWrap && displayWidth > 0)
-            mAboutToAutoWrap = (mCursorCol == mRightMargin - displayWidth);
-        mCursorCol = Math.min(mCursorCol + displayWidth, mRightMargin - 1);
+            mAboutToAutoWrap = (mCursorCol == lineEnd - displayWidth);
+        mCursorCol = Math.min(mCursorCol + displayWidth, lineEnd - 1);
         mLastGraphemeCursorRow = mCursorRow;
         mLastGraphemeCursorCol = mCursorCol;
         mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
+    }
+
+    /**
+     * The column a line written at {@code column} ends before: the right margin, or the edge of the
+     * screen for a cursor that was put to the right of that margin, as in xterm.
+     */
+    private int lineEnd(int column) {
+        return column < mRightMargin ? mRightMargin : mColumns;
+    }
+
+    /**
+     * The flag whose second letter just joined the first takes two cells. Its first letter was
+     * written as a character of one cell, so what a wide character does as it is written is done
+     * here: going to the next line when the row has one cell left, and inserting its other cell.
+     */
+    private void widenFlag(int secondLetter) {
+        // A sized block says itself how many cells its text takes.
+        if (mScreen.isTextSizeCell(mLastGraphemeColumn, mLastGraphemeRow)) return;
+        final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
+        if (mLastGraphemeColumn == lineEnd(mLastGraphemeColumn) - 1) {
+            // Without a next line to go to it stays in its one cell.
+            if (!autoWrap || mRightMargin - mLeftMargin < 2) return;
+            mScreen.setChar(mLastGraphemeColumn, mLastGraphemeRow, ' ', getStyle(), mUnderlineColor,
+                mCurrentHyperlinkId);
+            mScreen.setLineWrap(mCursorRow);
+            if (mCursorRow + 1 < mBottomMargin) {
+                mCursorRow++;
+            } else {
+                scrollDownOneLine();
+            }
+            if (mInsertMode) insertCells(mLeftMargin, mCursorRow, 1);
+            mScreen.setChar(mLeftMargin, mCursorRow, mGraphemeClusterer.firstCodePoint(), getStyle(),
+                mUnderlineColor, mCurrentHyperlinkId);
+            mScreen.appendCodePointToCell(mLeftMargin, mCursorRow, secondLetter);
+            mLastGraphemeColumn = mLeftMargin;
+            mLastGraphemeRow = mCursorRow;
+        }
+        final int column = mLastGraphemeColumn;
+        if (mInsertMode && mScreen.canWidenCell(column, mLastGraphemeRow))
+            insertCells(column + 1, mLastGraphemeRow, 1);
+        final int width = mScreen.widenCell(column, mLastGraphemeRow) ? 2 : 1;
+        if (autoWrap) mAboutToAutoWrap = column == lineEnd(column) - width;
+        mCursorCol = Math.min(column + width, lineEnd(column) - 1);
+        mLastGraphemeCursorRow = mCursorRow;
+        mLastGraphemeCursorCol = mCursorCol;
+        mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
+    }
+
+    /** Move what is at {@code column} and after it {@code cells} to the right, up to the right margin. */
+    private void insertCells(int column, int row, int cells) {
+        final int destination = column + cells;
+        final int end = lineEnd(column);
+        if (destination < end)
+            mScreen.blockCopy(column, row, end - destination, 1, destination, row);
+    }
+
+    /**
+     * While the wrap is held back the cursor stands on the character that filled the row. When a
+     * resize gave that row room, output goes on after the character instead of over it, unless the
+     * cursor was moved since.
+     */
+    private void stepPastFilledRow() {
+        if (mFilledRowCursorCol < 0) return;
+        if (mAboutToAutoWrap && mCursorCol == mFilledRowCursorCol && mCursorRow == mFilledRowCursorRow
+            && mCursorCol < lineEnd(mCursorCol) - 1) {
+            mCursorCol++;
+            mAboutToAutoWrap = false;
+        }
+        mFilledRowCursorCol = mFilledRowCursorRow = -1;
     }
 
     private void setCursorRow(int row) {
@@ -5778,6 +5872,8 @@ public final class TerminalEmulator {
         // Initial wrap-around is not accurate but makes terminal more useful, especially on a small screen:
         setDecsetinternalBit(DECSET_BIT_AUTOWRAP, true);
         setDecsetinternalBit(DECSET_BIT_CURSOR_ENABLED, true);
+        mSavedStateMain.mSavedAboutToAutoWrap = mSavedStateAlt.mSavedAboutToAutoWrap = false;
+        mSavedStateMain.mSavedOnFilledRow = mSavedStateAlt.mSavedOnFilledRow = false;
         mSavedDecSetFlags = mSavedStateMain.mSavedDecFlags = mSavedStateAlt.mSavedDecFlags = mCurrentDecSetFlags;
         // XXX: Should we set terminal driver back to IUTF8 with termios?
         mUtf8Index = mUtf8ToFollow = 0;
@@ -6218,6 +6314,12 @@ public final class TerminalEmulator {
         int mSavedUnderlineColor = TextStyle.DECORATION_COLOR_DEFAULT;
 
         int mSavedDecFlags;
+
+        /** The cursor stood on the character that filled its row, so the next one wraps. */
+        boolean mSavedAboutToAutoWrap;
+
+        /** That row has got room since, see {@link #stepPastFilledRow}. */
+        boolean mSavedOnFilledRow;
 
         boolean mUseLineDrawingG0, mUseLineDrawingG1, mUseLineDrawingUsesG0 = true;
     }

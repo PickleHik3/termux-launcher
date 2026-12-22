@@ -35,6 +35,8 @@ glossary file to read for it.
 
 - Build with `gradle-slot <tasks>` in place of `./gradlew` (it queues builds across sessions).
   Never `./gradlew --stop`: it kills every session's daemon.
+- To see a change in the running app: `scripts/app-driver.sh` on a leased emulator (install, first
+  run, commands in the terminal, the main screens, screenshots).
 - Fast loop `gradle-slot :app:assembleDebug`; a phone build is `:app:assembleStaging` (a diagnostic
   round on pong may be debug; before a cut pong runs the base as staging, and
   `scripts/cut-prerelease.sh` checks it: [building](docs/agents/building.md)).
@@ -111,6 +113,9 @@ Raise these if you think they are wrong; don't silently undo them.
 - The main checkout is on `v2-redesign` and shared with the developer and other sessions: work in a
   worktree. Never touch the local `pre` branch (the developer's testing branch).
 - Merge into `v2-redesign` with `scripts/merge-gated.sh <branch>` after a review (a hook enforces it).
+- Don't wait for the developer's go-ahead to merge a branch whose review found nothing to fix, above
+  all when it also passed its check on an emulator. Merge it (the script pushes too) and say so
+  afterwards. Ask first only when a finding or a failed check is still open.
 - Conventional-commit subjects, one concern per commit. A commit that changes what users of a
   released build see ends with a `Notes:` trailer (its release-notes line).
 - Open a PR or cut a release only when the developer asks. Releases: [releasing.md](docs/agents/releasing.md).

@@ -64,6 +64,8 @@ public final class LauncherAppDataProvider {
     private final Map<Character, List<LauncherAppEntry>> letterBuckets = new HashMap<>();
     private final List<Runnable> pendingRefreshCallbacks = new ArrayList<>();
     private final List<WeakReference<IconArtworkListener>> artworkListeners = new ArrayList<>();
+    /** Written under the lock, read without it. */
+    private volatile int catalogueRevision;
     private final LauncherHiddenAppsStore hiddenAppsStore;
     private final LauncherHiddenAppsStore frequentHiddenAppsStore;
     private boolean loaded;
@@ -271,6 +273,11 @@ public final class LauncherAppDataProvider {
         if (!listsLinuxApps(com.termux.app.x11.X11ServerSupport.isAvailable(context), showLinuxApps())) return;
         addLauncherEntry(snapshot, com.termux.app.launcher.LauncherEntries.display(),
             context.getString(com.termux.R.string.launcher_entry_display));
+    }
+
+    /** Whether the catalogue as it stands lists Linux apps: the Display entry comes and goes with them. */
+    public synchronized boolean hasLinuxApps() {
+        return cachedById.containsKey(com.termux.app.launcher.LauncherEntries.display().stableId());
     }
 
     /** Show Linux apps in drawer, at its default when the preferences cannot be read. */
@@ -535,7 +542,7 @@ public final class LauncherAppDataProvider {
         void onIconArtworkInvalidated();
 
         /**
-         * An app was updated or installed, and the catalogue lists it now. Drawings are filed by
+         * An app was updated or installed and the catalogue lists it now, or one left it. Drawings are filed by
          * {@link LauncherAppEntry#artworkId}, so asking again with the new entries is all it takes.
          * For a surface that no refresh of its own redraws.
          */
@@ -570,6 +577,11 @@ public final class LauncherAppDataProvider {
             }
         }
         for (IconArtworkListener listener : live) what.accept(listener);
+    }
+
+    /** Moves on whenever another catalogue is served: an entry looked up under an older one is asked for again. */
+    public int catalogueRevision() {
+        return catalogueRevision;
     }
 
     public synchronized boolean hasLoadedApps() {
@@ -727,8 +739,9 @@ public final class LauncherAppDataProvider {
     }
 
     private void applySnapshotLocked(@NonNull Snapshot snapshot) {
-        if (loaded && bringsArtwork(cachedById, snapshot.byId))
+        if (loaded && changesIcons(cachedById, snapshot.byId))
             mainHandler.post(() -> tellArtworkListeners(IconArtworkListener::onAppIconsUpdated));
+        catalogueRevision++;
         cachedApps = immutableEntryList(snapshot.apps);
         cachedById.clear();
         cachedById.putAll(snapshot.byId);
@@ -744,9 +757,10 @@ public final class LauncherAppDataProvider {
         notifyAll();
     }
 
-    /** Whether {@code next} lists an app {@code previous} did not, or another version of one it did. */
-    private static boolean bringsArtwork(@NonNull Map<String, LauncherAppEntry> previous,
+    /** Whether an app came, went or changed its version between {@code previous} and {@code next}. */
+    private static boolean changesIcons(@NonNull Map<String, LauncherAppEntry> previous,
                                          @NonNull Map<String, LauncherAppEntry> next) {
+        if (previous.size() != next.size()) return true;
         for (Map.Entry<String, LauncherAppEntry> listed : next.entrySet()) {
             LauncherAppEntry before = previous.get(listed.getKey());
             if (before == null || before.artworkVersion != listed.getValue().artworkVersion) return true;
