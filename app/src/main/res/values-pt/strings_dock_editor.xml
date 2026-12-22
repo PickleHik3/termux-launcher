@@ -208,10 +208,22 @@
     <string name="dock_editor_add_row">Adicionar uma linha</string>
     <string name="dock_editor_remove_row">Remover a linha vazia</string>
     <string name="dock_board_drop_bin">Solte aqui para remover</string>
+    <string name="dock_board_new_row">Nova linha</string>
     <string name="dock_board_home">Início</string>
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>
-    <string name="dock_board_top">Topo</string>
+    <string name="dock_board_top">Barra superior</string>
+    <string name="dock_card_group_with">Agrupar com</string>
+    <string name="dock_card_divider">Divisor</string>
+    <string name="dock_card_left">Esquerda</string>
+    <string name="dock_card_right">Direita</string>
+    <string name="dock_card_ungroup">Desagrupar</string>
+    <string name="dock_card_this_row">Esta linha</string>
+    <plurals name="dock_card_group_of">
+        <item quantity="one">Grupo de %d</item>
+        <item quantity="many">Grupo de %d</item>
+        <item quantity="other">Grupo de %d</item>
+    </plurals>
     <string name="dock_board_link">Igual ao Terminal</string>
     <string name="dock_board_hint">Segure um item e arraste para movê-lo. Puxe o canto para redimensionar. Solte na lixeira para remover.</string>
     <string name="dock_editor_number">Número</string>

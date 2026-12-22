@@ -1526,7 +1526,7 @@ public final class EditModeController {
         mStrip = buildStrip(context);
         mLayoutSwitch = buildLayoutSwitch(context);
         overlay.addView(mStrip, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
-        // The bin stands in the bar's place while a Dock item is carried in Arrange.
+        // The bin stands over the sheet while a Dock item is carried in Arrange.
         mBinView = buildBin(context);
         overlay.addView(mBinView, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
         setVisible(mBinView, false);
@@ -3534,7 +3534,7 @@ public final class EditModeController {
 
     /**
      * What stands under the board: the table; the picked item's card alone while an item is
-     * picked; or a sub-page (Replace, Tap, Swipe up), the table alone under a back
+     * picked; or a sub-page (Tap, Swipe up), the table alone under a back
      * arrow, its tiles filling the item's slot. They swap with no motion.
      */
     private void showItemForm() {
@@ -3621,7 +3621,7 @@ public final class EditModeController {
         FrameLayout strip = new FrameLayout(context);
         stripScroll.addView(strip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        // A sub-page's head (Replace, Tap, Swipe up): the editor's back arrow, then its title.
+        // A sub-page's head (Tap, Swipe up): the editor's back arrow, then its title.
         LinearLayout subHead = new LinearLayout(context);
         subHead.setGravity(Gravity.CENTER_VERTICAL);
         android.widget.ImageButton subBack = glyphButton(context, R.drawable.ic_category_back_arrow,
@@ -3748,7 +3748,7 @@ public final class EditModeController {
         return view;
     }
 
-    /** The bin: one glyph button across the bar's place, in the error role, filled while the finger is over it. */
+    /** The bin: the whole sheet while a Dock item is carried, in the error role, filled while the finger is over it. */
     @NonNull
     private FrameLayout buildBin(@NonNull Context context) {
         FrameLayout bin = new FrameLayout(context);
@@ -3757,24 +3757,38 @@ public final class EditModeController {
         int onError = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnError, 0xFFFFFFFF);
         EditGlyphButton glyph = new EditGlyphButton(context, R.drawable.ic_rl_delete, ink, error, onError);
         glyph.dim(true);
-        glyph.say(context.getString(R.string.dock_board_drop_bin));
-        bin.addView(glyph, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        column.addView(glyph, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView words = blank(context);
+        words.setText(R.string.dock_board_drop_bin);
+        words.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        under.topMargin = dp(8);
+        column.addView(words, under);
+        // High in the sheet: what is carried rides over its lower part, under the words.
+        FrameLayout.LayoutParams high = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        high.topMargin = dp(48);
+        bin.addView(column, high);
         bin.setContentDescription(context.getString(R.string.dock_board_drop_bin));
         look().track(bin, dp(CARD_RADIUS_DP));
         mBinGlyph = glyph;
         return bin;
     }
 
-    /** The bar's controls give way to the bin while carrying ({@code shown}), and come back. */
+    /** The bin stands over the sheet while carrying ({@code shown}), and goes. */
     private void showBin(boolean shown) {
         if (mBinView != null) setVisible(mBinView, shown);
         if (!shown && mGhostView != null) setVisible(mGhostView, false);
-        if (mStrip != null) mStrip.setVisibility(shown ? View.INVISIBLE : View.VISIBLE);
         if (!shown && mBinGlyph != null) mBinGlyph.dim(true);
     }
 
-    /** What the Dock's overlay hands its carries to in Arrange: the bin in the bar's place. */
+    /** What the Dock's overlay hands its carries to in Arrange: the sheet is the bin. */
     private final DockBoard.Bin mBin = new DockBoard.Bin() {
         @Override public void onCarry(boolean carrying) {
             showBin(carrying && mArranging);
@@ -3786,13 +3800,13 @@ public final class EditModeController {
         }
 
         @Nullable @Override public android.graphics.RectF binRect() {
-            View bar = mStrip;
-            if (bar == null || bar.getWidth() <= 0) return null;
-            bar.getLocationOnScreen(mBinAt);
-            // The bar's rect on screen, carried into the desktop's px through the one mapper.
+            View sheet = mShelfCard;
+            if (sheet == null || sheet.getWidth() <= 0) return null;
+            sheet.getLocationOnScreen(mBinAt);
+            // The sheet's rect on screen, carried into the desktop's px through the one mapper.
             MiniatureMapper map = mapper();
             mBinRect.set(map.toDesktopX(mBinAt[0]), map.toDesktopY(mBinAt[1]),
-                map.toDesktopX(mBinAt[0] + bar.getWidth()), map.toDesktopY(mBinAt[1] + bar.getHeight()));
+                map.toDesktopX(mBinAt[0] + sheet.getWidth()), map.toDesktopY(mBinAt[1] + sheet.getHeight()));
             return new android.graphics.RectF(mBinRect);
         }
 
@@ -4266,8 +4280,8 @@ public final class EditModeController {
         }
         @Override public void select(@NonNull ThingRegistry.Hit hit) {
             if (mSelection.size() == 1 && mSelection.contains(hit.thing.id) && !mListShown) {
-                // Arrange: tap once selects a Dock item, tap it again opens its card.
-                if (mArranging && hit.provider instanceof DockBoard) ((DockBoard) hit.provider).openItemForm();
+                // Edit Dock: tap once picks a Dock item, tap it again lets it go.
+                if (mArranging && hit.provider instanceof DockBoard) ((DockBoard) hit.provider).unpick();
                 return;
             }
             selectThing(hit.thing.id, false, false);
@@ -4883,7 +4897,6 @@ public final class EditModeController {
             }
         }
         if (mStrip != null) setFrame(mStrip, gap, pose.barTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
-        if (mBinView != null) setFrame(mBinView, gap, pose.barTop, gap, Math.max(1, room.barHeight));
         if (mPreviewColumn != null) {
             // The Layout tab has its own head (the Home | Terminal switch): the column goes.
             setFrame(mPreviewColumn, pose.columnLeft, pose.columnTop, -1, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -4987,6 +5000,7 @@ public final class EditModeController {
             mShelfCard}) {
             if (card != null) standCard(card, to.paneLeft, paneRight, frameTop, height, padding, shift + (toTop - frameTop));
         }
+        if (mBinView != null) standCard(mBinView, to.paneLeft, paneRight, frameTop, height, 0, shift + (toTop - frameTop));
         for (View card : mThingCardViews.values()) {
             // A Dock row's or item's card stands inside Arrange's strip, not in the sheet.
             if (card.getParent() == overlay) {

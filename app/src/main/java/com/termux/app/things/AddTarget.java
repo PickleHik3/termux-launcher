@@ -49,6 +49,11 @@ public interface AddTarget {
         return null;
     }
 
+    /** Whether {@link #picture} of {@code item} holds a plate of its own, so the shelf puts none behind it. */
+    default boolean picturePlated(@NonNull AddItem item) {
+        return false;
+    }
+
     /** The ink {@link #picture} is drawn in, so the shelf stands it on a ground that shows it. */
     default int pictureInk() {
         return 0xFFFFFFFF;

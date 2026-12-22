@@ -99,13 +99,6 @@ public final class DockEditorController {
         default void picturesChanged() { }
         /** Takes the views away. */
         void dispose();
-        /**
-         * A tap on the item already selected alone: its card opens. False when the screen has no
-         * card for it, and the tap lets it go as before.
-         */
-        default boolean openItemForm() {
-            return false;
-        }
     }
 
     /** The cards. */
@@ -287,7 +280,8 @@ public final class DockEditorController {
 
     /** The pages the page controls count: the bar's own policy (turning rows showing in this keyboard state). */
     public int pageCount() {
-        return com.termux.app.controlbar.DockPages.pageCount(layout(), mTyping);
+        return mBoard ? com.termux.app.controlbar.DockPages.boardPageCount(layout())
+            : com.termux.app.controlbar.DockPages.pageCount(layout(), mTyping);
     }
     @NonNull public Selection selection() { return mSelection; }
     @Nullable public Card card() { return mCard; }
@@ -339,7 +333,7 @@ public final class DockEditorController {
      */
     public int rowsShown() {
         int lines = 0;
-        for (DockRow row : layout().rowsShown(mTyping)) if (row.countsAsRow()) lines += Math.max(1, row.lines());
+        for (DockRow row : layout().rows()) if (stands(row) && row.countsAsRow()) lines += Math.max(1, row.lines());
         return lines;
     }
 
@@ -527,6 +521,64 @@ public final class DockEditorController {
         refresh();
     }
 
+    private void openGroupOf(@Nullable DockEdit.Spot spot) {
+        com.termux.app.controlbar.dock.DockGroup group = groupAt(spot);
+        if (group == null) return;
+        mOpenGroup = DockEdit.Spot.of(spot.row, spot.page, group.first(), group.line());
+        mOpenIn = layout();
+    }
+
+    /** The items on the group at {@code spot}, in reading order. */
+    @NonNull
+    public List<DockEdit.Spot> members(@Nullable DockEdit.Spot spot) {
+        com.termux.app.controlbar.dock.DockGroup group = groupAt(spot);
+        List<DockEdit.Spot> members = new ArrayList<>();
+        if (group == null) return members;
+        for (DockItem item : layout().rows().get(spot.row).pages().get(spot.page)) {
+            if (group.holds(item)) members.add(DockEdit.Spot.at(spot.row, spot.page, item));
+        }
+        members.sort((a, b) -> a.line != b.line ? Integer.compare(a.line, b.line) : Integer.compare(a.first, b.first));
+        return members;
+    }
+
+    /** The item against the one at {@code spot}, to its left or right; null with free room there. */
+    @Nullable
+    public DockEdit.Spot beside(@NonNull DockEdit.Spot spot, boolean left) {
+        return DockEdit.beside(layout(), spot, left);
+    }
+
+    /** Whether the item at {@code spot} shares a group with the one beside it. */
+    public boolean groupedWithBeside(@NonNull DockEdit.Spot spot, boolean left) {
+        DockEdit.Spot beside = beside(spot, left);
+        return beside != null && sameGroup(spot, beside);
+    }
+
+    /** Groups the item at {@code spot} with the one beside it, or parts them; it stays picked. */
+    public void groupWithBeside(@NonNull DockEdit.Spot spot, boolean left, boolean together) {
+        if (!step(DockEdit.groupWithBeside(layouts(), mKind, spot, left, together), spot)) return;
+        openGroupOf(mSelection.single());
+        refresh();
+    }
+
+    /** The place of the divider at the item's left or right edge. */
+    @NonNull
+    private DockEdit.Spot dividerSpot(@NonNull DockEdit.Spot spot, boolean left) {
+        DockItem item = itemAt(spot);
+        return left || item == null ? spot : DockEdit.Spot.of(spot.row, spot.page, item.end(), spot.line);
+    }
+
+    /** Whether a divider stands between the item at {@code spot} and the one beside it. */
+    public boolean dividedFromBeside(@NonNull DockEdit.Spot spot, boolean left) {
+        DockEdit.Spot at = dividerSpot(spot, left);
+        return layout().rows().get(at.row).trim(at.page).dividers()
+            .contains(new com.termux.app.controlbar.dock.DockDivider(at.line, at.first));
+    }
+
+    /** Puts a divider between the item at {@code spot} and the one beside it, or takes it away. */
+    public void toggleDividerBeside(@NonNull DockEdit.Spot spot, boolean left) {
+        toggleDivider(dividerSpot(spot, left));
+    }
+
     /** Whether a tap or hold on the item at {@code spot} is the item's own: it stands in no group, or in the one being edited. */
     public boolean answersAlone(@NonNull DockEdit.Spot spot) {
         return groupAt(spot) == null || (mOpenIn == layout() && sameGroup(mOpenGroup, spot));
@@ -543,12 +595,23 @@ public final class DockEditorController {
     @NonNull
     public DockEdit.Result trialMoveGroup(@NonNull DockEdit.Spot spot, int toRow, int toLine, int toFirst) {
         if (railed()) return DockEdit.Result.refused(DockRefusal.NO_ROOM_THERE);
+        if (toRow == DockEditorGestures.Drop.NEW_ROW) {
+            com.termux.app.controlbar.dock.DockGroup group = groupAt(spot);
+            DockEdit.Result made = newRow(group == null ? 1 : group.lines(), spot.page);
+            return !made.isOk() ? made
+                : DockEdit.moveGroup(made.layouts(), mKind, spot.withRow(spot.row + 1), 0, 0, toFirst);
+        }
         return DockEdit.moveGroup(layouts(), mKind, spot, toRow, toLine, toFirst);
     }
 
     /** Moves the group at {@code spot} with all that stands on it, and keeps it selected. */
     public void moveGroup(@NonNull DockEdit.Spot spot, int toRow, int toLine, int toFirst) {
-        DockEdit.Result result = DockEdit.moveGroup(layouts(), mKind, spot, toRow, toLine, toFirst);
+        DockEdit.Result result = trialMoveGroup(spot, toRow, toLine, toFirst);
+        if (mBoard) {
+            result = DockEdit.withoutEmptied(result, mKind,
+                toRow == DockEditorGestures.Drop.NEW_ROW ? spot.row + 1 : spot.row);
+            mSelection = Selection.NONE;
+        }
         if (!step(result, null)) return;
         if (result.spot() != null && groupAt(result.spot()) != null) {
             mSelection = Selection.group(result.spot());
@@ -660,7 +723,7 @@ public final class DockEditorController {
     /** The last row that shows in front now, or the grid's bottom row when none does (-1 with no rows). */
     private int lastShowingRow() {
         List<DockRow> rows = layout().rows();
-        for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i).shows(mTyping)) return i;
+        for (int i = rows.size() - 1; i >= 0; i--) if (stands(rows.get(i))) return i;
         return gridBottom();
     }
 
@@ -682,13 +745,13 @@ public final class DockEditorController {
     /** The row a new page goes to, or -1 when every row in front stays on every page. */
     public int turningRow() {
         DockRow selected = selectedRow();
-        if (selected != null && selected.shows(mTyping) && com.termux.app.controlbar.DockPages.turns(selected)) {
+        if (selected != null && stands(selected) && com.termux.app.controlbar.DockPages.turns(selected)) {
             return mSelection.row;
         }
         List<DockRow> rows = layout().rows();
         for (int i = 0; i < rows.size(); i++) {
             DockRow row = rows.get(i);
-            if (row.shows(mTyping) && com.termux.app.controlbar.DockPages.turns(row)) return i;
+            if (stands(row) && com.termux.app.controlbar.DockPages.turns(row)) return i;
         }
         return -1;
     }
@@ -704,6 +767,8 @@ public final class DockEditorController {
         // Something selected: a cell the board aimed the shelf at is let go.
         if (!selection.equals(Selection.NONE) && mAdd != null && !mAdd.inForm) mAdd = null;
         mSelection = selection;
+        // On Edit Dock an item picked by itself out of a group opens that group: its items answer alone.
+        if (mBoard) openGroupOf(selection.single());
         // Selecting anything outside the group being edited closes it.
         if (mOpenGroup != null && !sameGroup(mOpenGroup, selection.single())) mOpenGroup = null;
         refresh();
@@ -720,10 +785,10 @@ public final class DockEditorController {
             aimAt(target);
             return;
         }
-        // Tap once selects, tap again opens its card.
-        Screen screen = mScreen;
-        if (target.kind == DockEditorGestures.Kind.ITEM && target.item != null && screen != null
-            && target.item.spot.equals(mSelection.single()) && screen.openItemForm()) {
+        // Tap once picks, tap again lets go.
+        if (mBoard && target.kind == DockEditorGestures.Kind.ITEM && target.item != null
+            && target.item.spot.equals(mSelection.single())) {
+            select(Selection.NONE);
             return;
         }
         select(DockEditorGestures.tap(mSelection, target));
@@ -758,7 +823,38 @@ public final class DockEditorController {
             return true;
         }
         DockEdit.Result result = trialMove(spot, drop);
-        return step(result, result.spot());
+        if (!mBoard) return step(result, result.spot());
+        // Edit Dock: what was picked stays picked and nothing else is, and a row left empty goes.
+        boolean picked = mSelection.contains(spot);
+        if (!picked) mSelection = Selection.NONE;
+        return stepOutOf(result, drop.row == DockEditorGestures.Drop.NEW_ROW ? spot.row + 1 : spot.row, picked);
+    }
+
+    /**
+     * Applies a step that took something out of row {@code row} (its index after the step): on Edit
+     * Dock the row goes with it when nothing is left there.
+     */
+    private boolean stepOutOf(@NonNull DockEdit.Result result, int row, boolean picks) {
+        DockEdit.Result tidy = mBoard ? DockEdit.withoutEmptied(result, mKind, row) : result;
+        return step(tidy, picks ? tidy.spot() : null, tidy == result ? each -> each : removedRow(row));
+    }
+
+    /** Whether {@code row} stands on the Dock being edited: on Edit Dock the rows of both keyboard states do. */
+    private boolean stands(@NonNull DockRow row) {
+        return mBoard ? layout().standsOnBoard(row) : row.shows(mTyping);
+    }
+
+    /** Whether the Dock has room for a row more: a carry then shows the New row slot. */
+    public boolean offersNewRow() {
+        return mBoard && isOpen() && !railed() && newRow(1, mPage).isOk();
+    }
+
+    /** The layouts with a row for a drop on the New row slot, on top of the Dock. */
+    @NonNull
+    private DockEdit.Result newRow(int lines, int page) {
+        DockEdit.Result always = DockEdit.addTopRow(layouts(), mKind, DockRow.Show.ALWAYS, lines, page);
+        return always.isOk() ? always : DockEdit.addTopRow(layouts(), mKind,
+            mTyping ? DockRow.Show.TYPING : DockRow.Show.KEYBOARD_DOWN, lines, page);
     }
 
     /**
@@ -769,6 +865,11 @@ public final class DockEditorController {
     public DockEdit.Result trialMove(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Drop drop) {
         DockItem item = itemAt(spot);
         if (item == null) return DockEdit.Result.refused(DockRefusal.NO_ITEM);
+        if (drop.row == DockEditorGestures.Drop.NEW_ROW) {
+            DockEdit.Result made = newRow(item.height(), spot.page);
+            return !made.isOk() ? made
+                : DockEdit.move(made.layouts(), mKind, spot.withRow(spot.row + 1), 0, spot.page, drop.first, 0);
+        }
         return DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first, drop.line);
     }
 
@@ -926,8 +1027,11 @@ public final class DockEditorController {
         }
         DockLayouts before = layouts();
         DockEdit.Result result = DockEdit.removeAll(before, mKind, mSelection.items);
+        // Selected things of one row, as one item or one group is: that row may be left empty.
+        int from = mSelection.items.get(0).row;
+        for (DockEdit.Spot spot : mSelection.items) if (spot.row != from) from = -1;
         closeCardQuietly();
-        if (step(result, null)) {
+        if (stepOutOf(result, from, false)) {
             select(Selection.NONE);
             offerUndo(gone, before);
         }
@@ -942,6 +1046,18 @@ public final class DockEditorController {
             select(Selection.item(spot));
             if (!mSelection.contains(spot)) return;
         }
+        removeSelected();
+    }
+
+    /** Removes the group at {@code spot} with all that stands on it, as one step (a group let go on the bin). */
+    public void removeGroup(@NonNull DockEdit.Spot spot) {
+        com.termux.app.controlbar.dock.DockGroup group = groupAt(spot);
+        if (group == null) return;
+        List<DockEdit.Spot> on = new ArrayList<>();
+        for (DockItem item : layout().itemsOf(spot.row, spot.page)) {
+            if (group.holds(item)) on.add(DockEdit.Spot.at(spot.row, spot.page, item));
+        }
+        mSelection = Selection.items(on);
         removeSelected();
     }
 
@@ -1149,7 +1265,9 @@ public final class DockEditorController {
     public Placement holdAt(float x, float y) {
         if (!holding()) return null;
         int width = mHeldBlock != null ? mHeldBlock.addWidth() : DockEdit.DEFAULT_BUTTON_WIDTH;
-        DockEditorGestures.Drop drop = DockEditorGestures.place(geometry(), width, x, y);
+        DockEditorGestures.Drop drop = offersNewRow()
+            ? DockEditorGestures.newRowDrop(geometry(), mPage, width, width / 2, x, y) : null;
+        if (drop == null) drop = DockEditorGestures.place(geometry(), width, x, y);
         if (drop == null) {
             mHeldPlace = null;
             previewCarry(null, null, false);
@@ -1202,6 +1320,11 @@ public final class DockEditorController {
     private DockEdit.Result tryPlace(@NonNull DockEditorGestures.Drop drop) {
         // The same path as tapping an entry: a shorter turning row gets the page in front made as part of the
         // same step, and the model refuses what it cannot show.
+        if (drop.row == DockEditorGestures.Drop.NEW_ROW) {
+            DockEdit.Result made = newRow(1, drop.page);
+            return !made.isOk() ? made : DockEdit.addOnto(made.layouts(), mKind,
+                DockEdit.Spot.of(0, drop.page, drop.first, 0), mHeldButton, mHeldBlock);
+        }
         Grown grown = grow(layouts(), drop.row, drop.page);
         if (grown.failed != null) return grown.failed;
         DockEdit.Spot at = DockEdit.Spot.of(drop.row, drop.page, drop.first, Math.max(0, drop.line));
@@ -1419,8 +1542,8 @@ public final class DockEditorController {
             : mSelection.items.isEmpty() ? -1 : mSelection.items.get(0).row;
         List<Integer> rows = new ArrayList<>();
         if (preferred >= 0 && preferred < all.size()
-            && (all.get(preferred).shows(mTyping) || all.get(preferred).isTop())) rows.add(preferred);
-        for (int i = 0; i < all.size(); i++) if (all.get(i).shows(mTyping) && i != preferred) rows.add(i);
+            && (stands(all.get(preferred)) || all.get(preferred).isTop())) rows.add(preferred);
+        for (int i = 0; i < all.size(); i++) if (stands(all.get(i)) && i != preferred) rows.add(i);
         // The top row takes what the Dock's rows have no room for, as any row of one line.
         for (int i = 0; i < all.size(); i++) if (mBoard && all.get(i).isTop() && i != preferred) rows.add(i);
         if (rows.isEmpty()) {
@@ -1700,7 +1823,7 @@ public final class DockEditorController {
         if (delta > 0) return DockEdit.addRow(layouts(), mKind, gridBottom(), newRowShow()).isOk();
         for (int i = rows.size() - 1; i >= 0; i--) {
             DockRow row = rows.get(i);
-            if (!row.shows(mTyping) || row.holdsOnlyAz()) continue;
+            if (!stands(row) || row.holdsOnlyAz()) continue;
             return empty(row);
         }
         return false;
@@ -1739,7 +1862,7 @@ public final class DockEditorController {
         // Only the bottom row goes, and only when it is empty (the A-Z strip is not a row of the grid).
         for (int i = rows.size() - 1; i >= 0; i--) {
             DockRow row = rows.get(i);
-            if (!row.shows(mTyping) || row.holdsOnlyAz()) continue;
+            if (!stands(row) || row.holdsOnlyAz()) continue;
             if (!empty(row)) break;
             if (row.lines() > 1) {
                 step(DockEdit.whole(layouts().with(mKind, layout().withRows(withRow(rows, i, shorter(row))))), null);
@@ -1865,7 +1988,7 @@ public final class DockEditorController {
         DockEdit.Spot at = add.at;
         List<DockRow> rows = layout().rows();
         if (at.row < rows.size() && rowMap.applyAsInt(at.row) == at.row && at.first < DockLayout.UNITS
-            && at.line < rows.get(at.row).lines() && (rows.get(at.row).shows(mTyping) || rows.get(at.row).isTop())
+            && at.line < rows.get(at.row).lines() && (stands(rows.get(at.row)) || rows.get(at.row).isTop())
             && pageOf(at.row) == at.page) {
             return;
         }

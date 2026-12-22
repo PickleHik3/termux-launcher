@@ -271,12 +271,23 @@
     <string name="dock_editor_add_row">Add a row</string>
     <string name="dock_editor_remove_row">Remove the empty row</string>
     <!-- Arrange: the Dock's board in edit mode. -->
-    <string name="dock_board_drop_bin">Drop here to remove</string>
+    <string name="dock_board_drop_bin">Let go here to remove</string>
+    <string name="dock_board_new_row">New row</string>
     <!-- The sheet's head: the layout being arranged. -->
     <string name="dock_board_home">Home</string>
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>
-    <string name="dock_board_top">Top</string>
+    <string name="dock_board_top">Top bar</string>
+    <string name="dock_card_group_with">Group with</string>
+    <string name="dock_card_divider">Divider</string>
+    <string name="dock_card_left">Left</string>
+    <string name="dock_card_right">Right</string>
+    <string name="dock_card_ungroup">Ungroup</string>
+    <string name="dock_card_this_row">This row</string>
+    <plurals name="dock_card_group_of">
+        <item quantity="one">Group of %d</item>
+        <item quantity="other">Group of %d</item>
+    </plurals>
     <string name="dock_board_link">Same as Terminal</string>
     <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->

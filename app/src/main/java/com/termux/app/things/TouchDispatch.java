@@ -19,6 +19,8 @@ import androidx.annotation.Nullable;
  * differently: a press on one of its things, selected or not, never moves it at once; travel before
  * the hold is a swipe or nothing at all, and only hold then travel carries it (the selection kept
  * when the thing is in it).</li>
+ * <li>A provider that {@link ThingProvider#carriesOnTravel carries on travel} (Edit Dock) waits for
+ * no hold: travel carries the thing at once and selects nothing, and a press let go is a tap.</li>
  * <li>A second finger on a thing whose provider {@link ThingProvider#beginScale scales} it (the
  * widget behind the subject) <b>scales</b> it by how far the fingers stand apart against where they began,
  * pressed, held or already moving (what the move did is kept); the gesture ends when the first
@@ -98,6 +100,11 @@ public final class TouchDispatch {
             return hit.provider.carriesOnHold(hit.thing);
         }
 
+        /** Whether {@code hit}'s provider carries a thing at once as the finger travels ({@link ThingProvider#carriesOnTravel}). */
+        default boolean carriesOnTravel(@NonNull ThingRegistry.Hit hit) {
+            return hit.provider.carriesOnTravel(hit.thing);
+        }
+
         /** The hold fired on {@code hit}: its provider ticks the finger. */
         default void held(@NonNull ThingRegistry.Hit hit) {
             hit.provider.held(hit.thing);
@@ -126,6 +133,8 @@ public final class TouchDispatch {
     private final float mSlopPx;
     @NonNull private State mState = State.IDLE;
     @Nullable private ThingRegistry.Hit mHit;
+    /** What is pressed is carried as the finger travels: no hold is timed. */
+    private boolean mTravelCarries;
     private float mDownX;
     private float mDownY;
     private float mPinchStart;
@@ -143,7 +152,7 @@ public final class TouchDispatch {
 
     /** Whether the owner should time a hold now (a press waiting on a thing). */
     public boolean waitsForHold() {
-        return mState == State.PRESSED;
+        return mState == State.PRESSED && !mTravelCarries;
     }
 
     /** A first finger down; true when edit mode claims the gesture. */
@@ -154,9 +163,10 @@ public final class TouchDispatch {
         mHit = hit;
         mDownX = x;
         mDownY = y;
+        mTravelCarries = hit.handle == null && mTarget.carriesOnTravel(hit);
         if (hit.handle != null) {
             mState = mTarget.beginSize(hit, x, y) ? State.SIZING : State.SPENT;
-        } else if (mTarget.isSelected(hit.thing.id) && !mTarget.carriesOnHold(hit)) {
+        } else if (mTarget.isSelected(hit.thing.id) && !mTravelCarries && !mTarget.carriesOnHold(hit)) {
             mState = mTarget.beginMove(hit, x, y) ? State.MOVING : State.PRESSED;
         } else {
             mState = State.PRESSED;
@@ -172,6 +182,11 @@ public final class TouchDispatch {
             case PRESSED:
             case HELD:
                 if (!travelled(x, y)) return;
+                if (mTravelCarries) {
+                    mState = mTarget.beginMove(hit, mDownX, mDownY) ? State.MOVING : State.SPENT;
+                    if (mState == State.MOVING) mTarget.move(hit, x, y);
+                    return;
+                }
                 // Quick travel its provider reads as its own swipe: nothing is selected or moved.
                 if (mState == State.PRESSED && mTarget.beginSwipe(hit, mDownX, mDownY, x, y)) {
                     mState = State.SWIPING;
@@ -203,7 +218,7 @@ public final class TouchDispatch {
 
     /** The hold timeout passed with the finger still down and still. */
     public void hold() {
-        if (mState != State.PRESSED) return;
+        if (!waitsForHold()) return;
         mState = State.HELD;
         if (mHit != null) mTarget.held(mHit);
     }
@@ -306,6 +321,7 @@ public final class TouchDispatch {
     private void reset() {
         mState = State.IDLE;
         mHit = null;
+        mTravelCarries = false;
         mPinchStart = 0f;
         mPinchNow = 0f;
     }

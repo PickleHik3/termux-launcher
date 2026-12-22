@@ -124,7 +124,6 @@ final class DockShelfFlow extends ViewGroup {
                    @NonNull CharSequence name) {
             super(context);
             setOrientation(VERTICAL);
-            setGravity(android.view.Gravity.CENTER_HORIZONTAL);
             float density = context.getResources().getDisplayMetrics().density;
             setMinimumHeight(Math.round(TOUCH_DP * density));
             face = new WidgetFace(context, picture, dockInk);
@@ -139,6 +138,9 @@ final class DockShelfFlow extends ViewGroup {
             LayoutParams at = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
             at.topMargin = Math.round(5 * density);
             addView(label, at);
+            // A name wider than its widget starts where the widget does, so the widgets keep one edge.
+            boolean longer = label.getPaint().measureText(name.toString()) > picture.getWidth();
+            setGravity(longer ? android.view.Gravity.START : android.view.Gravity.CENTER_HORIZONTAL);
             setClickable(true);
             setFocusable(true);
         }
@@ -151,6 +153,7 @@ final class DockShelfFlow extends ViewGroup {
         @NonNull private final Paint mRim = new Paint(Paint.ANTI_ALIAS_FLAG);
         @NonNull private final RectF mRect = new RectF();
         @NonNull private android.graphics.Picture mPicture;
+        private boolean mPlated;
 
         WidgetFace(@NonNull Context context, @NonNull android.graphics.Picture picture, int dockInk) {
             super(context);
@@ -173,7 +176,9 @@ final class DockShelfFlow extends ViewGroup {
             return mPicture;
         }
 
-        void show(@NonNull android.graphics.Picture picture) {
+        /** {@code plated}: the picture holds a plate of its own, so none stands behind it. */
+        void show(@NonNull android.graphics.Picture picture, boolean plated) {
+            mPlated = plated;
             boolean resized = picture.getWidth() != mPicture.getWidth() || picture.getHeight() != mPicture.getHeight();
             mPicture = picture;
             if (resized) requestLayout();
@@ -190,8 +195,10 @@ final class DockShelfFlow extends ViewGroup {
             float half = mRim.getStrokeWidth() / 2f;
             float corner = Math.min(WidgetTile.CORNER_DP * getResources().getDisplayMetrics().density, getHeight() / 2f);
             mRect.set(half, half, getWidth() - half, getHeight() - half);
-            canvas.drawRoundRect(mRect, corner, corner, mGround);
-            canvas.drawRoundRect(mRect, corner, corner, mRim);
+            if (!mPlated) {
+                canvas.drawRoundRect(mRect, corner, corner, mGround);
+                canvas.drawRoundRect(mRect, corner, corner, mRim);
+            }
             int saved = canvas.save();
             canvas.translate((getWidth() - mPicture.getWidth()) / 2f, 0f);
             canvas.drawPicture(mPicture);

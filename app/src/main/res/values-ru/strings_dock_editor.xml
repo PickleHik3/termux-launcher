@@ -211,10 +211,23 @@
     <string name="dock_editor_add_row">Добавить ряд</string>
     <string name="dock_editor_remove_row">Убрать пустой ряд</string>
     <string name="dock_board_drop_bin">Отпустите здесь, чтобы убрать</string>
+    <string name="dock_board_new_row">Новый ряд</string>
     <string name="dock_board_home">Главный экран</string>
     <string name="dock_board_terminal">Терминал</string>
     <string name="dock_board_display">Дисплей</string>
-    <string name="dock_board_top">Верх</string>
+    <string name="dock_board_top">Верхняя панель</string>
+    <string name="dock_card_group_with">Группировать</string>
+    <string name="dock_card_divider">Разделитель</string>
+    <string name="dock_card_left">Слева</string>
+    <string name="dock_card_right">Справа</string>
+    <string name="dock_card_ungroup">Разгруппировать</string>
+    <string name="dock_card_this_row">Этот ряд</string>
+    <plurals name="dock_card_group_of">
+        <item quantity="one">Группа: %d</item>
+        <item quantity="few">Группа: %d</item>
+        <item quantity="many">Группа: %d</item>
+        <item quantity="other">Группа: %d</item>
+    </plurals>
     <string name="dock_board_link">Как в Терминале</string>
     <string name="dock_board_hint">Удерживайте элемент и тяните, чтобы переместить. Тяните за угол, чтобы изменить размер. Отпустите на корзине, чтобы убрать.</string>
     <string name="dock_editor_number">Номер</string>

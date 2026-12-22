@@ -98,6 +98,11 @@ public interface DockEditorStage {
         return null;
     }
 
+    /** Whether {@link #picture} of {@code block} holds a plate of its own now: a deck of apps, while it has any. */
+    default boolean picturePlated(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+        return false;
+    }
+
     /**
      * Shows {@code layout} in place of the stored one while something is carried over it, the items
      * sliding to their places; null shows the stored one again. {@link #geometry()} stays as it was

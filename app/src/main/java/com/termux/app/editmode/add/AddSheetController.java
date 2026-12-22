@@ -906,6 +906,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
             if (picture != null) {
                 DockShelfFlow.WidgetTile widget =
                     new DockShelfFlow.WidgetTile(context, picture, target.pictureInk(), item.label);
+                widget.face.show(picture, target.picturePlated(item));
                 mShelfWidgets.put(item, widget);
                 tile = widget;
             } else {
@@ -970,7 +971,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         if (target == null) return;
         for (java.util.Map.Entry<AddItem, DockShelfFlow.WidgetTile> each : mShelfWidgets.entrySet()) {
             android.graphics.Picture picture = target.picture(each.getKey());
-            if (picture != null) each.getValue().face.show(picture);
+            if (picture != null) each.getValue().face.show(picture, target.picturePlated(each.getKey()));
         }
     }
 

@@ -624,8 +624,8 @@ public class MiniatureShellTest {
         }
         @Nullable Runnable formChanged;
         @Override public boolean formOpen() { return form; }
-        int itemForms;
-        @Override public boolean openItemForm() { itemForms++; return true; }
+        int unpicked;
+        @Override public void unpick() { unpicked++; }
         @Override public boolean dockBack() {
             if (!form) return false;
             form = false;
@@ -873,9 +873,9 @@ public class MiniatureShellTest {
         controller.touchTarget().select(hit);
         ShadowLooper.idleMainLooper();
         assertEquals(board.key.id, controller.selectedThing());
-        assertEquals("the first press only selects", 0, board.itemForms);
+        assertEquals("the first press picks", 0, board.unpicked);
         controller.touchTarget().select(hit);
-        assertEquals("the second press opens the card", 1, board.itemForms);
+        assertEquals("the second press lets go", 1, board.unpicked);
     }
 
     /** Edit Dock opened from the Dock's card: Back goes to that card, and edit mode stays. */
@@ -940,14 +940,20 @@ public class MiniatureShellTest {
         assertFalse(board.arranging);
     }
 
-    @Test public void theBinTakesTheBarsPlaceWhileCarryingAndTheControlsReturn() {
+    @Test public void theSheetIsTheBinWhileCarryingAndComesBack() {
         arrange();
         View bin = controller.binView();
         assertNotNull(bin);
         assertEquals(View.GONE == bin.getVisibility() || View.INVISIBLE == bin.getVisibility(), true);
         controller.bin().onCarry(true);
         assertEquals(View.VISIBLE, bin.getVisibility());
-        assertNotNull("the bar's rect in the desktop's px", controller.bin().binRect());
+        ShadowLooper.idleMainLooper();
+        View sheet = (View) controller.shelfScroll().getParent();
+        assertEquals("over the whole sheet", sheet.getTop(), bin.getTop());
+        assertEquals(sheet.getHeight(), bin.getHeight());
+        RectF rect = controller.bin().binRect();
+        assertNotNull("the sheet's rect in the desktop's px", rect);
+        assertTrue("it ends over the Dock's panel", bin.getBottom() <= controller.pose().top);
         controller.bin().onCarry(false);
         assertTrue(bin.getVisibility() != View.VISIBLE);
     }

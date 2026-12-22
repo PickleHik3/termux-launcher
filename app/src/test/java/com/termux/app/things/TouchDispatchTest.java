@@ -272,6 +272,26 @@ public class TouchDispatchTest {
         assertEquals("[select widget:1]", said.toString());
     }
 
+    /** Edit Dock: the finger's travel carries at once, selects nothing and is no swipe; a long press let go is a tap. */
+    @Test public void aThingCarriedOnTravelGoesWithTheFingerAndIsNotSelected() {
+        widgets.carriesOnTravel = true;
+        widgets.swipesSideways = true;
+        touch.down(50, 50);
+        assertFalse("no hold is timed", touch.waitsForHold());
+        touch.move(80, 52);
+        touch.up();
+        assertEquals("[beginMove widget:1, move 80,52, endMove false]", widgets.calls.toString());
+        assertTrue(said.isEmpty());
+
+        widgets.calls.clear();
+        selection.select("widget:1");
+        touch.down(50, 50);
+        touch.hold();
+        assertTrue("a press alone lifts nothing, picked or not", widgets.calls.isEmpty() && widgets.holds.isEmpty());
+        touch.up();
+        assertEquals("[select widget:1]", said.toString());
+    }
+
     @Test public void aSelectedThingMovesFromThePress() {
         selection.select("widget:1");
         touch.down(50, 50);

@@ -287,31 +287,7 @@ public class DockThingsIntegrationTest {
         return null;
     }
 
-    /** Replace on the board is a sub-page: the table's tile takes the item's place and width, and the page closes. */
-    @Test
-    public void replaceOnTheBoardIsASubPageOfTheTable() {
-        open();
-        things.arrange(true, null);
-        DockEdit.Spot b = DockEdit.Spot.of(0, 0, C);
-        controller().select(DockEditorGestures.Selection.item(b));
-        int width = controller().itemAt(b).width();
-        assertNull(things.subPage());
-        things.replaceSelectedForTest();
-        assertEquals(activity.getString(R.string.dock_things_replace), things.subPage());
-        assertTrue(things.tablePicks());
-        AddItem esc = tableItem("key:esc");
-        assertNotNull(esc);
-        assertTrue(things.tableOffers(esc));
-        assertFalse("a form cannot stand in an item's place", things.tableOffers(tableItem("form:macro")));
-        things.tablePick(esc);
-        assertNull("the page closes on a pick", things.subPage());
-        assertFalse(things.tablePicks());
-        DockItem replaced = controller().itemAt(b);
-        assertEquals(DockButton.of(DockAct.key("esc")), replaced.button());
-        assertEquals(width, replaced.width());
-    }
-
-    /** Tap and Swipe up are sub-pages too: a tile fills the slot; Back closes the page and keeps the button. */
+    /** Tap and Swipe up are sub-pages of the card: a tile fills the slot; Back closes the page and keeps the button. */
     @Test
     public void swipeUpOnTheBoardIsASubPageAndBackClosesIt() {
         open();
@@ -337,7 +313,7 @@ public class DockThingsIntegrationTest {
         assertEquals(after, controller().itemAt(b).button());
 
         // Selecting something else lets go of a sub-page.
-        things.replaceSelectedForTest();
+        controller().pickFor(DockEditorController.Slot.TAP);
         assertNotNull(things.subPage());
         controller().select(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, 0)));
         assertNull(things.subPage());
@@ -414,6 +390,37 @@ public class DockThingsIntegrationTest {
         assertNotNull("and it is on the Dock", controller().itemAt(DockThings.spotOf(placed)));
     }
 
+    /** The card's Left and Right group with the item beside it; the group's card opens a member, and Back returns to it. */
+    @Test
+    public void theCardGroupsWithTheItemBesideItAndTheGroupsCardOpensItsItems() {
+        open();
+        things.arrange(true, null);
+        DockEdit.Spot a = DockEdit.Spot.of(0, 0, 0);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, C);
+        controller().select(DockEditorGestures.Selection.item(b));
+        assertFalse(controller().groupedWithBeside(b, true));
+        controller().groupWithBeside(b, true, true);
+        assertTrue(controller().groupedWithBeside(b, true));
+        assertEquals("the item stays picked", b, controller().selection().single());
+
+        controller().select(DockEditorGestures.Selection.group(a));
+        assertEquals(java.util.Arrays.asList(a, b), controller().members(a));
+        ThingCard card = things.itemCard();
+        Thing group = things.find(DockThings.groupId(a));
+        assertNotNull(group);
+        View view = card.build(activity, group);
+        editorLayer.addView(view);
+        card.shown(group);
+        TextView member = textNamed(view, "B");
+        assertNotNull("its items are listed: " + texts(view), member);
+        ((View) member.getParent()).performClick();
+        assertEquals(b, controller().selection().single());
+        assertTrue(things.onBack());
+        assertEquals("Back on a member's card is the group's", a, controller().selection().group);
+        assertTrue(things.onBack());
+        assertTrue("and then the table", controller().selection().isEmpty());
+    }
+
     /** A sub-page let go of by another selection does not come back with its item. */
     @Test
     public void aSubPageDoesNotReopenWhenItsItemIsSelectedAgain() {
@@ -422,7 +429,7 @@ public class DockThingsIntegrationTest {
         DockEdit.Spot a = DockEdit.Spot.of(0, 0, 0);
         DockEdit.Spot b = DockEdit.Spot.of(0, 0, C);
         controller().select(DockEditorGestures.Selection.item(b));
-        things.replaceSelectedForTest();
+        controller().pickFor(DockEditorController.Slot.TAP);
         assertNotNull(things.subPage());
         controller().select(DockEditorGestures.Selection.item(a));
         assertNull(things.subPage());
@@ -450,7 +457,7 @@ public class DockThingsIntegrationTest {
 
     /** The board resizes by its corner alone, and a selected key's form opens from its strip and closes with Back. */
     @Test
-    public void arrangeSelectionHasACornerAndAStripThatOpensItsForm() {
+    public void arrangeSelectionHasItsEdgesAndAStripThatOpensItsForm() {
         open();
         things.arrange(true, null);
         String b = id(0, 0, 1);
@@ -460,8 +467,7 @@ public class DockThingsIntegrationTest {
         Thing.Box at = thing(b).onScreen();
         com.termux.app.things.Selection chosen = new com.termux.app.things.Selection();
         chosen.select(b);
-        assertNull("no bar at the key's side", things.handleAt(at.right - 2f, (at.top + at.bottom) / 2f, chosen));
-        assertNotNull("the corner", things.handleAt(at.right - 2f, at.bottom - 2f, chosen));
+        assertNotNull("a bar at the key's side", things.handleAt(at.right - 2f, (at.top + at.bottom) / 2f, chosen));
         assertTrue("Back closes the card", things.onBack());
         assertFalse(things.itemFormOpen());
         assertNull("and lets the key go: the table stands again", controller().selection().single());
@@ -495,9 +501,9 @@ public class DockThingsIntegrationTest {
         assertFalse(things.holdsBack());
     }
 
-    /** Tap once selects an item and its card opens at once; a second tap keeps both. */
+    /** Tap once picks an item and its card opens at once; a second tap lets it go. */
     @Test
-    public void aTapOpensTheItemsCardAndASecondKeepsIt() {
+    public void aTapOpensTheItemsCardAndASecondLetsItGo() {
         open();
         things.arrange(true, null);
         DockEdit.Spot b = DockEdit.Spot.of(0, 0, C);
@@ -507,8 +513,8 @@ public class DockThingsIntegrationTest {
         assertEquals(b, controller().selection().single());
         assertTrue("its card opened", things.itemFormOpen());
         controller().tap(target);
-        assertEquals("still selected", b, controller().selection().single());
-        assertTrue("its card still open", things.itemFormOpen());
+        assertTrue("nothing is picked", controller().selection().isEmpty());
+        assertFalse("the table stands again", things.itemFormOpen());
     }
 
     /** A steady layout is arranged keyboard-down, whichever way the editor came to it. */
@@ -686,7 +692,7 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
-    public void aHoldOnAGroupedButtonLiftsItUntilATapSelectedTheGroup() {
+    public void aDragOnAGroupedButtonLiftsItUntilATapSelectedTheGroup() {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
         DockLayouts grouped = DockEdit.group(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), keys("a", "b", null, "c")),
             DockLayoutKind.TERMINAL, DockEdit.Spot.of(0, 0, 0), DockEdit.Spot.of(0, 0, C)).layouts();
@@ -694,11 +700,9 @@ public class DockThingsIntegrationTest {
         openAsStored();
         things.arrange(true, null);
         stage.land();
-        // The hold picks up the button, though a tap there answers for the group.
+        // The drag picks up the button, though a tap there answers for the group.
         Thing group = things.hitTest(cellX(1), rowY());
         assertNotNull(DockThings.groupOf(group.id));
-        things.held(group);
-        editMode.select(group.id);
         assertTrue(things.beginMove(group, cellX(1), rowY()));
         things.move(cellX(5), rowY());
         things.endMove(false);
@@ -711,7 +715,6 @@ public class DockThingsIntegrationTest {
         stage.land();
         group = things.hitTest(cellX(1), rowY());
         editMode.select(group.id);
-        things.held(group);
         // The board draws the Dock smaller than it is; a carry's points are the Dock's own all the same.
         things.overlay().setBoardTransform(0.8f, 0f, 0f, 0f, 0f);
         assertTrue(things.beginMove(group, cellX(1), rowY()));
@@ -816,7 +819,7 @@ public class DockThingsIntegrationTest {
         assertEquals("one step", steps + 1, journal.size());
     }
 
-    /** The board outlines every item's reserved area dashed; a selected one wears its ring instead (the developer, 2026-12-11). */
+    /** The board stands every item on a plate, its reserved area; a selected one wears its ring instead. */
     @Test
     public void theBoardOutlinesEachItemsReservedArea() {
         open();
@@ -1271,7 +1274,7 @@ public class DockThingsIntegrationTest {
         flatCard.shown(thing(clock));
         layout();
         assertNotNull("the card is built: " + texts(flat),
-            textNamed(flat, activity.getString(com.termux.R.string.dock_things_height)));
+            textNamed(flat, activity.getString(com.termux.R.string.dock_card_this_row)));
         assertNull("one row tall wears no face", textNamed(flat, activity.getString(com.termux.R.string.bw_clock_face_analog)));
     }
 
@@ -1441,6 +1444,9 @@ public class DockThingsIntegrationTest {
         private int mPage;
         /** Lines a key's cells span when drawn as a pill one cell tall in the middle of them; 0 for none. */
         private int mTallLines;
+        /** The top bar stands apart above the Dock, {@link #GAP} px over it, as Edit Dock shows it. */
+        private boolean mTopApart;
+        private static final int GAP = 60;
 
         @Override public void show(@NonNull DockLayoutKind kind, boolean typing, int page) {
             mKind = kind;
@@ -1475,9 +1481,15 @@ public class DockThingsIntegrationTest {
             List<Row> rows = new ArrayList<>();
             int top = TOP;
             List<DockRow> all = layout.rows();
+            // On the board the top bar stands apart above the Dock, with nothing in it here.
+            for (int index = 0; mTopApart && index < all.size(); index++) {
+                if (all.get(index).isTop()) {
+                    rows.add(new Row(index, new Box(LEFT, TOP - GAP - ROW, LEFT + WIDTH_PX, TOP - GAP), 0, 1, new ArrayList<>()));
+                }
+            }
             for (int index = 0; index < all.size(); index++) {
                 DockRow row = all.get(index);
-                if (!row.shows(mTyping)) continue;
+                if (!row.shows(mTyping) || (mTopApart && row.isTop())) continue;
                 int page = DockPages.rowPage(row, mPage);
                 List<Item> items = new ArrayList<>();
                 for (DockItem item : row.itemsOf(page)) {
@@ -1491,7 +1503,8 @@ public class DockThingsIntegrationTest {
                     row.pageCount(), items));
                 top += ROW;
             }
-            mGeometry = new Geometry(new Box(0, TOP, LEFT + WIDTH_PX, top + 28), rows);
+            Box dock = new Box(0, TOP, LEFT + WIDTH_PX, top + 28);
+            mGeometry = new Geometry(mTopApart ? new Box(0, TOP - GAP - ROW, LEFT + WIDTH_PX, top + 28) : dock, dock, rows);
             if (mListener != null) mListener.onGeometryChanged();
         }
     }
@@ -1512,9 +1525,76 @@ public class DockThingsIntegrationTest {
         openAsStored();
     }
 
-    /** A tall key drawn as a pill in the middle of its cells: a press on the drawn bracket resizes, at any board scale. */
+    /** Terminal on Edit Dock: a, b over a row of z alone, the top bar empty above them. */
+    private DockLayoutKind openOnTheBoard(@NonNull com.termux.app.editmode.DockBoard.Bin bin) {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockLayout layout = DockLayout.of(Arrays.asList(
+            DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
+                DockItem.button(DockButton.of(DockAct.key("a")), 0, C),
+                DockItem.button(DockButton.of(DockAct.key("b")), C, C))),
+            DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
+                DockItem.button(DockButton.of(DockAct.key("z")), 0, C))),
+            DockRow.of(DockRow.Show.TOP, false, new ArrayList<>())));
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
+        stage.mTopApart = true;
+        openAsStored();
+        things.arrange(true, bin);
+        return DockLayoutKind.TERMINAL;
+    }
+
+    /** The keys of Terminal's rows, top bar last, as they are stored. */
+    private String stored() {
+        StringBuilder out = new StringBuilder();
+        for (DockRow row : DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).rows()) {
+            out.append('[');
+            for (DockItem item : row.itemsOf(0)) out.append(item.button().tap().value());
+            out.append(']');
+        }
+        return out.toString();
+    }
+
+    /** The bin across the top of the window, down to {@code bottom}; what the Dock told it. */
+    private static final class TopBin implements com.termux.app.editmode.DockBoard.Bin {
+        final List<Boolean> carries = new ArrayList<>();
+        @Override public void onCarry(boolean carrying) { carries.add(carrying); }
+        @Nullable @Override public android.graphics.RectF binRect() { return new android.graphics.RectF(0f, 0f, 1000f, 250f); }
+        @Override public void onBinHover(boolean over) { }
+    }
+
     @Test
-    public void arrangeTallKeyResizesFromVisibleBracket() {
+    public void aKeyLetGoOverTheDockGetsARowAndTheRowItLeftEmptyGoesInOneStep() {
+        openOnTheBoard(new TopBin());
+        int steps = journal.size();
+        assertTrue(things.beginMove(thing(id(1, 0, 0)), cellX(0), rowY() + ROW));
+        assertNotNull("the New row slot shows", things.overlay().newRowSlot());
+        things.move(cellX(0), TOP - FakeStage.GAP / 2f);
+        things.endMove(false);
+        assertEquals("[z][ab][]", stored());
+        assertEquals("one step", steps + 1, journal.size());
+        assertNull("the slot goes with the carry", things.overlay().newRowSlot());
+        assertTrue("a drag picks nothing", controller().selection().isEmpty());
+    }
+
+    @Test
+    public void aGroupLetGoOnTheBinIsRemovedWholeAndUndoBringsItBack() {
+        TopBin bin = new TopBin();
+        openOnTheBoard(bin);
+        controller().groupCells(DockEdit.Spot.of(0, 0, 0), DockEdit.Spot.of(0, 0, C));
+        stage.land();
+        String group = DockThings.groupId(DockEdit.Spot.of(0, 0, 0, 0));
+        editMode.select(group);
+        assertTrue(things.beginMove(thing(group), cellX(0), rowY()));
+        things.move(cellX(0), 100f);
+        things.endMove(false);
+        assertEquals("the group and the row it left empty", "[z][]", stored());
+        assertEquals("the bin came and went", Arrays.asList(true, false), bin.carries);
+        things.lastUndoForTest().run();
+        assertEquals("[ab][z][]", stored());
+    }
+
+    /** A tall key drawn as a pill in the middle of its cells: its drawn edges resize, at any board scale. */
+    @Test
+    public void arrangeTallKeyResizesFromItsDrawnEdges() {
         openTwoRows();
         things.arrange(true, null);
         stage.mTallLines = 4;
@@ -1534,9 +1614,14 @@ public class DockThingsIntegrationTest {
             // through the board's transform before it asks, so the answer is the same at any scale.
             float x = at[0] + item.drawn.right - 2f;
             float y = at[1] + item.drawn.bottom - 2f;
-            ThingProvider.Handle corner = things.handleAt(x, y, editMode.selection);
-            assertNotNull("the drawn bracket resizes at scale " + scale, corner);
-            assertEquals("corner", corner.handle);
+            ThingProvider.Handle side = things.handleAt(x, (at[1] + item.drawn.centerY()), editMode.selection);
+            assertNotNull("the drawn side resizes at scale " + scale, side);
+            assertEquals("right", side.handle);
+            ThingProvider.Handle under = things.handleAt(at[0] + item.drawn.centerX(), y, editMode.selection);
+            assertNotNull("the drawn lower edge resizes at scale " + scale, under);
+            assertEquals("bottom", under.handle);
+            assertNull("the body is there to drag", things.handleAt(at[0] + item.drawn.centerX(),
+                at[1] + item.drawn.centerY(), editMode.selection));
         }
     }
 

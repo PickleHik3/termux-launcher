@@ -179,16 +179,15 @@ public interface DockBoard {
     }
 
     /**
-     * Whether the picked item's card stands open: the sheet then shows the card alone, in place of
+     * Whether the card of what is picked stands open: the sheet then shows the card alone, in place of
      * the table.
      */
     default boolean itemFormOpen() {
         return false;
     }
 
-    /** Opens the selected item's card (a second tap on it); false when no single item is selected. */
-    default boolean openItemForm() {
-        return false;
+    /** Lets go of what is picked: a second tap on it. */
+    default void unpick() {
     }
 
     /** What edit mode runs when the form comes up or goes away in Arrange; null takes it away. */

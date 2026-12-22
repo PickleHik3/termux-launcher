@@ -1782,6 +1782,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mMainHandler.postDelayed(mTellPictures, PICTURES_SETTLE_MS);
     }
 
+    /** Whether {@code block} draws a plate of its own now: a deck of apps does while it holds any. */
+    boolean platesItself(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+        if (block == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) return !mPinned.isEmpty();
+        return block == com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS && !mFrequent.empty();
+    }
+
     /**
      * {@code block} drawn by this Dock as it would stand {@code width} units wide in a row of its own:
      * the cells are placed for that one row, recorded, and placed again for the rows that stand, in

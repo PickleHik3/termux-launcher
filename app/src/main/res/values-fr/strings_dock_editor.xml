@@ -208,10 +208,22 @@
     <string name="dock_editor_add_row">Ajouter une rangée</string>
     <string name="dock_editor_remove_row">Supprimer la rangée vide</string>
     <string name="dock_board_drop_bin">Déposer ici pour retirer</string>
+    <string name="dock_board_new_row">Nouvelle rangée</string>
     <string name="dock_board_home">Accueil</string>
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>
-    <string name="dock_board_top">Haut</string>
+    <string name="dock_board_top">Barre du haut</string>
+    <string name="dock_card_group_with">Grouper avec</string>
+    <string name="dock_card_divider">Séparateur</string>
+    <string name="dock_card_left">Gauche</string>
+    <string name="dock_card_right">Droite</string>
+    <string name="dock_card_ungroup">Dégrouper</string>
+    <string name="dock_card_this_row">Cette rangée</string>
+    <plurals name="dock_card_group_of">
+        <item quantity="one">Groupe de %d</item>
+        <item quantity="many">Groupe de %d</item>
+        <item quantity="other">Groupe de %d</item>
+    </plurals>
     <string name="dock_board_link">Identique au Terminal</string>
     <string name="dock_board_hint">Maintenez un élément, puis faites-le glisser pour le déplacer. Tirez son coin pour le redimensionner. Déposez-le sur la corbeille pour le retirer.</string>
     <string name="dock_editor_number">Numéro</string>

@@ -122,7 +122,10 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         if (mCentre != null) mCentre.setVisibility(GONE);
         mCentre = centre;
         if (centre != null) {
-            if (centre.getParent() != mStrip) mStrip.addView(centre, mStrip.indexOfChild(mPath) + 1);
+            if (centre.getParent() != mStrip) {
+                mStrip.addView(centre, mStrip.indexOfChild(mPath) + 1, new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
             centre.setVisibility(VISIBLE);
         }
         mPath.setVisibility(centre == null ? VISIBLE : GONE);

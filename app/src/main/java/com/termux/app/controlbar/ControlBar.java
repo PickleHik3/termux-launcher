@@ -2055,6 +2055,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
 
         @Override
+        public boolean picturePlated(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+            return mView.platesItself(block);
+        }
+
+        @Override
         public void setListener(@Nullable Listener listener) {
             mView.setStageListener(listener);
         }

@@ -102,6 +102,21 @@ public class DockGroupsTest {
         assertEquals(Collections.singletonList(new DockGroup(0, C, 1, 3 * C)), rows(next).get(0).trim(0).groups());
     }
 
+    /** Left and Right on an item's card: each side brings its own group, and a part left alone is no group. */
+    @Test
+    public void anItemIsGroupedWithTheOneBesideItAndPartedAgain() {
+        DockEdit.Spot tab = spot(0, 1, 0);
+        DockLayouts two = ok(DockEdit.groupWithBeside(base(), T, tab, true, true));
+        assertEquals(Collections.singletonList(new DockGroup(0, 0, 1, 2 * C)), rows(two).get(0).trim(0).groups());
+        DockLayouts three = ok(DockEdit.groupWithBeside(two, T, tab, false, true));
+        assertEquals(Collections.singletonList(new DockGroup(0, 0, 1, 4 * C)), rows(three).get(0).trim(0).groups());
+        DockLayouts parted = ok(DockEdit.groupWithBeside(three, T, tab, true, false));
+        assertEquals("Esc alone is no group", Collections.singletonList(new DockGroup(0, C, 1, 3 * C)),
+            rows(parted).get(0).trim(0).groups());
+        assertEquals(base(), ok(DockEdit.groupWithBeside(parted, T, tab, false, false)));
+        assertEquals("free room beside it", DockEdit.beside(base().of(T), spot(0, 2, 0), false), null);
+    }
+
     @Test
     public void aDragOverNothingMakesNoGroup() {
         assertEquals(DockEdit.GROUP_TOO_SMALL, refused(DockEdit.group(base(), T, spot(0, 5, 0), spot(0, 5, 0))));
