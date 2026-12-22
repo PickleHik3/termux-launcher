@@ -4,10 +4,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockButtonNaming;
+import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.StatusItems;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,7 +21,7 @@ import java.util.List;
  * Whether a widget may still go into a Dock, whatever room is free. The Dock shows a widget once at a
  * time, so one that stands in a row that hides while you type may stand once more in a row that shows
  * only then, and the other way round. Each layout counts its own. The editor's list greys a widget
- * only when nothing here lets it in. Pure.
+ * or a button only when nothing here lets it in. Pure.
  */
 public final class DockPlaces {
 
@@ -32,6 +36,26 @@ public final class DockPlaces {
         if (free == null) return false;
         for (DockRow row : layout.rows()) if (row.show() == free && layout.standsOnBoard(row)) return true;
         return DockEdit.addTopRow(layouts, kind, free, 1, 0).isOk();
+    }
+
+    /** Whether {@code button} may go into the layout of {@code kind}: as often as wanted, unless it stands on the top row. */
+    public static boolean open(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, @NonNull DockButton button) {
+        return !buttonsOnTop(layouts.of(kind)).contains(asPlaced(layouts, button));
+    }
+
+    /** {@code button} as the layouts hold it once placed: under the name of the definition that does the same. */
+    @NonNull
+    public static DockButton asPlaced(@NonNull DockLayouts layouts, @NonNull DockButton button) {
+        return DockButtonNaming.named(layouts, button).button;
+    }
+
+    @NonNull
+    public static List<DockButton> buttonsOnTop(@NonNull DockLayout layout) {
+        List<DockButton> out = new ArrayList<>();
+        int top = StatusItems.topIndex(layout);
+        if (top < 0) return out;
+        for (DockItem item : layout.rows().get(top).itemsOf(0)) if (item.button() != null) out.add(item.button());
+        return out;
     }
 
     /**

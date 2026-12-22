@@ -418,8 +418,8 @@ public class ControlBarTopSpotTest {
         for (RectF pill : bar.mButtonPills) {
             DockPlate plate = (DockPlate) pill;
             assertTrue("it matches the apps: " + plate, plate.matchesApps());
-            assertEquals(bar.mDeck.deckTop, plate.appsTop, 0.5f);
-            assertEquals(bar.mDeck.deckBottom, plate.appsBottom, 0.5f);
+            assertEquals(bar.mDeck.deckTop, plate.appsTop(), 0.5f);
+            assertEquals(bar.mDeck.deckBottom, plate.appsBottom(), 0.5f);
         }
     }
 

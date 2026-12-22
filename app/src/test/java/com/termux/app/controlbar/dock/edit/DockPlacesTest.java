@@ -69,4 +69,17 @@ public class DockPlacesTest {
         assertTrue(open(home(row(DockRow.Show.ALWAYS)), DockBlock.AZ));
         assertFalse(open(home(row(DockRow.Show.KEYBOARD_DOWN, DockBlock.AZ)), DockBlock.AZ));
     }
+
+    /** A button repeats as often as wanted; one on the top row stands only there, so it is closed. */
+    @Test
+    public void aButtonIsClosedOnlyWhileItStandsOnTheTopRow() {
+        com.termux.app.controlbar.dock.DockButton esc = com.termux.app.controlbar.dock.DockButton.of(
+            com.termux.app.controlbar.dock.DockAct.key("esc"));
+        DockItem item = DockItem.button(esc, 0, 210);
+        assertTrue(DockPlaces.open(home(DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(item))),
+            DockLayoutKind.HOME, esc));
+        DockLayouts onTop = home(row(DockRow.Show.ALWAYS), DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(item)));
+        assertFalse(DockPlaces.open(onTop, DockLayoutKind.HOME, esc));
+        assertTrue("each layout counts its own", DockPlaces.open(onTop, DockLayoutKind.TERMINAL, esc));
+    }
 }

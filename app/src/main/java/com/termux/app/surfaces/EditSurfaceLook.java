@@ -233,15 +233,6 @@ public final class EditSurfaceLook {
         return MaterialColors.getColor(context, EditorSheetFill.fill(EditorSheetFill.dark(context)), 0);
     }
 
-    /**
-     * The solid sheet's colour as a square, unoutlined fill: the band under the system navigation
-     * bar, which a sheet reaching the screen's bottom edge stands on.
-     */
-    @NonNull
-    public static Drawable sheetBand(@NonNull Context context) {
-        return new android.graphics.drawable.ColorDrawable(sheetColour(context));
-    }
-
     /** The solid sheet fill: the Appearance editor's, from the theme's roles. */
     @NonNull
     public static Drawable solidSheet(@NonNull Context context, float radiusPx, boolean topOnly) {
