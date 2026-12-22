@@ -888,7 +888,7 @@
     <string name="settings_app_drawer_category_sort_cancelled">Nach %1$d Apps gestoppt</string>
     <string name="settings_app_drawer_category_sort_stopped">Nach %1$d Apps gestoppt. %2$s</string>
     <string name="settings_app_drawer_category_sort_stalled">Sortieren gestoppt: Das Modell antwortet nicht mehr. %1$d Apps sortiert.</string>
-    <string name="settings_app_drawer_category_sort_remote_failed">Das entfernte Modell hat nicht geantwortet.</string>
+    <string name="settings_app_drawer_category_sort_remote_failed">Das Remote-Modell hat nicht geantwortet.</string>
     <string name="settings_app_drawer_category_sort_done">%1$d Apps in %2$d Kategorien sortiert</string>
     <string name="settings_app_drawer_category_sort_failed">Sortieren fehlgeschlagen: %1$s</string>
     <string name="folder_capacity_reached">Der Ordner ist voll</string>
@@ -2696,11 +2696,9 @@
     <string name="termux_fonts_tuning_title">Feineinstellung</string>
     <string name="termux_fonts_nerd_icons_title">Nerd-Font-Symbole</string>
     <string name="termux_fonts_nerd_icons_summary">Zeigt die Symbole, die Prompts und Dateilisten verwenden, bei jeder Schrift.</string>
-    <string name="termux_fonts_ligatures_title">Ligaturen</string>
-    <string name="termux_fonts_ligatures_none_summary">Installiere eine Schrift, um zu wählen</string>
-    <string name="termux_fonts_ligatures_never">Immer verbunden (disable_ligatures never)</string>
-    <string name="termux_fonts_ligatures_cursor">Am Cursor getrennt (disable_ligatures cursor)</string>
-    <string name="termux_fonts_ligatures_always">Aus (disable_ligatures always)</string>
+    <string name="termux_fonts_ligatures_title">Zeichen wie -&gt; und != verbinden</string>
+    <string name="termux_fonts_ligatures_summary">Zeichnet sie als eine Form, die sich unter dem Cursor trennt.</string>
+    <string name="termux_fonts_ligatures_none_summary">Installiere eine Schrift, um das zu nutzen</string>
     <string name="termux_fonts_weight_title">Schriftstärke</string>
     <string name="termux_fonts_weight_static_summary">Nur variable Familien haben eine Achse für die Stärke</string>
     <string name="termux_fonts_weight_summary">wght %1$d (Achse %2$d–%3$d)</string>
