@@ -81,7 +81,8 @@ app order without changing your pinned apps.
 ### Categories
 <!-- asked: how do I sort apps into categories | on-device AI sorting won't start | sort app categories -->
 
-**Sort apps into categories** offers two ways:
+Well-known apps, and apps whose name says what they are ("VPN", "Bank", "Camera"), are placed for
+you. **Sort apps into categories** is for the rest, and offers two ways:
 
 - **On this device**: a local model sorts your apps, and nothing leaves your phone. It takes a few
   minutes; keep the phone plugged in. On phones that cannot run the model it says why. See

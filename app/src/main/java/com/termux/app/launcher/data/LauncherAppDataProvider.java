@@ -914,6 +914,8 @@ public final class LauncherAppDataProvider {
     @NonNull
     private Snapshot loadSnapshot(@Nullable Map<String, LauncherAppEntry> previousById,
                                   @Nullable Set<String> changedPackages) {
+        // Beside this scan, so the drawer finds it done instead of asking on the frame it opens.
+        com.termux.app.launcher.drawer.AppDrawerSystemRoleResolver.prepare(context);
         PackageManager packageManager = context.getPackageManager();
         Intent main = new Intent(Intent.ACTION_MAIN, null);
         main.addCategory(Intent.CATEGORY_LAUNCHER);

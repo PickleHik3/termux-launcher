@@ -1,16 +1,13 @@
 package com.termux.app.launcher.data;
 
 import android.content.Context;
-import android.content.res.Resources;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
-import com.termux.R;
 import com.termux.app.launcher.drawer.AppDrawerCategory;
 import com.termux.app.launcher.drawer.AppDrawerCategoryAssignment;
 import com.termux.app.launcher.drawer.AppDrawerCategoryClassifier;
@@ -22,7 +19,6 @@ import com.termux.app.x11.X11Apps;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -39,9 +35,9 @@ import java.util.function.IntConsumer;
  *
  * <p>An app needs sorting when nobody placed it (no drag, no line in {@code app-categories.conf},
  * whatever that line names) and the drawer's own classifier cannot place it without guessing. The
- * classifier places an app surely from a curated row, the app's declared platform category or a
- * default role (browser, dialer, camera…); its keyword guesses and its fallback to Other are the
- * apps a model is for. Surely placed apps are never written to the file: the drawer keeps placing
+ * classifier places an app surely from a curated row, the app's declared platform category, what it
+ * declares it can do (browser, dialer, VPN…) or a telling word in its name; its guesses and its
+ * fallback to Other are the apps a model is for. Surely placed apps are never written to the file: the drawer keeps placing
  * them itself, and a later curated row or platform category still reaches them.
  *
  * <p>Counted per package — a work-profile twin is the same app to the person sorting it — and
@@ -68,23 +64,23 @@ public final class LauncherCategoryPendingApps {
         return thread;
     });
 
-    @Nullable private static AppDrawerCuratedCategoryMap sCurated;
-
     private LauncherCategoryPendingApps() {}
 
     /**
-     * True when the built-in classifier's answer is one the drawer can stand on: a curated row, the
-     * platform category or a default role, never a keyword guess or the fall to Other.
+     * True when the built-in classifier's answer is one the drawer can stand on: a curated row, a
+     * declared category that says something, what the app declares it can do, or a name that says
+     * what the app is. Never a guess from a word that only hints, the Productivity category Google
+     * Play gives banks and tools alike, or the fall to Other.
      */
     public static boolean placedConfidently(@NonNull AppDrawerCategoryAssignment assignment) {
         if (assignment.category.equals(AppDrawerCategory.OTHER)) return false;
         switch (assignment.source) {
             case USER:
             case LINUX_APP:
-            case CURATED_FORCE:
+            case CURATED:
             case PLATFORM:
-            case CURATED_FILL:
             case ROLE:
+            case NAME:
                 return true;
             default:
                 return false;
@@ -133,7 +129,7 @@ public final class LauncherCategoryPendingApps {
         LauncherCategoryFile file = parseQuietly(LauncherCategoryFile.defaultFile());
         LauncherCategoryListStore list = new LauncherCategoryListStore(context);
         AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
-            curated(context.getResources()), null, list::current);
+            AppDrawerCuratedCategoryMap.shipped(context.getResources()), null, list::current);
         Map<String, AppDrawerCategory> roles = AppDrawerSystemRoleResolver.resolve(context);
         int sdk = Build.VERSION.SDK_INT;
         return new Placement() {
@@ -162,7 +158,7 @@ public final class LauncherCategoryPendingApps {
         LauncherCategoryAssignmentSource user = new LauncherCategoryAssignmentSource(
             new LauncherCategoryOverrideStore(context), list);
         AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
-            curated(context.getResources()), user, list::current);
+            AppDrawerCuratedCategoryMap.shipped(context.getResources()), user, list::current);
         user.beforePass();
         Map<String, AppDrawerCategory> roles = AppDrawerSystemRoleResolver.resolve(context);
         int sdk = Build.VERSION.SDK_INT;
@@ -189,7 +185,7 @@ public final class LauncherCategoryPendingApps {
         AppDrawerCategoryList with = new LauncherCategoryListStore(context).current().adopting(target.slug);
         LauncherCategoryOverrideStore overrides = new LauncherCategoryOverrideStore(context);
         AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
-            curated(context.getResources()), (pkg, list) -> list.fromSlug(overrides.get(pkg)), () -> with);
+            AppDrawerCuratedCategoryMap.shipped(context.getResources()), (pkg, list) -> list.fromSlug(overrides.get(pkg)), () -> with);
         Map<String, String> labels = LauncherCategoryCatalogue.labelByPackage(catalogue);
         List<String> members = new ArrayList<>();
         for (LauncherAppEntry entry : catalogue)
@@ -231,20 +227,5 @@ public final class LauncherCategoryPendingApps {
         } catch (IOException | RuntimeException ignored) {
             return LauncherCategoryFile.empty();
         }
-    }
-
-    /**
-     * The drawer's curated map, read once per process: it is a raw resource of the APK and cannot
-     * change while the process lives.
-     */
-    @NonNull
-    private static synchronized AppDrawerCuratedCategoryMap curated(@NonNull Resources resources) {
-        if (sCurated != null) return sCurated;
-        try (InputStream input = resources.openRawResource(R.raw.app_drawer_category_overrides)) {
-            sCurated = AppDrawerCuratedCategoryMap.parse(input);
-        } catch (IOException | Resources.NotFoundException ignored) {
-            sCurated = AppDrawerCuratedCategoryMap.empty();
-        }
-        return sCurated;
     }
 }

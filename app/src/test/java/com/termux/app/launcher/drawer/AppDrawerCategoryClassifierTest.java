@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.pm.ApplicationInfo;
 import android.os.Build;
 
+import com.termux.app.launcher.data.LauncherCategoryPendingApps;
 import com.termux.app.launcher.drawer.AppDrawerCategoryAssignment.Source;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -29,12 +30,12 @@ public class AppDrawerCategoryClassifierTest {
     private static final long NOW = 2_000_000_000_000L;
     private static final Map<String, AppDrawerCategory> NO_ROLES = Collections.emptyMap();
 
-    @Test public void precedenceUserOverrideBeatsCuratedForceBeatsPlatform() throws Exception {
+    @Test public void precedenceUserOverrideBeatsCuratedBeatsPlatform() throws Exception {
         Map<String, AppDrawerCategory> overrides = new HashMap<>();
         overrides.put("com.example.bank", AppDrawerCategory.HEALTH);
         AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
             AppDrawerCuratedCategoryMap.parse(new StringReader(
-                "# schema=2\ncom.example.bank,finance,force\n")), (pkg, list) -> overrides.get(pkg));
+                "# schema=3\ncom.example.bank,finance\n")), (pkg, list) -> overrides.get(pkg));
         LauncherAppEntry entry = app("com.example.bank", "Bank",
             ApplicationInfo.CATEGORY_SOCIAL, 0);
         AppDrawerCategoryAssignment user = classifier.assign(entry, 28, NO_ROLES);
@@ -44,7 +45,7 @@ public class AppDrawerCategoryClassifierTest {
         overrides.clear();
         AppDrawerCategoryAssignment forced = classifier.assign(entry, 28, NO_ROLES);
         assertEquals(AppDrawerCategory.FINANCE, forced.category);
-        assertEquals(Source.CURATED_FORCE, forced.source);
+        assertEquals(Source.CURATED, forced.source);
     }
 
     @Test public void linuxAppGoesToLinuxAppsEvenWhenItsNameScoresElsewhere() {
@@ -99,28 +100,60 @@ public class AppDrawerCategoryClassifierTest {
         assertEquals(Source.USER, assignment.source);
     }
 
-    @Test public void platformBeatsFillWhileFillBeatsRoleAndHeuristic() throws Exception {
+    /** Play declares Productivity for banks and VPNs alike: anything that says more goes first. */
+    @Test public void aDeclaredProductivityIsOnlyAGuessWhenNothingSaysMore() {
         AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
-            AppDrawerCuratedCategoryMap.parse(new StringReader(
-                "# schema=2\ncom.example.bank,shopping_food,fill\n")));
-        LauncherAppEntry declared = app("com.example.bank", "Bank",
-            ApplicationInfo.CATEGORY_SOCIAL, 0);
-        AppDrawerCategoryAssignment platform = classifier.assign(declared, 28, NO_ROLES);
-        assertEquals(AppDrawerCategory.SOCIAL, platform.category);
-        assertEquals(Source.PLATFORM, platform.source);
+            AppDrawerCuratedCategoryMap.empty());
+        int declared = ApplicationInfo.CATEGORY_PRODUCTIVITY;
 
-        LauncherAppEntry undeclared = app("com.example.bank", "Bank",
-            ApplicationInfo.CATEGORY_UNDEFINED, 0);
-        Map<String, AppDrawerCategory> roles =
-            Collections.singletonMap("com.example.bank", AppDrawerCategory.TRAVEL);
-        AppDrawerCategoryAssignment fill = classifier.assign(undeclared, 28, roles);
-        assertEquals(AppDrawerCategory.SHOPPING_FOOD, fill.category);
-        assertEquals(Source.CURATED_FILL, fill.source);
-        // Below API 26 the declared category is unreadable, so fill wins there too.
-        assertEquals(Source.CURATED_FILL, classifier.assign(declared, 25, NO_ROLES).source);
+        AppDrawerCategoryAssignment bank = classifier.assign(app("kw.example", "Gulf Bank", declared, 0), 28, NO_ROLES);
+        assertEquals(AppDrawerCategory.FINANCE, bank.category);
+        assertEquals(Source.NAME, bank.source);
+        AppDrawerCategoryAssignment tailnet = classifier.assign(app("net.example", "Tailnet", declared, 0), 28,
+            Collections.singletonMap("net.example", AppDrawerCategory.UTILITIES));
+        assertEquals(AppDrawerCategory.UTILITIES, tailnet.category);
+        AppDrawerCategoryAssignment plain = classifier.assign(app("com.example", "Plain", declared, 0), 28, NO_ROLES);
+        assertEquals(AppDrawerCategory.PRODUCTIVITY, plain.category);
+        assertEquals(Source.PLATFORM_BROAD, plain.source);
     }
 
-    @Test public void roleBeatsHeuristicAndDefaultIsOther() {
+    @Test public void aDeclaredCategoryThatSaysSomethingBeatsTheName() {
+        assertEquals(AppDrawerCategory.GAMES, new AppDrawerCategoryClassifier(AppDrawerCuratedCategoryMap.empty())
+            .taxonomy(app("com.example", "Bank Robbery", ApplicationInfo.CATEGORY_GAME, 0), 28));
+    }
+
+    /** The apps on nearly every phone, by the list and the words the app ships. */
+    @Test public void everydayAppsLandWhereAPersonLooksForThem() throws Exception {
+        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
+            AppDrawerCuratedCategoryMapTest.shipped());
+        int tool = ApplicationInfo.CATEGORY_PRODUCTIVITY;
+        int talk = ApplicationInfo.CATEGORY_SOCIAL;
+        int none = ApplicationInfo.CATEGORY_UNDEFINED;
+        Object[][] apps = {
+            {"com.android.vending", "Play Store", tool, AppDrawerCategory.UTILITIES},
+            {"com.android.chrome", "Chrome", talk, AppDrawerCategory.UTILITIES},
+            {"org.mozilla.firefox", "Firefox", talk, AppDrawerCategory.UTILITIES},
+            {"com.google.android.dialer", "Phone", tool, AppDrawerCategory.SOCIAL},
+            {"com.google.android.apps.walletnfcrel", "Wallet", tool, AppDrawerCategory.FINANCE},
+            {"com.reddit.frontpage", "Reddit", none, AppDrawerCategory.SOCIAL},
+            {"dev.imranr.obtainium", "Obtainium", none, AppDrawerCategory.UTILITIES},
+            // Not in the list: the name alone.
+            {"com.example.a", "NordVPN", tool, AppDrawerCategory.UTILITIES},
+            {"com.example.b", "Mint Browser", talk, AppDrawerCategory.UTILITIES},
+            {"com.example.c", "My Files", none, AppDrawerCategory.UTILITIES},
+            {"com.example.d", "Калькулятор", none, AppDrawerCategory.UTILITIES},
+            {"com.example.e", "Câmera", none, AppDrawerCategory.PHOTO_VIDEO},
+        };
+        for (Object[] row : apps) {
+            AppDrawerCategoryAssignment answer = classifier.assign(
+                app((String) row[0], (String) row[1], (Integer) row[2], 0), 28, NO_ROLES);
+            assertEquals((String) row[1], row[3], answer.category);
+            assertTrue(row[1] + " should not need a model: " + answer,
+                LauncherCategoryPendingApps.placedConfidently(answer));
+        }
+    }
+
+    @Test public void roleBeatsTheNameAndDefaultIsOther() {
         AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
             AppDrawerCuratedCategoryMap.empty());
         LauncherAppEntry entry = app("com.example.bank", "Bank",
@@ -131,9 +164,9 @@ public class AppDrawerCategoryClassifierTest {
         assertEquals(AppDrawerCategory.UTILITIES, role.category);
         assertEquals(Source.ROLE, role.source);
 
-        AppDrawerCategoryAssignment heuristic = classifier.assign(entry, 28, NO_ROLES);
-        assertEquals(AppDrawerCategory.FINANCE, heuristic.category);
-        assertEquals(Source.HEURISTIC, heuristic.source);
+        AppDrawerCategoryAssignment named = classifier.assign(entry, 28, NO_ROLES);
+        assertEquals(AppDrawerCategory.FINANCE, named.category);
+        assertEquals(Source.NAME, named.source);
 
         AppDrawerCategoryAssignment other = classifier.assign(
             app("com.example.plain", "Plain", ApplicationInfo.CATEGORY_UNDEFINED, 0), 28,
@@ -167,50 +200,46 @@ public class AppDrawerCategoryClassifierTest {
             app("com.example.old", "Old", ApplicationInfo.CATEGORY_SOCIAL, 0), 25));
     }
 
-    @Test public void heuristicsNeedThresholdAndMarginAndNeverMatchSubstrings() {
-        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
-            AppDrawerCuratedCategoryMap.empty());
-        // Two weak words in one category reach the threshold; camelCase splits count as words.
-        AppDrawerCategoryAssignment weakPair = classifier.assign(
-            app("com.example.app", "MoneyPay", ApplicationInfo.CATEGORY_UNDEFINED, 0), 28,
-            NO_ROLES);
-        assertEquals(AppDrawerCategory.FINANCE, weakPair.category);
-        assertEquals(Source.HEURISTIC, weakPair.source);
-        // One weak word stays below the threshold.
-        assertEquals(Source.DEFAULT, classifier.assign(
-            app("com.example.app", "Pay", ApplicationInfo.CATEGORY_UNDEFINED, 0), 28,
-            NO_ROLES).source);
-        // Equal strong scores in two categories fail the margin.
-        assertEquals(Source.DEFAULT, classifier.assign(
-            app("com.example.app", "Bank Fitness", ApplicationInfo.CATEGORY_UNDEFINED, 0), 28,
-            NO_ROLES).source);
+    @Test public void aNameIsSureOnlyWhenItsTellingWordsAgree() {
+        // A phrase outweighs its words, and words written together are still words.
+        assertName("Photo Editor", AppDrawerCategory.PHOTO_VIDEO, Source.NAME);
+        assertName("PhotoRecovery", AppDrawerCategory.UTILITIES, Source.NAME);
+        assertName("VideoPlayer", AppDrawerCategory.ENTERTAINMENT, Source.NAME);
+        // A hint alone, or two words that tell of different things, is a guess.
+        assertName("Pay", AppDrawerCategory.FINANCE, Source.HEURISTIC);
+        assertName("Bank Fitness", AppDrawerCategory.HEALTH, Source.HEURISTIC);
         // Whole words only: "bankruptcy" is not "bank".
-        assertEquals(Source.DEFAULT, classifier.assign(
-            app("com.example.bankruptcy", "Bankruptcy", ApplicationInfo.CATEGORY_UNDEFINED, 0),
-            28, NO_ROLES).source);
+        assertName("Bankruptcy", AppDrawerCategory.OTHER, Source.DEFAULT);
+    }
+
+    private static void assertName(String label, AppDrawerCategory category, Source source) {
+        AppDrawerCategoryAssignment answer = new AppDrawerCategoryClassifier(AppDrawerCuratedCategoryMap.empty())
+            .assign(app("com.example.app", label, ApplicationInfo.CATEGORY_UNDEFINED, 0), 28, NO_ROLES);
+        assertEquals(label, category, answer.category);
+        assertEquals(label, source, answer.source);
     }
 
     @Test public void loneHeuristicSingletonFoldsToOtherButDeliberateSingletonsStay()
         throws Exception {
         AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
             AppDrawerCuratedCategoryMap.parse(new StringReader(
-                "# schema=2\ncom.example.curated,health,fill\n")));
+                "# schema=3\ncom.example.curated,health\n")));
         List<LauncherAppEntry> catalogue = Arrays.asList(
             app("com.example.alpha", "Alpha", ApplicationInfo.CATEGORY_UNDEFINED, 0),
-            app("com.example.bank", "Zeta Bank", ApplicationInfo.CATEGORY_UNDEFINED, 0),
+            app("com.example.pay", "Zeta Pay", ApplicationInfo.CATEGORY_UNDEFINED, 0),
             app("com.example.curated", "Curated", ApplicationInfo.CATEGORY_UNDEFINED, 0));
         List<AppDrawerCategoryBucket> buckets = classifier.classify(catalogue,
             Collections.emptyList(), NOW, 28);
         assertEquals(Arrays.asList(AppDrawerCategory.HEALTH, AppDrawerCategory.OTHER),
             categories(buckets));
         // The folded entry lands in OTHER in label order, not appended.
-        assertEquals(Arrays.asList("Alpha", "Zeta Bank"),
+        assertEquals(Arrays.asList("Alpha", "Zeta Pay"),
             labels(bucket(buckets, AppDrawerCategory.OTHER).entries()));
         assertEquals(1, bucket(buckets, AppDrawerCategory.HEALTH).size());
         // Two heuristic entries in one category are a real bucket, not noise.
         List<AppDrawerCategoryBucket> pair = classifier.classify(Arrays.asList(
-            app("com.example.bank", "Bank One", ApplicationInfo.CATEGORY_UNDEFINED, 0),
-            app("com.example.wallet", "Wallet Two", ApplicationInfo.CATEGORY_UNDEFINED, 0)),
+            app("com.example.pay", "Pay One", ApplicationInfo.CATEGORY_UNDEFINED, 0),
+            app("com.example.cash", "Cash Two", ApplicationInfo.CATEGORY_UNDEFINED, 0)),
             Collections.emptyList(), NOW, 28);
         assertEquals(Collections.singletonList(AppDrawerCategory.FINANCE), categories(pair));
     }
@@ -316,17 +345,29 @@ public class AppDrawerCategoryClassifierTest {
 
     @Test public void aCategoryThePhoneLacksHasNoOpinionAndTheNextStageDecides() throws Exception {
         AppDrawerCuratedCategoryMap curated = AppDrawerCuratedCategoryMap.parse(new StringReader(
-            "# schema=2\ncom.anthropic.claude,ai,force\n"));
-        LauncherAppEntry claude = app("com.anthropic.claude", "Claude",
-            ApplicationInfo.CATEGORY_PRODUCTIVITY, 0);
+            "# schema=3\ncom.openai.chatgpt,ai\ncom.android.chrome,utilities\n"));
+        // "Chat" in its name is no reason to call it social.
+        LauncherAppEntry chatGpt = app("com.openai.chatgpt", "ChatGPT", ApplicationInfo.CATEGORY_UNDEFINED, 0);
         AppDrawerCategoryList withoutAi = AppDrawerCategoryList.defaults().without("ai");
 
         assertEquals(AppDrawerCategory.AI, new AppDrawerCategoryClassifier(curated, null,
-            AppDrawerCategoryList::defaults).assign(claude, 28, NO_ROLES).category);
+            AppDrawerCategoryList::defaults).assign(chatGpt, 28, NO_ROLES).category);
         AppDrawerCategoryAssignment fallen = new AppDrawerCategoryClassifier(curated, null,
-            () -> withoutAi).assign(claude, 28, NO_ROLES);
+            () -> withoutAi).assign(chatGpt, 28, NO_ROLES);
         assertEquals(AppDrawerCategory.PRODUCTIVITY, fallen.category);
-        assertEquals(Source.PLATFORM, fallen.source);
+        // Second best is not sure: a phone without Utilities asks a model about Chrome.
+        AppDrawerCategoryAssignment chrome = new AppDrawerCategoryClassifier(curated, null,
+            () -> AppDrawerCategoryList.defaults().without("utilities")).assign(
+                app("com.android.chrome", "Chrome", ApplicationInfo.CATEGORY_SOCIAL, 0), 28, NO_ROLES);
+        assertFalse(LauncherCategoryPendingApps.placedConfidently(chrome));
+        // Whatever else it declares.
+        AppDrawerCategoryClassifier withoutUtilities = new AppDrawerCategoryClassifier(curated, null,
+            () -> AppDrawerCategoryList.defaults().without("utilities"));
+        assertFalse(LauncherCategoryPendingApps.placedConfidently(withoutUtilities.assign(
+            app("com.android.chrome", "Chrome", ApplicationInfo.CATEGORY_NEWS, 0), 28, NO_ROLES)));
+        assertFalse(LauncherCategoryPendingApps.placedConfidently(withoutUtilities.assign(
+            app("com.android.chrome", "Chrome", ApplicationInfo.CATEGORY_UNDEFINED, 0), 28,
+            Collections.singletonMap("com.android.chrome", AppDrawerCategory.PRODUCTIVITY))));
     }
 
     @Test public void anAppPutInACategoryTheUserMadeIsShownThereUnderItsName() {
