@@ -339,7 +339,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private final Map<Long, Long> mLinux = new HashMap<>();
     /**
      * Linux host window id to the solid colours of the first and last row of what it shows
-     * ({@code 0xFFRRGGBB}), as the host last read them; absent for a pane with none. Kept here
+     * ({@code 0xFFRRGGBB}, 0 for one that is not), as the host last read them; absent until it has. Kept here
      * rather than in a frame: a tab that is not shown has no frame yet, and the frame of a shown one
      * is rebuilt.
      */
@@ -2236,15 +2236,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     public void linuxEdgeRows(long linuxId, int top, int bottom) {
         if (mDestroyed) return;
-        if (top == 0 && bottom == 0) {
-            mLinuxEdges.remove(linuxId);
-        } else {
-            int[] edges = mLinuxEdges.get(linuxId);
-            if (edges == null) mLinuxEdges.put(linuxId, new int[] {top, bottom});
-            else {
-                edges[0] = top;
-                edges[1] = bottom;
-            }
+        // Two zeros are kept as well: rows read and not solid are not rows never read.
+        int[] edges = mLinuxEdges.get(linuxId);
+        if (edges == null) mLinuxEdges.put(linuxId, new int[] {top, bottom});
+        else {
+            edges[0] = top;
+            edges[1] = bottom;
         }
         long id = paneOfLinux(linuxId);
         TilingDesktopView.PaneFrame frame = id == TilingStack.NO_PANE ? null : mView.frameOf(id);
@@ -5039,8 +5036,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mAttached.add(id);
             if (pane.kind() == PaneKind.LINUX_APP) {
                 frame.setLinuxOpacity(mLook.linuxOpacity(mLook.appIdOf(contentId)));
-                int[] edges = mLinuxEdges.get(contentId);
-                frame.setLinuxEdgeRows(edges == null ? 0 : edges[0], edges == null ? 0 : edges[1]);
+                frame.startLinuxEdgeRows(mLinuxEdges.get(contentId));
             } else frame.setCardGround();
         } else if (mAttached.contains(id)) letContentGo(pane);
     }

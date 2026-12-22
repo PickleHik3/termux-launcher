@@ -5388,6 +5388,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         // pane's rows come from the host instead ({@link #setLinuxEdgeRows}).
         private int mLinuxTopRow;
         private int mLinuxBottomRow;
+        /** Whether the host has told this window's rows yet, none solid included. */
+        private boolean mLinuxRowsTold;
         @Nullable private com.termux.view.TerminalView mJoinTerminal;
         @Nullable private TilingTabStrip mJoinBar;
         /** The bar last given to {@link #joinTopRow}, kept while detached so an attach joins again. */
@@ -5414,7 +5416,42 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (terminal != null) terminal.setEdgeRowListener(mOnEdgeRows);
             mJoinBar = terminal != null || kind == PaneKind.LINUX_APP ? bar : null;
             boolean drawn = bar.setLinuxOpacity(kind == PaneKind.LINUX_APP && mLinuxOpacity >= 0 ? mLinuxOpacity : 100);
-            return bar.setTopRow(sampledRow(terminal, bar)) | drawn;
+            if (terminal != mSteadyTerminal || bar != mSteadyBar || bar.shownId() != mSteadyPane
+                || kind != mSteadyKind || bar.atBottom() != mSteadyAtBottom) {
+                mSteadyTerminal = terminal;
+                mSteadyBar = bar;
+                mSteadyPane = bar.shownId();
+                mSteadyKind = kind;
+                mSteadyAtBottom = bar.atBottom();
+                mSteadyRow.forget();
+            }
+            return wearRow(bar) | drawn;
+        }
+
+        // The row the bar wears, kept from blinking (SteadyRow), and whose row it is.
+        @NonNull private final SteadyRow mSteadyRow = new SteadyRow();
+        @Nullable private com.termux.view.TerminalView mSteadyTerminal;
+        @Nullable private TilingTabStrip mSteadyBar;
+        private long mSteadyPane;
+        @Nullable private PaneKind mSteadyKind;
+        private boolean mSteadyAtBottom;
+        @NonNull private final Runnable mAskRowAgain = this::onEdgeRows;
+
+        /**
+         * Gives {@code bar} the colour of the row facing it, as steady as {@link SteadyRow} has it;
+         * a row that says nothing more is asked once again when its answer has stood long enough.
+         */
+        private boolean wearRow(@NonNull TilingTabStrip bar) {
+            removeCallbacks(mAskRowAgain);
+            if (!rowIsRead(bar)) {
+                mSteadyRow.forget();
+                return bar.setTopRow(0);
+            }
+            long now = SystemClock.uptimeMillis();
+            int row = mSteadyRow.see(sampledRow(mJoinTerminal, bar), now);
+            long again = mSteadyRow.askAgainInMs(now);
+            if (again > 0L) postDelayed(mAskRowAgain, again);
+            return bar.setTopRow(row);
         }
 
         /**
@@ -5443,6 +5480,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mJoinTerminal != null) mJoinTerminal.removeEdgeRowListener(mOnEdgeRows);
             mJoinTerminal = null;
             mJoinBar = null;
+            mSteadyTerminal = null;
+            mSteadyBar = null;
+            removeCallbacks(mAskRowAgain);
         }
 
         @Override
@@ -5457,11 +5497,33 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * nothing when they are the ones held, and no bar means nothing to redress.
          */
         void setLinuxEdgeRows(int top, int bottom) {
-            if (mLinuxTopRow == top && mLinuxBottomRow == bottom) return;
+            if (mLinuxRowsTold && mLinuxTopRow == top && mLinuxBottomRow == bottom) return;
+            mLinuxRowsTold = true;
             mLinuxTopRow = top;
             mLinuxBottomRow = bottom;
             if (mJoinBar == null) rejoinTopRow();
             else onEdgeRows();
+        }
+
+        /**
+         * The rows of the Linux window this frame shows, {@code {top, bottom}} as last told, or null
+         * when the host has said nothing of them yet: another window's are worn as they are, at once.
+         */
+        void startLinuxEdgeRows(@Nullable int[] rows) {
+            int top = rows == null ? 0 : rows[0], bottom = rows == null ? 0 : rows[1];
+            boolean told = rows != null;
+            if (mLinuxRowsTold == told && mLinuxTopRow == top && mLinuxBottomRow == bottom) return;
+            mSteadyBar = null;
+            mLinuxRowsTold = told;
+            mLinuxTopRow = top;
+            mLinuxBottomRow = bottom;
+            rejoinTopRow();
+        }
+
+        /** Whether the row facing {@code bar} has been read at all: a terminal reads its rows as it first draws. */
+        private boolean rowIsRead(@NonNull TilingTabStrip bar) {
+            if (bar.shown() == PaneKind.LINUX_APP) return mLinuxRowsTold;
+            return mJoinTerminal != null && mJoinTerminal.getEdgeRowCount() > 0;
         }
 
         private int sampledRow(@Nullable com.termux.view.TerminalView terminal, @NonNull TilingTabStrip bar) {
@@ -5474,7 +5536,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             TilingTabStrip bar = mJoinBar;
             View host = mJoinHost;
             if (bar == null || host == null) return;
-            if (bar.setTopRow(sampledRow(mJoinTerminal, bar))) {
+            if (wearRow(bar)) {
                 bar.prepare();
                 host.invalidate();
             }

@@ -106,8 +106,15 @@ a content whose own top row is solid, so the bar now joins it (`TitleBarJoin`, p
   differing pixel and allocates nothing. The answer (`0xFFRRGGBB`, or 0) is told to the launcher only
   when it changes (`Handover::posted_edges`, like the opacity), through `onWindowEdgeRows` to
   `TilingDesktop.linuxEdgeRows`, which keeps it by host window id and hands it to the frame showing
-  the window. A composed tree (subsurfaces or popups) answers none: a part may cover the row. The
+  the window. A tree with subsurfaces answers none, as a part may cover the row; a menu or tooltip over the
+  window leaves the row it had (12-22). The
   host ignores `wl_surface.set_buffer_transform` and shows the buffer as it is, so the rows read are
   the rows shown. Both edges are read, so a bar at Bottom wears the bottom row. The bar wears the colour as read, as a shell's does,
   so a Linux window drawn below 100 percent opacity may show a bar a little more solid than its row.
 - X11 Display is not read: it is one pane and its bar stays straight.
+- 2026-12-22 (#547): the bar no longer follows every sample. Matrix rain, or a Linux window whose first
+  row or popup comes and goes, made the row solid in one frame and not in the next, and the bar
+  blinked between the colour and its glass. `SteadyRow` holds what the bar wears, for shells and Linux
+  windows alike: one colour giving way to another is followed at once, but gaining or losing a colour
+  waits until the row has stood by it for 120 ms, or for 1 s when it had last changed under 1 s before.
+  A pane, tab or side newly shown is worn as it first reads.
