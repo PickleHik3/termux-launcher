@@ -186,6 +186,8 @@ public final class InstallRun {
     @NonNull private final ArrayDeque<InstallJob> queue = new ArrayDeque<>();
     /** Jobs that did not finish and were followed by another; {@link #recall} brings one back. */
     @NonNull private final List<Unfinished> unfinished = new ArrayList<>();
+    /** What stood in line when Stop was pressed: Try again brings it back, anything else lets it go. */
+    @NonNull private final List<InstallJob> stoppedLine = new ArrayList<>();
     private final Object lock = new Object();
 
     // Main thread state.
@@ -377,6 +379,8 @@ public final class InstallRun {
     @MainThread
     public void stop() {
         if (state != State.RUNNING || stopRequested) return;
+        stoppedLine.clear();
+        stoppedLine.addAll(queue);
         queue.clear();
         keepWaiting();
         stopRequested = true;
@@ -423,7 +427,9 @@ public final class InstallRun {
         InstallJob again = job;
         if (!canRetry() || again == null) return;
         boolean cut = state == State.INTERRUPTED;
+        List<InstallJob> line = new ArrayList<>(stoppedLine);
         launch(again);
+        for (InstallJob waited : line) start(waited);
         if (!cut) return;
         // The launcher closed over all of them at once: one Try again picks them all up, in line.
         for (Unfinished kept : new ArrayList<>(unfinished)) {
@@ -458,6 +464,7 @@ public final class InstallRun {
     @MainThread
     public void recall(@NonNull Unfinished kept) {
         if (state == State.RUNNING || !unfinished.remove(kept)) return;
+        stoppedLine.clear();
         keepUnfinished();
         job = kept.job;
         startedAtMs = kept.startedAtMs;
@@ -487,6 +494,7 @@ public final class InstallRun {
     @MainThread
     public void dismiss() {
         if (state == State.RUNNING || state == State.IDLE) return;
+        stoppedLine.clear();
         state = State.IDLE;
         job = null;
         summary = null;
@@ -561,6 +569,7 @@ public final class InstallRun {
 
     @MainThread
     private void launch(@NonNull InstallJob next) {
+        stoppedLine.clear();
         keepUnfinished();
         for (int i = unfinished.size() - 1; i >= 0; i--) {
             InstallJob kept = unfinished.get(i).job;

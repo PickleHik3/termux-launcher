@@ -61,9 +61,9 @@ final class FirstTimeSetupSection implements SetupSection {
     }
 
     @Nullable private SetupState mState;
-    /** The Linux apps row's size line, while the card is up. */
     /** The apps' ticks while the row is off: what would be installed, not what will be. */
     private static final float BOX_OFF_ALPHA = 0.5f;
+    /** The Linux apps row's size line, while the card is up. */
     @Nullable private TextView mSize;
     @Nullable private FlowRows.Row mLinux;
     private final Runnable mSized = this::showSize;

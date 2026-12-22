@@ -3,6 +3,7 @@ package com.termux.app.install;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -88,6 +89,26 @@ public class InstallRunRestoreTest {
         assertEquals("tools", run.job().command);
         assertEquals("apps", run.next().command);
         assertTrue("nothing is left asking to be tried again", run.unfinished().isEmpty());
+    }
+
+    @Test public void stopKeepsTheLineForTheNextTryAgain() throws Exception {
+        InstallRun run = InstallRun.get(ApplicationProvider.getApplicationContext());
+        run.start(InstallJob.of(InstallJob.Kind.FIRST_SETUP, "tools"));
+        run.start(InstallJob.of(InstallJob.Kind.LINUX_APPS, "apps"));
+
+        run.stop();
+        long until = System.currentTimeMillis() + 10_000L;
+        while (run.isRunning() && System.currentTimeMillis() < until) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            Thread.sleep(10L);
+        }
+        assertEquals(InstallRun.State.STOPPED, run.state());
+        assertNull("Stop stops all of it", run.next());
+
+        run.retry();
+
+        assertEquals("tools", run.job().command);
+        assertEquals("apps", run.next().command);
     }
 
     /** No shell exists here, so every run fails: what happens to a failed one when the next takes over. */
