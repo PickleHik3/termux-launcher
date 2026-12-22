@@ -29756,6 +29756,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The display window opens on demand (ADR 0008); a display already up — announced to the
         // activity this one replaces — is taken at once.
         if (com.termux.app.x11.X11DisplayReceiver.hasKeptAnnouncement()) buildDisplayWindow();
+        // Refresh tlstore and the login greeting even if no X11 display ever opens.
+        com.termux.app.store.TlstoreInstaller.installAsync(this, result -> {
+            Logger.logDebug(LOG_TAG, "tlstore install: " + result);
+            if (result.kind == com.termux.app.store.TlstoreInstaller.Result.Kind.FOREIGN_COMMAND) {
+                Logger.logWarn(LOG_TAG, "Leaving a foreign " + result.foreignCommand
+                    + " in place; tlstore not installed");
+            }
+        });
         installLinuxAppRunner();
         installLauncherEntryRunner();
         mAppliedPaneStyleKey = null;
@@ -32029,14 +32037,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mDisplayServer.controller().host().setLorieView(page.display());
         mDisplayServer.listen(mPaneWallController.wall());
         syncDisplayEnvironment();
-        // The tool store CLI goes in the same way the display's commands do, on every start.
-        com.termux.app.store.TlstoreInstaller.installAsync(this, result -> {
-            Logger.logDebug(LOG_TAG, "tlstore install: " + result);
-            if (result.kind == com.termux.app.store.TlstoreInstaller.Result.Kind.FOREIGN_COMMAND) {
-                Logger.logWarn(LOG_TAG, "Leaving a foreign " + result.foreignCommand
-                    + " in place; tlstore not installed");
-            }
-        });
         // Built while the display window is already in front at rest (its own "Turn on") — there
         // is no settle coming to attach the surface, so do it now.
         if (isDisplayWindowInFront() && !mPaneWallController.wall().isMoving()) {
