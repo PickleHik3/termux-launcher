@@ -1479,18 +1479,43 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 mHourSkies[i] = new com.termux.app.statusbar.WeatherIconDrawable(getContext());
             }
         }
-        mReadingDrawer.setDockWeather(weather, mHourSkies);
-        invalidate();
+        boolean same = weather.equals(mDockWeather);
+        mDockWeather = weather;
+        if (!same) mReadingDrawer.setDockWeather(weather, mHourSkies);
+        if (!same && mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.WEATHER) || drawsDetails()) invalidate();
+    }
+
+    @Nullable private DockWeather mDockWeather;
+    /** {@link #readingMoves} as the items were last drawn. */
+    private int mDrawnMoves;
+
+    /** Whether an item draws the last minute or a second fact, which move without their number. */
+    private boolean drawsDetails() {
+        for (int i = 0; i < mStatusItems.count(); i++) {
+            StatusItemCells.Cell cell = mStatusItems.get(i);
+            DockItemForm.Form form = DockItemForm.of(cell.block, cell.widthDp, cell.lines);
+            if (form == DockItemForm.Form.BARS_LINE || form == DockItemForm.Form.READING_DETAIL) return true;
+        }
+        return false;
+    }
+
+    /** How often what this bar's own items draw of the readings has changed ({@link ReadingGlyphs#moves}). */
+    private int readingMoves() {
+        ReadingGlyphs glyphs = mGlyphs;
+        int moves = 0;
+        for (int i = 0; glyphs != null && i < mStatusItems.count(); i++) moves += glyphs.moves(mStatusItems.get(i).block);
+        return moves;
     }
 
     /**
      * What the glyph cluster draws changed ({@link ReadingSlot.Sink#onGlyphs}): the status items
-     * read it as they draw. Redraws.
+     * read it as they draw. Redraws when one of them shows what changed.
      */
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
+        boolean other = glyphs != mGlyphs;
         mGlyphs = glyphs;
         mReadingDrawer.prepareSky(glyphs);
-        invalidate();
+        if (other || readingMoves() != mDrawnMoves || drawsDetails()) invalidate();
         if (mStaged) {
             int known = (glyphs.cpu() >= 0 ? 1 : 0) | (glyphs.ram() >= 0 ? 2 : 0) | (glyphs.battery() >= 0 ? 4 : 0)
                 | (glyphs.gpu() >= 0 ? 8 : 0) | (glyphs.media() ? 16 : 0) | (glyphs.sky() != null ? 32 : 0);
@@ -6159,6 +6184,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (!mMarksMore.isEmpty()) drawMarksMore(canvas);
         }
         int items = mStatusItems.count();
+        mDrawnMoves = readingMoves();
         if (items > 0) {
             boolean clock = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK);
             String time = clock ? mClock.text() : "";

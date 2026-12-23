@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * What the Dock's larger weather forms say beyond the temperature: the condition, the day's high
@@ -34,6 +35,17 @@ final class DockWeather {
             this.sky = sky;
             this.temperature = temperature;
         }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Hour && label.equals(((Hour) other).label) && sky == ((Hour) other).sky
+                && temperature.equals(((Hour) other).temperature);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(label, sky, temperature);
+        }
     }
 
     static final DockWeather NONE = new DockWeather("", "", Collections.<Hour>emptyList());
@@ -51,6 +63,19 @@ final class DockWeather {
         this.highLow = highLow;
         this.hours = hours;
         this.line = condition.isEmpty() ? "" : highLow.isEmpty() ? condition : condition + " \u00b7 " + highLow;
+    }
+
+    /** Whether it says the same: the last answer is handed out again far more often than it changes. */
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof DockWeather && line.equals(((DockWeather) other).line)
+            && condition.equals(((DockWeather) other).condition)
+            && highLow.equals(((DockWeather) other).highLow) && hours.equals(((DockWeather) other).hours);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(line, hours);
     }
 
     /** {@code weather} read at {@code now}; {@link #NONE} for no answer or a failed one. */
