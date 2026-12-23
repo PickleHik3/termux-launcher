@@ -1036,15 +1036,19 @@ public final class Windows {
     }
 
     /**
-     * The pane that takes focus when pane {@code id}, the only one in its window, goes: in the window
-     * visited last (the trail), else the one left of its own, else the one right; there, the pane
-     * focused last in it, else its first. {@link #NONE} when {@code id} shares its window with another
-     * pane (the stack's neighbour rule applies), when it is in no window, or when no other window
-     * exists. Allocation-free.
+     * The pane that takes focus when pane {@code id} goes. While its window holds another, the next
+     * one in it, else the one before: the window in front stays in front. The only one in its window
+     * leaves it to the window visited last (the trail), else the one left of its own, else the one
+     * right; there, the pane focused last in it, else its first. {@link #NONE} when {@code id} is in
+     * no window, or no other pane is.
      */
     public static long landingAfterClose(@NonNull State state, long id) {
         int b = state.windowOf(id);
-        if (b < 0 || state.windows.get(b).size() != 1) return NONE;
+        if (b < 0) return NONE;
+        long[] own = state.windows.get(b).panes();
+        for (int i = 0; own.length > 1 && i < own.length; i++) {
+            if (own[i] == id) return own[i + 1 < own.length ? i + 1 : i - 1];
+        }
         for (long t : state.trail) {
             int at = state.windowOf(t);
             if (at >= 0 && at != b) return paneOf(state.windows.get(at));

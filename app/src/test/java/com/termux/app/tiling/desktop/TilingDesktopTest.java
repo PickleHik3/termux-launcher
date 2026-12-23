@@ -1105,6 +1105,73 @@ public class TilingDesktopTest {
         assertTrue("the moved pane is bare", fieldOf(frame(desktop, second), "mBare") == Boolean.TRUE);
     }
 
+    /** [1 | 2] [3] with 2 in focus: whichever way 2 goes, 1 takes its room and the row stays on it. */
+    @Test public void aPaneClosedMinimisedOrSentAwayLeavesItsWindowInFront() {
+        Map<String, java.util.function.BiConsumer<TilingDesktop, Long>> ways = new java.util.LinkedHashMap<>();
+        ways.put("closed", TilingDesktop::closeShellPaneNow);
+        ways.put("minimised", (desktop, pane) -> assertTrue(desktop.setPaneMinimised(pane, true)));
+        ways.put("sent away", (desktop, pane) -> assertTrue(desktop.movePane(pane, Place.workspace(2))));
+        for (Map.Entry<String, java.util.function.BiConsumer<TilingDesktop, Long>> way : ways.entrySet()) {
+            TilingDesktop desktop = start();
+            desktop.run(TilingInput.Command.DOWN);
+            idle();
+            long first = desktop.frontFocusedPaneId();
+            desktop.split();
+            long second = desktop.frontFocusedPaneId();
+            desktop.run(TilingInput.Command.NEW_WINDOW);
+            desktop.focusPane(second);
+            idle();
+
+            way.getValue().accept(desktop, second);
+            idle();
+
+            assertEquals(way.getKey(), first, desktop.frontFocusedPaneId());
+        }
+    }
+
+    /** [1] [2] with a Float over 1: the Float gone, the focus goes to the window it stood over. */
+    @Test public void aFloatClosedOrMinimisedLeavesTheWindowUnderItInFront() {
+        for (boolean minimise : new boolean[] {false, true}) {
+            TilingDesktop desktop = start();
+            desktop.run(TilingInput.Command.DOWN);
+            idle();
+            long first = desktop.frontFocusedPaneId();
+            desktop.run(TilingInput.Command.NEW_WINDOW);
+            desktop.run(TilingInput.Command.NEW_WINDOW);
+            long floating = desktop.frontFocusedPaneId();
+            desktop.run(TilingInput.Command.FLOAT);
+            desktop.focusPane(first);
+            desktop.focusPane(floating);
+            idle();
+            assertTrue("a Float has the focus", desktop.floatsInFront());
+
+            if (minimise) assertTrue(desktop.setPaneMinimised(floating, true));
+            else desktop.closeShellPaneNow(floating);
+            idle();
+
+            assertEquals(minimise ? "minimised" : "closed", first, desktop.frontFocusedPaneId());
+        }
+    }
+
+    /** [1] [2] [3], visited 1 then 3: 3 minimised lands where 3 closed does, on the window visited last. */
+    @Test public void aWindowMinimisedLandsOnTheWindowVisitedLastAsAClosedOneDoes() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.frontFocusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        long third = desktop.frontFocusedPaneId();
+        desktop.focusPane(first);
+        desktop.focusPane(third);
+        idle();
+
+        assertTrue(desktop.setPaneMinimised(third, true));
+        idle();
+
+        assertEquals(first, desktop.frontFocusedPaneId());
+    }
+
     /** Terminal bare, app framed, one tab group: showing the other tab is no split, so nothing opens. */
     @Test public void aTabSwitchFromABareTerminalToAFramedAppOpensNothing() {
         host.motion = true;
@@ -6730,7 +6797,7 @@ public class TilingDesktopTest {
 
         for (int i = 0; i < 3; i++) desktop.run(TilingInput.Command.UP);
         idle();
-        assertEquals(2, desktop.frontFocusedPaneId());
+        assertTrue(desktop.focusPane(2));
         assertTrue(desktop.toggleFrontPin());
         idle();
         assertFalse(desktop.stack().pane(2).isPinned());

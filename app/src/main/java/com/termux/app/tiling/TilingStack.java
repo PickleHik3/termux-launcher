@@ -505,27 +505,11 @@ public final class TilingStack {
         return pane.id();
     }
 
-    /** Closes pane {@code id}; focus falls to its neighbour. False when there is none. */
+    /** Closes pane {@code id}; focus falls to its {@link #heir}, else its neighbour. False when there is none. */
     public boolean close(long id) {
-        return close(id, NO_PANE);
-    }
-
-    /**
-     * Closes pane {@code id}. When it had its Workspace's focus and {@code landOn} is another
-     * pane of that Workspace, focus goes there instead of to the neighbour: the pane the windows
-     * name when a window's last pane goes ({@code Windows.landingAfterClose}).
-     */
-    public boolean close(long id, long landOn) {
         TilingPane pane = pane(id);
         if (pane == null) return false;
-        Place at = placeOf(id);
-        TilingPane land = landOn == NO_PANE || landOn == id ? null : pane(landOn);
-        TilingWorkspace workspace = at == null || at.isHome() ? null : workspaces.get(at.workspaceNumber() - 1);
-        boolean hadFocus = workspace != null && workspace.focused == pane;
         detach(pane);
-        if (hadFocus && land != null && !land.minimised && workspace.panes().contains(land)) {
-            focusIn(workspace, land);
-        }
         normalize();
         return true;
     }
@@ -647,8 +631,9 @@ public final class TilingStack {
      * Minimises pane {@code id} or shows it again (#425). A minimised pane keeps its place,
      * as a tile of its own (it leaves a stacked column first), a Float, or with its whole tab group:
      * a group minimises and comes back as one, its tabs, their order and the shown one kept. No
-     * layout shows it and no sideways step lands on it; its Workspace's focus goes to the next
-     * shown pane, staying on it when there is none. Its maximise ends. False when nothing changes.
+     * layout shows it and no sideways step lands on it; its Workspace's focus goes to its
+     * {@link #heir}, else the next shown pane, staying on it when there is none. Its maximise ends.
+     * False when nothing changes.
      */
     public boolean setMinimised(long id, boolean minimised) {
         TilingPane pane = pane(id);
@@ -674,6 +659,8 @@ public final class TilingStack {
         List<TilingPane> before = units(workspace);
         int at = before.indexOf(tabs != null ? tabs.active() : pane);
         List<TilingPane> going = tabs != null ? tabs.panes : Collections.singletonList(pane);
+        TilingPane named = going.contains(workspace.focused)
+            ? heirIn(workspace, workspace.focused, tabs != null) : null;
         for (TilingPane each : going) {
             each.minimised = true;
             each.maximised = false;
@@ -681,7 +668,9 @@ public final class TilingStack {
         }
         if (going.contains(workspace.focused)) {
             List<TilingPane> shown = units(workspace);
-            if (!shown.isEmpty()) {
+            if (named != null) {
+                focusIn(workspace, named);
+            } else if (!shown.isEmpty()) {
                 // The next shown unit after it, else the one before.
                 int next = at < 0 ? 0 : Math.min(at, shown.size() - 1);
                 focusIn(workspace, shown.get(next));
@@ -1436,9 +1425,33 @@ public final class TilingStack {
         }
     }
 
-    /** Removes a pane from a Workspace; if it had focus, focus goes to its neighbour. */
+    /**
+     * Names the pane that takes the focus as the focused one leaves its place (closed, minimised or
+     * moved away): the windows know which pane stands beside it, the stack only knows an order.
+     */
+    public interface Heir {
+        /**
+         * The heir of pane {@code id}, which leaves with its tab group when {@code withTabs};
+         * {@link #NO_PANE} for its neighbour in the stack's order. Asked before it leaves.
+         */
+        long of(long id, boolean withTabs);
+    }
+
+    /** The desktop's {@link Heir}; null on copies, where the neighbour takes the focus. */
+    @Nullable public Heir heir;
+
+    /** {@link #heir}'s answer when it is a shown pane that stays in {@code workspace}; else null. */
+    @Nullable
+    private TilingPane heirIn(@NonNull TilingWorkspace workspace, @NonNull TilingPane leaving, boolean withTabs) {
+        long id = heir == null ? NO_PANE : heir.of(leaving.id(), withTabs);
+        TilingPane next = id == NO_PANE || id == leaving.id() ? null : pane(id);
+        return next == null || next.minimised || !workspace.panes().contains(next) ? null : next;
+    }
+
+    /** Removes a pane from a Workspace; if it had focus, focus goes to its {@link #heir}, else its neighbour. */
     private void removeFrom(@NonNull TilingWorkspace workspace, @NonNull TilingPane pane) {
         boolean hadFocus = workspace.focused == pane;
+        TilingPane named = hadFocus ? heirIn(workspace, pane, false) : null;
         int unit = unitIndexOf(workspace, pane);
         TilingPane next = null;
         int floatIndex = workspace.floats.indexOf(pane);
@@ -1460,6 +1473,7 @@ public final class TilingStack {
         }
         pane.pinned = pane.pinned && pane.floating;
         if (!hadFocus) return;
+        if (named != null) next = named;
         if (next == null) {
             List<TilingPane> unitsAfter = units(workspace);
             if (!unitsAfter.isEmpty() && unit >= 0)

@@ -342,8 +342,14 @@ public class WindowsTest {
     }
 
     @Test
-    public void aPaneSharingItsWindowAndAPaneOutsideTheWindowsHaveNoLanding() {
-        assertEquals(Windows.NONE, Windows.landingAfterClose(open(1, 2), 2));
+    public void aPaneSharingItsWindowLandsInItTheNextOneElseTheOneBefore() {
+        Windows.State state = Windows.focus(Windows.newWindow(open(1, 2, 3), 4), 2);
+        assertEquals(3, Windows.landingAfterClose(state, 2));
+        assertEquals("not the window beside it", 2, Windows.landingAfterClose(state, 3));
+    }
+
+    @Test
+    public void aPaneOutsideTheWindowsAndTheOnlyPaneHaveNoLanding() {
         assertEquals(Windows.NONE, Windows.landingAfterClose(threeWindows(), 99));
         assertEquals(Windows.NONE, Windows.landingAfterClose(open(1), 1));
     }

@@ -508,6 +508,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mStack = TilingStack.firstStart(homePages, null);
         }
         mStack.joinLog = this::logJoin;
+        mStack.heir = this::heirOf;
         if (mStartedCold) holdProgramsAfterACrash(store);
         // A new process opens where Start in names home; a recreate keeps its place.
         Place coldStart = mStartedCold ? HomePlacePolicy.coldStart(mStartIn, hasHome) : null;
@@ -2084,7 +2085,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             } else {
                 // No Linux windows here: nothing can open again in it.
                 Logger.logWarn(LOG_TAG, "No Linux windows to launch " + app.appId + " again into");
-                mStack.close(app.paneId, landingOnClose(app.paneId));
+                mStack.close(app.paneId);
             }
         }
         if (apps != null && !loaded.linux.isEmpty()) apps.relaunch(loaded.linux, LIVE_ANSWER);
@@ -2243,7 +2244,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         int before = currentLevel();
         boolean closed = false;
         TilingWorkspace frontBefore = isWorkspaceInFront() ? mStack.workspace(before) : null;
-        for (long id : result.gone) closed |= mStack.close(id, landingOnClose(id));
+        for (long id : result.gone) closed |= mStack.close(id);
         boolean otherFront = frontBefore != null && mStack.workspace(currentLevel()) != frontBefore;
         if (closed && (currentLevel() != before || otherFront)) placeChanged();
         else focusChanged();
@@ -4176,7 +4177,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mSizeStep.remove(id);
         int before = currentLevel();
         TilingWorkspace frontBefore = isWorkspaceInFront() ? mStack.workspace(before) : null;
-        boolean closed = mStack.close(id, landingOnClose(id));
+        boolean closed = mStack.close(id);
         if (hosted != null) letHostedGo(hosted);
         if (!closed) return;
         // A Workspace that went may leave its number to another: the view then shows a new place.
@@ -4203,24 +4204,31 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * The pane that takes focus when {@code id}, the only pane of its window, closes: the window
-     * visited last, else the one beside it ({@link Windows#landingAfterClose}); {@link TilingStack#NO_PANE}
-     * when the stack's neighbour rule decides (the window holds others, a Float, a tab with company).
+     * The pane that takes focus as {@code id} leaves its Workspace ({@link TilingStack.Heir}): one in
+     * the same window, which stays in front, else in the window visited last
+     * ({@link Windows#landingAfterClose}); for the last Float shown, the tile focused before it.
+     * {@link TilingStack#NO_PANE} when the stack's neighbour rule decides (another Float, a tab whose
+     * group stays).
      */
-    private long landingOnClose(long id) {
+    private long heirOf(long id, boolean withTabs) {
         Place place = mStack.placeOf(id);
         TilingPane pane = mStack.pane(id);
-        if (place == null || place.isHome() || pane == null || pane.isFloat() || pane.isMinimised())
-            return TilingStack.NO_PANE;
+        if (place == null || place.isHome() || pane == null || pane.isMinimised()) return TilingStack.NO_PANE;
         TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
-        int g = workspace == null ? -1 : groupIndexOf(workspace, id);
-        if (g < 0 || sharesTabLeaf(workspace.groups().get(g))) return TilingStack.NO_PANE;
+        if (workspace == null) return TilingStack.NO_PANE;
+        if (pane.isFloat()) {
+            for (TilingPane other : workspace.floats()) {
+                if (other != pane && !other.isMinimised()) return TilingStack.NO_PANE;
+            }
+            Long under = mLastFocusedTile.get(place.workspaceNumber());
+            return under == null ? TilingStack.NO_PANE : under;
+        }
+        int g = groupIndexOf(workspace, id);
+        if (g < 0 || !withTabs && sharesTabLeaf(workspace.groups().get(g))) return TilingStack.NO_PANE;
         Windows.Metrics metrics = metrics();
         if (metrics.width <= 0 || metrics.height <= 0) return TilingStack.NO_PANE;
-        Windows.State state = windowsOf(workspace, metrics);
-        mWindows.put(workspace, state);
-        long landing = Windows.landingAfterClose(state, id);
-        return landing == Windows.NONE ? TilingStack.NO_PANE : landing;
+        long heir = Windows.landingAfterClose(windowsOf(workspace, metrics), id);
+        return heir == Windows.NONE ? TilingStack.NO_PANE : heir;
     }
 
     /** A tab group with company shares one window leaf; a stack's members each hold a leaf of their own. */
