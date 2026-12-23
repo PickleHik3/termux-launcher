@@ -38,6 +38,7 @@
         <item quantity="many">%1$d задач</item>
         <item quantity="other">%1$d задачи</item>
     </plurals>
+    <string name="service_notification_working">Не даёт Android остановить ваши программы</string>
     <string name="service_notification_wake_lock">(wake lock удерживается)</string>
     <plurals name="stats_card_cores">
         <item quantity="one">%1$d ядро</item>

@@ -107,6 +107,7 @@ public class TermuxApplication extends Application {
         // Every transient message in the app — including the ones raised from termux-shared, which
         // cannot see the app module — lands in the in-app notice chip rather than a stock toast.
         AppNotice.install(this);
+        AppInSight.install(this);
         Logger.setNoticePresenter(AppNotice::show);
         // Set TermuxBootstrap.TERMUX_APP_PACKAGE_MANAGER and TermuxBootstrap.TERMUX_APP_PACKAGE_VARIANT
         TermuxBootstrap.setTermuxPackageManagerAndVariant(BuildConfig.TERMUX_PACKAGE_VARIANT);

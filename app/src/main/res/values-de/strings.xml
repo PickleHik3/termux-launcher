@@ -3081,6 +3081,13 @@
     <string name="help_fix_process_limit_step2">Führe unter Android 12 oder 13 die Befehle aus der vollständigen Dokumentation von einem Computer aus.</string>
     <string name="help_fix_process_limit_step3">Oder richte Shizuku in den Einstellungen ein und tippe dann auf dem Hinweis auf „Beheben“.</string>
     <string name="help_fix_process_limit_aliases">gestoppt, beendet, schließt von selbst, signal 9, desktop beendet sich, xfce schließt, prozesslimit, phantomprozesse, untergeordnete prozesse</string>
+    <string name="help_fix_running_title">Die Benachrichtigung, die Programme am Laufen hält</string>
+    <string name="help_fix_running_summary">Android beendet Programme, die im Hintergrund arbeiten, wenn ihre App keine Benachrichtigung zeigt.</string>
+    <string name="help_fix_running_action">Lass sie stehen, solange etwas läuft. Sie verschwindet, wenn du zurückkommst oder das letzte Programm endet.</string>
+    <string name="help_fix_running_step1">Sie erscheint wenige Sekunden, nachdem du den Launcher verlassen oder den Bildschirm ausgeschaltet hast, solange in einem Terminal ein Programm läuft.</string>
+    <string name="help_fix_running_step2">Du kannst sie in den Android-Benachrichtigungseinstellungen ausblenden; deine Programme laufen weiter.</string>
+    <string name="help_fix_running_step3">Wird Trmx nur als Terminal verwendet, ist sie immer da.</string>
+    <string name="help_fix_running_aliases">dauerhafte benachrichtigung, ständige benachrichtigung, hält deine programme am laufen, hintergrund, beendet, build bricht ab, bildschirm aus, cpu, vordergrunddienst, wakelock</string>
     <string name="process_limit_title">Android hat deine Linux-Apps beendet</string>
     <string name="process_limit_body">Android begrenzt, wie viele Programme der Launcher am Laufen hält. Hebe das Limit auf, damit Shells und Desktops offen bleiben.</string>
     <string name="process_limit_working_body">Limit wird aufgehoben…</string>

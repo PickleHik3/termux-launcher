@@ -19,13 +19,16 @@ import static org.junit.Assert.*;
 @Config(sdk = 28, application = Application.class)
 public class HelpDiagramsTest {
 
-    /** Topics whose old drawing showed the 1.x desktop and has not been redrawn for 2.0. */
+    /**
+     * Topics whose old drawing showed the 1.x desktop and has not been redrawn for 2.0, and
+     * fix_running, whose subject is Android's shade.
+     */
     private static final java.util.Set<String> WITHOUT_A_DIAGRAM = new java.util.HashSet<>(
         java.util.Arrays.asList("places", "corners", "stats", "dock", "organize_apps", "widget",
             "pages", "hierarchy", "keyboard_swipe", "keyboard", "keys", "shortcuts", "space",
             "settings", "clipboard", "panes", "move_panes", "windows", "workspaces",
             "appearance_editor", "display_apps", "display_keys", "fix_keyboard", "fix_dock",
-            "fix_stats", "voice", "fix_shortcuts"));
+            "fix_stats", "voice", "fix_shortcuts", "fix_running"));
 
     private static boolean hasDiagram(HelpTopics.Entry entry) {
         return !WITHOUT_A_DIAGRAM.contains(entry.id);

@@ -2735,21 +2735,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         try {
             // Start the {@link TermuxService} and make it run regardless of who is bound to it
             Intent serviceIntent = new Intent(this, TermuxService.class);
-            // Someone new hears what the app is before its notification makes Android ask about it.
-            if (isFirstLaunch()) TermuxService.holdNotification();
-            // A service that shows nothing is not promised to; the launcher in front may start it.
-            if (Build.VERSION.SDK_INT >= 26 && !TermuxService.isNotificationHeld()) {
-                startForegroundService(serviceIntent);
-            } else {
-                startService(serviceIntent);
-            };
+            TermuxService.start(this);
 
             // Attempt to bind to the service, this will call the {@link #onServiceConnected(ComponentName, IBinder)}
             // callback if it succeeds.
             if (!bindService(serviceIntent, this, 0))
                 throw new RuntimeException("bindService() failed");
-            if (TermuxService.isNotificationHeld())
-                mQuietServiceHeld = bindService(serviceIntent, mQuietService, Context.BIND_AUTO_CREATE);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "TermuxActivity failed to start TermuxService", e);
             com.termux.app.notice.AppNotice.show(this, getString(e.getMessage() != null && e.getMessage().contains("app is in background") ? R.string.error_termux_service_start_failed_bg : R.string.error_termux_service_start_failed_general), true);
@@ -3641,10 +3632,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences.getTopPaneClockStyle(), mPreferences.isTopPaneClockAmPmEnabled()));
     }
 
-    /** The first launch is over: Home or Workspace 1 comes up, and the notification held for it. */
+    /** The first launch is over: Home or Workspace 1 comes up. */
     private void landFromFirstLaunch(boolean home) {
         if (isFinishing() || isDestroyed()) return;
-        releaseHeldNotification();
         View root = findViewById(R.id.activity_termux_root_view);
         // The layout just written is heard first; it turns the wall by itself.
         Runnable land = () -> {
@@ -3664,28 +3654,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         };
         if (root != null) root.post(land);
         else land.run();
-    }
-
-    private void releaseHeldNotification() {
-        if (mTermuxService == null) return;
-        mTermuxService.releaseNotification();
-        letGoOfQuietService();
-    }
-
-    /**
-     * Keeps the service while it shows no notification: Android stops such a one a minute after the
-     * app leaves the screen, and the activity, bound without BIND_AUTO_CREATE, would close with it.
-     */
-    private final ServiceConnection mQuietService = new ServiceConnection() {
-        @Override public void onServiceConnected(ComponentName name, IBinder service) {}
-        @Override public void onServiceDisconnected(ComponentName name) {}
-    };
-    private boolean mQuietServiceHeld;
-
-    private void letGoOfQuietService() {
-        if (!mQuietServiceHeld) return;
-        mQuietServiceHeld = false;
-        unbindService(mQuietService);
     }
 
     /**
@@ -12891,8 +12859,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     protected void onStop() {
         super.onStop();
-        // Out of sight, the terminal's setup needs its notification to be left alone.
-        if (mSetupWizard != null && mSetupWizard.hasIntroduced()) releaseHeldNotification();
         com.termux.app.setup.progress.SetupProgress.get(this).unwatch(mSetupChanged);
         mStatusBar.setBatteryWindowStarted(false);
         if (mControlBar != null) mControlBar.setInFront(false);
@@ -13275,7 +13241,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTermuxService.unsetTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
             mTermuxService = null;
         }
-        letGoOfQuietService();
         try {
             unbindService(this);
         } catch (Exception e) {
@@ -31524,6 +31489,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * pages, which is Home's, goes down.
      */
     private void applyUseAs() {
+        if (mTermuxService != null) mTermuxService.refreshNotification();
         if (mTilingDesktop != null) mTilingDesktop.setHasHome(useAs().showsHomePage());
         if (mPaneWallController == null) return;
         com.termux.app.wall.UseAs useAs = useAs();

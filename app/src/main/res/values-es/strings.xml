@@ -3119,6 +3119,13 @@
     <string name="help_fix_process_limit_step2">En Android 12 o 13, ejecuta desde un ordenador los comandos de la documentación completa.</string>
     <string name="help_fix_process_limit_step3">O configura Shizuku en Ajustes y toca Corregir en el aviso.</string>
     <string name="help_fix_process_limit_aliases">detenido, terminado, se cierra solo, señal 9, signal 9, se cierra el escritorio, se cierra xfce, límite de procesos, procesos fantasma, restricciones de procesos secundarios</string>
+    <string name="help_fix_running_title">La notificación que mantiene los programas en marcha</string>
+    <string name="help_fix_running_summary">Android detiene los programas que trabajan en segundo plano, salvo que su app muestre una notificación.</string>
+    <string name="help_fix_running_action">Déjala visible mientras algo esté en marcha. Se va cuando vuelves o cuando termina el último programa.</string>
+    <string name="help_fix_running_step1">Aparece unos segundos después de salir del launcher o apagar la pantalla, mientras un programa está en marcha en una terminal.</string>
+    <string name="help_fix_running_step2">Puedes ocultarla en los ajustes de notificaciones de Android; tus programas siguen en marcha.</string>
+    <string name="help_fix_running_step3">Si usas Trmx solo como terminal, está siempre visible.</string>
+    <string name="help_fix_running_aliases">notificación persistente, notificación permanente, mantiene tus programas en marcha, segundo plano, detenido, compilación se detiene, pantalla apagada, cpu, servicio en primer plano, wakelock</string>
     <string name="process_limit_title">Android detuvo tus apps de Linux</string>
     <string name="process_limit_body">Android limita cuántos programas mantiene en marcha el launcher. Quita el límite para que tus shells y escritorios sigan abiertos.</string>
     <string name="process_limit_working_body">Quitando el límite…</string>

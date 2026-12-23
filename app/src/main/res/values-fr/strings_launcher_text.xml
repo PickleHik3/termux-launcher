@@ -36,6 +36,7 @@
         <item quantity="many">%1$d tâches</item>
         <item quantity="other">%1$d tâches</item>
     </plurals>
+    <string name="service_notification_working">Garde vos programmes en marche</string>
     <string name="service_notification_wake_lock">(wake lock actif)</string>
     <plurals name="stats_card_cores">
         <item quantity="one">%1$d cœur</item>
