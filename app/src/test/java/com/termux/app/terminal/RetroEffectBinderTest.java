@@ -138,6 +138,23 @@ public class RetroEffectBinderTest {
         room.setTranslationX(600f);
         binder.refresh();
         assertEquals("and as it slides", 1f, binder.mOnScreen.openLeft, 0f);
+
+        assertEquals("nothing below", 1f, binder.mOnScreen.openBottom, 0f);
+        View dock = new View(activity);
+        dock.setId(R.id.control_bar);
+        root.addView(dock);
+        dock.layout(0, 300, pane.getRootView().getWidth(), 400);
+        room.layout(8, 0, 208, 300);
+        strip.layout(0, 0, 200, 300);
+        pane.layout(210, 0, 410, 300);
+        binder.refresh();
+        assertEquals("the Dock below", 0f, binder.mOnScreen.openBottom, 0f);
+        dock.setVisibility(View.INVISIBLE);
+        binder.refresh();
+        assertEquals("the app drawer over it", 0f, binder.mOnScreen.openBottom, 0f);
+        dock.setVisibility(View.GONE);
+        binder.refresh();
+        assertEquals("no Dock", 1f, binder.mOnScreen.openBottom, 0f);
     }
 
     /**

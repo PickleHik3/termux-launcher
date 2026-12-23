@@ -100,6 +100,7 @@ public final class RetroEffectBinder {
     @Nullable private android.view.WindowInsets mEdgeInsets;
     @NonNull private final float[] mGaps = new float[4];
     private boolean mDockBelow;
+    @Nullable private View mDock;
     /** The pane has moved within {@link #SETTLE_MS}: it wears {@link RetroUniforms#moving}. */
     private boolean mMoving;
     /** How long a pane stands still before its lines are laid on their exact rows again. */
@@ -442,10 +443,11 @@ public final class RetroEffectBinder {
         float right = root.getWidth() - left - room.getWidth();
         float bottom = root.getHeight() - top - mCard[3];
         top += mCard[1];
-        View dock = root.findViewById(R.id.control_bar);
-        // The Dock's row lies along the bottom; a rail stands down a side.
-        boolean dockBelow = dock != null && dock.getVisibility() == View.VISIBLE
-            && dock.getWidth() > root.getWidth() / 2;
+        if (mDock == null || mDock.getRootView() != root) mDock = root.findViewById(R.id.control_bar);
+        // The Dock's row lies along the bottom, its place kept while the app drawer hides it; a rail
+        // stands down a side.
+        boolean dockBelow = mDock != null && mDock.getVisibility() != View.GONE
+            && mDock.getWidth() > root.getWidth() / 2;
         if (insets == mEdgeInsets && left == mGaps[0] && top == mGaps[1] && right == mGaps[2]
             && bottom == mGaps[3] && dockBelow == mDockBelow)
             return;
