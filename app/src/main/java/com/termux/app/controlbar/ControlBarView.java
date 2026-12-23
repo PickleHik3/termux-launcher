@@ -1429,14 +1429,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /**
      * The capsules' room a folded Workspace keeps under the bar's form now ({@link FoldTabRow#reserve}):
-     * the row's room, or the column's on the rail's side.
+     * the row's room, or the column's on the rail's side. Asked ahead for a form that is not in front
+     * (Home beside a wide screen's rail, its Workspaces over a row), so it takes that form's size.
      */
     @NonNull
     com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean rail, boolean railOnLeft) {
-        float gap = dp(FoldTabRow.GAP_DP);
+        float density = mKit.screenDensity * (rail ? mRailScale : 1f);
+        float gap = FoldTabRow.GAP_DP * density;
         return FoldTabRow.reserve(rail, railOnLeft,
-            Math.round(FoldTabRow.roomPx(FoldTabRow.heightPx(dp(TOOL_DP)), gap)),
-            Math.round(FoldTabRow.columnRoomPx(dp(FoldTabRow.COLUMN_DP), gap)));
+            Math.round(FoldTabRow.roomPx(FoldTabRow.heightPx(TOOL_DP * density), gap)),
+            Math.round(FoldTabRow.columnRoomPx(FoldTabRow.COLUMN_DP * density, gap)));
     }
 
     /**

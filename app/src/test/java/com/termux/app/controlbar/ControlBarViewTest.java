@@ -753,6 +753,17 @@ public class ControlBarViewTest {
         assertEquals(1f, view.drawnScale(), 0f);
     }
 
+    /** On a wide screen Home stands beside a rail and its Workspaces over a row, whose tabs' room is asked for ahead. */
+    @Test public void theFoldedTabsRoomIsTheAskedFormsWhateverIsInFront() {
+        view.setRailScale(0.6f);
+        view.setForm(ControlBarForm.ONE_ROW);
+        com.termux.app.tiling.KeyboardFold.Reserve row = view.foldReserve(false, false);
+        com.termux.app.tiling.KeyboardFold.Reserve column = view.foldReserve(true, false);
+        view.setForm(ControlBarForm.RAIL);
+        assertEquals(row, view.foldReserve(false, false));
+        assertEquals(column, view.foldReserve(true, false));
+    }
+
     private void layAs(@NonNull ControlBarForm form, int width, int height) {
         view.setForm(form);
         view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
