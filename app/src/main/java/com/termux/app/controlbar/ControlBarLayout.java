@@ -292,11 +292,11 @@ public final class ControlBarLayout {
         ControlBarForm first = formNow();
         mBar.setTyping(typingFor(mTypingSeen));
         mBar.setForm(first);
+        mBar.setTopBarForm(mLauncher.stack().docked(), marginPx());
         apply(params, mBar.form());
         addRoomAnchor();
         syncRoomAnchor(mBar.form());
         mBar.setFlush(flushEdge(mBar.form()));
-        mBar.setTopBarForm(mLauncher.stack().docked(), marginPx());
         syncSheet(mBar.form());
         syncWorkspaces(mBar.form());
         return params;
@@ -351,7 +351,9 @@ public final class ControlBarLayout {
     public void setFullScreen(boolean fullScreen) {
         if (mFullScreen == fullScreen) return;
         mFullScreen = fullScreen;
-        // At once, in the pass that asked: the handle and the Workspaces' room change together.
+        // At once, in the pass that asked: the handle and the Workspaces' room change together. The
+        // room first: in full screen the bar has no keyboard handle under it, so it stood lower.
+        syncRoomAnchor(mBar.form());
         syncSearchGrowth(mBar.form());
         syncWorkspaces(mBar.form());
         syncSearch(mBar.form());
@@ -818,6 +820,8 @@ public final class ControlBarLayout {
         mBar.setForm(form);
         View bar = mBar.view();
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) bar.getLayoutParams();
+        // Before the bar: a rail starts under a Docked one.
+        mBar.setTopBarForm(mLauncher.stack().docked(), marginPx());
         boolean moved = apply(params, form);
         if (moved) bar.setLayoutParams(params);
         syncRoomAnchor(form);
@@ -826,7 +830,6 @@ public final class ControlBarLayout {
         mBar.setFlush(flushEdge(form));
         // A Home/Workspace switch moves the peek card under the bar without a ride.
         syncFoot(mFootBarBottomAbovePx, mFootDrawnStackPx);
-        mBar.setTopBarForm(mLauncher.stack().docked(), marginPx());
         syncSheet(form);
         syncSearchGrowth(form);
         syncWorkspaces(form);
@@ -1259,9 +1262,13 @@ public final class ControlBarLayout {
         int edge = rail ? railEdgeMarginPx(onLeft, side) : side;
         int left = rail && !onLeft ? 0 : edge;
         int right = rail && onLeft ? 0 : edge;
-        int top = rail ? side : 0;
-        // The top status bar ends beside a rail, a margin's air short of it, in a layer of its own.
-        int railRoom = rail ? topLayerGapPx(onLeft) + edge + thickness + side : 0;
+        // Docked, the top status bar is a sheet across the whole screen and the rail starts
+        // under it, level with the windows (ControlBarPlacement.statusTopBandPx).
+        int topSheet = rail ? mBar.topSheetBottomPx() : 0;
+        int top = !rail ? 0 : topSheet > 0 ? Math.max(0, topSheet - hostTopPx()) + px(StatusPlacement.TOP_GAP_DP)
+            : side;
+        // Floating, it ends beside the rail, a margin's air short of it, in a layer of its own.
+        int railRoom = rail && topSheet == 0 ? topLayerGapPx(onLeft) + edge + thickness + side : 0;
         mBar.setTopBarBeside(onLeft ? railRoom : 0, rail && !onLeft ? railRoom : 0);
         int[] rules = params.getRules();
         boolean same = rules[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0
@@ -1451,6 +1458,12 @@ public final class ControlBarLayout {
         mHost.getLocationInWindow(mLocation);
         return onLeft ? mLocation[0] + mHost.getPaddingLeft()
             : mHost.getRootView().getWidth() - (mLocation[0] + mHost.getWidth()) + mHost.getPaddingRight();
+    }
+
+    /** How far down the window the host's children start: Android's status bar, where it is kept clear of. */
+    private int hostTopPx() {
+        mHost.getLocationInWindow(mLocation);
+        return mLocation[1] + mHost.getPaddingTop();
     }
 
     /**
