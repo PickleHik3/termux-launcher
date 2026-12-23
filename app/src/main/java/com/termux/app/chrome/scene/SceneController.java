@@ -398,10 +398,23 @@ public final class SceneController implements LatencyProbe.CommitListener {
     }
 
     /** Whether a shown keyboard or extra-keys view lies under the screen point. */
+    /** Which view classes are rows of keys, asked of every view in the window on each press. */
+    private static final android.util.ArrayMap<Class<?>, Boolean> KEY_CLASSES = new android.util.ArrayMap<>();
+
+    private static boolean isKeys(@NonNull View view) {
+        if (view instanceof juloo.keyboard2.Keyboard2View) return true;
+        Boolean keys = KEY_CLASSES.get(view.getClass());
+        if (keys == null) {
+            keys = view.getClass().getSimpleName().contains("ExtraKeys");
+            KEY_CLASSES.put(view.getClass(), keys);
+        }
+        return keys;
+    }
+
     private boolean overKeys(@NonNull View view, float x, float y) {
-        if (!view.isShown()) return false;
-        if (view instanceof juloo.keyboard2.Keyboard2View
-                || view.getClass().getSimpleName().contains("ExtraKeys")) {
+        // Walked from the decor down, so a view is reached only while its parents show.
+        if (view.getVisibility() != View.VISIBLE) return false;
+        if (isKeys(view)) {
             view.getLocationOnScreen(mLoc);
             return x >= mLoc[0] && x < mLoc[0] + view.getWidth()
                 && y >= mLoc[1] && y < mLoc[1] + view.getHeight();

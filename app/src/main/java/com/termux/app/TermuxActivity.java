@@ -3142,8 +3142,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean touchBeganOverTerminal(@NonNull MotionEvent ev) {
         if (ev.getActionMasked() != MotionEvent.ACTION_DOWN) return false;
-        if (!viewContainsScreenPoint(findViewById(R.id.terminal_surface_host), ev)) return false;
-        return !viewContainsScreenPoint(findViewById(R.id.inapp_keyboard_container), ev);
+        if (!viewContainsScreenPoint(hotView(R.id.terminal_surface_host), ev)) return false;
+        return !viewContainsScreenPoint(hotView(R.id.inapp_keyboard_container), ev);
     }
 
     private static boolean viewContainsScreenPoint(@Nullable View view, @NonNull MotionEvent ev) {
@@ -8473,7 +8473,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * pass both ask ({@link BottomInsets#keyboardFootPx(int, boolean)}).
      */
     private boolean inAppKeyboardFootApplies(boolean capsule) {
-        View keyboardContainer = findViewById(R.id.inapp_keyboard_container);
+        View keyboardContainer = hotView(R.id.inapp_keyboard_container);
         boolean laidOut = keyboardContainer != null
             && keyboardContainer.getVisibility() != View.GONE
             && (isInAppKeyboardShown() || keyboardStaysLaidOut());
@@ -9382,7 +9382,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void onKeyboardSheetFraction(float drawerFraction, float progress) {
         mDrawerSheetFraction = drawerFraction;
         mDrawerSheetProgress = progress;
-        View keysHost = findViewById(R.id.inapp_keyboard_view_host);
+        View keysHost = hotView(R.id.inapp_keyboard_view_host);
         // A Floating keyboard's glass is on its card frame; the sheet dresses that, and the keys'
         // host inside it stays bare.
         View host = com.termux.app.chrome.KeyboardSheetLook.dressTarget(keysHost,
@@ -19110,7 +19110,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private View edgeStackHost(@NonNull Element element, @NonNull PlaceLayout.Edge edge) {
         boolean bottom = edge == PlaceLayout.Edge.BOTTOM;
         // A row's host, through the side that owns it.
-        return findViewById(com.termux.app.dock.SideRowViews.id(element, bottom
+        return hotView(com.termux.app.dock.SideRowViews.id(element, bottom
             ? com.termux.app.dock.SideRowViews.Part.BOTTOM_HOST
             : com.termux.app.dock.SideRowViews.Part.EDGE_HOST));
     }
@@ -21653,11 +21653,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void setHomeContentAlpha(float alpha) {
-            View pane = findViewById(R.id.widget_pane);
+            View pane = hotView(R.id.widget_pane);
             if (pane != null && pane.getAlpha() != alpha) pane.setAlpha(alpha);
             // Home's A-Z column stands in the edge stack, not the pane: it fades with the rest of
             // Home, or it shows through the drawer's glass as a second rail.
-            View azHost = findViewById(R.id.place_az_bar_host);
+            View azHost = hotView(R.id.place_az_bar_host);
             float azAlpha = com.termux.app.launcher.drawer.AppDrawerHomeCoverPolicy.azColumnAlpha(
                 1f - alpha);
             if (azHost != null && azHost.getAlpha() != azAlpha) azHost.setAlpha(azAlpha);
@@ -34268,7 +34268,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public int keyboardTopPx() {
             if (mStack == null) emptyTopPx(false, false);
             return com.termux.app.controlbar.StackDrawnTop.glassTopPx(
-                findViewById(R.id.inapp_keyboard_view_host), mStack);
+                hotView(R.id.inapp_keyboard_view_host), mStack);
         }
 
         /** The scratch clip {@link #keyboardBottomPx} reads into, read on every ride frame. */
@@ -34277,7 +34277,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public int keyboardBottomPx() {
             if (mStack == null) emptyTopPx(false, false);
             return com.termux.app.controlbar.StackDrawnTop.glassBottomPx(
-                findViewById(R.id.inapp_keyboard_view_host), mStack, mKeyboardClip);
+                hotView(R.id.inapp_keyboard_view_host), mStack, mKeyboardClip);
         }
 
         @Override public int keyboardGapPx() {
