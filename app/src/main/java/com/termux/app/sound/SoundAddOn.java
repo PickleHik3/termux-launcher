@@ -5,8 +5,10 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.app.AppEdition;
 import com.termux.app.install.InstallRun;
+import com.termux.app.notice.AppNotice;
 import com.termux.app.setup.MesaSetupRun;
 import com.termux.app.store.InstalledPackageVersion;
 import com.termux.app.store.TlstoreInstaller;
@@ -25,7 +27,8 @@ import java.util.concurrent.TimeUnit;
  * Brings the sound server tlstore's fixed AAudio sink ({@link SoundOverlay}) without being asked,
  * whoever installed {@code pulseaudio}: "Set up Linux apps" installs both, but a desktop installed
  * with {@code pkg} brings only the server, whose own sink hangs after a pause. It is a small
- * download from the store that needs no package manager. One the user removed stays removed.
+ * download from the store that needs no package manager, and a notice says it is under way. One the
+ * user removed stays removed.
  *
  * <p>{@link #next} is pure. {@link #look} is called on the sound worker; the install runs on a
  * thread of its own, since sound must not wait for a download.
@@ -164,6 +167,9 @@ final class SoundAddOn {
     private void install() {
         installing = true;
         Logger.logInfo(LOG_TAG, "Installing the fixed sound sink");
+        // Nobody asked for this download, so it says what it is; a later try does not say it again.
+        if (failures == 0) AppNotice.show(context, R.drawable.ic_rl_download,
+            context.getString(R.string.sound_add_on_downloading), true);
         Thread thread = new Thread(() -> {
             boolean ran = runInstall();
             host.later(0, () -> {

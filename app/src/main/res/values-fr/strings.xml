@@ -432,6 +432,7 @@
     <string name="linux_desktop_pieces_title">Bureau à compléter</string>
     <string name="linux_app_pieces_title">Applis Linux à compléter</string>
     <string name="linux_app_pieces_sub">Appuyez pour installer.</string>
+    <string name="sound_add_on_downloading">Téléchargement d’un correctif audio pour Linux</string>
     <string name="linux_xwayland_missing_title">Il manque un élément aux applis X11</string>
     <string name="linux_xwayland_missing_sub">Lancez la configuration des applis Linux pour ouvrir cette appli sous Wayland Display.</string>
     <string name="linux_xwayland_missing_tap_sub">Appuyez pour l’installer et ouvrir cette appli sous Wayland Display.</string>
