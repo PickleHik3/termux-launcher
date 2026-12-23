@@ -36,6 +36,9 @@ public final class ScreenColours {
     /** A worn fill stays while it covers this much of what the picture's own fill does. */
     private static final double STAYS = 0.5d;
 
+    /** How much more another accent has to show than the worn one to take its place. */
+    private static final double OUTSHINES = 2d;
+
     /** A fill this light or lighter gives a light keyboard. */
     private static final double LIGHT_TONE = 55d;
     private static final double DARK_BED_MAX = 28d;
@@ -119,7 +122,7 @@ public final class ScreenColours {
     /**
      * The colours of {@code argb}, {@code width} pixels a row; null for a picture with nothing in
      * it (empty, or all see-through). {@code before}, the window's colours so far, is given back
-     * while its fill and its accent still stand in the picture.
+     * while its fill and its accent still stand in the picture, and no other accent shows much more.
      */
     @Nullable
     public static ScreenColours of(int width, int height, @NonNull int[] argb, @Nullable ScreenColours before) {
@@ -140,15 +143,21 @@ public final class ScreenColours {
         }
         if (most < 0) return null;
         int fill = fill(width, height, argb, fill(width, height, argb, middle(most)));
-        if (before != null && covers(width, height, argb, before.mFill.toInt())
-                >= STAYS * covers(width, height, argb, fill)) {
-            fill = before.mFill.toInt();
-            Hct vivid = before.mVivid;
-            if (vivid != null && covers(width, height, argb, vivid.toInt()) >= total * ACCENT_SHARE / 2d)
-                return before;
-        }
+        boolean stays = before != null && covers(width, height, argb, before.mFill.toInt())
+            >= STAYS * covers(width, height, argb, fill);
+        if (stays) fill = before.mFill.toInt();
+        Hct vivid = vivid(width, height, argb, fill, total);
+        Hct worn = stays ? before.mVivid : null;
+        if (worn != null && covers(width, height, argb, worn.toInt()) >= total * ACCENT_SHARE / 2d
+            && (vivid == null || shows(width, height, argb, vivid) <= OUTSHINES * shows(width, height, argb, worn)))
+            return before;
         Hct hct = Hct.fromInt(fill);
-        return new ScreenColours(hct, vivid(width, height, argb, fill, total), isLight(hct));
+        return new ScreenColours(hct, vivid, isLight(hct));
+    }
+
+    /** How much an accent shows: the picture it covers, weighed by how vivid it is. */
+    private static double shows(int width, int height, @NonNull int[] argb, @NonNull Hct accent) {
+        return covers(width, height, argb, accent.toInt()) * accent.getChroma();
     }
 
     /** The mean of the pixels near {@code seed}: the fill as it looks, a gradient's middle. */

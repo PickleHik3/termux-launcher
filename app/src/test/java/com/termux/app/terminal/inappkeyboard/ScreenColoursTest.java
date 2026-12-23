@@ -66,6 +66,20 @@ public class ScreenColoursTest {
     }
 
     @Test
+    public void aWindowThatFinishesLoadingGivesEnterItsVividColour() {
+        int[] loading = filled(Color.WHITE);
+        block(loading, 2, 4, 3, 3, 0xFF335A80);
+        ScreenColours worn = ScreenColours.of(W, H, loading);
+
+        int[] loaded = loading.clone();
+        block(loaded, 0, 20, 14, 4, 0xFF3584E4);
+        ScreenColours now = ScreenColours.of(W, H, loaded, worn);
+
+        assertEquals("as one seen for the first time", ScreenColours.of(W, H, loaded).accent, now.accent);
+        assertEquals("the same page", worn.bed, now.bed);
+    }
+
+    @Test
     public void aStrayPixelIsNoAccent() {
         int[] picture = filled(0xFF202020);
         picture[W * 10 + 10] = 0xFFFF0000;
