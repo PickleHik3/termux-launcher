@@ -6184,7 +6184,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (!mMarksMore.isEmpty()) drawMarksMore(canvas);
         }
         int items = mStatusItems.count();
-        mDrawnMoves = readingMoves();
+        // A picture for the editor's list is drawn with another item's cells: the bar's own stay as drawn.
+        if (!mPicturing) mDrawnMoves = readingMoves();
         if (items > 0) {
             boolean clock = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK);
             String time = clock ? mClock.text() : "";
