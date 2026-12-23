@@ -42,9 +42,18 @@ public final class RetroEffectBinder {
             return false;
         }
 
+        /** The room a bare window's pane fills, edge to edge with no card round it; null for a card. */
+        @Nullable
+        default View bareRoom() {
+            return null;
+        }
+
         /** The effect was read again, before a frame or at a change: what follows the bend is told. */
         default void onRefreshed() {}
     }
+
+    /** The most a pane stands clear of a system bar with nothing between them; any bar is thicker. */
+    private static final float AIR_DP = 8f;
 
     @NonNull private final View mView;
     @NonNull private final Shape mShape;
@@ -82,6 +91,16 @@ public final class RetroEffectBinder {
     private float mSeenX = Float.NaN;
     private float mSeenY = Float.NaN;
     private float mSeenVeil;
+    /** The edges the pane's ground goes on past, as last read ({@link #readOpenEdges}). */
+    private boolean mOpenLeft;
+    private boolean mOpenTop;
+    private boolean mOpenRight;
+    private boolean mOpenBottom;
+    /** What they were read from, so a frame where nothing moved reads nothing. */
+    @Nullable private android.view.WindowInsets mEdgeInsets;
+    @NonNull private final float[] mGaps = new float[4];
+    private boolean mDockBelow;
+    @Nullable private View mDock;
     /** The pane has moved within {@link #SETTLE_MS}: it wears {@link RetroUniforms#moving}. */
     private boolean mMoving;
     /** How long a pane stands still before its lines are laid on their exact rows again. */
@@ -358,11 +377,13 @@ public final class RetroEffectBinder {
             mSeenVeil = share;
         }
         float radius = mShape.card(mView, mCard);
+        readOpenEdges(root);
         boolean tube = mStyle.usesCrt();
         mScratch.place(width, height, originX, originY, toVeilX, toVeilY, density,
                 RetroVeil.periodPx(mStyle, density), share)
             .card(mCard[0], mCard[1], mCard[2], mCard[3], radius, mCard[4])
             .tuning(mAmount, styleBend())
+            .open(mOpenLeft, mOpenTop, mOpenRight, mOpenBottom)
             .picture(mShape.lightGround(), mStyle.wearsVeil() ? mDim : 0f, tube && mComposite);
         if (mMoving) mScratch.moving(share);
         long now = SystemClock.uptimeMillis();
@@ -399,6 +420,56 @@ public final class RetroEffectBinder {
             mUndrawn = effect == null;
             mView.setRenderEffect(effect);
         }
+    }
+
+    /**
+     * Reads which edges of a bare pane its ground goes on past ({@link RetroUniforms#runsPast}).
+     * Its sides are those of the room it fills at rest, whichever window of its page it is; places
+     * are as laid out, not where a slide or Edit mode's miniature has them now.
+     */
+    private void readOpenEdges(@NonNull View root) {
+        View room = mShape.bareRoom();
+        android.view.WindowInsets insets = room == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+            ? null : mView.getRootWindowInsets();
+        if (insets == null) {
+            mOpenLeft = mOpenTop = mOpenRight = mOpenBottom = false;
+            mEdgeInsets = null;
+            return;
+        }
+        float left = 0f;
+        for (View v = room; v != null && v != root; v = parentOf(v)) left += v.getLeft();
+        float top = 0f;
+        for (View v = mView; v != null && v != root; v = parentOf(v)) top += v.getTop();
+        float right = root.getWidth() - left - room.getWidth();
+        float bottom = root.getHeight() - top - mCard[3];
+        top += mCard[1];
+        if (mDock == null || mDock.getRootView() != root) mDock = root.findViewById(R.id.control_bar);
+        // The Dock's row lies along the bottom, its place kept while the app drawer hides it; a rail
+        // stands down a side.
+        boolean dockBelow = mDock != null && mDock.getVisibility() != View.GONE
+            && mDock.getWidth() > root.getWidth() / 2;
+        if (insets == mEdgeInsets && left == mGaps[0] && top == mGaps[1] && right == mGaps[2]
+            && bottom == mGaps[3] && dockBelow == mDockBelow)
+            return;
+        mEdgeInsets = insets;
+        mGaps[0] = left;
+        mGaps[1] = top;
+        mGaps[2] = right;
+        mGaps[3] = bottom;
+        mDockBelow = dockBelow;
+        android.graphics.Insets edge = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+            | android.view.WindowInsets.Type.displayCutout());
+        float air = AIR_DP * mView.getResources().getDisplayMetrics().density;
+        mOpenLeft = RetroUniforms.runsPast(left, edge.left, air);
+        mOpenTop = RetroUniforms.runsPast(top, edge.top, air);
+        mOpenRight = RetroUniforms.runsPast(right, edge.right, air);
+        mOpenBottom = RetroUniforms.runsPastBottom(bottom, edge.bottom, air, dockBelow);
+    }
+
+    @Nullable
+    private static View parentOf(@NonNull View view) {
+        ViewParent parent = view.getParent();
+        return parent instanceof View ? (View) parent : null;
     }
 
     /** {@code view}'s scale and every ancestor's, multiplied. */

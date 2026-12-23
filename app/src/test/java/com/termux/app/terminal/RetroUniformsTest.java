@@ -1,6 +1,7 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -92,6 +93,10 @@ public class RetroUniformsTest {
             u -> u.card(0f, 0f, 1080f, 300f, 0f, 400f),
             u -> u.tuning(1.8f, 0f),
             u -> u.tuning(1f, 0.1f),
+            u -> u.open(true, false, false, false),
+            u -> u.open(false, true, false, false),
+            u -> u.open(false, false, true, false),
+            u -> u.open(false, false, false, true),
             u -> u.picture(true, 0f, false),
             u -> u.picture(false, 1f, false),
             u -> u.picture(false, 0f, true),
@@ -115,5 +120,16 @@ public class RetroUniformsTest {
 
     private static RetroUniforms plain() {
         return new RetroUniforms().place(1080f, 300f, 0f, 0f, 1f, 1f, DENSITY, PERIOD, 1f);
+    }
+
+    /** Sideways, a full-screen pane's ground goes on beside the camera and under the gesture bar. */
+    @Test
+    public void onlyAnEdgeAtTheSystemsOwnStripIsRunPast() {
+        assertTrue("the camera's strip", RetroUniforms.runsPast(136f, 136, 21f));
+        assertTrue("a sliver clear of the gesture bar", RetroUniforms.runsPast(68f, 63, 21f));
+        assertFalse("the Dock stands there", RetroUniforms.runsPast(400f, 136, 21f));
+        assertFalse("the window's own edge", RetroUniforms.runsPast(0f, 0, 21f));
+        assertTrue("the keyboard, a little below", RetroUniforms.runsPastBottom(480f, 63, 21f, false));
+        assertFalse("the Dock's row", RetroUniforms.runsPastBottom(480f, 63, 21f, true));
     }
 }

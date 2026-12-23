@@ -99,6 +99,65 @@ public class RetroEffectBinderTest {
     }
 
     /**
+     * Only a bare pane's ground goes on past it, whichever window of its page it is; a split's pane
+     * is its own card at the same edge.
+     */
+    @Test
+    public void onlyABarePaneIsOpenAtTheWindowsEdge() {
+        FrameLayout room = new FrameLayout(activity);
+        FrameLayout strip = new FrameLayout(activity);
+        root.removeView(pane);
+        root.addView(room);
+        room.addView(strip);
+        strip.addView(pane);
+        View[] bareRoom = {null};
+        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
+            @Override public float card(@NonNull View view, @NonNull float[] rect) {
+                return whole.card(view, rect);
+            }
+
+            @Override public View bareRoom() {
+                return bareRoom[0];
+            }
+        });
+        room.layout(8, 0, 208, 300);
+        strip.layout(0, 0, 200, 300);
+        pane.layout(0, 0, 200, 300);
+        binder.setStyle(PaneRetroStyle.STARFIELD);
+        assertEquals("a card 8 dp in", 0f, binder.mOnScreen.openLeft, 0f);
+
+        bareRoom[0] = room;
+        binder.refresh();
+        assertEquals("a bare pane there", 1f, binder.mOnScreen.openLeft, 0f);
+
+        pane.layout(210, 0, 410, 300);
+        strip.setTranslationX(-210f);
+        binder.refresh();
+        assertEquals("the second window, in front", 1f, binder.mOnScreen.openLeft, 0f);
+
+        room.setTranslationX(600f);
+        binder.refresh();
+        assertEquals("and as it slides", 1f, binder.mOnScreen.openLeft, 0f);
+
+        assertEquals("nothing below", 1f, binder.mOnScreen.openBottom, 0f);
+        View dock = new View(activity);
+        dock.setId(R.id.control_bar);
+        root.addView(dock);
+        dock.layout(0, 300, pane.getRootView().getWidth(), 400);
+        room.layout(8, 0, 208, 300);
+        strip.layout(0, 0, 200, 300);
+        pane.layout(210, 0, 410, 300);
+        binder.refresh();
+        assertEquals("the Dock below", 0f, binder.mOnScreen.openBottom, 0f);
+        dock.setVisibility(View.INVISIBLE);
+        binder.refresh();
+        assertEquals("the app drawer over it", 0f, binder.mOnScreen.openBottom, 0f);
+        dock.setVisibility(View.GONE);
+        binder.refresh();
+        assertEquals("no Dock", 1f, binder.mOnScreen.openBottom, 0f);
+    }
+
+    /**
      * On its way to Home a pane keeps one picture for many frames, its shader run a few times and
      * not once a frame; standing still again it has its rows exactly, whatever it passed.
      */

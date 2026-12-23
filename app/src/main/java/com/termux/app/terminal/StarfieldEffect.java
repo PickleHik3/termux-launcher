@@ -28,6 +28,9 @@ public final class StarfieldEffect {
 
     private static final String LOG_TAG = "StarfieldEffect";
 
+    /** The sky's fade where the pane's ground goes on past it ({@link RetroUniforms#runsPast}). */
+    private static final float FADE_DP = 32f;
+
     private static String f(float v) {
         return Float.toString(v);
     }
@@ -56,6 +59,9 @@ public final class StarfieldEffect {
         + "uniform float4 uCard;\n"
         + "uniform float uRadius;\n"
         + "uniform float uAmount;\n"
+        // How far in from the left, the top, the right and the bottom the sky fades out, in px; 0
+        // for an edge it is cut at.
+        + "uniform float4 uFade;\n"
         // Dave Hoskins' hash without sine (MIT), as the wallpaper's.
         + "float hash21(float2 p) {\n"
         + "    float3 p3 = fract(float3(p.xyx) * 0.1031);\n"
@@ -103,9 +109,13 @@ public final class StarfieldEffect {
         + layerLine(StarfieldSky.FAR, StarfieldSky.FAR.inWallpaperSky ? "uOneSky" : "0.0")
         + layerLine(StarfieldSky.MID, StarfieldSky.MID.inWallpaperSky ? "uOneSky" : "0.0")
         + layerLine(StarfieldSky.NEAR, StarfieldSky.NEAR.inWallpaperSky ? "uOneSky" : "0.0")
+        + "    float4 from = float4(p - uCard.xy, uCard.zw - p);\n"
+        + "    float4 in4 = mix(float4(1.0), smoothstep(float4(0.0), max(uFade, float4(1.0)), from),\n"
+        + "        step(float4(0.5), uFade));\n"
+        + "    float shown = in4.x * in4.y * in4.z * in4.w;\n"
         // Under the text: what it leaves of the glass takes the night (in the pane's own sky) and
         // the stars' light.
-        + "    float open = 1.0 - a;\n"
+        + "    float open = (1.0 - a) * shown;\n"
         + "    float night = " + f(StarfieldSky.NIGHT_TINT) + " * min(uAmount, 1.0) * (1.0 - uOneSky) * open;\n"
         + "    float3 col = clamp(float3(c.rgb) + sky * night + s * uAmount * open, 0.0, 1.0);\n"
         + "    a = max(a + night, max(col.r, max(col.g, col.b)));\n"
@@ -153,6 +163,9 @@ public final class StarfieldEffect {
             shader.setFloatUniform("uCard", pane.cardLeft, pane.cardTop, pane.cardRight, pane.cardBottom);
             shader.setFloatUniform("uRadius", pane.radius);
             shader.setFloatUniform("uAmount", pane.amount);
+            float fade = FADE_DP * pane.density;
+            shader.setFloatUniform("uFade", pane.openLeft * fade, pane.openTop * fade,
+                pane.openRight * fade, pane.openBottom * fade);
             // The effect keeps the uniforms it was made with; the next write starts a new copy.
             return RenderEffect.createRuntimeShaderEffect(shader, "content");
         }

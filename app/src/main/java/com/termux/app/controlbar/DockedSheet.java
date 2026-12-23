@@ -83,7 +83,7 @@ public final class DockedSheet {
     /**
      * Whether one of the keyboard's top corners is square because the Docked bar stands on it:
      * the row across its whole top, or a rail whose outer edge meets that end of the keyboard
-     * ({@code railMeetsEnd}: a rail pushed in by a camera cutout stands off it). The bar is
+     * ({@code railMeetsEnd}: {@link #railMeetsKeyboardEnd}). The bar is
      * square there, so a round keyboard corner under it would leave a wedge of wallpaper. Needs
      * the bar shown and the keyboard in the stack.
      */
