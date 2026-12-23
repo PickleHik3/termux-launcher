@@ -21,7 +21,6 @@ import com.termux.view.TerminalView;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * Runs scrollback search as a strip above the dock with the matches lit in the transcript itself.
@@ -142,10 +141,59 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
     }
 
     @NonNull
-    private Supplier<List<TerminalFindModel.Line>> rowsOf(@NonNull TerminalEmulator emulator) {
+    private TerminalFindModel.Rows rowsOf(@NonNull TerminalEmulator emulator) {
         readRows = emulator.mRows;
         readColumns = emulator.mColumns;
-        return () -> snapshot(emulator);
+        return new PaneRows(emulator);
+    }
+
+    /** The searched pane's rows, numbered as they lay when they were first read ({@link #overlay}). */
+    private final class PaneRows implements TerminalFindModel.Rows {
+        @NonNull private final TerminalEmulator emulator;
+        /** The first row that was on the screen at the last read: those above it change no more. */
+        private int settled;
+
+        PaneRows(@NonNull TerminalEmulator emulator) { this.emulator = emulator; }
+
+        @NonNull
+        @Override
+        public List<TerminalFindModel.Line> read() {
+            overlay.rowsReadFrom(emulator);
+            settled = 0;
+            return readFrom(-emulator.getContent().historyRows());
+        }
+
+        @Nullable
+        @Override
+        public TerminalFindModel.Newer newer() {
+            if (!overlay.readFromScreenOf(emulator)) {
+                // A full-screen program opened or ended: none of the rows read are there.
+                List<TerminalFindModel.Line> all = read();
+                return new TerminalFindModel.Newer(all.get(0).row, all);
+            }
+            int oldest = oldest();
+            List<TerminalFindModel.Line> lines = readFrom(Math.max(oldest, settled));
+            settled = overlay.rowThen(emulator, 0);
+            return new TerminalFindModel.Newer(oldest, lines);
+        }
+
+        @Override
+        public int oldest() {
+            return overlay.readFromScreenOf(emulator)
+                ? overlay.rowThen(emulator, -emulator.getContent().historyRows()) : Integer.MIN_VALUE;
+        }
+
+        @NonNull
+        private List<TerminalFindModel.Line> readFrom(int firstRow) {
+            TerminalContent content = emulator.getContent();
+            int first = overlay.rowNow(emulator, firstRow);
+            List<TerminalFindModel.Line> lines = new ArrayList<>(emulator.mRows - first);
+            for (int row = first; row < emulator.mRows; row++) {
+                lines.add(new TerminalFindModel.Line(overlay.rowThen(emulator, row),
+                    content.text(0, row, emulator.mColumns, row, false, false)));
+            }
+            return lines;
+        }
     }
 
     /** Ends any running session; safe to call from pause, teardown and pane switches. */
@@ -198,9 +246,10 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
         reveal(terminalView, model);
     }
 
-    private static void reveal(@NonNull TerminalView view, @NonNull TerminalFindModel model) {
+    private void reveal(@NonNull TerminalView view, @NonNull TerminalFindModel model) {
         Integer focus = model.focusRow();
-        if (focus != null) view.revealBufferRow(focus, REVEAL_MARGIN_ROWS);
+        if (focus != null && view.mEmulator != null && overlay.readFromScreenOf(view.mEmulator))
+            view.revealBufferRow(overlay.rowNow(view.mEmulator, focus), REVEAL_MARGIN_ROWS);
     }
 
     @Override
@@ -321,24 +370,5 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
     @NonNull
     private String hint(@NonNull TerminalFindModel model) {
         return model.mode() == TerminalFindModel.Mode.TYPING ? "search scrollback" : "n/N · v · y";
-    }
-
-    /**
-     * The transcript as rows, in the emulator's own row coordinates, so a match's row can be handed
-     * straight back to the view. Taken when the first letter is typed or the copy mode entered, and
-     * after that once per size of the pane: re-reading under a running command would move every
-     * match under the cursor.
-     */
-    @NonNull
-    public static List<TerminalFindModel.Line> snapshot(@NonNull TerminalEmulator emulator) {
-        TerminalContent screen = emulator.getContent();
-        int first = -screen.historyRows();
-        List<TerminalFindModel.Line> lines = new ArrayList<>(
-            screen.historyRows() + emulator.mRows);
-        for (int row = first; row < emulator.mRows; row++) {
-            lines.add(new TerminalFindModel.Line(row,
-                screen.text(0, row, emulator.mColumns, row, false, false)));
-        }
-        return lines;
     }
 }

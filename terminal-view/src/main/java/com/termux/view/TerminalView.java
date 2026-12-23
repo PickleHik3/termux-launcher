@@ -1165,9 +1165,11 @@ public final class TerminalView extends View {
             mTopRow = -rowsInHistory;
             clearScrollOffset();
         }
-        if (isSelectingText() || mEmulator.isAutoScrollDisabled() || mTopRow < 0) {
-            // Do not scroll when selecting text or when the user has scrolled up in the
-            // transcript: keep the viewport pinned to the same content while output arrives.
+        boolean findShown = mFindOverlay != null && mFindOverlay.showsOn(mEmulator);
+        if (isSelectingText() || findShown || mEmulator.isAutoScrollDisabled() || mTopRow < 0) {
+            // Do not scroll when selecting text, while a search has something lit, or when the user
+            // has scrolled up in the transcript: keep the viewport pinned to the same content
+            // while output arrives.
             // The user gets back to following the output by scrolling to the bottom or by
             // typing (see snapToBottomForInput()).
             if (-mTopRow + rowShift > rowsInHistory) {
