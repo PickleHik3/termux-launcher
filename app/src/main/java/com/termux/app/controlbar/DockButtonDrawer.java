@@ -469,7 +469,7 @@ final class DockButtonDrawer {
         if (items.isEmpty()) return;
         float plateHeight = dp(DockButtonLook.PLATE_DP);
         int ink = mKit.ink;
-        int accent = mKit.accent;
+        int accent = mKit.litInk();
         float names = 1f;
         for (int i = 0; i < items.size() && i < cells.size() && i < mNames.size() && i < mFaces.size(); i++) {
             NameLine name = mNames.get(i);
