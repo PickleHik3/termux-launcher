@@ -5436,6 +5436,23 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return all;
     }
 
+    /**
+     * Whether the pane showing {@code shell} is in front: a tile of the window in front, or a Float
+     * over what is in front. False in another window or place, under another tab, minimised, or
+     * with no pane.
+     */
+    public boolean shellInFront(@NonNull TerminalSession shell) {
+        long id = paneOfShell(shell);
+        TilingPane pane = id == TilingStack.NO_PANE ? null : mStack.pane(id);
+        if (pane == null || pane.isMinimised()) return false;
+        com.termux.app.tiling.Place place = mStack.current();
+        if (pane.isFloat())
+            return mStack.pinnedFloats().contains(pane) || panesAt(place).contains(pane);
+        if (place.isHome() || !panesAt(place).contains(pane) || shownTabOf(id) != id) return false;
+        Windows.State state = mWindows.get(mStack.workspace(place.workspaceNumber()));
+        return state == null || state.windowOf(id) == state.windowOf(state.focused);
+    }
+
     /** Whether the pane showing {@code shell} is a Float (a tile is not); null when no pane shows it. */
     @Nullable
     public Boolean shellPaneFloats(@NonNull TerminalSession shell) {

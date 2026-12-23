@@ -201,6 +201,17 @@ public class TerminalFindCoordinatorTest {
         assertEquals("tick 35", litText());
     }
 
+    /** A session has four rows at least, however few of them the pane has room for. */
+    @Test
+    public void inAVeryShortPaneTheMatchIsOnTheRowThatShows() {
+        ticks(1, 40);
+        int spacing = mView.mRenderer.getFontLineSpacing();
+        mView.layout(0, 0, 1080, mView.mRenderer.getFontLineSpacingAndAscent() + spacing + 1);
+        search("tick 12");
+        assertEquals("tick 12", litText());
+        assertEquals((int) litRows().first(), mView.getTopRow());
+    }
+
     @Test
     public void aPaneWithoutHeightForAMomentKeepsTheKeys() {
         android.app.Activity activity =

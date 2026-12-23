@@ -907,6 +907,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         showForState();
     }
 
+    /** Hears of each front change while a search is open: its pane may have left. */
+    @Nullable private Runnable mSearchFront;
+
+    public void setSearchFrontListener(@Nullable Runnable listener) {
+        mSearchFront = listener;
+    }
+
     /** Whether something stands in a row Dock's place now. */
     private boolean asideAsked() {
         return (mPaletteShown || mSearchShown) && !mView.form().isRail();
@@ -2581,6 +2588,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The place in front, its panes or Home's page may have changed: the rows are read again. */
     @Override
     public void onFrontChanged() {
+        if (mSearchShown && mSearchFront != null) mSearchFront.run();
         boolean wasFull = mFull.fullScreen();
         boolean wasNavigating = mNavigatingSeen;
         setFullScreen(mDesktop.frontFullScreen());

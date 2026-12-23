@@ -16806,6 +16806,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void holdDesktop(boolean held) {
+            // Edit mode shows the Dock, which a search has put away.
+            if (held) endFindAtOnce();
             // A Linux window promoted to its own surface would not scale with the miniature.
             if (mLinuxWindows != null) mLinuxWindows.holdInViews(held);
             // Every blur level the person tries while choosing a Look stays until they leave.
@@ -23077,6 +23079,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void dismissTerminalSheets() {
+            // The search holds the Dock's place, where the palette opens.
+            endFindAtOnce();
             getTerminalSheetController().dismissAll();
         }
 
@@ -24389,6 +24393,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public void cancelScrollbackFind() {
         if (mFindCoordinator != null) mFindCoordinator.cancel();
+    }
+
+    private void endFindAtOnce() {
+        if (isScrollbackFindActive()) mFindCoordinator.cancelImmediately();
+    }
+
+    /** A search ends as its pane leaves the front: Home, another window or its shell's end. */
+    private void endFindOutOfSight() {
+        if (!isScrollbackFindActive() || mTilingDesktop == null) return;
+        TerminalSession searched = mFindCoordinator.session();
+        if (searched == null || !mTilingDesktop.shellInFront(searched)) mFindCoordinator.cancel();
     }
 
     /** Hardware and external-keyboard strokes claimed by an open find session. */
@@ -37390,6 +37405,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
             });
         dropHintTip();
+        // After the pass the front changed in: ending a search lays the panes out again.
+        bar.setSearchFrontListener(() -> bar.view().post(this::endFindOutOfSight));
         bar.setGestureWatch(new com.termux.app.controlbar.ControlBar.GestureWatch() {
             @Override public void onButtonHint() {
                 if (mFirstRunTips != null) mFirstRunTips.onGesture(com.termux.app.tips.Tip.BUTTON_HOLD);

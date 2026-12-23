@@ -15,6 +15,7 @@ import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 import com.termux.terminal.ClipboardCleanup;
 import com.termux.terminal.TerminalContent;
 import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalFindOverlay;
 import com.termux.view.TerminalView;
 
@@ -127,6 +128,8 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
             return true;
         }
         pane = terminalView;
+        // The keys go through the pane; one that was just floated has lost the focus.
+        if (!terminalView.isFocused()) terminalView.requestFocus();
         terminalView.addOnLayoutChangeListener(paneRoom);
         showBar(container, terminalView);
         host.installFindInterceptor(controller);
@@ -308,6 +311,12 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
             case BLOCK: overlay.selectionMode = TerminalFindOverlay.SELECTION_BLOCK; break;
             default: overlay.selectionMode = TerminalFindOverlay.SELECTION_NONE; break;
         }
+    }
+
+    /** The shell being searched, or null while no search is open. */
+    @Nullable
+    public TerminalSession session() {
+        return pane == null ? null : pane.getCurrentSession();
     }
 
     /**
