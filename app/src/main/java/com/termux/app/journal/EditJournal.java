@@ -74,7 +74,12 @@ public final class EditJournal {
          */
         boolean revertAsStep();
 
-        /** The journal let go of the step {@code token}, the oldest of this domain's: drop it. */
+        /** Whether what this domain refused in the last Revert can go once the widgets are back. */
+        default boolean waitsForWidgets() {
+            return false;
+        }
+
+        /** The journal let go of the step {@code token}: drop it. */
         void forget(long token);
 
         /** Whether the domain's steps outlive a rebuild of the window (carried as text). */
@@ -166,6 +171,11 @@ public final class EditJournal {
         return top.domain == domain && top.token == token;
     }
 
+    /** A domain has a change on its way that is no step yet: a Revert asks it too. */
+    public void touched(@NonNull Domain domain) {
+        if (!mTouched.contains(domain)) mTouched.add(domain);
+    }
+
     /** A domain pushed a step: {@code token} is its handle for it. Call it once the step is kept. */
     public void recorded(@NonNull Domain domain, long token) {
         if (mRestored) {
@@ -177,7 +187,7 @@ public final class EditJournal {
         }
         // Entries whose step is gone must not push out live ones, so they go before the bound.
         prune();
-        if (!mTouched.contains(domain)) mTouched.add(domain);
+        touched(domain);
         Entry entry = new Entry(domain.id(), token, domain);
         if (mGrouping) {
             entry.partner = mGroupLast;
@@ -332,10 +342,11 @@ public final class EditJournal {
     }
 
     /**
-     * Asks each domain with {@code back}; those that refused. The pages go before the widgets,
-     * whose layout names pages by position. A page added in the visit goes only once nothing stands
-     * on it: where one refused, the widgets have left it by now, so it is asked again, and then the
-     * widgets, for the pages that stand right only now.
+     * Asks each domain with {@code back}; those that refused. The widgets and the pages wait for
+     * each other, so they take turns: the widgets first, since an added page goes only once nothing
+     * stands on it and what a removed page held may need the place of a widget added since; then the
+     * pages; then the widgets again, for the pages that are there only now. Another round only when
+     * a page still held something.
      */
     @NonNull
     private static List<Domain> putBack(@NonNull List<Domain> asked,
@@ -346,19 +357,26 @@ public final class EditJournal {
             if (DOMAIN_PAGES.equals(d.id())) pages = d;
             if (DOMAIN_WIDGETS.equals(d.id())) widgets = d;
         }
-        List<Domain> order = new ArrayList<>(asked);
-        if (pages != null && widgets != null && order.indexOf(pages) > order.indexOf(widgets)) {
-            order.remove(pages);
-            order.add(order.indexOf(widgets), pages);
-        }
         List<Domain> refusing = new ArrayList<>();
-        for (Domain d : order) if (!back.test(d)) refusing.add(d);
-        if (widgets != null && refusing.contains(pages) && !refusing.contains(widgets)) {
-            if (back.test(pages)) refusing.remove(pages);
-            if (!back.test(widgets)) refusing.add(widgets);
+        for (Domain d : asked) {
+            if (d == pages && widgets != null) continue;
+            boolean done = back.test(d);
+            if (d == widgets && pages != null) {
+                boolean pagesDone = false;
+                for (int round = 0; round < PAGE_ROUNDS && !pagesDone; round++) {
+                    pagesDone = back.test(pages);
+                    done = back.test(widgets);
+                    if (!pagesDone && !pages.waitsForWidgets()) break;
+                }
+                if (!pagesDone) refusing.add(pages);
+            }
+            if (!done) refusing.add(d);
         }
         return refusing;
     }
+
+    /** How often {@link #putBack} lets the pages wait for the widgets before it gives up. */
+    private static final int PAGE_ROUNDS = 3;
 
     /**
      * What a Revert leaves of the steps before it. A domain that refused still holds its edits, so

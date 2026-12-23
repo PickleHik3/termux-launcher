@@ -127,12 +127,10 @@ public final class PagesJournal implements EditJournal.Domain {
     private static final class Parked {
         final StepStack<Step> steps;
         final Map<Integer, Integer> putBack;
-        final java.util.Set<Integer> added;
 
-        Parked(StepStack<Step> steps, Map<Integer, Integer> putBack, java.util.Set<Integer> added) {
+        Parked(StepStack<Step> steps, Map<Integer, Integer> putBack) {
             this.steps = steps;
             this.putBack = putBack;
-            this.added = added;
         }
     }
 
@@ -143,10 +141,10 @@ public final class PagesJournal implements EditJournal.Domain {
     @NonNull private final StepStack<Step> mSteps = new StepStack<>();
     /** A Home page put back by Undo: its wall id before it went, to the one it has now. */
     @NonNull private final Map<Integer, Integer> mPutBack = new HashMap<>();
-    /** The wall ids of the Home pages added in this visit, whatever became of their steps. */
-    @NonNull private final java.util.Set<Integer> mAdded = new java.util.HashSet<>();
     /** Added Workspaces whose first pane had not arrived when the step was made. */
     @NonNull private final java.util.List<Step> mPending = new java.util.ArrayList<>();
+    /** The last Revert stopped at an added Home page, which goes only once nothing stands on it. */
+    private boolean mHeldByContents;
     @Nullable private EditJournal mJournal;
     /** Takes an added Display place back; null when the pages offer none. */
     @Nullable private com.termux.app.tiling.DisplayPlaceEdit mDisplay;
@@ -170,7 +168,6 @@ public final class PagesJournal implements EditJournal.Domain {
         mJournal = journal;
         mSteps.clear();
         mPutBack.clear();
-        mAdded.clear();
         mPending.clear();
         // Edit mode leaving for a rebuild detaches after parking: the parked steps stay for the
         // rebuilt window's attach, which takes them or lets them go.
@@ -180,15 +177,14 @@ public final class PagesJournal implements EditJournal.Domain {
         if (parked != null && journal.awaits(EditJournal.DOMAIN_PAGES)) {
             mSteps.copyFrom(parked.steps);
             mPutBack.putAll(parked.putBack);
-            mAdded.addAll(parked.added);
         }
         journal.register(this);
     }
 
     /** The window is being rebuilt under edit mode: the steps wait for the rebuilt window's domain. */
     public void park() {
-        sParked = mJournal != null && !mSteps.isEmpty()
-            ? new Parked(mSteps.copy(), new HashMap<>(mPutBack), new java.util.HashSet<>(mAdded)) : null;
+        sParked = mJournal != null && !(mSteps.isEmpty() && mPutBack.isEmpty())
+            ? new Parked(mSteps.copy(), new HashMap<>(mPutBack)) : null;
     }
 
     /** Home page {@code to} is the one that stood at {@code from}. */
@@ -205,9 +201,7 @@ public final class PagesJournal implements EditJournal.Domain {
 
     public void addedHomePage(int index) {
         int id = mOps.homePageId(index);
-        if (id < 0) return;
-        mAdded.add(id);
-        record(new Step(Kind.ADD_HOME, id, 0, index, null));
+        if (id >= 0) record(new Step(Kind.ADD_HOME, id, 0, index, null));
     }
 
     /** The newest pane id now: taken just before a Workspace is added, so its fresh pane is above it. */
@@ -448,11 +442,15 @@ public final class PagesJournal implements EditJournal.Domain {
         java.util.List<Undone> undone = new java.util.ArrayList<>();
         java.util.List<Step> covers = new java.util.ArrayList<>();
         boolean all = true;
+        mHeldByContents = false;
         for (Step step : standing()) {
             Undone again = undone(step);
             // This one and those before it stand; what went back so far is a step of its own.
             all = take(step);
-            if (!all) break;
+            if (!all) {
+                mHeldByContents = step.kind == Kind.ADD_HOME;
+                break;
+            }
             step.taken = true;
             covers.add(step);
             if (again != null) undone.add(again);
@@ -477,15 +475,18 @@ public final class PagesJournal implements EditJournal.Domain {
         return out;
     }
 
-    /** Whether Home page {@code id} was added in this visit, there or not. */
-    public boolean addedInVisit(int id) {
-        for (int added : mAdded) if (idNow(added) == idNow(id)) return true;
-        return false;
+    /** Whether the visit added Home page {@code id}, and Revert has still to take it away. */
+    public boolean takesBack(int id) {
+        return stands(Kind.ADD_HOME, id);
     }
 
-    /** Whether Home page {@code id} was added in this visit by a step that is still to be taken back. */
-    public boolean takesBack(int id) {
-        for (Step step : standing()) if (step.kind == Kind.ADD_HOME && idNow(step.id) == idNow(id)) return true;
+    /** Whether the visit removed Home page {@code id}, and Revert has still to put it back. */
+    public boolean putsBack(int id) {
+        return stands(Kind.REMOVE_HOME, id);
+    }
+
+    private boolean stands(Kind kind, int id) {
+        for (Step step : standing()) if (step.kind == kind && idNow(step.id) == idNow(id)) return true;
         return false;
     }
 
@@ -495,13 +496,21 @@ public final class PagesJournal implements EditJournal.Domain {
     }
 
     @Override public boolean revertAll() {
+        mHeldByContents = false;
         for (Step step : standing()) {
-            if (!take(step)) return false;
+            if (!take(step)) {
+                mHeldByContents = step.kind == Kind.ADD_HOME;
+                return false;
+            }
             // Should an older one refuse, Undo passes over this one.
             step.taken = true;
         }
         mSteps.clear();
         return true;
+    }
+
+    @Override public boolean waitsForWidgets() {
+        return mHeldByContents;
     }
 
     @Override public void forget(long token) {

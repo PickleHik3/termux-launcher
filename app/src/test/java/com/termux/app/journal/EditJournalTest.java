@@ -226,6 +226,20 @@ public class EditJournalTest {
         assertEquals(0, journal.changes());
     }
 
+    /** A Workspace that stays open asks before it closes: once, not again for the widgets' sake. */
+    @Test
+    public void pagesThatRefuseForThemselvesAreAskedOnce() {
+        Fake pages = new Fake(EditJournal.DOMAIN_PAGES, true, journal, log);
+        Fake widgets = new Fake(EditJournal.DOMAIN_WIDGETS, true, journal, log);
+        pages.step();
+        widgets.step();
+        pages.refuseRevert = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revertAsStep());
+
+        assertEquals("[revert widgets, revert pages, revert widgets]", log.toString());
+    }
+
     @Test
     public void theRevertButtonDropsStepsThatCancelledOut() {
         Fake looks = new Fake("looks", true, journal, log);

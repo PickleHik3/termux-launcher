@@ -2966,6 +2966,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     @Nullable private EditSnapshot editSnapshot;
+    /** Home as the edit mode visit opened on it, for its pages: the visit can change those first. */
+    @Nullable private EditSnapshot visitPagesOpened;
     /** The layout before each change the session made, oldest first: Undo takes the last. */
     private final StepStack<EditSnapshot> editHistory = new StepStack<>();
     @Nullable private EditJournal editJournal;
@@ -3398,28 +3400,32 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /**
      * {@code opening} laid on Home's pages as they stand, for a Revert. A page is known by its id:
-     * the visit may have moved it, or put it back under a new one. A page the visit added is not
-     * part of the opening layout, even where a widget was first touched after it came: one that
-     * still stands keeps its place, empty, for the pages' own Undo to take away with its name and
-     * Look, and one already taken away is not made again.
+     * the visit may have moved it, or put it back under a new one. Which pages there were, and in
+     * what order, is what the visit opened on ({@link #visitPagesOpened}): {@code opening} is only
+     * taken at the first widget change. A page the visit added keeps its place, empty, and one it
+     * removed is left out, until the pages' own Undo takes the one away or puts the other back.
      */
     @NonNull
     private EditSnapshot openingOnPagesNow(@NonNull EditSnapshot opening) {
         com.termux.app.overview.PagesJournal visit = host.visitPages();
-        if (visit == null) return opening;
+        EditSnapshot opened = visitPagesOpened;
+        if (visit == null || opened == null) return opening;
         LauncherWidgetRepository repository = widgets.repository();
         java.util.Set<Integer> added = new java.util.TreeSet<>();
         for (int page = 0; page < repository.pageCount(); page++) {
             if (visit.takesBack(repository.pageIdAt(page))) added.add(page);
         }
         List<Integer> order = new ArrayList<>();
-        List<Integer> standing = new ArrayList<>();
-        for (int id : opening.pageIds) {
-            if (visit.addedInVisit(id)) continue;
+        for (int id : opened.pageIds) if (!visit.putsBack(id)) order.add(visit.homePageNow(id));
+        // One that came since by itself, for what a smaller grid left no room for, is Home's too.
+        for (LauncherWidgetRecord was : opening.records) {
+            if (was.page < 0 || was.page >= opening.pageIds.size()) continue;
+            int id = opening.pageIds.get(was.page);
             int now = visit.homePageNow(id);
-            order.add(now);
-            if (repository.indexOfPage(now) >= 0) standing.add(now);
+            if (!order.contains(now) && !visit.putsBack(id) && !visit.takesBack(id)) order.add(now);
         }
+        List<Integer> standing = new ArrayList<>();
+        for (int id : order) if (repository.indexOfPage(id) >= 0) standing.add(id);
         // Pages the visit moved stand in their opening order again; one its widgets left empty has
         // gone meanwhile, and comes back between the same neighbours.
         standing.sort(java.util.Comparator.comparingInt(repository::indexOfPage));
@@ -3432,18 +3438,25 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         List<LauncherWidgetRecord> records = new ArrayList<>();
         for (LauncherWidgetRecord was : opening.records) {
-            Integer place = was.page < 0 || was.page >= opening.pageIds.size() ? null
-                : places.get(visit.homePageNow(opening.pageIds.get(was.page)));
+            Integer place = placeOf(was.page, opening, visit, places);
             if (place != null) records.add(was.withPage(place));
         }
         java.util.Set<Integer> fresh = new java.util.HashSet<>(added);
-        for (int page : opening.freshPages) {
-            Integer place = page < 0 || page >= opening.pageIds.size() ? null
-                : places.get(visit.homePageNow(opening.pageIds.get(page)));
+        for (int page : opened.freshPages) {
+            Integer place = placeOf(page, opened, visit, places);
             if (place != null) fresh.add(place);
         }
         int count = added.isEmpty() ? next : Math.max(next, java.util.Collections.max(added) + 1);
         return new EditSnapshot(records, Math.max(1, count), opening.pageIds, fresh);
+    }
+
+    /** Where {@code layout}'s page {@code page} goes, of {@code places} by the id a page has now; null for nowhere. */
+    @Nullable
+    private static Integer placeOf(int page, @NonNull EditSnapshot layout,
+                                   @NonNull com.termux.app.overview.PagesJournal visit,
+                                   @NonNull java.util.Map<Integer, Integer> places) {
+        return page < 0 || page >= layout.pageIds.size() ? null
+            : places.get(visit.homePageNow(layout.pageIds.get(page)));
     }
 
     /** Whether two records of one widget differ in what its card changes: its Opacity and its own settings. */
@@ -5610,7 +5623,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * carried order finds them again. In memory, as edit mode's carry is.
      */
     private static final class ParkedHistory {
-        @NonNull final EditSnapshot opening;
+        /** Null while no widget has been touched. */
+        @Nullable final EditSnapshot opening;
+        @Nullable final EditSnapshot pagesOpened;
         @NonNull final StepStack<EditSnapshot> steps;
         /** The visit's adds and the built-ins its replacements took off, which Undo still answers for. */
         @NonNull final java.util.Set<Integer> adds;
@@ -5620,11 +5635,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         /** A sheet add waiting on Android's bind or configure screen, whose step is still to record. */
         @Nullable final PendingAdd pendingAdd;
 
-        ParkedHistory(@NonNull EditSnapshot opening, @NonNull StepStack<EditSnapshot> steps,
+        ParkedHistory(@Nullable EditSnapshot opening, @Nullable EditSnapshot pagesOpened,
+                      @NonNull StepStack<EditSnapshot> steps,
                       @NonNull java.util.Set<Integer> adds,
                       @NonNull java.util.Map<Integer, LauncherWidgetRecord> replaced,
                       @NonNull java.util.Set<Integer> held, @Nullable PendingAdd pendingAdd) {
             this.opening = opening;
+            this.pagesOpened = pagesOpened;
             this.steps = steps;
             this.adds = new java.util.HashSet<>(adds);
             this.replaced = new java.util.HashMap<>(replaced);
@@ -5780,7 +5797,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 parkedHistory = null;
                 editModeVisit = true;
                 pane.setEditModeOwnsTouch(true);
-                // A rebuilt window's visit: the history parked over the rebuild is this visit's.
+                // A rebuilt window's visit: the history parked over the rebuild is this visit's. The
+                // pages join the journal after the widgets, so what they carried still waits here.
+                boolean carriesOn = parked != null && (journal.awaits(EditJournal.DOMAIN_WIDGETS)
+                    || journal.awaits(EditJournal.DOMAIN_PAGES));
+                visitPagesOpened = carriesOn ? parked.pagesOpened : layoutNow();
                 if (parked != null && editSnapshot == null && editHistory.isEmpty()
                     && journal.awaits(EditJournal.DOMAIN_WIDGETS)) {
                     editSnapshot = parked.opening;
@@ -5804,6 +5825,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             thingHandle = null;
             if (edit != null) exitEditMode();
             editSnapshot = null;
+            visitPagesOpened = null;
             editHistory.clear();
             visitAdds.clear();
             visitReplaced.clear();
@@ -5821,8 +5843,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @Override public void park() {
             EditSnapshot opening = editSnapshot != null ? editSnapshot
                 : pendingAdd != null ? pendingAdd.mark : null;
-            parkedHistory = editModeVisit && opening != null
-                ? new ParkedHistory(opening, editHistory.copy(), visitAdds, visitReplaced, visitHeld,
+            parkedHistory = editModeVisit
+                ? new ParkedHistory(opening, visitPagesOpened, editHistory.copy(), visitAdds, visitReplaced, visitHeld,
                     pendingAdd) : null;
         }
 
