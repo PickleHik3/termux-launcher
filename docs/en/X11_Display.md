@@ -264,7 +264,9 @@ Audio** control it, both on by default.
   close them, and when you choose Exit in the notification; it suspends its output when idle, so it costs next to nothing. It plays through
   AAudio, or OpenSL ES on a phone where AAudio will not open. If it stops, it starts again at
   once; after three stops within a minute it stays off and the page says so, until your next
-  terminal or Linux app.
+  terminal or Linux app. On the Termux edition the launcher also installs tlstore's
+  `pulse-aaudio-sink`, a small fix that keeps sound working after a pause. After you remove it
+  (`tlstore remove pulse-aaudio-sink`) the launcher does not add it again by itself.
 - **Media controls.** A Linux player that speaks MPRIS (kew, Firefox, VLC, mpv with its MPRIS
   plugin and most desktop players) shows in Android's media controls: the notification, the lock
   screen, Bluetooth buttons, and the launcher's own media widgets, with its title, artist and

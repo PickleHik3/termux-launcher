@@ -174,7 +174,7 @@ public final class InstallRun {
     static final String KEY_WAITING = "launcher_install_waiting";
 
     @SuppressLint("StaticFieldLeak") // the application context only
-    @Nullable private static InstallRun instance;
+    @Nullable private static volatile InstallRun instance;
 
     @NonNull private final Context app;
     @NonNull private final Handler main = new Handler(Looper.getMainLooper());
@@ -314,6 +314,12 @@ public final class InstallRun {
     /** Whether a run holds the package manager now; any thread (Mesa's first setup checks it off the main thread). */
     public boolean busy() {
         return state == State.RUNNING;
+    }
+
+    /** {@link #busy} for a caller off the main thread that has no run in hand; false before the first {@link #get}. */
+    public static boolean isBusy() {
+        InstallRun run = instance;
+        return run != null && run.busy();
     }
 
     @MainThread

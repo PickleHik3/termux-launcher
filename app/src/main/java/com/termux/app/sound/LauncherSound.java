@@ -44,7 +44,8 @@ import java.util.concurrent.TimeUnit;
  * app ({@link #onNeed}) — and nothing runs at all while the Sound switch is off, while
  * {@code pulseaudio} is not installed, or while the user has a setup of their own (decision 7).
  * A need that found no {@code pulseaudio} is met when one is installed ({@link ServerArrival}):
- * the terminal it was installed from would otherwise autospawn Termux's own server.
+ * the terminal it was installed from would otherwise autospawn Termux's own server. A server
+ * without the fixed AAudio sink is brought it ({@link SoundAddOn}).
  * The server, the bus and the helper are the launcher's own children, each watched by a thread
  * that blocks on its exit ({@link SupervisedProcess}); no timer and no poll keeps any of it alive.
  *
@@ -126,6 +127,8 @@ public final class LauncherSound {
     private boolean mediaRunning;
     /** Starts a server that is installed after it was needed; worker only. */
     @NonNull private final ServerArrival arrival;
+    /** Installs the fixed AAudio sink for a server that lacks it; worker only. */
+    @NonNull private final SoundAddOn addOn;
     /** Watches the prefix's {@code bin} while {@code pulseaudio} is not there; worker only. */
     @Nullable private FileObserver binWatch;
 
@@ -168,6 +171,15 @@ public final class LauncherSound {
             @Override public void arrived() {
                 Logger.logInfo(LOG_TAG, "pulseaudio was installed; starting the launcher's server");
                 ensureRunning(true);
+            }
+        });
+        addOn = new SoundAddOn(this.context, new SoundAddOn.Host() {
+            @Override public void later(long delayMs, @NonNull Runnable task) {
+                main.postDelayed(() -> worker.execute(task), delayMs);
+            }
+
+            @Override public void installed() {
+                ensureFixedSink();
             }
         });
     }
@@ -244,6 +256,7 @@ public final class LauncherSound {
             DistroDisplayProfile.refreshInstalled();
             // An install the watch missed.
             if (status == Status.NOT_INSTALLED && canExecute(SoundPaths.PULSEAUDIO)) arrival.appeared();
+            if (addOn.waits()) ensureFixedSink();
             try {
                 if (!soundEnabled() || status != Status.RUNNING) return;
                 if (Boolean.TRUE.equals(userSetup)) return;
@@ -351,6 +364,7 @@ public final class LauncherSound {
             }
             ensureBus();
             ensureMedia();
+            ensureFixedSink();
         } catch (IOException | RuntimeException e) {
             Logger.logErrorExtended(LOG_TAG, "Sound did not start: " + e.getMessage());
         }
@@ -379,6 +393,38 @@ public final class LauncherSound {
         if (binWatch == null) return;
         binWatch.stopWatching();
         binWatch = null;
+    }
+
+    /**
+     * A server running on Termux's AAudio sink, which hangs after a pause, moves to the fixed one:
+     * at once when it is installed and nothing plays or records, else at a later need. When it is
+     * not installed, {@link SoundAddOn} sees to that.
+     */
+    private void ensureFixedSink() {
+        if (!server.isWanted() || status != Status.RUNNING) return;
+        if (sink == SoundFiles.Sink.FIXED_AAUDIO) {
+            addOn.isHere(true);
+            return;
+        }
+        // Refused already, or a phone whose AAudio will not open: the fixed module is no help.
+        if (fixedRefused || sink != SoundFiles.Sink.AAUDIO) return;
+        if (!SoundOverlay.check()) {
+            addOn.look();
+            return;
+        }
+        addOn.isHere(false);
+        if (!nothingStreams()) return;
+        Logger.logInfo(LOG_TAG, "The fixed AAudio sink is installed; starting the server again with it");
+        server.restart(LauncherSound::killOwnServers);
+    }
+
+    /** Whether no client plays or records, paused ones included; false when the server does not say. */
+    private boolean nothingStreams() {
+        for (String kind : new String[] {"sink-inputs", "source-outputs"}) {
+            String listed = runCommand(SoundFiles.argv(SoundPaths.PACTL, "list", "short", kind));
+            if (listed == null || !listed.trim().isEmpty()) return false;
+        }
+        return true;
     }
 
     /** Whether the installed server runs, its libraries included. */

@@ -33,7 +33,10 @@ holds the fixed module (`recipes/cross/build-pulse-aaudio-sink.sh` there); `Soun
 while its `PULSEAUDIO_VERSION` names the installed release, through the server's module search
 path (PulseAudio finds a module's entry points by its file name, so it cannot be loaded by path).
 A fixed module that will not load falls back to Termux's, then to OpenSL ES. Linux-app setup
-installs the item; an existing install needs `tlstore install pulse-aaudio-sink` once.
+installs the item, and `SoundAddOn` installs it for any other server that runs without it (Termux
+edition, when the store's copy fits; a server with nothing streaming restarts to use it).
+`$PREFIX/var/lib/termux-launcher/sound/had-pulse-aaudio-sink` marks that it was here once, so one
+the user removes stays removed; delete the marker to test the install again.
 
 ## proot-distro behaves differently from its help text
 
