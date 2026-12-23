@@ -4318,7 +4318,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
             Set<Long> panesBefore = mPagePanes.put(number, panesNow);
             if (number == current && wasBare != null && wasBare != anyBare && fullScreen == null
-                && Float.isNaN(slid) && !mView.isResizingGap()) {
+                && !leftFullScreen && Float.isNaN(slid) && !mView.isResizingGap()) {
                 mView.armSplitSlide(number, splitOpened(anyBare, panesBefore, state.focused));
             }
             page.setPanes(shown, fullScreen != null ? 0f : scroll,

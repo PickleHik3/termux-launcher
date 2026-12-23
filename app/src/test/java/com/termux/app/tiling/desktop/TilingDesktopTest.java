@@ -899,9 +899,9 @@ public class TilingDesktopTest {
         assertEquals("and finds it as it left it", grid, frame(desktop, 1).textTopInsetPx());
     }
 
-    @Test public void aSwipeBackFromABareWindowFollowsTheFinger() {
-        TilingDesktop desktop = start();
-        desktop.setPaneLook(new PaneLook.Source() {
+    /** A window of one tile stands bare, edge to edge, as on a new install. */
+    @NonNull private static PaneLook.Source bareLook() {
+        return new PaneLook.Source() {
             @Override public int gapDp() { return 4; }
             @Override public int cornerDp() { return 12; }
             @Override public int glassOpacity() { return 100; }
@@ -912,7 +912,12 @@ public class TilingDesktopTest {
             @Override public int linuxOpacity(@NonNull String appId) { return 100; }
             @NonNull @Override public String appIdOf(long linuxId) { return ""; }
             @Override public boolean frameSinglePane() { return false; }
-        });
+        };
+    }
+
+    @Test public void aSwipeBackFromABareWindowFollowsTheFinger() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
@@ -1257,8 +1262,17 @@ public class TilingDesktopTest {
     }
 
     /** The row slid in from its first window, over bare wallpaper, each time full screen was left. */
-    @Test public void leavingFullScreenTheRowStandsWhereItWas() {
+    @Test public void leavingFullScreenThePanesStandWhereTheyWere() {
+        leaveFullScreen(false);
+    }
+
+    @Test public void leavingFullScreenABareWindowStandsWhereItWas() {
+        leaveFullScreen(true);
+    }
+
+    private void leaveFullScreen(boolean bare) {
         TilingDesktop desktop = start();
+        if (bare) desktop.setPaneLook(bareLook());
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
@@ -1270,6 +1284,7 @@ public class TilingDesktopTest {
         idle();
         assertTrue(desktop.setFrontFullScreen(false));
         assertEquals(rest, strip.getTranslationX(), 0f);
+        assertTrue("nor does the pane start from its full-screen place", slides(desktop).isEmpty());
     }
 
     /** {@link #twoRows} with Fit panes off: the gap between them pushes. */
