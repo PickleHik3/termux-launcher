@@ -885,6 +885,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mPinnedLook = look;
         mDeck.container = look.outline();
         mDeck.reflection = look.reflection();
+        mFrequent.setReflections(look.drawsReflection(mReflections));
         place();
         mDeckDrawer.invalidateContent();
         mFrequent.invalidateContent();
@@ -7393,7 +7394,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean reflections = !(asks.batterySaver || asks.outlineText || asks.highContrast);
         if (reflections == mReflections) return;
         mReflections = reflections;
-        mFrequent.setReflections(reflections);
+        mFrequent.setReflections(mPinnedLook.drawsReflection(reflections));
         mDeckDrawer.invalidateContent();
         invalidate();
     }
