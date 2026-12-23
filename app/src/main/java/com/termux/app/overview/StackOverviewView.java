@@ -390,7 +390,9 @@ final class StackOverviewView extends FrameLayout {
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        titleParams.setMarginEnd(res(R.dimen.overview_glyph_gap));
+        header.addView(title, titleParams);
         // The places not placed yet, beside Edit: each glyph is dragged to a row, or tapped.
         header.addView(mGlyphs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             res(R.dimen.overview_stack_edit_height)));

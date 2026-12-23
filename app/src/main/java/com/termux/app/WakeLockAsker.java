@@ -1,6 +1,8 @@
 package com.termux.app;
 
 import android.os.FileObserver;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
@@ -22,22 +24,19 @@ final class WakeLockAsker {
     private static final String SCRIPT = "termux-wake-lock";
     /** A start later than this after its script opened is another one's. */
     private static final long BELONGS_MS = 15_000;
+    private static final long LOOK_AGAIN_MS = 1_000;
+    private static final int LOOKS = 60;
 
     @NonNull private final File mFile = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, SCRIPT);
     @Nullable private FileObserver mWatch;
-    /** Waits in the script's folder for it to come back; only while it is gone. */
-    @Nullable private FileObserver mWait;
+    private final Handler mLooks = new Handler(Looper.getMainLooper());
     @Nullable private String mPane;
     private long mSeenAt;
 
     /** Watches the script once it is there: a first start comes before the terminal is installed. */
     synchronized void watch() {
         if (mWatch != null) return;
-        if (!mFile.exists()) {
-            awaitScript();
-            if (!mFile.exists()) return;
-        }
-        stopWaiting();
+        if (!mFile.exists()) return;
         mWatch = new FileObserver(mFile.getPath(),
                 FileObserver.OPEN | FileObserver.DELETE_SELF | FileObserver.MOVE_SELF) {
             @Override public void onEvent(int event, @Nullable String path) {
@@ -48,38 +47,26 @@ final class WakeLockAsker {
         mWatch.startWatching();
     }
 
-    /** An update takes the old file away some time before it puts the new one there. */
-    private void awaitScript() {
-        File folder = mFile.getParentFile();
-        if (mWait != null || folder == null || !folder.isDirectory()) return;
-        mWait = new FileObserver(folder.getPath(), FileObserver.CREATE | FileObserver.MOVED_TO) {
-            @Override public void onEvent(int event, @Nullable String path) {
-                if (SCRIPT.equals(path)) returned(this);
-            }
-        };
-        mWait.startWatching();
-    }
-
-    private synchronized void returned(@NonNull FileObserver wait) {
-        if (mWait == wait) watch();
-    }
-
-    private void stopWaiting() {
-        if (mWait != null) mWait.stopWatching();
-        mWait = null;
-    }
-
     synchronized void stop() {
-        stopWaiting();
+        mLooks.removeCallbacksAndMessages(null);
         if (mWatch != null) mWatch.stopWatching();
         mWatch = null;
     }
 
-    /** An update put another file in its place. */
+    /**
+     * An update puts another file in its place, some time after it took this one away: looked for a
+     * few times. Not by watching the folder, which LauncherSound may: a process has one watch for each
+     * file, and whoever stops it stops it for both.
+     */
     private synchronized void replaced(@NonNull FileObserver watch) {
         if (mWatch != watch) return;
         stop();
+        lookAgain(LOOKS);
+    }
+
+    private synchronized void lookAgain(int looks) {
         watch();
+        if (mWatch == null && looks > 0) mLooks.postDelayed(() -> lookAgain(looks - 1), LOOK_AGAIN_MS);
     }
 
     private void opened() {
