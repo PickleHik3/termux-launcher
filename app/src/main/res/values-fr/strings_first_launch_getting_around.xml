@@ -45,8 +45,8 @@
     <string name="fl_around_panes_split_2">Fermer : la touche Trmx, puis W.</string>
     <string name="fl_around_panes_minimise_1">Sur l’accueil, appuyez sur la pastille d’un panneau flottant, puis sur le moins. Appuyez sur sa pastille au-dessus du Dock pour le rappeler.</string>
     <string name="fl_around_panes_stack_1">Empiler : déposez un panneau au milieu d’un autre.</string>
-    <string name="fl_around_panes_stack_2">Désempiler : appuyez sur son onglet, puis faites-le glisser hors du groupe.</string>
-    <string name="fl_around_panes_move_1">Déplacer : appuyez sur la pastille, puis faites-la glisser sur un autre panneau.</string>
+    <string name="fl_around_panes_stack_2">Désempiler : appuyez un instant sur son onglet, puis faites-le glisser hors du groupe.</string>
+    <string name="fl_around_panes_move_1">Déplacer : appuyez un instant sur la pastille, puis faites-la glisser sur un autre panneau.</string>
     <string name="fl_around_panes_move_2">Redimensionner : faites glisser l’espace entre deux panneaux.</string>
     <string name="fl_around_palette_title">Palette de commandes</string>
     <string name="fl_around_palette_line">Une recherche pour applis, actions et fenêtres ouvertes</string>

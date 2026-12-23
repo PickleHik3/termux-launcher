@@ -6943,6 +6943,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mStrayed = true;
             removeCallbacks(mHold);
             mMainHandler.removeCallbacks(mButtonHold);
+            mMainHandler.removeCallbacks(mDimmedHold);
             return true;
         }
         mStrayed = false;

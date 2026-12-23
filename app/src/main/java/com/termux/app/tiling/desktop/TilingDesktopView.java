@@ -1562,6 +1562,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * gap drag, a swipe) go on as ever; null stops.
      */
     public void setPaneTap(@Nullable Runnable tap) {
+        // A title bar's finger moving the screen now would lift as a tap's, and its drag never end.
+        if (tap != null && mTouchDown && (mPlaceDragging || mRowDragPage != null)) cancelChildren(null);
         mPaneTap = tap;
     }
 
