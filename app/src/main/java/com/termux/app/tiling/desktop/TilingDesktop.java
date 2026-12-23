@@ -4472,22 +4472,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // Each window by its own panes: one that turns moves though another in the row stays bare.
             Set<Long> bareNow = new HashSet<>();
             Set<Long> front = new HashSet<>();
-            int frontColumn = -1;
-            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-                if (p.paneId == state.focused) frontColumn = p.column;
-            }
             for (ScrollingLayoutPolicy.Placement p : layout.placements) {
                 if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareNow.add(p.paneId);
-                if (p.column == frontColumn) front.add(p.paneId);
+                if (p.column == state.first) front.add(p.paneId);
             }
-            Set<Long> bareBefore = mPageBare.put(number, bareNow);
             Set<Long> panesNow = new HashSet<>();
             for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
-            Set<Long> panesBefore = mPagePanes.put(number, panesNow);
+            PageShown now = new PageShown(panesNow, bareNow, state.first);
+            PageShown before = mPageShown.put(number, now);
             if (number == current && fullScreen == null && !leftFullScreen && Float.isNaN(slid)
-                && !mView.isResizingGap() && turned(bareBefore, bareNow, panesBefore, front)) {
-                mView.armSplitSlide(number, splitOpened(
-                    front.size() > 1 && !bareNow.contains(state.focused), panesBefore, state.focused));
+                && !mView.isResizingGap() && before != null && turned(before, now, front)) {
+                boolean split = front.size() > 1 && !bareNow.contains(state.focused);
+                mView.armSplitSlide(number, splitOpened(split, before.panes, state.focused));
             }
             page.setPanes(shown, fullScreen != null ? 0f : scroll,
                 fullScreen != null ? fullScreen.id() : state.focused, live,
@@ -5703,20 +5699,35 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     @Nullable private BareGroundSink mBareGroundSink;
-    /** The panes each page showed bare at its last render, for the split motion. */
-    @NonNull private final Map<Integer, Set<Long>> mPageBare = new HashMap<>();
+    /** What a page showed at a render, which the next one's motion goes by. */
+    private static final class PageShown {
+        @NonNull final Set<Long> panes;
+        /** The panes of its bare windows. */
+        @NonNull final Set<Long> bare;
+        /** The window in front, by its place in the row. */
+        final int first;
+
+        PageShown(@NonNull Set<Long> panes, @NonNull Set<Long> bare, int first) {
+            this.panes = panes;
+            this.bare = bare;
+            this.first = first;
+        }
+    }
+
+    /** What each page showed at its last render. */
+    @NonNull private final Map<Integer, PageShown> mPageShown = new HashMap<>();
 
     /**
      * Whether a render moves as a split does: the page went from having a bare window to having
-     * none or back, or a pane of the window in {@code front} that showed {@code before} too went
-     * bare or was framed. The second alone tells it where another window in the row stays bare.
+     * none or back, or a pane of the window in {@code front} that showed before too went bare or
+     * was framed. The second alone tells it where another window in the row stays bare; not while
+     * the row runs to another window, which a pane moved there goes with.
      */
-    private static boolean turned(@Nullable Set<Long> bareBefore, @NonNull Set<Long> bareNow,
-                                  @Nullable Set<Long> before, @NonNull Set<Long> front) {
-        if (bareBefore == null) return false;
-        if (bareBefore.isEmpty() != bareNow.isEmpty()) return true;
+    private static boolean turned(@NonNull PageShown before, @NonNull PageShown now, @NonNull Set<Long> front) {
+        if (before.bare.isEmpty() != now.bare.isEmpty()) return true;
+        if (before.first != now.first) return false;
         for (long pane : front) {
-            if (before != null && before.contains(pane) && bareBefore.contains(pane) != bareNow.contains(pane)) return true;
+            if (before.panes.contains(pane) && before.bare.contains(pane) != now.bare.contains(pane)) return true;
         }
         return false;
     }
@@ -5731,8 +5742,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return split && before != null && !before.contains(focused) ? focused : TilingStack.NO_PANE;
     }
 
-    /** The panes each page showed at its last render: a split's opened pane is the one new among them. */
-    @NonNull private final Map<Integer, Set<Long>> mPagePanes = new HashMap<>();
     private long mBareFront = TilingStack.NO_PANE;
     private int mBareFrontPage;
     /** Each page's tile focused last: the chrome's window while a Float holds the focus. */

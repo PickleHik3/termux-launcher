@@ -1027,6 +1027,46 @@ public class TilingDesktopTest {
         assertTrue(slides(desktop).get(0).split());
     }
 
+    /** A Float with the focus stands over the app's window, which is still the one that moves. */
+    @Test public void aLinuxAppUnderAFocusedFloatGrowsItsFrameToo() {
+        TilingDesktop desktop = start();
+        host.motion = true;
+        boolean[] frames = {false, false};
+        desktop.setPaneLook(framingLook(frames));
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.run(TilingInput.Command.FLOAT);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
+        assertTrue("a Float has the focus", desktop.floatsInFront());
+        assertTrue("nothing slides at rest", slides(desktop).isEmpty());
+
+        frames[1] = true;
+        desktop.setPaneLook(framingLook(frames));
+        assertEquals("the frame grows in", 1, slides(desktop).size());
+    }
+
+    /** The row runs to the window a pane moves into: nothing slides against it. */
+    @Test public void aPaneMovedOutOfASplitBesideABareWindowLeavesTheRowItsRun() {
+        TilingDesktop desktop = start();
+        host.motion = true;
+        desktop.setPaneLook(framingLook(new boolean[] {false, false}));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        long second = desktop.frontFocusedPaneId();
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        desktop.focusPane(second);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
+        assertTrue("the app is bare", fieldOf(frame(desktop, desktop.paneOfLinux(70)), "mBare") == Boolean.TRUE);
+        assertTrue("the split is framed", fieldOf(frame(desktop, second), "mBare") == Boolean.FALSE);
+        assertTrue("nothing slides at rest", slides(desktop).isEmpty());
+
+        desktop.run(TilingInput.Command.MOVE_RIGHT);
+        assertTrue("no split slide", slides(desktop).isEmpty());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
+        assertTrue("the moved pane is bare", fieldOf(frame(desktop, second), "mBare") == Boolean.TRUE);
+    }
+
     /** Terminal bare, app framed, one tab group: showing the other tab is no split, so nothing opens. */
     @Test public void aTabSwitchFromABareTerminalToAFramedAppOpensNothing() {
         host.motion = true;

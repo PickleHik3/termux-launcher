@@ -22,11 +22,4 @@ public class SplitOpenedTest {
         assertEquals(TilingStack.NO_PANE,
             TilingDesktop.splitOpened(true, new HashSet<>(Arrays.asList(3L, 7L)), 3L));
     }
-
-    @Test
-    public void aWindowOfOneTileOpensNothing() {
-        // A tab group alone in its window shows another tab: the pane is new, the tile is not.
-        assertEquals(TilingStack.NO_PANE,
-            TilingDesktop.splitOpened(false, new HashSet<>(Arrays.asList(3L)), 7L));
-    }
 }
