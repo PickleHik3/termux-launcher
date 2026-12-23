@@ -1421,14 +1421,20 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
     }
 
+    /** Moves the full-screen handle {@code tyPx} from where it is laid out ({@link FullScreenHandle#rideTyPx}). */
+    void rideHandle(float tyPx) {
+        if (mHandle.getTranslationY() == tyPx) return;
+        mHandle.setTranslationY(tyPx);
+        // Its glass shows what is behind it, read as it draws.
+        mHandle.pill().invalidate();
+    }
+
     /**
      * Moves the bar {@code tyPx} from where it is laid out: riding the stack on a frame the stack
      * is drawn ({@link ControlBarPlacement#rideTyPx}). Written only when it changed.
      */
     public void ride(float tyPx) {
         mRideTyPx = tyPx;
-        // The handle stands where the bar's bottom is, and rides with it.
-        if (mHandle.getTranslationY() != tyPx) mHandle.setTranslationY(tyPx);
         float ty = ControlBarPlacement.drawnTyPx(tyPx, mRaiseOffsetPx, mEditLiftPx);
         if (mView.getTranslationY() == ty) return;
         mView.setTranslationY(ty);

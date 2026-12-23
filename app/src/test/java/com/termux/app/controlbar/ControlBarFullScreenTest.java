@@ -419,6 +419,102 @@ public class ControlBarFullScreenTest {
     }
 
     /**
+     * pong 12-23: the bar leaves the keyboard's peek card behind as it hides, and the handle was
+     * carried down with it, off the bottom of the screen.
+     */
+    @Test public void inFullScreenTheHandleIsDrawnClearOfAndroidsGesture() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 48);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        LayoutHost gestures = new LayoutHost() {
+            @Override public int keptBottomPx() { return 0; }
+            @Override public int gestureBottomPx() { return 84; }
+        };
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, gestures);
+        host.addView(bar.view(), layout.firstParams());
+        View handle = bar.handleView();
+        host.addView(handle, layout.handleParams());
+        bar.onFrontChanged();
+        assertTrue(bar.keyboardHandleShown());
+        for (int i = 0; i < 2; i++) { layout.sync(); lay(host); }
+        layout.ride(0f);
+
+        fullScreen = true;
+        bar.onFrontChanged();
+        layout.setFullScreen(true);
+        lay(host);
+        layout.ride(0f);
+        assertTrue(handleShown());
+        assertEquals("the handle's foot stands on Android's gesture", host.getHeight() - 84,
+            handle.getBottom() + handle.getTranslationY(), 0.5f);
+
+        // Left and entered again: laid out at the same place, with nothing drawn or laid out to say so.
+        fullScreen = false;
+        bar.onFrontChanged();
+        layout.setFullScreen(false);
+        lay(host);
+        layout.ride(0f);
+        fullScreen = true;
+        bar.onFrontChanged();
+        layout.setFullScreen(true);
+        lay(host);
+        assertEquals("and the second time", host.getHeight() - 84,
+            handle.getBottom() + handle.getTranslationY(), 0.5f);
+    }
+
+    /** emulator 12-23: the keyboard put away in full screen left the handle where the keyboard had held it. */
+    @Test public void theHandleComesDownWithTheKeyboardInFullScreen() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 700);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        KeyboardHost keyboard = new KeyboardHost(600);
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+        host.addView(bar.view(), layout.firstParams());
+        View handle = bar.handleView();
+        host.addView(handle, layout.handleParams());
+        keyboard.downLaidOutPx = 600;
+        layout.sync();
+        lay(host);
+        host.getViewTreeObserver().dispatchOnGlobalLayout();
+        fullScreen = true;
+        bar.onFrontChanged();
+        layout.setFullScreen(true);
+        layout.ride(600f);
+        lay(host);
+        host.getViewTreeObserver().dispatchOnGlobalLayout();
+        float down = handle.getBottom() + handle.getTranslationY();
+
+        keyboard.shown = true;
+        keyboard.downLaidOutPx = 0;
+        layout.sync();
+        layout.ride(0f);
+        lay(host);
+        host.getViewTreeObserver().dispatchOnGlobalLayout();
+        assertEquals("over the keyboard", down - 600, handle.getBottom() + handle.getTranslationY(), 0.5f);
+
+        // The last frame of the fall is drawn, and the pass after it lays the handle out down there.
+        keyboard.shown = false;
+        keyboard.downLaidOutPx = 600;
+        layout.ride(600f);
+        layout.sync();
+        lay(host);
+        host.getViewTreeObserver().dispatchOnGlobalLayout();
+        assertEquals("back at the foot", down, handle.getBottom() + handle.getTranslationY(), 0.5f);
+    }
+
+    /**
      * 12-16: a trip to Home and back resized every pane (office: 46 rows on a Workspace, 44 after
      * Home, whose Dock is taller). The Workspaces keep the room a Workspace's Dock leaves them
      * while Home is in front; Home's pages end on Home's own.
@@ -691,6 +787,45 @@ public class ControlBarFullScreenTest {
         assertFalse(bar.homeInFront());
         assertTrue("Home's Dock is not a Workspace's", bar.view().getHeight() != homeBar);
         assertEquals("the Workspaces stood at their own size from the start", height, workspaces.getHeight());
+    }
+
+    /** Going Home leaves full screen before the bar's rows say Home; nothing rides again after. */
+    @Test public void homesDockStandsOnItsOwnFloorAfterAFullScreenWorkspace() {
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 48);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        host.addView(bar.handleView(), layout.handleParams());
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { layout.setFullScreen(full); }
+            @Override public boolean reducedMotion() { return true; }
+            @Override public boolean surfaceOpen() { return false; }
+        });
+        front = Place.home(0);
+        bar.onFrontChanged();
+        for (int i = 0; i < 2; i++) { layout.sync(); lay(host); }
+        layout.ride(0f);
+        float before = bar.view().getBottom() + bar.view().getTranslationY();
+
+        front = Place.workspace(1);
+        fullScreen = true;
+        bar.onFrontChanged();
+        lay(host);
+        front = Place.home(0);
+        fullScreen = false;
+        bar.onFrontChanged();
+        assertTrue(bar.homeInFront());
+        assertEquals("Home's Dock is drawn where it stood", before,
+            bar.view().getBottom() + bar.view().getTranslationY(), 0.5f);
     }
 
     /**
