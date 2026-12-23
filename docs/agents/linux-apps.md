@@ -139,6 +139,8 @@ What a phone that never ran set-up lacks is offered when a Linux app opens (`Lin
 one notice for the packages this open would use and a desktop's own missing pieces, each told once
 (`launcher_install_pieces_told`), its tap installing all of them. A missing Xwayland or graphics
 add-on has a notice of its own (`X11LinuxAppRunner`), once per launcher process, and this one is quiet then.
+What was told and never installed, or a finished set-up lacks, is Settings' **Finish setting up** row
+(`LinuxAppPartsLeft`, `FinishSettingUpRow`) until it is installed or hidden.
 
 ## Buffers the host lends (ADR 0059)
 

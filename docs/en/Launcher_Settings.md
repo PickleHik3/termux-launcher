@@ -12,6 +12,8 @@ and **System**, each one page, nothing deeper than two levels.
 Open Settings by holding an empty spot on Home and tapping **Settings**, from the command palette,
 or from the **Settings** shortcut on the app icon in another launcher. Settings opens on its search
 field, which finds any setting and every edit-mode control, and shows whether a switch is on or off.
+**Finish setting up** stands above the groups only while something needs you: a setup that stopped, or
+pieces your Linux apps are missing. Tap it to finish, or to stop being told.
 **Changed settings** (under System) lists every setting moved from its default, each with its
 reset.
 

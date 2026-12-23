@@ -107,6 +107,14 @@ public final class SetupStatus {
         return all;
     }
 
+    /** Whether it is something being set up that stopped: not a test, a removal, or what tries again by itself. */
+    boolean isStoppedSetup() {
+        if (kind != Kind.ATTENTION) return false;
+        if (about != About.INSTALL) return true;
+        return job != null && (job.kind == InstallJob.Kind.LINUX_APPS || job.kind == InstallJob.Kind.MISSING
+            || job.kind == InstallJob.Kind.DESKTOP_INSTALL || job.kind == InstallJob.Kind.FIRST_SETUP);
+    }
+
     /** Told once by its key, unlike work, which is one thing however many jobs it takes. */
     private boolean news() {
         return kind == Kind.ATTENTION || kind == Kind.READY;
@@ -125,6 +133,11 @@ public final class SetupStatus {
             else work = true;
         }
 
+        /** Whether {@code status} was sent away. */
+        boolean holds(@NonNull SetupStatus status) {
+            return status.news() ? news.contains(status.key) : work;
+        }
+
         /** The first of {@code all} not sent away, or null. */
         @Nullable
         SetupStatus first(@NonNull List<SetupStatus> all) {
@@ -137,7 +150,7 @@ public final class SetupStatus {
             if (!working) work = false;
             news.retainAll(keys);
             for (SetupStatus status : all) {
-                if (status.news() ? !news.contains(status.key) : !work) return status;
+                if (!holds(status)) return status;
             }
             return null;
         }

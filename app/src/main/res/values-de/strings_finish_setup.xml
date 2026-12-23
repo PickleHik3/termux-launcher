@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="finish_setup_title">Einrichtung abschließen</string>
+    <plurals name="finish_setup_linux_parts">
+        <item quantity="one">Linux-Apps fehlt noch %d Teil</item>
+        <item quantity="other">Linux-Apps fehlen noch %d Teile</item>
+    </plurals>
+    <string name="finish_setup_linux_message">Installiert wird: %1$s.</string>
+    <string name="finish_setup_graphics_add_on">Grafik-Add-on</string>
+    <string name="finish_setup_hide">Nicht mehr zeigen</string>
+</resources>

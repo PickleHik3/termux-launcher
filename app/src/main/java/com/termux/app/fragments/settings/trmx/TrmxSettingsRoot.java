@@ -14,7 +14,7 @@ import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.SettingsSearchPreference;
 
 /**
- * The root of Trmx's Settings, built into Settings' own root page: the search field first (waiting for a tap, the full width), then the Appearance door and the groups (Home,
+ * The root of Trmx's Settings, built into Settings' own root page: the search field first (waiting for a tap, the full width), Finish setting up while something is left to do, then the Appearance door and the groups (Home,
  * Workspace, AI, Keyboard &amp; input, System). The Changed list lives under System.
  */
 public final class TrmxSettingsRoot {
@@ -42,6 +42,9 @@ public final class TrmxSettingsRoot {
         search.setTitle(R.string.trmx_settings_search_hint);
         // The field waits for a tap: Settings opens on it with the keyboard down (round 5).
         screen.addPreference(search);
+
+        Preference unfinished = FinishSettingUpRow.create(context);
+        screen.addPreference(unfinished);
 
         PreferenceCategory groups = new PreferenceCategory(context);
         groups.setKey("terl_groups");
@@ -74,7 +77,9 @@ public final class TrmxSettingsRoot {
 
         fragment.setPreferenceScreen(screen);
         SettingsLayoutUtils.applyRootLayout(fragment);
-        TrmxSettingsRoot root = new TrmxSettingsRoot(fragment, TrmxSearchResults.attach(fragment, search));
+        TrmxSearchResults results = TrmxSearchResults.attach(fragment, search);
+        TrmxSettingsRoot root = new TrmxSettingsRoot(fragment, results);
+        new FinishSettingUpRow(fragment, unfinished, visible -> results.setOwnRowVisible(unfinished, visible));
         root.refresh();
         return root;
     }

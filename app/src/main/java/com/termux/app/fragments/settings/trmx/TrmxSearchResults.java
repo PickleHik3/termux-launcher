@@ -183,6 +183,13 @@ final class TrmxSearchResults {
         }
     }
 
+    /** Shows or hides a row of the page's own; while a search holds them all back, once it is over. */
+    void setOwnRowVisible(@NonNull Preference row, boolean visible) {
+        int held = mOwnRows.indexOf(row);
+        if (held >= 0) mOwnVisible.set(held, visible);
+        else row.setVisible(visible);
+    }
+
     private void restoreOwnRows() {
         for (int i = 0; i < mOwnRows.size(); i++) mOwnRows.get(i).setVisible(mOwnVisible.get(i));
         mOwnRows.clear();
