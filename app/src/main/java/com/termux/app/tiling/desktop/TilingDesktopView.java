@@ -888,7 +888,35 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      */
     public int windowOutlinesOnScreen(@NonNull float[] into) {
         if (getVisibility() != View.VISIBLE || !isShown()) return 0;
+        mShownLeft = Float.NEGATIVE_INFINITY;
+        mShownRight = Float.POSITIVE_INFINITY;
         return outlinesUnder(this, into, 0);
+    }
+
+    /** The sides on screen the walk's windows are cut at: their page's viewport's ({@link #narrowShown}). */
+    private float mShownLeft;
+    private float mShownRight;
+
+    /**
+     * Narrows the shown sides to {@code group}'s clip: the window next to the one in front lies
+     * out past the viewport, over the camera's strip or the Dock's rail, and shows nothing there.
+     */
+    private void narrowShown(@NonNull View group) {
+        if (!group.getClipBounds(mOutlineClip)) return;
+        float scale = 1f;
+        for (View up = group; up != null; up = up.getParent() instanceof View ? (View) up.getParent() : null) {
+            scale *= up.getScaleX();
+        }
+        group.getLocationOnScreen(mOutlineAt);
+        mShownLeft = Math.max(mShownLeft, mOutlineAt[0] + mOutlineClip.left * scale);
+        mShownRight = Math.min(mShownRight, mOutlineAt[0] + mOutlineClip.right * scale);
+    }
+
+    /** Cuts the outline at {@code at} to the shown sides; false when nothing is left of it. */
+    private boolean cutToShown(@NonNull float[] into, int at) {
+        into[at] = Math.max(into[at], mShownLeft);
+        into[at + 2] = Math.min(into[at + 2], mShownRight);
+        return into[at + 2] > into[at];
     }
 
     /**
@@ -924,9 +952,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             View child = group.getChildAt(i);
             if (child.getVisibility() != View.VISIBLE || child.getAlpha() <= 0f) continue;
             if (child instanceof PaneFrame || child instanceof FloatFrame) {
-                if (outlineOnScreen(child, into, count * OUTLINE_STRIDE)) count++;
+                int at = count * OUTLINE_STRIDE;
+                if (outlineOnScreen(child, into, at) && cutToShown(into, at)) count++;
             } else if (child instanceof ViewGroup) {
+                float left = mShownLeft;
+                float right = mShownRight;
+                narrowShown(child);
                 count = outlinesUnder((ViewGroup) child, into, count);
+                mShownLeft = left;
+                mShownRight = right;
             }
         }
         return count;
@@ -4885,6 +4919,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** The chrome's line that draws this pane's bar while it is one ({@link #watchLine}). */
         @Nullable private View mLineView;
         @NonNull private final int[] mLineAt = new int[2];
+        @NonNull private final int[] mDeskAt = new int[2];
         @NonNull private final int[] mFrameAt = new int[2];
         @NonNull private final float[] mLineBadge = new float[4];
 
@@ -4962,6 +4997,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             line.getLocationInWindow(mLineAt);
             getLocationInWindow(mFrameAt);
             int saved = canvas.save();
+            // Only over the Workspaces, as the pane itself: a window past their side shows no title
+            // beside the camera.
+            TilingDesktopView.this.getLocationInWindow(mDeskAt);
+            int deskLeft = mDeskAt[0] - mLineAt[0];
+            canvas.clipRect(deskLeft, 0, deskLeft + TilingDesktopView.this.getWidth(), line.getHeight());
             // The bar on the line's band, across wherever the pane stands now (it slides with a
             // swipe); its own place in the pane, where a press lands, is that band's at rest.
             canvas.translate(mFrameAt[0] - mLineAt[0], bandTopPx - mTabBar.barBox().top);
