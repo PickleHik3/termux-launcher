@@ -1279,7 +1279,8 @@ impl State {
         }
     }
 
-    /// What toplevel `i` shows, without the menus over it, drawn at `small_picture::size`.
+    /// What toplevel `i` shows, without the menus over it, drawn at `small_picture::size`: an empty
+    /// picture when its buffers cannot be read, None while it shows nothing yet.
     fn small_picture(&mut self, i: usize) -> Option<((i32, i32), Vec<i32>)> {
         let _span = TraceSection::begin(b"Wl.smallPicture\0");
         self.build_scene(i, false);
@@ -1291,7 +1292,7 @@ impl State {
         let own = scene.iter().take_while(|l| !l.overlay).count();
         let read = compose_into(&scene[..own], &mut self.maps, &mut rgba, w as usize * 4, &(0, 0, w, h).into(), origin, k);
         self.scene = scene;
-        read.then(|| ((w, h), small_picture::argb(&rgba)))
+        Some(if read { ((w, h), small_picture::argb(&rgba)) } else { small_picture::unreadable() })
     }
 
     /// `dump` for a view of many surfaces: the composed canvas, exactly as a copy draws it.

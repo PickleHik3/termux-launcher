@@ -34,6 +34,11 @@ pub fn size(canvas: (i32, i32)) -> Option<(i32, i32)> {
     Some((cut(w), cut(h)))
 }
 
+/// The picture of a window whose buffers cannot be read: the launcher then waits for no other.
+pub fn unreadable() -> ((i32, i32), Vec<i32>) {
+    ((0, 0), Vec::new())
+}
+
 /// RGBA bytes as Android's `0xAARRGGBB` ints.
 pub fn argb(rgba: &[u8]) -> Vec<i32> {
     rgba.chunks_exact(4).map(|p| i32::from_be_bytes([p[3], p[0], p[1], p[2]])).collect()
