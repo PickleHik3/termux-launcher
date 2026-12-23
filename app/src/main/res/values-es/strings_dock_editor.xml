@@ -172,7 +172,7 @@
     <string name="dock_frequent_menu">Menú de la app</string>
     <string name="dock_frequent_hidden_notice">%s ya no sale en las apps frecuentes</string>
     <string name="dock_apps_reflection">Reflejo</string>
-    <string name="dock_apps_outline">Contorno</string>
+    <string name="dock_apps_background">Fondo</string>
     <string name="dock_editor_wider">Hacer más ancho</string>
     <string name="dock_editor_narrower">Hacer más estrecho</string>
     <string name="dock_editor_taller">Hacer más alto</string>

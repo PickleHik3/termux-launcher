@@ -38,7 +38,7 @@ removed, the whole Dock included.
   modifier. These are what the extra keys were.
 - **Apps.** Your pinned apps on a glass deck. Swipe sideways to turn its pages; the line on its bottom edge lights up for the page you are on. In edit mode the item's card sets how it looks:
   - **Icon size** goes up to the biggest icons your screen has room for. All the way up, the icons go on filling the Dock as you pin and unpin apps. In a taller Apps item, smaller icons stand in rows and bigger ones in one row.
-  - **Reflection** mirrors each icon under it, and **Outline** draws the glass plate around them. Turn either off to leave more room for bigger icons. Both are on by default and kept for each Dock layout.
+  - **Reflection** mirrors each icon under it, and **Background** draws the glass plate behind them. Turn either off to leave more room for bigger icons. Both are on by default and kept for each Dock layout.
 - **Frequent apps.** The apps you open most, as many as fit. Hold an icon and drag it onto your pinned apps to pin it, or hold it and tap **Hide from here** to leave it out. In edit mode, **Show** in the item's card picks all apps or only Linux apps, and hidden apps are listed there to bring back.
 - **A–Z.** See [A–Z](#az) below.
 - **Where you are.** The Workspaces reel, the Workspace numbers and the window marks.

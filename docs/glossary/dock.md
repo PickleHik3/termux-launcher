@@ -75,10 +75,10 @@ made, carried and dropped like a pinned app (rest one app on another). Home and 
 their two-by-two mosaic. Code: `DeckFolderTile`, `PinnedFolderItem`.
 _Avoid_: group (a **Group** is a set of Dock layout cells), stack, tray
 
-**Reflection and Outline** (decided 2026-12-16, ADR 0057):
+**Reflection and Background** (decided 2026-12-16, ADR 0057; Background was called Outline until 2026-12-23):
 Two switches on the **Apps** item's card in edit mode (**Edit Dock**), both on by default
 and set for each **Dock layout** on its own. Reflection draws the mirrored reflection under each
-pinned app icon; Outline off leaves bare app icons, with no border or tint plane around the item.
+pinned app icon; Background off leaves bare app icons, with no border or tint plane around the item.
 What is off leaves its room to a bigger **Icon size**.
 There is one Apps design (the Glass tray) and no design picker. Stored in the Dock layout
 text as `bar.<home|terminal|linux_apps>.reflection = off` and `.outline = off`, written only when off.
@@ -87,7 +87,7 @@ _Avoid_: Dock design, Reflection slider
 **Icon size** (the Apps item's, decided 2026-12-23):
 The one control for how big the **Apps** item's icons are: a slider with no percentage, on the item's
 card (**Edit Dock**). Its end is the biggest icon this phone's Dock holds, from the row's height and the
-screen's width; what is switched off (**Reflection and Outline**) leaves its room to the icons, and the
+screen's width; what is switched off (**Reflection and Background**) leaves its room to the icons, and the
 **page line** takes none. At its end it stores 200, so the icons go on filling the Dock as apps are
 pinned or a switch is flipped. An item two lines tall or more holds a row of icons a line while they
 fit, and one row once they are bigger. Stored as `bar.app_icon_size`, in percent of today's 34 dp icon.
@@ -97,7 +97,7 @@ _Avoid_: Rows of apps, two-row dock, double dock
 
 **Page line** (decided 2026-12-23):
 How the **Apps** item marks its pages: its own bottom border, the page in front's stretch lit in the
-accent and travelling with the swipe. With Outline off it stands on a thin line where that border would
+accent and travelling with the swipe. With Background off it stands on a thin line where that border would
 be. Nothing is drawn for one page. Code: `AppDeckLayout.Geometry.pageLineY`, `DeckDrawer.drawPageLine`.
 _Avoid_: page dots, rail, page indicator
 

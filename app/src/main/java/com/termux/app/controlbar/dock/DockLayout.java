@@ -92,7 +92,7 @@ public final class DockLayout {
         return steady == mSteady ? this : new DockLayout(mRows, steady, mLook, mFrequent);
     }
 
-    /** The Pinned apps item's Reflection and Outline switches in this layout. */
+    /** The Pinned apps item's Reflection and Background switches in this layout. */
     @NonNull
     public PinnedLook look() {
         return mLook;
