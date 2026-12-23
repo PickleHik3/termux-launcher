@@ -336,6 +336,8 @@ public final class EditWallpaper implements ThingProvider {
     @NonNull private volatile VisitToken mVisitToken = new VisitToken(mInstance);
     /** Sequence numbers of the photo picks asked for and not answered yet (main thread). */
     private final List<Long> mPicksInFlight = new java.util.ArrayList<>();
+    /** Reverts waiting for the worker: until they land, the steps are not the engine's chain (main thread). */
+    private int mPuttingBack;
     /** The last request number handed out, to picks and to recorded motion steps alike (main thread). */
     private long mRequestSeq;
     /** The number of the newest recorded motion step: a pick in flight above it is the newer choice (main thread). */
@@ -466,6 +468,7 @@ public final class EditWallpaper implements ThingProvider {
         mVisit++;
         mUndoing = false;
         mPicksInFlight.clear();
+        mPuttingBack = 0;
         mMotionSeq = mRequestSeq;
         mTold.clear();
         mChain = Collections.emptyList();
@@ -1079,8 +1082,13 @@ public final class EditWallpaper implements ThingProvider {
         mSteps.record(WallpaperSteps.Kind.MOTION, back);
     }
 
-    /** Makes the photo steps the engine's {@code chain}, as a worker step left it (main thread). */
+    /**
+     * Makes the photo steps the engine's {@code chain}, as a worker step left it (main thread). One
+     * from before a Revert that is still on its way is passed over: the Revert's step is recorded
+     * already, and its own landing brings the whole chain.
+     */
     private void syncSteps(@NonNull List<File> chain) {
+        if (mPuttingBack > 0) return;
         mChain = chain;
         mSteps.syncPhotos(chain, photo -> () -> undoPhoto(photo));
         syncTold(chain);
@@ -1095,8 +1103,11 @@ public final class EditWallpaper implements ThingProvider {
             mTold.remove(told);
             tries.gone(told);
         }
-        for (File photo : chain) {
-            if (mTold.contains(photo) || PendingWallpaper.isBefore(photo)) continue;
+        // A photo that landed under a Revert is not what shows: it is told when Undo reaches it.
+        int from = 0;
+        for (int i = 0; i < chain.size(); i++) if (PendingWallpaper.isBefore(chain.get(i))) from = i + 1;
+        for (File photo : chain.subList(from, chain.size())) {
+            if (mTold.contains(photo)) continue;
             mTold.add(photo);
             tries.tried(photo);
         }
@@ -1143,6 +1154,7 @@ public final class EditWallpaper implements ThingProvider {
             final File before = PendingWallpaper.before();
             // Recorded now, inside the Revert's one step; it goes again should the worker fail.
             mSteps.recordPhoto(before, () -> undoPhoto(before));
+            mPuttingBack++;
             final int visit = mVisit;
             mEnv.onWorker(() -> {
                 String error = accepts(visit) ? mEngine.show(before, null) : "closed";
@@ -1155,6 +1167,7 @@ public final class EditWallpaper implements ThingProvider {
                         watchShown(now);
                     }
                     if (visit != mVisit) return;
+                    mPuttingBack--;
                     syncSteps(chain);
                     changed();
                 });

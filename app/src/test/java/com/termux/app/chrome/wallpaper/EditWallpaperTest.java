@@ -468,6 +468,19 @@ public class EditWallpaperTest {
         assertEquals(0, copies());
     }
 
+    @Test public void aPhotoLandingUnderARevertLeavesNothingToKeep() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        // The next one's success is waiting on the main thread as Revert is pressed.
+        wallpaper.show(picked("b.png"), false, null);
+        env.runWorkerOne();
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        env.drain();
+
+        assertEquals("committed", port.onScreen);
+        assertEquals(0, journal.changes());
+    }
+
     @Test public void doneAfterRevertSetsNothing() throws IOException {
         wallpaper.show(picked("a.png"), false, null);
         env.drain();
