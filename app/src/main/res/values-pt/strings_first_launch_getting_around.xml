@@ -45,8 +45,8 @@
     <string name="fl_around_panes_split_2">Fechar: a tecla Trmx e depois W.</string>
     <string name="fl_around_panes_minimise_1">No Início, toque na pílula de um painel flutuante e no sinal de menos. Toque na pílula dele acima do Dock para trazê-lo de volta.</string>
     <string name="fl_around_panes_stack_1">Empilhar: solte um painel no meio de outro.</string>
-    <string name="fl_around_panes_stack_2">Desempilhar: arraste a aba para fora do grupo.</string>
-    <string name="fl_around_panes_move_1">Mover: arraste a pílula para outro painel.</string>
+    <string name="fl_around_panes_stack_2">Desempilhar: pressione a aba por um instante e arraste-a para fora do grupo.</string>
+    <string name="fl_around_panes_move_1">Mover: pressione a pílula por um instante e arraste-a para outro painel.</string>
     <string name="fl_around_panes_move_2">Redimensionar: arraste o espaço entre dois painéis.</string>
     <string name="fl_around_palette_title">Paleta de comandos</string>
     <string name="fl_around_palette_line">Uma busca para apps, ações e janelas abertas</string>

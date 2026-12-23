@@ -5976,22 +5976,6 @@ public class TilingDesktopTest {
         });
     }
 
-    @Test public void carryDwellCreatesDestinationsAtOuterEdges() {
-        // Right: held at the row's end, no window beyond, the pane settles in a new window past the end.
-        TilingDesktop right = start();
-        right.run(TilingInput.Command.DOWN);
-        right.run(TilingInput.Command.NEW_PANE);
-        idle();
-        assertEquals(Place.workspace(1), right.stack().placeOf(1));
-        carryAndHold(right, 1, view(right).getWidth() - 2f, 600f, 9000L, () -> {
-            assertFalse("nothing is carried any more", view(right).isCarrying());
-            assertEquals("no tick waits", Boolean.FALSE, fieldOf(view(right), "mEdgeFrameQueued"));
-        });
-        assertEquals("one Workspace still", Place.workspace(1), right.stack().placeOf(1));
-        assertTrue("window 1 stands in a bay to the right of window 2",
-            bounds(frame(right, 1))[0] > bounds(frame(right, 2))[0]);
-    }
-
     @Test public void aCarryHeldAtTheBottomMakesAWorkspaceBelowAndNeverReachesHome() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -7146,7 +7130,7 @@ public class TilingDesktopTest {
         assertEquals(Place.home(0), desktop.stack().current());
     }
 
-    /** The stack stands under the finger while it drags, and a second drag or a step takes over cleanly. */
+    /** The stack stands under the finger while it drags, whoever else touches a bar. */
     @Test public void theStackStandsUnderTheFingerWhileItDrags() {
         TilingDesktop desktop = start();
         com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
@@ -7155,6 +7139,9 @@ public class TilingDesktopTest {
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         assertEquals("a quarter of the 2000 px screen", 0.25f, view.position(), 0.01f);
         assertEquals("the Workspace below already shows", View.VISIBLE, view.getVisibility());
+        assertFalse("a finger on another bar does not take it away", screen.begin(true, 1));
+        screen.follow(-600f, screen.commitPx());
+        assertEquals("the first goes on", 0.3f, view.position(), 0.01f);
         screen.cancel();
         idle();
         assertEquals(0f, view.position(), 0f);

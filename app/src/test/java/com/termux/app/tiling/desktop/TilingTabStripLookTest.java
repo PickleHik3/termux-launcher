@@ -234,17 +234,7 @@ public class TilingTabStripLookTest {
     @Test public void aSwipeOnTheBarMovesTheScreenAndAPressedDragPicksUp() {
         java.util.List<String> heard = new java.util.ArrayList<>();
         View host = new View(ApplicationProvider.getApplicationContext());
-        com.termux.app.tiling.ScreenDrag screen = new com.termux.app.tiling.ScreenDrag() {
-            @Override public boolean begin(boolean sideways, int step) {
-                heard.add("screen " + (sideways ? "sideways " : "upright ") + step);
-                return true;
-            }
-            @Override public boolean canStep(int step) { return true; }
-            @Override public float commitPx() { return 100f; }
-            @Override public void follow(float travelPx, float commitPx) { }
-            @Override public int end(float travelPx, float velocityPx, float commitPx) { return 0; }
-            @Override public void cancel() { }
-        };
+        com.termux.app.tiling.ScreenDrag screen = screen(heard);
         TilingTabStrip strip = new TilingTabStrip(host, new TilingTabStrip.Listener() {
             @Override public com.termux.app.tiling.ScreenDrag screenDrag() { return screen; }
             @Override public void onTabPressed(long paneId) { heard.add("pressed"); }
@@ -277,7 +267,9 @@ public class TilingTabStripLookTest {
         android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
         View host = new View(activity);
         activity.setContentView(host);
+        com.termux.app.tiling.ScreenDrag screen = screen(heard);
         TilingTabStrip strip = new TilingTabStrip(host, new TilingTabStrip.Listener() {
+            @Override public com.termux.app.tiling.ScreenDrag screenDrag() { return screen; }
             @Override public void onTabPressed(long paneId) { }
             @Override public void onTabHeld(long paneId, float rawX, float rawY) { }
             @Override public void onGripHeld(long shownId, float rawX, float rawY) { heard.add("pane"); }
@@ -303,6 +295,29 @@ public class TilingTabStripLookTest {
         touchAt(strip, android.view.MotionEvent.ACTION_MOVE, 62f, y + 60f, held + 20L);
         touchAt(strip, android.view.MotionEvent.ACTION_UP, 62f, y + 60f, held + 40L);
         assertEquals(java.util.Collections.singletonList("pane"), heard);
+
+        heard.clear();
+        float rolled = android.view.ViewConfiguration.get(activity).getScaledTouchSlop() * 0.8f;
+        touchAt(strip, android.view.MotionEvent.ACTION_DOWN, 60f, y, 0L);
+        touchAt(strip, android.view.MotionEvent.ACTION_MOVE, 60f + rolled, y, 40L);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(held));
+        touchAt(strip, android.view.MotionEvent.ACTION_MOVE, 62f, y + 60f, held + 20L);
+        assertEquals("a thumb that rolled as it landed", java.util.Collections.singletonList("pane"), heard);
+    }
+
+    /** A screen a swipe moves, saying which way it set off. */
+    private static com.termux.app.tiling.ScreenDrag screen(java.util.List<String> heard) {
+        return new com.termux.app.tiling.ScreenDrag() {
+            @Override public boolean begin(boolean sideways, int step) {
+                heard.add("screen " + (sideways ? "sideways " : "upright ") + step);
+                return true;
+            }
+            @Override public boolean canStep(int step) { return true; }
+            @Override public float commitPx() { return 100f; }
+            @Override public void follow(float travelPx, float commitPx) { }
+            @Override public int end(float travelPx, float velocityPx, float commitPx) { return 0; }
+            @Override public void cancel() { }
+        };
     }
 
     private static void touchAt(TilingTabStrip strip, int action, float x, float y, long at) {

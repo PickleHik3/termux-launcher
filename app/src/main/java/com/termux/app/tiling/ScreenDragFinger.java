@@ -26,6 +26,8 @@ public final class ScreenDragFinger {
     private float mDownRawY;
     private boolean mSideways;
     private boolean mLands;
+    /** A second finger has been down in this touch: which finger is which is no longer sure. */
+    private boolean mJoined;
     @NonNull private final int[] mAt = new int[2];
 
     public ScreenDragFinger(@NonNull View view) {
@@ -35,6 +37,7 @@ public final class ScreenDragFinger {
     /** A finger landed: a drag still in hand (its lift was lost) goes back. */
     public void down(@NonNull MotionEvent event) {
         cancel();
+        mJoined = false;
         mDownRawX = event.getRawX();
         mDownRawY = event.getRawY();
         if (mVelocity == null) mVelocity = VelocityTracker.obtain();
@@ -44,6 +47,7 @@ public final class ScreenDragFinger {
 
     /** Feeds the speed while nothing is decided yet, so a flick is read from its start. */
     public void track(@NonNull MotionEvent event) {
+        if (event.getPointerCount() > 1) mJoined = true;
         if (mVelocity == null) return;
         float dx = event.getRawX() - event.getX();
         float dy = event.getRawY() - event.getY();
@@ -54,7 +58,7 @@ public final class ScreenDragFinger {
 
     /** The swipe moves {@code screen}, {@code sideways} or up and down, from this move on; false when it does not move now. */
     public boolean claim(@Nullable ScreenDrag screen, boolean sideways, @NonNull MotionEvent event) {
-        if (screen == null || mVelocity == null) return false;
+        if (screen == null || mVelocity == null || mJoined) return false;
         mSideways = sideways;
         float travel = travel(event);
         if (!screen.begin(sideways, ScreenDragPolicy.heading(travel))) return false;

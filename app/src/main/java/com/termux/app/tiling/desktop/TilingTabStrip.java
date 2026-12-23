@@ -1343,7 +1343,8 @@ final class TilingTabStrip {
     @Nullable
     private com.termux.app.tiling.ScreenDrag swiped(@NonNull MotionEvent ev) {
         boolean mouse = ev.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE;
-        return TitleBarIntent.lifts(mRestEndedAt - mPressedAt, mouse) ? null : mListener.screenDrag();
+        // A thumb that rolled as it landed has not rested, but the long press it went on to has.
+        return mLongPressed || TitleBarIntent.lifts(mRestEndedAt - mPressedAt, mouse) ? null : mListener.screenDrag();
     }
 
     /** A touch that went down where {@link #takesTouch} said, in the frame's coordinates; this takes the whole touch. */

@@ -45,8 +45,8 @@
     <string name="fl_around_panes_split_2">Закрыть: клавиша Trmx, затем W.</string>
     <string name="fl_around_panes_minimise_1">На главном экране нажмите пилюлю плавающей панели, затем минус. Чтобы вернуть её, нажмите пилюлю над Dock.</string>
     <string name="fl_around_panes_stack_1">Сложить: отпустите панель в середине другой.</string>
-    <string name="fl_around_panes_stack_2">Разобрать: вытащите вкладку из группы.</string>
-    <string name="fl_around_panes_move_1">Переместить: перетащите пилюлю на другую панель.</string>
+    <string name="fl_around_panes_stack_2">Разобрать: задержите палец на вкладке и вытащите её из группы.</string>
+    <string name="fl_around_panes_move_1">Переместить: задержите палец на пилюле и перетащите её на другую панель.</string>
     <string name="fl_around_panes_move_2">Размер: перетащите промежуток между двумя панелями.</string>
     <string name="fl_around_palette_title">Палитра команд</string>
     <string name="fl_around_palette_line">Единый поиск: приложения, действия, открытые окна</string>

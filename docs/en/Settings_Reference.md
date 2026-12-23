@@ -34,7 +34,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Rows of apps | `bar.app_rows` | false, true | true | Shows a row of apps on each line of a taller Apps item in the dock; off, it shows one row of bigger icons. |
 | Status | `bar.status_place` | dock, top, hidden | top | Shows the indicators and weather in the dock, in a bar at the top, or not at all. |
 | Button hints | `gestures.dock_hints` | false, true | true | Hold a Dock button to see what it does. Turn this off to hold the key itself, as in Termux. |
-| Swipe on the Dock to move | `gestures.dock_swipe` | false, true | true | Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace. |
+| Swipe on the Dock to move | `gestures.dock_swipe` | false, true | true | Swipe the Dock or a window's title bar to move to the next window or Workspace. |
 | Swipe direction | `gestures.dock_swipe_direction` | natural, directional | natural | Whether a swipe on the Dock moves the screen with your finger, as Home's pages do, or goes the way you swipe. |
 | Margin | `windows.gap` | 0 to 24 | 8 | The air around the dock at the screen's edges, in dp. 0 stands the dock flush. |
 | Gap | `windows.tile_gap` | 0 to 24 | 4 | The air between windows, in dp. |

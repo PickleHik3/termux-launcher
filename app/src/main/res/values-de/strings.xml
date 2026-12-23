@@ -2870,7 +2870,7 @@
     <string name="help_group_display_section">Linux-Display und Problemlösung</string>
     <string name="help_topic_places_title">Home und Workspaces</string>
     <string name="help_topic_places_summary">Home enthält deine Apps und Widgets; die Workspaces darunter deine Terminals und Linux-Apps.</string>
-    <string name="help_topic_places_action">Wische auf Home im Dock neben deinen Apps nach oben, um zum Workspace darunter zu kommen. Ziehe auf einem Workspace die Nummer in der oberen Reihe hoch oder runter oder wische auf dem Dock. Tippe auf die Nummer für die Übersicht.</string>
+    <string name="help_topic_places_action">Wische auf Home im Dock nach oben, um zum Workspace darunter zu kommen. Ziehe auf einem Workspace die Nummer in der oberen Reihe hoch oder runter oder wische auf dem Dock. Tippe auf die Nummer für die Übersicht.</string>
     <string name="help_topic_places_step1">Das Display und die KI-Seite sind auch Orte, sobald du sie hinzufügst.</string>
     <string name="help_topic_places_step2">Halte einen Finger am Rand eines Bereichs still, um zum nächsten Bereich oder Workspace zu gehen.</string>
     <string name="help_topic_places_back">Drücke die Home-Taste, um zu Home zurückzukehren.</string>
@@ -2972,7 +2972,7 @@
     <string name="help_topic_panes_aliases">bereich, bereiche, pane, teilen, trennlinie, größe, bereich schließen</string>
     <string name="help_topic_move_title">Bereiche und Anordnungen verschieben</string>
     <string name="help_topic_move_summary">Bereiche lassen sich umordnen, und der Launcher kann sie für dich anordnen.</string>
-    <string name="help_topic_move_action">Ziehe die Pille eines Bereichs am rechten Ende seiner Titelleiste auf einen anderen Bereich.</string>
+    <string name="help_topic_move_action">Halte die Pille eines Bereichs am rechten Ende seiner Titelleiste kurz gedrückt und ziehe sie dann auf einen anderen Bereich.</string>
     <string name="help_topic_move_step1">Lass sie in der Mitte eines Bereichs los, um Tabs zu machen, oder an seinem Rand, um ihn daneben zu setzen.</string>
     <string name="help_topic_move_step2">Halte die Nummer des aktuellen Workspace und schalte „Automatisch kacheln“ ein oder aus.</string>
     <string name="help_topic_move_aliases">bereich verschieben, pille, tabs, tab-gruppe, anordnen, anordnung, automatisch, automatisch kacheln, kacheln</string>

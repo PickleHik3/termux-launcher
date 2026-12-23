@@ -45,8 +45,8 @@
     <string name="fl_around_panes_split_2">Cerrar: la tecla Trmx y luego W.</string>
     <string name="fl_around_panes_minimise_1">En Inicio, toca la píldora de un panel flotante y luego el signo menos. Toca su píldora encima del Dock para recuperarlo.</string>
     <string name="fl_around_panes_stack_1">Apilar: suelta un panel en el centro de otro.</string>
-    <string name="fl_around_panes_stack_2">Desapilar: arrastra su pestaña fuera del grupo.</string>
-    <string name="fl_around_panes_move_1">Mover: arrastra la píldora sobre otro panel.</string>
+    <string name="fl_around_panes_stack_2">Desapilar: mantén pulsada su pestaña un momento y arrástrala fuera del grupo.</string>
+    <string name="fl_around_panes_move_1">Mover: mantén pulsada la píldora un momento y arrástrala sobre otro panel.</string>
     <string name="fl_around_panes_move_2">Tamaño: arrastra el hueco entre dos paneles.</string>
     <string name="fl_around_palette_title">Paleta de comandos</string>
     <string name="fl_around_palette_line">Una sola búsqueda para apps, acciones y ventanas abiertas</string>

@@ -124,7 +124,7 @@ at a time, their tabs on the left of the titlebar. Leader+`G` puts the focused p
 neighbour's group.
 
 - Tap a tab, or swipe along the titlebar, to switch; leader+Up/Down also switch tabs.
-- Drag a tab along the titlebar to reorder it, or out of the group to take it out.
+- Press a tab, then drag it along the titlebar to reorder it, or out of the group to take it out.
 - Tap the shown tab for its **Close**. A tab group also offers **Move**, **Rename** and **Close**
   under the shown tab.
 

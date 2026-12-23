@@ -96,7 +96,11 @@ final class DesktopScreenDrag implements ScreenDrag {
 
     @Override
     public boolean begin(boolean sideways, int step) {
-        if (mMoves != Moves.NOTHING) cancel();
+        if (mMoves != Moves.NOTHING) {
+            // Another bar's finger has the screen: the first one keeps it.
+            if (holds()) return false;
+            cancel();
+        }
         if (step == 0 || !mDesk.free()) return false;
         mSideways = sideways;
         mLevel = mDesk.level();

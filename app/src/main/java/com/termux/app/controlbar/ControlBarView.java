@@ -568,6 +568,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private DockSwipePolicy.Start mDownStart = DockSwipePolicy.Start.OPEN;
     /** This finger's swipe is what it began on's own: it never moves the screen ({@link DockSwipePolicy}). */
     private boolean mSwipeOwned;
+    /** This finger has left its spot without saying which way it goes yet ({@link DockSwipePolicy#undecided}). */
+    private boolean mStrayed;
     /** This finger swipes sideways on a run of apps with more pages: it turns one, once. */
     private boolean mRunSwipe;
     /** The finger moving the screen from this Dock. */
@@ -6436,6 +6438,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mScreenFinger.down(event);
             mTouchSpent = false;
             mSwipeOwned = false;
+            mStrayed = false;
             mRunSwipe = false;
             mDownHeld = false;
             mDownStart = DockSwipePolicy.Start.OPEN;
@@ -6444,6 +6447,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mScreenFinger.onTouch(event);
             return true;
         } else if (mTouchSpent) {
+            return true;
+        } else if (mStrayed && event.getActionMasked() == MotionEvent.ACTION_UP) {
+            cancelGestures();
             return true;
         } else {
             mScreenFinger.track(event);
@@ -6933,10 +6939,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         JoystickSteps.Dir way = DockSwipePolicy.intentOf(dx, dy, mTouchSlop);
         if (way == JoystickSteps.Dir.NONE) {
             if (!DockSwipePolicy.undecided(dx, dy, mTouchSlop)) return false;
-            // It moves, whichever way: no hold comes of it.
+            // It moves, whichever way: no hold comes of it, nor a tap should it lift here.
+            mStrayed = true;
             removeCallbacks(mHold);
+            mMainHandler.removeCallbacks(mButtonHold);
             return true;
         }
+        mStrayed = false;
         boolean sideways = DockSwipePolicy.sideways(way);
         if (mRunSwipe || sideways && mDownStart == DockSwipePolicy.Start.APPS_ROW && !mDeckShown && mRunPages > 1) {
             // The run shows one page of apps at a time and has no motion: a swipe along it turns one.

@@ -208,6 +208,47 @@ public class ControlBarDeckTest {
         assertEquals(Arrays.asList("begin upright 1", "cancel"), heard);
     }
 
+    /** Two fingers down before either moves: whose travel it is cannot be told, so the screen stays. */
+    @Test public void twoFingersFromTheStartMoveNothing() {
+        screen = new Screen();
+        view.setSwipeNavigates(true);
+        float x = iconX(1);
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, x, y, 0);
+        touchTwo(MotionEvent.ACTION_POINTER_DOWN | 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT, x, y, y, 16L);
+        touchTwo(MotionEvent.ACTION_MOVE, x, y - 60f, y, 32L);
+        touchTwo(MotionEvent.ACTION_POINTER_UP, x, y - 60f, y, 48L);
+        touch(MotionEvent.ACTION_MOVE, x + 300f, y, 64L);
+        touch(MotionEvent.ACTION_UP, x + 300f, y, 80L);
+        assertEquals(java.util.Collections.emptyList(), heard);
+    }
+
+    private void touchTwo(int action, float x, float y, float otherY, long at) {
+        MotionEvent.PointerProperties[] who = new MotionEvent.PointerProperties[2];
+        MotionEvent.PointerCoords[] where = new MotionEvent.PointerCoords[2];
+        for (int i = 0; i < 2; i++) {
+            who[i] = new MotionEvent.PointerProperties();
+            who[i].id = i;
+            where[i] = new MotionEvent.PointerCoords();
+            where[i].x = i == 0 ? x : x + 300f;
+            where[i].y = i == 0 ? y : otherY;
+        }
+        view.onTouchEvent(MotionEvent.obtain(t, t + at, action, 2, who, where, 0, 0, 1f, 1f, 0, 0, 0, 0));
+    }
+
+    /** A finger that slid off an app slantwise and lifted meant neither the app nor a way to go. */
+    @Test public void aSlantedSlideOffAnAppOpensNothing() {
+        screen = new Screen();
+        view.setSwipeNavigates(true);
+        float x = iconX(1);
+        float y = deck().iconCentreY;
+        float off = android.view.ViewConfiguration.get(view.getContext()).getScaledTouchSlop() * 0.9f;
+        touch(MotionEvent.ACTION_DOWN, x, y, 0);
+        touch(MotionEvent.ACTION_MOVE, x + off, y - off, 16L);
+        touch(MotionEvent.ACTION_UP, x + off, y - off, 32L);
+        assertEquals(java.util.Collections.emptyList(), heard);
+    }
+
     @Test public void aSwipeOffTheDeckLeavesTheAppPage() {
         // From the tools pill's Search across the deck: it began off the deck.
         android.graphics.RectF search = view.zoneBounds(ControlBarRows.Zone.SEARCH);
