@@ -694,6 +694,24 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mWornGroundListener = listener;
     }
 
+    /** Told when a bare pane's picture bends another way ({@link PaneFrame#curved}). */
+    @Nullable private Runnable mCurveListener;
+
+    void setCurveListener(@Nullable Runnable listener) {
+        mCurveListener = listener;
+    }
+
+    /**
+     * The bend pane {@code paneId}'s picture has on page {@code level}, 0 for a flat one or no such
+     * pane; the rect it is worked out over, in the pane's own px, into {@code rect}.
+     */
+    float curveOf(int level, long paneId, @NonNull float[] rect) {
+        PaneFrame frame = hasPage(level) ? pageAt(level).frameOf(paneId) : null;
+        if (frame == null) return 0f;
+        System.arraycopy(frame.mCurveRect, 0, rect, 0, 4);
+        return frame.mCurve;
+    }
+
     /**
      * What pane {@code paneId} wears on page {@code level}, which the layout makes bare there; null
      * without the pane. Asked as the layout turns it bare, before a split's motion lets its frame
@@ -872,6 +890,33 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (getVisibility() != View.VISIBLE || !isShown()) return 0;
         return outlinesUnder(this, into, 0);
     }
+
+    /**
+     * The screen rects of the windows whose picture may come from a surface behind the launcher's
+     * own (a Linux app's, the Display's), four numbers each into {@code into}; answers how many.
+     */
+    int surfaceWindowsOnScreen(@NonNull float[] into) {
+        if (getVisibility() != View.VISIBLE || !isShown()) return 0;
+        return surfacesUnder(this, into, 0);
+    }
+
+    private int surfacesUnder(@NonNull ViewGroup group, @NonNull float[] into, int count) {
+        for (int i = 0; i < group.getChildCount() && count * 4 + 4 <= into.length; i++) {
+            View child = group.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE || child.getAlpha() <= 0f) continue;
+            if (child instanceof PaneFrame) {
+                if (((PaneFrame) child).mGround == PaneFrame.GROUND_SHELL
+                        || !outlineOnScreen(child, mSurfaceOutline, 0)) continue;
+                System.arraycopy(mSurfaceOutline, 0, into, count * 4, 4);
+                count++;
+            } else if (child instanceof ViewGroup) {
+                count = surfacesUnder((ViewGroup) child, into, count);
+            }
+        }
+        return count;
+    }
+
+    @NonNull private final float[] mSurfaceOutline = new float[OUTLINE_STRIDE];
 
     private int outlinesUnder(@NonNull ViewGroup group, @NonNull float[] into, int count) {
         for (int i = 0; i < group.getChildCount(); i++) {
@@ -5120,6 +5165,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             com.termux.app.chrome.UnderLight.watch(getBackground(), null);
             if (glass != null) {
                 mGlass = null;
+                com.termux.app.chrome.ScreenCurve.apply(glass, mCurve, mCurveRect);
                 setBackground(glass);
                 if (!mInFloat) com.termux.app.chrome.UnderLight.watch(glass, mOnLightsChanged);
                 // A new glass is out until lit: it takes the cue as it stands, or the rim stands in.
@@ -5587,6 +5633,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     canvas.restoreToCount(saved);
                 }
             }
+            if (!mInFloat) drawBarTint(canvas);
             drawStateMark(canvas);
         }
 
@@ -6469,6 +6516,37 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mWornGroundListener != null) mWornGroundListener.run();
         }
 
+        /** What a screen effect multiplies this pane's ground by, RGB; white for nothing. */
+        private int mTint = 0xFFFFFFFF;
+
+        @Override public void tinted(int tint) {
+            mTint = tint;
+            invalidate();
+            if (mInFloat && getParent() instanceof View) ((View) getParent()).invalidate();
+        }
+
+        /** The room round the terminal, its titlebar's, takes the phosphor as the terminal's own does. */
+        void drawBarTint(@NonNull Canvas canvas) {
+            if (mTint == 0xFFFFFFFF) return;
+            int save = canvas.save();
+            canvas.clipOutRect(getPaddingLeft(), getPaddingTop(), getWidth() - getPaddingRight(),
+                getHeight() - getPaddingBottom());
+            canvas.drawColor(mTint, android.graphics.PorterDuff.Mode.MULTIPLY);
+            canvas.restoreToCount(save);
+        }
+
+        /** The bend of the terminal's picture under a screen effect, which this pane's glass takes. */
+        private float mCurve;
+        @NonNull private final float[] mCurveRect = new float[4];
+
+        @Override public void curved(float bend, @NonNull float[] rect) {
+            mCurve = bend;
+            System.arraycopy(rect, 0, mCurveRect, 0, 4);
+            com.termux.app.chrome.ScreenCurve.apply(getBackground(), bend, mCurveRect);
+            // A bare window's glass runs on round the screen, bent as one with it.
+            if (mBare && mCurveListener != null) mCurveListener.run();
+        }
+
         /**
          * What this pane wears, which the screen around it wears too while it stands bare in front
          * (spec bare-window-glass 2026-12-17): a terminal's untinted glass under its worn ground, any
@@ -7153,6 +7231,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         protected void dispatchDraw(Canvas canvas) {
             super.dispatchDraw(canvas);
             mBar.draw(canvas);
+            mContent.drawBarTint(canvas);
             float w = getWidth();
             float h = getHeight();
             // The sizing corner stands above a bottom bar, not on it.

@@ -51,7 +51,8 @@ import java.util.Objects;
  * coordinates are the view's own — which is what the anchor's origin describes.</p>
  */
 public final class SharedFrameDrawable extends Drawable
-        implements LiveSceneFrame.Surface, UnderLight.Lit, GlassCorner.Rounded, FrameGlide.Surface {
+        implements LiveSceneFrame.Surface, UnderLight.Lit, GlassCorner.Rounded, FrameGlide.Surface,
+        ScreenCurve.Curved {
 
     @NonNull private final Paint mPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mPreviousPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -210,6 +211,24 @@ public final class SharedFrameDrawable extends Drawable
         // can be seen, with no new glass and no new bounds: the owner decides its cue again.
         Runnable listener = mOnLightsChanged;
         if (listener != null && hadLens != hasLensZone()) listener.run();
+    }
+
+    private float mCurveBend;
+    @NonNull private final float[] mCurveRect = new float[4];
+
+    /** Drawn by the program alone: below Android 13, where no screen effect runs, it stays flat. */
+    @Override
+    public void setScreenCurve(float bend, float left, float top, float right, float bottom) {
+        float[] r = mCurveRect;
+        if (bend == mCurveBend && (bend == 0f
+            || (r[0] == left && r[1] == top && r[2] == right && r[3] == bottom))) return;
+        mCurveBend = bend;
+        r[0] = left;
+        r[1] = top;
+        r[2] = right;
+        r[3] = bottom;
+        mPrograms.curve(bend, r);
+        invalidateSelf();
     }
 
     /** The outline's radius in px, the program's rim; a drag box clamps it to its size. */
@@ -378,6 +397,7 @@ public final class SharedFrameDrawable extends Drawable
         syncTouch();
         syncRimRect();
         syncUnderLight();
+        mPrograms.curve(mCurveBend, mCurveRect);
     }
 
     /** The rim follows the bounds, pushed past them on every seam side; see {@link GlassRefraction#rimRect}. */

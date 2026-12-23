@@ -342,7 +342,8 @@ public final class SettingsTree {
             "app_launcher_home_page_indicator", "wallpaper_parallax",
             "top_pane_clock_am_pm", "status_widget_cpu", "status_widget_gpu", "status_widget_font_toggle", "status_row_order", "status_widget_ram", "status_widget_battery",
             "status_widget_media", "status_widget_weather", "status_widget_weather_fahrenheit",
-            "terminal_cursor_trail_style", "terminal_retro_effect", "terminal_screen_events",
+            "terminal_cursor_trail_style", "terminal_retro_effect", "terminal_retro_strength",
+            "terminal_retro_curve", "terminal_screen_events",
             "terminal_retro_composite", "split_pane_controls", "pane_dwindle_default",
             "pane_focus_grows", "in_app_keyboard_floating_width",
             "in_app_keyboard_floating_height", "in_app_keyboard_split_gap", "keyboard_shapes"));

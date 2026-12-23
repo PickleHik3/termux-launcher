@@ -1,13 +1,13 @@
 uniform shader content;
 uniform shader sharp;
 uniform float2 uFrameScale;
-uniform float uStarRing;
-uniform float uStarSmooth;
 uniform float2 uFrameOffset;
 uniform float4 uFrameBox;
 uniform float3 uLocalX;
 uniform float3 uLocalY;
 uniform float3 uLocalW;
+uniform float4 uCurveBox;
+uniform float2 uCurve;
 uniform float2 uRectMin;
 uniform float2 uRectMax;
 uniform float uRadius;
@@ -121,8 +121,15 @@ float2 rectNormal(float2 p, float2 b, float r) {
     float useX = step(q.y, q.x);
     return s * float2(useX, 1.0 - useX);
 }
+float2 curved(float2 c) {
+    if (uCurve.x <= 0.0) { return c; }
+    float2 size = uCurveBox.zw - uCurveBox.xy;
+    float2 d = (c - uCurveBox.xy) / size * 2.0 - 1.0;
+    d = d * (1.0 + uCurve * dot(d, d)) / (1.0 + uCurve);
+    return (d * 0.5 + 0.5) * size + uCurveBox.xy;
+}
 float2 framePx(float2 c) {
-    float3 p = float3(c, 1.0);
+    float3 p = float3(curved(c), 1.0);
     float3 h = float3(dot(uLocalX, p), dot(uLocalY, p), dot(uLocalW, p));
     return (h.xy / h.z - uFrameOffset) / uFrameScale;
 }
@@ -183,20 +190,6 @@ half4 glassColour(half4 c) {
     float3 v = float3(c.rgb);
     float3 o = float3(dot(uColourR, v), dot(uColourG, v), dot(uColourB, v));
     return half4(half3(clamp(o, 0.0, float(c.a))), c.a);
-}
-half3 starlight(float2 f, half3 center, float ring, float d) {
-    half3 mean = (center + content.eval(frameInset(f + float2(d, 0.0))).rgb + content.eval(frameInset(f - float2(d, 0.0))).rgb
-        + content.eval(frameInset(f + float2(0.0, d))).rgb + content.eval(frameInset(f - float2(0.0, d))).rgb) * 0.2;
-    half3 low = mean;
-    low = min(low, content.eval(frameInset(f + ring * float2(1.000000, 0.000000))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(0.707107, 0.707107))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(0.000000, 1.000000))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(-0.707107, 0.707107))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(-1.000000, 0.000000))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(-0.707107, -0.707107))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(-0.000000, -1.000000))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(0.707107, -0.707107))).rgb);
-    return max(mean - low, half3(0.0));
 }
 half4 main(float2 fragCoord) {
     float2 center = (uRectMin + uRectMax) * 0.5;
@@ -332,11 +325,9 @@ half4 main(float2 fragCoord) {
     if (faceMix > 0.0) {
         clarityK = mix(clarityK, 1.0, faceMix);
     }
-    if (uStarRing > 0.0) clarityK = 0.0;
     float2 oR = nb * (shiftG - shiftR);
     float2 oB = nb * (shiftG - shiftB);
     half4 col = half4(0.0);
-    half3 starK = half3(0.0);
     if (max(dot(oR, oR), dot(oB, oB)) > 0.25) {
         float2 fr = frameInset(framePx(sampleCoord + oR));
         float2 fgRaw = framePx(sampleCoord);
@@ -346,7 +337,6 @@ half4 main(float2 fragCoord) {
             clarityK *= frameClarity(fgRaw);
         }
         half4 g = content.eval(fg);
-        if (uStarRing > 0.0) starK = starlight(fg, g.rgb, uStarRing, uStarSmooth);
         col = half4(content.eval(fr).r, g.g, content.eval(fb).b, g.a);
         if (clarityK > 0.0) {
             half4 sg = sharp.eval(fg);
@@ -357,7 +347,6 @@ half4 main(float2 fragCoord) {
         float2 fRaw = framePx(sampleCoord);
         float2 f = frameInset(fRaw);
         col = content.eval(f);
-        if (uStarRing > 0.0) starK = starlight(f, col.rgb, uStarRing, uStarSmooth);
         if (clarityK > 0.0) {
             clarityK *= frameClarity(fRaw);
         }
@@ -365,7 +354,6 @@ half4 main(float2 fragCoord) {
             col = mix(col, sharp.eval(f), half(clarityK));
         }
     }
-    col.rgb = max(col.rgb - starK, half3(0.0));
     col = glassColour(col);
     if (dimK > 0.0) {
         float ca = max(float(col.a), 0.001);

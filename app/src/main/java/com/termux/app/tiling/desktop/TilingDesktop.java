@@ -617,6 +617,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mView.windowOutlinesOnScreen(into);
     }
 
+    /** {@link TilingDesktopView#surfaceWindowsOnScreen}. */
+    public int surfaceWindowsOnScreen(@NonNull float[] into) {
+        return mView.surfaceWindowsOnScreen(into);
+    }
+
     // ---- reading ---------------------------------------------------------------------------------
 
     @VisibleForTesting
@@ -4344,21 +4349,26 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // Folded alone, a bare window's pane reaches down under the capsules too.
             page.setBare(bareIds, mBareReachPx, state.focused, Math.round(shownNow.bareBelow), mTopRowShowsHistory,
                 bareLine);
-            if (number == current && fullScreen == null && !fills && bareIds.contains(state.focused)) {
-                frontLined = state.focused;
-            }
             // The Floating chrome stands on the front window's glass, bare or split (2026-12-18):
             // the focused tile's, or with a Float focused the tile focused last while it is held,
-            // else the first held tile shown (none known after a restart, or the last one closed).
+            // else the first held tile on screen (none known after a restart, or the last one closed).
             if (state.focused != TilingStack.NO_PANE) mLastFocusedTile.put(number, state.focused);
             if (number == current && fullScreen == null && !fills) {
                 frontWindow = state.focused;
                 Long last = mLastFocusedTile.get(number);
                 if (frontWindow == TilingStack.NO_PANE && last != null && live.contains(last)) frontWindow = last;
-                for (int i = 0; frontWindow == TilingStack.NO_PANE && i < shown.placements.size(); i++) {
-                    long tile = shown.placements.get(i).paneId;
-                    if (live.contains(tile)) frontWindow = tile;
+                if (frontWindow == TilingStack.NO_PANE) {
+                    // The windows beside the one on screen are held too: the nearest is it.
+                    float nearest = Float.MAX_VALUE;
+                    for (ScrollingLayoutPolicy.Placement p : shown.placements) {
+                        float away = TilingLivePolicy.screensAway(p.left, p.right, scroll, viewport.width);
+                        if (!live.contains(p.paneId) || away >= nearest) continue;
+                        nearest = away;
+                        frontWindow = p.paneId;
+                    }
                 }
+                // Under a focused Float too: its ground and line are what the screen shows round it.
+                if (bareIds.contains(frontWindow)) frontLined = frontWindow;
             }
             // Every pane wears its header (a group its tabs, a single pane its one); full screen none,
             // and none with Title bar position Off.
@@ -5485,6 +5495,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     public interface BareGroundSink {
         void wear(@Nullable BareGround ground, boolean bare);
+
+        /**
+         * The bare window's picture is curved by {@code bend} (0 for flat, and for a window that is
+         * not bare) over {@code rect}, on screen: its glass round the screen bends as one with it.
+         */
+        default void curve(float bend, @NonNull float[] rect) {}
     }
 
     @Nullable private BareGroundSink mBareGroundSink;
@@ -5515,6 +5531,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mBareGroundSink = sink;
         mBareGroundTold = null;
         mView.setWornGroundListener(sink == null ? null : this::tellBareGround);
+        mView.setCurveListener(sink == null ? null : this::tellBareCurve);
         // A window that turned bare in a split's motion shows its line and ground once it lands.
         mView.setSplitLanded((frame, pane) -> {
             redressShell(frame, pane);
@@ -5545,10 +5562,34 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         long front = bare ? mBareFront : mWindowFront;
         BareGround ground = front == TilingStack.NO_PANE ? null : mView.bareGround(mBareFrontPage, front);
         if (ground == null) bare = false;
-        if (BareGround.same(ground, mBareGroundTold) && bare == mBareTold) return;
-        mBareGroundTold = ground;
-        mBareTold = bare;
-        sink.wear(ground, bare);
+        if (!BareGround.same(ground, mBareGroundTold) || bare != mBareTold) {
+            mBareGroundTold = ground;
+            mBareTold = bare;
+            sink.wear(ground, bare);
+        }
+        tellBareCurve();
+    }
+
+    @NonNull private final float[] mBareCurveRect = new float[4];
+    @NonNull private final int[] mBareCurveAt = new int[2];
+
+    /** Tells the sink how the bare window's picture bends, where the window stands at rest. */
+    private void tellBareCurve() {
+        BareGroundSink sink = mBareGroundSink;
+        if (sink == null) return;
+        float[] rect = mBareCurveRect;
+        float bend = mBareTold ? mView.curveOf(mBareFrontPage, mBareFront, rect) : 0f;
+        if (bend > 0f) {
+            // A bare pane stands at the bare room's corner; a swipe moves it, not where it belongs.
+            mView.getLocationOnScreen(mBareCurveAt);
+            float x = mBareCurveAt[0] + mBareRoom.left;
+            float y = mBareCurveAt[1] + mBareRoom.top;
+            rect[0] += x;
+            rect[1] += y;
+            rect[2] += x;
+            rect[3] += y;
+        }
+        sink.curve(bend, rect);
     }
 
     // ---- a bare window's title line (spec bare-single-window 2026-12-16) ----

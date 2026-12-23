@@ -216,6 +216,12 @@ menus, popups and cards (`TrmxGlass.Stand.OVER`). It always wears at least the T
 floor. It shows a Workspace's Wallpaper tint whole. Edit mode's own glass is floored always.
 _Avoid_: elevated (v1's rule), floating (that is a dock Style)
 
+**Screen veil**:
+The one layer that lays a screen effect's lines and tint over the whole Workspace, Dock and keyboard
+included, and behind its clear parts (`RetroVeilView`). It fades out on the way Home. The bend and the
+glow are each pane's own. _ADR 0070._
+_Avoid_: overlay, scanline layer, deck look (removed)
+
 **Shared frame**:
 The one wallpaper picture, blurred once per radius into a frame wider than the screen (1.5 times),
 that every glass surface samples at its live screen position on every draw. It is why nothing

@@ -100,18 +100,6 @@
                 android:layout_height="match_parent" />
         </FrameLayout>
 
-        <!-- The deck look's band behind the system status bar (wave 8): the window bar's opaque
-             slab carried up under the clock while a terminal effect is drawn, over whatever glass
-             the strip or the joined Docked frame lays there. Owned by applyDeckBands alone; gone
-             off the deck. -->
-        <View
-            android:id="@+id/deck_status_band"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_gravity="top"
-            android:importantForAccessibility="no"
-            android:visibility="gone" />
-
         </com.termux.app.chrome.GroundLayerLayout>
 
         <com.termux.app.chrome.LiveBackdropRelativeLayout
@@ -808,19 +796,6 @@
             </FrameLayout>
         </FrameLayout>
 
-        <!-- The deck look's band behind the system navigation bar (wave 8): from the bottom of the
-             accessory stack (the keyboard's foot) to the screen's bottom edge, the keyboard's
-             opaque slab while a terminal effect is drawn. Owned by applyDeckBands alone; gone off
-             the deck. -->
-        <View
-            android:id="@+id/deck_nav_band"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_below="@+id/accessory_stack_container"
-            android:layout_alignParentBottom="true"
-            android:importantForAccessibility="no"
-            android:visibility="gone" />
-
         <com.termux.app.chrome.LiveBackdropRelativeLayout
             android:id="@+id/accessory_stack_container"
             android:layout_width="match_parent"
@@ -1400,6 +1375,18 @@
             android:clipToPadding="false" />
 
         </com.termux.app.chrome.LiveBackdropFrameLayout>
+
+        <!-- The terminal effect's scanlines and tint over the whole Workspace in one draw: the panes,
+             the top row, the pills, the Dock and the keyboard are one screen, and what opens over
+             them stays plain. Invisible with no effect and on Home. -->
+        <com.termux.app.chrome.RetroVeilView
+            android:id="@+id/retro_veil"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false"
+            android:importantForAccessibility="no"
+            android:visibility="invisible" />
 
         <!-- Layer 3, SHEETS: the drawer, the palette, the terminal sheet and what opens on them, and
              the rename chip (a rename can start from a sheet, so the chip is the host's last child).

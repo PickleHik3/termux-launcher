@@ -215,6 +215,26 @@ public final class SettingDeclarations {
             "remove the scanlines", "I want a retro look")
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
+    /** How much of the terminal effect is drawn. */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_EFFECT_STRENGTH = SettingDeclaration.integer(
+        "terminal.effect_strength", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERMINAL_RETRO_STRENGTH, 0, 100, 5,
+        TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_STRENGTH, SettingRefresh.RESTYLE)
+        .described("Effect strength", "How strong the terminal effect looks, in percent.")
+        .saidAs("make the scanlines weaker", "the retro effect is too strong")
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
+
+    /** How far a CRT effect bends the picture. */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_EFFECT_CURVE = SettingDeclaration.integer(
+        "terminal.effect_curve", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERMINAL_RETRO_CURVE, 0, 100, 5,
+        TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_CURVE, SettingRefresh.RESTYLE)
+        .described("Screen curve", "How far a CRT effect bends the terminal, in percent.")
+        .saidAs("make the CRT screen flat", "the terminal text is bent")
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
+
     /** Whether the terminal's bell and other events flash the screen effect. */
     @NonNull
     public static final SettingDeclaration TERMINAL_SCREEN_EVENTS = SettingDeclaration.bool(
@@ -1010,7 +1030,7 @@ public final class SettingDeclarations {
         Collections.unmodifiableList(Arrays.asList(THEME_MODE, TERMINAL_CONTRAST,
             ANIMATION_SPEED, PAGE_TRANSITION, IDLE_ANIMATIONS, IDLE_TEAR_RATE, CURSOR_TRAIL,
             WALLPAPER_PARALLAX, LIVE_WINDOWS, REDUCE_IDLE, GLASS_REFRACTION,
-            TERMINAL_EFFECT, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
+            TERMINAL_EFFECT, TERMINAL_EFFECT_STRENGTH, TERMINAL_EFFECT_CURVE, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
             STATUS_MEDIA, STATUS_WEATHER, STATUS_CLOCK_AM_PM, DOCK_STYLE, NOTIFICATION_DOTS,
             NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, OPEN_ONLY_MATCH,
             PALETTE_GLANCE, SEARCH_PREFIX_ENABLED,

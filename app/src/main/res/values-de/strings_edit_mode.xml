@@ -169,6 +169,8 @@
     <string name="edit_mode_contrast">Kontrast</string>
     <string name="edit_mode_cursor_trail">Cursorspur</string>
     <string name="edit_mode_effect">Bildschirmeffekt</string>
+    <string name="edit_mode_effect_strength">Effektstärke</string>
+    <string name="edit_mode_effect_curve">Bildschirmwölbung</string>
     <string name="edit_mode_font_size">Terminal-Schriftgröße</string>
     <string name="edit_mode_colour_scheme">Terminalfarben</string>
     <string name="edit_mode_scheme_wallpaper">Farben des Hintergrundbilds</string>

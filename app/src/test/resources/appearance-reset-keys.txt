@@ -121,7 +121,9 @@ terminal_pane_glow
 terminal_pane_glow_colour
 terminal_pane_glow_custom
 terminal_retro_composite
+terminal_retro_curve
 terminal_retro_effect
+terminal_retro_strength
 terminal_screen_events
 terminal_tint_strength
 terminal_wallpaper_dim

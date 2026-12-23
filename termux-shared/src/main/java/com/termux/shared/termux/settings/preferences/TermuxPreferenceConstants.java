@@ -902,6 +902,14 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TERMINAL_RETRO_EFFECT = "terminal_retro_effect";
         public static final String DEFAULT_TERMINAL_RETRO_EFFECT = "none";
 
+        /** How much of the terminal effect is drawn, 0 to 100; 50 is the look as designed. */
+        public static final String KEY_TERMINAL_RETRO_STRENGTH = "terminal_retro_strength";
+        public static final int DEFAULT_VALUE_TERMINAL_RETRO_STRENGTH = 50;
+
+        /** How far a CRT effect bends the terminal's picture, 0 (flat) to 100. */
+        public static final String KEY_TERMINAL_RETRO_CURVE = "terminal_retro_curve";
+        public static final int DEFAULT_VALUE_TERMINAL_RETRO_CURVE = 35;
+
         /**
          * Engine for panes opened from now on: standard or ghostty. Standard for every install, new
          * and existing, so nothing is adopted or migrated.

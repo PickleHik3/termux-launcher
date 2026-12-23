@@ -69,6 +69,8 @@ public final class SettingsEditorDoors {
                 return EditorCard.STATUS;
             case "terminal_cursor_trail_style":
             case "terminal_retro_effect":
+            case "terminal_retro_strength":
+            case "terminal_retro_curve":
             case "terminal_screen_events":
             case "terminal_retro_composite":
             case "split_pane_controls":

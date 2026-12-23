@@ -356,6 +356,10 @@ public final class EditSession {
         String CURSOR_TRAIL = "cursor_trail";
         /** The terminal's screen effect (choice). */
         String EFFECT = "effect";
+        /** How strong the screen effect is, 0 to 100 (number). */
+        String EFFECT_STRENGTH = "effect_strength";
+        /** How far a CRT's picture bends, 0 to 100 (number). */
+        String EFFECT_CURVE = "effect_curve";
         /** The terminal font family's catalog id; empty is the font the user's own config names (choice). */
         String FONT = "font";
         /** Whether the focused pane wears its rim, 1 or 0 (number, a switch). */

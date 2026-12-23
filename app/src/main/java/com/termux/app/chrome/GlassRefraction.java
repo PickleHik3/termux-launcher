@@ -648,10 +648,6 @@ public final class GlassRefraction {
         // where there is none, so the mix below is then the identity.
         "uniform shader sharp;\n" +
         "uniform float2 uFrameScale;\n" +
-        // The Starfield pane look over the Starfield wallpaper (Program#setStarless): the ring and
-        // smoothing step of StarfieldSky#starlight in the frame's px; a ring of 0 takes nothing off.
-        "uniform float uStarRing;\n" +
-        "uniform float uStarSmooth;\n" +
         "uniform float2 uFrameOffset;\n" +
         // The frame's valid box in its own pixels, (minX, minY, maxX, maxY): the frame the sampler
         // can read before it clamps. Wide open (a RenderEffect's content, or no frame size told)
@@ -660,6 +656,10 @@ public final class GlassRefraction {
         "uniform float3 uLocalX;\n" +
         "uniform float3 uLocalY;\n" +
         "uniform float3 uLocalW;\n" +
+        // The screen effect's bend on the picture (ScreenCurve): the rect it is worked out over and
+        // how much along each axis, 0 for a flat picture. ScreenBend.source in Java.
+        "uniform float4 uCurveBox;\n" +
+        "uniform float2 uCurve;\n" +
         "uniform float2 uRectMin;\n" +
         "uniform float2 uRectMax;\n" +
         "uniform float uRadius;\n" +
@@ -824,8 +824,15 @@ public final class GlassRefraction {
         "}\n" +
         // A surface pixel to the content's own pixel: the local matrix, then the aim undone. With
         // the local matrix at identity this is exactly the old (c - offset) / scale.
+        "float2 curved(float2 c) {\n" +
+        "    if (uCurve.x <= 0.0) { return c; }\n" +
+        "    float2 size = uCurveBox.zw - uCurveBox.xy;\n" +
+        "    float2 d = (c - uCurveBox.xy) / size * 2.0 - 1.0;\n" +
+        "    d = d * (1.0 + uCurve * dot(d, d)) / (1.0 + uCurve);\n" +
+        "    return (d * 0.5 + 0.5) * size + uCurveBox.xy;\n" +
+        "}\n" +
         "float2 framePx(float2 c) {\n" +
-        "    float3 p = float3(c, 1.0);\n" +
+        "    float3 p = float3(curved(c), 1.0);\n" +
         "    float3 h = float3(dot(uLocalX, p), dot(uLocalY, p), dot(uLocalW, p));\n" +
         "    return (h.xy / h.z - uFrameOffset) / uFrameScale;\n" +
         "}\n" +
@@ -906,7 +913,6 @@ public final class GlassRefraction {
         "    float3 o = float3(dot(uColourR, v), dot(uColourG, v), dot(uColourB, v));\n" +
         "    return half4(half3(clamp(o, 0.0, float(c.a))), c.a);\n" +
         "}\n" +
-        com.termux.app.terminal.StarfieldSky.starlightAgsl("content", "frameInset") +
         "half4 main(float2 fragCoord) {\n" +
         "    float2 center = (uRectMin + uRectMax) * 0.5;\n" +
         "    float2 b = (uRectMax - uRectMin) * 0.5;\n" +
@@ -1114,18 +1120,11 @@ public final class GlassRefraction {
         "    if (faceMix > 0.0) {\n" +
         "        clarityK = mix(clarityK, 1.0, faceMix);\n" +
         "    }\n" +
-        // The Starfield's one sky: the sharp picture is not mixed in, as its stars would show
-        // through the face and the lens band. Over the Starfield it holds only a smooth night
-        // and those stars, so the starless frost reads as it would; Clear's tone still applies.
-        "    if (uStarRing > 0.0) clarityK = 0.0;\n" +
         // Where red and blue read from, against green's sample: their own refraction. Three taps
         // only where a channel parts by more than half a px; every face pixel takes one.
         "    float2 oR = nb * (shiftG - shiftR);\n" +
         "    float2 oB = nb * (shiftG - shiftB);\n" +
         "    half4 col = half4(0.0);\n" +
-        // The wallpaper's own starlight, read off the frame where the picture is sampled, so the
-        // rim, the light and the slab's dressing drawn after it keep all of theirs.
-        "    half3 starK = half3(0.0);\n" +
         "    if (max(dot(oR, oR), dot(oB, oB)) > 0.25) {\n" +
         "        float2 fr = frameInset(framePx(sampleCoord + oR));\n" +
         "        float2 fgRaw = framePx(sampleCoord);\n" +
@@ -1135,7 +1134,6 @@ public final class GlassRefraction {
         "            clarityK *= frameClarity(fgRaw);\n" +
         "        }\n" +
         "        half4 g = content.eval(fg);\n" +
-        "        if (uStarRing > 0.0) starK = starlight(fg, g.rgb, uStarRing, uStarSmooth);\n" +
         "        col = half4(content.eval(fr).r, g.g, content.eval(fb).b, g.a);\n" +
         "        if (clarityK > 0.0) {\n" +
         "            half4 sg = sharp.eval(fg);\n" +
@@ -1146,7 +1144,6 @@ public final class GlassRefraction {
         "        float2 fRaw = framePx(sampleCoord);\n" +
         "        float2 f = frameInset(fRaw);\n" +
         "        col = content.eval(f);\n" +
-        "        if (uStarRing > 0.0) starK = starlight(f, col.rgb, uStarRing, uStarSmooth);\n" +
         "        if (clarityK > 0.0) {\n" +
         "            clarityK *= frameClarity(fRaw);\n" +
         "        }\n" +
@@ -1154,7 +1151,6 @@ public final class GlassRefraction {
         "            col = mix(col, sharp.eval(f), half(clarityK));\n" +
         "        }\n" +
         "    }\n" +
-        "    col.rgb = max(col.rgb - starK, half3(0.0));\n" +
         // The backdrop's colour, once for the bent and the sharp picture alike (both linear).
         "    col = glassColour(col);\n" +
         // Clear's face tone, before the light so the light is not toned: a bright backdrop is
@@ -1849,6 +1845,9 @@ public final class GlassRefraction {
         private float mSoftRimWritten = Float.NaN, mShelfWritten = Float.NaN;
         /** {@code uUnder} as last written: the light beneath, out until set. */
         private final float[] mUnderWritten = new float[4];
+        /** The screen effect's curve as last written ({@link #setCurve}). */
+        private float mCurveX, mCurveY;
+        private final float[] mCurveBox = {0f, 0f, 1f, 1f};
 
         private Program(float density, @Nullable RuntimeShader shader, @NonNull GlassUniforms uniforms) {
             mShader = shader;
@@ -1863,12 +1862,12 @@ public final class GlassRefraction {
             mU.set("uLensFeather", density * LENS_FEATHER_DP);
             mU.set("uTouchLens", TOUCH_LENS);
             mU.set("uColourOn", 0f);
-            mU.set("uStarRing", 0f);
-            mU.set("uStarSmooth", 0f);
             mU.set("uUnder", 0f, 0f, 0f, 0f);
             setAim(1f, 1f, 0f, 0f);
-            mU.set("uFrameBox", -1e6f, -1e6f, 1e6f, 1e6f);
+            writeFrameUnbounded();
             setLocal(null);
+            mU.set("uCurveBox", 0f, 0f, 1f, 1f);
+            mU.set("uCurve", 0f, 0f);
             setLook(Look.DEFAULT);
             mLensOn = true; // so the clear below is a write, not a skip
             clearLens();
@@ -2134,10 +2133,6 @@ public final class GlassRefraction {
             }
         }
 
-        /** {@link #setStarless}'s ring and step as last written. */
-        private float mStarRing;
-        private float mStarSmooth;
-
         /**
          * Where the content's pixel {@code (0, 0)} lands and how big its pixels are, in the
          * coordinates the surface draws in: the {@link SharedFrameDrawable#aim} matrix as four
@@ -2154,22 +2149,6 @@ public final class GlassRefraction {
         }
 
         /**
-         * The Starfield pane look over the Starfield wallpaper: the wallpaper's own starlight
-         * ({@link com.termux.app.terminal.StarfieldSky#starlight}) is taken off the frame where it
-         * is sampled, a ring {@code ringPx} and a step {@code smoothPx} out in the frame's own px.
-         * 0 for none, the default. Written only on a change.
-         */
-        public void setStarless(float ringPx, float smoothPx) {
-            float ring = Math.max(0f, ringPx);
-            float smooth = ring > 0f ? Math.max(0f, smoothPx) : 0f;
-            if (mStarRing == ring && mStarSmooth == smooth) return;
-            mStarRing = ring;
-            mStarSmooth = smooth;
-            mU.set("uStarRing", ring);
-            mU.set("uStarSmooth", smooth);
-        }
-
-        /**
          * The bound frame's size in its own pixels, so the lens band keeps its frost where it
          * reads past the frame's edge. Written only on a change. Never told (a RenderEffect's
          * content is the view), the box stays wide open and the program reads as before.
@@ -2179,6 +2158,18 @@ public final class GlassRefraction {
             mFrameW = width;
             mFrameH = height;
             mU.set("uFrameBox", 0f, 0f, width, height);
+        }
+
+        /** Takes {@link #setFrameSize} back: the content may be read anywhere. */
+        public void setFrameUnbounded() {
+            if (Float.isNaN(mFrameW)) return;
+            writeFrameUnbounded();
+        }
+
+        private void writeFrameUnbounded() {
+            mFrameW = Float.NaN;
+            mFrameH = Float.NaN;
+            mU.set("uFrameBox", -1e6f, -1e6f, 1e6f, 1e6f);
         }
 
         /**
@@ -2197,6 +2188,31 @@ public final class GlassRefraction {
             mU.set("uLocalX", next[0], next[1], next[2]);
             mU.set("uLocalY", next[3], next[4], next[5]);
             mU.set("uLocalW", next[6], next[7], next[8]);
+        }
+
+        /**
+         * Curves the picture as a screen effect curves the text over it ({@link ScreenCurve}): by
+         * {@code bend} over the rect, in the surface's own px. The slab, its rim and its lens zone
+         * stay where they are. 0, the default, is flat. Written only on a change.
+         */
+        public void setCurve(float bend, float left, float top, float right, float bottom) {
+            float w = right - left;
+            float h = bottom - top;
+            boolean flat = !(bend > 0f) || !(w > 0f) || !(h > 0f);
+            float x = flat ? 0f : com.termux.app.terminal.ScreenBend.along(bend, Math.min(w, h), w);
+            float y = flat ? 0f : com.termux.app.terminal.ScreenBend.along(bend, Math.min(w, h), h);
+            if (x != mCurveX || y != mCurveY) {
+                mCurveX = x;
+                mCurveY = y;
+                mU.set("uCurve", x, y);
+            }
+            if (flat || (left == mCurveBox[0] && top == mCurveBox[1] && right == mCurveBox[2]
+                && bottom == mCurveBox[3])) return;
+            mCurveBox[0] = left;
+            mCurveBox[1] = top;
+            mCurveBox[2] = right;
+            mCurveBox[3] = bottom;
+            mU.set("uCurveBox", left, top, right, bottom);
         }
 
         /** The rounded rect the rim runs along, in the surface's own coordinates. */

@@ -73,6 +73,8 @@ final class EditorCardReset {
                 prefs.setTerminalCursorTrailEnabled(TERMUX_APP.DEFAULT_TERMINAL_CURSOR_TRAIL);
                 prefs.setTerminalCursorTrailStyle(TERMUX_APP.DEFAULT_TERMINAL_CURSOR_TRAIL_STYLE);
                 prefs.setTerminalRetroEffect(TERMUX_APP.DEFAULT_TERMINAL_RETRO_EFFECT);
+                prefs.setTerminalRetroStrength(TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_STRENGTH);
+                prefs.setTerminalRetroCurve(TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_CURVE);
                 prefs.setTerminalPaneGap(TERMUX_APP.DEFAULT_TERMINAL_PANE_GAP);
                 resetPaneBorders(prefs);
                 break;

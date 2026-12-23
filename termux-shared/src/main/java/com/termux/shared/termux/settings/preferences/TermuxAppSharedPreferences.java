@@ -1966,6 +1966,30 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_RETRO_EFFECT, value, false);
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_STRENGTH}. */
+    public int getTerminalRetroStrength() {
+        return Math.max(0, Math.min(100, SharedPreferenceUtils.getInt(mSharedPreferences,
+            TERMUX_APP.KEY_TERMINAL_RETRO_STRENGTH, TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_STRENGTH)));
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_STRENGTH}. */
+    public void setTerminalRetroStrength(int value) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_RETRO_STRENGTH,
+            Math.max(0, Math.min(100, value)), false);
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_CURVE}. */
+    public int getTerminalRetroCurve() {
+        return Math.max(0, Math.min(100, SharedPreferenceUtils.getInt(mSharedPreferences,
+            TERMUX_APP.KEY_TERMINAL_RETRO_CURVE, TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_CURVE)));
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_RETRO_CURVE}. */
+    public void setTerminalRetroCurve(int value) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_RETRO_CURVE,
+            Math.max(0, Math.min(100, value)), false);
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERMINAL_SCREEN_EVENTS}. */
     public boolean isTerminalScreenEventsEnabled() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,

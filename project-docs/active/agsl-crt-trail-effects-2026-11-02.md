@@ -1,5 +1,9 @@
 # CRT realism, bezel depth, trail glow and event effects (2026-11-02)
 
+**Superseded in part (2026-12-22)** by ADR 0070 (proposed): the bezel, the tube face, the deck look,
+the 3 dp period and Starfield's need for terminal glass are gone. The trails, the event effects and
+the idle animations stand.
+
 Status: spec, settled in a grilling round on 2026-11-02 (19 questions). All four waves built the
 same day on branch `worktree-agsl-effects` (waves 1–2 merged 866b20085/963e8329e, waves 3–4
 committed 2b7484ebd/88e25065e), emulator-shot on the page at `~/reports/crt-effects-2026-11-02`;

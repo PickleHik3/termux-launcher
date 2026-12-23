@@ -180,6 +180,8 @@
     <string name="edit_mode_cursor_bar">Barre</string>
     <string name="edit_mode_cursor_underline">Souligné</string>
     <string name="edit_mode_cursor_blink">Curseur clignotant</string>
+    <string name="edit_mode_effect_strength">Intensité de l’effet</string>
+    <string name="edit_mode_effect_curve">Courbure de l’écran</string>
     <string name="edit_mode_effects">Effets</string>
     <string name="edit_mode_effects_show">Afficher les effets</string>
     <string name="edit_mode_effects_hide">Masquer les effets</string>

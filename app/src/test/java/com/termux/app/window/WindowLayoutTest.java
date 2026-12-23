@@ -78,14 +78,14 @@ public class WindowLayoutTest {
         Element container = byId(root(), "terminal_root_container");
         assertNotNull(container);
         assertEquals(Arrays.asList("window_layer_ground", "activity_termux_root_relative_layout",
-            "window_layer_chrome", "window_layer_sheets"), ids(children(container)));
+            "window_layer_chrome", "retro_veil", "window_layer_sheets"), ids(children(container)));
     }
 
     @Test
     public void everyTopLevelViewSitsInANamedLayerHost() throws Exception {
         Element container = byId(root(), "terminal_root_container");
         assertEquals(Arrays.asList("wallpaper_backdrop", "ground_frost", "ground_strip",
-            "docked_frame_glass", "terminal_status_bar_background", "deck_status_band"),
+            "docked_frame_glass", "terminal_status_bar_background"),
             ids(children(byId(container, "window_layer_ground"))));
         assertEquals(Arrays.asList("page_switch_layer"),
             ids(children(byId(container, "window_layer_chrome"))));

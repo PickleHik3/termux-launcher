@@ -28,7 +28,7 @@ final class RetroEffectPrewarm {
     private static final String LOG_TAG = "RetroEffectPrewarm";
     private static final int SIZE_PX = 16;
 
-    /** Bit 0 CRT shader, bit 1 TFT shader, bit 2 Starfield: what has been asked for already. */
+    /** Bit 0 the CRT and TFT shader, bit 1 Starfield: what has been asked for already. */
     private static int sRequested;
 
     private RetroEffectPrewarm() {}
@@ -36,7 +36,7 @@ final class RetroEffectPrewarm {
     /** Warms the program {@code style} uses, once per process per program. */
     static synchronized void request(@NonNull PaneRetroStyle style) {
         if (!PaneRetroEffect.available() || style == PaneRetroStyle.NONE) return;
-        int bit = style.usesCrt() ? 1 : style == PaneRetroStyle.STARFIELD ? 4 : 2;
+        int bit = style == PaneRetroStyle.STARFIELD ? 2 : 1;
         if ((sRequested & bit) != 0) return;
         sRequested |= bit;
         Thread t = new Thread(() -> run(style), "RetroPrewarm");
@@ -58,11 +58,11 @@ final class RetroEffectPrewarm {
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private static final class Api33 {
         static void draw(@NonNull PaneRetroStyle style) {
-            RetroUniforms u = new RetroUniforms().set(SIZE_PX, SIZE_PX, 0f, 0f, 1f, 1f, 1f,
-                0f, 0f, SIZE_PX, SIZE_PX, 0f, 0f, 0f);
+            RetroUniforms u = new RetroUniforms().place(SIZE_PX, SIZE_PX, 0f, 0f, 1f, 1f, 1f,
+                RetroVeil.LEAST_PERIOD_PX, 0f);
             RenderEffect effect = style == PaneRetroStyle.STARFIELD
                 ? new StarfieldEffect().effectFor(new StarfieldSky.Place().set(0f, 0f, 1f, 1f,
-                    SIZE_PX, SIZE_PX, 0f, 0f, false))
+                    SIZE_PX, SIZE_PX, 0f, 0f, false), u)
                 : new PaneRetroEffect().effectFor(style, u);
             if (effect == null) return;
             RenderNode content = new RenderNode("retroPrewarmContent");

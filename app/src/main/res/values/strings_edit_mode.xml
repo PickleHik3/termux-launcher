@@ -218,6 +218,8 @@
     <string name="edit_mode_cursor_bar">Bar</string>
     <string name="edit_mode_cursor_underline">Underline</string>
     <string name="edit_mode_cursor_blink">Blinking cursor</string>
+    <string name="edit_mode_effect_strength">Effect strength</string>
+    <string name="edit_mode_effect_curve">Screen curve</string>
     <string name="edit_mode_effects">Effects</string>
     <string name="edit_mode_effects_show">Show effects</string>
     <string name="edit_mode_effects_hide">Hide effects</string>

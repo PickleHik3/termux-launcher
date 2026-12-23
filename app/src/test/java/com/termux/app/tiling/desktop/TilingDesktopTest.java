@@ -731,6 +731,53 @@ public class TilingDesktopTest {
         assertFalse("split: framed", bare[0]);
     }
 
+    /** The bare pane is still what the screen shows round a Float: its glass keeps running to the edges. */
+    @Test public void aFloatTakingTheFocusLeavesTheBarePaneUnderItItsGround() {
+        TilingDesktop desktop = start();
+        PaneLook.Source edgeToEdge = new PaneLook.Source() {
+            @Override public int gapDp() { return 4; }
+            @Override public int cornerDp() { return 12; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return false; }
+        };
+        desktop.setPaneLook(edgeToEdge);
+        boolean[] bare = {false};
+        desktop.setBareGroundSink((ground, isBare) -> bare[0] = isBare);
+        // A split window first in the row, then a pane alone in the one on screen.
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertTrue("alone", bare[0]);
+
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        assertTrue("the new pane floats", desktop.floatsInFront());
+        assertTrue("the pane under it is as bare as it was", bare[0]);
+
+        // Started again on Home with the Float still focused: no tile has had the focus yet.
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        desktop.onPause();
+        restartActivity(desktop);
+        TilingDesktop again = start();
+        again.setPaneLook(edgeToEdge);
+        bare[0] = false;
+        again.setBareGroundSink((ground, isBare) -> bare[0] = isBare);
+        idle();
+        again.run(TilingInput.Command.DOWN);
+        idle();
+        assertTrue("the Float is back in front", again.floatsInFront());
+        assertTrue("and the pane under it is bare again", bare[0]);
+    }
+
     @Test public void aSwipeFromABareWindowToASplitOneCutsTheTitleLineWithTheFinger() {
         TilingDesktop desktop = start();
         desktop.setPaneLook(new PaneLook.Source() {

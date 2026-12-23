@@ -449,8 +449,8 @@ final class DockSurface {
         if (surface != null) {
             // Without the dark foot: this is a plank floating clear of the screen's edges, not a
             // slab standing on one, so a shaded underside would read as a drawn border.
-            surface.setBackground(mHost.deckSlabOr(
-                mHost.chrome().glass().dockSurface(opacity, sliceStart, 1f, false)));
+            surface.setBackground(
+                mHost.chrome().glass().dockSurface(opacity, sliceStart, 1f, false));
             surface.setAlpha(1f);
         }
         // The sheet is what clips, not the host: the host has to let the wave's lift out of it.
