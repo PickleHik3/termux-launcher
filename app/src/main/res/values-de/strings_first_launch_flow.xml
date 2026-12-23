@@ -63,6 +63,8 @@
     <string name="flow_review_unsupported">Dieses Handy kann es nicht ausführen. Unter „Details“ steht, warum.</string>
     <string name="flow_review_starts">Startet mit</string>
     <string name="flow_review_access">Für deine Auswahl</string>
+    <string name="flow_review_home_app_line">Home öffnet noch einen anderen Launcher</string>
+    <string name="flow_review_choose">Auswählen</string>
     <string name="flow_review_open_home">Home öffnen</string>
     <string name="flow_review_open_terminal">Terminal öffnen</string>
     <string name="flow_review_open_anyway">Trotzdem öffnen</string>

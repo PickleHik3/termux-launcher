@@ -384,6 +384,10 @@ adb shell settings delete global settings_enable_monitor_phantom_procs
 adb shell "/system/bin/device_config set_sync_disabled_for_tests none"
 ```
 
+Android also closes an app whose programs use the processor in the background. The launcher shows a
+notification while a program runs to prevent that; see
+[The notification that keeps programs running](Notifications.md#the-notification-that-keeps-programs-running).
+
 ## Collect useful diagnostics
 <!-- asked: how do I send diagnostics to support | where do I find the export logs button | copy diagnostics -->
 

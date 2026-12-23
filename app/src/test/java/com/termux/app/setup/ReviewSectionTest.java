@@ -1,6 +1,7 @@
 package com.termux.app.setup;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
@@ -105,6 +106,18 @@ public class ReviewSectionTest {
         state.setUseAs(UseAs.TERMINAL);
         says(false, R.string.first_launch_review_key);
         says(false, R.string.first_launch_perm_microphone);
+        says(false, R.string.first_launch_perm_home_app);
+    }
+
+    /** Setup used to end with the old launcher still on the Home button: nobody scrolled to the row. */
+    @Test
+    public void theHomeAppIsOfferedBeforeTheChoices() {
+        String home = context.getString(R.string.first_launch_perm_home_app);
+        String words = review();
+        assertTrue(words, words.contains(home)
+            && words.indexOf(home) < words.indexOf(context.getString(R.string.first_launch_review_choices)));
+        assertEquals("once", words.indexOf(home), words.lastIndexOf(home));
+        state.setUseAs(UseAs.TERMINAL);
         says(false, R.string.first_launch_perm_home_app);
     }
 

@@ -35,8 +35,14 @@ final class PermissionRows {
         return rows;
     }
 
+    /** Whether the last page offers to make this the phone's Home app: a layout without Home is none. */
+    static boolean homeApp(@NonNull UseAs useAs) {
+        return useAs.showsHomePage();
+    }
+
     /**
      * What the choices made need before they work, for the last page: never the whole inventory.
+     * The default home app is not among them: it stands at the page's top ({@link #homeApp}).
      *
      * @param blur the Look blurs a wallpaper Android keeps from the launcher
      * @param working something installs or downloads once the flow ends, which notifications tell of
@@ -44,7 +50,6 @@ final class PermissionRows {
     @NonNull
     static List<Id> chosen(@NonNull UseAs useAs, boolean blur, boolean working, boolean dictation, boolean sleep) {
         List<Id> rows = new ArrayList<>();
-        if (useAs.showsHomePage()) rows.add(Id.HOME_APP);
         if (blur) rows.add(Id.WALLPAPER);
         if (working) rows.add(Id.NOTIFICATIONS);
         if (dictation) rows.add(Id.MICROPHONE);

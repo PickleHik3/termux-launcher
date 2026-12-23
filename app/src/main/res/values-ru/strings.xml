@@ -3158,6 +3158,13 @@
     <string name="help_fix_process_limit_step2">На Android 12 и 13 выполните с компьютера команды из полной документации.</string>
     <string name="help_fix_process_limit_step3">Или настройте Shizuku в настройках и нажмите «Исправить» в уведомлении.</string>
     <string name="help_fix_process_limit_aliases">остановлено, убито, закрылось само, signal 9, рабочий стол закрывается, xfce закрывается, лимит процессов, фантомные процессы, ограничения дочерних процессов</string>
+    <string name="help_fix_running_title">Зачем нужно уведомление</string>
+    <string name="help_fix_running_summary">Android останавливает программы, работающие в фоне, если их приложение не показывает уведомление.</string>
+    <string name="help_fix_running_action">Не убирайте его, пока что-то работает. Оно исчезнет, когда вы вернётесь или завершится последняя программа.</string>
+    <string name="help_fix_running_step1">Оно появляется через несколько секунд после выхода из лаунчера или выключения экрана, если в терминале работает программа.</string>
+    <string name="help_fix_running_step2">Его можно скрыть в настройках уведомлений Android: программы продолжат работать.</string>
+    <string name="help_fix_running_step3">Если Trmx используется только как терминал, оно видно всегда.</string>
+    <string name="help_fix_running_aliases">постоянное уведомление, не даёт остановить программы, фон, остановлено, сборка прерывается, экран выключен, процессор, cpu, служба переднего плана, wake lock</string>
     <string name="process_limit_title">Android остановил ваши приложения Linux</string>
     <string name="process_limit_body">Android ограничивает число программ, запущенных лаунчером. Снимите ограничение, чтобы оболочки и рабочие столы не закрывались.</string>
     <string name="process_limit_working_body">Снятие ограничения…</string>

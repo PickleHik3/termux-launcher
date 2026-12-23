@@ -136,7 +136,7 @@ Dock, panes and the glass settings take 2.0's defaults. If you wrote extra keys 
 ## Make it your home app
 <!-- asked: how do I set Trmx as my home app | I can't pick Trmx in default apps | set default home app -->
 
-- The Permissions step offers it. Otherwise pick Trmx Launcher in Android's **Settings → Apps → Default
+- The last page of setup offers it. Otherwise pick Trmx Launcher in Android's **Settings → Apps → Default
   apps → Home app** (the path varies a little by phone).
 - To open the launcher's Settings, hold an empty spot on Home and tap **Settings**. From another
   launcher, long-press the app's icon and choose its **Settings** shortcut.

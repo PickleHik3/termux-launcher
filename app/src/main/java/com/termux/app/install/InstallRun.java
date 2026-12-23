@@ -579,7 +579,7 @@ public final class InstallRun {
     /** Puts the run in {@code shown} with {@code log} read, for pictures of the screen. */
     @VisibleForTesting
     @MainThread
-    void showForTest(@NonNull State shown, @Nullable InstallJob shownJob, @NonNull String log,
+    public void showForTest(@NonNull State shown, @Nullable InstallJob shownJob, @NonNull String log,
                      @Nullable Summary shownSummary, @NonNull List<InstallJob> waiting) {
         state = shown;
         job = shownJob;

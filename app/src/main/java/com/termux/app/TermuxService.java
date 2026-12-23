@@ -52,7 +52,6 @@ import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
@@ -147,7 +146,10 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // load and TermuxActivity handles reloads
         mProperties = TermuxAppSharedProperties.getProperties();
         mShellManager = TermuxShellManager.getShellManager();
-        if (!sNotificationHeld) runStartForeground();
+        AppInSight.listen(mSight);
+        com.termux.app.install.InstallRun.get(this).addListener(mInstalls);
+        mInstalling = com.termux.app.install.InstallRun.isBusy();
+        settleNotification();
         SystemEventReceiver.registerPackageUpdateEvents(this);
         autostartEmbeddedDisplay();
         openWaylandSocket();
@@ -186,10 +188,17 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         Logger.logDebug(LOG_TAG, "onStartCommand");
-        // Another app's command promised a notification when it started the service.
-        if (intent != null && intent.getAction() != null) sNotificationHeld = false;
-        // Run again in case service is already started and onCreate() is not called
-        if (!sNotificationHeld) runStartForeground();
+        // A command, or a start Android was promised a notification for, shows it first: it may have
+        // come by startForegroundService(). What the service needs is settled once it is carried out.
+        if (intent != null && (intent.getAction() != null || intent.hasExtra(EXTRA_PROMISED))) {
+            runStartForeground();
+            if (intent.getAction() != null && !AppInSight.now()) {
+                // What it starts is taken to be at work until the first look.
+                mWorking = true;
+                mLooks.removeCallbacks(mLook);
+                mLooks.postDelayed(mLook, LOOK_AFTER_LEAVING_MS);
+            }
+        }
         String action = null;
         if (intent != null) {
             Logger.logVerboseExtended(LOG_TAG, "Intent Received:\n" + IntentUtils.getIntentString(intent));
@@ -222,6 +231,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                     break;
             }
         }
+        settleNotification();
         // If this service really do get killed, there is no point restarting it automatically - let the user do on next
         // start of {@link Term):
         return Service.START_NOT_STICKY;
@@ -230,6 +240,10 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     @Override
     public void onDestroy() {
         LifecycleTrail.service("destroy", "wantsToStop=" + mWantsToStop);
+        mStopping = true;
+        AppInSight.unlisten(mSight);
+        com.termux.app.install.InstallRun.get(this).removeListener(mInstalls);
+        mLooks.removeCallbacks(mLook);
         Logger.logVerbose(LOG_TAG, "onDestroy");
         // The bus socket lives in the tmp that is emptied next; the server's own does not.
         com.termux.app.sound.LauncherSound.get(this).onServiceStopping();
@@ -241,6 +255,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         TermuxShellManager.onAppExit(this);
         SystemEventReceiver.unregisterPackageUpdateEvents(this);
         runStopForeground();
+        letGo();
     }
 
     @Override
@@ -252,6 +267,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     @Override
     public boolean onUnbind(Intent intent) {
         Logger.logVerbose(LOG_TAG, "onUnbind");
+        if (ACTION_KEEP.equals(intent.getAction())) return false;
         // Since we cannot rely on {@link TermuxActivity.onDestroy()} to always complete,
         // we unset clients here as well if it failed, so that we do not leave service and session
         // clients with references to the activity. onUnbind means the last activity is gone, so
@@ -282,40 +298,145 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         sActivityReturns = true;
     }
 
+    /** On a start that Android was promised a notification for, though the service needs none. */
+    private static final String EXTRA_PROMISED = "promised_notification";
+    /** The binding the service keeps to itself while it shows no notification. */
+    private static final String ACTION_KEEP = "com.termux.app.keep_service";
+
+    /** Whether the notification is up, and the service a foreground one. */
+    private boolean mInShade;
+    /** It has asked to stop; a start under way changes nothing any more. */
+    private boolean mStopping;
+    /** A program was at work when last looked, with the app out of sight. */
+    private boolean mWorking;
+    private boolean mInstalling;
+    /** Long enough for a hop to another app and back to show nothing; Android's own checks start later. */
+    private static final long LOOK_AFTER_LEAVING_MS = 10_000L;
+    private static final long LOOK_AGAIN_MS = 60_000L;
+    private final android.os.Handler mLooks = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable mLook = this::lookForWork;
+    private final Runnable mSight = this::onSightChanged;
+    private final com.termux.app.install.InstallRun.Listener mInstalls = this::onInstallChanged;
+    private final Runnable mInstallSeen = this::onInstallSeen;
+    private boolean mKept;
+    private final android.content.ServiceConnection mKeep = new android.content.ServiceConnection() {
+        @Override public void onServiceConnected(android.content.ComponentName name, IBinder service) {}
+        @Override public void onServiceDisconnected(android.content.ComponentName name) {}
+    };
+
     /**
-     * The first launch has not introduced the app yet: the service stays out of the shade. Its
-     * notification's channel makes Android ask to allow notifications by itself (the app targets
-     * sdk 28), which would come before a word about what they are for. Set by the activity before
-     * it starts the service, which it then does without promising a notification.
+     * Whether the service shows its notification. Terminal only is an app among others and always
+     * does. As the Home screen the launcher keeps the service itself, so nothing stands in the
+     * shade, unless a wake lock is held (asked for, and it uses power) or a program works while the
+     * app is out of sight: Android ends an app whose programs use the processor in the background,
+     * all its shells with it, and spares one that shows a notification.
      */
-    private static volatile boolean sNotificationHeld;
-    /** It has been in the shade since this process started, so Android has asked: holding it has no use. */
-    private static volatile boolean sNotificationShown;
-
-    /** Holds the notification back, unless it has been shown already. */
-    static void holdNotification() {
-        sNotificationHeld = !sNotificationShown;
+    static boolean showsNotification(@NonNull com.termux.app.wall.UseAs useAs, boolean wakeLock,
+                                     boolean worksOutOfSight) {
+        return useAs == com.termux.app.wall.UseAs.TERMINAL || wakeLock || worksOutOfSight;
     }
 
-    static boolean isNotificationHeld() {
-        return sNotificationHeld;
+    /** Starts the service for a launcher window, which binds to it next. */
+    static void start(@NonNull Context context) {
+        Intent intent = new Intent(context, TermuxService.class);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+            || !showsNotification(com.termux.app.settings.UseAsSetting.read(context), false, false)) {
+            try {
+                context.startService(intent);
+                return;
+            } catch (IllegalStateException behindOthers) {
+                // The window is made behind another app: only a start with a notification is let through.
+                Logger.logDebug(LOG_TAG, "Quiet start refused: " + behindOthers.getMessage());
+            }
+        }
+        context.startForegroundService(intent.putExtra(EXTRA_PROMISED, true));
     }
 
-    /** Shows the notification that was held, and keeps the service running with it. */
-    void releaseNotification() {
-        if (!sNotificationHeld) return;
-        sNotificationHeld = false;
-        runStartForeground();
-        // Android drops a start that shows nothing after a while in the background, and the service
-        // would then go with the activity's next rebuild: it is started again, now with its notification.
-        androidx.core.content.ContextCompat.startForegroundService(this, new Intent(this, TermuxService.class));
+    /** Use as changed: the notification comes or goes with it. */
+    void refreshNotification() {
+        settleNotification();
+    }
+
+    private synchronized void settleNotification() {
+        if (mStopping) return;
+        if (!showsNotification(com.termux.app.settings.UseAsSetting.read(this), mWakeLock != null, worksOutOfSight())) {
+            // Android drops a quiet start a minute after the app leaves the screen, and the shells
+            // would go with it: the binding comes first.
+            keep();
+            if (mInShade) runStopForeground();
+        } else if (mInShade) {
+            ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification());
+        } else {
+            // The binding stays: Android may have dropped the start the service was made with.
+            runStartForeground();
+        }
+    }
+
+    private boolean worksOutOfSight() {
+        return !AppInSight.now() && (mWorking || mInstalling || !mShellManager.mTermuxTasks.isEmpty());
+    }
+
+    /** An install starts by itself once the terminal is ready, which may be after the user has left. */
+    private void onInstallChanged() {
+        // The next one in line starts in the same breath as one ends.
+        mLooks.removeCallbacks(mInstallSeen);
+        mLooks.post(mInstallSeen);
+    }
+
+    private void onInstallSeen() {
+        boolean installing = com.termux.app.install.InstallRun.isBusy();
+        if (installing == mInstalling) return;
+        mInstalling = installing;
+        settleNotification();
+    }
+
+    private void onSightChanged() {
+        mLooks.removeCallbacks(mLook);
+        if (!AppInSight.now()) {
+            mLooks.postDelayed(mLook, LOOK_AFTER_LEAVING_MS);
+            return;
+        }
+        mWorking = false;
+        settleNotification();
+    }
+
+    /** Out of sight, looks for a program at work, and once one is found looks on until it has ended. */
+    private void lookForWork() {
+        if (mStopping || AppInSight.now()) return;
+        List<Integer> sessions = new ArrayList<>();
+        for (TermuxSession session : new ArrayList<>(mShellManager.mTermuxSessions))
+            sessions.add(session.getTerminalSession().getPid());
+        String packageName = getPackageName();
+        new Thread(() -> {
+            RunningPrograms programs = RunningPrograms.read();
+            boolean works = programs != null && programs.any(sessions, packageName);
+            mLooks.post(() -> {
+                if (mStopping || AppInSight.now()) return;
+                mWorking = works;
+                settleNotification();
+                mLooks.removeCallbacks(mLook);
+                if (works) mLooks.postDelayed(mLook, LOOK_AGAIN_MS);
+            });
+        }, "RunningPrograms").start();
+    }
+
+    private void keep() {
+        if (mKept) return;
+        mKept = getApplicationContext().bindService(
+            new Intent(this, TermuxService.class).setAction(ACTION_KEEP), mKeep, Context.BIND_AUTO_CREATE);
+    }
+
+    private void letGo() {
+        if (!mKept) return;
+        mKept = false;
+        getApplicationContext().unbindService(mKeep);
     }
 
     /**
      * Make service run in foreground mode.
      */
     private void runStartForeground() {
-        sNotificationShown = true;
+        mInShade = true;
         setupNotificationChannel();
         startForeground(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification());
     }
@@ -324,6 +445,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * Make service leave foreground mode.
      */
     private void runStopForeground() {
+        mInShade = false;
         stopForeground(true);
     }
 
@@ -332,7 +454,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      */
     private void requestStopService() {
         Logger.logDebug(LOG_TAG, "Requesting to stop service");
+        mStopping = true;
         runStopForeground();
+        letGo();
         stopSelf();
     }
 
@@ -438,48 +562,16 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * outlives every shell, and Sound off is what stops it (decision 1 of the sound spec).
      */
     private void reapOrphanedProcesses() {
-        String[] procEntries = new File("/proc").list();
-        if (procEntries == null) {
+        RunningPrograms processes = RunningPrograms.read();
+        if (processes == null) {
             Logger.logWarn(LOG_TAG, "Cannot list /proc to reap orphaned processes");
             return;
         }
         int ownPid = android.os.Process.myPid();
         int reaped = 0;
-        Map<Integer, List<String>> argvByPid = new java.util.HashMap<>();
-        Map<Integer, Integer> parentByPid = new java.util.HashMap<>();
-        for (String procEntry : procEntries) {
-            int candidate;
-            try {
-                candidate = Integer.parseInt(procEntry);
-            } catch (NumberFormatException e) {
-                continue;
-            }
-            byte[] raw = readProc(candidate, "cmdline", 8192);
-            if (raw != null)
-                argvByPid.put(candidate, com.termux.app.sound.LauncherSound.parseCmdline(raw, raw.length));
-            byte[] stat = readProc(candidate, "stat", 1024);
-            if (stat != null) {
-                // "pid (comm) S ppid ...": comm may hold spaces and parentheses, so cut after the last one.
-                String text = new String(stat, java.nio.charset.StandardCharsets.UTF_8);
-                int close = text.lastIndexOf(')');
-                String[] fields = close < 0 ? new String[0] : text.substring(close + 1).trim().split(" ");
-                if (fields.length > 1) {
-                    try {
-                        parentByPid.put(candidate, Integer.parseInt(fields[1]));
-                    } catch (NumberFormatException ignored) {
-                    }
-                }
-            }
-        }
-        java.util.Set<Integer> spared = com.termux.app.sound.LauncherSound.spares(argvByPid, parentByPid);
-        for (String procEntry : procEntries) {
-            int pid;
-            try {
-                pid = Integer.parseInt(procEntry);
-            } catch (NumberFormatException e) {
-                // Not a pid directory.
-                continue;
-            }
+        java.util.Set<Integer> spared =
+            com.termux.app.sound.LauncherSound.spares(processes.argv, processes.parents);
+        for (int pid : processes.argv.keySet()) {
             if (pid == ownPid || spared.contains(pid) || isProcessOfThisApp(pid))
                 continue;
             try {
@@ -490,20 +582,6 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             }
         }
         Logger.logDebug(LOG_TAG, "Sent SIGTERM to " + reaped + " orphaned processes");
-    }
-
-    /** The first {@code limit} bytes of {@code /proc/<pid>/<name>}, or null when unreadable. */
-    private static byte[] readProc(int pid, String name, int limit) {
-        try (FileInputStream in = new FileInputStream("/proc/" + pid + "/" + name)) {
-            byte[] buffer = new byte[limit];
-            int length = 0;
-            int read;
-            while (length < limit && (read = in.read(buffer, length, limit - length)) > 0)
-                length += read;
-            return java.util.Arrays.copyOf(buffer, length);
-        } catch (Exception e) {
-            return null;
-        }
     }
 
     /**
@@ -1054,7 +1132,6 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         mTermuxTerminalSessionActivityClient = client;
         TermuxTerminalSessionClientBase target = client != null ? client : mTermuxTerminalSessionServiceClient;
         for (int i = 0; i < mShellManager.mTermuxSessions.size(); i++) mShellManager.mTermuxSessions.get(i).getTerminalSession().updateTerminalSessionClient(target);
-        if (client == null) mVisibleSessionCount = -1;
     }
 
     private synchronized List<TermuxTerminalSessionActivityClient> detachAllActivityClients() {
@@ -1075,24 +1152,6 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             applyActivityClient(next);
     }
 
-    /**
-     * The number of sessions the activity's session list shows (one per tmux-style session, not
-     * per window/pane/scratchpad shell). Pushed by the activity; -1 while no activity is attached,
-     * in which case the notification falls back to the raw shell count.
-     */
-    private int mVisibleSessionCount = -1;
-
-    public synchronized void setVisibleSessionCount(int count) {
-        if (mVisibleSessionCount == count) return;
-        mVisibleSessionCount = count;
-        // Refresh the text only while something keeps the service alive. The activity pushes this
-        // during startup before the first session exists — entering updateNotification()'s empty
-        // state there would requestStopService() and tear the whole app down mid-launch.
-        if (!mShellManager.mTermuxSessions.isEmpty() || !mShellManager.mTermuxTasks.isEmpty() || mWakeLock != null
-            || activityKeepsServiceWhenEmpty())
-            updateNotification();
-    }
-
     /** Where a tap on the session notification goes: the launcher as it is, nothing opened. */
     @NonNull
     public static PendingIntent tapIntent(@NonNull Context context) {
@@ -1105,15 +1164,14 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         PendingIntent contentIntent = tapIntent(this);
 
 
-        // Set notification text. Prefer the activity-reported session-list count: the raw shell
-        // list has one entry per window/pane/scratchpad shell, which is not what users call a
-        // "session".
-        int sessionCount = mVisibleSessionCount >= 0 ? mVisibleSessionCount : getTermuxSessionsSize();
+        int sessionCount = getTermuxSessionsSize();
         int taskCount = mShellManager.mTermuxTasks.size();
         String notificationText = res.getQuantityString(R.plurals.service_notification_sessions, sessionCount, sessionCount);
         if (taskCount > 0) {
             notificationText += ", " + res.getQuantityString(R.plurals.service_notification_tasks, taskCount, taskCount);
         }
+        if (com.termux.app.settings.UseAsSetting.read(this) != com.termux.app.wall.UseAs.TERMINAL && worksOutOfSight())
+            notificationText = res.getString(R.string.service_notification_working);
         final boolean wakeLockHeld = mWakeLock != null;
         if (wakeLockHeld)
             notificationText += " " + res.getString(R.string.service_notification_wake_lock);
@@ -1125,7 +1183,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, TermuxConstants.TERMUX_APP_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_service_notification)
                 .setColor(0xFF607D8B)
-                .setContentTitle(TermuxConstants.TERMUX_APP_NAME)
+                .setContentTitle(res.getString(R.string.application_name))
                 .setContentText(notificationText)
                 .setContentIntent(contentIntent)
                 .setOngoing(true)
@@ -1166,8 +1224,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             // finishes, dropping the user to another launcher (WallRow.lastShellClosedShowsHome).
             LifecycleTrail.service("stop", "nothing left to run and the activity does not keep it");
             requestStopService();
-        } else if (!sNotificationHeld) {
-            ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification());
+        } else {
+            settleNotification();
         }
     }
 

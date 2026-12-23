@@ -138,6 +138,6 @@ A bare letter is refused so normal typing is never swallowed. See
 ## Make it your home app
 <!-- asked: how do I make Trmx my home app | Trmx isn't set as the default home app | set default home -->
 
-The Permissions step of the first-launch guide offers it. Otherwise open **Settings → System →
+The last page of setup offers it. Otherwise open **Settings → System →
 Default home app** and pick Trmx Launcher. Pick another app there to go back to it. See
 [Get started](Get_Started.md).

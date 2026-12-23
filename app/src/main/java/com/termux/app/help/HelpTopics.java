@@ -484,9 +484,16 @@ public final class HelpTopics {
                 R.string.help_fix_process_limit_summary, R.string.help_fix_process_limit_action)
             .steps(R.string.help_fix_process_limit_step1, R.string.help_fix_process_limit_step2,
                 R.string.help_fix_process_limit_step3)
-            .related("gui_apps", "fix_display")
+            .related("fix_running", "gui_apps", "fix_display")
             .aliases(R.string.help_fix_process_limit_aliases)
             .doc("Launcher_Troubleshooting.md#linux-apps-or-shells-stop-on-their-own"));
+        b.add(fix("fix_running", R.string.help_fix_running_title,
+                R.string.help_fix_running_summary, R.string.help_fix_running_action)
+            .steps(R.string.help_fix_running_step1, R.string.help_fix_running_step2,
+                R.string.help_fix_running_step3)
+            .related("fix_process_limit")
+            .aliases(R.string.help_fix_running_aliases)
+            .doc("Notifications.md#the-notification-that-keeps-programs-running"));
         b.add(fix("fix_support", R.string.help_fix_support_title,
                 R.string.help_fix_support_summary, R.string.help_fix_support_action)
             .aliases(R.string.help_fix_support_aliases)

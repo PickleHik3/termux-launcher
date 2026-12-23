@@ -675,11 +675,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             show(true);
     }
 
-    /** Whether the person has gone on from the first page, so the app has said what it is. */
-    public boolean hasIntroduced() {
-        return !mOpen || mGuideOnly || mCards != null || mIndex > 0;
-    }
-
     /** The activity goes: the step lets go of what it listens to. The run itself carries on in the next one. */
     public void release() {
         hideShown();

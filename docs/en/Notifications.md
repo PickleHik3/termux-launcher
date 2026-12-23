@@ -54,3 +54,32 @@ Programs in the terminal can post their own Android notifications with `launcher
 with an OSC 99 escape sequence; buttons they send become notification actions. Those use the
 launcher's **App notifications** permission under **Settings → System → Permissions & services**. See
 [launcherctl](LauncherCtl.md).
+
+## The notification that keeps programs running
+<!-- asked: why does trmx show a persistent notification | my build stops when I turn the screen off | how do I hide the keeping your programs running notification -->
+
+While a program runs in a terminal and you leave the launcher or turn the screen off, a
+notification saying **Keeping your programs running** appears after about ten seconds. It goes when
+you come back, or within a minute of the last program ending. A shell waiting at its prompt does not
+bring it up.
+
+This is a rule of Android's, not of one phone maker's. Every few minutes Android checks what each
+app in the background uses of the processor, the programs an app has started included. An app that
+uses more than about a quarter of it, or after longer in the background only a few percent, is
+closed, and a terminal takes every shell and program with it. Android leaves an app alone while it
+shows a notification like this one.
+
+- **To hide it,** hold the notification and turn it off in Android's settings. Your programs keep
+  running.
+- **Android may ask** to allow notifications the first time it is needed. Programs keep running if
+  you say no.
+- **For a long job with the screen off,** run `termux-wake-lock` first, so that the phone does not
+  sleep, and `termux-wake-unlock` when it is done. The notification stays up meanwhile.
+- **With Use Trmx as set to Terminal,** the notification is always there.
+
+Idle terminals have no such protection with a Home layout: when the phone runs short of memory, for a
+large game say, Android may close Trmx and the terminals with it. Run `termux-wake-lock` when you
+want them kept.
+
+If programs still stop, see
+[Linux apps or shells stop on their own](Launcher_Troubleshooting.md#linux-apps-or-shells-stop-on-their-own).
