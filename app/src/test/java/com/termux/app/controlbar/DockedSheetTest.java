@@ -48,7 +48,7 @@ public class DockedSheetTest {
 
     /**
      * Docked with the keyboard in the stack: the row squares both of the keyboard's top corners, a
-     * rail only an end its edge meets (a rail pushed in by a cutout squares none); nothing under
+     * rail only an end its edge meets; nothing under
      * Floating, a floating keyboard or a hidden bar (emulator, 2026-12-13).
      */
     @Test

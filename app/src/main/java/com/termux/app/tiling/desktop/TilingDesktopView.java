@@ -4875,6 +4875,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mBare;
         }
 
+        /** The Workspaces' whole width, whose sides the bare room's are, also while a split's motion holds the look. */
+        @Override @Nullable public View bareRoom() {
+            return mBare ? TilingDesktopView.this : null;
+        }
+
         /** Where a title line stands over this bare pane; null when framed or none stands. */
         @Nullable private BareLine mBareLine;
         /** The chrome's line that draws this pane's bar while it is one ({@link #watchLine}). */

@@ -290,7 +290,7 @@ public final class PaneRetroEffect {
             boolean tube = style.usesCrt();
             shader.setFloatUniform("uTube", tube ? 1f : 0f);
             shader.setFloatUniform("uVignette",
-                tube ? VIGNETTE * u.amount * (u.lightGround > 0f ? 0.5f : 1f) : 0f);
+                tube && !u.cornersEndInALine() ? VIGNETTE * u.amount * (u.lightGround > 0f ? 0.5f : 1f) : 0f);
             shader.setFloatUniform("uInk", u.lightGround);
             shader.setFloatUniform("uTint", tint[0], tint[1], tint[2], tint[3]);
             shader.setFloatUniform("uTintKeep", style.keepsColour() ? 1f : 0f);
