@@ -72,7 +72,7 @@ public class AppDeckGeometryTest {
     public void beadReflectionCentreLiesInsideTheFootprint() {
         float[] f = new float[4];
         float[] c = new float[2];
-        AppDeckGeometry.reflectionFootprint(102, 3f, f);
+        AppDeckGeometry.reflectionFootprint(102, 3f, 3f, f);
         AppDeckGeometry.beadReflectionCentre(102, 3f, c);
         assertEquals(108f, f[1], 0f);
         assertEquals(159f, f[3], 0f);

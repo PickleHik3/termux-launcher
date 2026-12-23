@@ -16,6 +16,14 @@ public class DockIconStepsTest {
         assertEquals(104, DockIconSteps.shownSize(104, 120));
     }
 
+    /** The slider's end means as big as fits, so the icons go on filling the Dock when what fits changes. */
+    @Test
+    public void theSlidersEndStoresTheMostThereIs() {
+        assertEquals(200, DockIconSteps.storedSize(114, 115));
+        assertEquals(112, DockIconSteps.storedSize(112, 115));
+        assertEquals("shown at the new end", 162, DockIconSteps.shownSize(200, 162));
+    }
+
     @Test
     public void spacingStepsFromAutoThroughTheLeastAndBackToAuto() {
         assertEquals(4, DockIconSteps.stepGap(EditSession.Bar.GAP_AUTO, 1));

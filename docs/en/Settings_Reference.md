@@ -29,9 +29,8 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Weather | `bar.show_weather` | false, true | true | Shows the weather and temperature in the dock's status. |
 | Now playing | `bar.show_media` | false, true | true | Shows what is playing in the dock's status, in the weather's place. |
 | Apps per page | `bar.apps_per_page` | 0 to 12 | 0 | How many apps each page of the dock holds; 0 fits as many as the dock has room for. |
-| Dock icon size | `bar.app_icon_size` | 70 to 150 | 100 | How big the app icons in the dock are, in percent; the dock keeps them to what its row fits. |
+| Dock icon size | `bar.app_icon_size` | 70 to 200 | 100 | How big the app icons in the dock are, in percent; 200 makes them as big as the dock has room for. |
 | Dock icon spacing | `bar.app_gap` | -1 to 32 | -1 | The space between the app icons in the dock, in dp; -1 spreads them evenly across it. |
-| Rows of apps | `bar.app_rows` | false, true | true | Shows a row of apps on each line of a taller Apps item in the dock; off, it shows one row of bigger icons. |
 | Status | `bar.status_place` | dock, top, hidden | top | Shows the indicators and weather in the dock, in a bar at the top, or not at all. |
 | Button hints | `gestures.dock_hints` | false, true | true | Hold a Dock button to see what it does. Turn this off to hold the key itself, as in Termux. |
 | Swipe on the Dock to move | `gestures.dock_swipe` | false, true | true | Swipe the Dock or a window's title bar to move to the next window or Workspace. |

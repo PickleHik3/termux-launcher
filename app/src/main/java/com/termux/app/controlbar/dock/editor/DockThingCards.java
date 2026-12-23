@@ -221,7 +221,7 @@ final class DockThingCards {
         // On the top row the pins are one line on one page: no A-Z strip and no apps per page.
         if (item.block() == DockBlock.PINNED_APPS && !onTop(controller, spot)) {
             LinearLayout apps = run(context, column);
-            moveInto(apps, editMode.appsRows(item.height()));
+            moveInto(apps, editMode.appsRows());
             azOption(context, apps, controller, spot);
         }
         if (item.block() == DockBlock.FREQUENT_APPS) frequentApps(context, column, controller);

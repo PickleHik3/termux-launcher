@@ -1926,6 +1926,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         setStatusInDock(home == null || homeStatus);
         // The top spot draws the top row as the Dock draws any row.
         if (mTopBar != null) mTopBar.setFrequentKind(mDockKind);
+        mFeed.topPinnedLook.set(front == null ? PinnedLook.DEFAULT : front.look());
         mFeed.topButtonRows.set(DockButtonRows.of(com.termux.app.controlbar.dock.StatusItems.topAsDock(front),
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME)));
         if (mTopBar != null) mTopBar.syncFrequentKind();
@@ -3785,11 +3786,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.appIconLook.set(new DockFeed.AppIconLook(sizePercent / 100f, gapDp));
     }
 
-    /** Rows of apps: a taller Apps item shows a row of apps a line, or one row of bigger icons. */
-    public void setAppRows(boolean rows) {
-        mView.setAppRows(rows);
-    }
-
     /** Swipe on the Dock to move: a swipe on the Dock or its top row moves the screen ({@link #setSwipeFollows} sets how). */
     public void setSwipeNavigates(boolean on) {
         mFeed.swipeNavigates.set(on);
@@ -3966,11 +3962,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The largest Icon size, in percent, the deck's rows hold on this screen; 100 before it was placed. */
     public int largestAppIconSize() {
-        // The least of the decks shown: the Dock's, and the top spot's when the pins stand there.
-        float largest = Float.MAX_VALUE;
+        // The most of the decks shown, the Dock's and the top spot's: each holds the size to its own.
+        float largest = 0f;
         if (mView.deckShown()) largest = mView.largestAppIconScale();
-        if (mTopBar != null && mTopBar.deckShown()) largest = Math.min(largest, mTopBar.largestAppIconScale());
-        if (largest == Float.MAX_VALUE) largest = mView.largestAppIconScale();
+        if (mTopBar != null && mTopBar.deckShown()) largest = Math.max(largest, mTopBar.largestAppIconScale());
+        if (largest <= 0f) largest = mView.largestAppIconScale();
         return (int) Math.floor(largest * 100f + 1e-3f);
     }
 

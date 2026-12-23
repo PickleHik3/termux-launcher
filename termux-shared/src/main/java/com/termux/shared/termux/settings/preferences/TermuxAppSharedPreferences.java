@@ -1055,17 +1055,20 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APP_GAP, dp)), false);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_APP_ROWS}. */
-    public boolean isTrmxBarAppRows() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_ROWS);
-    }
+    /** The retired Rows of apps, and how much bigger one row's icons stood in a two-line item without it. */
+    private static final String KEY_RETIRED_BAR_APP_ROWS = "terl_bar_app_rows";
+    private static final float RETIRED_ONE_ROW_SCALE = 1.25f;
 
-    /** Writes {@link #isTrmxBarAppRows}. */
-    public void setTrmxBarAppRows(boolean rows) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS, rows, false);
+    /**
+     * One-time: Rows of apps is gone, the Icon size deciding how many rows stand in a taller Apps
+     * item. Where it was off the item drew one row of bigger icons; the Icon size takes their size.
+     */
+    public synchronized void foldBarAppRows() {
+        if (mSharedPreferences == null || !mSharedPreferences.contains(KEY_RETIRED_BAR_APP_ROWS)) return;
+        if (!SharedPreferenceUtils.getBoolean(mSharedPreferences, KEY_RETIRED_BAR_APP_ROWS, true)) {
+            setTrmxBarAppIconSize(Math.round(getTrmxBarAppIconSize() * RETIRED_ONE_ROW_SCALE));
+        }
+        mSharedPreferences.edit().remove(KEY_RETIRED_BAR_APP_ROWS).apply();
     }
 
     private int clampedInt(@NonNull String key, int fallback, int min, int max) {

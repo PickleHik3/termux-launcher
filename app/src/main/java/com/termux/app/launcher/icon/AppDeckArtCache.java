@@ -26,7 +26,7 @@ import com.termux.app.launcher.model.LauncherAppEntry;
 public final class AppDeckArtCache {
 
     /** Bumped whenever the render changes shape, so stale keys never resurrect older art. */
-    public static final int RENDER_VERSION = 1;
+    public static final int RENDER_VERSION = 2;
 
     private static final int HEAP_DIVISOR = 64;
     private static final int MIN_BYTES = 1024 * 1024;
@@ -80,10 +80,10 @@ public final class AppDeckArtCache {
         return HeapBudget.of(memoryClassMb, HEAP_DIVISOR, MIN_BYTES, MAX_BYTES);
     }
 
-    /** Bytes one app's art holds at {@code density}: the icon square plus the half-height mirror. */
-    public static int bytesPerApp(float density) {
+    /** Bytes one app's art holds at {@code density} on a screen of {@code screenDensity}: the icon square plus the mirror that shows. */
+    public static int bytesPerApp(float density, float screenDensity) {
         int d = AppDeckGeometry.diameterPx(density);
-        return 4 * d * (d + AppDeckGeometry.reflectionHeightPx(d));
+        return 4 * d * (d + AppDeckGeometry.reflectionHeightPx(d, screenDensity));
     }
 
     @NonNull
@@ -103,19 +103,20 @@ public final class AppDeckArtCache {
     }
 
     /**
-     * The art for {@code entry}, from cache or rendered now: call it on the icon thread. Null when
+     * The art for {@code entry} at {@code density} on a screen of {@code screenDensity}, from cache or
+     * rendered now: call it on the icon thread. Null when
      * the artwork cannot be drawn. A stand-in for artwork still loading is rendered and returned
      * but not kept, as in {@link DockIconCache#icon}.
      */
     @Nullable
-    public AppDeckArt art(@NonNull LauncherAppEntry entry, float density) {
+    public AppDeckArt art(@NonNull LauncherAppEntry entry, float density, float screenDensity) {
         int startEpoch = epoch;
         String identity = source.iconPackIdentity();
         String key = renderKey(entry, AppDeckGeometry.diameterPx(density), identity);
         AppDeckArt held = cache.get(key);
         if (held != null) return held;
         LauncherIconStore.Artwork artwork = source.rawArtworkDetailed(entry);
-        AppDeckArt built = AppDeckArtRenderer.render(resources, artwork.drawable, density);
+        AppDeckArt built = AppDeckArtRenderer.render(resources, artwork.drawable, density, screenDensity);
         if (built != null && !artwork.provisional && startEpoch == epoch && densityLive(density)
             && identity.equals(source.iconPackIdentity())) {
             cache.put(key, built);
@@ -144,7 +145,8 @@ public final class AppDeckArtCache {
     public AppDeckBead bead(int accentArgb, float density) {
         Bead held = bead;
         if (held != null && held.accent == accentArgb && held.density == density) return held.art;
-        AppDeckBead art = AppDeckBead.render(accentArgb, density);
+        AppDeckBead art = AppDeckBead.render(accentArgb, density,
+            resources.getDisplayMetrics().density);
         if (densityLive(density)) bead = art == null ? null : new Bead(accentArgb, density, art);
         return art;
     }

@@ -876,10 +876,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private com.termux.app.controlbar.dock.PinnedLook mPinnedLook =
         com.termux.app.controlbar.dock.PinnedLook.DEFAULT;
 
-    /** The layout in front's switches for the Pinned apps item; the deck is drawn again when they change. */
+    /**
+     * The layout in front's switches for the Pinned apps item. Placed again when they change: what
+     * is off leaves its room to the icons ({@link AppDeckLayout.Geometry#container}).
+     */
     void setPinnedLook(@NonNull com.termux.app.controlbar.dock.PinnedLook look) {
         if (look.equals(mPinnedLook)) return;
         mPinnedLook = look;
+        mDeck.container = look.outline();
+        mDeck.reflection = look.reflection();
+        mFrequent.setReflections(look.drawsReflection(mReflections));
+        place();
         mDeckDrawer.invalidateContent();
         mFrequent.invalidateContent();
         invalidate();
@@ -1636,26 +1643,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /**
-     * The Pinned apps item's Icon size, as a share of the deck's own icon, and its Spacing in dp at
-     * the one-line size, growing with the band ({@link AppDeckLayout#GAP_AUTO}: the even spread).
-     * Places again when either moved.
+     * The Pinned apps item's Icon size, as a share of the deck's own icon, and its Spacing in dp
+     * ({@link AppDeckLayout#GAP_AUTO}: the even spread). Places again when either moved.
      */
     void setAppIconLook(float iconScale, int gapDp) {
         if (iconScale == mDeck.iconScale && gapDp == mDeck.gapDp) return;
         mDeck.iconScale = iconScale;
         mDeck.gapDp = gapDp;
-        place();
-        mDeckDrawer.invalidateContent();
-        invalidate();
-    }
-
-    /**
-     * Rows of apps: a taller Apps item holds a row of icons a line, or (off) one row that grows
-     * with the item ({@link AppDeckLayout.Geometry#multiRow}). Places again when it moved.
-     */
-    void setAppRows(boolean rows) {
-        if (rows == mDeck.multiRow) return;
-        mDeck.multiRow = rows;
         place();
         mDeckDrawer.invalidateContent();
         invalidate();
@@ -2150,11 +2144,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void feedPinArt() {
         if (mTopSpot == null) {
             mArtFeed.setApps(mPinned);
+            askBead();
             return;
         }
         int shown = topPinArtCount();
         mTopArtFed = shown;
         mArtFeed.setApps(shown > 0 ? new ArrayList<>(mPinned.subList(0, shown)) : java.util.Collections.emptyList());
+        // The dots may have been set before the row held the pins.
+        if (shown > 0) askBead();
     }
 
     /** How many pins the top spot renders art for: those its one line shows, none off its row. */
@@ -2712,7 +2709,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     /**
      * Grid row {@code index}'s height, px. In the top spot a row is never taller than the capsule:
-     * the pinned apps' band shrinks to it, and their icons scale with the band (DockBands.appsScale).
+     * the pinned apps' band shrinks to it.
      */
     private float gridRowPx(boolean typing, int index) {
         float px = dp(mButtonRows.gridRowDp(typing, index));
@@ -2829,7 +2826,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 // The terminal's app search matches stand in its band, across every cell; the Dock
                 // keeps its height, so nothing above it moves.
                 placeBlock(rows, com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, left, right, y, bottom,
-                    cardPad, tool, capsule, DockBands.appsScale(1, (bottom - y) / mKit.density), 1);
+                    cardPad, tool, capsule, 1);
                 y = bottom;
                 if (!row.holdsOnlyAz()) pressEnd = y;
                 continue;
@@ -2876,7 +2873,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     mStatusRun.drew(item.line(), item.first(), item.end(), Float.NaN);
                     continue;
                 }
-                float scale = DockBands.appsScale(item.height(), (blockBottom - blockTop) / mKit.density);
                 // The marks stand by their content, one gap apart, after what came before
                 // (StatusRun); the badge and the chip stand from their span's start.
                 boolean packs = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS;
@@ -2909,9 +2905,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     boolean pins = item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS;
                     if (pins) {
                         placeBlock(rows, item.block(), appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom,
-                            cardPad, tool, capsule, scale, item.height());
+                            cardPad, tool, capsule, item.height());
                     } else {
-                        placeFrequent(appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom, tool, scale,
+                        placeFrequent(appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom, tool,
                             item.height());
                     }
                     // Group plates stand the line's height less their air above and below (none in
@@ -2921,7 +2917,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         linesGrid.from(item.line()) + lineAir, linesGrid.to(item.line(), item.height()) - lineAir);
                 } else {
                     placeBlock(rows, item.block(), from, to, blockTop, blockBottom, cardPad, tool,
-                        capsule, scale, item.height());
+                        capsule, item.height());
                     if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
                 }
                 if (item.block().isStatus()) {
@@ -2930,7 +2926,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         StatusItemCells.holds(item.block()) ? span.to : statusDrawnEnd(item.block(), capsule));
                 }
             }
-            alignFrequent(own);
             // Placed after the apps, whose capsule a plate on their line wears: its corner is known now.
             mStatusItems.padOnPlates(itemsBefore, mButtonPills, pillsBefore, dp(DockButtonLook.PLATE_DP));
             y = bottom;
@@ -2949,6 +2944,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             invalidateOutline();
         }
         mPlacingTopRow = false;
+        fillFrequent();
         // The top spot's glass stands as cards round the camera's gap, one per side that holds anything.
         mCardBefore = cardBefore;
         mCardAfter = cardAfter;
@@ -3027,7 +3023,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         mAzItem.set(x, span.from, right, span.to);
                         break;
                     default:
-                        placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1f, 1);
+                        placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1);
                         if (StatusItemCells.holds(item.block())) {
                             mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
                         }
@@ -3102,7 +3098,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     private void placeBlock(@NonNull ControlBarRows rows, @NonNull com.termux.app.controlbar.dock.DockBlock block,
                             float from, float to, float top, float bottom, float cardPad, float tool,
-                            boolean capsule, float appsScale, int appsLines) {
+                            boolean capsule, int appsLines) {
         float centre = (top + bottom) / 2f;
         float room = Math.max(0f, to - from);
         // At most its line's room: the line stands its air in from each neighbour.
@@ -3189,8 +3185,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 // On the top row the deck is one line of icons, as many as fit, on one page: in the
                 // top spot, and on the editor's board, which stands the top row in this view.
                 mDeck.oneLine = mTopSpot != null || mPlacingTopRow;
+                // The terminal's app search matches come and go as you type: their icons keep a size.
+                mDeck.fullPage = mSearchShown;
+                mDeck.arriving = mDeckOpenCell ? 1 : 0;
                 mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinned.size(),
-                    mKit.density, mDeck.oneLine ? 0 : mAppsPerPage, appsScale, appsLines);
+                    mKit.density, mDeck.oneLine ? 0 : mAppsPerPage, appsLines);
                 followDeckCorner();
                 if (mDeckOpenCell) mDeck.spread(mPinned.size() + 1);
                 settleDeck();
@@ -3211,24 +3210,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /** The Frequent apps in their span, drawn as the Apps item is, on the same terms ({@link #mDeck}). */
-    private void placeFrequent(float from, float to, float top, float bottom, float tool, float scale, int lines) {
+    private void placeFrequent(float from, float to, float top, float bottom, float tool, int lines) {
         mDeck.oneLine = mTopSpot != null || mPlacingTopRow;
-        mFrequent.place(mDeck, from, to, top, bottom, tool, dp(INNER_GAP_DP), scale, lines);
-        mFrequent.settle(topCornerPx(), pieceAirPx());
+        mFrequent.place(mDeck, from, to, top, bottom, tool, dp(INNER_GAP_DP), lines);
+        mFrequent.geometry.followCorner(topCornerPx(), pieceAirPx(), mKit.density);
     }
 
-    /**
-     * Beside pinned apps that mark their pages, on the same lines of a row, the frequent ones stand
-     * on the line of icons those marks leave, so the two decks' icons are one row.
-     */
-    private void alignFrequent(@NonNull List<com.termux.app.controlbar.dock.DockItem> items) {
-        if (!mDeckShown || mDeck.pages <= 1) return;
-        for (com.termux.app.controlbar.dock.DockItem item : items) {
-            if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS
-                    && besideApps(items, item) && mFrequent.leaveRail()) {
-                mFrequent.settle(topCornerPx(), pieceAirPx());
-            }
-        }
+    /** The frequent apps' icons, as big as the pinned ones came out on a bar with both. */
+    private void fillFrequent() {
+        if (!mFrequent.onDeck()) return;
+        mFrequent.fill(mDeckShown ? mDeck.shownScale() : mDeck.iconScale);
+        mFrequent.settle(topCornerPx(), pieceAirPx());
     }
 
     /** The apps the layouts' Frequent apps items rank ({@link FrequentDeck#setRanked}). */
@@ -4233,7 +4225,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         feedPinArt();
         // Pins picked into Home's carry stay empty in the places they now stand.
         if (!mPickedPins.isEmpty()) syncPickedPins();
-        askBead();
         mDeckDrawer.invalidateContent();
         place();
         // The same pins again (new art, a badge) leave an arrival running; any other hand ends it.
@@ -5622,7 +5613,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mPagePos = Math.max(0f, Math.min(last, mPagePos));
         mDeckDrawer.setGeometry(mDeck);
         if (mTopSpot != null && topPinArtCount() != mTopArtFed) feedPinArt();
-        // The art is rendered at the deck's icon density: the one-line size, a little under it in tight rows.
+        // The art is rendered at the size the icons are drawn.
         mArtFeed.setDensity(mDeck.iconDensity(mKit.density));
         placeVisiblePinned();
     }
@@ -6130,7 +6121,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mTools.drawIcon(canvas, mRunMoreIcon, mRunMore, dp(ToolDrawer.TOOL_ICON_DP),
                 androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 220));
         }
-        if (mDeckShown && !deckEmpty) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
+        if (mDeckShown && !deckEmpty) mDeckDrawer.drawPageLine(canvas, mDeck, mPagePos);
         drawSearchFocus(canvas);
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
             mKeyTarget, mDisplayOpen, mButtonArt, mButtonPressed);
@@ -7406,7 +7397,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean reflections = !(asks.batterySaver || asks.outlineText || asks.highContrast);
         if (reflections == mReflections) return;
         mReflections = reflections;
-        mFrequent.setReflections(reflections);
+        mFrequent.setReflections(mPinnedLook.drawsReflection(reflections));
         mDeckDrawer.invalidateContent();
         invalidate();
     }
