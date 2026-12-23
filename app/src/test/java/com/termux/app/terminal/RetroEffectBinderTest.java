@@ -287,4 +287,50 @@ public class RetroEffectBinderTest {
         return MotionEvent.obtain(0L, 0L, action, ids.length, who, where, 0, 0, 1f, 1f, 0, 0,
             android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
     }
+
+    /**
+     * A pane that can hold its picture is drawn once as it sets off and once as it stands: the
+     * move and the veil's fade between them only scale the layer.
+     */
+    @Test
+    public void aCarriedPaneIsDrawnOnceForTheWholeMove() {
+        RetroVeilView veil = veil();
+        veil.setLook(PaneRetroStyle.CRT, 1f);
+        veil.setShare(1f);
+        boolean[] held = {false};
+        float[] scale = {1f, 1f, 1f};
+        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
+            @Override public float card(@NonNull View view, @NonNull float[] rect) {
+                return whole.card(view, rect);
+            }
+
+            @Override public boolean carries() {
+                return true;
+            }
+
+            @Override public void carry(boolean on, @NonNull float[] by) {
+                held[0] = on;
+                System.arraycopy(by, 0, scale, 0, 3);
+            }
+        });
+        binder.setStyle(PaneRetroStyle.CRT);
+        assertFalse("at rest it holds nothing", held[0]);
+        int rest = binder.mWraps;
+        float last = 2f;
+        for (int step = 1; step <= 10; step++) {
+            pane.setTranslationY(40f * step);
+            veil.setShare(1f - step / 10f);
+            binder.refresh();
+            assertTrue("held on the move", held[0]);
+            assertTrue("dimmer as the veil leaves it", scale[0] < last);
+            last = scale[0];
+        }
+        assertTrue("the glass under it wears the lines it left out", (binder.glassTint() & 0xFF) < 0xFF);
+        assertEquals("a title bar round it wears none, as at rest", 0xFFFFFFFF, binder.groundTint());
+        assertEquals("one picture for the move", rest + 1, binder.mWraps);
+        settle();
+        assertFalse("let go at rest", held[0]);
+        assertEquals("and its own lines on Home", rest + 2, binder.mWraps);
+        assertEquals("nothing left for the glass", 0xFFFFFFFF, binder.glassTint());
+    }
 }

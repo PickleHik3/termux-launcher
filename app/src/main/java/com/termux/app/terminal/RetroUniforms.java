@@ -128,11 +128,16 @@ public final class RetroUniforms {
      */
     @NonNull
     public RetroUniforms moving(float veil) {
-        this.veil = Math.round(veil * MOVING_STEPS) / (float) MOVING_STEPS;
+        this.veil = movingShare(veil);
         moving = this.veil > 0f ? 1f : 0f;
         phaseX = 0f;
         phaseY = 0f;
         return this;
+    }
+
+    /** The step of the veil's share a moving pane is drawn for ({@link #moving(float)}). */
+    static float movingShare(float share) {
+        return Math.round(share * MOVING_STEPS) / (float) MOVING_STEPS;
     }
 
     /** The card the effect is cut to, after {@link #place}. */

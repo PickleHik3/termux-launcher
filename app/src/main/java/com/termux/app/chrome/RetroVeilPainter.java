@@ -15,10 +15,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
-import com.termux.app.terminal.PaneRetroEffect;
 import com.termux.app.terminal.PaneRetroStyle;
 import com.termux.app.terminal.RetroVeil;
 import com.termux.shared.logger.Logger;
+
+import java.util.Arrays;
 
 /**
  * Draws the terminal effect's screen-wide layer ({@link RetroVeil}) over a rect: for the Workspace
@@ -85,6 +86,11 @@ public final class RetroVeilPainter {
         @NonNull private final Paint mVeilPaint = new Paint();
         @NonNull private final Shader mTone = new LinearGradient(0f, 0f, 1f, 0f,
             tone(), tone(), Shader.TileMode.CLAMP);
+        /** What the tiles were made for ({@link #retile}): a style's id and colour, and the sizes. */
+        @Nullable private PaneRetroStyle mTileStyle;
+        @NonNull private float[] mTileTint = new float[0];
+        private int mTilePeriod;
+        private float mTileAmount;
         @Nullable private Bitmap mShown;
         @Nullable private Shader mPicture;
 
@@ -103,13 +109,14 @@ public final class RetroVeilPainter {
                 mPicture = frame == null ? null
                     : new BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             }
+            retile(style, Math.round(period), amount);
             int save = canvas.save();
             for (int i = 0; mPicture != null && i < behind.mOtherCount; i++) {
                 canvas.clipOutRect(behind.mOther[4 * i], behind.mOther[4 * i + 1],
                     behind.mOther[4 * i + 2], behind.mOther[4 * i + 3]);
             }
             aim(mPicture, behind.mAim);
-            lay(mBehind, mBehindPaint, canvas, left, top, right, bottom, style, period, amount, share);
+            lay(mBehind, mBehindPaint, canvas, left, top, right, bottom, share);
             canvas.restoreToCount(save);
             if (mPicture != null && behind.mOtherCount > 0) {
                 aim(null, behind.mAim);
@@ -117,10 +124,37 @@ public final class RetroVeilPainter {
                     lay(mBehind, mBehindPaint, canvas, Math.max(left, behind.mOther[4 * i]),
                         Math.max(top, behind.mOther[4 * i + 1]),
                         Math.min(right, behind.mOther[4 * i + 2]),
-                        Math.min(bottom, behind.mOther[4 * i + 3]), style, period, amount, share);
+                        Math.min(bottom, behind.mOther[4 * i + 3]), share);
                 }
             }
-            lay(mVeil, mVeilPaint, canvas, left, top, right, bottom, style, period, amount, share);
+            lay(mVeil, mVeilPaint, canvas, left, top, right, bottom, share);
+        }
+
+        /** The pattern's tiles, made again only for another look: a few dozen pixels each. */
+        private void retile(@NonNull PaneRetroStyle style, int period, float amount) {
+            // Material's phosphor moves with the theme under one style.
+            float[] tint = style.tint();
+            if (style == mTileStyle && period == mTilePeriod && amount == mTileAmount
+                && Arrays.equals(tint, mTileTint)) return;
+            mTileStyle = style;
+            mTileTint = tint;
+            mTilePeriod = period;
+            mTileAmount = amount;
+            mVeil.setInputBuffer("uTile", tile(style, period, amount, false));
+            mBehind.setInputBuffer("uTile", tile(style, period, amount, true));
+            mBehind.setFloatUniform("uScreenTint", tint[0], tint[1], tint[2],
+                RetroVeil.tintAmount(style));
+        }
+
+        /** Smooth, so a shell scaled by the editor keeps even lines; at its own size exact. */
+        @NonNull
+        private static BitmapShader tile(@NonNull PaneRetroStyle style, int period, float amount,
+                                         boolean gapsOnly) {
+            Bitmap pixels = Bitmap.createBitmap(RetroVeil.tile(style, period, amount, gapsOnly),
+                period, period, Bitmap.Config.ARGB_8888);
+            BitmapShader tile = new BitmapShader(pixels, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+            tile.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+            return tile;
         }
 
         void forget() {
@@ -142,9 +176,7 @@ public final class RetroVeilPainter {
 
         private static void lay(@NonNull RuntimeShader shader, @NonNull Paint paint,
                                 @NonNull Canvas canvas, float left, float top, float right,
-                                float bottom, @NonNull PaneRetroStyle style, float period,
-                                float amount, float share) {
-            PaneRetroEffect.writeScreen(shader, style, period, amount);
+                                float bottom, float share) {
             shader.setFloatUniform("uShare", share);
             paint.setShader(shader);
             canvas.drawRect(left, top, right, bottom, paint);

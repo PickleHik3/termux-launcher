@@ -1558,9 +1558,9 @@ public class TerminalPaneController {
                 if (rim != null) rim.clear(frame);
                 PaneRetroStyle own = slot.ownScreenEffect();
                 frame.setRetroStyle(own != null ? own : PaneRetroStyle.fromId(mRetroEffectId));
-                frame.setGlassListener((bend, rect, tint) -> {
+                frame.setGlassListener((bend, rect, tint, groundTint) -> {
                     tellSlotCurve(slot, frame, bend, rect);
-                    setTint(slot, tint);
+                    setTint(slot, tint, groundTint);
                 });
             }
             // A bare Workspace pane reaches under the top bar: its grid starts below it.
@@ -1603,12 +1603,16 @@ public class TerminalPaneController {
         }
 
         private int mTint = 0xFFFFFFFF;
+        private int mGroundTint = 0xFFFFFFFF;
 
-        /** The ground under the picture, here and round it, takes the phosphor's colour. */
-        private void setTint(@NonNull HostedFloatSlot slot, int tint) {
+        /** The ground under the picture, here ({@code tint}) and round it, takes the phosphor's colour. */
+        private void setTint(@NonNull HostedFloatSlot slot, int tint, int groundTint) {
+            if (groundTint != mGroundTint) {
+                mGroundTint = groundTint;
+                slot.tinted(groundTint);
+            }
             if (tint == mTint) return;
             mTint = tint;
-            slot.tinted(tint);
             invalidate();
         }
 
@@ -1625,7 +1629,7 @@ public class TerminalPaneController {
             if (worn != null) worn.setGlassListener(null);
             if (mSlot != null) {
                 mSlot.curved(0f, mCurveInSlot);
-                setTint(mSlot, 0xFFFFFFFF);
+                setTint(mSlot, 0xFFFFFFFF, 0xFFFFFFFF);
             }
             // The band under a Workspace's top bar was the slot's: the view leaves it behind.
             TerminalSession session = mWindow.active == null ? null : mWindow.active.session;

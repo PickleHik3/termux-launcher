@@ -25,7 +25,10 @@ borders showed as black corners and strips of a different tint.
    glow, the phosphor colour and the vignette. It divides out what the veil will lay over it, so
    text keeps its brightness. A Float on Home has no veil over it: it draws its own lines, and its
    slot multiplies the glass and titlebar by the phosphor (`RetroVeil.glassTint`), by as much as
-   the veil leaves.
+   the veil leaves. On the move the frame holds the finished picture as a layer
+   (`PaneContentFrame#setCarried`): Android works a render effect out again whenever another part
+   of its view shows, which on a slide is every frame. The picture is made once, for a whole veil
+   with its lines averaged, and the veil's fade only scales the layer (`RetroVeil#carryScale`).
 4. **No bezel, margins, recess or tube face.** Turning an effect on never resizes a terminal. The
    corners a bend leaves show the pane's own glass.
 5. **The deck look is gone.** The Dock, bars and keyboard keep the Look they have.

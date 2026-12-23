@@ -33,4 +33,43 @@ public class RetroVeilTest {
         assertEquals(0xFFFFFFFF, RetroVeil.glassTint(PaneRetroStyle.CRT, 0f));
         assertEquals(0xFFFFFFFF, RetroVeil.glassTint(PaneRetroStyle.TFT, 0f));
     }
+
+    /** The carried picture, scaled, under its share of the veil is the picture under a whole one. */
+    @Test
+    public void aCarriedPictureKeepsItsBrightnessAsTheVeilComesAndGoes() {
+        for (PaneRetroStyle style : PaneRetroStyle.values()) {
+            if (!style.wearsVeil()) continue;
+            float[] whole = new float[3];
+            float[] scale = new float[3];
+            // On Home nothing is over it: the scale is the whole veil itself.
+            RetroVeil.carryScale(style, 1f, 0f, whole);
+            for (float share : new float[] {0f, 0.3f, 0.7f, 1f}) {
+                RetroVeil.carryScale(style, 1f, share, scale);
+                for (int i = 0; i < 3; i++) {
+                    float over = 1f + (whole[i] - 1f) * share;
+                    assertEquals(style + " at " + share, whole[i], scale[i] * over, 0.001f);
+                }
+            }
+        }
+    }
+
+    /** The tile's average is what a moving pane counts on in the lines' place. */
+    @Test
+    public void theTileIsAsDarkAsTheLinesAverage() {
+        for (PaneRetroStyle style : PaneRetroStyle.values()) {
+            if (!style.wearsVeil()) continue;
+            int period = 8;
+            int[] tile = RetroVeil.tile(style, period, 1f, false);
+            float[] average = new float[3];
+            for (int argb : tile) {
+                assertEquals("opaque", 0xFF, argb >>> 24);
+                for (int i = 0; i < 3; i++) {
+                    average[i] += (argb >> 8 * (2 - i) & 0xFF) / 255f / tile.length;
+                }
+            }
+            float[] flat = new float[3];
+            RetroVeil.carryScale(style, 1f, 0f, flat);
+            for (int i = 0; i < 3; i++) assertEquals(style.name(), flat[i], average[i], 0.01f);
+        }
+    }
 }
