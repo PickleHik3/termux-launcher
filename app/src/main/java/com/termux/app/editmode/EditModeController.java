@@ -4862,7 +4862,13 @@ public final class EditModeController {
         // Every ring stands wholly inside the miniature's rounded rect, its stroke too, except the bar's and
         // the status row's, which keep their gap outside a Dock flush with the screen.
         float edge = dp(OUTLINE_STROKE_DP) / 2f + dp(MiniatureGeometry.RING_EDGE_DP);
-        view.setOutlines(EditOutlines.insideOf(EditOutlines.ringsOnly(EditOutlines.of(scene, labels, mOpenCard)),
+        List<EditOutlines.Outline> outlines = EditOutlines.of(scene, labels, mOpenCard);
+        // Docked together the Dock and the keyboard are one sheet, and the keyboard's Appearance is
+        // the Dock's too: both are ringed, so a change to both is no surprise.
+        if (mOpenCard == Card.KEYBOARD && mKeyboardBarLookRows != null && mKeyboardBarLookRows.isShown()) {
+            outlines = EditOutlines.dockWithKeyboard(outlines);
+        }
+        view.setOutlines(EditOutlines.insideOf(EditOutlines.ringsOnly(outlines),
             screen, edge, pose.radiusPx, out));
         view.setAvoid(mOutlineAvoid, 0);
     }
