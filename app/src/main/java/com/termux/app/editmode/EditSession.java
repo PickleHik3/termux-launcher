@@ -338,7 +338,7 @@ public final class EditSession {
         String TITLE_BAR = "title_bar";
         /** Whether a terminal alone in its window keeps its frame: "on" or "off" (choice, {@code windows.frame_single_pane}). */
         String FRAME_SINGLE_PANE = "frame_single_pane";
-        /** The Display tab: {@link #FRAME_SINGLE_PANE} for a Linux app or the X11 Display ({@code windows.frame_single_display}). */
+        /** {@link #FRAME_SINGLE_PANE} for a Linux app or the X11 Display ({@code windows.frame_single_display}). */
         String FRAME_SINGLE_DISPLAY = "frame_single_display";
         /** Where the Workspaces stand against Home: "below" or "beside" (choice, {@code workspaces.place}). */
         String WORKSPACES_PLACE = "workspaces_place";

@@ -163,7 +163,7 @@
     <string name="edit_mode_title_bar_off">Выкл.</string>
     <string name="edit_mode_frame_single_terminal">Рамка у одного терминала</string>
     <string name="edit_mode_frame_single_display">Рамка у одного дисплея</string>
-    <string name="edit_mode_split_windows_only">Видно в разделённых окнах.</string>
+    <string name="edit_mode_framed_windows_only">Видно в окнах с рамкой.</string>
     <string name="edit_mode_workspaces_place">Workspaces</string>
     <string name="edit_mode_fold_tabs">Складывать панели во вкладки</string>
     <string name="edit_mode_workspaces_below">Под главным экраном</string>
@@ -199,7 +199,6 @@
     <string name="edit_mode_key_spacing">Промежуток между клавишами</string>
     <string name="edit_mode_key_corners">Углы клавиш</string>
     <string name="edit_mode_keyboard_form">Форма</string>
-    <string name="edit_mode_keyboard_size">Размер</string>
     <string name="edit_mode_keyboard_style">Стиль клавиатуры</string>
     <string name="edit_mode_strip_global">Общее</string>
     <string name="edit_mode_preview_home">Показать главный экран</string>

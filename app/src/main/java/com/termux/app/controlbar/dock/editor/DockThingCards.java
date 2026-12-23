@@ -368,32 +368,26 @@ final class DockThingCards {
     }
 
     /**
-     * The Dock card's section, one card with one title line: the Dock and the layout in front (small
-     * and muted); then the tab row. Appearance: the look rows edit mode keeps (Opacity, Blur),
-     * then the Dock's side in landscape (Form stands on Global). Layout has no rows here: choosing it stands the
-     * board and its sheet in this card's place (edit mode's Layout tab).
+     * The Dock card's section, one run of rows: Edit Dock, which names the layout in front and opens
+     * the page that lays it out, then the look rows edit mode keeps (Opacity, Blur), Form and the
+     * Dock's side in landscape.
      */
     static void dock(@NonNull ViewGroup holder, @NonNull DockEditorController controller,
                      @NonNull DockThings.EditMode editMode) {
         Context context = holder.getContext();
-        LinearLayout stack = new LinearLayout(context);
-        stack.setOrientation(LinearLayout.VERTICAL);
-        holder.addView(stack, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        LinearLayout rows = new LinearLayout(context);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        holder.addView(rows, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        titleLine(context, stack, context.getString(R.string.edit_mode_card_control_bar),
-            DockThings.layoutWords(context, controller.kind()));
-        LinearLayout appearance = group(context);
-        moveInto(appearance, editMode.lookRows());
-        moveInto(appearance, editMode.appearanceRows());
-        // What stands on the Dock is its own page's: one row opens it, first on the card.
-        LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT);
-        under.topMargin = DockEditorLook.dp(context, ROW_GAP_DP);
-        stack.addView(doorRow(context, context.getString(R.string.dock_edit_page), null, editMode::openEditDock), under);
-        stack.addView(appearance, new LinearLayout.LayoutParams(under));
+        com.termux.app.editmode.RowCapsules.dress(rows);
+        com.termux.app.editmode.EditRows kit = com.termux.app.editmode.EditRows.KIT;
+        kit.showValue(kit.valueDoor(context, rows, context.getString(R.string.dock_edit_page),
+            view -> editMode.openEditDock()), DockThings.layoutWords(context, controller.kind()));
+        moveInto(rows, editMode.lookRows());
+        moveInto(rows, editMode.appearanceRows());
     }
 
-    /** The gap between a card's title line, its rows and its groups of rows. */
+    /** The gap between a card's title and its groups of rows. */
     private static final int ROW_GAP_DP = 12;
 
     /** A row that opens something: its label, {@code value} muted at the end, and a chevron. */
@@ -430,13 +424,6 @@ final class DockThingCards {
         return row;
     }
 
-    @NonNull
-    private static LinearLayout group(@NonNull Context context) {
-        LinearLayout group = new LinearLayout(context);
-        group.setOrientation(LinearLayout.VERTICAL);
-        return group;
-    }
-
     /** Moves {@code view} (kept by edit mode between rebuilds) into {@code group}; none is fine. */
     private static void moveInto(@NonNull LinearLayout group, @Nullable View view) {
         if (view == null) return;
@@ -445,36 +432,6 @@ final class DockThingCards {
             ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    /** The size of the muted word after a card's title. */
-    private static final int ASIDE_SP = 12;
-
-    /** A title line: the title, a small muted word after it on the title's baseline, and {@code glyphs} at the end. */
-    private static void titleLine(@NonNull Context context, @NonNull LinearLayout column,
-                                  @NonNull CharSequence title, @NonNull CharSequence aside, @NonNull View... glyphs) {
-        LinearLayout line = new LinearLayout(context);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-        line.setGravity(Gravity.CENTER_VERTICAL);
-        // The title and its aside share a baseline; the line centres the pair beside the glyphs.
-        LinearLayout words = new LinearLayout(context);
-        words.setOrientation(LinearLayout.HORIZONTAL);
-        TextView name = DockEditorLook.text(context, title, 18);
-        words.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextView small = DockEditorLook.text(context, aside, ASIDE_SP);
-        small.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), 0xB3));
-        small.setSingleLine(true);
-        small.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams smallParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        smallParams.leftMargin = DockEditorLook.dp(context, 8);
-        words.addView(small, smallParams);
-        line.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        int touch = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP);
-        for (View glyph : glyphs) line.addView(glyph, new LinearLayout.LayoutParams(touch, touch));
-        column.addView(line);
-    }
-
-    /** A quiet word-action: plain muted text at the touch height, no pill. */
     /**
      * What ends Edit Dock's sheet: the extra keys card while it is offered. Built again only when the
      * card comes or goes.

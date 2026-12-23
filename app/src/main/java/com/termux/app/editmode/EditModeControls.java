@@ -91,10 +91,7 @@ public final class EditModeControls {
         // The one Margin (#499): every card's air from the screen edge and the gap between panes, under Shape.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN), global,
             "windows.gap", R.string.edit_mode_margin));
-        // Form shapes both bars and the keyboard, so it stands on Global beside Corners and Margin.
-        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DOCK_FORM), global,
-            "dock.style", R.string.dock_things_form));
-        // Full screen: Android's bars hidden, under Shape after Form.
+        // Full screen: Android's bars hidden, under Shape after Margin.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.FULL_SCREEN), global,
             null, R.string.edit_mode_full_screen));
         list.add(new Control(EditSession.Setting.TINT, global, TrmxLookIds.TINT, R.string.edit_mode_tint));
@@ -129,6 +126,8 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.AZ_EDGE, home, null, R.string.edit_mode_az));
         list.add(new Control(EditSession.Setting.HOME_DIM, home, null, R.string.edit_mode_dim));
         // Dock (the control bar's card).
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DOCK_FORM), bar,
+            "dock.style", R.string.dock_things_form));
         list.add(new Control(EditSession.Setting.BAR_RAIL, bar, "bar.rail_side", R.string.edit_mode_rail_side));
         list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));
         list.add(new Control(EditSession.Setting.BAR_ICON_SIZE, bar, "bar.app_icon_size", R.string.edit_mode_icon_size));
@@ -150,6 +149,8 @@ public final class EditModeControls {
             "windows.title_bar", R.string.edit_mode_title_bar));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FRAME_SINGLE_PANE), win,
             "windows.frame_single_pane", R.string.edit_mode_frame_single_terminal));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FRAME_SINGLE_DISPLAY), win,
+            "windows.frame_single_display", R.string.edit_mode_frame_single_display));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.WORKSPACES_PLACE), win,
             "workspaces.place", R.string.edit_mode_workspaces_place));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.FOLD_TABS), win,
@@ -181,11 +182,9 @@ public final class EditModeControls {
             "motion.idle_animations", R.string.edit_mode_idle_animations));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.IDLE_TEAR_RATE), win,
             "motion.idle_tear_rate", R.string.edit_mode_glitch_rate));
-        // The Display tab: the Display's scale and frame, then its touch and keyboard.
+        // The Display tab: the Display's scale, then its touch and keyboard.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.DISPLAY_SCALE), win, null,
             R.string.edit_mode_display_scale));
-        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FRAME_SINGLE_DISPLAY), win,
-            "windows.frame_single_display", R.string.edit_mode_frame_single_display));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.TOUCH_MODE), win, null,
             R.string.settings_x11_touch_mode_title));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD), win,

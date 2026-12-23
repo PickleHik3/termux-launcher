@@ -161,7 +161,7 @@
     <string name="edit_mode_title_bar_off">Desligado</string>
     <string name="edit_mode_frame_single_terminal">Emoldurar um terminal único</string>
     <string name="edit_mode_frame_single_display">Emoldurar um display único</string>
-    <string name="edit_mode_split_windows_only">Aparece em janelas divididas.</string>
+    <string name="edit_mode_framed_windows_only">Aparece em janelas com moldura.</string>
     <string name="edit_mode_workspaces_place">Workspaces</string>
     <string name="edit_mode_fold_tabs">Juntar painéis em abas</string>
     <string name="edit_mode_workspaces_below">Abaixo do Início</string>
@@ -197,7 +197,6 @@
     <string name="edit_mode_key_spacing">Espaço entre as teclas</string>
     <string name="edit_mode_key_corners">Cantos das teclas</string>
     <string name="edit_mode_keyboard_form">Forma</string>
-    <string name="edit_mode_keyboard_size">Tamanho</string>
     <string name="edit_mode_keyboard_style">Estilo do teclado</string>
     <string name="edit_mode_strip_global">Global</string>
     <string name="edit_mode_preview_home">Mostrar o Início</string>

@@ -12,7 +12,7 @@ arranged in edit mode; see [The Dock](Dock.md).)
 ## The Dock's form
 <!-- asked: how do i make the dock float instead of docked | my dock is stuck to the bottom of the screen | dock form floating -->
 
-On the **Global** card in edit mode, **Form** chooses:
+On the **Dock** card in edit mode, **Form** chooses:
 
 - **Docked**: the Dock runs flush to the screen's sides and bottom, square at rest.
 - **Floating**: the Dock is a card with a margin of air around it.

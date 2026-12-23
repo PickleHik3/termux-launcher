@@ -199,7 +199,7 @@
     <string name="edit_mode_frame_single_terminal">Frame a single terminal</string>
     <string name="edit_mode_frame_single_display">Frame a single Display</string>
     <!-- Under the Workspace card's rows a window of one pane wears none of (rim, tint, dim, corners, padding). -->
-    <string name="edit_mode_split_windows_only">Shows on split windows.</string>
+    <string name="edit_mode_framed_windows_only">Shows on windows with a frame.</string>
     <string name="edit_mode_workspaces_place">Workspaces</string>
     <string name="edit_mode_fold_tabs">Fold panes into tabs</string>
     <string name="edit_mode_workspaces_below">Below Home</string>
@@ -235,7 +235,6 @@
     <string name="edit_mode_key_spacing">Key spacing</string>
     <string name="edit_mode_key_corners">Key corners</string>
     <string name="edit_mode_keyboard_form">Form</string>
-    <string name="edit_mode_keyboard_size">Size</string>
     <string name="edit_mode_extra_keys">Extra keys</string>
     <string name="edit_mode_edit_keys">Edit keys</string>
     <string name="edit_mode_keyboard_style">Keyboard style</string>
