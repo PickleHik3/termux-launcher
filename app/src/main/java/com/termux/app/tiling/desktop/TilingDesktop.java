@@ -932,6 +932,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return workspace == null ? Collections.emptyList() : workspace.panes();
     }
 
+    /** How many panes the Workspace a slide from Home comes to holds, whichever place is in front. */
+    public int nextWorkspacePanes() {
+        TilingWorkspace next = mStack.workspace(1);
+        return next == null ? 0 : next.panes().size();
+    }
+
     /**
      * The minimised panes of the place in front, in the order they stand: a Workspace's, or the
      * Floats of the Home page shown. Each waits as a pill above the Dock.
@@ -5952,7 +5958,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     public void setTitleLineBand(@Nullable android.graphics.Rect band, float cornerPx, boolean atBottom) {
         // Home's own top row stands elsewhere and hides the line: the Workspaces keep the band their
         // row gives, so a crossing to Home resizes no shell (the row never resizes the shell).
-        if (!atBottom && mTitleLineBand != null && mStack.current().isHome()) return;
+        // Before any Workspace was in front the band told on Home is theirs, worked out ahead.
+        if (!atBottom && mTitleLineBand != null && mLastWorkspace > 0 && mStack.current().isHome()) return;
         android.graphics.Rect held = atBottom ? mDockLineBand : mTitleLineBand;
         float corner = atBottom ? mDockLineCornerPx : mTitleLineCornerPx;
         if (java.util.Objects.equals(band, held) && cornerPx == corner) return;
