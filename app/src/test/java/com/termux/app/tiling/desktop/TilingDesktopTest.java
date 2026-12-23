@@ -1153,6 +1153,31 @@ public class TilingDesktopTest {
         }
     }
 
+    /** [1 | 2] [3], 2 floated from its split and gone with no tile touched: 1, still in front, takes the focus. */
+    @Test public void aTileFloatedThenClosedOrMinimisedLeavesTheWindowUnderItInFront() {
+        for (boolean minimise : new boolean[] {false, true}) {
+            TilingDesktop desktop = start();
+            desktop.run(TilingInput.Command.DOWN);
+            idle();
+            long first = desktop.frontFocusedPaneId();
+            desktop.split();
+            long second = desktop.frontFocusedPaneId();
+            desktop.run(TilingInput.Command.NEW_WINDOW);
+            idle();
+            desktop.focusPane(second);
+            idle();
+            desktop.run(TilingInput.Command.FLOAT);
+            idle();
+            assertTrue("a Float has the focus", desktop.floatsInFront());
+
+            if (minimise) assertTrue(desktop.setPaneMinimised(second, true));
+            else desktop.closeShellPaneNow(second);
+            idle();
+
+            assertEquals(minimise ? "minimised" : "closed", first, desktop.frontFocusedPaneId());
+        }
+    }
+
     /** [1] [2] [3], visited 1 then 3: 3 minimised lands where 3 closed does, on the window visited last. */
     @Test public void aWindowMinimisedLandsOnTheWindowVisitedLastAsAClosedOneDoes() {
         TilingDesktop desktop = start();

@@ -4206,7 +4206,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /**
      * The pane that takes focus as {@code id} leaves its Workspace ({@link TilingStack.Heir}): one in
      * the same window, which stays in front, else in the window visited last
-     * ({@link Windows#landingAfterClose}); for the last Float shown, the tile focused before it.
+     * ({@link Windows#landingAfterClose}); for the last Float shown, a tile of the window in front
+     * ({@link Windows#landingUnderFloat}).
      * {@link TilingStack#NO_PANE} when the stack's neighbour rule decides (another Float, a tab whose
      * group stays).
      */
@@ -4216,18 +4217,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (place == null || place.isHome() || pane == null || pane.isMinimised()) return TilingStack.NO_PANE;
         TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
         if (workspace == null) return TilingStack.NO_PANE;
+        Windows.Metrics metrics = metrics();
+        if (metrics.width <= 0 || metrics.height <= 0) return TilingStack.NO_PANE;
+        long heir;
         if (pane.isFloat()) {
             for (TilingPane other : workspace.floats()) {
                 if (other != pane && !other.isMinimised()) return TilingStack.NO_PANE;
             }
-            Long under = mLastFocusedTile.get(place.workspaceNumber());
-            return under == null ? TilingStack.NO_PANE : under;
+            Long last = mLastFocusedTile.get(place.workspaceNumber());
+            heir = Windows.landingUnderFloat(windowsOf(workspace, metrics), last == null ? Windows.NONE : last, metrics);
+        } else {
+            int g = groupIndexOf(workspace, id);
+            if (g < 0 || !withTabs && sharesTabLeaf(workspace.groups().get(g))) return TilingStack.NO_PANE;
+            heir = Windows.landingAfterClose(windowsOf(workspace, metrics), id);
         }
-        int g = groupIndexOf(workspace, id);
-        if (g < 0 || !withTabs && sharesTabLeaf(workspace.groups().get(g))) return TilingStack.NO_PANE;
-        Windows.Metrics metrics = metrics();
-        if (metrics.width <= 0 || metrics.height <= 0) return TilingStack.NO_PANE;
-        long heir = Windows.landingAfterClose(windowsOf(workspace, metrics), id);
         return heir == Windows.NONE ? TilingStack.NO_PANE : heir;
     }
 
