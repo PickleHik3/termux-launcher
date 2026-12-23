@@ -66,6 +66,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         long frontFocusedPaneId();
 
+
         /** The windows of the Workspace in front, as its miniatures draw them; empty on Home. */
         @NonNull default List<com.termux.app.tiling.Windows.Shape> frontWindows() {
             return java.util.Collections.emptyList();
@@ -1014,8 +1015,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The capsules' room a folded Workspace keeps under the bar's form ({@link FoldTabRow#reserve}). */
     @NonNull
-    public com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean railOnLeft) {
-        return mView.foldReserve(railOnLeft);
+    public com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean rail, boolean railOnLeft) {
+        return mView.foldReserve(rail, railOnLeft);
     }
 
     /** Runs when {@link #foldRowPx} changed. */
@@ -1360,6 +1361,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         DockLayout front = dockLayout(mDockKind);
         return front != null && !com.termux.app.controlbar.dock.AzEdgeMigration.OFF.equals(
             com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(front));
+    }
+
+    @Nullable private Runnable mAzInkListener;
+
+    /** Who inks the joined letters, run when the Dock is dressed again at a new size: they stand on its glass. */
+    public void setAzInkListener(@Nullable Runnable listener) {
+        mAzInkListener = listener;
     }
 
     /** Who hears that {@link #azFollowsGrid} changed, posted after the change. */
@@ -1734,8 +1742,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * lays the Workspaces out against it before any has been in front.
      */
     float workspaceLayoutDp(boolean typing) {
-        return DockButtonRows.of(dockLayout(DockLayoutKind.TERMINAL), ControlBarPlacement.Place.WORKSPACE)
-            .layoutDp(typing);
+        return restLayoutDp(DockLayoutKind.TERMINAL, typing);
+    }
+
+    /** How thick Home's Dock stands while {@code typing}, dp, whichever place is in front: Home's pages end on it. */
+    float homeLayoutDp(boolean typing) {
+        return restLayoutDp(DockLayoutKind.HOME, typing);
+    }
+
+    /** {@code kind}'s layout as {@link #syncButtonRows} would give it to the view, measured without it. */
+    private float restLayoutDp(@NonNull DockLayoutKind kind, boolean typing) {
+        DockLayout layout = dockLayout(kind);
+        return DockButtonRows.of(layout == null ? null : layout.atRest(),
+            ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME)).layoutDp(typing);
     }
 
     /** Whether a Workspace's Dock in {@code form} has the keyboard's handle under it, Home in front or not. */
@@ -2935,6 +2954,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** A view's size changed: dressed again, the peek card's glass only if its own size is new. */
     private void restyleSized() {
         restyle(false);
+        if (mAzInkListener != null) mAzInkListener.run();
     }
 
     /**
@@ -3470,11 +3490,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** A read of the row waits for its layout; {@link #mTitleLineAfterLayout} while it runs. */
     private boolean mTitleLinePosted;
     private boolean mTitleLineAfterLayout;
+    /** The band told was read off a Workspace's own row, not worked out ahead of the first visit. */
+    private boolean mTitleLineSeen;
     /** How much of the screen the line's windows cover where the row stands now: the line shows as much. */
     private float mTitleLineShare = 1f;
 
     public void setTitleLineListener(@Nullable TitleLineListener listener) {
         mTitleLineListener = listener;
+        mTitleLineSeen = false;
         mTitleLineBand = null;
         mDockLineBand = null;
         mDockLineToldNone = false;
@@ -3531,37 +3554,31 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         View layer = (View) line.getParent();
         float density = layer.getResources().getDisplayMetrics().density;
         TitleLine.Place place;
-        if (bar.getVisibility() == View.VISIBLE && bar.getWidth() > 0) {
-            if (bar.isLayoutRequested() && bar.isAttachedToWindow() && !mTitleLineAfterLayout) {
-                // The row is about to be laid out again (another front's rows): where it stands
-                // now is the old front's. Read it once the layout is done, or the old row's band
-                // is told and every bare shell is resized there and back.
-                if (!mTitleLinePosted) {
-                    mTitleLinePosted = true;
-                    bar.post(() -> {
-                        mTitleLinePosted = false;
-                        mTitleLineAfterLayout = true;
-                        try {
-                            placeTitleLine();
-                        } finally {
-                            mTitleLineAfterLayout = false;
-                        }
-                    });
-                }
-                return;
+        if (bar.getVisibility() == View.VISIBLE && bar.isLayoutRequested() && bar.isAttachedToWindow()
+                && !mTitleLineAfterLayout) {
+            // The row is about to be laid out again (another front's rows, or its first show after a
+            // Home without one): where it stands now is the old front's. Read it once the layout is
+            // done, or the old row's band is told and every bare shell is resized there and back.
+            if (!mTitleLinePosted) {
+                mTitleLinePosted = true;
+                bar.post(() -> {
+                    mTitleLinePosted = false;
+                    mTitleLineAfterLayout = true;
+                    try {
+                        placeTitleLine();
+                    } finally {
+                        mTitleLineAfterLayout = false;
+                    }
+                });
             }
+            return;
+        }
+        if (bar.getVisibility() == View.VISIBLE && bar.getWidth() > 0) {
             place = TitleLine.underRow(bar.getLeft(), bar.getRight(),
                 Math.round(bar.getBottom() + bar.getTranslationY()), mTitleLineHeightPx, bar.shownCornerPx());
         } else {
-            android.view.WindowInsets insets = layer.getRootWindowInsets();
-            if (insets == null || layer.getWidth() <= 0) return;
-            int status = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, layer)
-                .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
-            int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
-                && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
-            layer.getLocationInWindow(mTitleLineLayerAt);
-            place = TitleLine.aloneAtTop(mTopBarDocked, layer.getWidth(), mTopBarSidePx, status, cutout,
-                mTitleLineLayerAt[1], mTitleLineHeightPx, mHost.cornerRadiusPx(), density);
+            place = titleLineAloneAtTop(layer, density);
+            if (place == null) return;
         }
         line.setPlace(place);
         line.setInk(bar.inkColour());
@@ -3594,18 +3611,61 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             && mDockKind != DockLayoutKind.HOME;
         line.show(shown);
         bar.setLineBelow(shown && place.joined && bar.getVisibility() == View.VISIBLE);
+        // Home's own row is not where a Workspace's line stands: the band told last stays the
+        // Workspaces', so the one their row gives on the way back is told whenever it differs. Before
+        // any was in front it is worked out for the row they will have, or a lone pane is laid out
+        // without its line and takes it, two rows shorter, in the middle of the first slide.
+        if (mDockKind == DockLayoutKind.HOME) {
+            if (mTitleLineSeen) return;
+            place = workspaceLineAhead(bar, layer, density);
+            if (place == null) return;
+        } else if (mDockKind != null) {
+            mTitleLineSeen = true;
+        }
         layer.getLocationInWindow(mTitleLineLayerAt);
         android.graphics.Rect band = new android.graphics.Rect(place.left + mTitleLineLayerAt[0],
             place.bandTop + mTitleLineLayerAt[1], place.right + mTitleLineLayerAt[0],
             place.bottom + mTitleLineLayerAt[1]);
         if (band.equals(mTitleLineBand) && place.cornerPx == mTitleLineCorner) return;
-        // Home's own row is not where a Workspace's line stands: the band told last stays the
-        // Workspaces', so the one their row gives on the way back is told whenever it differs.
-        if (mDockKind == DockLayoutKind.HOME && mTitleLineBand != null) return;
         mTitleLineBand = band;
         mTitleLineCorner = place.cornerPx;
         TitleLineListener listener = mTitleLineListener;
         if (listener != null) listener.onTitleLine(band, place.cornerPx, false);
+    }
+
+    /** The line in the top row's place, the row holding nothing; null before the window's insets are known. */
+    @Nullable
+    private TitleLine.Place titleLineAloneAtTop(@NonNull View layer, float density) {
+        android.view.WindowInsets insets = layer.getRootWindowInsets();
+        if (insets == null || layer.getWidth() <= 0) return null;
+        int status = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, layer)
+            .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
+        int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+            && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
+        layer.getLocationInWindow(mTitleLineLayerAt);
+        return TitleLine.aloneAtTop(mTopBarDocked, layer.getWidth(), mTopBarSidePx, status, cutout,
+            mTitleLineLayerAt[1], mTitleLineHeightPx, mHost.cornerRadiusPx(), density);
+    }
+
+    /**
+     * Where a Workspace's title line will stand while Home is in front and none has been: under the
+     * row its layout gives the top bar, or alone where it gives none. Home's row starts where a
+     * Workspace's does; its height and the rail it ends beside are its own.
+     */
+    @Nullable
+    private TitleLine.Place workspaceLineAhead(@NonNull ControlBarView bar, @NonNull View layer, float density) {
+        TitleLine.Place alone = titleLineAloneAtTop(layer, density);
+        if (alone == null || !mWorkspaceTopHeld) return alone;
+        int row = StatusPlacement.topBarHeightPx(mWorkspaceTopDp, density);
+        boolean stands = bar.getVisibility() == View.VISIBLE && bar.getWidth() > 0;
+        int bottom = stands ? Math.round(bar.getTop() + bar.getTranslationY()) + bar.topInsetPx() + row
+            : alone.bandTop + row;
+        float corner = ControlBarMorph.topCornerPx(mHost.cornerRadiusPx(), row);
+        if (mTopBarDocked) corner = ControlBarMorph.dockedRowCornerPx(mHost.cornerRadiusPx(), corner, density);
+        int left = stands ? bar.getLeft() - mTopBarLeftClearPx : alone.left;
+        int right = stands ? bar.getRight() + mTopBarRightClearPx : alone.right;
+        return TitleLine.underRow(left + mWorkspaceLeftClearPx, right - mWorkspaceRightClearPx,
+            bottom, mTitleLineHeightPx, corner);
     }
 
     /**
@@ -3772,6 +3832,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         params.leftMargin = mTopBarSidePx + left;
         params.rightMargin = mTopBarSidePx + right;
         bar.setLayoutParams(params);
+    }
+
+    /** {@link #mTopBarLeftClearPx} and the right one as a Workspace's own rail will have them. */
+    private int mWorkspaceLeftClearPx;
+    private int mWorkspaceRightClearPx;
+
+    /** What {@link #setTopBarBeside} will be told on a Workspace, while Home is in front. */
+    void setWorkspaceTopBarBeside(int leftPx, int rightPx) {
+        mWorkspaceLeftClearPx = Math.max(0, leftPx);
+        mWorkspaceRightClearPx = Math.max(0, rightPx);
+    }
+
+    /** Whether a Workspace's top bar is a sheet across the screen, which a rail starts under. */
+    boolean workspaceTopIsSheet() {
+        return mTopBarDocked && mWorkspaceTopHeld;
     }
 
     /** How far down the window a Docked top bar reaches in the place in front, px; 0 with none, or Floating. */

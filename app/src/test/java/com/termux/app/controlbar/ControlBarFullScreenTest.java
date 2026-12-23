@@ -454,7 +454,8 @@ public class ControlBarFullScreenTest {
         lay(host);
         assertTrue(bar.homeInFront());
         assertTrue("Home's Dock is not a Workspace's", bar.view().getHeight() != workspaceBar);
-        assertTrue("Home's pages end on Home's own Dock", layout.pageTopInsetPx(0, false) != workspacePages);
+        assertEquals("Home's pages stood on Home's own Dock all along, out of sight",
+            layout.pageTopInsetPx(0, false), workspacePages);
         assertEquals("the Workspaces keep their size on Home", height, workspaces.getHeight());
         int homePages = layout.pageTopInsetPx(0, false);
         bar.setPalette(600f);
@@ -473,6 +474,157 @@ public class ControlBarFullScreenTest {
         assertFalse(bar.homeInFront());
         assertEquals("and back on the Workspace", height, workspaces.getHeight());
         assertEquals("not one resize on the trip", 0, resized[0]);
+    }
+
+    /** Home's Dock thicker than a Workspace's, as three rows against one. */
+    private void thickHome() {
+        com.termux.app.controlbar.dock.DockLayouts set = com.termux.app.controlbar.dock.DockLayoutDefaults.sets(
+            false, StatusPlacement.TOP, false, false);
+        com.termux.app.controlbar.dock.DockLayoutKind kind = com.termux.app.controlbar.dock.DockLayoutKind.HOME;
+        List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>(set.of(kind).rows());
+        com.termux.app.controlbar.dock.DockRow last = rows.get(rows.size() - 1);
+        rows.add(last);
+        rows.add(last);
+        bar.setDockLayouts(set.with(kind, new com.termux.app.controlbar.dock.DockLayout(rows)));
+        bar.onFrontChanged();
+    }
+
+    /** Sideways the Docks are rails of their own widths: a trip Home moves neither place's pages. */
+    @Config(qualifiers = "w800dp-h360dp-land-mdpi")
+    @Test public void sidewaysATripHomeAndBackMovesNoPane() {
+        SideTrip trip = new SideTrip(800, 360);
+        int width = trip.workspaces.getWidth();
+        int beside = trip.beside[1];
+        assertEquals("they end at the rail", bar.view().getLeft(), trip.workspaces.getRight());
+        front = Place.home(0);
+        int rail = bar.view().getWidth();
+        trip.pass();
+        assertTrue("Home's rail is not a Workspace's", bar.view().getWidth() != rail);
+        assertEquals("the Workspaces keep their width", width, trip.workspaces.getWidth());
+        assertEquals("Home's pages stood clear of Home's rail all along", beside, trip.beside[1]);
+        assertEquals(800 - bar.view().getLeft(), beside);
+    }
+
+    /** Turned on its side on Home, the Workspaces take a Workspace's room there, a full-screen one all of it. */
+    @Test public void turnedOnHomeTheWorkspacesStandAsTheNextVisitFindsThem() {
+        for (boolean full : new boolean[] {false, true}) {
+            front = Place.workspace(1);
+            org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h800dp-port-mdpi");
+            SideTrip trip = new SideTrip(360, 800);
+            trip.layout.setFullScreen(full);
+            trip.pass();
+            front = Place.home(0);
+            trip.layout.setFullScreen(false);
+            trip.pass();
+
+            org.robolectric.RuntimeEnvironment.setQualifiers("w800dp-h360dp-land-mdpi");
+            trip.width = 800;
+            trip.height = 360;
+            trip.pass();
+            assertTrue("sideways, on Home", bar.homeInFront() && bar.form().isRail());
+            int width = trip.workspaces.getWidth();
+            int height = trip.workspaces.getHeight();
+            front = Place.workspace(1);
+            trip.layout.setFullScreen(full);
+            trip.pass();
+            assertEquals("full " + full, width, trip.workspaces.getWidth());
+            assertEquals("full " + full, height, trip.workspaces.getHeight());
+            trip.layout.setFullScreen(false);
+            trip.host.removeView(bar.view());
+        }
+    }
+
+    /** A wide screen's Home has a rail where its Workspaces have a row: each keeps to its own. */
+    @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    @Test public void onAWideScreenTheFirstVisitMovesNoPane() {
+        front = Place.home(0);
+        SideTrip trip = new SideTrip(1280, 800);
+        assertTrue("a rail on Home", bar.form().isRail());
+        int width = trip.workspaces.getWidth();
+        int height = trip.workspaces.getHeight();
+        int beside = trip.beside[1];
+        com.termux.app.tiling.KeyboardFold.Reserve reserve = trip.reserve;
+        front = Place.workspace(1);
+        trip.pass();
+        assertFalse("a row on a Workspace", bar.form().isRail());
+        assertEquals(width, trip.workspaces.getWidth());
+        assertEquals(height, trip.workspaces.getHeight());
+        assertEquals("a folded one keeps the room a row's tabs take", reserve, trip.reserve);
+        assertEquals("Home's pages stay beside its rail", beside, trip.beside[1]);
+        assertTrue(beside > 0 && trip.layout.besideHomePages());
+    }
+
+    /** Workspaces, stack and Dock in one host, laid out as the activity does. */
+    private final class SideTrip {
+        final RelativeLayout host = new RelativeLayout(activity);
+        final View workspaces = new View(activity);
+        final int[] beside = {-1, -1};
+        int width, height;
+        final ControlBarLayout layout;
+        com.termux.app.tiling.KeyboardFold.Reserve reserve;
+
+        SideTrip(int width, int height) {
+            this.width = width;
+            this.height = height;
+            thickHome();
+            View stack = new View(activity);
+            host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+            RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 0);
+            stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+            host.addView(stack, stackParams);
+            bar.view().setId(View.generateViewId());
+            layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost() {
+                @Override public void pagesBesideBar(int leftPx, int rightPx) {
+                    beside[0] = leftPx;
+                    beside[1] = rightPx;
+                }
+                @Override public void foldReserveChanged(
+                        @NonNull com.termux.app.tiling.KeyboardFold.Reserve told) {
+                    reserve = told;
+                }
+            });
+            host.addView(bar.view(), layout.firstParams());
+            lay(host, width, height);
+            pass();
+        }
+
+        void pass() {
+            bar.onFrontChanged();
+            for (int i = 0; i < 2; i++) {
+                layout.sync();
+                lay(host, width, height);
+            }
+        }
+    }
+
+    /**
+     * pong 12-23: a lone terminal lost two rows in the middle of the first slide, when the title
+     * line's place under a Workspace's row was first known.
+     */
+    @Test public void onHomeTheTitleLineIsToldWhereAWorkspacesRowWillPutIt() {
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP,
+            false, false));
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        root.addView(layer);
+        bar.attachTopBar(layer);
+        bar.setTitleLineHeightPx(40);
+        final java.util.List<android.graphics.Rect> told = new java.util.ArrayList<>();
+        bar.setTitleLineListener((band, corner, atBottom) -> { if (!atBottom) told.add(band); });
+        front = Place.home(0);
+        bar.onFrontChanged();
+        View decor = activity.getWindow().getDecorView();
+        lay(decor);
+        decor.getViewTreeObserver().dispatchOnGlobalLayout();
+        assertFalse("told while Home is in front", told.isEmpty());
+        android.graphics.Rect ahead = told.get(told.size() - 1);
+        told.clear();
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        lay(decor);
+        decor.getViewTreeObserver().dispatchOnGlobalLayout();
+        for (android.graphics.Rect band : told) assertEquals("the first visit finds it there", ahead, band);
     }
 
     /**
