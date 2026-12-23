@@ -3613,7 +3613,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             place = TitleLine.underRow(bar.getLeft(), bar.getRight(),
                 Math.round(bar.getBottom() + bar.getTranslationY()), mTitleLineHeightPx, bar.shownCornerPx());
         } else {
-            place = titleLineAloneAtTop(layer, density);
+            place = titleLineAloneAtTop(layer, density, false);
             if (place == null) return;
         }
         line.setPlace(place);
@@ -3669,9 +3669,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (listener != null) listener.onTitleLine(band, place.cornerPx, false);
     }
 
-    /** The line in the top row's place, the row holding nothing; null before the window's insets are known. */
+    /**
+     * The line in the top row's place, the row holding nothing; null before the window's insets are
+     * known. {@code forRow} says a row will stand there: it meets the camera as the top bar does.
+     */
     @Nullable
-    private TitleLine.Place titleLineAloneAtTop(@NonNull View layer, float density) {
+    private TitleLine.Place titleLineAloneAtTop(@NonNull View layer, float density, boolean forRow) {
         android.view.WindowInsets insets = layer.getRootWindowInsets();
         if (insets == null || layer.getWidth() <= 0) return null;
         int status = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, layer)
@@ -3679,10 +3682,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
             && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
         layer.getLocationInWindow(mTitleLineLayerAt);
-        cutout = TitleLine.cutoutOverPx(mTopBarCameraBox, mTopBarDocked, layer.getWidth(), mTopBarSidePx,
-            mTitleLineHeightPx, cutout, mScreenCornerPx, density);
+        cutout = forRow ? TopBarCamera.cutoutUnderPx(workspaceRowRises(layer.getWidth(), status, density), cutout)
+            : TitleLine.cutoutOverPx(mTopBarCameraBox, mTopBarDocked, layer.getWidth(), mTopBarSidePx,
+                mTitleLineHeightPx, cutout, mScreenCornerPx, density);
         return TitleLine.aloneAtTop(mTopBarDocked, layer.getWidth(), mTopBarSidePx, status, cutout,
             mTitleLineLayerAt[1], mTitleLineHeightPx, mHost.cornerRadiusPx(), density);
+    }
+
+    /** Whether a Workspace's top row will rise past the camera, by the rule the bar in front follows ({@link TopSpot}). */
+    private boolean workspaceRowRises(int layerWidth, int statusPx, float density) {
+        int top = StatusPlacement.topBarTopPx(statusPx, 0, density);
+        return TopBarCamera.answer(mTopBarCameraBox, mTopBarDocked, mTopBarSidePx, layerWidth - mTopBarSidePx, top,
+            top + StatusPlacement.topBarHeightPx(mWorkspaceTopDp, density),
+            com.termux.app.chrome.CameraHoleGeometry.minSidePx(mHost.cornerRadiusPx(), density)).rises;
     }
 
     /**
@@ -3692,7 +3704,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     @Nullable
     private TitleLine.Place workspaceLineAhead(@NonNull ControlBarView bar, @NonNull View layer, float density) {
-        TitleLine.Place alone = titleLineAloneAtTop(layer, density);
+        TitleLine.Place alone = titleLineAloneAtTop(layer, density, mWorkspaceTopHeld);
         if (alone == null || !mWorkspaceTopHeld) return alone;
         int row = StatusPlacement.topBarHeightPx(mWorkspaceTopDp, density);
         boolean stands = bar.getVisibility() == View.VISIBLE && bar.getWidth() > 0;

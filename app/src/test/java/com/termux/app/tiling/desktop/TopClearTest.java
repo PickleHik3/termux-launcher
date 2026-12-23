@@ -16,7 +16,7 @@ public class TopClearTest {
     }
 
     @Test public void aCameraAtAPanesEndTakesThatEndOfItsBar() {
-        assertEquals(new TopClear(115, 0, 459, 514), TopClear.of(BOX, 21, 21, 535, 0, 47, false, 2.6f));
+        assertEquals(new TopClear(115, 0, 459, TopClear.END), TopClear.of(BOX, 21, 21, 535, 0, 47, false, 2.6f));
         assertEquals(new TopClear(115, 0, 0, 80), TopClear.of(BOX, 545, 21, 1059, 0, 47, false, 2.6f));
     }
 

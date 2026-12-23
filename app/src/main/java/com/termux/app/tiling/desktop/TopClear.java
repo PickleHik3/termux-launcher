@@ -16,13 +16,16 @@ final class TopClear {
     /** The least room the name and the pill need on either side of the camera, dp. */
     static final float SIDE_DP = 48f;
 
+    /** {@link #gapToPx} at the pane's right end, whatever its frame's width rounds to. */
+    static final int END = Integer.MAX_VALUE;
+
     /** How far down the pane its text starts; 0 with no camera over it. */
     final int reachPx;
     /** Where the title bar stands down the pane; -1 where the camera leaves it no room beside it. */
     final int barTopPx;
     /**
      * The camera across that bar, from and to, in the pane's x; equal when it stands clear of it.
-     * From 0, or to the pane's width, that end of the bar is given up and its parts keep to the rest.
+     * From 0, or to {@link #END}, that end of the bar is given up and its parts keep to the rest.
      */
     final int gapFromPx;
     final int gapToPx;
@@ -58,7 +61,7 @@ final class TopClear {
             case TRIM_LEFT:
                 return new TopClear(reach, barTopPx, 0, split.rightCardLeftPx - left);
             case TRIM_RIGHT:
-                return new TopClear(reach, barTopPx, split.leftCardRightPx - left, right - left);
+                return new TopClear(reach, barTopPx, split.leftCardRightPx - left, END);
             default:
                 return new TopClear(reach, -1, 0, 0);
         }
