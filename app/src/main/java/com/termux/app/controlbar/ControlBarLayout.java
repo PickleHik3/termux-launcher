@@ -1113,8 +1113,8 @@ public final class ControlBarLayout {
         int left = rail && !onLeft ? 0 : edge;
         int right = rail && onLeft ? 0 : edge;
         int top = rail ? side : 0;
-        // The top status bar ends beside a rail, a margin's air short of it.
-        int railRoom = rail ? edge + thickness + side : 0;
+        // The top status bar ends beside a rail, a margin's air short of it, in a layer of its own.
+        int railRoom = rail ? topLayerGapPx(onLeft) + edge + thickness + side : 0;
         mBar.setTopBarBeside(onLeft ? railRoom : 0, rail && !onLeft ? railRoom : 0);
         int[] rules = params.getRules();
         boolean same = rules[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0
@@ -1289,11 +1289,32 @@ public final class ControlBarLayout {
             cutout = onLeft ? cut.left : cut.right;
             navigation = onLeft ? nav.left : nav.right;
         }
-        mHost.getLocationInWindow(mLocation);
-        int edgeGap = onLeft ? mLocation[0]
-            : mHost.getRootView().getWidth() - (mLocation[0] + mHost.getWidth());
         return ControlBarPlacement.railEdgeMarginPx(sidePx, navigation,
-            mLauncher.cutoutClearPx(cutout), edgeGap);
+            mLauncher.cutoutClearPx(cutout), hostEdgeGapPx(onLeft));
+    }
+
+    /**
+     * How far in from the window's edge the host's children start on that side: its own place and
+     * its padding, which holds the camera's cutout.
+     */
+    private int hostEdgeGapPx(boolean onLeft) {
+        mHost.getLocationInWindow(mLocation);
+        return onLeft ? mLocation[0] + mHost.getPaddingLeft()
+            : mHost.getRootView().getWidth() - (mLocation[0] + mHost.getWidth()) + mHost.getPaddingRight();
+    }
+
+    /**
+     * How far in from the top bar's layer the host's children start on that side: the camera's
+     * room, which the layer runs under, and not Android's buttons, which both stand clear of.
+     */
+    private int topLayerGapPx(boolean onLeft) {
+        View top = mBar.topBarView();
+        if (top == null || !(top.getParent() instanceof View)) return 0;
+        View layer = (View) top.getParent();
+        layer.getLocationInWindow(mLocation);
+        int layerGap = onLeft ? mLocation[0]
+            : layer.getRootView().getWidth() - (mLocation[0] + layer.getWidth());
+        return Math.max(0, hostEdgeGapPx(onLeft) - layerGap);
     }
 
     private static void rule(@NonNull RelativeLayout.LayoutParams params, int verb, int subject) {

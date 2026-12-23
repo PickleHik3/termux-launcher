@@ -681,9 +681,13 @@ public class ControlBarFullScreenTest {
     }
 
     private static void lay(@NonNull View host) {
-        host.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY));
-        host.layout(0, 0, 1080, 2340);
+        lay(host, 1080, 2340);
+    }
+
+    private static void lay(@NonNull View host, int width, int height) {
+        host.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        host.layout(0, 0, width, height);
     }
 
     /** Pong 12-10: the top bar stays while typing, and the panes' room under it stays put. */
@@ -723,6 +727,57 @@ public class ControlBarFullScreenTest {
         assertTrue("a rail in landscape", bar.form().isRail());
         assertEquals(0, beside[0]);
         assertEquals(params.rightMargin + params.width, beside[1]);
+    }
+
+    /** Sideways with the camera on the Dock's edge, the window's root already pads for the camera. */
+    @Config(qualifiers = "land")
+    @Test public void aRailCountsTheCamerasRoomOnce() {
+        RelativeLayout host = new RelativeLayout(activity);
+        host.setPadding(0, 0, 136, 0);
+        bar.attachTopBar(new android.widget.FrameLayout(activity));
+        View stack = new View(activity);
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+            @Override public int cutoutClearPx(int cutoutPx) { return 136 + 11; }
+            @Override public int marginDp() { return 0; }
+        });
+        host.addView(bar.view(), layout.firstParams());
+        lay(host, 800, 360);
+        layout.sync();
+        lay(host, 800, 360);
+        assertTrue("a rail in landscape", bar.form().isRail());
+        assertEquals("clear of the camera by its room", host.getWidth() - 136 - 11,
+            bar.view().getRight());
+        assertEquals("the top bar, as wide as the window, ends beside it",
+            host.getWidth() - bar.view().getLeft(),
+            ((android.view.ViewGroup.MarginLayoutParams) bar.topBarView().getLayoutParams()).rightMargin);
+    }
+
+    /** Three buttons down the Dock's side: the host and the top bar's layer both stand clear of them already. */
+    @Config(qualifiers = "land")
+    @Test public void theTopBarEndsAtTheRailBesideAndroidsButtons() {
+        android.widget.FrameLayout window = new android.widget.FrameLayout(activity);
+        window.setPadding(0, 0, 126, 0);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        window.addView(host);
+        window.addView(layer);
+        activity.setContentView(window);
+        bar.attachTopBar(layer);
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+            @Override public int marginDp() { return 0; }
+        });
+        host.addView(bar.view(), layout.firstParams());
+        View decor = activity.getWindow().getDecorView();
+        lay(decor, 800, 360);
+        layout.sync();
+        lay(decor, 800, 360);
+        assertTrue("a rail in landscape", bar.form().isRail());
+        assertEquals(800 - 126, host.getWidth());
+        assertEquals("no second room for the buttons", host.getWidth() - bar.view().getLeft(),
+            ((android.view.ViewGroup.MarginLayoutParams) bar.topBarView().getLayoutParams()).rightMargin);
     }
 
     private class LayoutHost implements ControlBarLayout.Host {

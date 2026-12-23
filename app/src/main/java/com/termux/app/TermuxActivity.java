@@ -9581,8 +9581,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             bar.getLocationInWindow(mRailEndProbe);
             int barLeft = mRailEndProbe[0];
             keys.getLocationInWindow(mRailEndProbe);
+            com.termux.app.chrome.LiveChromeShape.Clip base = mKeyboardBaseClip;
             meets = com.termux.app.controlbar.DockedSheet.railMeetsKeyboardEnd(left, barLeft,
-                bar.getWidth(), mRailEndProbe[0], keys.getWidth());
+                bar.getWidth(), mRailEndProbe[0], keys.getWidth(),
+                base == null ? 0f : left ? base.topLeft : base.topRight);
         }
         return com.termux.app.controlbar.DockedSheet.barSquaresKeyboardTop(isDockedForm(), rail,
             isKeyboardFloating(),
