@@ -120,7 +120,6 @@ import com.termux.app.notice.AppNotice;
 import com.termux.launcherctl.LauncherCtlNotificationListener;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.theme.ThemeUtils;
-import com.termux.view.TerminalView;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -160,7 +159,8 @@ public final class AppShelf {
     private boolean attached;
     /** The catalogue came while the window was away; it is taken in on the way back. */
     private boolean catalogueArrivedAway;
-    private List<LauncherAppEntry> allApps = new ArrayList<>();
+    /** The last list the provider held: what {@link #apps} answers while it reads another. */
+    @NonNull private List<LauncherAppEntry> heldApps = new ArrayList<>();
     @Nullable private LaunchRippleListener launchRippleListener;
     private boolean bandW = false;
     @Nullable private ColorFilter appIconColorFilter;
@@ -214,10 +214,6 @@ public final class AppShelf {
     @Nullable private FolderEntryDragState activeFolderEntryDragState;
     /** Identifies a folder-member drag in windows the drag's local state does not reach. */
     static final String FOLDER_ENTRY_CLIP_LABEL = "folder-entry";
-    public void setTerminal(@NonNull java.util.function.Supplier<TerminalView> supplier) {
-        terminal = supplier;
-    }
-
     public void setSystemImeRequest(@Nullable Runnable request) {
         systemImeRequest = request;
     }
@@ -358,9 +354,6 @@ public final class AppShelf {
      */
     @Nullable private Runnable systemImeRequest;
     @Nullable private Dialog iconPickerDialog;
-
-    /** The terminal an app name may have been typed on; a launch clears that line. */
-    @NonNull private java.util.function.Supplier<TerminalView> terminal = () -> null;
 
     @Nullable private LongPressPickupState activeLongPressPickupState;
     @Nullable private AppMenuContext activeAppMenuContext;
@@ -845,8 +838,7 @@ public final class AppShelf {
 
     @Nullable
     private LauncherAppEntry findDrawerEntry(@NonNull String stableId) {
-        if (allApps == null) return null;
-        for (LauncherAppEntry entry : allApps)
+        for (LauncherAppEntry entry : apps())
             if (stableId.equals(entry.appRef.stableId())) return entry;
         return null;
     }
@@ -930,9 +922,20 @@ public final class AppShelf {
         takeCatalogue();
     }
 
-    /** Reads the provider's list, drops what was resolved from the old one and tells the others. */
+    /**
+     * The launchable apps as the provider lists them now, which is what the drawer shows: not every
+     * refresh comes through here. While it loads another list, the last one stands.
+     */
+    @NonNull
+    private List<LauncherAppEntry> apps() {
+        if (appDataProvider != null && appDataProvider.hasLoadedApps())
+            heldApps = appDataProvider.getAllApps();
+        return heldApps;
+    }
+
+    /** Takes in a new list, drops what was resolved from the old one and tells the others. */
     private void takeCatalogue() {
-        allApps = appDataProvider.getAllApps();
+        heldApps = appDataProvider.getAllApps();
         resolvedRefCache.clear();
         shortcutCache.clear();
         pruneUnavailablePinnedItems();
@@ -982,7 +985,7 @@ public final class AppShelf {
      * This prevents stale "ghost" pinned slots after apps are uninstalled.
      */
     private void pruneUnavailablePinnedItems() {
-        if (configRepository == null || allApps == null || allApps.isEmpty()) return;
+        if (configRepository == null || apps().isEmpty()) return;
         // Prune what the store holds, not the copy here: the cleaned list is written back whole,
         // so a copy that missed a write would take those pins off the dock with the unresolved.
         pinnedItems = configRepository.loadPinnedItems();
@@ -1095,21 +1098,19 @@ public final class AppShelf {
         if (entry == null) {
             return false;
         }
-        launchEntry(entry, terminal.get());
+        launchEntry(entry, null, true);
         return true;
     }
 
     @NonNull
     public Set<Character> getAvailableAzLetters() {
-        if (allApps == null || allApps.isEmpty()) {
+        if (apps().isEmpty()) {
             reloadAllApps();
         }
         LinkedHashSet<Character> letters = new LinkedHashSet<>();
-        if (allApps != null) {
-            for (LauncherAppEntry app : allApps) {
-                char letter = LauncherAppDataProvider.normalizeLetter(app.label == null ? "" : app.label);
-                letters.add(letter);
-            }
+        for (LauncherAppEntry app : apps()) {
+            char letter = LauncherAppDataProvider.normalizeLetter(app.label == null ? "" : app.label);
+            letters.add(letter);
         }
         if (letters.isEmpty()) {
             letters.add('#');
@@ -1252,16 +1253,8 @@ public final class AppShelf {
         return iconCache.budgetBytes();
     }
 
-    private void launchEntry(@NonNull LauncherAppEntry entry, @Nullable TerminalView terminalView) {
-        launchEntry(entry, terminalView, null);
-    }
-
-    private void launchEntry(@NonNull LauncherAppEntry entry, @Nullable TerminalView terminalView, @Nullable View launchSourceView) {
-        launchEntry(entry, terminalView, launchSourceView, true);
-    }
-
-    private void launchEntry(@NonNull LauncherAppEntry entry, @Nullable TerminalView terminalView,
-                             @Nullable View launchSourceView, boolean playRipple) {
+    private void launchEntry(@NonNull LauncherAppEntry entry, @Nullable View launchSourceView,
+                             boolean playRipple) {
         if (entry.appRef.packageName.startsWith("injected.test")) {
             return;
         }
@@ -1273,7 +1266,6 @@ public final class AppShelf {
             // takes it, with the same bookkeeping a launch gets.
             if (!LauncherAppLauncher.launchEntry(context, entry)) return;
             getUsageStatsStore().recordLaunch(entry.appRef.stableId());
-            if (terminalView != null) terminalView.clearInputLine();
             dismissFolderPopup();
             dismissAppContextPopup();
             dismissShortcutsPopup();
@@ -1295,9 +1287,6 @@ public final class AppShelf {
                 // nothing left to tidy.
                 if (later && !attached) return;
                 getUsageStatsStore().recordLaunch(entry.appRef.stableId());
-                if (terminalView != null) {
-                    terminalView.clearInputLine();
-                }
                 dismissFolderPopup();
                 dismissAppContextPopup();
                 dismissShortcutsPopup();
@@ -1385,19 +1374,16 @@ public final class AppShelf {
         }
         getUsageStatsStore().recordLaunch(entry.appRef.stableId());
 
-        if (terminalView != null) {
-            terminalView.clearInputLine();
-        }
         dismissFolderPopup();
         dismissAppContextPopup();
         dismissShortcutsPopup();
     }
 
-    private void launchEntryFromTouch(@NonNull View sourceView, @NonNull LauncherAppEntry entry, @Nullable TerminalView terminalView) {
+    private void launchEntryFromTouch(@NonNull View sourceView, @NonNull LauncherAppEntry entry) {
         boolean touchAnimation = shouldUseTouchLaunchAnimation(sourceView);
         long launchDelay = touchAnimation ? APP_LAUNCH_TOUCH_DELAY_MS : 0L;
         dispatchLaunchRipple(entry, sourceView);
-        Runnable launch = () -> launchEntry(entry, terminalView,
+        Runnable launch = () -> launchEntry(entry,
             touchAnimation ? sourceView : null, false);
         if (launchDelay == 0L) {
             launch.run();
@@ -1422,8 +1408,8 @@ public final class AppShelf {
      */
     public boolean launchEntryFromDrawer(@Nullable View sourceView, @Nullable LauncherAppEntry entry) {
         if (entry == null) return false;
-        if (sourceView != null) launchEntryFromTouch(sourceView, entry, terminal.get());
-        else launchEntry(entry, terminal.get());
+        if (sourceView != null) launchEntryFromTouch(sourceView, entry);
+        else launchEntry(entry, null, true);
         return true;
     }
 
@@ -1529,7 +1515,7 @@ public final class AppShelf {
         }
         if (defaultComponent != null) {
             String defaultClassName = defaultComponent.getClassName();
-            for (LauncherAppEntry entry : allApps) {
+            for (LauncherAppEntry entry : apps()) {
                 if (entry.appRef.packageName.equals(ref.packageName)
                     && defaultClassName.equals(entry.appRef.activityName)) {
                     resolvedRefCache.put(cacheKey, entry);
@@ -1537,7 +1523,7 @@ public final class AppShelf {
                 }
             }
         }
-        for (LauncherAppEntry entry : allApps) {
+        for (LauncherAppEntry entry : apps()) {
             if (entry.appRef.packageName.equals(ref.packageName)) {
                 resolvedRefCache.put(cacheKey, entry);
                 return entry;
@@ -1716,7 +1702,7 @@ public final class AppShelf {
     }
 
     private void showFolderContentsEditor(final int folderIndex, @NonNull final PinnedFolderItem folder) {
-        if (allApps == null || allApps.isEmpty()) reloadAllApps();
+        if (apps().isEmpty()) reloadAllApps();
 
         BottomSheetDialog dialog = new BottomSheetDialog(getContext());
         LinearLayout root = new LinearLayout(getContext());
@@ -1736,7 +1722,7 @@ public final class AppShelf {
             selectedIds.add(resolveForSelectionId(folderApp.appRef));
         }
 
-        final List<LauncherAppEntry> source = new ArrayList<>(allApps);
+        final List<LauncherAppEntry> source = new ArrayList<>(apps());
         Collections.sort(source, (a, b) -> {
             boolean aSelected = selectedIds.contains(a.appRef.stableId());
             boolean bSelected = selectedIds.contains(b.appRef.stableId());
@@ -2680,7 +2666,7 @@ public final class AppShelf {
         inputs.canAddToFolder = categoryChoiceHandler != null && !linuxApp
             && configRepository != null
             && com.termux.app.launcher.folder.DrawerFolderChoices.showsAddToFolder(
-                allApps, configRepository.loadSnapshot().drawerFolders(), entry.appRef);
+                apps(), configRepository.loadSnapshot().drawerFolders(), entry.appRef);
         if (folderSource) {
             inputs.customIcon = folderApp != null
                 && getIconResolver().loadOverride(folderApp.iconOverride) != null;
@@ -3303,8 +3289,6 @@ public final class AppShelf {
                 Process.myUserHandle()
             );
             dismissFolderPopup();
-            TerminalView typedIn = terminal.get();
-            if (typedIn != null) typedIn.clearInputLine();
         } catch (Throwable throwable) {
             Log.d(LOG_TAG, "shortcut launch failed for " + shortcutInfo.getId() + ": " + throwable.getMessage());
         }
@@ -3661,9 +3645,9 @@ public final class AppShelf {
 
     @NonNull
     private List<LauncherAppEntry> newFolderSecondApps(@NonNull LauncherAppEntry entry) {
-        if (configRepository == null || allApps == null) return java.util.Collections.emptyList();
+        if (configRepository == null) return java.util.Collections.emptyList();
         List<LauncherAppEntry> second = com.termux.app.launcher.folder.DrawerFolderChoices.secondApps(
-            allApps, configRepository.loadSnapshot().drawerFolders(), entry.appRef);
+            apps(), configRepository.loadSnapshot().drawerFolders(), entry.appRef);
         List<LauncherAppEntry> android = new ArrayList<>(second.size());
         for (LauncherAppEntry e : second) {
             if (!com.termux.app.x11.X11Apps.isLinuxApp(e.appRef)) android.add(e);
@@ -4135,7 +4119,6 @@ public final class AppShelf {
 
     /** The drawer reads the provider's filtered list again, so the icon leaves (or returns) at once. */
     private void refreshDrawerAfterHiddenChange() {
-        if (appDataProvider != null) allApps = appDataProvider.getAllApps();
         resolvedRefCache.clear();
         if (hiddenAppsChangedListener != null) hiddenAppsChangedListener.run();
     }
@@ -4378,7 +4361,7 @@ public final class AppShelf {
         button.setMinimumHeight(sizePx);
         button.setLayoutParams(new ViewGroup.LayoutParams(sizePx, sizePx));
         applyAppIconColorFilter(button);
-        button.setOnClickListener(v -> launchEntryFromTouch(v, entry, terminal.get()));
+        button.setOnClickListener(v -> launchEntryFromTouch(v, entry));
         PinnedFolderItem sourceFolder = resolveLatestFolder(sourceFolderId);
         if (sourceFolder != null) bindFolderMemberLongPress(button, entry, sourceFolder,
             resolveForSelectionRef(entry.appRef));

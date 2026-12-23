@@ -1758,16 +1758,16 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // Before anything is read: a keyboard still moving lands first (Host#settleKeyboardMotion).
         mHost.settleKeyboardMotion();
         FrameLayout host = mHostLayout;
-        View shelf = seedView(seed);
+        View seedView = seedView(seed);
         // The landing asked for a layout it has not had: lay out the root the host and the dock
         // share (they sit in different layers), so the bounds read below are the landing's, not
         // the moving stack's.
-        layOutIfRequested(commonRoot(host, shelf));
-        if (host == null || shelf == null || host.getWidth() <= 0 || host.getHeight() <= 0
-            || shelf.getWidth() <= 0 || shelf.getHeight() <= 0) return false;
+        layOutIfRequested(commonRoot(host, seedView));
+        if (host == null || seedView == null || host.getWidth() <= 0 || host.getHeight() <= 0
+            || seedView.getWidth() <= 0 || seedView.getHeight() <= 0) return false;
 
         host.getLocationOnScreen(mHostLocation);
-        Frame dockRect = frameOf(shelf);
+        Frame dockRect = frameOf(seedView);
         if (dockRect == null) return false;
         mDockRect = dockRect;
         mPullDockRect = dockRect;
@@ -1781,7 +1781,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // The seed's short side, which is the dock row's height and the rail column's width: a
         // capsule is rounded by the band it is, whichever way the band lies.
         mSeedRadiusPx = mRoundedStyle
-            ? dockLayout.capsuleCornerRadiusPx(Math.min(shelf.getWidth(), shelf.getHeight())) : 0f;
+            ? dockLayout.capsuleCornerRadiusPx(Math.min(seedView.getWidth(), seedView.getHeight())) : 0f;
         mOpenRadiusPx = resolveOpenRadiusPx();
 
         mOpenRect = resolveOpenRect();
@@ -1793,7 +1793,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mLiftPx = AppDrawerPullGeometry.liftPxFor(pull, dp(DOCK_LIFT_DP));
         mSlopPx = ViewConfiguration.get(mHost.context()).getScaledTouchSlop();
 
-        mAccessorySurface = isControlBarSeed(shelf) ? null : shelf;
+        mAccessorySurface = isControlBarSeed(seedView) ? null : seedView;
         mAppsPager = mHost.findView(R.id.apps_bar_viewpager);
         mAzRow = mHost.findView(R.id.apps_bar_az_row);
         mIndicatorBand = mHost.findView(R.id.apps_bar_indicator_band);
@@ -2006,12 +2006,12 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             default: break;
         }
         if (view != null && view.getWidth() > 0 && view.getHeight() > 0) return view;
-        View shelf = mHost.findView(R.id.accessory_surface_host);
-        if (shelf != null && shelf.getWidth() > 0 && shelf.getHeight() > 0) return shelf;
+        View surface = mHost.findView(R.id.accessory_surface_host);
+        if (surface != null && surface.getWidth() > 0 && surface.getHeight() > 0) return surface;
         // The sheet grows from the control bar, which it leaves where it is
         // ({@link #isControlBarSeed}).
         View bar = mHost.findView(R.id.control_bar);
-        return bar != null && bar.getWidth() > 0 && bar.getHeight() > 0 ? bar : shelf;
+        return bar != null && bar.getWidth() > 0 && bar.getHeight() > 0 ? bar : surface;
     }
 
     /** Whether the seed is Trmx's control bar: its rect only, never faded or lifted as v1's dock is. */
@@ -2146,10 +2146,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     /** The seed view where its layout puts it, less the lift; null when it is not showing. */
     @Nullable
     private Frame restingDockRect() {
-        View shelf = mAccessorySurface;
-        if (shelf == null || shelf.getVisibility() != View.VISIBLE || shelf.getWidth() <= 0
-            || shelf.getHeight() <= 0) return null;
-        return restingFrameOf(shelf);
+        View surface = mAccessorySurface;
+        if (surface == null || surface.getVisibility() != View.VISIBLE || surface.getWidth() <= 0
+            || surface.getHeight() <= 0) return null;
+        return restingFrameOf(surface);
     }
 
     /**

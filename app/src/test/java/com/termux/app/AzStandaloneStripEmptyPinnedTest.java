@@ -250,7 +250,7 @@ public class AzStandaloneStripEmptyPinnedTest {
 
         shelf.setAppDataProvider(loadedCatalogue());
         shelf.reloadAllApps();
-        List<LauncherAppEntry> catalogue = ReflectionHelpers.getField(shelf, "allApps");
+        List<LauncherAppEntry> catalogue = ReflectionHelpers.getField(shelf, "heldApps");
         assertNotNull(catalogue);
         assertTrue("the catalogue reached the row", catalogue.size() >= 2 * APPS_PER_LETTER);
 

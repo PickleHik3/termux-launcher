@@ -115,7 +115,7 @@ public class AppShelfPinsTest {
         store.savePinnedItems(java.util.Arrays.<PinnedItem>asList(new PinnedAppItem(LauncherEntries.terminal()),
             new PinnedAppItem(com.termux.app.x11.X11Apps.ref("removed"))));
         shelf.setConfigRepository(store);
-        ReflectionHelpers.setField(shelf, "allApps", new ArrayList<>(Collections.singletonList(
+        ReflectionHelpers.setField(shelf, "heldApps", new ArrayList<>(Collections.singletonList(
             new com.termux.app.launcher.model.LauncherAppEntry(kept, "Kept", null))));
 
         catalogueListsDisplay(true);
@@ -136,7 +136,7 @@ public class AppShelfPinsTest {
             new PinnedAppItem(com.termux.app.x11.X11Apps.ref("firefox")),
             new PinnedAppItem(new AppRef("com.example.gone", "com.example.gone.Main"))));
         shelf.setConfigRepository(store);
-        ReflectionHelpers.setField(shelf, "allApps", new ArrayList<>(Collections.singletonList(
+        ReflectionHelpers.setField(shelf, "heldApps", new ArrayList<>(Collections.singletonList(
             new com.termux.app.launcher.model.LauncherAppEntry(
                 new AppRef("com.example.alpha", "com.example.alpha.Main"), "Alpha", null))));
         catalogueListsDisplay(false);
@@ -158,7 +158,7 @@ public class AppShelfPinsTest {
         folder.apps.add(new PinnedAppItem(com.termux.app.x11.X11Apps.ref("gimp")));
         List<com.termux.app.launcher.model.LauncherAppEntry> shown = new ArrayList<>(Collections.singletonList(
             new com.termux.app.launcher.model.LauncherAppEntry(alpha, "Alpha", null)));
-        ReflectionHelpers.setField(shelf, "allApps", shown);
+        ReflectionHelpers.setField(shelf, "heldApps", shown);
         catalogueListsDisplay(false);
 
         List<PinnedAppItem> saved = ReflectionHelpers.callInstanceMethod(shelf, "collectSelectedFolderApps",
@@ -189,7 +189,7 @@ public class AppShelfPinsTest {
         store.savePinnedItems(java.util.Arrays.<PinnedItem>asList(folder,
             new PinnedAppItem(new AppRef("com.example.gone", "com.example.gone.Main"))));
         shelf.setConfigRepository(store);
-        ReflectionHelpers.setField(shelf, "allApps", new ArrayList<>(Collections.singletonList(
+        ReflectionHelpers.setField(shelf, "heldApps", new ArrayList<>(Collections.singletonList(
             new com.termux.app.launcher.model.LauncherAppEntry(
                 new AppRef("com.example.alpha", "com.example.alpha.Main"), "Alpha", null))));
 
@@ -208,7 +208,7 @@ public class AppShelfPinsTest {
         shelf.setConfigRepository(store);
         // A catalogue that holds one installed app and has not resolved the entries (an upgrade's
         // package-change reload): the made-up app is pruned, the Terminal entry stays.
-        ReflectionHelpers.setField(shelf, "allApps", new ArrayList<>(Collections.singletonList(
+        ReflectionHelpers.setField(shelf, "heldApps", new ArrayList<>(Collections.singletonList(
             new com.termux.app.launcher.model.LauncherAppEntry(
                 new AppRef("com.example.alpha", "com.example.alpha.Main"), "Alpha", null))));
 
@@ -220,6 +220,25 @@ public class AppShelfPinsTest {
         List<PinnedItem> left = store.loadPinnedItems();
         assertEquals(1, left.size());
         assertEquals(terminal.appRef.stableId(), ((PinnedAppItem) left.get(0)).appRef.stableId());
+    }
+
+    /** The drawer lists the provider's apps on any page; dropping one on another works from that list. */
+    @Test public void twoAppsTheDrawerListsMakeAFolderThoughTheShelfWasToldOfNoList() {
+        com.termux.app.launcher.model.LauncherAppEntry alpha = new com.termux.app.launcher.model.LauncherAppEntry(
+            new AppRef("com.example.alpha", "com.example.alpha.Main"), "Alpha", null);
+        com.termux.app.launcher.model.LauncherAppEntry beta = new com.termux.app.launcher.model.LauncherAppEntry(
+            new AppRef("com.example.beta", "com.example.beta.Main"), "Beta", null);
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(activity);
+        ReflectionHelpers.setField(provider, "cachedApps", java.util.Arrays.asList(alpha, beta));
+        ReflectionHelpers.setField(provider, "loaded", true);
+        LauncherConfigRepository store = new LauncherConfigRepository(new Store());
+        shelf.setAppDataProvider(provider);
+        shelf.setConfigRepository(store);
+
+        assertEquals(LauncherConfigRepository.MutationResult.APPLIED, shelf.createDrawerFolder(
+            store.loadSnapshot().revision, alpha, beta.appRef.stableId()));
+
+        assertEquals(2, store.loadSnapshot().drawerFolders().get(0).apps.size());
     }
 
     @Test public void aPinIsFoundByWhatItIsNotWhereItSat() {

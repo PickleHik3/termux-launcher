@@ -145,7 +145,7 @@ public class AppDrawerAcceptedDropRefreshIntegrationTest {
             shelf.setConfigRepository(repository);
             shelf.attach();
             List<LauncherAppEntry> apps = Arrays.asList(source, target);
-            ReflectionHelpers.setField(shelf, "allApps", apps);
+            ReflectionHelpers.setField(shelf, "heldApps", apps);
 
             AppDrawerSearchController search = new AppDrawerSearchController();
             search.setHost(new AppDrawerSearchController.Host() {

@@ -13935,7 +13935,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mAppShelf.attach();
         }
 
-        mAppShelf.setTerminal(() -> mTerminalView);
         mAppShelf.setAppDataProvider(mLauncherAppDataProvider);
         mAppShelf.setConfigRepository(mLauncherConfigRepository);
         mAppShelf.setAppCatalogChangedListener(() -> {
@@ -15059,6 +15058,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!isLauncherCatalogEnabled()) {
             azEngine().resetAzGestureState(true);
             azEngine().resetAzOverflowAffordanceState();
+            // The menus, folders and pins resolve apps on every page, with or without letters.
+            if (!mAppShelf.holdsCatalogue()) mAppShelf.reloadAllApps();
             return;
         }
         if (iconPreferencesChanged) {

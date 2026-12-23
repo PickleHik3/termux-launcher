@@ -276,8 +276,6 @@ public final class CrossingController {
         /** The dock's slab dressed for the half it stands in. */
         void restyleDockSurface();
 
-        /** The Drawer tile laid in the dock's rows. */
-
         /** The dock's translation the wall's travel owns, px. */
         float dockTravelTranslationPx();
 
