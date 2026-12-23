@@ -603,7 +603,9 @@ public class EditModeLooksCardsTest {
     @Config(sdk = Build.VERSION_CODES.TIRAMISU)
     @Test public void anEffectsTileWearsIt() {
         keyed.put(EditSession.Keyed.EFFECT, "starfield");
-        openTextTab();
+        controller.open(Card.WINDOWS);
+        idle();
+        tab(R.string.edit_mode_tab_look);
         View starfield = find(layer, "Starfield");
         assertNotNull(starfield);
         assertTrue(starfield.isSelected());
@@ -618,7 +620,9 @@ public class EditModeLooksCardsTest {
     @Config(sdk = Build.VERSION_CODES.TIRAMISU)
     @Test public void anEffectsSlidersStandOnlyWhereTheyDoSomething() {
         keyed.put(EditSession.Keyed.EFFECT, "none");
-        openTextTab();
+        controller.open(Card.WINDOWS);
+        idle();
+        tab(R.string.edit_mode_tab_look);
         assertNull(findByDescription(layer, View.class, label(R.string.edit_mode_effect_strength)));
         assertNull(findByDescription(layer, View.class, label(R.string.edit_mode_effect_curve)));
         find(layer, "TFT grid").performClick();
@@ -632,10 +636,13 @@ public class EditModeLooksCardsTest {
 
     /** Below API 33 no effect can be drawn: the card offers none, and keeps the cursor's trails. */
     @Test public void noEffectIsOfferedBelowApi33() {
-        openTextTab();
-        assertNotNull(find(layer, "Comet"));
+        controller.open(Card.WINDOWS);
+        idle();
+        tab(R.string.edit_mode_tab_look);
         assertNull(find(layer, "CRT"));
         assertNull(find(layer, "Starfield"));
+        openTextTab();
+        assertNotNull(find(layer, "Comet"));
     }
 
     @Test public void tintOffersAutoAndTheWallpapersColours() {

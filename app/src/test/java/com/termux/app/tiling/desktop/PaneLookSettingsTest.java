@@ -217,6 +217,26 @@ public class PaneLookSettingsTest {
         assertFalse("an upgrade that already chose keeps its choice", look.frameSinglePane());
     }
 
+    /** 2026-12-23: Displays got a switch of their own, which an upgrade starts as the shared one stood. */
+    @Test public void aSingleDisplayStaysFramedOrBareAcrossTheUpgradeThatGaveItASwitch() {
+        android.content.SharedPreferences raw = prefs.getSharedPreferences();
+        raw.edit().clear().putBoolean("terl_windows_frame_single_pane", true)
+            .putBoolean("terl_frame_single_pane_pinned", true).commit();
+        PaneLookPin.run(raw, false);
+        assertTrue("framed, as it looked", look.frameSingleDisplay());
+        prefs.setTrmxWindowsFrameSingleDisplay(false);
+        PaneLookPin.run(raw, false);
+        assertFalse("the pin runs once", look.frameSingleDisplay());
+        assertTrue("the terminals keep theirs", look.frameSinglePane());
+
+        raw.edit().clear().putBoolean("terl_windows_frame_single_pane", false)
+            .putBoolean("terl_frame_single_pane_pinned", true).commit();
+        PaneLookPin.run(raw, false);
+        prefs.setTrmxWindowsFrameSinglePane(true);
+        PaneLookPin.run(raw, false);
+        assertFalse("bare, as it looked, whatever the terminals do after", look.frameSingleDisplay());
+    }
+
     @Test public void theTitleBarCanBeOff() {
         prefs.setTrmxWindowsTitleBar("off");
         assertTrue(look.titleBarOff());

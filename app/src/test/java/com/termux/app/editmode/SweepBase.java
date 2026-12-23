@@ -41,6 +41,8 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowBackdropFrameRenderer;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -213,9 +215,18 @@ public abstract class SweepBase {
         /** Edit mode; a new one after {@link #rebuild}, as the rebuilt window makes its own. */
         public EditModeController controller;
 
-        /** Closes the rig's screen, as leaving the app would: its window detaches. */
+        /**
+         * Closes the rig's screen, as leaving the app would: its window detaches. Robolectric keeps the
+         * resize-frame thread of every window in lists of its own until the test ends, and the thread
+         * keeps its window, so the thread is ended and lets go of the window here (165 closed screens
+         * were held in one test, 2026-12-23).
+         */
         void close() {
+            Object window = activity.getWindow().getDecorView();
+            Object frames = ReflectionHelpers.getField(window, "mBackdropFrameRenderer");
             screen.pause().stop().destroy();
+            ReflectionHelpers.callStaticMethod(ShadowBackdropFrameRenderer.class, "reset");
+            if (frames != null) ReflectionHelpers.setField(frames, "mDecorView", null);
         }
 
         /** The rig's screen, closed once newer rigs replace it ({@link #keepOpen}). */
@@ -236,6 +247,7 @@ public abstract class SweepBase {
             keyedOthers.put(EditSession.Keyed.WORKSPACES_PLACE, "below");
             keyedOthers.put(EditSession.Keyed.FOLD_TABS, 1);
             keyedOthers.put(EditSession.Keyed.FRAME_SINGLE_PANE, EditSession.OFF);
+            keyedOthers.put(EditSession.Keyed.FRAME_SINGLE_DISPLAY, EditSession.OFF);
             keyedOthers.put(EditSession.Keyed.RIM_COLOUR, "accent");
             keyedOthers.put(EditSession.Keyed.UNFOCUSED_DIM, 0);
             keyedOthers.put(EditSession.Keyed.CONTRAST, "default");

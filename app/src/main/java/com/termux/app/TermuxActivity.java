@@ -17459,6 +17459,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         : mPreferences.isTrmxWindowsTitleBarAtBottom() ? "bottom" : "top";
                     case FRAME_SINGLE_PANE: return mPreferences.isTrmxWindowsFrameSinglePane()
                         ? com.termux.app.editmode.EditSession.ON : com.termux.app.editmode.EditSession.OFF;
+                    case FRAME_SINGLE_DISPLAY: return mPreferences.isTrmxWindowsFrameSingleDisplay()
+                        ? com.termux.app.editmode.EditSession.ON : com.termux.app.editmode.EditSession.OFF;
                     case WORKSPACES_PLACE: return mPreferences.getTrmxWorkspacesPlace();
                     case FOLD_TABS: return mPreferences.isTrmxWindowsFoldTabs() ? 1 : 0;
                     case DOCK_CLOCK_FACE: return mPreferences.getTrmxDockClockFace();
@@ -17535,6 +17537,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case TITLE_BAR: mPreferences.setTrmxWindowsTitleBar((String) value); break;
                     case FRAME_SINGLE_PANE:
                         mPreferences.setTrmxWindowsFrameSinglePane(com.termux.app.editmode.EditSession.ON.equals(value));
+                        break;
+                    case FRAME_SINGLE_DISPLAY:
+                        mPreferences.setTrmxWindowsFrameSingleDisplay(com.termux.app.editmode.EditSession.ON.equals(value));
                         break;
                     case WORKSPACES_PLACE: mPreferences.setTrmxWorkspacesPlace((String) value); break;
                     case FOLD_TABS: mPreferences.setTrmxWindowsFoldTabs((Integer) value != 0); break;

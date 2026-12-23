@@ -181,7 +181,7 @@ after; Pixie dust follows kitty's particles.
 ## Terminal effect
 <!-- asked: how do I add a CRT effect to my home screen | screen effect makes the dock look curved | CRT screen effect -->
 
-**Screen effect** on edit mode's Workspace card (**Terminal** tab) gives your Workspaces a **CRT**,
+**Screen effect** on edit mode's Workspace card (**Look** tab) gives your Workspaces a **CRT**,
 **CRT (green)**, **CRT (amber)**, **CRT (Material colours)**, **TFT grid** or **Starfield** look; **None** is the
 default. It needs Android 13 or newer. The CRT and TFT looks cover every terminal pane and the Dock,
 bars and keyboard around them. Starfield shows in the panes only. **Effect strength** sets how much

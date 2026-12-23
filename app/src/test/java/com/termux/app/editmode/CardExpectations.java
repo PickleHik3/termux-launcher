@@ -113,7 +113,8 @@ final class CardExpectations {
         ws.put("Title bar position", keyed("title_bar"));
         ws.put("Workspaces", keyed("workspaces_place"));
         ws.put("Fold windows into tabs", keyed("fold_tabs"));
-        ws.put("Frame a single pane", keyed("frame_single_pane"));
+        ws.put("Frame a single terminal", keyed("frame_single_pane"));
+        ws.put("Frame a single Display", keyed("frame_single_display"));
         ws.put("Dim other windows", keyed("unfocused_dim"));
         ws.put("Terminal font size", keyed("font_size"));
         // The Display tab (2026-12-12): the Display's own scale.

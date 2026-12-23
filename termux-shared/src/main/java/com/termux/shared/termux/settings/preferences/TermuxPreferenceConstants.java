@@ -1807,13 +1807,18 @@ public final class TermuxPreferenceConstants {
         /** No title bars at all: keys and Overview move, tab and close panes. */
         public static final String TRMX_WINDOWS_TITLE_BAR_OFF = "off";
         /**
-         * Whether a window of one tile keeps the frame and title bar a split wears. Off (the
+         * Whether a terminal alone in its window keeps the frame and title bar a split wears. Off (the
          * default) leaves it bare, edge to edge; existing installs are pinned on ({@code PaneLookPin}).
          */
         public static final String KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE = "terl_windows_frame_single_pane";
         public static final boolean DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_PANE = false;
         /** Set once an existing install has Frame a single pane pinned on, as it looked before. */
         public static final String KEY_TRMX_FRAME_SINGLE_PANE_PINNED = "terl_frame_single_pane_pinned";
+        /** {@link #KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE} for a Linux app or the X11 Display alone in its window. */
+        public static final String KEY_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY = "terl_windows_frame_single_display";
+        public static final boolean DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY = false;
+        /** Set once an existing install's Frame a single Display has started as the switch both shared stood. */
+        public static final String KEY_TRMX_FRAME_SINGLE_DISPLAY_PINNED = "terl_frame_single_display_pinned";
         public static final String DEFAULT_VALUE_TRMX_WINDOWS_TITLE_BAR = TRMX_WINDOWS_TITLE_BAR_TOP;
         /** Set once an existing install has its Gap and window Corners pinned to what it wore. */
         public static final String KEY_TRMX_WINDOW_LOOK_PINNED = "terl_window_look_pinned";

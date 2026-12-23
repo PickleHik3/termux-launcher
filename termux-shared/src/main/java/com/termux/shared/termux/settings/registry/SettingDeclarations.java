@@ -947,14 +947,24 @@ public final class SettingDeclarations {
         .notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
-    /** Whether a window of one tile keeps the frame a split wears (2026-12-16); off leaves it bare. */
+    /** Whether a terminal alone in its window keeps the frame a split wears (2026-12-16); off leaves it bare. */
     @NonNull
     public static final SettingDeclaration WINDOWS_FRAME_SINGLE_PANE = SettingDeclaration.bool(
         "windows.frame_single_pane", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE, TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_PANE,
-        SettingRefresh.RESTYLE).described("Frame a single pane",
-        "Show the border and title bar when a window holds one pane.")
+        SettingRefresh.RESTYLE).described("Frame a single terminal",
+        "Show the border and title bar when a window holds one terminal.")
         .saidAs("put a border round a single window", "make one window fill the screen")
+        .notOffered();
+
+    /** {@link #WINDOWS_FRAME_SINGLE_PANE} for a Linux app or the X11 Display (2026-12-23). */
+    @NonNull
+    public static final SettingDeclaration WINDOWS_FRAME_SINGLE_DISPLAY = SettingDeclaration.bool(
+        "windows.frame_single_display", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY, TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY,
+        SettingRefresh.RESTYLE).described("Frame a single Display",
+        "Show the border and title bar when a window holds one Linux app or the Display.")
+        .saidAs("put a border round a single Linux app", "make the Display fill the screen")
         .notOffered();
 
     /** How much an unfocused window is dimmed, in percent (#423). */
@@ -1040,7 +1050,7 @@ public final class SettingDeclarations {
             TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_APP_ROWS, BAR_STATUS_PLACE, DOCK_HINTS, DOCK_NAMES, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
-            WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_FRAME_SINGLE_PANE, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
+            WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_FRAME_SINGLE_PANE, WINDOWS_FRAME_SINGLE_DISPLAY, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
             WORKSPACES_PLACE,
             DOCK_CLOCK_FACE,
             DOCK_NAVIGATION_LOOK,

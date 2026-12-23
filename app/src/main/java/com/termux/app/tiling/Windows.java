@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongPredicate;
 
 /**
  * A Workspace's layout as a row of windows (spec "The tiling wall", ADR 0048), pure. A window is one
@@ -86,6 +87,8 @@ public final class Windows {
          * keeps its frame.
          */
         @Nullable final float[] bleed;
+        /** Which panes keep their frame alone in a window where the others go bare; null when none does. */
+        @Nullable final LongPredicate framed;
         /** One Linux app at a time: a Linux app is placed in a window of its own, and nothing is placed beside one. */
         final boolean linuxAlone;
         /** The Workspace's Fit panes switch (ADR 0069): every edge trades space, and nothing is pushed off the window. */
@@ -97,11 +100,12 @@ public final class Windows {
         final float passing;
 
         public Metrics(float width, float height, float gap, float density, float minWidth, float minHeight) {
-            this(width, height, gap, density, minWidth, minHeight, null, false, false, 0f);
+            this(width, height, gap, density, minWidth, minHeight, null, null, false, false, 0f);
         }
 
         private Metrics(float width, float height, float gap, float density, float minWidth, float minHeight,
-                        @Nullable float[] bleed, boolean linuxAlone, boolean fits, float passing) {
+                        @Nullable float[] bleed, @Nullable LongPredicate framed, boolean linuxAlone, boolean fits,
+                        float passing) {
             this.width = Math.max(0f, width);
             this.height = Math.max(0f, height);
             this.gap = Math.max(0f, gap);
@@ -109,6 +113,7 @@ public final class Windows {
             this.minWidth = Math.max(0f, minWidth);
             this.minHeight = Math.max(0f, minHeight);
             this.bleed = bleed;
+            this.framed = framed;
             this.linuxAlone = linuxAlone;
             this.fits = fits;
             this.passing = passing;
@@ -117,29 +122,29 @@ public final class Windows {
         /** The same room, {@code px} of whose height is there for a moment only: it turns no window's panes. */
         @NonNull
         public Metrics withPassing(float px) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits, px);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, px);
         }
 
         @NonNull
         public Metrics withMinimum(float minWidth, float minHeight) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits, passing);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing);
         }
 
         @NonNull
         public Metrics withHeight(float height) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits, passing);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing);
         }
 
         @NonNull
         public Metrics withLinuxAlone(boolean linuxAlone) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits, passing);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing);
         }
 
         /** The same room for a Workspace whose Fit panes is {@code fits}. */
         @NonNull
         public Metrics withFits(boolean fits) {
             return fits == this.fits ? this
-                : new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits, passing);
+                : new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing);
         }
 
         /** Whether the edge at {@code path} trades space between its two sides: any inside a part of a window, and all when panes fit. */
@@ -155,9 +160,15 @@ public final class Windows {
          */
         @NonNull
         public Metrics withBare(float left, float top, float right, float bottom) {
+            return withBare(left, top, right, bottom, null);
+        }
+
+        /** As {@link #withBare(float, float, float, float)}, but a pane {@code framed} answers for keeps its frame. */
+        @NonNull
+        public Metrics withBare(float left, float top, float right, float bottom, @Nullable LongPredicate framed) {
             if (windowsShown(width, density, gap) != 1) return this;
             return new Metrics(width, height, gap, density, minWidth, minHeight, new float[] {
-                Math.max(0f, left), Math.max(0f, top), Math.max(0f, right), Math.max(0f, bottom)}, linuxAlone, fits, passing);
+                Math.max(0f, left), Math.max(0f, top), Math.max(0f, right), Math.max(0f, bottom)}, framed, linuxAlone, fits, passing);
         }
 
         /** The space between two windows side by side: the tiles' gap, or a bare window's reach both ways. */
@@ -165,9 +176,10 @@ public final class Windows {
             return bleed == null ? gap : Math.max(gap, bleed[0] + bleed[2]);
         }
 
-        /** Whether {@code window} goes bare here: one tile, in a room that bares single windows. */
+        /** Whether {@code window} goes bare here: one tile, in a room that bares single windows, whose pane keeps no frame. */
         boolean bares(@NonNull Window window) {
-            return bleed != null && window.size() == 1;
+            return bleed != null && window.root instanceof Leaf
+                && (framed == null || !framed.test(((Leaf) window.root).id));
         }
 
         int shown() {
@@ -1159,7 +1171,8 @@ public final class Windows {
 
     /**
      * Which of {@code state}'s windows go bare in {@code metrics} ({@link Metrics#withBare}), by
-     * index: those of one tile (a tab group alone is one) while single windows are bare.
+     * index: those of one tile (a tab group alone is one, and goes by its shown tab) while single
+     * windows are bare, less the panes that keep their frame.
      */
     @NonNull
     public static boolean[] bareWindows(@NonNull State state, @NonNull Metrics metrics) {

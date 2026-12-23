@@ -158,7 +158,8 @@
     <string name="edit_mode_title_bar_top">Oben</string>
     <string name="edit_mode_title_bar_bottom">Unten</string>
     <string name="edit_mode_title_bar_off">Aus</string>
-    <string name="edit_mode_frame_single_pane">Einzelnen Bereich umrahmen</string>
+    <string name="edit_mode_frame_single_terminal">Einzelnes Terminal umrahmen</string>
+    <string name="edit_mode_frame_single_display">Einzelnes Display umrahmen</string>
     <string name="edit_mode_split_windows_only">Sichtbar bei geteilten Fenstern.</string>
     <string name="edit_mode_workspaces_place">Workspaces</string>
     <string name="edit_mode_fold_tabs">Bereiche zu Tabs falten</string>
