@@ -787,6 +787,7 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
                 0f, 0f, 0f, 1f, 0f}));
         syncLayer();
         if (mOwnsLayer) setLayerPaint(mCarryPaint);
+        if (mContent instanceof TerminalView) ((TerminalView) mContent).holdBlink(on);
     }
 
     /** Whether the frame is in its tipped layer, clipping itself; for tests. */

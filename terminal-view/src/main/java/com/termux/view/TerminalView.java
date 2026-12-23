@@ -1175,11 +1175,24 @@ public final class TerminalView extends View {
         }
     }
 
+    /** The screen changed and was not drawn, since nobody could see it ({@link #noteScreenMissed}). */
+    private boolean mScreenMissed;
+
+    /** The screen changed while this view was out of sight: {@link #onScreenUpdated} is still owed. */
+    public void noteScreenMissed() {
+        mScreenMissed = true;
+    }
+
+    public boolean isScreenMissed() {
+        return mScreenMissed;
+    }
+
     public void onScreenUpdated() {
         onScreenUpdated(false);
     }
 
     public void onScreenUpdated(boolean skipScrolling) {
+        mScreenMissed = false;
         if (mEmulator == null)
             return;
         TerminalContent content = mEmulator.getContent();
@@ -5671,6 +5684,14 @@ public final class TerminalView extends View {
         }
     }
 
+    /** Whether the cursor keeps the state it is in ({@link #holdBlink}). */
+    private boolean mBlinkHeld;
+
+    /** Holds the cursor as it is while the view moves: a blink draws the whole view again. */
+    public void holdBlink(boolean held) {
+        mBlinkHeld = held;
+    }
+
     private class TerminalCursorBlinkerRunnable implements Runnable {
 
         private TerminalEmulator mEmulator;
@@ -5691,7 +5712,7 @@ public final class TerminalView extends View {
 
         public void run() {
             try {
-                if (mEmulator != null) {
+                if (mEmulator != null && !mBlinkHeld) {
                     // Toggle the blink state and then invalidate() the view so
                     // that onDraw() is called, which then calls TerminalRenderer.render()
                     // which checks with TerminalEmulator.shouldCursorBeVisible() to decide whether

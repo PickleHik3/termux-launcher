@@ -1458,7 +1458,9 @@ public class TerminalPaneController {
     /**
      * Draws {@code w}'s pane in {@code slot}, filling it: the widget came on screen, or was built
      * again at a new size. Moved there from any slot it was in before, and drawn once, since
-     * output that came while it was off screen was not.
+     * output that came while it was off screen was not. A pane already standing there is drawn
+     * again only when it missed output: a Workspace attaches its panes at every pass, four of them
+     * in one slide, and each drew the text and the screen effect whole.
      */
     public void attachHostedFloat(@NonNull Window w, @NonNull HostedFloatSlot slot) {
         if (!mHostedFloats.contains(w) || w.active == null) return;
@@ -1467,12 +1469,13 @@ public class TerminalPaneController {
             container = new HostedFloatContainer(w);
             mHostedContainers.put(w, container);
         }
+        boolean stands = container.slot() == slot && container.isInSlot();
         container.enter(slot);
         // Drawn outside the pane host: the motion overlay has to stand over it, and doRender, which
         // attaches it for the panes of this host, is never entered for a hosted pane.
         placeMotionOverlay();
         TerminalView view = mPaneViews.get(w.active.session);
-        if (view != null) view.onScreenUpdated();
+        if (view != null && (!stands || view.isScreenMissed())) view.onScreenUpdated();
     }
 
     /**

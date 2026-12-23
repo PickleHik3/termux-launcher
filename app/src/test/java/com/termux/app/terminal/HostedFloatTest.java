@@ -517,6 +517,31 @@ public class HostedFloatTest {
         return false;
     }
 
+    /** A Workspace attaches its panes at every pass; only one with something new to show is drawn. */
+    @Test
+    public void aPaneAttachedWhereItStandsIsDrawnAgainOnlyForOutputItMissed() {
+        TerminalSession shell = terminal();
+        TerminalPaneController.Window window =
+            mController.openHostedFloat(shell, HostedOwner.workspacePane(1));
+        mController.attachHostedFloat(window, mSlot);
+        TerminalView view = mController.getViewForSession(shell);
+        view.mEmulator = new TerminalEmulator(new SilentOutput(), false, 40, 10, 10, 20, 100, null);
+        idle();
+
+        Shadows.shadowOf(view).clearWasInvalidated();
+        mController.attachHostedFloat(window, mSlot);
+        assertFalse("nothing new", Shadows.shadowOf(view).wasInvalidated());
+
+        view.noteScreenMissed();
+        mController.attachHostedFloat(window, mSlot);
+        assertTrue("output came while it was out of sight", Shadows.shadowOf(view).wasInvalidated());
+
+        Shadows.shadowOf(view).clearWasInvalidated();
+        mController.detachHostedFloat(window, mSlot);
+        mController.attachHostedFloat(window, mSlot);
+        assertTrue("it came back", Shadows.shadowOf(view).wasInvalidated());
+    }
+
     /**
      * Pong 12-23: the next Workspace waits laid out past the edge of the one in front, under the
      * Dock, and every press on the Dock tipped its terminal.

@@ -22,6 +22,7 @@ import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 /**
@@ -98,6 +99,7 @@ public class TerminalScreenUpdateDeferralTest {
         drainMainLooper();
 
         assertEquals(0, client.updatesFor(view));
+        assertTrue("the view knows it is owed a draw, whoever shows it next", view.isScreenMissed());
         // The activity still hears every burst: monitor-activity, the window chips and the agent
         // rules are not deferred, only the painting is.
         assertEquals(5, host.shellActivity.size());
