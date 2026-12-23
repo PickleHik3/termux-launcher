@@ -66,6 +66,7 @@ public class PagesJournalTest {
             ids.add(index, nextId++);
             return index;
         }
+        @Override public int homePageContents(int index) { return contents.getOrDefault(home.get(index), 0); }
         @Override public boolean removeEmptyHomePage(int index) {
             if (contents.getOrDefault(home.get(index), 0) > 0) return false;
             home.remove(index);

@@ -46,6 +46,8 @@ public final class PagesJournal implements EditJournal.Domain {
         boolean moveWorkspace(int from, int to);
         /** A blank Home page stands at index {@code at} (past the last: at the end); its index, or -1. */
         int addHomePage(int at);
+        /** How many items and floats Home page {@code index} holds. */
+        int homePageContents(int index);
         /** Home page {@code index} goes when it is empty; false when it is not or stayed. */
         boolean removeEmptyHomePage(int index);
         /** Home page {@code index} goes with what is on it; false when it stayed. */
@@ -95,6 +97,8 @@ public final class PagesJournal implements EditJournal.Domain {
         long floor;
         /** The index or number it stood at before the step. */
         final int was;
+        /** The Home pages that stood before a Home page then, by wall id, the nearest last. */
+        @NonNull java.util.List<Integer> after = java.util.Collections.emptyList();
         /** What a removed Home page held. */
         @Nullable final Object kept;
         /** What a Revert took back, in the order it did: its undo makes each again, the last first. */
@@ -200,7 +204,7 @@ public final class PagesJournal implements EditJournal.Domain {
     /** Home page {@code to} is the one that stood at {@code from}. */
     public void movedHomePage(int from, int to) {
         int id = mOps.homePageId(to);
-        if (id >= 0) record(new Step(Kind.MOVE_HOME, id, 0, from, null));
+        if (id >= 0) record(placed(new Step(Kind.MOVE_HOME, id, 0, from, null)));
     }
 
     /** Workspace {@code to} is the one that was numbered {@code from}. */
@@ -267,7 +271,32 @@ public final class PagesJournal implements EditJournal.Domain {
      * Ops#keepHomePage} kept of it just before. Null kept: it cannot come back, and is no step.
      */
     public void removedHomePage(int id, int index, @Nullable Object kept) {
-        if (kept != null) record(new Step(Kind.REMOVE_HOME, id, 0, index, kept));
+        if (kept != null) record(placed(new Step(Kind.REMOVE_HOME, id, 0, index, kept)));
+    }
+
+    /** {@code step} of a Home page with the pages it stood after, read now that it has moved or gone. */
+    @NonNull
+    private Step placed(@NonNull Step step) {
+        java.util.List<Integer> others = homePagesBut(step.id);
+        step.after = new java.util.ArrayList<>(others.subList(0, Math.min(step.was, others.size())));
+        return step;
+    }
+
+    @NonNull
+    private java.util.List<Integer> homePagesBut(int id) {
+        java.util.List<Integer> others = new java.util.ArrayList<>();
+        for (int i = 0; i < mOps.homePageCount(); i++) if (mOps.homePageId(i) != id) others.add(mOps.homePageId(i));
+        return others;
+    }
+
+    /** Where {@code step}'s Home page goes back: after the nearest page it stood after that is still there. */
+    private int placeOf(@NonNull Step step) {
+        java.util.List<Integer> others = homePagesBut(idNow(step.id));
+        for (int i = step.after.size() - 1; i >= 0; i--) {
+            int at = others.indexOf(idNow(step.after.get(i)));
+            if (at >= 0) return at + 1;
+        }
+        return 0;
     }
 
     private void record(@NonNull Step step) {
@@ -309,7 +338,7 @@ public final class PagesJournal implements EditJournal.Domain {
             case MOVE_HOME: {
                 int now = mOps.homePageIndex(idNow(step.id));
                 if (now < 0) return true;
-                int to = Math.min(step.was, mOps.homePageCount() - 1);
+                int to = placeOf(step);
                 return now == to || mOps.moveHomePage(now, to);
             }
             case MOVE_WORKSPACE: {
@@ -320,7 +349,9 @@ public final class PagesJournal implements EditJournal.Domain {
             }
             case ADD_HOME: {
                 int now = mOps.homePageIndex(idNow(step.id));
-                return now < 0 || mOps.removeEmptyHomePage(now);
+                // The page Home opened on has gone for good: the added one, empty, is what is left.
+                boolean last = now >= 0 && mOps.homePageCount() == 1 && mOps.homePageContents(now) <= 0;
+                return now < 0 || last || mOps.removeEmptyHomePage(now);
             }
             case ADD_WORKSPACE: {
                 resolve(step);
@@ -337,7 +368,7 @@ public final class PagesJournal implements EditJournal.Domain {
             }
             case REMOVE_HOME: {
                 if (step.kept == null) return false;
-                int id = mOps.putBackHomePage(step.kept, Math.min(step.was, mOps.homePageCount()));
+                int id = mOps.putBackHomePage(step.kept, placeOf(step));
                 if (id < 0) return false;
                 // The older steps that named the page find it under its new id.
                 standsAs(step.id, id);
@@ -466,7 +497,8 @@ public final class PagesJournal implements EditJournal.Domain {
             }
             step.taken = true;
             covers.add(step);
-            if (again != null) undone.add(again);
+            boolean stayed = step.kind == Kind.ADD_HOME && mOps.homePageIndex(idNow(step.id)) >= 0;
+            if (again != null && !stayed) undone.add(again);
         }
         if (covers.isEmpty()) return all;
         Step revert = new Step(Kind.REVERT, -1, 0, 0, null);
