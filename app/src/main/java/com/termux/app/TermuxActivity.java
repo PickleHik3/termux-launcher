@@ -6353,10 +6353,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (on == 0 && !mNavigationAtSide && !isFloatingStyle() && mKeyboardColours.underStays()
             && mKeyboardColours.under() >= 0.5f) on = mKeyboardBedColour;
         boolean dark = on != 0 && androidx.core.graphics.ColorUtils.calculateLuminance(on) > 0.5d;
-        if (dark == mNavigationIconsDark || getWindow() == null) return;
+        if (dark == mNavigationIconsDark || mGroundStrip == null) return;
         mNavigationIconsDark = dark;
-        WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
-            .setAppearanceLightNavigationBars(dark);
+        WindowCompat.getInsetsController(getWindow(), mGroundStrip).setAppearanceLightNavigationBars(dark);
+    }
+
+    @NonNull private final Rect mBelowBarRect = new Rect();
+
+    /** The colour of a Linux window's keyboard where the bar stands now; 0 for none. Allocates nothing. */
+    @androidx.annotation.ColorInt
+    private int belowBar() {
+        View bar = mControlBar == null ? null : mControlBar.view();
+        if (bar == null || mGroundStrip == null || mGroundStrip.below() == 0) return 0;
+        bar.getLocationOnScreen(mControlBarAt);
+        mBelowBarRect.set(mControlBarAt[0], mControlBarAt[1], mControlBarAt[0] + bar.getWidth(),
+            mControlBarAt[1] + bar.getHeight());
+        return mGroundStrip.belowAt(mBelowBarRect);
     }
 
     /** Per frame of a stack move: the Wallpaper tint follows the Workspace; nothing is allocated. */
@@ -37236,7 +37248,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }));
         mControlBar.setFrequentHost(new FrequentAppsHost());
         mControlBar.setOnSheetBehindKeyboardChanged(this::onSheetBehindKeyboardChanged);
-        mControlBar.setTintSource(() -> controlBarTint(false), () -> controlBarTint(true));
+        mControlBar.setTintSource(() -> controlBarTint(false));
+        mControlBar.setTopRowSources(() -> controlBarInk(true), () -> controlBarTint(true));
         // A window's Rename: the launcher's own rename chip, typed with the in-app keyboard, never a system dialog.
         mControlBar.setNameAsker((current, inWindow, named) -> getRenameCoordinator().begin(
             com.termux.app.terminal.rename.TerminalRenameTarget.WINDOW,
@@ -39097,10 +39110,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public int ink() {
             return controlBarInk();
-        }
-
-        @Override public int topInk() {
-            return controlBarInk(true);
         }
 
         @Override public int accent() {

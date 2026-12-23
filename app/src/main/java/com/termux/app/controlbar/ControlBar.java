@@ -515,9 +515,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The ink for marks and tools on the bar's glass. */
         int ink();
 
-        /** {@link #ink} for the bar's row at the top of the screen, where what is under the Dock alone does not reach. */
-        default int topInk() { return ink(); }
-
         /** The scheme's accent, for what is lit. */
         int accent();
 
@@ -756,7 +753,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // An item's room follows the screen's width: a rotation or a fold re-reads which sources its form needs.
         mView.setOnConfiguration(this::syncStatusItems);
         mFolderBar = mView;
-        mFeed = new DockFeed(() -> new DockFeed.Inks(mHost.ink(), mHost.topInk(), mHost.accent()),
+        mTopInkSource = host::ink;
+        mFeed = new DockFeed(() -> new DockFeed.Inks(mHost.ink(), mTopInkSource.getAsInt(), mHost.accent()),
             () -> new DockFeed.Tints(mTintSource.getAsInt(), mTopTintSource.getAsInt()),
             this::keysHaveTarget, this::litTools);
         mFeed.add(mView);
@@ -3018,17 +3016,25 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * Where the tint correction layer over the glass is read at rest (the page under the bar's;
-     * alpha 0 for none), for the Dock and for the row at the top, as {@link Host#topInk} is the
-     * Dock's ink or its own. Not on the Host: a source the host sets once, none until then.
+     * alpha 0 for none). Not on the Host: a source the host sets once, none until then.
      */
-    public void setTintSource(@NonNull java.util.function.IntSupplier dock,
-                              @NonNull java.util.function.IntSupplier top) {
-        mTintSource = dock;
-        mTopTintSource = top;
+    public void setTintSource(@NonNull java.util.function.IntSupplier source) {
+        mTintSource = source;
+    }
+
+    /**
+     * The same for the bar's row at the top of the screen, with its ink: what lies under the Dock
+     * alone does not reach it. The Dock's own until set.
+     */
+    public void setTopRowSources(@NonNull java.util.function.IntSupplier ink,
+                                 @NonNull java.util.function.IntSupplier tint) {
+        mTopInkSource = ink;
+        mTopTintSource = tint;
     }
 
     @NonNull private java.util.function.IntSupplier mTintSource = () -> 0;
-    @NonNull private java.util.function.IntSupplier mTopTintSource = () -> 0;
+    @NonNull private java.util.function.IntSupplier mTopInkSource;
+    @NonNull private java.util.function.IntSupplier mTopTintSource = () -> mTintSource.getAsInt();
 
     /** A crossing's frame: the ink {@code ink}, blended between the two pages' (ADR 0029 section 8). */
     public void showInk(int ink) {
