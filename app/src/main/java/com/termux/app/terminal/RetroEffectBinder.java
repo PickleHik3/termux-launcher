@@ -126,6 +126,7 @@ public final class RetroEffectBinder {
     private boolean mMoving;
     /** The moving pane's picture is the one drawn for a whole veil, scaled to the share of it. */
     private boolean mCarried;
+    @NonNull private final android.graphics.Rect mSight = new android.graphics.Rect();
     @NonNull private final float[] mCarryScale = {1f, 1f, 1f};
     /** How long a pane stands still before its lines are laid on their exact rows again. */
     private static final long SETTLE_MS = 80L;
@@ -461,7 +462,7 @@ public final class RetroEffectBinder {
 
     /**
      * The pane is on the move under {@code share} of the veil: its picture is held in a layer, and
-     * once there is a veil to speak of it is the picture for a whole one, scaled down on the layer
+     * once there is any veil it is the picture for a whole one, scaled down on the layer
      * as the veil comes and goes, so the program runs once for the whole move. The share to draw
      * it for: a Float still on Home keeps its own lines until the veil starts.
      */
@@ -472,10 +473,13 @@ public final class RetroEffectBinder {
             setDown();
             return share;
         }
-        if (RetroUniforms.movingShare(share) > 0f) mCarried = true;
+        // Any veil at all, however thin: a pane sliding in starts under next to none, and waiting
+        // for more would draw it for none first and for a whole one a frame or two later.
+        if (share > 0f) mCarried = true;
         if (mCarried) RetroVeil.carryScale(mStyle, mAmount, share, mCarryScale);
         else java.util.Arrays.fill(mCarryScale, 1f);
-        mShape.carry(true, mCarryScale);
+        // Out of sight there is nothing to hold: the layer would be drawn, program and all, unseen.
+        mShape.carry(mView.getGlobalVisibleRect(mSight), mCarryScale);
         return mCarried ? 1f : 0f;
     }
 

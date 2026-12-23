@@ -53,6 +53,8 @@ public class RetroEffectBinderTest {
         pane = new View(activity);
         root.addView(pane, new FrameLayout.LayoutParams(200, 300));
         pane.layout(0, 0, 200, 300);
+        // Laid out in the window, so that what is in sight can be told.
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
 
     /** Long enough for a moved pane to count as standing still. */
@@ -286,6 +288,76 @@ public class RetroEffectBinderTest {
         }
         return MotionEvent.obtain(0L, 0L, action, ids.length, who, where, 0, 0, 1f, 1f, 0, 0,
             android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
+    }
+
+    /**
+     * Pong 12-23: a terminal sliding in from under Home was drawn twice in its first frames, for
+     * no veil and then for a whole one, and one still out of sight was drawn as well.
+     */
+    @Test
+    public void aPaneComingIntoSightIsDrawnOnceAndNotBeforeItShows() {
+        RetroVeilView veil = veil();
+        veil.setLook(PaneRetroStyle.CRT, 1f);
+        veil.setShare(0f);
+        boolean[] held = {false};
+        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
+            @Override public float card(@NonNull View view, @NonNull float[] rect) {
+                return whole.card(view, rect);
+            }
+
+            @Override public boolean carries() {
+                return true;
+            }
+
+            @Override public void carry(boolean on, @NonNull float[] by) {
+                held[0] = on;
+            }
+        });
+        int below = root.getHeight();
+        assertTrue("laid out", below > 100);
+        pane.setTranslationY(below + 50f);
+        binder.setStyle(PaneRetroStyle.CRT);
+        int rest = binder.mWraps;
+
+        pane.setTranslationY(below + 10f);
+        veil.setShare(0.02f);
+        binder.refresh();
+        assertFalse("nothing held out of sight", held[0]);
+        pane.setTranslationY(below - 20f);
+        veil.setShare(0.05f);
+        binder.refresh();
+        assertTrue("held from the first frame it shows", held[0]);
+        pane.setTranslationY(0f);
+        veil.setShare(1f);
+        binder.refresh();
+        assertEquals("one picture for the whole way in", rest + 1, binder.mWraps);
+    }
+
+    /** At Home the first Workspace waits under the Dock, in the window: it too is drawn once coming up. */
+    @Test
+    public void aPaneWaitingUnderTheDockIsDrawnOnceComingUp() {
+        RetroVeilView veil = veil();
+        veil.setLook(PaneRetroStyle.CRT, 1f);
+        veil.setShare(0f);
+        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
+            @Override public float card(@NonNull View view, @NonNull float[] rect) {
+                return whole.card(view, rect);
+            }
+
+            @Override public boolean carries() {
+                return true;
+            }
+        });
+        pane.setTranslationY(200f);
+        binder.setStyle(PaneRetroStyle.CRT);
+        int rest = binder.mWraps;
+        float[] shares = {0.01f, 0.12f, 0.6f, 1f};
+        for (int i = 0; i < shares.length; i++) {
+            pane.setTranslationY(150f - 50f * i);
+            veil.setShare(shares[i]);
+            binder.refresh();
+        }
+        assertEquals("one picture for the whole way up", rest + 1, binder.mWraps);
     }
 
     /**
