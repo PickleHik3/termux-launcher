@@ -162,8 +162,8 @@
     <string name="edit_mode_title_bar_top">Верх</string>
     <string name="edit_mode_title_bar_bottom">Снизу</string>
     <string name="edit_mode_title_bar_off">Выкл.</string>
-    <string name="edit_mode_frame_single_terminal">Рамка у единственного терминала</string>
-    <string name="edit_mode_frame_single_display">Рамка у единственного дисплея</string>
+    <string name="edit_mode_frame_single_terminal">Рамка у одного терминала</string>
+    <string name="edit_mode_frame_single_display">Рамка у одного дисплея</string>
     <string name="edit_mode_split_windows_only">Видно в разделённых окнах.</string>
     <string name="edit_mode_workspaces_place">Workspaces</string>
     <string name="edit_mode_fold_tabs">Складывать панели во вкладки</string>
