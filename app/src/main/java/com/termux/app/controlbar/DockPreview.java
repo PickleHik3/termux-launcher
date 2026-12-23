@@ -6,7 +6,9 @@ import androidx.annotation.StringRes;
 
 import com.termux.R;
 import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.tiling.PaneOutcome;
 import com.termux.app.tiling.SplitOutcome;
+import com.termux.app.tiling.TilingInput;
 import com.termux.shared.termux.tools.ToolAliases;
 
 import java.util.Arrays;
@@ -40,6 +42,11 @@ final class DockPreview {
         @NonNull SplitOutcome outcome(boolean otherWay);
     }
 
+    /** What Float, Pop out, Maximise or Full screen does now to the pane in front. */
+    interface Front {
+        @NonNull PaneOutcome outcome(@NonNull TilingInput.Command command);
+    }
+
     /** One or two pictures; none where the line says it all. */
     @NonNull final List<Picture> pictures;
     /** What the button does, in the hint's line; 0 for the button's usual one. */
@@ -52,7 +59,8 @@ final class DockPreview {
 
     /** The preview of {@code act}, or null for one its words say enough about. */
     @Nullable
-    static DockPreview of(@NonNull DockAct act, @NonNull DockModes modes, @NonNull Split split, boolean beside) {
+    static DockPreview of(@NonNull DockAct act, @NonNull DockModes modes, @NonNull Split split, @NonNull Front front,
+                          boolean beside) {
         switch (act.kind()) {
             case TEXT: return one(0, DockScene.TYPES);
             case KEYS: return one(0, DockScene.PRESSES);
@@ -68,10 +76,10 @@ final class DockPreview {
             case "pane.split": return ofSplit(split.outcome(false));
             case "pane.split_other": return ofSplit(split.outcome(true));
             case "window.new": return ofNewWindow(split.outcome(false));
-            case "pane.float": return ofFloat(true);
-            case "pane.pop_out": return ofFloat(false);
-            case "pane.maximise": return ofMaximise(true);
-            case "pane.fullscreen": return ofMaximise(false);
+            case "pane.float": return ofFloat(true, front.outcome(TilingInput.Command.FLOAT));
+            case "pane.pop_out": return ofFloat(false, front.outcome(TilingInput.Command.POP_OUT));
+            case "pane.maximise": return ofMaximise(true, front.outcome(TilingInput.Command.MAXIMISE));
+            case "pane.fullscreen": return ofMaximise(false, front.outcome(TilingInput.Command.TOGGLE_FULLSCREEN));
             default: return null;
         }
     }
@@ -123,16 +131,29 @@ final class DockPreview {
             new Picture(scene, R.string.tool_pane_split, false));
     }
 
+    /** Float and Pop out; words alone where the pane would go back, or stay as it is. */
     @NonNull
-    private static DockPreview ofFloat(boolean held) {
-        return pair(held, R.string.dock_hint_float, DockScene.FLOAT, R.string.tool_pane_float,
-            R.string.dock_hint_pop_out, DockScene.POP_OUT, R.string.tool_pane_pop_out);
+    private static DockPreview ofFloat(boolean held, @NonNull PaneOutcome outcome) {
+        switch (outcome) {
+            case PUTS_BACK: return new DockPreview(R.string.dock_hint_float_back);
+            case NO_CHANGE: return new DockPreview(R.string.dock_hint_popped_out_already);
+            case NO_PANE: return new DockPreview(R.string.dock_hint_no_target);
+            default: return pair(held, R.string.dock_hint_float, DockScene.FLOAT, R.string.tool_pane_float,
+                R.string.dock_hint_pop_out, DockScene.POP_OUT, R.string.tool_pane_pop_out);
+        }
     }
 
+    /** Maximise and Full screen, as {@link #ofFloat}. */
     @NonNull
-    private static DockPreview ofMaximise(boolean held) {
-        return pair(held, R.string.dock_hint_maximise, DockScene.MAXIMISE, R.string.tool_pane_maximise,
-            R.string.dock_hint_full_screen, DockScene.FULL_SCREEN, R.string.tool_pane_fullscreen);
+    private static DockPreview ofMaximise(boolean held, @NonNull PaneOutcome outcome) {
+        switch (outcome) {
+            case PUTS_BACK: return new DockPreview(held ? R.string.dock_hint_maximise_back
+                : R.string.dock_hint_full_screen_back);
+            case NO_CHANGE: return new DockPreview(R.string.dock_hint_maximise_floating);
+            case NO_PANE: return new DockPreview(R.string.dock_hint_no_target);
+            default: return pair(held, R.string.dock_hint_maximise, DockScene.MAXIMISE, R.string.tool_pane_maximise,
+                R.string.dock_hint_full_screen, DockScene.FULL_SCREEN, R.string.tool_pane_fullscreen);
+        }
     }
 
     /** Two buttons alike, always in one order; {@code first}: the first is the one held. */

@@ -28,6 +28,11 @@
     <string name="dock_hint_pop_out">Lässt den Bereich schweben und zeigt ihn auf jedem Workspace.</string>
     <string name="dock_hint_maximise">Füllt das Fenster mit diesem Bereich.</string>
     <string name="dock_hint_full_screen">Füllt den Bildschirm mit diesem Bereich und blendet das Dock aus.</string>
+    <string name="dock_hint_float_back">Setzt den Bereich zurück ins Layout.</string>
+    <string name="dock_hint_popped_out_already">Dieser Bereich ist schon auf jedem Workspace.</string>
+    <string name="dock_hint_maximise_back">Gibt dem Bereich seine eigene Größe zurück.</string>
+    <string name="dock_hint_full_screen_back">Beendet den Vollbildmodus.</string>
+    <string name="dock_hint_maximise_floating">Ein schwebender Bereich lässt sich nicht maximieren.</string>
     <string name="dock_hint_replay">Noch einmal abspielen</string>
     <string name="dock_key_left">Pfeil links</string>
     <string name="dock_key_right">Pfeil rechts</string>

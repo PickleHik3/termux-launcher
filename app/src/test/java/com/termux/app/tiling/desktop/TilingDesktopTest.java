@@ -33,6 +33,7 @@ import com.termux.app.tiling.SavedWorkspaceStore;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.TilingDesktopStore;
 import com.termux.app.terminal.HostedOwner;
+import com.termux.app.tiling.PaneOutcome;
 import com.termux.app.tiling.SplitOutcome;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
@@ -2851,6 +2852,54 @@ public class TilingDesktopTest {
         fail("it never ran out of room");
     }
 
+    /** The Dock's hint says what each would do: from every state, the command then does just that. */
+    @Test public void paneOutcomeSaysWhatTheCommandThenDoes() {
+        TilingDesktop desktop = start();
+        for (TilingInput.Command command : PANE_COMMANDS) {
+            assertEquals("Home: " + command, PaneOutcome.NO_PANE, desktop.paneOutcome(command));
+        }
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        idle();
+        // A tile maximised and back, full screen and back, floated, popped out, and tiled again.
+        TilingInput.Command[] walk = {TilingInput.Command.MAXIMISE, TilingInput.Command.MAXIMISE,
+            TilingInput.Command.TOGGLE_FULLSCREEN, TilingInput.Command.TOGGLE_FULLSCREEN, TilingInput.Command.FLOAT,
+            TilingInput.Command.MAXIMISE, TilingInput.Command.POP_OUT, TilingInput.Command.POP_OUT,
+            TilingInput.Command.FLOAT, TilingInput.Command.POP_OUT};
+        for (int i = 0; i < walk.length; i++) {
+            TilingInput.Command command = walk[i];
+            PaneOutcome said = desktop.paneOutcome(command);
+            boolean was = is(desktop, command);
+            String before = paneState(desktop);
+            desktop.run(command);
+            idle();
+            String step = i + " " + command + " said " + said;
+            assertEquals(step, said == PaneOutcome.NO_CHANGE, before.equals(paneState(desktop)));
+            if (said == PaneOutcome.DOES) assertTrue(step, !was && is(desktop, command));
+            if (said == PaneOutcome.PUTS_BACK) assertTrue(step, was && !is(desktop, command));
+        }
+    }
+
+    private static final TilingInput.Command[] PANE_COMMANDS = {TilingInput.Command.FLOAT,
+        TilingInput.Command.POP_OUT, TilingInput.Command.MAXIMISE, TilingInput.Command.TOGGLE_FULLSCREEN};
+
+    /** Whether the pane in front is what {@code command} makes it. */
+    private static boolean is(TilingDesktop desktop, TilingInput.Command command) {
+        com.termux.app.tiling.TilingPane pane = desktop.stack().pane(desktop.stack().focusedPaneId());
+        switch (command) {
+            case FLOAT: return pane.isFloat();
+            case POP_OUT: return pane.isPinned();
+            case MAXIMISE: return pane.isMaximised();
+            default: return desktop.frontFullScreen();
+        }
+    }
+
+    private static String paneState(TilingDesktop desktop) {
+        StringBuilder out = new StringBuilder();
+        for (TilingInput.Command command : PANE_COMMANDS) out.append(is(desktop, command) ? '1' : '0');
+        return out.toString();
+    }
+
     @Test public void leaderShiftJSplitsTheOtherWay() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -5660,8 +5709,12 @@ public class TilingDesktopTest {
 
         assertTrue(desktop.onTabHeld(2));
         assertTrue(desktop.isNavigating());
+        assertTrue("for the carry alone", desktop.isNavigatingToCarry());
         desktop.onTabCarryEnded();
         assertFalse(desktop.isNavigating());
+        desktop.toggleNavigation();
+        assertFalse("turned on by its button", desktop.isNavigatingToCarry());
+        desktop.toggleNavigation();
         assertFalse("an unknown window is not picked up", desktop.onTabHeld(99));
     }
 

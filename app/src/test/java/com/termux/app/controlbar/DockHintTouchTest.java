@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -22,6 +23,7 @@ import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.tiling.PaneKind;
+import com.termux.app.tiling.PaneOutcome;
 import com.termux.app.tiling.SplitOutcome;
 
 import org.junit.Before;
@@ -156,6 +158,19 @@ public class DockHintTouchTest {
         assertEquals(Collections.emptyList(), heard);
     }
 
+    /** The card gives up its pictures past {@link DockHintCard#room}, so the button stays in sight. */
+    @Test public void aCardAsTallAsItsRoomClearsTheButtonAndATallerOneDoesNot() {
+        Rect screen = new Rect(0, 0, 400, 500);
+        Rect cell = new Rect(20, 300, 60, 340);
+        int room = DockHintCard.room(cell, screen, 12, 10, false);
+        assertFalse(covers(cell, DockHintCard.place(200, room, cell, screen, 12, 10, false), room));
+        assertTrue(covers(cell, DockHintCard.place(200, room + 1, cell, screen, 12, 10, false), room + 1));
+    }
+
+    private static boolean covers(Rect cell, int[] at, int height) {
+        return Rect.intersects(cell, new Rect(at[0], at[1], at[0] + 200, at[1] + height));
+    }
+
     /** A cap's arrow is a glyph of the key font: the hint says it in words. */
     @Test public void aHintNamesAnArrowInWords() {
         assertEquals("Left arrow", view.nameOf(DockAct.key("left")).toString());
@@ -167,7 +182,8 @@ public class DockHintTouchTest {
         DockHintCard card = new DockHintCard(view, chosen::add);
         DockAct fit = DockAct.action("pane.fit");
         card.show(DockHintText.of(view.getContext(), DockButton.of(fit), "Fit panes", null, true,
-            DockPreview.of(fit, DockModes.NONE, way -> SplitOutcome.BESIDE, true)), new Rect(20, 700, 60, 740), false);
+            DockPreview.of(fit, DockModes.NONE, way -> SplitOutcome.BESIDE,
+                command -> PaneOutcome.DOES, true)), new Rect(20, 700, 60, 740), false);
         DockPreviewView pictures = card.pictures();
         ShadowLooper.idleMainLooper();
         int[] at = new int[2];

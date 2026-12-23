@@ -59,11 +59,11 @@ enum DockScene {
         @Override void shoot(@NonNull Film film) {
             film.start(new Pose().camera(0.5f, 0.92f).pane(0, 0f, 0f, 1f, 1f, 1f, 1f)
                 .pane(1, NEXT, 0f, NEXT + 1f, 1f, 0f, 0f).pane(2, 2f * NEXT, 0f, 2f * NEXT + 1f, 1f, 0f, 0f)
-                .finger(1.15f, 0.62f, 0f));
+                .finger(1.45f, 0.62f, 0f));
             film.hold(0.08f);
             film.to(0.38f, film.next().camera(0.5f, ROW).pane(1, NEXT, 0f, NEXT + 1f, 1f, 1f, 0f)
                 .pane(2, 2f * NEXT, 0f, 2f * NEXT + 1f, 1f, 1f, 0f));
-            film.to(0.46f, film.next().finger(1.15f, 0.62f, 1f));
+            film.to(0.46f, film.next().finger(1.45f, 0.62f, 1f));
             // The finger holds its place on the row: both go left under it.
             film.drag(0.82f, film.next().camera(0.5f + NEXT, ROW).pane(0, 0f, 0f, 1f, 1f, 1f, 0f)
                 .pane(1, NEXT, 0f, NEXT + 1f, 1f, 1f, 1f));

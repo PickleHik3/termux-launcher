@@ -37,13 +37,15 @@ own hold (Overview) is gone. Code: `DockHintCard`, `DockHintText`, `DockItemMove
 A button whose effect shows only later, or that is easily taken for another, has pictures under the words
 (#551): On | Off, Split | New window, Float | Pop out, Maximise | Full screen, with its own one outlined,
 or one picture alone. They are sample panes, play once and stand on their last pose; Play again, or a tap
-on them, plays them once more. Split's is what Split would do now. Code: `DockPreview`, `DockScene`.
+on them, plays them once more. They show what the button would do now (`SplitOutcome`, `PaneOutcome`);
+where it would put the pane back, or do nothing, the words say so and there is no picture. Code:
+`DockPreview`, `DockScene`.
 _Avoid_: tooltip, hint card (the first Home's)
 
 **Dock cue** (#551, `trmx_dock_cues_shown`):
 The short moving picture a mode's button plays in place of its icon the first time the mode is turned on
 (Fit panes, Auto tile, Navigation, Trackpad) or off (Fit panes and Auto tile), however it was turned.
-Once each; Settings > System > Tips brings them back. With animations off none plays and none counts as
+Once each, and not for a pane carried by its tab; Settings > System > Tips brings them back. With animations off none plays and none counts as
 seen. It draws the same scenes as the hint's pictures. Code: `DockCues`, `DockCue`, `DockModes`.
 _Avoid_: animated icon (the icon at rest is still)
 

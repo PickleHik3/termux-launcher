@@ -31,6 +31,7 @@ import com.termux.app.tiling.LinuxRelaunch;
 import com.termux.app.tiling.LinuxWindowReturn;
 import com.termux.app.tiling.MaximisedLayout;
 import com.termux.app.tiling.ShownLayout;
+import com.termux.app.tiling.PaneOutcome;
 import com.termux.app.tiling.SplitOutcome;
 import com.termux.app.tiling.PaneProgram;
 import com.termux.app.tiling.SavedWorkspace;
@@ -1552,6 +1553,34 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return !room ? SplitOutcome.NO_ROOM : beside ? SplitOutcome.BESIDE : SplitOutcome.BELOW;
     }
 
+    /**
+     * What {@code command} (Float, Pop out, Maximise or Full screen) would do now to the pane in
+     * front, as the command itself reads it.
+     */
+    @NonNull
+    public PaneOutcome paneOutcome(@NonNull TilingInput.Command command) {
+        long id = mStack.focusedPaneId();
+        TilingPane pane = mDestroyed || !isWorkspaceInFront() || id == TilingStack.NO_PANE ? null : mStack.pane(id);
+        if (pane == null) return PaneOutcome.NO_PANE;
+        TilingWorkspace workspace = mStack.workspace(currentLevel());
+        // The Display place's pane fills it: it does not float.
+        boolean tiled = workspace != null && workspace.isDisplayPlace();
+        switch (command) {
+            case FLOAT:
+                return pane.isFloat() ? PaneOutcome.PUTS_BACK : tiled ? PaneOutcome.NO_PANE : PaneOutcome.DOES;
+            case POP_OUT:
+                return pane.isFloat() && pane.isPinned() ? PaneOutcome.NO_CHANGE
+                    : tiled && !pane.isFloat() ? PaneOutcome.NO_PANE : PaneOutcome.DOES;
+            case MAXIMISE:
+                return pane.isFloat() ? PaneOutcome.NO_CHANGE : pane.isMaximised() ? PaneOutcome.PUTS_BACK
+                    : pane.isMinimised() ? PaneOutcome.NO_PANE : PaneOutcome.DOES;
+            case TOGGLE_FULLSCREEN:
+                return frontFullScreen() ? PaneOutcome.PUTS_BACK : PaneOutcome.DOES;
+            default:
+                return PaneOutcome.NO_PANE;
+        }
+    }
+
     /** Who the Workspace in front is ({@link TilingWorkspace#uid()}); 0 on Home. */
     public long frontUid() {
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
@@ -3007,6 +3036,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mNavigating;
     }
 
+    /** Whether it is on only while a pane is carried by its tab; nobody turned it on. */
+    public boolean isNavigatingToCarry() {
+        return mNavigating && mNavigatingToCarry;
+    }
+
+    private boolean mNavigatingToCarry;
+
     /** The bar's four-arrow button: navigation mode on, or off again. */
     public void toggleNavigation() {
         setNavigating(!mNavigating);
@@ -3022,6 +3058,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void setNavigating(boolean on) {
         if (mDestroyed || mNavigating == on) return;
         mNavigating = on;
+        if (!on) mNavigatingToCarry = false;
         mNavCentre = currentLevel();
         mPanning = false;
         mView.setNavigating(on);
@@ -3083,6 +3120,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mPanning = false;
         if (mStack.pane(paneId) != null) mStack.focusPane(paneId);
         mNavigating = false;
+        mNavigatingToCarry = false;
         mView.setNavigating(false);
         placeChanged();
     }
@@ -3480,6 +3518,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     public boolean onTabHeld(long paneId) {
         if (mDestroyed || mStack.pane(paneId) == null) return false;
         // The hold picks the pane up as navigation mode's long press does: the mode goes on.
+        mNavigatingToCarry = !mNavigating;
         setNavigating(true);
         return mNavigating;
     }

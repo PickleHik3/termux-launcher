@@ -141,7 +141,7 @@ final class DockButtonDrawer {
                 ? DockActionFace.name(mContext, button.tap().value()) : null;
             mNames.add(name == null ? null : nameLine(name));
             DockAct upAct = button.up();
-            mUpIcons.add(upAct != null && DockButtonLook.upIcon(button) != 0 ? iconOf(upAct) : null);
+            mUpIcons.add(upAct != null && DockButtonLook.upIcon(button) != 0 ? markOf(upAct) : null);
             String up = DockButtonLook.upLegend(mContext, button);
             mUpLegends.add(up == null ? null : line(up, mUpPaint,
                 Math.max(1, width - Math.round(dp(DockButtonLook.UP_END_DP))), Layout.Alignment.ALIGN_OPPOSITE));
@@ -349,7 +349,18 @@ final class DockButtonDrawer {
         ControlBarTool tool = act.kind() == DockAct.Kind.TEXT_FIELD ? null : DockButtonLook.toolOf(act);
         Drawable own = tool == null ? null : mToolIcons.get(tool);
         if (own != null) return own;
-        int res = DockActionFace.icon(act);
+        return shared(DockActionFace.icon(act));
+    }
+
+    /** The small mark {@code act} draws as a second key: a mode's is still, as its cue plays on its own button. */
+    @Nullable
+    private Drawable markOf(@NonNull DockAct act) {
+        return DockModes.Mode.of(act) == null ? iconOf(act) : shared(DockActionFace.icon(act));
+    }
+
+    /** The one drawable of {@code res}, whichever buttons draw it. */
+    @Nullable
+    private Drawable shared(int res) {
         if (res == 0) return null;
         Drawable shared = mActionIcons.get(res);
         if (shared == null) {

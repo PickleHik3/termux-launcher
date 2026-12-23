@@ -196,6 +196,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return com.termux.app.tiling.SplitOutcome.BESIDE;
         }
 
+        /** What Float, Pop out, Maximise or Full screen would do now to the pane in front. */
+        @NonNull default com.termux.app.tiling.PaneOutcome paneOutcome(
+            @NonNull com.termux.app.tiling.TilingInput.Command command) {
+            return com.termux.app.tiling.PaneOutcome.DOES;
+        }
+
+        /** Whether navigation mode is on only while a pane is carried by its tab. */
+        default boolean isNavigatingToCarry() {
+            return false;
+        }
+
         /** Asks for a name and saves the Workspace in front (#431). */
         default void saveFront() {
         }
@@ -433,6 +444,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @NonNull @Override public com.termux.app.tiling.SplitOutcome splitOutcome(boolean otherWay) {
                 return desktop.splitOutcome(otherWay);
             }
+            @NonNull @Override public com.termux.app.tiling.PaneOutcome paneOutcome(
+                @NonNull com.termux.app.tiling.TilingInput.Command command) {
+                return desktop.paneOutcome(command);
+            }
+            @Override public boolean isNavigatingToCarry() { return desktop.isNavigatingToCarry(); }
             @Override public void saveFront() { saveFront.run(); }
             @Override public boolean isNavigating() { return desktop.isNavigating(); }
             @Override public boolean isTrackpadOn() { return desktop.isTrackpadOn(); }
@@ -2693,6 +2709,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public boolean onCue(@NonNull DockCue cue) {
+        // A pane carried by its tab turns the mode on for the carry: the button's cue waits for the button's use.
+        if (cue == DockCue.NAVIGATION && mDesktop.isNavigatingToCarry()) return false;
         return mCueStore != null && cue.take(mCueStore);
     }
 
@@ -5007,7 +5025,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         com.termux.app.controlbar.dock.DockAct up = button.up();
         DockHintText words = DockHintText.of(from.getContext(), button, from.nameOf(button.tap()),
             up == null ? null : from.nameOf(up), usable,
-            DockPreview.of(button.tap(), modes(), mDesktop::splitOutcome, joinsBeside()));
+            DockPreview.of(button.tap(), modes(), mDesktop::splitOutcome, mDesktop::paneOutcome, joinsBeside()));
         if (!mHintCard.show(words, cell, isRail(from))) return false;
         mHintButton = button;
         mHintFrom = from;

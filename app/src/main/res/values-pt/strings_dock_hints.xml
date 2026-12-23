@@ -28,6 +28,11 @@
     <string name="dock_hint_pop_out">Deixa o painel flutuante e à vista em todos os Workspaces.</string>
     <string name="dock_hint_maximise">Preenche a janela com este painel.</string>
     <string name="dock_hint_full_screen">Preenche a tela com este painel e oculta o Dock.</string>
+    <string name="dock_hint_float_back">Devolve o painel ao layout.</string>
+    <string name="dock_hint_popped_out_already">Este painel já está em todos os Workspaces.</string>
+    <string name="dock_hint_maximise_back">Devolve ao painel o seu próprio tamanho.</string>
+    <string name="dock_hint_full_screen_back">Sai da tela cheia.</string>
+    <string name="dock_hint_maximise_floating">Um painel flutuante não pode ser maximizado.</string>
     <string name="dock_hint_replay">Reproduzir de novo</string>
     <string name="dock_key_left">Seta para a esquerda</string>
     <string name="dock_key_right">Seta para a direita</string>

@@ -28,6 +28,11 @@
     <string name="dock_hint_pop_out">Hace flotar el panel y lo mantiene a la vista en todos los Workspaces.</string>
     <string name="dock_hint_maximise">Llena la ventana con este panel.</string>
     <string name="dock_hint_full_screen">Llena la pantalla con este panel y oculta el Dock.</string>
+    <string name="dock_hint_float_back">Devuelve el panel al mosaico.</string>
+    <string name="dock_hint_popped_out_already">Este panel ya está en todos los Workspaces.</string>
+    <string name="dock_hint_maximise_back">Devuelve al panel su propio tamaño.</string>
+    <string name="dock_hint_full_screen_back">Sale de la pantalla completa.</string>
+    <string name="dock_hint_maximise_floating">Un panel flotante no se puede maximizar.</string>
     <string name="dock_hint_replay">Reproducir de nuevo</string>
     <string name="dock_key_left">Flecha izquierda</string>
     <string name="dock_key_right">Flecha derecha</string>

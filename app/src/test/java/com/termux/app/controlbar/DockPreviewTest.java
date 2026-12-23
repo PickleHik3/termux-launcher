@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.R;
 import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.tiling.PaneOutcome;
 import com.termux.app.tiling.SplitOutcome;
 
 import org.junit.Test;
@@ -20,7 +21,12 @@ public class DockPreviewTest {
 
     private static DockPreview of(String action, DockModes modes, SplitOutcome split, SplitOutcome other) {
         return DockPreview.of(DockAct.action(action), modes, otherWay -> otherWay ? other : split,
-            split != SplitOutcome.BELOW);
+            command -> PaneOutcome.DOES, split != SplitOutcome.BELOW);
+    }
+
+    private static DockPreview of(String action, PaneOutcome outcome) {
+        return DockPreview.of(DockAct.action(action), DockModes.NONE, otherWay -> SplitOutcome.BESIDE,
+            command -> outcome, true);
     }
 
     private static DockPreview of(String action, SplitOutcome split) {
@@ -67,9 +73,20 @@ public class DockPreviewTest {
         assertEquals(Arrays.asList("MAXIMISE", "*FULL_SCREEN"), scenes(of("pane.fullscreen", SplitOutcome.BESIDE)));
     }
 
+    @Test public void aPaneThatWouldGoBackOrStayIsNotPicturedChanging() {
+        for (PaneOutcome outcome : new PaneOutcome[] {PaneOutcome.PUTS_BACK, PaneOutcome.NO_CHANGE, PaneOutcome.NO_PANE}) {
+            for (String action : new String[] {"pane.float", "pane.pop_out", "pane.maximise", "pane.fullscreen"}) {
+                assertTrue(action + " " + outcome, of(action, outcome).pictures.isEmpty());
+            }
+        }
+        assertEquals(R.string.dock_hint_float_back, of("pane.float", PaneOutcome.PUTS_BACK).line);
+        assertEquals(R.string.dock_hint_maximise_back, of("pane.maximise", PaneOutcome.PUTS_BACK).line);
+        assertEquals(R.string.dock_hint_full_screen_back, of("pane.fullscreen", PaneOutcome.PUTS_BACK).line);
+    }
+
     @Test public void aKeyHasNoPicture() {
         DockPreview.Split split = otherWay -> SplitOutcome.BESIDE;
-        assertNull(DockPreview.of(DockAct.key("left"), DockModes.NONE, split, true));
-        assertNull(DockPreview.of(DockAct.modifier("ctrl"), DockModes.NONE, split, true));
+        assertNull(DockPreview.of(DockAct.key("left"), DockModes.NONE, split, command -> PaneOutcome.DOES, true));
+        assertNull(DockPreview.of(DockAct.modifier("ctrl"), DockModes.NONE, split, command -> PaneOutcome.DOES, true));
     }
 }
