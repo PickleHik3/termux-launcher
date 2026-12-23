@@ -3025,8 +3025,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float half = viewport().width / 2f;
         boolean slidFar = !Float.isNaN(scroll)
             && (Float.isNaN(mNavRenderedScroll) || Math.abs(scroll - mNavRenderedScroll) > half);
-        // Laid out again only when the view nears places or columns that hold no views yet.
-        if (centre != mNavRenderedCentre || slidFar) render();
+        // Laid out again only when the view nears places or columns that hold no views yet, or a
+        // landing left some of the next place's for later.
+        if (centre != mNavRenderedCentre || slidFar || mOpensOwed) render();
     }
 
     @Override
@@ -3357,7 +3358,77 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // The move landed: no landing is predicted any more.
         mLandingLevels.clear();
         // The pinned Floats rode the move to Home; at rest there they park.
+        mOpensHeld = true;
         render();
+        openHeldSoon();
+    }
+
+    /** The time between two terminals opened after a landing, and before the first: a frame or two each. */
+    private static final long OPEN_NEXT_MS = 40L;
+
+    /**
+     * Since the last landing: the terminals of a place it made a neighbour open one at a time. All in
+     * the landing's own frame, two of them held it for 70 ms (pong, 12-23). A gesture opens what is
+     * left at once, so no pane comes in empty.
+     */
+    private boolean mOpensHeld;
+    /** How many this render may open while they are held: spent by one that opens, not by one that cannot. */
+    private int mOpensLeft;
+    /** The last render left one out. */
+    private boolean mOpensOwed;
+    /** The tiles this render shows on places other than the one in front. */
+    @NonNull private final Set<Long> mTilesAhead = new HashSet<>();
+    @NonNull private final Runnable mOpenNext = this::openNext;
+
+    private void openHeldSoon() {
+        mHandler.removeCallbacks(mOpenNext);
+        if (mDestroyed || !mOpensOwed) mOpensHeld = false;
+        else mHandler.postDelayed(mOpenNext, OPEN_NEXT_MS);
+    }
+
+    private void openNext() {
+        if (mDestroyed) return;
+        if (inGesture()) {
+            mHandler.postDelayed(mOpenNext, OPEN_NEXT_MS);
+            return;
+        }
+        mOpensLeft = 1;
+        render();
+        mOpensLeft = 0;
+        openHeldSoon();
+    }
+
+    /** Whether tile {@code id}'s terminal waits for its turn ({@link #mOpensHeld}). */
+    private boolean opensLater(long id) {
+        if (!mOpensHeld || inGesture() || !mLandingLevels.isEmpty() || !mTilesAhead.contains(id)) return false;
+        if (mOpensLeft > 0) return false;
+        mOpensOwed = true;
+        return true;
+    }
+
+    /** How long the screen rests before terminals out of sight record their rows. */
+    private static final long RECORD_AHEAD_MS = 400L;
+    @NonNull private final Runnable mRecordAhead = this::recordAhead;
+
+    private void recordAheadSoon() {
+        mHandler.removeCallbacks(mRecordAhead);
+        mHandler.postDelayed(mRecordAhead, RECORD_AHEAD_MS);
+    }
+
+    /** One live terminal out of sight records its rows ({@link TerminalView#recordAhead}), then the next. */
+    private void recordAhead() {
+        TerminalPaneController panes = mHost.panes();
+        if (mDestroyed || panes == null) return;
+        if (inGesture() || mOpensHeld) {
+            recordAheadSoon();
+            return;
+        }
+        for (long id : mLivePanes) {
+            TerminalView view = panes.getViewForSession(shellOf(id));
+            if (view == null || !view.recordAhead()) continue;
+            mHandler.postDelayed(mRecordAhead, OPEN_NEXT_MS);
+            return;
+        }
     }
 
     @Override
@@ -3719,6 +3790,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mPanning = true;
             int level = currentLevel() + step;
             if (canStepPlace(step) && level > 0 && !mHeldLevels.contains(level)) expectLanding(level);
+            else if (mOpensOwed) render();
         }
 
         @Override public void landPlace(int step, float velocityPx) {
@@ -4621,6 +4693,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         android.os.Trace.beginSection("Render.screenedAway");
         tellScreenedAway();
         android.os.Trace.endSection();
+        mTilesAhead.clear();
+        for (Map.Entry<Integer, Set<Long>> entry : liveOn.entrySet()) {
+            if (entry.getKey() != current) mTilesAhead.addAll(entry.getValue());
+        }
         android.os.Trace.beginSection("Render.bindPanes");
         bindPanes(liveFrames);
         android.os.Trace.endSection();
@@ -4629,6 +4705,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         android.os.Trace.endSection();
         android.os.Trace.beginSection("Render.sizeSoon");
         sizeShownTerminalsSoon(liveFrames.keySet());
+        recordAheadSoon();
         android.os.Trace.endSection();
         android.os.Trace.beginSection("Render.focus");
         applyFocus();
@@ -5346,6 +5423,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         TerminalPaneController panes = mHost.panes();
         if (panes == null) return;
         boolean changed = false;
+        mOpensOwed = false;
         // The focused pane first: a shell asked for once (a failsafe one) is the pane's just opened.
         List<TilingPane> all = new ArrayList<>(allPanes());
         TilingPane focused = mStack.pane(mStack.focusedPaneId());
@@ -5364,6 +5442,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 continue;
             }
             if (hosted == null) {
+                if (opensLater(id)) continue;
                 TerminalSession shell = shellOf(id);
                 if (shell == null) {
                     // A new window, or one whose shell is gone: a shell in its directory once
@@ -5396,6 +5475,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     changed = true;
                 }
                 hosted = panes.openHostedFloat(shell, owner);
+                if (mOpensLeft > 0) mOpensLeft--;
             }
             frame.setNotReady(null);
             panes.attachHostedFloat(hosted, frame);

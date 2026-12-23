@@ -1188,13 +1188,18 @@ public final class ControlBarLayout {
      * share, the number the stack's writer draws at that rest.
      */
     private int settledBottomPx(int gapPx) {
-        return ControlBarPlacement.settledBottomPx(floorPx(), stackDrawnPx(true),
+        return settledBottomPx(floorPx(), gapPx);
+    }
+
+    /** {@link #settledBottomPx(int)} over {@code floorPx}, the least the bar stands over ({@link #floorPx}). */
+    private int settledBottomPx(int floorPx, int gapPx) {
+        return ControlBarPlacement.settledBottomPx(floorPx, stackDrawnPx(true),
             restTranslationPx(), gapPx);
     }
 
-    /** {@link #settledBottomPx} at the rest a launcher keyboard on its way down is going to. */
-    private int downRestBottomPx(int gapPx) {
-        return ControlBarPlacement.settledBottomPx(floorPx(), stackRestPx(false),
+    /** {@link #settledBottomPx(int, int)} at the rest a launcher keyboard on its way down is going to. */
+    private int downRestBottomPx(int floorPx, int gapPx) {
+        return ControlBarPlacement.settledBottomPx(floorPx, stackRestPx(false),
             com.termux.app.place.StackScene.keyboardTranslationPx(0f, heldKeysPx()), gapPx);
     }
 
@@ -1314,7 +1319,8 @@ public final class ControlBarLayout {
      * so a trip there and back resized every pane (12-16); they follow it again on the way back.
      * Home counts as in front while either the desktop or the bar's rows say so: on the way Home
      * the desktop says it first (leaving full screen lays the Workspaces out before the rows
-     * follow), on the way back the rows still say Home until they follow.
+     * follow), on the way back the rows still say Home until they follow. Before any Workspace was
+     * in front they stand on the Dock one will have ({@link #workspaceAhead}).
      */
     private boolean workspacesHeld() {
         return mWorkspacesLaidOut && homeAnywhere();
@@ -1329,7 +1335,7 @@ public final class ControlBarLayout {
         if (mWorkspaces == null || !(mWorkspaces.getLayoutParams() instanceof RelativeLayout.LayoutParams))
             return;
         if (workspacesHeld()) return;
-        // Only a Workspace's layout is held: a start on Home follows Home until one is in front.
+        // Only a layout made with a Workspace in front is held; until then the room is told ahead.
         if (!homeAnywhere()) mWorkspacesLaidOut = true;
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) mWorkspaces.getLayoutParams();
         boolean rail = form.isRail();
@@ -1414,15 +1420,17 @@ public final class ControlBarLayout {
         // the keyboard going down under it resize nothing. The room follows once it shuts.
         if (mBar.paletteOpen() && mRestRoomPx > 0) return;
         mRestRoomPx = form.isRail() ? 0 : thicknessPx(form);
-        int height = form.isRail() ? 0 : rowRoomPx(form);
         if (workspacesHeld()) return;
-        mWorkspaceRoomPx = mRestRoomPx;
+        boolean ahead = workspaceAhead(form);
+        int height = form.isRail() ? 0 : ahead ? px(mBar.workspaceLayoutDp(mBar.typing())) : rowRoomPx(form);
+        mWorkspaceRoomPx = ahead ? height : mRestRoomPx;
+        int floor = ahead && mBar.workspaceHasKeyboardHandle(form) ? peekTopPx() : floorPx();
         int side = marginPx();
         // A launcher keyboard on its way down counts at the rest it is going to, as the stack's
         // own stand does (stoodOnPx): the Workspaces take the room it gives back as it starts to
         // fall, under its keys, and are cut at its top while it falls (SlideFloor). Laid out at its
         // up rest they stood short over bare wallpaper until it landed (pong 12-19).
-        int bottom = keyboardGoingDown() ? downRestBottomPx(marginPx()) : settledBottomPx(marginPx());
+        int bottom = keyboardGoingDown() ? downRestBottomPx(floor, side) : settledBottomPx(floor, side);
         if (params.height == height && params.bottomMargin == bottom && params.leftMargin == side
             && params.rightMargin == side) return;
         params.height = height;
@@ -1430,6 +1438,16 @@ public final class ControlBarLayout {
         params.leftMargin = side;
         params.rightMargin = side;
         room.setLayoutParams(params);
+    }
+
+    /**
+     * Whether the room is a Workspace's told ahead: Home is in front and no Workspace has been since
+     * the start. Home's Dock is taller, so standing on it until the first visit resized every pane
+     * in the middle of that slide (pong 12-23). Beside a rail they follow Home as they stand: a
+     * phone's Workspaces have the same rail, a wide screen's a row, laid out on the first visit.
+     */
+    private boolean workspaceAhead(@NonNull ControlBarForm form) {
+        return !mWorkspacesLaidOut && homeAnywhere() && !form.isRail();
     }
 
     /**
@@ -1522,8 +1540,12 @@ public final class ControlBarLayout {
      * keyboard up, rows shown) takes its place, so the card costs nothing over the keyboard.
      */
     private int floorPx() {
-        return peekUnder() ? KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx(),
-            px(KEYBOARD_PEEK_DP)) : mLauncher.keptBottomPx();
+        return peekUnder() ? peekTopPx() : mLauncher.keptBottomPx();
+    }
+
+    private int peekTopPx() {
+        return KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx(),
+            px(KEYBOARD_PEEK_DP));
     }
 
     /** Whether the keyboard's peek card stands under the bar: a Workspace's row with the handle shown. */

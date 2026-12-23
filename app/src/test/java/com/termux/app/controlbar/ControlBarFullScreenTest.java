@@ -476,6 +476,43 @@ public class ControlBarFullScreenTest {
     }
 
     /**
+     * pong 12-23: after a start on Home the Workspaces stood on Home's taller Dock, so the first
+     * slide to one resized every pane (31 rows to 33) in the middle of the move.
+     */
+    @Test public void theFirstVisitAfterAStartOnHomeResizesNoWorkspace() {
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        front = Place.home(0);
+        bar.onFrontChanged();
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 100);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        layout.sync();
+        lay(host);
+        layout.sync();
+        lay(host);
+        assertTrue(bar.homeInFront());
+        int homeBar = bar.view().getHeight();
+        int height = workspaces.getHeight();
+
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        assertFalse(bar.homeInFront());
+        assertTrue("Home's Dock is not a Workspace's", bar.view().getHeight() != homeBar);
+        assertEquals("the Workspaces stood at their own size from the start", height, workspaces.getHeight());
+    }
+
+    /**
      * Review of fix/workspaces-keep-size-home: Home from a full-screen pane. The bar leaves full
      * screen before its rows say Home, and that change laid the Workspaces out above the room, so
      * every pane shrank on the way Home and grew back on the way back.

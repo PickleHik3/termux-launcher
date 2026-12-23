@@ -3884,7 +3884,7 @@ public class TilingDesktopTest {
 
     /**
      * A step's slide shows only the two places it runs between: the place it makes a neighbour
-     * gets its views when the slide settles, so building them never lands in the step's frame.
+     * gets its views once the slide has settled, so building them never lands in the step's frame.
      */
     @Test public void aStepBuildsItsNewNeighbourWhenTheSlideSettles() throws Exception {
         TilingStack stack = TilingStack.firstStart(1, null);
@@ -3901,6 +3901,7 @@ public class TilingDesktopTest {
         assertNotNull("the place it lands on has", host.panes.hostedFloatFor(HostedOwner.workspacePane(2)));
 
         idle();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(45L));
         assertNotNull("settled, the neighbour has its views", host.panes.hostedFloatFor(HostedOwner.workspacePane(3)));
     }
 
@@ -7320,6 +7321,69 @@ public class TilingDesktopTest {
         idle();
     }
 
+    /** Landed on Workspace 1 from Home, with two terminals in Workspace 2 that hold no views yet. */
+    @NonNull private TilingDesktop landedBesideAColdWorkspace() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, null);
+        for (int pane = 0; pane < 2; pane++) stack.openIn(Place.workspace(2), PaneSpec.shell(null), false);
+        stack.goTo(Place.home(1));
+        store.save(TilingDesktopStore.encode(stack, new HashMap<>()));
+        TilingDesktop desktop = start();
+        host.motion = true;
+        assertEquals("Workspace 1's alone", 1, host.panes.hostedFloats().size());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        assertEquals(1f, ((TilingDesktopView) desktop.view()).position(), 0f);
+        return desktop;
+    }
+
+    /** A landing opens none of the next place's terminals in its own frame, then one after another. */
+    @Test public void aLandingOpensTheNextPlacesTerminalsOneAtATime() throws Exception {
+        landedBesideAColdWorkspace();
+        assertEquals("the landing opens none", 1, host.panes.hostedFloats().size());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(45L));
+        assertEquals("then one", 2, host.panes.hostedFloats().size());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(45L));
+        assertEquals("then the next", 3, host.panes.hostedFloats().size());
+    }
+
+    @Test public void aFingerOpensTheTerminalsALandingLeftForLater() throws Exception {
+        TilingDesktop desktop = landedBesideAColdWorkspace();
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(false, 1));
+        assertEquals("no pane comes in empty", 3, host.panes.hostedFloats().size());
+        screen.cancel();
+        idle();
+    }
+
+    /** Navigation mode's pan goes past the landing's place too, by its own way in. */
+    @Test public void aNavigationPanOpensTheTerminalsALandingLeftForLater() throws Exception {
+        TilingDesktop desktop = landedBesideAColdWorkspace();
+        assertTrue(desktop.onTabHeld(desktop.stack().focusedPaneId()));
+        desktop.onNavigationMoved();
+        assertEquals("no pane comes in empty", 3, host.panes.hostedFloats().size());
+        idle();
+    }
+
+    /** Terminals that cannot start (no shell yet, or too many open) are asked for once, not on every turn. */
+    @Test public void terminalsThatCannotStartAreNotAskedForAgainAndAgain() throws Exception {
+        TilingDesktop desktop = landedBesideAColdWorkspace();
+        host.refused = 0;
+        host.refuseShells = true;
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(45L));
+        assertEquals("both asked for", 2, host.refused);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2L));
+        assertEquals("and left at that", 2, host.refused);
+        host.refuseShells = false;
+        idle();
+    }
+
+    @Test public void aStepOpensTheTerminalsOfThePlaceItGoesTo() throws Exception {
+        TilingDesktop desktop = landedBesideAColdWorkspace();
+        desktop.run(TilingInput.Command.DOWN);
+        assertEquals("no pane slides in empty", 3, host.panes.hostedFloats().size());
+        idle();
+    }
+
     /** The stack stands under the finger while it drags, whoever else touches a bar. */
     @Test public void theStackStandsUnderTheFingerWhileItDrags() {
         TilingDesktop desktop = start();
@@ -7515,8 +7579,13 @@ public class TilingDesktopTest {
         boolean refuseShells;
         /** Shells still given while {@link #refuseShells}. */
         int shellsLeft;
+        /** Shells asked for and not given. */
+        int refused;
         @Override @Nullable public TerminalSession createShell(@Nullable String cwd) {
-            if (refuseShells && shellsLeft-- <= 0) return null;
+            if (refuseShells && shellsLeft-- <= 0) {
+                refused++;
+                return null;
+            }
             TerminalSession shell = newShell();
             created.add(shell);
             cwds.add(cwd);
