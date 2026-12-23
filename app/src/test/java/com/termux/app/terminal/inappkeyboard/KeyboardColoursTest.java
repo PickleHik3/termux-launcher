@@ -134,13 +134,13 @@ public class KeyboardColoursTest {
         desk.moving = true;
         colours.sync();
         assertEquals("on its way down", 1f, desk.under, 0f);
-        assertTrue(colours.underStays());
+        assertEquals(desk.bed, colours.underInk());
 
         desk.moving = false;
         desk.shown = false;
         colours.sync();
         assertEquals(0f, desk.under, 0f);
-        assertFalse(colours.underStays());
+        assertEquals(0, colours.underInk());
     }
 
     @Test
@@ -153,16 +153,16 @@ public class KeyboardColoursTest {
             focus(7);
             picture(7, TEAL);
             until(() -> desk.share > 0f);
-            assertFalse("the wallpaper still shows most", colours.underStays());
+            assertEquals("the wallpaper still shows most", 0, colours.underInk());
             until(() -> desk.share >= 0.5f);
-            assertTrue(colours.underStays());
+            assertEquals(desk.bed, colours.underInk());
             until(() -> desk.share == 1f);
 
             focus(0);
             until(() -> desk.share < 1f);
-            assertTrue("on its way out", colours.underStays());
+            assertEquals("on its way out", desk.bed, colours.underInk());
             until(() -> desk.share < 0.5f);
-            assertFalse(colours.underStays());
+            assertEquals(0, colours.underInk());
             assertEquals("where the window stood it goes with the rest", desk.share, colours.underLeft(), 0f);
             float left = desk.share;
             assertTrue(left > 0f);
@@ -172,21 +172,48 @@ public class KeyboardColoursTest {
             assertTrue("from where it was, not from nothing", desk.share > left);
             until(() -> desk.share == 1f);
             assertEquals(colours.worn().bed, desk.bed);
-            assertTrue(colours.underStays());
+            assertEquals(desk.bed, colours.underInk());
 
             desk.shown = false;
             colours.sync();
             until(() -> desk.under < 1f);
-            assertTrue("the keyboard starts down", colours.underStays());
+            assertEquals("the keyboard starts down", desk.bed, colours.underInk());
             assertEquals("the window grows back over a whole colour", 1f, colours.underLeft(), 0f);
             until(() -> desk.under < 0.5f);
-            assertFalse(colours.underStays());
+            assertEquals(0, colours.underInk());
             until(() -> desk.under == 0f);
             assertFalse("the window covers it all", colours.underShows());
 
             desk.shown = true;
             colours.sync();
             assertTrue("from the first frame up", colours.underShows());
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+        }
+    }
+
+    /** Every colour in between would choose the Dock's ink again, each frame of the fade. */
+    @Test
+    public void theInkTurnsOnceOnTheWayFromOneWindowsColourToAnothers() {
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16L));
+        try {
+            desk.shown = true;
+            focus(7);
+            picture(7, TEAL);
+            int teal = desk.bed;
+            desk.animates = true;
+            java.util.Set<Integer> inks = new java.util.LinkedHashSet<>();
+            java.util.Set<Integer> beds = new java.util.LinkedHashSet<>();
+            focus(8);
+            picture(8, 0xFFF4F4F4);
+            until(() -> {
+                inks.add(colours.underInk());
+                beds.add(desk.bed);
+                return desk.bed == colours.worn().bed;
+            });
+            assertTrue("the colour itself goes evenly", beds.size() > 4);
+            assertEquals(java.util.Arrays.asList(teal, desk.bed), new java.util.ArrayList<>(inks));
         } finally {
             org.robolectric.shadows.ShadowChoreographer.setPaused(false);
         }

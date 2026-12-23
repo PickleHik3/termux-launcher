@@ -6346,8 +6346,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncNavigationIcons() {
         int on = mGroundStrip == null || mNavigationAtSide ? 0 : mGroundStrip.below();
-        if (on == 0 && !mNavigationAtSide && !isFloatingStyle() && mKeyboardColours.underStays()
-            && mKeyboardColours.under() >= 0.5f) on = mKeyboardBedColour;
+        if (on == 0 && !mNavigationAtSide && !isFloatingStyle() && mKeyboardColours.under() >= 0.5f)
+            on = mKeyboardColours.underInk();
         boolean dark = on != 0 && androidx.core.graphics.ColorUtils.calculateLuminance(on) > 0.5d;
         if (dark == mNavigationIconsDark || mGroundStrip == null) return;
         mNavigationIconsDark = dark;
@@ -9555,7 +9555,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         float share = mKeyboardColours.under();
         int before = strip.below();
         strip.setBelow(mKeyboardColours.underShows() ? mKeyboardBedColour : 0, mKeyboardBedEdge, share,
-            mKeyboardColours.underLeft(), mKeyboardColours.underStays());
+            mKeyboardColours.underLeft(), mKeyboardColours.underInk());
         armWorkspaceGround();
         if ((before == 0) != (strip.below() == 0)) syncGroundInk();
         syncNavigationIcons();

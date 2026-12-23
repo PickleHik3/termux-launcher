@@ -567,7 +567,7 @@ public class WorkspaceGroundTest {
         screen.strip.setStackPosition(1f, false);
         screen.strip.setStackHoles(new LoneWindow(screen, 90));
         screen.strip.setStackBare(true);
-        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, true);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, 0xFF013A4C);
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
         screen.strip.draw(new Canvas(drawn));
         assertEquals("from the window's edge", 0xFF013A4C, drawn.getPixel(50, 91));
@@ -606,7 +606,7 @@ public class WorkspaceGroundTest {
         screen.strip.setStackPosition(1f, false);
         screen.strip.setStackHoles(window);
         screen.strip.setStackBare(true);
-        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.2f, 1f, true);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.2f, 1f, 0xFF013A4C);
         float[] at = screen.at(screen.strip);
         android.graphics.Rect dock = new android.graphics.Rect((int) at[0], (int) at[1] + 95,
             (int) at[0] + 100, (int) at[1] + 135);
@@ -621,7 +621,7 @@ public class WorkspaceGroundTest {
         assertTrue("under it the colour is still coming", drawn.getPixel(50, 170) != 0xFF013A4C);
 
         // The focus goes to a terminal: the colour goes evenly, that band no later than the rest.
-        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.4f, 0.4f, false);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.4f, 0.4f, 0);
         drawn.eraseColor(0);
         screen.strip.draw(new Canvas(drawn));
         assertEquals(drawn.getPixel(50, 170), drawn.getPixel(50, 120));
@@ -634,7 +634,7 @@ public class WorkspaceGroundTest {
         screen.strip.setStackPosition(1f, false);
         screen.strip.setStackHoles(window);
         screen.strip.setStackBare(true);
-        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0f, 1f, false);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0f, 1f, 0);
         window.bottom = 90;
         screen.strip.followHoles();
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
@@ -650,7 +650,7 @@ public class WorkspaceGroundTest {
         screen.strip.setStackPosition(1f, false);
         screen.strip.setStackHoles(window);
         screen.strip.setStackBare(true);
-        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, true);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, 0xFF013A4C);
         float[] at = screen.at(screen.strip);
         android.graphics.Rect dock = new android.graphics.Rect((int) at[0], (int) at[1] + 95,
             (int) at[0] + 100, (int) at[1] + 135);
@@ -676,7 +676,7 @@ public class WorkspaceGroundTest {
         screen.strip.setStackPosition(1f, false);
         screen.strip.setStackHoles(window);
         screen.strip.setStackBare(true);
-        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, true);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, 0xFF013A4C);
         View dock = screen.add(10, 95, 80, 40);
         Bitmap wallpaper = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
         wallpaper.eraseColor(0xFFFF0000);
@@ -690,9 +690,9 @@ public class WorkspaceGroundTest {
         picture.setGround(ground);
 
         assertEquals(0, drawnBy(picture));
-        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.6f, 1f, true);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.6f, 1f, 0xFF013A4C);
         assertEquals("while the colour comes", 0xFFFF0000, drawnBy(picture));
-        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, true);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, 0xFF013A4C);
         window.bottom = 120;
         screen.strip.followHoles();
         assertEquals("over the window", 0xFFFF0000, drawnBy(picture));

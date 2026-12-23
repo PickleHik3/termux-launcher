@@ -475,7 +475,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     private int mBelow;
     private int mBelowEdge;
     private float mBelowShare;
-    private boolean mBelowStays;
+    private int mBelowInk;
     @NonNull private final Paint mBelowEdgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final android.graphics.Outline mBelowOutline = new android.graphics.Outline();
     @NonNull private final Rect mBelowCard = new Rect();
@@ -509,13 +509,13 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * on that window's own colour. The glass standing there draws it too, with a hairline in
      * {@code edge} round a card ({@link #edgeBelow}). Nothing under windows side by side, which
      * the wallpaper shows between. What the window leaves as it makes room for the keyboard wears
-     * it at {@code left}: whole at once as the colour comes. {@code stays} while what stands on it
-     * takes its ink from it.
+     * it at {@code left}: whole at once as the colour comes. {@code ink} is the colour what stands
+     * on it takes its ink from, 0 while that is the glass still.
      */
-    public void setBelow(int color, int edge, float share, float left, boolean stays) {
+    public void setBelow(int color, int edge, float share, float left, int ink) {
         float held = (color >>> 24) == 0 ? 0f : Math.max(0f, Math.min(1f, share));
         left = (color >>> 24) == 0 ? 0f : left;
-        mBelowStays = stays;
+        mBelowInk = ink;
         if (color == mBelow && edge == mBelowEdge && held == mBelowShare && left == mBelowLeft) return;
         boolean was = belowInSight();
         mBelow = color;
@@ -529,11 +529,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     /**
-     * The colour that stays under the bare window ({@link #setBelow}); 0 for none, or while no
-     * bare window is in front. What stands there takes its ink from it.
+     * The colour what stands under the bare window takes its ink from ({@link #setBelow}); 0 for
+     * none, or while no bare window is in front.
      */
     public int below() {
-        return mBelowStays && mStackBare >= 0.5f && mStackShare >= 0.5f ? mBelow : 0;
+        return mStackBare >= 0.5f && mStackShare >= 0.5f ? mBelowInk : 0;
     }
 
     /** Whether the colour covers all of {@code view}, whole: nothing the view draws under it shows. */
@@ -552,12 +552,12 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
 
     /** What {@code read} answers with no colour under the window: for chrome that does not stand there. */
     public int readWithoutBelow(@NonNull java.util.function.IntSupplier read) {
-        boolean stays = mBelowStays;
-        mBelowStays = false;
+        int ink = mBelowInk;
+        mBelowInk = 0;
         try {
             return read.getAsInt();
         } finally {
-            mBelowStays = stays;
+            mBelowInk = ink;
         }
     }
 

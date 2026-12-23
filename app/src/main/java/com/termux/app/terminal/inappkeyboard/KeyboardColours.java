@@ -76,6 +76,8 @@ public final class KeyboardColours {
     @ColorInt private int mBed;
     @ColorInt private int mEdge;
     private float mShare;
+    /** {@link #underInk}: the bed at the nearer end of a fade. */
+    @ColorInt private int mInk;
     /** How far the screen under the window has come up, and whether it is up or coming. */
     private float mUp;
     private boolean mStands;
@@ -110,11 +112,13 @@ public final class KeyboardColours {
     }
 
     /**
-     * Whether what stands on the screen under the window takes its ink from the colour: from halfway
-     * as it comes, to halfway as it goes.
+     * The colour what stands on the screen under the window takes its ink from; 0 while that is
+     * still, or again, the glass there. It turns once in a fade, halfway.
      */
-    public boolean underStays() {
-        return mUp >= 0.5f && (mFade == null ? mWorn != null : mShare >= 0.5f);
+    @ColorInt
+    public int underInk() {
+        boolean stands = mUp >= 0.5f && (mFade == null ? mWorn != null : mShare >= 0.5f);
+        return stands ? mInk : 0;
     }
 
     /** The focus, the keyboard or its theme changed: compares, and does nothing when nothing did. */
@@ -183,7 +187,9 @@ public final class KeyboardColours {
         float shareFrom = mShare;
         int bedFrom = shareFrom > 0f ? mBed : bedTo;
         int edgeFrom = shareFrom > 0f ? mEdge : edgeTo;
+        int inkFrom = shareFrom > 0f ? mInk : bedTo;
         if (!fades) {
+            mInk = bedTo;
             show(bedTo, edgeTo, shareTo, 1f);
             return;
         }
@@ -192,6 +198,7 @@ public final class KeyboardColours {
         fade.addUpdateListener(a -> {
             if (mFade != a) return;
             float t = (float) a.getAnimatedValue();
+            mInk = t < 0.5f ? inkFrom : bedTo;
             if (t < 1f) show(GroundBands.lerp(bedFrom, bedTo, t), GroundBands.lerp(edgeFrom, edgeTo, t),
                 shareFrom + (shareTo - shareFrom) * t, t);
         });
@@ -199,6 +206,7 @@ public final class KeyboardColours {
             @Override public void onAnimationEnd(Animator animation) {
                 if (mFade != animation) return;
                 mFade = null;
+                mInk = bedTo;
                 show(bedTo, edgeTo, shareTo, 1f);
             }
         });
