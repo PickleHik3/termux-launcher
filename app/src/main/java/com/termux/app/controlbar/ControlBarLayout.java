@@ -352,6 +352,7 @@ public final class ControlBarLayout {
         if (mFullScreen == fullScreen) return;
         mFullScreen = fullScreen;
         // At once, in the pass that asked: the handle and the Workspaces' room change together.
+        syncSearchGrowth(mBar.form());
         syncWorkspaces(mBar.form());
         syncSearch(mBar.form());
         syncHandle();
@@ -649,15 +650,28 @@ public final class ControlBarLayout {
         if (mSearch != null && workspacesHeld()) return;
         int growth = mSearch == null ? 0
             : form.isRail() || mFullScreen ? -searchRoomPx() : thicknessPx(form) - rowRoomPx(form);
+        boolean comesOrGoes = mSearchGrowthTold != (mSearch != null);
+        mSearchGrowthTold = mSearch != null;
         if (growth == mSearchGrowthPx) return;
         mSearchGrowthPx = growth;
-        if (mSearchGrowthListener != null) mSearchGrowthListener.accept(growth);
+        if (mSearchGrowthListener != null) mSearchGrowthListener.onSearchGrowth(growth, comesOrGoes);
     }
 
-    @Nullable private java.util.function.IntConsumer mSearchGrowthListener;
+    /** Hears how much of the Workspaces' height is the search's. */
+    public interface SearchGrowthListener {
+        /**
+         * The strip leaves them {@code px} more height than the Dock; negative takes it.
+         * {@code comesOrGoes}: the next pass changes their height by the difference. Else what the
+         * Dock would take changed under an open strip, or full screen did.
+         */
+        void onSearchGrowth(int px, boolean comesOrGoes);
+    }
 
-    /** Sets who hears how much more height, px, the search's strip leaves the Workspaces than the Dock; negative takes it. */
-    public void setSearchGrowthListener(@Nullable java.util.function.IntConsumer listener) {
+    /** Whether the growth last told was an open strip's. */
+    private boolean mSearchGrowthTold;
+    @Nullable private SearchGrowthListener mSearchGrowthListener;
+
+    public void setSearchGrowthListener(@Nullable SearchGrowthListener listener) {
         mSearchGrowthListener = listener;
     }
 

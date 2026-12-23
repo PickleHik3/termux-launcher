@@ -3838,6 +3838,7 @@ public final class TerminalView extends View {
                 if (mTerminalCursorBlinkerRunnable != null)
                     mTerminalCursorBlinkerRunnable.setEmulator(mEmulator);
                 mTopRow = 0;
+                mFindLiftRows = 0;
                 clearScrollOffset();
                 scrollTo(0, 0);
                 // Reflow moved every cell, so the remembered cursor cell no longer means anything.
@@ -4537,6 +4538,12 @@ public final class TerminalView extends View {
                     mTransparentFrameOverlayColor);
                 canvas.clipRect(0f, fillClipTop - drawOffset, getWidth(), getHeight() - drawOffset);
                 canvas.translate(0f, -fillRows * (float) mRenderer.mFontLineSpacing);
+            }
+            // Rows a search moved out over the top stay out of the top inset too.
+            if (mTextTopInsetPx > 0 && findLiftRows() > 0) {
+                mRenderer.clearFrame(mEmulator, canvas, mUseTransparentFrameClear,
+                    mTransparentFrameOverlayColor);
+                canvas.clipRect(0f, mTextTopInsetPx - drawOffset, getWidth(), getHeight() - drawOffset);
             }
             // Between row crossings a smooth scroll only moves the grid, so it is drawn from a
             // recording made at zero translation; the translation above stays outside it. A held
@@ -5311,7 +5318,10 @@ public final class TerminalView extends View {
      */
     public void setFindOverlay(@Nullable TerminalFindOverlay overlay) {
         mFindOverlay = overlay;
-        if (overlay == null) mFindLiftRows = 0;
+        if (overlay == null && mFindLiftRows != 0) {
+            mFindLiftRows = 0;
+            notifyCursorTrailSnap();
+        }
         invalidate();
     }
 
@@ -5352,7 +5362,11 @@ public final class TerminalView extends View {
     private int mFindLiftRows;
 
     private int findLiftRows() {
-        return mFindLiftRows == 0 ? 0 : Math.min(mFindLiftRows, mEmulator.mRows - rowsInSight());
+        if (mFindLiftRows == 0) return 0;
+        int lift = Math.min(mFindLiftRows, mEmulator.mRows - rowsInSight());
+        // Scrolled back to the oldest rows it is given up, or they would stay over the top.
+        return mTopRow == 0 ? lift
+            : Math.min(lift, Math.max(0, mEmulator.getContent().historyRows() + mTopRow));
     }
 
     /** The rows that fit in this view: a very short one shows fewer than the four a session has at least. */

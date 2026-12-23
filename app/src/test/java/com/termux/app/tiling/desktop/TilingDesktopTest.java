@@ -1248,7 +1248,7 @@ public class TilingDesktopTest {
         int height = view.getHeight();
         int bottom = inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight();
         for (int growth : new int[] {90, 0}) {
-            desktop.setSearchGrowthPx(growth);
+            desktop.setSearchGrowthPx(growth, true);
             view.measure(View.MeasureSpec.makeMeasureSpec(view.getWidth(), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(height + growth, View.MeasureSpec.EXACTLY));
             view.layout(view.getLeft(), view.getTop(), view.getRight(), view.getTop() + height + growth);

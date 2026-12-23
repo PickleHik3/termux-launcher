@@ -5781,12 +5781,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * Scrollback search now gives the Workspaces {@code px} of height, its strip being shorter than
-     * the Dock it stands in for, or takes it away (negative), in the layout pass that follows. The
-     * panes keep lying the way they lay, and are placed for the new room ahead of that pass, so no
-     * frame shows them at their old size, cut at the new room's edge.
+     * the Dock it stands in for, or takes it away (negative). The panes keep lying the way they lay.
+     * With {@code inNextPass} the layout pass that follows changes the view by the difference: they
+     * are placed for the new room ahead of it, so no frame shows them at their old size, cut at the
+     * new room's edge.
      */
-    public void setSearchGrowthPx(int px) {
+    public void setSearchGrowthPx(int px, boolean inNextPass) {
         if (px == mSearchGrowthPx) return;
+        if (!inNextPass) {
+            mSearchGrowthPx = px;
+            mView.post(this::render);
+            return;
+        }
         int ahead = mView.getHeight() > 0 ? mRoomAheadPx + px - mSearchGrowthPx : 0;
         mSearchGrowthPx = px;
         onRoomChanging();

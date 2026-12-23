@@ -67,6 +67,7 @@ public class ControlBarRideViewTest {
     /** Home in front: its bar is two rows with the keyboard down. */
     private boolean homeFront;
     private int searchGrowth;
+    private boolean searchCameOrWent;
     /** Global's Corners, px. */
     private float corner;
     /** The room Android's navigation keeps at the screen's bottom. */
@@ -194,7 +195,10 @@ public class ControlBarRideViewTest {
         host.addView(workspaces, 0, new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         layout = layoutOver(workspaces);
-        layout.setSearchGrowthListener(px -> searchGrowth = px);
+        layout.setSearchGrowthListener((px, comesOrGoes) -> {
+            searchGrowth = px;
+            searchCameOrWent = comesOrGoes;
+        });
         bar.view().setLayoutParams(layout.firstParams());
         View strip = new View(host.getContext());
         RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0);
@@ -265,6 +269,12 @@ public class ControlBarRideViewTest {
         settle();
         assertEquals(full - 60, workspaces.getBottom());
         assertEquals(-60, searchGrowth);
+        assertTrue(searchCameOrWent);
+        layout.setFullScreen(false);
+        assertTrue("told ahead of the pass that brings the tiled room", searchGrowth > 0);
+        assertFalse("which changes by more than the search's share", searchCameOrWent);
+        layout.setFullScreen(true);
+        settle();
         homeFront = true;
         bar.onFrontChanged();
         layout.setFullScreen(false);

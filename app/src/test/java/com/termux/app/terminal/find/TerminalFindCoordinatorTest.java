@@ -223,6 +223,9 @@ public class TerminalFindCoordinatorTest {
         float top = mView.getRowTopPixels(litRows().first() - mView.getTopRow());
         assertTrue("whole row in sight, at " + top, top >= 0 && top + spacing <= height);
         assertEquals("a touch lands on it", (int) litRows().first(), mView.getCursorY(top + spacing / 2f));
+        mView.setTopRow(-mView.mEmulator.getContent().historyRows());
+        assertEquals("the oldest line is in reach", atRest, mView.getRowTopPixels(0), 0f);
+        mView.setTopRow(0);
         mFind.cancel();
         assertEquals(atRest, mView.getRowTopPixels(0), 0f);
     }
