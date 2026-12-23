@@ -8,6 +8,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
@@ -27,8 +28,9 @@ import com.termux.app.material.M3;
 import com.termux.app.window.WindowLayers;
 
 /**
- * The card a held Dock button raises over itself ({@link DockHintText}): its name, what it does and
- * one row. The finger that raised it is still the Dock's, so the Dock hands its moves here: on the
+ * The card a held Dock button raises over itself ({@link DockHintText}): its name, what it does, in
+ * words and for some in pictures ({@link DockPreview}), and one row. The pictures play once as the card
+ * comes and again at a tap; that runs nothing the button does. The finger that raised it is still the Dock's, so the Dock hands its moves here: on the
  * row (or anywhere on the card, when the row holds the button) the row lights. Lifted elsewhere,
  * the card stays a while for a tap; a press outside it takes it down.
  */
@@ -46,6 +48,9 @@ final class DockHintCard {
     private static final float ROW_DP = 44f;
     private static final float GAP_DP = 10f;
     private static final float EDGE_DP = 12f;
+    /** The play again button and its icon. */
+    private static final float REPLAY_DP = 40f;
+    private static final float REPLAY_ICON_DP = 20f;
 
     @NonNull private final View mOwner;
     @NonNull private final Listener mListener;
@@ -56,6 +61,9 @@ final class DockHintCard {
     @Nullable private DockHintText mHint;
     @Nullable private View mCard;
     @Nullable private TextView mRow;
+    @Nullable private DockPreviewView mPictures;
+    /** The finger is on the pictures: lifted there, they play again. */
+    private boolean mOnPictures;
     /** The finger has held the button from here: its lift takes the card down. */
     private boolean mHeld;
 
@@ -72,6 +80,12 @@ final class DockHintCard {
     @Nullable
     DockHintText hint() {
         return isShowing() ? mHint : null;
+    }
+
+    @VisibleForTesting
+    @Nullable
+    DockPreviewView pictures() {
+        return mPictures;
     }
 
     /**
@@ -96,9 +110,18 @@ final class DockHintCard {
         LinearLayout body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(0, pad, 0, pad / 2);
-        body.addView(words(context, hint.title, M3.onSurface(context), 15f, true, pad));
+        DockPreviewView pictures = hint.preview == null ? null : new DockPreviewView(context, hint.preview);
+        TextView title = words(context, hint.title, M3.onSurface(context), 15f, true, pad);
+        body.addView(title);
         if (hint.line.length() > 0) body.addView(words(context, hint.line, M3.onSurfaceVariant(context), 13f, false, pad));
         if (hint.up != null) body.addView(words(context, hint.up, M3.onSurfaceVariant(context), 13f, false, pad));
+        if (pictures != null) {
+            LinearLayout.LayoutParams picturesParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            picturesParams.setMargins(pad, pad, pad, 0);
+            body.addView(pictures, picturesParams);
+            pictures.setOnClickListener(v -> replay());
+        }
         TextView row = words(context, hint.row, MaterialColors.getColor(mOwner,
             androidx.appcompat.R.attr.colorPrimary, M3.onSurface(context)), 14f, true, pad / 2);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -111,9 +134,29 @@ final class DockHintCard {
         rowParams.setMargins(pad / 2, pad / 2, pad / 2, 0);
         body.addView(row, rowParams);
 
+        Rect over = new Rect(cell);
+        if (host != null) {
+            // A layer popup places in the window's coordinates, a window popup on the screen's.
+            mOwner.getLocationOnScreen(mAt);
+            int screenX = mAt[0];
+            int screenY = mAt[1];
+            mOwner.getLocationInWindow(mAt);
+            over.offset(mAt[0] - screenX, mAt[1] - screenY);
+        }
         int widest = Math.max(1, Math.min(Math.round(WIDTH_DP * density), viewport.width() - 2 * edge));
-        body.measure(View.MeasureSpec.makeMeasureSpec(widest, View.MeasureSpec.AT_MOST),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        ImageView replay = pictures == null || !pictures.moves() ? null : replayButton(context, density);
+        int replaySize = Math.round(REPLAY_DP * density);
+        // The title ends short of the button in the card's corner.
+        if (replay != null) title.setPaddingRelative(pad, 0, replaySize, 0);
+        measure(body, widest, pictures != null);
+        if (pictures != null && body.getMeasuredHeight() > room(over, viewport, edge, gap, rail)) {
+            // A short screen with the keyboard up: the words alone, clear of the finger.
+            body.removeView(pictures);
+            title.setPaddingRelative(pad, 0, pad, 0);
+            pictures = null;
+            replay = null;
+            measure(body, widest, false);
+        }
         int width = body.getMeasuredWidth();
         int height = body.getMeasuredHeight();
 
@@ -122,6 +165,14 @@ final class DockHintCard {
         PopupGlass glass = new PopupGlass(context, mOwner, look, PopupGlassPolicy.kind(layered, look.blurDp));
         FrameLayout slab = glass.root();
         slab.addView(body, new FrameLayout.LayoutParams(width, height));
+        if (replay != null) {
+            // Level with the title, its icon ending where the words do; over the body, so that all of it takes a touch.
+            FrameLayout.LayoutParams replayParams = new FrameLayout.LayoutParams(replaySize, replaySize,
+                Gravity.TOP | Gravity.END);
+            replayParams.topMargin = Math.max(0, pad + (title.getMeasuredHeight() - replaySize) / 2);
+            replayParams.setMarginEnd(pad - replay.getPaddingRight());
+            slab.addView(replay, replayParams);
+        }
         PopupWindow popup = layered ? new LayerPopupWindow(mOwner, slab, width, height)
             : new PopupWindow(slab, width, height, false);
         if (layered) popup.setBackgroundDrawable(null);
@@ -132,24 +183,55 @@ final class DockHintCard {
             if (mPopup == popup) forget();
         });
 
-        Rect over = new Rect(cell);
-        if (host != null) {
-            // A layer popup places in the window's coordinates, a window popup on the screen's.
-            mOwner.getLocationOnScreen(mAt);
-            int screenX = mAt[0];
-            int screenY = mAt[1];
-            mOwner.getLocationInWindow(mAt);
-            over.offset(mAt[0] - screenX, mAt[1] - screenY);
-        }
         mPopup = popup;
         mHint = hint;
         mCard = slab;
         mRow = row;
+        mPictures = pictures;
+        mOnPictures = false;
         mHeld = false;
         int[] at = place(width, height, over, viewport, edge, gap, rail);
         popup.showAtLocation(mOwner, Gravity.TOP | Gravity.LEFT, at[0], at[1]);
         slab.announceForAccessibility(hint.title + ". " + hint.line);
+        if (pictures != null) pictures.play();
         return true;
+    }
+
+    /** As wide as its words need, {@code widest} at most; with pictures, that wide. */
+    private static void measure(@NonNull View body, int widest, boolean pictures) {
+        body.measure(View.MeasureSpec.makeMeasureSpec(widest,
+                pictures ? View.MeasureSpec.EXACTLY : View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+    }
+
+    /** The most a card can be tall and still stand clear of {@code cell} ({@link #place}). */
+    @VisibleForTesting
+    static int room(@NonNull Rect cell, @NonNull Rect viewport, int edge, int gap, boolean rail) {
+        if (rail) return viewport.height() - 2 * edge;
+        return Math.max(cell.top - gap - viewport.top, viewport.bottom - cell.bottom - gap) - edge;
+    }
+
+    @NonNull
+    private ImageView replayButton(@NonNull Context context, float density) {
+        ImageView replay = new ImageView(context);
+        replay.setImageResource(com.termux.R.drawable.ic_ms_restart_alt);
+        replay.setImageTintList(android.content.res.ColorStateList.valueOf(M3.onSurfaceVariant(context)));
+        int inner = Math.round((REPLAY_DP - REPLAY_ICON_DP) / 2f * density);
+        replay.setPadding(inner, inner, inner, inner);
+        replay.setContentDescription(context.getString(com.termux.R.string.dock_hint_replay));
+        replay.setBackground(PhysicalSurfaceViews.rowStateLayer(context,
+            PhysicalSurfaceViews.spec(context, PhysicalSurface.Level.RAISED)));
+        replay.setOnClickListener(v -> replay());
+        return replay;
+    }
+
+    /** The pictures play again, and the card stays for them. */
+    private void replay() {
+        DockPreviewView pictures = mPictures;
+        if (!isShowing() || pictures == null) return;
+        pictures.play();
+        mOwner.removeCallbacks(mExpire);
+        mOwner.postDelayed(mExpire, stayMs());
     }
 
     /**
@@ -183,16 +265,23 @@ final class DockHintCard {
         TextView row = mRow;
         View card = mCard;
         if (!isShowing() || hint == null || row == null || card == null) return false;
-        View zone = hint.holds ? card : row;
-        zone.getLocationOnScreen(mAt);
-        mHit.set(mAt[0], mAt[1], mAt[0] + zone.getWidth(), mAt[1] + zone.getHeight());
-        boolean on = mHit.contains((int) rawX, (int) rawY);
+        boolean on = under(hint.holds ? card : row, rawX, rawY);
         if (on && hint.holds) mHeld = true;
         row.setPressed(on || mHeld);
-        return on;
+        mOnPictures = mPictures != null && under(mPictures, rawX, rawY);
+        return on || mOnPictures;
     }
 
-    /** The finger lifted: a row under it is chosen, a held button's card goes, else the card stays a while. */
+    private boolean under(@NonNull View zone, float rawX, float rawY) {
+        zone.getLocationOnScreen(mAt);
+        mHit.set(mAt[0], mAt[1], mAt[0] + zone.getWidth(), mAt[1] + zone.getHeight());
+        return mHit.contains((int) rawX, (int) rawY);
+    }
+
+    /**
+     * The finger lifted: a row under it is chosen, pictures under it play again, a held button's card
+     * goes, else the card stays a while.
+     */
     void lift() {
         DockHintText hint = mHint;
         TextView row = mRow;
@@ -201,12 +290,20 @@ final class DockHintCard {
             dismiss();
         } else if (row.isPressed()) {
             choose();
+        } else if (mOnPictures) {
+            mOnPictures = false;
+            replay();
         } else {
             mOwner.postDelayed(mExpire, stayMs());
         }
     }
 
+    /** {@link #STAY_MS}, or what the user's accessibility settings ask for, once the pictures have played. */
     private long stayMs() {
+        return wordsStayMs() + (mPictures == null ? 0L : mPictures.playMs());
+    }
+
+    private long wordsStayMs() {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return STAY_MS;
         android.view.accessibility.AccessibilityManager access =
             mOwner.getContext().getSystemService(android.view.accessibility.AccessibilityManager.class);
@@ -233,6 +330,8 @@ final class DockHintCard {
         mHint = null;
         mCard = null;
         mRow = null;
+        mPictures = null;
+        mOnPictures = false;
         mHeld = false;
     }
 

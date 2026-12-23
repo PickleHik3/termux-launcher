@@ -255,6 +255,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return false;
         }
 
+        /** {@code cue} may play now: takes its one showing. False when it was shown before. */
+        default boolean onCue(@NonNull DockCue cue) {
+            return false;
+        }
+
+        /** Whether a new pane goes on the right of the one in front, not below it. */
+        default boolean joinsBeside() {
+            return true;
+        }
+
         /**
          * The held button {@code item} was slid along the Dock: it lifts, and the finger, now at
          * ({@code x}, {@code y}) of {@code geometry}, carries it. False where it cannot be moved.
@@ -991,7 +1001,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (glyph != 0) mToolIcons.put(tool, icon(glyph));
         }
         mNavGlyph = new NavigationGlyph(mNavMotion, mKit.density);
-        mToolIcons.put(ControlBarTool.NAVIGATION, mNavGlyph);
+        mCues = new DockCues(context, new CueStage());
+        mToolIcons.put(ControlBarTool.NAVIGATION, mCues.wear(DockModes.Mode.NAVIGATION, mNavGlyph, mNavGlyph));
+        Drawable mouse = icon(toolGlyphRes(ControlBarTool.MOUSE_MODE));
+        mToolIcons.put(ControlBarTool.MOUSE_MODE, mCues.wear(DockModes.Mode.TRACKPAD, mouse, mouse));
+        mCues.wear(DockModes.Mode.FIT_PANES, icon(R.drawable.ic_dk_window_fit), icon(R.drawable.ic_dk_window_fit_off));
+        mCues.wear(DockModes.Mode.AUTO_TILE, icon(R.drawable.ic_dk_auto_tile_on), icon(R.drawable.ic_dk_auto_tile_off));
         mRunMoreIcon = icon(R.drawable.ic_editor_chevron_right);
         mKindIcons.put(PaneKind.SHELL, icon(R.drawable.ic_ms_terminal));
         mKindIcons.put(PaneKind.LINUX_APP, icon(R.drawable.ic_distro_linux));
@@ -1007,6 +1022,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mTools.setPlates(mButtonPills);
         mButtonDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
         mTurnDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
+        mButtonDrawer.setCues(mCues);
+        mTurnDrawer.setCues(mCues);
         mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb);
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
@@ -3398,9 +3415,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Whether the reel may travel to a new place: animations are on and the bar is on screen. */
     private boolean reelMayTravel() {
-        Context context = getContext();
-        return isAttachedToWindow() && getHeight() > 0 && ValueAnimator.areAnimatorsEnabled()
-            && !com.termux.app.AnimationSpeed.isOff(context) && !ReducedMotion.isEnabled(context);
+        return isAttachedToWindow() && getHeight() > 0 && DockCues.mayMove(getContext());
     }
 
     /**
@@ -3450,14 +3465,90 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     @Nullable
     private RectF navCell() {
-        int at = mToolOrder.indexOf(ControlBarTool.NAVIGATION);
-        if (at >= 0) return mToolLabels.containsKey(ControlBarTool.NAVIGATION) ? null : mToolCells.get(at);
+        if (mToolOrder.contains(ControlBarTool.NAVIGATION)) return toolGlyphCell(ControlBarTool.NAVIGATION);
         for (int i = 0; mTurning && i < mTurnItems.size() && i < mTurnCells.size(); i++) {
             com.termux.app.controlbar.dock.DockButton button = mTurnItems.get(i).button();
             if (button != null && button.label() == null
                 && DockButtonLook.toolOf(button.tap()) == ControlBarTool.NAVIGATION) return mTurnCells.get(i);
         }
         return null;
+    }
+
+    /** The cell {@code tool} stands in with its glyph; null with none placed, or one that wears a Label. */
+    @Nullable
+    private RectF toolGlyphCell(@NonNull ControlBarTool tool) {
+        int at = mToolOrder.indexOf(tool);
+        return at < 0 || at >= mToolCells.size() || mToolLabels.containsKey(tool) ? null : mToolCells.get(at);
+    }
+
+    /** The buttons that turn a mode on and off, and the cue one of them may be playing. */
+    @NonNull private final DockCues mCues;
+
+    /** The modes as the desktop has them: their buttons show it, and one just changed may play its cue. */
+    void setModes(@NonNull DockModes modes) {
+        if (!mCues.setModes(modes)) return;
+        invalidate();
+        mAccess.invalidateRoot();
+    }
+
+    /** Whether each mode is on, as its button shows it. */
+    @NonNull
+    DockCues cues() {
+        return mCues;
+    }
+
+    /** This bar as its cues see it. */
+    private final class CueStage implements DockCues.Stage {
+        @NonNull private final Rect mShown = new Rect();
+
+        @Nullable
+        @Override
+        public RectF cell(@NonNull DockModes.Mode mode) {
+            if (mTurning || mStaged) return null;
+            if (mode == DockModes.Mode.NAVIGATION) return toolGlyphCell(ControlBarTool.NAVIGATION);
+            if (mode == DockModes.Mode.TRACKPAD) return toolGlyphCell(ControlBarTool.MOUSE_MODE);
+            for (int i = 0; i < mButtonItems.size() && i < mButtonCells.size(); i++) {
+                com.termux.app.controlbar.dock.DockButton button = mButtonItems.get(i).button();
+                if (button != null && DockButtonLook.face(button) == DockButtonLook.Face.ACTION_ICON
+                    && DockModes.Mode.of(button.tap()) == mode) return mButtonCells.get(i);
+            }
+            return null;
+        }
+
+        @Override
+        public void repaint(@NonNull RectF cell, boolean onAnimation) {
+            invalidatePart(cell, onAnimation);
+        }
+
+        @Override
+        public boolean onScreen() {
+            return isAttachedToWindow() && isShown() && !mPicturing && getGlobalVisibleRect(mShown);
+        }
+
+        @Override
+        public boolean take(@NonNull DockCue cue) {
+            return mListener.onCue(cue);
+        }
+
+        @Override
+        public boolean joinsBeside() {
+            return mListener.joinsBeside();
+        }
+
+        @Override
+        public int ink() {
+            return mKit.ink;
+        }
+
+        @Override
+        public int accent() {
+            return mKit.accent;
+        }
+
+        @Override
+        public float density() {
+            return mKit.density;
+        }
     }
 
     /** A press landed: how the glyph moves for it. */
@@ -6164,6 +6255,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         drawWorkspaceCapsule(canvas, mWorkspaceLeft);
         drawWorkspaceCapsule(canvas, mWorkspaceRight);
         prepareNav();
+        mCues.beforeDraw();
         mTools.draw(canvas, mLitTools, mToolPressed, mPinned, mPinnedFirst, mDotPackages, !mDeckShown);
         if (mFrequent.onRail()) mTools.drawApps(canvas, mFrequent.cells, mFrequent.shown(), 0, mDotPackages);
         if (!mRunMore.isEmpty()) {
@@ -7400,6 +7492,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     @Override
+    public void onVisibilityAggregated(boolean visible) {
+        super.onVisibilityAggregated(visible);
+        if (!visible) mCues.cancel();
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
         if (mTopSpot != null) mTopSpot.detached();
         if (mArrivalAnimator != null) mArrivalAnimator.cancel();
@@ -7410,6 +7508,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         removeCallbacks(mNavSettle);
         mScreenFinger.release();
         mNavMotion.reset();
+        mCues.cancel();
         mReadingDrawer.releaseCover();
         mReel.snap();
         cancelButton();
@@ -8459,6 +8558,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (up != null) {
             node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(SECOND_KEY_ACTION,
                 getContext().getString(R.string.dock_button_second_key, spokenAct(up))));
+        }
+        Boolean on = mCues.on(button.tap());
+        if (on != null) {
+            node.setSelected(on);
+            node.setStateDescription(getContext().getString(on ? R.string.dock_editor_on : R.string.dock_editor_off));
         }
         int mod = DockButtonLook.modifierIndex(button);
         if (mod >= 0) {

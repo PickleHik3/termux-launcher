@@ -7,6 +7,6 @@
     <string name="tips_home_hold">Segure um ponto vazio do Início para o menu: editar o Início, adicionar um widget, trocar o papel de parede ou abrir um terminal flutuante.</string>
     <string name="tips_dismiss">Dispensar dica</string>
     <string name="tips_settings_title">Dicas</string>
-    <string name="tips_settings_summary">Mostrar de novo as dicas no Início</string>
-    <string name="tips_settings_done">As dicas voltarão a aparecer no Início</string>
+    <string name="tips_settings_summary">Mostrar de novo as dicas no Início e no Dock</string>
+    <string name="tips_settings_done">As dicas voltarão a aparecer</string>
 </resources>

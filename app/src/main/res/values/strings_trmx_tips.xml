@@ -7,6 +7,6 @@
     <string name="tips_home_hold">Hold empty Home for its menu: edit Home, add a widget, change the wallpaper or open a floating terminal.</string>
     <string name="tips_dismiss">Dismiss tip</string>
     <string name="tips_settings_title">Tips</string>
-    <string name="tips_settings_summary">Show the hints on Home again</string>
-    <string name="tips_settings_done">The hints will show on Home again</string>
+    <string name="tips_settings_summary">Show the hints on Home and the Dock again</string>
+    <string name="tips_settings_done">The hints will show again</string>
 </resources>

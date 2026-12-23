@@ -186,6 +186,27 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return false;
         }
 
+        /** Who the Workspace in front is, across renumbering; 0 on Home. */
+        default long frontUid() {
+            return Math.max(0, front().workspaceNumber());
+        }
+
+        /** What Split ({@code otherWay}: Split the other way) would do now. */
+        @NonNull default com.termux.app.tiling.SplitOutcome splitOutcome(boolean otherWay) {
+            return com.termux.app.tiling.SplitOutcome.BESIDE;
+        }
+
+        /** What Float, Pop out, Maximise or Full screen would do now to the pane in front. */
+        @NonNull default com.termux.app.tiling.PaneOutcome paneOutcome(
+            @NonNull com.termux.app.tiling.TilingInput.Command command) {
+            return com.termux.app.tiling.PaneOutcome.DOES;
+        }
+
+        /** Whether navigation mode is on only while a pane is carried by its tab. */
+        default boolean isNavigatingToCarry() {
+            return false;
+        }
+
         /** Asks for a name and saves the Workspace in front (#431). */
         default void saveFront() {
         }
@@ -419,6 +440,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 int number = desktop.front().workspaceNumber();
                 return number >= 1 && desktop.setFitPanes(number, on);
             }
+            @Override public long frontUid() { return desktop.frontUid(); }
+            @NonNull @Override public com.termux.app.tiling.SplitOutcome splitOutcome(boolean otherWay) {
+                return desktop.splitOutcome(otherWay);
+            }
+            @NonNull @Override public com.termux.app.tiling.PaneOutcome paneOutcome(
+                @NonNull com.termux.app.tiling.TilingInput.Command command) {
+                return desktop.paneOutcome(command);
+            }
+            @Override public boolean isNavigatingToCarry() { return desktop.isNavigatingToCarry(); }
             @Override public void saveFront() { saveFront.run(); }
             @Override public boolean isNavigating() { return desktop.isNavigating(); }
             @Override public boolean isTrackpadOn() { return desktop.isTrackpadOn(); }
@@ -754,7 +784,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setOnConfiguration(this::syncStatusItems);
         mFolderBar = mView;
         mFeed = new DockFeed(() -> new DockFeed.Inks(mHost.ink(), mHost.accent()),
-            () -> mTintSource.getAsInt(), this::keysHaveTarget, this::litTools);
+            () -> mTintSource.getAsInt(), this::keysHaveTarget, this::litTools, this::modes);
         mFeed.add(mView);
         // A Linux app's window mark wears the app's own icon, as its pane's tab does.
         mFeed.paneIcons.set(mDesktop::paneIcon);
@@ -2668,6 +2698,33 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return lit;
     }
 
+    /** The modes the Dock's buttons turn on and off, as the desktop has them now. */
+    @NonNull private DockModes modes() {
+        long place = mDesktop.frontUid();
+        return new DockModes(place, place == 0L ? null : mDesktop.frontFitPanes(),
+            place == 0L ? null : mDesktop.frontAutoTile(), mNavigatingSeen, mTrackpadSeen);
+    }
+
+    /** Where the cues already shown are kept; null: none plays. */
+    @Nullable private DockCue.Store mCueStore;
+
+    /** Lets a mode's button show, the first time, what turning it that way does. */
+    public void setCueStore(@Nullable DockCue.Store store) {
+        mCueStore = store;
+    }
+
+    @Override
+    public boolean onCue(@NonNull DockCue cue) {
+        // A pane carried by its tab turns the mode on for the carry: the button's cue waits for the button's use.
+        if (cue == DockCue.NAVIGATION && mDesktop.isNavigatingToCarry()) return false;
+        return mCueStore != null && cue.take(mCueStore);
+    }
+
+    @Override
+    public boolean joinsBeside() {
+        return mDesktop.splitOutcome(false) != com.termux.app.tiling.SplitOutcome.BELOW;
+    }
+
     /** A Linux app's icon resolved or changed: the window marks wear what the desktop now answers. */
     public void paneIconsChanged() {
         mFeed.each(ControlBarView::paneIconsChanged);
@@ -2696,6 +2753,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mNavigatingSeen = mDesktop.isNavigating();
         mTrackpadSeen = mDesktop.isTrackpadOn();
         mFeed.litTools.refresh();
+        mFeed.modes.refresh();
         ControlBarFront front = front();
         syncPills(front);
         // On Home the last Workspace's answer stands; before any was in front, the next one's.
@@ -4972,7 +5030,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         cell.offset(at[0], at[1]);
         com.termux.app.controlbar.dock.DockAct up = button.up();
         DockHintText words = DockHintText.of(from.getContext(), button, from.nameOf(button.tap()),
-            up == null ? null : from.nameOf(up), usable);
+            up == null ? null : from.nameOf(up), usable,
+            DockPreview.of(button.tap(), modes(), mDesktop::splitOutcome, mDesktop::paneOutcome, joinsBeside()));
         if (!mHintCard.show(words, cell, isRail(from))) return false;
         mHintButton = button;
         mHintFrom = from;

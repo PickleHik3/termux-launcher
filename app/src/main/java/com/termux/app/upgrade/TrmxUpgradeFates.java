@@ -243,7 +243,7 @@ public final class TrmxUpgradeFates {
         carry(m, TERMUX_APP.KEY_TRMX_BAR_TOOLS_HOME, TERMUX_APP.KEY_TRMX_BAR_TOOLS_TERMINAL,
             TERMUX_APP.KEY_TRMX_BAR_TOOLS_LINUX);
         // The first-run hints already seen stay seen.
-        carry(m, TERMUX_APP.KEY_TRMX_TIPS_DONE);
+        carry(m, TERMUX_APP.KEY_TRMX_TIPS_DONE, TERMUX_APP.KEY_TRMX_DOCK_CUES_SHOWN);
         // Where status stood before Hidden (#492) goes with where it stands.
         carry(m, TERMUX_APP.KEY_TRMX_BAR_STATUS_LAST);
         // The AI page's one-time tip, once shown, stays shown.

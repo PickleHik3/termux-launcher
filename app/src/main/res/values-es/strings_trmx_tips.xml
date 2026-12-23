@@ -7,6 +7,6 @@
     <string name="tips_home_hold">Mantén pulsado un hueco de Inicio para ver su menú: editar Inicio, añadir un widget, cambiar el fondo de pantalla o abrir una terminal flotante.</string>
     <string name="tips_dismiss">Descartar consejo</string>
     <string name="tips_settings_title">Consejos</string>
-    <string name="tips_settings_summary">Vuelve a mostrar los consejos en Inicio</string>
-    <string name="tips_settings_done">Los consejos se verán de nuevo en Inicio</string>
+    <string name="tips_settings_summary">Vuelve a mostrar los consejos en Inicio y en el Dock</string>
+    <string name="tips_settings_done">Los consejos se verán de nuevo</string>
 </resources>
