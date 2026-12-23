@@ -1150,6 +1150,16 @@ public final class TerminalView extends View {
         return mEmulator == null ? 1 : mEmulator.getContent().activeRows() + mTopRow - mEmulator.mRows;
     }
 
+    /**
+     * With no history there is no bar to show, and its fade would only paint the whole terminal
+     * again on every frame: Android wakes it whenever the view comes on screen.
+     */
+    @Override
+    protected boolean awakenScrollBars(int startDelay, boolean invalidate) {
+        return computeVerticalScrollRange() > computeVerticalScrollExtent()
+            && super.awakenScrollBars(startDelay, invalidate);
+    }
+
     public void onScreenUpdated() {
         onScreenUpdated(false);
     }
