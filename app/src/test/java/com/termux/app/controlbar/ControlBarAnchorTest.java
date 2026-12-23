@@ -82,7 +82,7 @@ public class ControlBarAnchorTest {
         assertEquals(8, view.deckGeometry().gapDp);
     }
 
-    /** Reflection and Outline switched off reach the top row's apps too: its icons take the room they leave. */
+    /** Reflection and Background switched off reach the top row's apps too: its icons take the room they leave. */
     @Test public void theTopSpotsDeckFollowsReflectionAndOutline() {
         com.termux.app.controlbar.dock.DockLayout bare = com.termux.app.controlbar.dock.DockLayout.of(
             java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(

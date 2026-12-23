@@ -1718,7 +1718,7 @@ public final class DockEditorController {
         step(DockEdit.setEveryPage(layouts(), mKind, mSelection.row, everyPage), null);
     }
 
-    /** The Pinned apps item's Reflection and Outline switches in the layout edited. */
+    /** The Pinned apps item's Reflection and Background switches in the layout edited. */
     @NonNull
     public com.termux.app.controlbar.dock.PinnedLook pinnedLook() {
         return isOpen() ? layout().look() : com.termux.app.controlbar.dock.PinnedLook.DEFAULT;
