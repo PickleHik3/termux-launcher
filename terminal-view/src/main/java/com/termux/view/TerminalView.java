@@ -5986,7 +5986,8 @@ public final class TerminalView extends View {
     public boolean recordAhead() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || mRowKeeper == null || mRowKeeperRoot == null
             || mEmulator == null || mRenderer == null || getWidth() <= 0 || getHeight() <= 0
-            || mRenderer.holdsRows()) return false;
+            // A held resize draws a recording of its own: its images are not let go under it.
+            || mHeldGridSlackPx >= 0 || mRenderer.holdsRows()) return false;
         android.graphics.RenderNode scratch = new android.graphics.RenderNode("TerminalAhead");
         scratch.setPosition(0, 0, getWidth(), getHeight());
         android.os.Trace.beginSection("Terminal.ahead");
