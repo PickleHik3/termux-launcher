@@ -43,7 +43,8 @@ In landscape the Dock is a rail down one side of the screen. Edit mode's Dock ca
 - **Dock size in landscape**: how big the Dock and its icons are, from 60% to 150%. Smaller makes the
   Dock thinner too, and your windows take the room. The Dock keeps its own size upright.
 
-On a tablet or an unfolded foldable, only Home's Dock moves to the side; the Workspaces keep theirs along the bottom.
+On a screen wide enough for two windows side by side, only Home's Dock moves to the side; the
+Workspaces keep theirs along the bottom.
 
 The Dock's size upright is the Apps item's **Icon size** ([Dock](Dock.md)).
 
