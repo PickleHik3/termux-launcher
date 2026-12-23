@@ -1047,8 +1047,9 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * The bare window's glass under the tint, in screen px ({@code canvas} is): where the Workspace
      * stands in the stack's view, by the same seam as the tint, and outside the view by the share,
      * at {@code alpha} of its own. At rest every part shows whole or not at all, each drawn in its
-     * clip; part way (a seam, a share, a fade) the parts' alphas are laid in one layer and the
-     * glass drawn into them once, two layers in all, however many bands. Allocates nothing.
+     * clip; part way (a seam, a share, a fade) a part that shows in part takes a layer of its own
+     * size, and the seam's steps one between them: a layer the size of the screen cost a phone's
+     * GPU more than all the rest of a slide's frame (pong, 12-23). Allocates nothing.
      */
     private void drawBareGlass(@NonNull Canvas canvas, float extent, float sx0, float sy0, float sx1,
                                float sy1, float coverLeft, float coverTop, float coverRight,
@@ -1058,7 +1059,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         WorkspaceGround.bands(mBareBands, mBareGrounds, 0, 0xFF000000, mStackShare, extent, mFeatherPx);
         boolean whole = outside == 0 || outside == 255;
         for (int i = 0; whole && i < mBareBands.count(); i++) {
-            int a = (mBareBands.color(i) >>> 24) * alpha / 255;
+            int a = bareBandAlpha(i, alpha);
             whole = a == 0 || a == 255;
         }
         if (whole) {
@@ -1077,36 +1078,79 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             }
             return;
         }
-        int save = canvas.save();
-        canvas.clipRect(coverLeft, coverTop, coverRight, coverBottom);
-        // This draw meets every hole, chrome cards outside the stack too: past the GPU's own
-        // clips the holes are erased from the layer instead ({@link #MAX_CLIPPED_HOLES}).
-        boolean erase = holes && mHoleCount > MAX_CLIPPED_HOLES;
-        if (holes && mHoleCount > 0 && !erase) clipOutHoles(canvas);
-        if (erase) tintPath();
-        // The parts' alphas first, nothing where no part stands; then the glass, kept only there.
-        canvas.saveLayer(coverLeft, coverTop, coverRight, coverBottom, null);
-        if (outside > 0) {
-            if (sy0 > coverTop) maskRect(canvas, coverLeft, coverTop, coverRight, sy0, outside);
-            if (sy1 < coverBottom) maskRect(canvas, coverLeft, sy1, coverRight, coverBottom, outside);
-            if (sx0 > coverLeft) maskRect(canvas, coverLeft, sy0, sx0, sy1, outside);
-            if (sx1 < coverRight) maskRect(canvas, sx1, sy0, coverRight, sy1, outside);
-        }
-        for (int i = 0; i < mBareBands.count(); i++) {
-            int a = (mBareBands.color(i) >>> 24) * alpha / 255;
-            if (a == 0) continue;
+        if (sy0 > coverTop) glassPart(canvas, coverLeft, coverTop, coverRight, sy0, outside, holes);
+        if (sy1 < coverBottom) glassPart(canvas, coverLeft, sy1, coverRight, coverBottom, outside, holes);
+        if (sx0 > coverLeft) glassPart(canvas, coverLeft, sy0, sx0, sy1, outside, holes);
+        if (sx1 < coverRight) glassPart(canvas, sx1, sy0, coverRight, sy1, outside, holes);
+        int count = mBareBands.count();
+        for (int i = 0; i < count; ) {
+            int end = i + 1;
+            // The seam's feather is many thin steps, one after the other.
+            if (bareBandAlpha(i, alpha) % 255 != 0) {
+                while (end < count && bareBandAlpha(end, alpha) % 255 != 0) end++;
+            }
             float from = mBareBands.start(i);
-            float to = mBareBands.end(i);
-            if (mStackSideways) maskRect(canvas, sx0 + from, sy0, sx0 + to, sy1, a);
-            else maskRect(canvas, sx0, sy0 + from, sx1, sy0 + to, a);
+            float to = mBareBands.end(end - 1);
+            float left = mStackSideways ? sx0 + from : sx0;
+            float top = mStackSideways ? sy0 : sy0 + from;
+            float right = mStackSideways ? sx0 + to : sx1;
+            float bottom = mStackSideways ? sy1 : sy0 + to;
+            if (end - i == 1) {
+                glassPart(canvas, left, top, right, bottom, bareBandAlpha(i, alpha), holes);
+            } else {
+                glassSteps(canvas, left, top, right, bottom, i, end, sx0, sy0, alpha, holes);
+            }
+            i = end;
         }
-        int glassLayer = canvas.saveLayer(coverLeft, coverTop, coverRight, coverBottom, mGlassInPaint);
+    }
+
+    /** How much of the bare glass shows in its band {@code i}, at {@code alpha} of its own. */
+    private int bareBandAlpha(int i, int alpha) {
+        return (mBareBands.color(i) >>> 24) * alpha / 255;
+    }
+
+    /** One screen rect of the bare glass at {@code alpha}, in a layer of its size unless it is whole. */
+    private void glassPart(@NonNull Canvas canvas, float left, float top, float right, float bottom,
+                           int alpha, boolean holes) {
+        if (alpha <= 0 || right <= left || bottom <= top) return;
+        // Past the GPU's own clips the windows are erased from a layer ({@link #MAX_CLIPPED_HOLES}).
+        boolean erase = holes && mHoleCount > MAX_CLIPPED_HOLES;
+        if (alpha >= 255 && !erase) {
+            glassRect(canvas, left, top, right, bottom, holes);
+            return;
+        }
+        int layer = canvas.saveLayerAlpha(left, top, right, bottom, alpha);
+        glassRect(canvas, left, top, right, bottom, holes && !erase);
+        if (erase) eraseHoles(canvas);
+        canvas.restoreToCount(layer);
+    }
+
+    /** The bare glass over bands {@code from} to {@code to}, each at its own alpha: the glass drawn once. */
+    private void glassSteps(@NonNull Canvas canvas, float left, float top, float right, float bottom,
+                            int from, int to, float sx0, float sy0, int alpha, boolean holes) {
+        boolean erase = holes && mHoleCount > MAX_CLIPPED_HOLES;
+        int save = canvas.save();
+        canvas.clipRect(left, top, right, bottom);
+        if (holes && mHoleCount > 0 && !erase) clipOutHoles(canvas);
+        // The steps' alphas first; then the glass, kept only there.
+        canvas.saveLayer(left, top, right, bottom, null);
+        for (int i = from; i < to; i++) {
+            float a = mBareBands.start(i);
+            float b = mBareBands.end(i);
+            if (mStackSideways) maskRect(canvas, sx0 + a, top, sx0 + b, bottom, bareBandAlpha(i, alpha));
+            else maskRect(canvas, left, sy0 + a, right, sy0 + b, bareBandAlpha(i, alpha));
+        }
+        int glassLayer = canvas.saveLayer(left, top, right, bottom, mGlassInPaint);
         drawGlass(canvas);
         canvas.restoreToCount(glassLayer);
-        if (erase) {
-            for (int i = 0; i < mHoleCount; i++) canvas.drawPath(mHolePaths[i], mErasePaint);
-        }
+        if (erase) eraseHoles(canvas);
         canvas.restoreToCount(save);
+    }
+
+    /** Takes the windows out of the layer being drawn. */
+    private void eraseHoles(@NonNull Canvas canvas) {
+        tintPath();
+        for (int i = 0; i < mHoleCount; i++) canvas.drawPath(mHolePaths[i], mErasePaint);
     }
 
     /** One part's alpha in the mask layer. */

@@ -687,6 +687,30 @@ public class WorkspaceGroundTest {
         assertEquals("taken away, nothing is left", 0, alphaAt(draw(), 50, 10));
     }
 
+    /**
+     * Part way between Home and a Workspace the glass is drawn in parts, each in a layer of its own
+     * size: they meet with no line between them, wherever the edge stands.
+     */
+    @Test
+    public void midSlideABareWindowsGlassComesInWithNoLineWhereItsPartsMeet() {
+        strip.setStackGround(0);
+        strip.setStackBare(true);
+        strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0);
+        for (float at : new float[] {0.25f, 0.437f, 0.5f, 0.613f, 0.8f}) {
+            strip.setStackPosition(at, false);
+            Bitmap drawn = draw();
+            int edge = Math.round(160f * (1f - at));
+            assertEquals(at + ": Home shows none of it", 0, alphaAt(drawn, 50, edge - 20));
+            assertEquals(at + ": the Workspace all of it", 0xFF, alphaAt(drawn, 50, Math.min(155, edge + 20)));
+            for (int y = 1; y < 160; y++) {
+                int step = alphaAt(drawn, 50, y) - alphaAt(drawn, 50, y - 1);
+                assertTrue(at + ": rises evenly at " + y + " (" + step + ")", step >= 0 && step <= 34);
+            }
+            assertEquals(at + ": below the view, by how far the stack is", Math.round(255 * at),
+                alphaAt(drawn, 50, 180), 2);
+        }
+    }
+
     @Test
     public void theInkReadsTheTintABareWindowsGlassLays() {
         // A bare Linux app's glass is tinted at the Windows Opacity and lays no ground over it: the
