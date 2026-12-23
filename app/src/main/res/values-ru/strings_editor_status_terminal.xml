@@ -34,7 +34,6 @@
     <string name="editor_st_row_order">Порядок строки состояния</string>
     <string name="editor_reorder_up">Сдвинуть вверх</string>
     <string name="editor_reorder_down">Сдвиг вниз</string>
-    <string name="editor_st_notifications_indicator_description">Есть уведомления</string>
     <string name="editor_st_trail_off">Выкл.</string>
     <string name="editor_st_trail_default">По умолчанию</string>
     <string name="editor_st_trail_motion">Движение</string>

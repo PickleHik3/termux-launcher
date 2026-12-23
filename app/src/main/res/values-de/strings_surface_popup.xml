@@ -3,8 +3,6 @@
     <string name="surface_popup_edit">Bearbeiten</string>
     <string name="surface_popup_hide">Ausblenden</string>
     <string name="surface_popup_apps_row">App-Reihe</string>
-    <string name="surface_popup_status_expand">Ausklappen</string>
-    <string name="surface_popup_status_compact">Kompakt</string>
     <string name="surface_popup_a11y_pane">Menü: %1$s</string>
     <string name="app_menu_edit_dock">Dock bearbeiten</string>
     <string name="app_menu_remove_from_dock">Aus dem Dock entfernen</string>

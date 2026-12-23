@@ -45,9 +45,6 @@
     <item name="tai_bench_numbers" type="id" />
     <item name="tai_bench_compare" type="id" />
     <item name="tai_bench_compare_row" type="id" />
-    <!-- Pinned notification cards: TalkBack custom actions on each card. -->
-    <item name="pinned_notification_action_dismiss" type="id" />
-    <item name="pinned_notification_action_mute" type="id" />
     <!-- The Appearance surface's host view in the activity's content. -->
     <item name="appearance_surface_host" type="id" />
     <!-- An app icon view's pending background render: which request it is waiting on, and its fade. -->

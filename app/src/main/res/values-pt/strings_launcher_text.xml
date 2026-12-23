@@ -38,21 +38,6 @@
     </plurals>
     <string name="service_notification_working">Mantendo seus programas em execução</string>
     <string name="service_notification_wake_lock">(wake lock ativo)</string>
-    <plurals name="stats_card_cores">
-        <item quantity="one">%1$d núcleo</item>
-        <item quantity="many">%1$d núcleos</item>
-        <item quantity="other">%1$d núcleos</item>
-    </plurals>
-    <string name="stats_card_load">carga %1$s</string>
-    <string name="stats_card_stale">desatualizado</string>
-    <string name="stats_card_memory">Memória</string>
-    <string name="stats_card_processes">Processos</string>
-    <string name="stats_card_used">USADA</string>
-    <string name="stats_card_available">DISPONÍVEL</string>
-    <string name="stats_card_cache">CACHE</string>
-    <string name="stats_card_swap">SWAP</string>
-    <string name="stats_card_swap_off">desligado</string>
-    <string name="stats_card_unavailable">indisponível</string>
     <string name="video_import_too_large">O arquivo tem mais de 150 MB.</string>
     <string name="video_import_no_folder">Não foi possível criar a pasta de vídeo.</string>
     <string name="video_import_not_opened">Não foi possível abrir o arquivo.</string>
@@ -72,7 +57,6 @@
     <string name="weather_condition_snow_showers">Pancadas de neve</string>
     <string name="weather_condition_thunderstorm">Trovoada</string>
     <string name="weather_condition_thunderstorm_hail">Trovoada com granizo</string>
-    <string name="weather_condition_night">%1$s, noite</string>
     <string name="extra_key_label_copy">Copiar</string>
     <string name="extra_key_label_paste">Colar</string>
     <string name="extra_key_label_cut">Recortar</string>
@@ -102,7 +86,6 @@
     <string name="leader_not_a_key">“%1$s” não é uma tecla que o Leader possa usar.</string>
     <string name="termux_ai_status_kept_warm">Mantido pronto por %1$s</string>
     <string name="termux_ai_status_unloads_in">Descarrega em %1$s</string>
-    <string name="clock_face_a11y">%1$s, %2$s, relógio %3$s</string>
     <string name="trmx_free_assistant_note_groq">Rápido, com algumas centenas de pedidos por dia.</string>
     <string name="trmx_free_assistant_note_openrouter">Cerca de 50 pedidos grátis por dia.</string>
     <string name="trmx_free_assistant_note_nvidia">Modelos fortes. O cadastro exige um número de telefone aceito por eles.</string>
@@ -123,9 +106,4 @@
     <string name="video_variant_none">Nenhum vídeo salvo.</string>
     <string name="video_variant_no_original">O vídeo original não existe mais.</string>
     <string name="video_variant_failed">Não foi possível preparar a versão de %1$d fps.</string>
-    <string name="window_tab_spoken">%1$s em %2$s</string>
-    <string name="window_tab_spoken_editing">%1$s editando %2$s</string>
-    <string name="window_tab_spoken_terminal">terminal</string>
-    <string name="window_tab_spoken_number">janela %1$d</string>
-    <string name="stats_card_app">APP</string>
 </resources>
