@@ -16,9 +16,9 @@ public class PermissionRowsTest {
     public void theLastPageAsksOnlyForWhatWasChosen() {
         assertEquals("nothing chosen, terminal only", Collections.emptyList(),
             PermissionRows.chosen(UseAs.TERMINAL, false, false, false, false));
-        assertEquals(Collections.singletonList(HOME_APP),
+        assertEquals(Collections.emptyList(),
             PermissionRows.chosen(UseAs.TERMINAL_HOME, false, false, false, false));
-        assertEquals(Arrays.asList(HOME_APP, WALLPAPER, NOTIFICATIONS, MICROPHONE, ACCESSIBILITY),
+        assertEquals(Arrays.asList(WALLPAPER, NOTIFICATIONS, MICROPHONE, ACCESSIBILITY),
             PermissionRows.chosen(UseAs.HOME, true, true, true, true));
         assertEquals("there is no Home to double tap", Arrays.asList(NOTIFICATIONS, MICROPHONE),
             PermissionRows.chosen(UseAs.TERMINAL, false, true, true, true));

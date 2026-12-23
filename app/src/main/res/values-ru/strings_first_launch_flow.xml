@@ -63,6 +63,8 @@
     <string name="flow_review_unsupported">Этот телефон не может его запустить. Причина указана в подробностях.</string>
     <string name="flow_review_starts">Начинается с</string>
     <string name="flow_review_access">Для выбранного</string>
+    <string name="flow_review_home_app_line">«Домой» пока открывает другой лаунчер</string>
+    <string name="flow_review_choose">Выбрать</string>
     <string name="flow_review_open_home">Открыть главный экран</string>
     <string name="flow_review_open_terminal">Открыть терминал</string>
     <string name="flow_review_open_anyway">Всё равно открыть</string>

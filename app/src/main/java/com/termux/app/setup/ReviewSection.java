@@ -127,6 +127,9 @@ final class ReviewSection implements SetupSection {
             : terminal == TerminalState.UNSUPPORTED ? R.string.flow_review_title_unsupported
             : R.string.flow_review_title_preparing, 36f);
         addTerminal(context, page, state, terminal);
+        // Without it the phone's Home button leaves for the old launcher, so it is never below the fold.
+        if (PermissionRows.homeApp(state.useAs()))
+            mAccess.addHomeApp(context, FlowRows.section(page, 0));
         addAttention(context, page, state, facts, outstanding);
         LinearLayout choices = FlowRows.section(page, R.string.first_launch_review_choices);
         SetupState.Actions actions = state.actions();

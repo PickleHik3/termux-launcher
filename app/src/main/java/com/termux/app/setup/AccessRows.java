@@ -79,6 +79,17 @@ final class AccessRows {
         mRows.put(id, row);
     }
 
+    /** The default home app, asking to be chosen until it is; then a tick, and a tap still changes it. */
+    void addHomeApp(@NonNull Context context, @NonNull LinearLayout section) {
+        PermissionRows.Id id = PermissionRows.Id.HOME_APP;
+        if (granted(context, id)) {
+            add(context, section, id);
+            return;
+        }
+        FlowRows.choice(FlowRows.row(section, titleOf(id), R.string.flow_review_home_app_line),
+            context.getString(R.string.flow_review_choose), () -> ask(id));
+    }
+
     private void ask(@NonNull PermissionRows.Id id) {
         SetupState state = mState;
         SetupState.Actions actions = state == null ? null : state.actions();

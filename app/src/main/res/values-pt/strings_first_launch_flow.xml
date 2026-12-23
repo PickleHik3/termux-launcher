@@ -63,6 +63,8 @@
     <string name="flow_review_unsupported">Este telefone não consegue executá-lo. Os detalhes explicam o motivo.</string>
     <string name="flow_review_starts">Começa com</string>
     <string name="flow_review_access">Para o que você escolheu</string>
+    <string name="flow_review_home_app_line">O início ainda abre outro launcher</string>
+    <string name="flow_review_choose">Escolher</string>
     <string name="flow_review_open_home">Abrir o Início</string>
     <string name="flow_review_open_terminal">Abrir o terminal</string>
     <string name="flow_review_open_anyway">Abrir mesmo assim</string>

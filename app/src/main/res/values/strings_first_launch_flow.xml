@@ -73,6 +73,8 @@
     <string name="flow_review_unsupported">This phone can’t run it. Details says why.</string>
     <string name="flow_review_starts">Starts with</string>
     <string name="flow_review_access">For what you chose</string>
+    <string name="flow_review_home_app_line">Home still opens another launcher</string>
+    <string name="flow_review_choose">Choose</string>
     <string name="flow_review_open_home">Open Home</string>
     <string name="flow_review_open_terminal">Open terminal</string>
     <string name="flow_review_open_anyway">Open anyway</string>
