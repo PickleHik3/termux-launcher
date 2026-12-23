@@ -1947,6 +1947,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         setStatusInDock(home == null || homeStatus);
         // The top spot draws the top row as the Dock draws any row.
         if (mTopBar != null) mTopBar.setFrequentKind(mDockKind);
+        mFeed.topPinnedLook.set(front == null ? PinnedLook.DEFAULT : front.look());
         mFeed.topButtonRows.set(DockButtonRows.of(com.termux.app.controlbar.dock.StatusItems.topAsDock(front),
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME)));
         if (mTopBar != null) mTopBar.syncFrequentKind();
