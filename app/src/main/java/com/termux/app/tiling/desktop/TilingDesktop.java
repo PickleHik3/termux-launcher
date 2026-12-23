@@ -1599,7 +1599,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         ScrollingLayoutPolicy.Viewport viewport = viewport();
         float[] cell = cellSize();
         Windows.Metrics metrics = new Windows.Metrics(viewport.width, viewport.height, viewport.gap, mDensity,
-            MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]).withLinuxAlone(mLook.linuxAppsAlone());
+            MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]).withLinuxAlone(mLook.linuxAppsAlone())
+            .withPassing(laidSearchGrowthPx());
         if (mLook.frameSinglePane()) return metrics;
         // A window of one tile fills the screen: it reaches past the room to the bare room.
         return metrics.withBare(mRoom.left - mBareRoom.left, mRoom.top - mBareRoom.top,
@@ -3482,6 +3483,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     @Override
     public void onRoomChanging() {
+        mRoomAheadPx = 0;
         // The pass resizing the desktop lays the panes out at the last render's size, and the
         // render it posts at the new one: the shells hear only the second (full screen, 12-16).
         TerminalPaneController panes = mHost.panes();
@@ -3490,6 +3492,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     @Override
     public void onRoomChanged() {
+        mRoomAheadPx = 0;
         try {
             render();
         } finally {
@@ -5761,6 +5764,40 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** The room's height and width the last time the keyboard was down; -1 before any. */
     private float mKeyboardDownRoomHeight = -1f;
     private float mKeyboardDownRoomWidth = -1f;
+    /** What of that height a search had given or taken, px. */
+    private int mKeyboardDownSearchGrowthPx;
+
+    /**
+     * What of the height the panes are laid out for is a search's, px: the remembered room's own
+     * while that is the one used. A keyboard on its way down leaves the room taller already.
+     */
+    private int laidSearchGrowthPx() {
+        boolean remembered = keyboardTakesRoom() && keyboardDownRoomBottom() > mRoom.bottom;
+        return remembered ? mKeyboardDownSearchGrowthPx : mSearchGrowthPx;
+    }
+
+    /** See {@link #setSearchGrowthPx}. */
+    private int mSearchGrowthPx;
+
+    /**
+     * Scrollback search now gives the Workspaces {@code px} of height, its strip being shorter than
+     * the Dock it stands in for, or takes it away (negative), in the layout pass that follows. The
+     * panes keep lying the way they lay, and are placed for the new room ahead of that pass, so no
+     * frame shows them at their old size, cut at the new room's edge.
+     */
+    public void setSearchGrowthPx(int px) {
+        if (px == mSearchGrowthPx) return;
+        int ahead = mView.getHeight() > 0 ? mRoomAheadPx + px - mSearchGrowthPx : 0;
+        mSearchGrowthPx = px;
+        onRoomChanging();
+        mRoomAheadPx = ahead;
+        render();
+        // Behind the pass this render asked for; a room that did not change after all is given back.
+        mView.post(this::onRoomChanged);
+    }
+
+    /** How much taller the view will be after the pass under way than it is laid out now, px. */
+    private int mRoomAheadPx;
 
     /**
      * The Workspaces' viewport: the view less Android's bars where it reaches under them, less
@@ -5770,7 +5807,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull
     private ScrollingLayoutPolicy.Viewport viewport() {
         int width = mView.getWidth();
-        int height = mView.getHeight();
+        int height = Math.max(0, mView.getHeight() + mRoomAheadPx);
         int top = 0;
         int bottom = 0;
         WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(mView);
@@ -5810,6 +5847,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!keyboardUp) {
             mKeyboardDownRoomHeight = laidHeight;
             mKeyboardDownRoomWidth = mRoom.width();
+            mKeyboardDownSearchGrowthPx = mSearchGrowthPx;
         } else {
             laidHeight = keyboardDownRoomBottom() - mRoom.top;
         }

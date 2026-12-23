@@ -1241,6 +1241,21 @@ public class TilingDesktopTest {
         return desktop;
     }
 
+    /** A frame drawn between the two showed the panes at their old size, cut square at the new room's edge. */
+    @Test public void aSearchsRoomIsFilledInThePassThatGivesIt() {
+        TilingDesktop desktop = twoRows();
+        View view = desktop.view();
+        int height = view.getHeight();
+        int bottom = inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight();
+        for (int growth : new int[] {90, 0}) {
+            desktop.setSearchGrowthPx(growth);
+            view.measure(View.MeasureSpec.makeMeasureSpec(view.getWidth(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height + growth, View.MeasureSpec.EXACTLY));
+            view.layout(view.getLeft(), view.getTop(), view.getRight(), view.getTop() + height + growth);
+            assertEquals(bottom + growth, inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight());
+        }
+    }
+
     /** {@link #twoRows} with Fit panes off: the gap between them pushes. */
     @NonNull private TilingDesktop pushingRows() {
         TilingDesktop desktop = twoRows();

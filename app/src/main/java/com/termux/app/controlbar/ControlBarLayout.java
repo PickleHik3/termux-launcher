@@ -632,12 +632,33 @@ public final class ControlBarLayout {
         if (held == null || !(held.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) held.getLayoutParams();
         if (params.getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0) {
-            params.bottomMargin = Math.max(0, params.bottomMargin - searchRoomPx());
+            params.bottomMargin = Math.max(0, params.bottomMargin - mSearchRoomLaidPx);
             held.setLayoutParams(params);
         } else if (room != null && mWorkspaceRoomPx > 0) {
             room.getLayoutParams().height = mWorkspaceRoomPx;
             room.requestLayout();
         }
+    }
+
+    /** What the strip took of Workspaces standing on the stack as they were last laid out, px: Home has left full screen since. */
+    private int mSearchRoomLaidPx;
+    private int mSearchGrowthPx;
+
+    /** Tells the desktop how much of its height is the search's, before the pass that gives it. */
+    private void syncSearchGrowth(@NonNull ControlBarForm form) {
+        if (mSearch != null && workspacesHeld()) return;
+        int growth = mSearch == null ? 0
+            : form.isRail() || mFullScreen ? -searchRoomPx() : thicknessPx(form) - rowRoomPx(form);
+        if (growth == mSearchGrowthPx) return;
+        mSearchGrowthPx = growth;
+        if (mSearchGrowthListener != null) mSearchGrowthListener.accept(growth);
+    }
+
+    @Nullable private java.util.function.IntConsumer mSearchGrowthListener;
+
+    /** Sets who hears how much more height, px, the search's strip leaves the Workspaces than the Dock; negative takes it. */
+    public void setSearchGrowthListener(@Nullable java.util.function.IntConsumer listener) {
+        mSearchGrowthListener = listener;
     }
 
     /** The Dock's room above the Workspaces' foot as last laid out for one, search or not, px. */
@@ -793,6 +814,7 @@ public final class ControlBarLayout {
         syncFoot(mFootBarBottomAbovePx, mFootDrawnStackPx);
         mBar.setTopBarForm(mLauncher.stack().docked(), marginPx());
         syncSheet(form);
+        syncSearchGrowth(form);
         syncWorkspaces(form);
         syncHandle();
         syncKeyboardPeek();
@@ -1306,6 +1328,7 @@ public final class ControlBarLayout {
         int bottom = ControlBarPlacement.workspacesBottomPx(standOnStack,
             standOnStack ? stoodOnPx() + searchRoomPx() : 0,
             mEditLiftPx);
+        mSearchRoomLaidPx = standOnStack ? searchRoomPx() : 0;
         // The folded tabs' row or column is not the Workspaces' edge: a folded Workspace's focused
         // pane ends short of it (KeyboardFold.Reserve), one that does not fold keeps the whole room.
         int leftMargin = 0;

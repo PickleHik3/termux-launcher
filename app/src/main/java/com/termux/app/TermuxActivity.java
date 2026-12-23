@@ -37009,6 +37009,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTilingDesktop != null) mTilingDesktop.setDockCover(coverPx);
             if (mGroundStrip != null) mGroundStrip.setDockCover(coverPx);
         });
+        mControlBarLayout.setSearchGrowthListener(px -> {
+            if (mTilingDesktop != null) mTilingDesktop.setSearchGrowthPx(px);
+        });
         android.widget.RelativeLayout.LayoutParams params = mControlBarLayout.firstParams();
         // After the desktop, so the bar draws over Home's and the Workspaces' bottom edge.
         host.addView(bar, host.indexOfChild(bottomStack), params);

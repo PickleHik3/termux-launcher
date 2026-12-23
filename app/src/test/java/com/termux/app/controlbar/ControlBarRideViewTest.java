@@ -66,6 +66,7 @@ public class ControlBarRideViewTest {
     private boolean keyboardUp;
     /** Home in front: its bar is two rows with the keyboard down. */
     private boolean homeFront;
+    private int searchGrowth;
     /** Global's Corners, px. */
     private float corner;
     /** The room Android's navigation keeps at the screen's bottom. */
@@ -193,6 +194,7 @@ public class ControlBarRideViewTest {
         host.addView(workspaces, 0, new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         layout = layoutOver(workspaces);
+        layout.setSearchGrowthListener(px -> searchGrowth = px);
         bar.view().setLayoutParams(layout.firstParams());
         View strip = new View(host.getContext());
         RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0);
@@ -215,6 +217,7 @@ public class ControlBarRideViewTest {
             assertEquals("the panes end on it", strip.getTop(), workspaces.getBottom());
         }
         assertTrue("room gained", workspaces.getBottom() > before);
+        assertEquals("and the desktop knows how much of it passes", workspaces.getBottom() - before, searchGrowth);
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
             .idleFor(java.time.Duration.ofMillis(400));
         assertEquals("the Dock takes no touch over the panes", View.INVISIBLE, bar.view().getVisibility());
@@ -249,6 +252,26 @@ public class ControlBarRideViewTest {
         layout.setSearch(null, 0, 0);
         settle();
         assertEquals("the panes come back as they stood", before, workspaces.getBottom());
+        assertEquals(0, searchGrowth);
+
+        // The same out of a full-screen pane, which going Home leaves before the search ends.
+        homeFront = false;
+        bar.onFrontChanged();
+        layout.setFullScreen(true);
+        layout.sync();
+        settle();
+        int full = workspaces.getBottom();
+        layout.setSearch(strip, 40, 10);
+        settle();
+        assertEquals(full - 60, workspaces.getBottom());
+        assertEquals(-60, searchGrowth);
+        homeFront = true;
+        bar.onFrontChanged();
+        layout.setFullScreen(false);
+        layout.sync();
+        layout.setSearch(null, 0, 0);
+        settle();
+        assertEquals(full, workspaces.getBottom());
     }
 
     /** With no Dock the panes leave behind the keyboard, and end where the navigation cuts it. */
