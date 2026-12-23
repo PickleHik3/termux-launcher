@@ -899,9 +899,9 @@ public class TilingDesktopTest {
         assertEquals("and finds it as it left it", grid, frame(desktop, 1).textTopInsetPx());
     }
 
-    @Test public void aSwipeBackFromABareWindowFollowsTheFinger() {
-        TilingDesktop desktop = start();
-        desktop.setPaneLook(new PaneLook.Source() {
+    /** A window of one tile stands bare, edge to edge, as on a new install. */
+    @NonNull private static PaneLook.Source bareLook() {
+        return new PaneLook.Source() {
             @Override public int gapDp() { return 4; }
             @Override public int cornerDp() { return 12; }
             @Override public int glassOpacity() { return 100; }
@@ -912,7 +912,12 @@ public class TilingDesktopTest {
             @Override public int linuxOpacity(@NonNull String appId) { return 100; }
             @NonNull @Override public String appIdOf(long linuxId) { return ""; }
             @Override public boolean frameSinglePane() { return false; }
-        });
+        };
+    }
+
+    @Test public void aSwipeBackFromABareWindowFollowsTheFinger() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
@@ -1239,6 +1244,47 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         return desktop;
+    }
+
+    /** A frame drawn between the two showed the panes at their old size, cut square at the new room's edge. */
+    @Test public void aSearchsRoomIsFilledInThePassThatGivesIt() {
+        TilingDesktop desktop = twoRows();
+        View view = desktop.view();
+        int height = view.getHeight();
+        int bottom = inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight();
+        for (int growth : new int[] {90, 0}) {
+            desktop.setSearchGrowthPx(growth, true);
+            view.measure(View.MeasureSpec.makeMeasureSpec(view.getWidth(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height + growth, View.MeasureSpec.EXACTLY));
+            view.layout(view.getLeft(), view.getTop(), view.getRight(), view.getTop() + height + growth);
+            assertEquals(bottom + growth, inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight());
+        }
+    }
+
+    /** The row slid in from its first window, over bare wallpaper, each time full screen was left. */
+    @Test public void leavingFullScreenThePanesStandWhereTheyWere() {
+        leaveFullScreen(false);
+    }
+
+    @Test public void leavingFullScreenABareWindowStandsWhereItWas() {
+        leaveFullScreen(true);
+    }
+
+    private void leaveFullScreen(boolean bare) {
+        TilingDesktop desktop = start();
+        if (bare) desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        View strip = ((TilingDesktopView) desktop.view()).pageAt(1).mStrip;
+        float rest = strip.getTranslationX();
+        assertTrue("on the second window", rest < 0f);
+        host.motion = true;
+        assertTrue(desktop.setFrontFullScreen(true));
+        idle();
+        assertTrue(desktop.setFrontFullScreen(false));
+        assertEquals(rest, strip.getTranslationX(), 0f);
+        assertTrue("nor does the pane start from its full-screen place", slides(desktop).isEmpty());
     }
 
     /** {@link #twoRows} with Fit panes off: the gap between them pushes. */

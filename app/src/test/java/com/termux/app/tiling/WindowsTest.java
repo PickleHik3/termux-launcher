@@ -1109,4 +1109,14 @@ public class WindowsTest {
             0f, 0f, 1000f, 800f, pushed.edges, 0f, 24f);
         assertTrue(zone.kind != TilingInput.Zone.Kind.EDGE);
     }
+
+    @Test public void aRoomThatPassesTurnsNoWindow() {
+        Windows.Metrics wide = new Windows.Metrics(410f, 400f, GAP, 1f, 0f, 0f);
+        Windows.Metrics searching = new Windows.Metrics(410f, 460f, GAP, 1f, 0f, 0f);
+        assertTrue(wide.wide());
+        assertFalse("tall enough to turn by itself", searching.wide());
+        assertTrue(searching.withPassing(60f).withFits(true).wide());
+        assertFalse("taken away, it turns none either",
+            new Windows.Metrics(410f, 380f, GAP, 1f, 0f, 0f).withPassing(-60f).wide());
+    }
 }

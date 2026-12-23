@@ -90,13 +90,18 @@ public final class Windows {
         final boolean linuxAlone;
         /** The Workspace's Fit panes switch (ADR 0069): every edge trades space, and nothing is pushed off the window. */
         final boolean fits;
+        /**
+         * How much of the height is room that comes and goes, in px, negative where it is taken away
+         * ({@link #withPassing}): which way the trees lie is decided without it.
+         */
+        final float passing;
 
         public Metrics(float width, float height, float gap, float density, float minWidth, float minHeight) {
-            this(width, height, gap, density, minWidth, minHeight, null, false, false);
+            this(width, height, gap, density, minWidth, minHeight, null, false, false, 0f);
         }
 
         private Metrics(float width, float height, float gap, float density, float minWidth, float minHeight,
-                        @Nullable float[] bleed, boolean linuxAlone, boolean fits) {
+                        @Nullable float[] bleed, boolean linuxAlone, boolean fits, float passing) {
             this.width = Math.max(0f, width);
             this.height = Math.max(0f, height);
             this.gap = Math.max(0f, gap);
@@ -106,28 +111,35 @@ public final class Windows {
             this.bleed = bleed;
             this.linuxAlone = linuxAlone;
             this.fits = fits;
+            this.passing = passing;
+        }
+
+        /** The same room, {@code px} of whose height is there for a moment only: it turns no window's panes. */
+        @NonNull
+        public Metrics withPassing(float px) {
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits, px);
         }
 
         @NonNull
         public Metrics withMinimum(float minWidth, float minHeight) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits, passing);
         }
 
         @NonNull
         public Metrics withHeight(float height) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits, passing);
         }
 
         @NonNull
         public Metrics withLinuxAlone(boolean linuxAlone) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits, passing);
         }
 
         /** The same room for a Workspace whose Fit panes is {@code fits}. */
         @NonNull
         public Metrics withFits(boolean fits) {
             return fits == this.fits ? this
-                : new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits);
+                : new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone, fits, passing);
         }
 
         /** Whether the edge at {@code path} trades space between its two sides: any inside a part of a window, and all when panes fit. */
@@ -145,7 +157,7 @@ public final class Windows {
         public Metrics withBare(float left, float top, float right, float bottom) {
             if (windowsShown(width, density, gap) != 1) return this;
             return new Metrics(width, height, gap, density, minWidth, minHeight, new float[] {
-                Math.max(0f, left), Math.max(0f, top), Math.max(0f, right), Math.max(0f, bottom)}, linuxAlone, fits);
+                Math.max(0f, left), Math.max(0f, top), Math.max(0f, right), Math.max(0f, bottom)}, linuxAlone, fits, passing);
         }
 
         /** The space between two windows side by side: the tiles' gap, or a bare window's reach both ways. */
@@ -164,7 +176,7 @@ public final class Windows {
 
         /** Whether a window is wider than tall, so its tree lays out turned. */
         boolean wide() {
-            return windowWidth() > height;
+            return windowWidth() > height - passing;
         }
 
         float windowWidth() {
@@ -1119,7 +1131,7 @@ public final class Windows {
         State s = withFirst(state, shown);
         float windowWidth = metrics.windowWidth();
         float windowGap = metrics.windowGap();
-        boolean turned = windowWidth > metrics.height;
+        boolean turned = metrics.wide();
         List<Placed> placed = new ArrayList<>();
         List<Box> boxes = new ArrayList<>();
         List<Edge> edges = new ArrayList<>();
@@ -1599,7 +1611,7 @@ public final class Windows {
     @NonNull
     private static Map<Long, Placed> homeOf(@NonNull State state, @NonNull Metrics metrics) {
         float windowWidth = metrics.windowWidth();
-        boolean turned = windowWidth > metrics.height;
+        boolean turned = metrics.wide();
         List<Placed> placed = new ArrayList<>();
         List<Edge> edges = new ArrayList<>();
         for (int i = 0; i < state.windows.size(); i++) {

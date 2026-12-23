@@ -213,6 +213,24 @@ public class TerminalFindCoordinatorTest {
     }
 
     @Test
+    public void inAVeryShortPaneAMatchAmongTheNewestLinesShows() {
+        ticks(1, 40);
+        int spacing = mView.mRenderer.getFontLineSpacing();
+        int height = mView.mRenderer.getFontLineSpacingAndAscent() + spacing + 1;
+        mView.layout(0, 0, 1080, height);
+        float atRest = mView.getRowTopPixels(0);
+        search("tick 40");
+        float top = mView.getRowTopPixels(litRows().first() - mView.getTopRow());
+        assertTrue("whole row in sight, at " + top, top >= 0 && top + spacing <= height);
+        assertEquals("a touch lands on it", (int) litRows().first(), mView.getCursorY(top + spacing / 2f));
+        mView.setTopRow(-mView.mEmulator.getContent().historyRows());
+        assertEquals("the oldest line is in reach", atRest, mView.getRowTopPixels(0), 0f);
+        mView.setTopRow(0);
+        mFind.cancel();
+        assertEquals(atRest, mView.getRowTopPixels(0), 0f);
+    }
+
+    @Test
     public void aPaneWithoutHeightForAMomentKeepsTheKeys() {
         android.app.Activity activity =
             org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();

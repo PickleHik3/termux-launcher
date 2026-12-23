@@ -3838,6 +3838,7 @@ public final class TerminalView extends View {
                 if (mTerminalCursorBlinkerRunnable != null)
                     mTerminalCursorBlinkerRunnable.setEmulator(mEmulator);
                 mTopRow = 0;
+                mFindLiftRows = 0;
                 clearScrollOffset();
                 scrollTo(0, 0);
                 // Reflow moved every cell, so the remembered cursor cell no longer means anything.
@@ -4498,7 +4499,9 @@ public final class TerminalView extends View {
             // grid, up to the view's top: drawn the same way, with nothing cut above them.
             final float bandShown = mHistoryBandShown;
             final float gridTopPx = drawOffset + mRenderer.mFontLineSpacingAndAscent;
-            final int fillRows = travelRows > 0 ? travelRows : historyBandRows(bandShown > 0f && mTextTopInsetPx > 0,
+            // Rows a search moved out over the top take no place in it: there it draws nothing.
+            final boolean lifted = travelRows == 0 && findLiftRows() > 0;
+            final int fillRows = travelRows > 0 ? travelRows : lifted ? 0 : historyBandRows(bandShown > 0f && mTextTopInsetPx > 0,
                 mEmulator.isAlternateBufferActive(), gridTopPx,
                 mRenderer.mFontLineSpacing, mTopRow, mEmulator.getContent().historyRows());
             // Under a bottom inset (the fold's capsules over a bare pane) the band shows the lines
@@ -4537,6 +4540,11 @@ public final class TerminalView extends View {
                     mTransparentFrameOverlayColor);
                 canvas.clipRect(0f, fillClipTop - drawOffset, getWidth(), getHeight() - drawOffset);
                 canvas.translate(0f, -fillRows * (float) mRenderer.mFontLineSpacing);
+            }
+            if (lifted && mTextTopInsetPx > 0) {
+                mRenderer.clearFrame(mEmulator, canvas, mUseTransparentFrameClear,
+                    mTransparentFrameOverlayColor);
+                canvas.clipRect(0f, mTextTopInsetPx - drawOffset, getWidth(), getHeight() - drawOffset);
             }
             // Between row crossings a smooth scroll only moves the grid, so it is drawn from a
             // recording made at zero translation; the translation above stays outside it. A held
@@ -5267,11 +5275,12 @@ public final class TerminalView extends View {
         if (mEmulator == null || mRenderer == null) {
             return 0f;
         }
+        float lift = findLiftRows() * (float) mRenderer.mFontLineSpacing;
         // A held grid stays at the top of its pane while the pane changes size under it.
-        if (mHeldGridSlackPx >= 0) return Math.max(0, mTextTopInsetPx) + mHeldGridSlackPx;
+        if (mHeldGridSlackPx >= 0) return Math.max(0, mTextTopInsetPx) + mHeldGridSlackPx - lift;
         int contentHeight = mEmulator.mRows * mRenderer.mFontLineSpacing
             + mRenderer.mFontLineSpacingAndAscent;
-        return verticalContentOffsetPx(gridHeightPx(getHeight()), mTextTopInsetPx, contentHeight);
+        return verticalContentOffsetPx(gridHeightPx(getHeight()), mTextTopInsetPx, contentHeight) - lift;
     }
 
     /**
@@ -5310,6 +5319,10 @@ public final class TerminalView extends View {
      */
     public void setFindOverlay(@Nullable TerminalFindOverlay overlay) {
         mFindOverlay = overlay;
+        if (overlay == null && mFindLiftRows != 0) {
+            mFindLiftRows = 0;
+            notifyCursorTrailSnap();
+        }
         invalidate();
     }
 
@@ -5327,22 +5340,41 @@ public final class TerminalView extends View {
     public boolean revealBufferRow(int row, int marginRows) {
         if (mEmulator == null) return false;
         int lowest = -mEmulator.getContent().historyRows();
-        // A very short view shows fewer rows than the four a session has at least.
-        int shown = mRenderer == null || getHeight() <= 0 ? mEmulator.mRows
-            : Math.max(1, Math.min(mEmulator.mRows, (gridHeightPx(getHeight()) - mTextTopInsetPx
-                - mRenderer.mFontLineSpacingAndAscent) / mRenderer.mFontLineSpacing));
+        int shown = rowsInSight();
         int margin = Math.max(0, Math.min(marginRows, Math.max(0, (shown - 1) / 2)));
-        int target = mTopRow;
-        if (row < mTopRow + margin) target = row - margin;
-        else if (row > mTopRow + shown - 1 - margin)
+        int lift = findLiftRows();
+        int first = mTopRow + lift;
+        int target = first;
+        if (row < first + margin) target = row - margin;
+        else if (row > first + shown - 1 - margin)
             target = row - shown + 1 + margin;
-        target = Math.max(lowest, Math.min(0, target));
-        if (target == mTopRow) return false;
-        mTopRow = target;
+        target = Math.max(lowest, Math.min(mEmulator.mRows - shown, target));
+        if (target == first) return false;
+        // Past the live screen's top there is nothing to scroll: the grid is drawn higher instead.
+        mFindLiftRows = Math.max(0, target);
+        mTopRow = Math.min(0, target);
         clearScrollOffset();
         notifyCursorTrailSnap();
         invalidate();
         return true;
+    }
+
+    /** Rows of the live screen a search has moved out over the top of a view too short to show them all. */
+    private int mFindLiftRows;
+
+    private int findLiftRows() {
+        if (mFindLiftRows == 0) return 0;
+        int lift = Math.min(mFindLiftRows, mEmulator.mRows - rowsInSight());
+        // Scrolled back to the oldest rows it is given up, or they would stay over the top.
+        return mTopRow == 0 ? lift
+            : Math.min(lift, Math.max(0, mEmulator.getContent().historyRows() + mTopRow));
+    }
+
+    /** The rows that fit in this view: a very short one shows fewer than the four a session has at least. */
+    private int rowsInSight() {
+        if (mRenderer == null || getHeight() <= 0) return mEmulator.mRows;
+        return Math.max(1, Math.min(mEmulator.mRows, (gridHeightPx(getHeight()) - mTextTopInsetPx
+            - mRenderer.mFontLineSpacingAndAscent) / mRenderer.mFontLineSpacing));
     }
 
     public boolean jumpToBufferRow(int row) {

@@ -1599,7 +1599,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         ScrollingLayoutPolicy.Viewport viewport = viewport();
         float[] cell = cellSize();
         Windows.Metrics metrics = new Windows.Metrics(viewport.width, viewport.height, viewport.gap, mDensity,
-            MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]).withLinuxAlone(mLook.linuxAppsAlone());
+            MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]).withLinuxAlone(mLook.linuxAppsAlone())
+            .withPassing(laidSearchGrowthPx());
         if (mLook.frameSinglePane()) return metrics;
         // A window of one tile fills the screen: it reaches past the room to the bare room.
         return metrics.withBare(mRoom.left - mBareRoom.left, mRoom.top - mBareRoom.top,
@@ -3482,6 +3483,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     @Override
     public void onRoomChanging() {
+        mRoomAheadPx = 0;
         // The pass resizing the desktop lays the panes out at the last render's size, and the
         // render it posts at the new one: the shells hear only the second (full screen, 12-16).
         TerminalPaneController panes = mHost.panes();
@@ -3490,6 +3492,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     @Override
     public void onRoomChanged() {
+        mRoomAheadPx = 0;
         try {
             render();
         } finally {
@@ -4278,6 +4281,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             boolean[] bare = fullScreen != null ? new boolean[0] : Windows.bareWindows(state, metrics);
             boolean anyBare = false;
             for (boolean b : bare) anyBare |= b;
+            // Full screen stood at the row's start: left, the row is back where it was, with no slide there.
+            boolean leftFullScreen = page.mFullScreen && fullScreen == null;
             page.setViewport(fullScreen != null, anyBare);
             // Navigation mode slid this page's strip (#433): it shows, and holds views, where it was slid.
             float slid = (mNavigating || mView.pointerPanning()) && fullScreen == null
@@ -4313,13 +4318,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
             Set<Long> panesBefore = mPagePanes.put(number, panesNow);
             if (number == current && wasBare != null && wasBare != anyBare && fullScreen == null
-                && Float.isNaN(slid) && !mView.isResizingGap()) {
+                && !leftFullScreen && Float.isNaN(slid) && !mView.isResizingGap()) {
                 mView.armSplitSlide(number, splitOpened(anyBare, panesBefore, state.focused));
             }
             page.setPanes(shown, fullScreen != null ? 0f : scroll,
                 fullScreen != null ? fullScreen.id() : state.focused, live,
                 number == current && !mView.isResizingGap()
-                    && fullScreen == null && Float.isNaN(slid));
+                    && fullScreen == null && !leftFullScreen && Float.isNaN(slid));
             // A swipe holds the strip under the finger: what shows follows its offset, not the rest's.
             float heldScroll = page.heldSwipeScroll();
             if (!Float.isNaN(heldScroll)) markAway(shown, heldScroll, viewport.width);
@@ -5761,6 +5766,46 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** The room's height and width the last time the keyboard was down; -1 before any. */
     private float mKeyboardDownRoomHeight = -1f;
     private float mKeyboardDownRoomWidth = -1f;
+    /** What of that height a search had given or taken, px. */
+    private int mKeyboardDownSearchGrowthPx;
+
+    /**
+     * What of the height the panes are laid out for is a search's, px: the remembered room's own
+     * while that is the one used. A keyboard on its way down leaves the room taller already.
+     */
+    private int laidSearchGrowthPx() {
+        boolean remembered = keyboardTakesRoom() && keyboardDownRoomBottom() > mRoom.bottom;
+        return remembered ? mKeyboardDownSearchGrowthPx : mSearchGrowthPx;
+    }
+
+    /** See {@link #setSearchGrowthPx}. */
+    private int mSearchGrowthPx;
+
+    /**
+     * Scrollback search now gives the Workspaces {@code px} of height, its strip being shorter than
+     * the Dock it stands in for, or takes it away (negative). The panes keep lying the way they lay.
+     * With {@code inNextPass} the layout pass that follows changes the view by the difference: they
+     * are placed for the new room ahead of it, so no frame shows them at their old size, cut at the
+     * new room's edge.
+     */
+    public void setSearchGrowthPx(int px, boolean inNextPass) {
+        if (px == mSearchGrowthPx) return;
+        if (!inNextPass) {
+            mSearchGrowthPx = px;
+            mView.post(this::render);
+            return;
+        }
+        int ahead = mView.getHeight() > 0 ? mRoomAheadPx + px - mSearchGrowthPx : 0;
+        mSearchGrowthPx = px;
+        onRoomChanging();
+        mRoomAheadPx = ahead;
+        render();
+        // Behind the pass this render asked for; a room that did not change after all is given back.
+        mView.post(this::onRoomChanged);
+    }
+
+    /** How much taller the view will be after the pass under way than it is laid out now, px. */
+    private int mRoomAheadPx;
 
     /**
      * The Workspaces' viewport: the view less Android's bars where it reaches under them, less
@@ -5770,7 +5815,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull
     private ScrollingLayoutPolicy.Viewport viewport() {
         int width = mView.getWidth();
-        int height = mView.getHeight();
+        int height = Math.max(0, mView.getHeight() + mRoomAheadPx);
         int top = 0;
         int bottom = 0;
         WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(mView);
@@ -5810,6 +5855,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!keyboardUp) {
             mKeyboardDownRoomHeight = laidHeight;
             mKeyboardDownRoomWidth = mRoom.width();
+            mKeyboardDownSearchGrowthPx = mSearchGrowthPx;
         } else {
             laidHeight = keyboardDownRoomBottom() - mRoom.top;
         }
