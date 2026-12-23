@@ -112,6 +112,8 @@ public class DockFeedTest {
         values.put(feed.names, true);
         values.put(feed.overviewTap, true);
         values.put(feed.quickReplyEnabled, true);
+        values.put(feed.swipeNavigates, true);
+        values.put(feed.swipeFollows, false);
         values.put(feed.modifierLooks, new DockButtonLook.State[] {null, null, null, null});
         values.put(feed.dotPackages, Collections.singleton("pkg"));
         values.put(feed.reading, new DockFeed.Reading(true, true, true));

@@ -2908,7 +2908,7 @@
     <string name="help_group_display_section">Display Linux e recuperação</string>
     <string name="help_topic_places_title">Início e Workspaces</string>
     <string name="help_topic_places_summary">O Início guarda seus apps e widgets; os Workspaces abaixo dele guardam seus terminais e apps Linux.</string>
-    <string name="help_topic_places_action">No Início, deslize para cima no Dock, longe dos apps, para o Workspace abaixo. Em um Workspace, arraste o número na linha superior para cima ou para baixo, ou deslize no Dock. Toque no número para a Visão geral.</string>
+    <string name="help_topic_places_action">No Início, deslize para cima no Dock para o Workspace abaixo. Em um Workspace, arraste o número na linha superior para cima ou para baixo, ou deslize no Dock. Toque no número para a Visão geral.</string>
     <string name="help_topic_places_step1">O Display e a página de IA também são lugares, depois que você os adiciona.</string>
     <string name="help_topic_places_step2">Pare o dedo na borda de um painel para passar ao próximo painel ou Workspace.</string>
     <string name="help_topic_places_back">Aperte o botão de início para voltar ao Início.</string>
@@ -3010,7 +3010,7 @@
     <string name="help_topic_panes_aliases">painel, painéis, dividir, divisor, redimensionar, fechar painel</string>
     <string name="help_topic_move_title">Mover painéis e layouts</string>
     <string name="help_topic_move_summary">Os painéis podem ser reorganizados, e o launcher pode organizá-los para você.</string>
-    <string name="help_topic_move_action">Arraste a pílula de um painel, à direita na barra de título, até outro painel.</string>
+    <string name="help_topic_move_action">Pressione por um instante a pílula de um painel, à direita na barra de título, e arraste-a até outro painel.</string>
     <string name="help_topic_move_step1">Solte no meio de um painel para criar abas, ou na borda para pô-lo ao lado.</string>
     <string name="help_topic_move_step2">Segure o número do Workspace em que está e ligue ou desligue a Organização automática.</string>
     <string name="help_topic_move_aliases">mover painel, levar painel, pílula, abas, grupo de abas, organizar, layout, automático, organização automática</string>

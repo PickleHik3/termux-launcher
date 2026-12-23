@@ -36,12 +36,12 @@ import java.util.Objects;
  * with the pane's top edge (or its bottom), geometry from {@link TitleBar}. On its left a sole
  * pane's name, or a tab group's tabs ({@link TabStripLayout}); on its right the pane pill.
  *
- * <p>Dragging the pill (or a sole pane's name, or a group's free bar) carries the pane at once,
- * a group whole. A tap on the pill floats its buttons off the bar ({@link PaneButtons}). A
- * tap on another tab shows it, a tap on the shown tab floats its Close pill; a long press on a name
- * renames it. Dragging a tab slides it along the row, holding to the row's line, to reorder; pulled
- * further across the row it tears away into a carry. Nothing draws per frame: the frame draws the
- * bar with itself.
+ * <p>A swipe on the bar moves the screen ({@link Listener#screenDrag}). A finger that rests on it first
+ * ({@link TitleBarIntent}) picks up: the pill (or a sole pane's name, or a group's free bar) carries
+ * the pane, a group whole; a tab slides along the row, holding to the row's line, to reorder, and
+ * pulled further across the row tears away into a carry. A tap on the pill floats its buttons off the
+ * bar ({@link PaneButtons}). A tap on another tab shows it, a tap on the shown tab floats its Close
+ * pill; a long press on a name renames it as the finger lets go. Nothing draws per frame: the frame draws the bar with itself.
  */
 final class TilingTabStrip {
 
@@ -61,6 +61,12 @@ final class TilingTabStrip {
          * pane: its moves, lift or cancel, for the desktop to carry on with ({@link #onTabHeld}).
          */
         default void onCarryTouch(@NonNull MotionEvent ev) {}
+
+        /** The screen a swipe on the bar moves; null where a drag on the bar picks up at once instead. */
+        @Nullable
+        default com.termux.app.tiling.ScreenDrag screenDrag() {
+            return null;
+        }
 
         /** A drag on the pill or the bar: the whole pane ({@code shownId}'s group, every tab) is carried. */
         void onGripHeld(long shownId, float rawX, float rawY);
@@ -330,6 +336,8 @@ final class TilingTabStrip {
     private float mDownScroll;
     private float mFingerX;
     private boolean mHeld;
+    /** The finger has rested through a long press ({@link #onHold}) and has not moved since. */
+    private boolean mLongPressed;
     private boolean mMoved;
     private final Runnable mHold = this::onHold;
     @Nullable private PaneButtons mButtons;
@@ -346,6 +354,7 @@ final class TilingTabStrip {
         mAccent = accent;
         mPillSpec = PhysicalSurfaceViews.spec(context, PhysicalSurface.Level.RAISED);
         mSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        mScreenFinger = new com.termux.app.tiling.ScreenDragFinger(host);
         mHoldMs = ViewConfiguration.getLongPressTimeout();
         mText.setTypeface(Typeface.MONOSPACE);
         mText.setTextSize(TEXT_SP * TitleBar.textScale(mFontScale) * mDensity);
@@ -1293,25 +1302,64 @@ final class TilingTabStrip {
         return TilingStack.NO_PANE;
     }
 
-    /** A long press: a name (a tab's or a sole pane's) is renamed. */
+    /**
+     * A long press: the pill's controls open under the finger; a name (a tab's or a sole pane's) is
+     * renamed once the finger lets go. A finger that moves on instead still picks up, so no press is
+     * too long to carry a pane from.
+     */
     private void onHold() {
         if (mHeld || mMoved) return;
+        mLongPressed = true;
         if (mDownOn == ON_PILL) {
-            // A still press on the pill opens its controls at the timeout; the release and later moves leave them be.
-            mHeld = true;
             showButtons();
             return;
         }
+        com.termux.app.haptics.Haptics.tick(mHost, android.view.HapticFeedbackConstants.LONG_PRESS);
+    }
+
+    /** The finger let go of a long press where it landed. */
+    private void endHold(int on, int index) {
         long pane = TilingStack.NO_PANE;
-        if (mDownOn == ON_TAB && mDownIndex >= 0 && mDownIndex < mTabs.size()) pane = mTabs.get(mDownIndex).paneId;
-        else if (mDownOn == ON_GRIP && sole()) pane = mShown;
-        if (pane == TilingStack.NO_PANE) return;
-        mHeld = true;
-        press(pane, Button.RENAME, mPill);
+        if (on == ON_TAB && index >= 0 && index < mTabs.size()) pane = mTabs.get(index).paneId;
+        else if (on == ON_GRIP && sole()) pane = mShown;
+        if (pane != TilingStack.NO_PANE) press(pane, Button.RENAME, mPill);
+    }
+
+    /** The finger moving the screen from this bar. */
+    @NonNull private final com.termux.app.tiling.ScreenDragFinger mScreenFinger;
+    /** When the finger landed, by its own event: injected moves each carry a down time of their own. */
+    private long mPressedAt;
+    /** When the finger left the spot it pressed, by its events; 0 while it rests there. */
+    private long mRestEndedAt;
+    /** The finger has rested long enough to pick up, and felt it. */
+    @NonNull private final Runnable mLiftReady = this::onLiftReady;
+
+    private void onLiftReady() {
+        if (mMoved || mHeld || mRestEndedAt != 0L) return;
+        com.termux.app.haptics.Haptics.tick(mHost, android.view.HapticFeedbackConstants.CLOCK_TICK);
+    }
+
+    /** A drag that began on this bar swipes the screen rather than picking up; {@code null} to pick up. */
+    @Nullable
+    private com.termux.app.tiling.ScreenDrag swiped(@NonNull MotionEvent ev) {
+        boolean mouse = ev.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE;
+        // A thumb that rolled as it landed has not rested, but the long press it went on to has.
+        return mLongPressed || TitleBarIntent.lifts(mRestEndedAt - mPressedAt, mouse) ? null : mListener.screenDrag();
     }
 
     /** A touch that went down where {@link #takesTouch} said, in the frame's coordinates; this takes the whole touch. */
     boolean onTouch(@NonNull MotionEvent ev) {
+        if (mScreenFinger.dragging()) {
+            mScreenFinger.onTouch(ev);
+            int action = ev.getActionMasked();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                mDownOn = ON_NOTHING;
+                mHost.invalidate();
+            }
+            return true;
+        }
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) mScreenFinger.down(ev);
+        else mScreenFinger.track(ev);
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
                 mDownX = ev.getX();
@@ -1321,7 +1369,11 @@ final class TilingTabStrip {
                 mSlideDy = 0f;
                 mHeld = false;
                 mMoved = false;
+                mLongPressed = false;
+                mPressedAt = ev.getEventTime();
+                mRestEndedAt = 0L;
                 mHost.removeCallbacks(mHold);
+                mHost.removeCallbacks(mLiftReady);
                 mDownOn = partAt(mDownX, mCursorHit);
                 mDownIndex = mCursorHit[0];
                 mDownPane = mDownOn == ON_TAB && mDownIndex >= 0 && mDownIndex < mTabs.size()
@@ -1329,6 +1381,7 @@ final class TilingTabStrip {
                 mDownScroll = mScroll;
                 mFingerX = mDownX;
                 if (mDownOn == ON_TAB || mDownOn == ON_PILL || mDownOn == ON_GRIP && sole()) mHost.postDelayed(mHold, mHoldMs);
+                if (mListener.screenDrag() != null) mHost.postDelayed(mLiftReady, TitleBarIntent.LIFT_MS);
                 // A press lights the pill.
                 if (mDownOn == ON_PILL) mHost.invalidate();
                 return true;
@@ -1337,10 +1390,26 @@ final class TilingTabStrip {
                 if (mHeld) return true;
                 float dx = ev.getX() - mDownX;
                 float dy = ev.getY() - mDownY;
+                if (mRestEndedAt == 0L && !TitleBarIntent.rests(dx, dy, mSlop)) mRestEndedAt = ev.getEventTime();
                 if (!mMoved && Math.abs(dx) <= mSlop && Math.abs(dy) <= mSlop) return true;
                 if (!mMoved) {
+                    com.termux.app.tiling.ScreenDrag screen = swiped(ev);
+                    if (screen != null) {
+                        mHost.removeCallbacks(mHold);
+                        if (!com.termux.app.tiling.ScreenDragPolicy.wayClear(dx, dy, mSlop)) return true;
+                        mMoved = true;
+                        // The finger is the screen's to its lift, or nobody's where the screen stays.
+                        mHeld = true;
+                        if (mScreenFinger.claim(screen, Math.abs(dx) >= Math.abs(dy), ev) && mHost.getParent() != null) {
+                            mHost.getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                        mHost.invalidate();
+                        return true;
+                    }
                     mMoved = true;
                     mHost.removeCallbacks(mHold);
+                    // The controls a long press opened go as the pane comes up.
+                    if (mLongPressed && mButtons != null) mButtons.dismiss();
                     if (mDownOn != ON_TAB) {
                         // The pill, a sole pane's name or a group's free bar: the pane comes up at once.
                         mHeld = true;
@@ -1374,6 +1443,7 @@ final class TilingTabStrip {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
                 mHost.removeCallbacks(mHold);
+                mHost.removeCallbacks(mLiftReady);
                 boolean up = ev.getActionMasked() == MotionEvent.ACTION_UP;
                 int on = mDownOn;
                 int index = mDownIndex;
@@ -1390,6 +1460,10 @@ final class TilingTabStrip {
                     return true;
                 }
                 if (!up || mMoved) return true;
+                if (mLongPressed) {
+                    endHold(on, index);
+                    return true;
+                }
                 if (on == ON_PILL) {
                     showButtons();
                 } else if (on == ON_TAB && index >= 0 && index < mTabs.size()) {
@@ -1526,6 +1600,8 @@ final class TilingTabStrip {
     /** The bar leaves its frame: no hold, slide or floating button outlives it. */
     void release() {
         mHost.removeCallbacks(mHold);
+        mHost.removeCallbacks(mLiftReady);
+        mScreenFinger.release();
         if (mButtons != null) mButtons.dismiss();
         mCardOpen = false;
         mSliding = false;

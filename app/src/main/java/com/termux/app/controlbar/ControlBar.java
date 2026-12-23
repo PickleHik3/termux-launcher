@@ -574,6 +574,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The place in front, or the pages, changed. */
         void onFrontChanged();
 
+        /** A tap on a Workspace's number did what a swipe on the Dock does, {@code up} the way it goes. */
+        default void onPlaceTapped(boolean up) {
+        }
+
+        /** A swipe went up or down through the places. */
+        default void onPlaceSwiped() {
+        }
+
         /** A sheet of the bar (quick reply, a pane's menu, a reading's card) came up. */
         default void onSheetOpened() {
         }
@@ -1609,7 +1617,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     onTool(from, tool);
                     return;
                 }
-                saying(from, () -> runAction(act));
+                runAction(act);
                 used();
                 return;
             }
@@ -1878,8 +1886,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mWorkspaceTopHeld = workspaceHeld;
         mHomeTopDp = homeDp;
         mWorkspaceTopDp = workspaceDp;
+        int sheetBefore = topSheetBottomPx();
         mFrontTopHeld = !top.isEmpty();
         sizeTopBar(StatusPlacement.topBarDp(top));
+        // A rail starts under it.
+        if (sheetBefore != topSheetBottomPx() && mAzRowListener != null) mAzRowListener.run();
         mReadingsOff.clear();
         for (ReadingKind kind : ReadingKind.values()) {
             if (!placed.contains(com.termux.app.controlbar.dock.StatusItems.blockOf(kind))) mReadingsOff.add(kind);
@@ -3081,7 +3092,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onTool(@NonNull ControlBarView from, @NonNull ControlBarTool tool) {
-        saying(from, () -> runTool(from, tool));
+        runTool(from, tool);
         // A tool that opened a card (the pane's menu) keeps a raised bar up under it, as a touch
         // outside does; the idle time drops it once the card is closed (pong round 4).
         if (tool == ControlBarTool.WINDOW_MENU && isPaneMenuOpen()) {
@@ -3297,6 +3308,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.deckTakes();
     }
 
+    /** Whether a finger at ({@code rawX}, {@code rawY}) on screen is on the Dock as it is drawn now. */
+    public boolean isUnder(float rawX, float rawY) {
+        return mView.isUnder(rawX, rawY);
+    }
+
     /** Whether ({@code rawX}, {@code rawY}) on screen is over the App deck while it takes drops. */
     public boolean isOverDeck(float rawX, float rawY) {
         return mView.overDeck(rawX, rawY);
@@ -3398,6 +3414,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public void letGo(@NonNull View anchor) {
                 mHost.keyboardHandle().letGlassGo(anchor);
             }
+        });
+        // Android's status bar over a Docked one came or changed: a rail starts under it.
+        bar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (mTopBarDocked && b - t != ob - ot && mAzRowListener != null) mAzRowListener.run();
         });
         // Wherever the bar stands after a layout pass, the line stands under it, or in its place.
         chromeLayer.getViewTreeObserver().addOnGlobalLayoutListener(this::placeTitleLine);
@@ -3556,10 +3576,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         line.setInk(bar.inkColour());
         if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
         if (line.getTranslationY() != place.top) line.setTranslationY(place.top);
+        // It draws at its new size in this frame already, and again after any pass its old params
+        // had a say in: taller than its place, it stood over the first lines of text. A leaf, so
+        // nothing else is laid out by this.
+        if (!line.isInLayout() && (line.getWidth() != place.width() || line.getHeight() != place.height())) {
+            line.layout(line.getLeft(), line.getTop(), line.getLeft() + place.width(),
+                line.getTop() + place.height());
+        }
         android.view.ViewGroup.LayoutParams params = line.getLayoutParams();
         if (params != null && (params.width != place.width() || params.height != place.height())
             && !mTitleLineSizePosted) {
-            // Inside a layout pass: the new size goes on in the next step.
+            // Its layout params ask for a pass, so they follow in the next step.
             mTitleLineSizePosted = true;
             line.post(() -> {
                 mTitleLineSizePosted = false;
@@ -3712,14 +3739,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setAppRows(rows);
     }
 
-    /** Swipe on the Dock to move: a swipe on the Dock steps between places ({@link #setSwipeFollows} sets which way). */
+    /** Swipe on the Dock to move: a swipe on the Dock or its top row moves the screen ({@link #setSwipeFollows} sets how). */
     public void setSwipeNavigates(boolean on) {
-        mView.setSwipeNavigates(on);
+        mFeed.swipeNavigates.set(on);
     }
 
     /** Whether a swipe on the Dock moves the screen with the finger ({@link DockSwipePolicy#step}). */
     public void setSwipeFollows(boolean follows) {
-        mView.setSwipeFollows(follows);
+        mFeed.swipeFollows.set(follows);
     }
 
     /**
@@ -3754,6 +3781,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         params.leftMargin = mTopBarSidePx + left;
         params.rightMargin = mTopBarSidePx + right;
         bar.setLayoutParams(params);
+    }
+
+    /** How far down the window a Docked top bar reaches in the place in front, px; 0 with none, or Floating. */
+    int topSheetBottomPx() {
+        ControlBarView bar = mTopBar;
+        if (bar == null || !mTopBarDocked || !mFrontTopHeld) return 0;
+        return StatusPlacement.topBarHeightPx(mFrontTopDp, bar.getResources().getDisplayMetrics().density)
+            + bar.topInsetPx();
     }
 
     /** The top bar's air from each side, px: Margin Floating, none Docked ({@link #setTopBarForm}). */
@@ -4018,7 +4053,34 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void attachSwitcher(@NonNull android.app.Activity activity, @NonNull Switcher.Host host) {
         if (mSwitcher != null) return;
         mSwitcher = new Switcher(activity, host);
+        mScreenDrag = host.screenDrag(new ScreenDragShown());
         mFeed.overviewTap.set(true);
+    }
+
+    /** The screen a swipe on the Dock or its top row moves; null before there is one. */
+    @Nullable private com.termux.app.tiling.ScreenDrag mScreenDrag;
+
+    @Nullable
+    @Override
+    public com.termux.app.tiling.ScreenDrag screenDrag() {
+        return mScreenDrag;
+    }
+
+    /** The Dock and its top row follow the screen under a finger, wherever that finger is. */
+    private final class ScreenDragShown implements com.termux.app.tiling.ScreenDrag.Watcher {
+        @Override public void onScreenDragged(boolean sideways, int step, float share) {
+            mView.screenDragged(sideways, step, share);
+            if (mTopBar != null) mTopBar.screenDragged(sideways, step, share);
+        }
+
+        @Override public void onScreenDragEnded(boolean sideways, int step) {
+            mView.screenDragEnded(sideways, step);
+            if (mTopBar != null) mTopBar.screenDragEnded(sideways, step);
+            if (step == 0) return;
+            if (!sideways) onPlaceSwiped();
+            // Once the place it went to is the one in front.
+            mView.post(() -> { if (mSwitcher != null) mSwitcher.sayFront(mView); });
+        }
     }
 
     /** Whether Go to Display has somewhere to go; its Dock buttons dim while it has not. */
@@ -4068,8 +4130,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
-    public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
-        return mSwitcher != null && mSwitcher.flick(mView, mView.form().isRail(), dir, centerRawX, centerRawY);
+    public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir) {
+        return mSwitcher != null && mSwitcher.flick(mView, dir);
+    }
+
+    @Override
+    public void onPlaceTapped(boolean up) {
+        if (mWatch != null) mWatch.onPlaceTapped(up);
+    }
+
+    @Override
+    public void onPlaceSwiped() {
+        if (mWatch != null) mWatch.onPlaceSwiped();
     }
 
     // ---- the quick reply ------------------------------------------------------------------------
@@ -4664,7 +4736,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable private com.termux.app.controlbar.dock.DockButton mHintButton;
     /** The view the hinted button stands in, and its cell there. */
     @Nullable private ControlBarView mHintFrom;
-    @NonNull private final android.graphics.Rect mHintCell = new android.graphics.Rect();
     @Nullable private Runnable mEditDock;
 
     /** Who opens the Dock's editor for a hint's Edit Dock; null: the row does nothing. */
@@ -4687,7 +4758,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public boolean onHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
                           @NonNull android.graphics.Rect cell, boolean usable) {
         if (mHintCard == null) mHintCard = new DockHintCard(mView, this::onHintRow);
-        mHintCell.set(cell);
         int[] at = new int[2];
         from.getLocationOnScreen(at);
         cell.offset(at[0], at[1]);
@@ -4824,38 +4894,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             com.termux.shared.termux.extrakeys.SpecialButton.valueOf(DockKeys.name(hinted.tap().value()));
         if (button == null) return;
         mModifiers.lock(button);
-        say(from, mHintCell, 0, from.getContext().getString(
+        com.termux.app.notice.AppNotice.readout(from.getContext(), from.getContext().getString(
             com.termux.R.string.dock_hint_locked, from.nameOf(hinted.tap())));
     }
 
     private boolean isRail(@NonNull ControlBarView from) {
         return from == mView && mView.form().isRail();
-    }
-
-    /** A press is being run: what it says goes over the button that was pressed. */
-    private boolean mSaying;
-
-    /** Runs {@code press} of {@code from}'s button, whose plain notices are said over that button. */
-    private void saying(@NonNull ControlBarView from, @NonNull Runnable press) {
-        if (mSaying || mSwitcher == null) {
-            press.run();
-            return;
-        }
-        android.graphics.Rect cell = from.actedCell();
-        mSaying = true;
-        try {
-            com.termux.app.notice.AppNotice.during((icon, label) -> say(from, cell, icon, label), press);
-        } finally {
-            mSaying = false;
-        }
-    }
-
-    private boolean say(@NonNull ControlBarView from, @NonNull android.graphics.Rect cell, int icon,
-                        @NonNull CharSequence label) {
-        if (mSwitcher == null || cell.isEmpty()) return false;
-        int[] at = new int[2];
-        from.getLocationOnScreen(at);
-        return mSwitcher.say(from, isRail(from), icon, label, at[0] + cell.exactCenterX(), at[1] + cell.exactCenterY());
     }
 
     /** The Workspace menu's Save Workspace was chosen (#431). */

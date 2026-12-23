@@ -17,7 +17,7 @@
     <string name="setting_dock_hints_name">Button hints</string>
     <string name="setting_dock_hints_line">Hold a Dock button to see what it does. Turn this off to hold the key itself, as in Termux.</string>
     <string name="setting_dock_swipe_name">Swipe on the Dock to move</string>
-    <string name="setting_dock_swipe_line">Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace.</string>
+    <string name="setting_dock_swipe_line">Swipe the Dock or a window\'s title bar to move to the next window or Workspace.</string>
     <string name="setting_dock_swipe_direction_name">Swipe direction</string>
     <string name="setting_dock_swipe_direction_line">Whether a swipe on the Dock moves the screen with your finger, as Home\'s pages do, or goes the way you swipe.</string>
     <string name="setting_workspaces_place_line">Whether Workspaces stand below Home\'s pages, or beside them on one sideways row.</string>

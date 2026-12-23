@@ -62,7 +62,7 @@ full-screen window and nothing opens beside it unless you split it yourself.
   resizes instead.
 - **Swipe sideways across a terminal's text** to move one window. Linux apps, the Display and
   floating panes keep their own swipes; use the edge hold there.
-- **Swipe on the Dock**, tap a window mark, or flick the four-arrow button; see
+- **Swipe on the Dock or on a pane's titlebar**, tap a window mark, or flick the four-arrow button; see
   [Learn the launcher](Learn_The_Launcher.md#move-around).
 
 ## Size panes
@@ -82,9 +82,11 @@ Text size is separate from pane size: pinch inside a terminal to change its text
 ## Move panes
 <!-- asked: how do I move a pane to another workspace | I dragged a pane and it became a tab | move pane -->
 
-- **Carry a pane** by dragging its pill (the short capsule at the right of its titlebar). A frame
-  shows where it will land before you let go: on another pane's edge it goes beside it, on its
-  centre the two become tabs, and in a gap it becomes a column of its own.
+- **Carry a pane**: press its titlebar or its pill (the short capsule at the right) for a moment until
+  you feel a tick, then drag. A frame shows where it will land before you let go: on another pane's
+  edge it goes beside it, on its centre the two become tabs, and in a gap it becomes a column of its own.
+- **To another window or Workspace**: hold the pane at the screen's edge and the view moves on. In an
+  empty one the pane settles by itself, full size; pick it up again to bring it back.
 - Leader+`Shift`+arrow keys move the focused pane that way.
 - Leader+`Shift`+a number sends the focused pane to that Workspace (`0` is Workspace 10).
 - In **Overview**, drag a window's card to another Workspace's row.
@@ -98,7 +100,10 @@ in the focus colour on the focused pane.
 
 - **Tap the pill** for four floating buttons: minimise, maximise, float and close. A Linux app that
   has settings gets a settings button too.
-- **Drag the pill** to carry the pane, a tab group whole.
+- **Press the pill, then drag** to carry the pane, a tab group whole.
+- **Swipe on the titlebar** to move the screen, as on the Dock: down goes back up to Home or the
+  Workspace above, sideways goes to the next window.
+- **Hold the name, then let go** to rename the pane.
 
 ## The pane's card
 <!-- asked: how do I rename a pane | closing a pane asks me first every time | pane card -->
@@ -119,7 +124,7 @@ at a time, their tabs on the left of the titlebar. Leader+`G` puts the focused p
 neighbour's group.
 
 - Tap a tab, or swipe along the titlebar, to switch; leader+Up/Down also switch tabs.
-- Drag a tab along the titlebar to reorder it, or out of the group to take it out.
+- Press a tab, then drag it along the titlebar to reorder it, or out of the group to take it out.
 - Tap the shown tab for its **Close**. A tab group also offers **Move**, **Rename** and **Close**
   under the shown tab.
 
@@ -162,6 +167,9 @@ with leader+`Tab`.
 - **Drag a card** to another row to move that window there; drop it on another card to make tabs.
 - **Hold a card** for its menu: **Save**, **Set as home**, **Rename**, and **Close** or
   **Remove**. Removing something that holds anything can be undone from the notice.
+- **A cup** marks the terminal that ran `termux-wake-lock`, for as long as the phone is kept awake. It
+  stands in the header when that terminal has closed, or when the notification's button was used.
+  `termux-wake-unlock` in any terminal lets the phone sleep again.
 - **+** adds a Home page, a Workspace or the AI page.
 - While the AI page is off or there is no Display, its round sign stands in the header beside
   **Edit**: drag it onto the rows to place it, or tap it to put it where it usually goes. Hide the

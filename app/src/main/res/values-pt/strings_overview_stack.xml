@@ -17,6 +17,7 @@
     <string name="overview_stack_go_to">Ir para %1$s</string>
     <string name="overview_stack_card">%1$s em %2$s</string>
     <string name="overview_stack_close">Fechar</string>
+    <string name="overview_stack_awake">Mantém o telefone acordado</string>
     <string name="overview_stack_trash_description">Solte aqui para fechar</string>
     <string name="overview_stack_move_to">Mover para %1$s</string>
     <string name="pages_view_workspaces">Workspaces</string>

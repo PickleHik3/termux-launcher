@@ -209,13 +209,14 @@ Back. It reads the status items' own sources, which stop when neither is on scre
 _Avoid_: telemetry popover, reading card, stats card
 
 **Swipe on the Dock to move** (2026-12-05, setting `gestures.dock_swipe`, on by default since 2026-12-09, under Settings › Gestures):
-With it on, a swipe that starts on the **Dock** anywhere but its apps row steps one place or pane
-that way, as a flick on the **Switcher**'s four-arrow button does. A key
-with a secondary action keeps its swipe-up for it, and the Search button keeps its A-Z slide; every other swipe
-from a key navigates. The apps row keeps quick reply and page flips, and so do the gaps between its icons and its empty cells; a Dock that turns pages keeps
-its sideways swipe for turning them. Code: `controlbar/DockSwipePolicy` decides, `ControlBarView` applies.
-_Swipe direction (2026-12-12, setting `gestures.dock_swipe_direction`, beside it in Settings › Gestures): **Natural** (named Follow the finger until 2026-12-14), the default, moves the screen with the finger as Home's pages turn: a swipe left brings the window on the right, a swipe up the Workspace below. **Directional** (once Point the way) steps the way the finger went, as before. The four-arrow button's flick always points the way. Code: `DockSwipePolicy.step`._
-_Workspace navigation (decided 2026-12-09, `project-docs/active/workspace-navigation-2026-12-09.md`): a flick, here or on the four-arrow button, moves the focus one **pane** that way by the keys' own rule (`Switcher.Host.stepFocus`, the desktop's `moveFocus`): on to the next window, and past the Workspace's edge to the next place along the Workspaces' line. It never opens a Workspace._
+With it on, a swipe on the **Dock**, its **Top row** or a pane's title bar moves the screen with the finger (2026-12-23,
+`project-docs/active/dock-drag-navigation-2026-12-23.md`): up and down the next place, sideways the next window (folded, the next
+tab), on Home the next page. Letting go lands it or puts it back. It starts anywhere, apps included, but for what has a swipe of
+its own that way: an app with a notification dot, a key with a secondary action and Search's A-Z keep up; apps or button rows of
+more than one page keep sideways; the window marks keep the swipe along them. On a title bar a press comes first to pick the pane
+up. Code: `controlbar/DockSwipePolicy` decides, `tiling/ScreenDrag` moves, `tiling/ScreenDragFinger` reads the finger.
+_Swipe direction (2026-12-12, setting `gestures.dock_swipe_direction`, beside it in Settings › Gestures): **Natural** (named Follow the finger until 2026-12-14), the default, moves the screen with the finger as Home's pages turn: a swipe left brings the window on the right, a swipe up the Workspace below. **Directional** (once Point the way) steps one pane the way the finger went, once, without following it. The four-arrow button's flick always points the way. Code: `DockSwipePolicy.step`._
+_Workspace navigation (decided 2026-12-09, `project-docs/active/workspace-navigation-2026-12-09.md`): a flick on the four-arrow button, or a Directional swipe, moves the focus one **pane** that way by the keys' own rule (`Switcher.Host.stepFocus`, the desktop's `moveFocus`): on to the next window, and past the Workspace's edge to the next place along the Workspaces' line. It never opens a Workspace._
 
 **Top row** (2026-12-10: a Dock row standing on top):
 The row of a **Dock layout** that stands at the top of the screen, under Android's status bar: Home's

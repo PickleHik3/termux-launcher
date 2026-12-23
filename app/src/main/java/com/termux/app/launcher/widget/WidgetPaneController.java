@@ -715,6 +715,26 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return pane.contentShiftFraction();
     }
 
+    // ---- a drag from outside the page (the Dock, its top row) ---------------------------------------
+
+    /** Whether a page of the run in front stands {@code step} away. */
+    public boolean canDragPage(int step) {
+        return pane.canDragPage(step);
+    }
+
+    /** See {@link WidgetPaneView#beginPageDrag}. */
+    public boolean beginPageDrag() {
+        return pane.beginPageDrag();
+    }
+
+    public void dragPage(float travelPx) {
+        pane.dragPage(travelPx);
+    }
+
+    public void endPageDrag(int step, float travelPx, float velocityPx) {
+        pane.endPageDrag(step, travelPx, velocityPx);
+    }
+
     /** Whether the Home page in front is settling, sliding in or back; see WidgetPaneView. */
     public boolean isHomePageSettling() {
         return pane.isContentSettling();

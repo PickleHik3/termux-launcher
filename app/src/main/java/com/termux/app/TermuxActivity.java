@@ -6129,6 +6129,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPaneController.cancelPaneGlassTouch();
             return;
         }
+        // The panes reach under the Dock and a floating keyboard: a finger there presses those.
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN
+                && ((mControlBar != null && mControlBar.isUnder(ev.getRawX(), ev.getRawY()))
+                    || viewContainsScreenPoint(findViewById(R.id.inapp_keyboard_container), ev))) {
+            mPaneController.cancelPaneGlassTouch();
+            return;
+        }
         mPaneController.dispatchPaneGlassTouch(ev, isReducedMotionEnabled());
     }
 
@@ -6489,6 +6496,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void dressBareGlass(@NonNull com.termux.app.chrome.GroundStripView strip) {
         com.termux.app.tiling.desktop.BareGround bare = mWindowGround;
+        if (bare == null && wallpaperSampleable()) {
+            // Home in front: the strip shows none, and the next Workspace wears this one again
+            // rather than one built in the first frame of its slide (5 ms on pong). Its panes hold
+            // the same frame; a frame changed meanwhile is told by the compare below, and memory
+            // running short lets it go (forgetBareGlass).
+            strip.setBareGlass(null, 0, 0);
+            return;
+        }
         if (bare == null || !bare.wearsGlass() || mPreferences == null || mChrome == null
                 || !wallpaperSampleable()) {
             mBareGlassSpec = null;
@@ -6510,6 +6525,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mBareGlass = storedPaneGlass(0f, strip, bare.blurDp, bare.glassTintPercent, frame, false);
         }
         strip.setBareGlass(mBareGlass, bare.blurDp, bare.glassInk);
+    }
+
+    /** The bare window's glass kept for the next Workspace goes, with the frame it holds, unless worn now. */
+    private void forgetBareGlass() {
+        if (mWindowGround != null) return;
+        mBareGlassSpec = null;
+        mBareGlassFrame = null;
+        mBareGlassInk = 0;
+        mBareGlass = null;
     }
 
     /** The Terminal card's Wallpaper dim, percent; read at rest, never per frame. */
@@ -8143,6 +8167,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void releaseUnwantedBlurLevels() {
         if (mIsInvalidState || mPreferences == null) return;
         mChrome.blurCache().releaseUnwanted(wantedBlurLevels());
+        // A glass kept for the next Workspace never outlives the frame it holds.
+        if (mBareGlassFrame != null && !mChrome.blurCache().containsFrame(mBareGlassFrame)) forgetBareGlass();
     }
 
     /**
@@ -13039,6 +13065,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Under pressure while in front, the levels no glass wants go first, at the first step
         // (none while a Look is being chosen: the cache's budget bounds those); the whole set goes
         // only at the background levels below.
+        if (level >= TRIM_MEMORY_RUNNING_MODERATE) forgetBareGlass();
         if (level >= TRIM_MEMORY_RUNNING_MODERATE && mPreferences != null) {
             mChrome.blurCache().releaseUnwanted(wantedBlurLevels());
             // And the Home pages' glass frames kept for a return: a return cuts them again.
@@ -33504,6 +33531,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         stack.setLayoutParams(params);
     }
 
+    /**
+     * Another pane took the focus. A window bar that shows says so at once; one put away has
+     * nothing to show, and what its refresh keeps in step waits for the stack to rest: it took
+     * 4 ms of the first frame of a slide between places (pong, 12-23).
+     */
+    private void refreshBarOnFocus() {
+        View host = findViewById(R.id.terminal_window_bar_host);
+        if (host == null || host.getVisibility() == View.VISIBLE || mTilingDesktop == null) {
+            refreshTerminalWindowBar();
+            return;
+        }
+        mShellActivityHandler.removeCallbacks(mHiddenBarRefresh);
+        mShellActivityHandler.postDelayed(mHiddenBarRefresh,
+            com.termux.app.tiling.desktop.StackMotion.MOVE_MS);
+    }
+
+    private final Runnable mHiddenBarRefresh = new Runnable() {
+        @Override public void run() {
+            if (isFinishing() || isDestroyed()) return;
+            if (mTilingDesktop != null && mTilingDesktop.pagesAreMoving()) {
+                mShellActivityHandler.postDelayed(this, com.termux.app.tiling.desktop.StackMotion.MOVE_MS);
+                return;
+            }
+            refreshTerminalWindowBar();
+        }
+    };
+
     /** Refresh visibility, labels, selection and the shared dock/keyboard glass treatment. */
     public void refreshTerminalWindowBar() {
         if (mWindowBarRefreshBatchDepth > 0) {
@@ -34390,6 +34444,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() { return mDesktop.stackAxis(); }
         @NonNull @Override public com.termux.app.page.AiPageReach aiPage() { return aiPagePlace(); }
+        @Override public com.termux.app.tiling.ScreenDrag screenDrag(
+                @NonNull com.termux.app.tiling.ScreenDrag.Watcher watcher) {
+            mDesktop.setScreenDragWatcher(watcher);
+            return mDesktop.screenDrag();
+        }
         @Override public boolean settleHomePage(int page) {
             if (mPaneWallController == null) return mDesktop.goTo(com.termux.app.tiling.Place.home(page));
             mPaneWallController.goToHomePageAt(page, false);
@@ -34565,6 +34624,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return com.termux.app.overview.StackCardName.of(shell.getTitle(),
                 info != null && !info.idle ? info.processName : null, shell.getCwd(),
                 TermuxConstants.TERMUX_HOME_DIR_PATH);
+        }
+        @Override public boolean wakeLockHeld() { return mTermuxService != null && mTermuxService.holdsWakeLock(); }
+        @Override public long wakeLockPane() {
+            String handle = mTermuxService == null ? null : mTermuxService.wakeLockPane();
+            return handle == null ? com.termux.app.tiling.TilingStack.NO_PANE : mDesktop.paneOfHandle(handle);
         }
         @Override public void openEditMode() {
             TermuxActivity.this.openEditMode(com.termux.app.editmode.EditModeDoor.AT_REST);
@@ -36458,6 +36522,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTilingDesktop.setFailedSetup(() -> TermuxInstaller.hasFailed() && !mFailsafeRequest.isAsked()
             ? this::explainFailedSetup : null);
         mTilingDesktop.setMarkSource(new TrmxMarks());
+        mTilingDesktop.setHomePages(() -> {
+            if (mHomePagesDrag == null && mPaneWallController != null) {
+                mHomePagesDrag = mPaneWallController.homePagesDrag(() -> mWidgetPaneController);
+            }
+            return mHomePagesDrag;
+        });
         com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
         mShellWatch = newShellWatch();
         if (mIsVisible) mShellWatch.start();
@@ -37335,6 +37405,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         installFirstRunTips();
     }
 
+    /** Home's pages as a swipe on the Dock turns them; made at the first one. */
+    @Nullable private com.termux.app.wall.PagesDrag mHomePagesDrag;
     @Nullable private com.termux.app.tips.FirstRunTips mFirstRunTips;
     @Nullable private com.termux.app.tips.TipCardView mTipCard;
     /** A hint waiting for a layer to close looks again; only while one is pending and the layer is up. */
@@ -37419,6 +37491,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void onSheetOpened() {
                 if (mFirstRunTips != null) mFirstRunTips.refresh();
+            }
+            @Override public void onPlaceTapped(boolean up) {
+                if (mFirstRunTips == null || !mFirstRunTips.onSwipeableTap()) return;
+                com.termux.app.notice.AppNotice.show(TermuxActivity.this,
+                    up ? R.string.dock_swipe_hint_up : R.string.dock_swipe_hint_down, true);
+            }
+            @Override public void onPlaceSwiped() {
+                if (mFirstRunTips != null) mFirstRunTips.onGesture(com.termux.app.tips.Tip.DOCK_SWIPE);
             }
             @Override public void onFrontChanged() {
                 // After the pass the front changed in: the card stands against the bar as laid out.
@@ -37719,6 +37799,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         dropHintTip();
         mControlBar.setSwipeNavigates(mPreferences.isTrmxDockSwipeNavigates());
         mControlBar.setSwipeFollows(mPreferences.isTrmxDockSwipeFollows());
+        if (mTilingDesktop != null) {
+            mTilingDesktop.setTitleBarSwipes(mPreferences.isTrmxDockSwipeNavigates()
+                && mPreferences.isTrmxDockSwipeFollows());
+        }
     }
 
     /** With the Dock's hints off there is nothing for their tip to teach. */
@@ -39358,7 +39442,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             syncKeyTarget();
             if (mTermuxTerminalSessionActivityClient != null)
                 mTermuxTerminalSessionActivityClient.onFrontPaneMaybeChanged();
-            refreshTerminalWindowBar();
+            refreshBarOnFocus();
             syncFontToggle();
         }
 
@@ -39520,6 +39604,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             TermuxActivity.this.finishActivityIfNotFinishing();
         }
 
+        @Override public void onWakeLockChanged() {
+            if (mStackOverview != null) mStackOverview.onWakeLockChanged();
+        }
         @Override public boolean staysWhenTerminalEmpty() {
             return com.termux.app.wall.WallRow.lastShellClosedShowsHome(homePagesShown(),
                 isDefaultHomeApp());

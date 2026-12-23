@@ -14,6 +14,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
@@ -182,6 +183,41 @@ public class HostedFloatTest {
 
         mController.attachHostedFloat(window, mSlot);
         assertTrue("back with the widget, the same shell", holdsShell(mSlot.paneFrame, shell));
+    }
+
+    /** Floated, a pane kept its cursor while the keys went to the next terminal in the window. */
+    @Test
+    public void thePaneTypedInKeepsTheKeysInItsNewFrame() {
+        TerminalSession typedIn = terminal();
+        TerminalPaneController.Window window =
+            mController.openHostedFloat(typedIn, HostedOwner.workspacePane(1));
+        mController.attachHostedFloat(window, mSlot);
+        TerminalSession other = terminal();
+        FrameLayout beside = new FrameLayout(mCell.getContext());
+        beside.setFocusable(true);
+        mGrid.addView(beside, new FrameLayout.LayoutParams(SCREEN_WIDTH, CELL_HEIGHT));
+        mController.attachHostedFloat(mController.openHostedFloat(other, HostedOwner.workspacePane(2)),
+            new Slot(beside, beside));
+        idle();
+        mController.focusSession(typedIn);
+        assertTrue(mController.getViewForSession(typedIn).isFocused());
+
+        FrameLayout floated = new FrameLayout(mCell.getContext());
+        mGrid.addView(floated, new FrameLayout.LayoutParams(SCREEN_WIDTH, CELL_HEIGHT));
+        mCell.removeView(mSlot.paneFrame);
+        assertFalse(mController.getViewForSession(typedIn).isFocused());
+        mController.attachHostedFloat(window, new Slot(floated, floated));
+        idle();
+        assertTrue(mController.getViewForSession(typedIn).isFocused());
+
+        android.widget.EditText field = new android.widget.EditText(mCell.getContext());
+        mGrid.addView(field, new FrameLayout.LayoutParams(SCREEN_WIDTH, CELL_HEIGHT));
+        field.requestFocus();
+        mGrid.removeView(floated);
+        mCell.addView(mSlot.paneFrame);
+        mController.attachHostedFloat(window, mSlot);
+        idle();
+        assertTrue("a name being typed is not cut short", field.isFocused());
     }
 
     @Test
@@ -514,6 +550,85 @@ public class HostedFloatTest {
         for (int i = 0; i < group.getChildCount(); i++)
             if (holdsShell(group.getChildAt(i), shell)) return true;
         return false;
+    }
+
+    /** A slide holds the cursor as it is: a blinker started meanwhile still shows its cursor at once. */
+    @Test
+    public void aBlinkerStartedInASlideShowsTheCursor() {
+        TerminalView view = new TerminalView(FakeTerminalHost.testContext(), null);
+        view.setTerminalViewClient(new com.termux.shared.termux.terminal.TermuxTerminalViewClientBase());
+        view.mEmulator = new TerminalEmulator(new SilentOutput(), false, 40, 10, 10, 20, 100, null);
+        view.setTerminalCursorBlinkerRate(500);
+        view.mEmulator.setCursorBlinkState(false);
+        view.holdBlink(true);
+
+        view.setTerminalCursorBlinkerState(true, true);
+
+        assertTrue(view.mEmulator.shouldCursorBeVisible());
+        view.setTerminalCursorBlinkerState(false, false);
+    }
+
+    /** A Workspace attaches its panes at every pass; only one with something new to show is drawn. */
+    @Test
+    public void aPaneAttachedWhereItStandsIsDrawnAgainOnlyForOutputItMissed() {
+        TerminalSession shell = terminal();
+        TerminalPaneController.Window window =
+            mController.openHostedFloat(shell, HostedOwner.workspacePane(1));
+        mController.attachHostedFloat(window, mSlot);
+        TerminalView view = mController.getViewForSession(shell);
+        view.mEmulator = new TerminalEmulator(new SilentOutput(), false, 40, 10, 10, 20, 100, null);
+        idle();
+
+        Shadows.shadowOf(view).clearWasInvalidated();
+        mController.attachHostedFloat(window, mSlot);
+        assertFalse("nothing new", Shadows.shadowOf(view).wasInvalidated());
+
+        view.noteScreenMissed();
+        mController.attachHostedFloat(window, mSlot);
+        assertTrue("output came while it was out of sight", Shadows.shadowOf(view).wasInvalidated());
+
+        Shadows.shadowOf(view).clearWasInvalidated();
+        mController.detachHostedFloat(window, mSlot);
+        mController.attachHostedFloat(window, mSlot);
+        assertTrue("it came back", Shadows.shadowOf(view).wasInvalidated());
+    }
+
+    /**
+     * Pong 12-23: the next Workspace waits laid out past the edge of the one in front, under the
+     * Dock, and every press on the Dock tipped its terminal.
+     */
+    @Test
+    public void aPressTipsOnlyAPaneThatShowsUnderTheFinger() {
+        mController.setSurfaceStyle(new PaneRimBorderTest.Style(false));
+        mController.attachHostedFloat(mController.openHostedFloat(terminal(),
+            HostedOwner.workspacePane(1)), mSlot);
+        idle();
+        View pane = mSlot.paneFrame.findViewById(R.id.terminal_pane_glass);
+        while (!(pane instanceof PaneContentFrame)) pane = (View) pane.getParent();
+        int[] at = new int[2];
+
+        mCell.setTranslationY(-CELL_TOP);
+        pane.getLocationOnScreen(at);
+        press(at[0] + 10f, at[1] + 10f);
+        assertTrue("in sight it tips", pane.getRotationY() != 0f);
+        mController.cancelPaneGlassTouch();
+        idleFor(1500);
+
+        mCell.setTranslationY(SCREEN_HEIGHT);
+        pane.getLocationOnScreen(at);
+        press(at[0] + 10f, at[1] + 10f);
+        assertEquals("past the page's edge it does not", 0f, pane.getRotationY(), 0f);
+    }
+
+    private void press(float x, float y) {
+        MotionEvent down = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, x, y, 0);
+        mController.dispatchPaneGlassTouch(down, false);
+        down.recycle();
+        idleFor(200);
+    }
+
+    private static void idleFor(long ms) {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms));
     }
 
     private static void idle() {

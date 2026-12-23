@@ -428,7 +428,11 @@ public final class RetroEffectBinder {
             .open(mOpenLeft, mOpenTop, mOpenRight, mOpenBottom)
             .picture(mShape.lightGround(), mStyle.wearsVeil() ? mDim : 0f, tube && mComposite);
         if (mApplied && mOnScreenStyle == mStyle) mScratch.nearScale(mOnScreen);
-        if (mMoving) mScratch.moving(carry(share));
+        if (away()) {
+            // The picture it wears as it comes into sight, so neither way out nor in makes another.
+            setDown();
+            mScratch.moving(1f);
+        } else if (mMoving) mScratch.moving(carry(share));
         else setDown();
         long now = SystemClock.uptimeMillis();
         if (mFlicker > 0f && tube)
@@ -464,6 +468,13 @@ public final class RetroEffectBinder {
             mUndrawn = effect == null;
             mShape.wear(mView, effect);
         }
+    }
+
+    /** Whether this is a Workspace's tile out of sight, on a place above or below the one in front. */
+    private boolean away() {
+        boolean plain = mUndrawn && mApplied && mOnScreenStyle == mStyle;
+        return !plain && mShape.tiled() && mShape.carries() && mStyle.wearsVeil()
+            && !(mView.isShown() && mView.getGlobalVisibleRect(mSight));
     }
 
     /**

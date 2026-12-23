@@ -81,7 +81,7 @@
     <string name="setup_progress_waits_terminal">%1$s waits for the terminal</string>
 
     <string name="flow_scene_play">Play</string>
-    <string name="flow_scene_home_line">Swipe on an empty part of the Dock, then sideways for the next window.</string>
+    <string name="flow_scene_home_line">Swipe on the Dock, then sideways for the next window.</string>
     <string name="flow_scene_room_title">Room to work</string>
     <string name="flow_scene_room_line">Keep several terminals side by side. The outlined one takes what you type.</string>
     <string name="flow_scene_linux_title">A little more Linux</string>

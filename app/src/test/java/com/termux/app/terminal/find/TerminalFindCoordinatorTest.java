@@ -206,25 +206,36 @@ public class TerminalFindCoordinatorTest {
     public void inAVeryShortPaneTheMatchIsOnTheRowThatShows() {
         ticks(1, 40);
         int spacing = mView.mRenderer.getFontLineSpacing();
-        mView.layout(0, 0, 1080, mView.mRenderer.getFontLineSpacingAndAscent() + spacing + 1);
+        shorten(1);
         search("tick 12");
         assertEquals("tick 12", litText());
         assertEquals((int) litRows().first(), mView.getTopRow());
+    }
+
+    /** The session has four rows at least: the view showed the first two, and the prompt was typed at blind. */
+    @Test
+    public void aVeryShortPaneShowsTheRowTypedAt() {
+        ticks(1, 40);
+        int spacing = mView.mRenderer.getFontLineSpacing();
+        int height = shorten(2);
+        float prompt = mView.getRowTopPixels(mView.mEmulator.getCursorRow());
+        assertTrue("in sight, at " + prompt, prompt >= 0 && prompt + spacing <= height);
+        enter("\u001b[H");
+        assertTrue("a program that goes to its top row is followed there", mView.getRowTopPixels(0) >= 0);
     }
 
     @Test
     public void inAVeryShortPaneAMatchAmongTheNewestLinesShows() {
         ticks(1, 40);
         int spacing = mView.mRenderer.getFontLineSpacing();
-        int height = mView.mRenderer.getFontLineSpacingAndAscent() + spacing + 1;
-        mView.layout(0, 0, 1080, height);
+        int height = shorten(1);
         float atRest = mView.getRowTopPixels(0);
         search("tick 40");
         float top = mView.getRowTopPixels(litRows().first() - mView.getTopRow());
         assertTrue("whole row in sight, at " + top, top >= 0 && top + spacing <= height);
         assertEquals("a touch lands on it", (int) litRows().first(), mView.getCursorY(top + spacing / 2f));
         mView.setTopRow(-mView.mEmulator.getContent().historyRows());
-        assertEquals("the oldest line is in reach", atRest, mView.getRowTopPixels(0), 0f);
+        assertTrue("the oldest line is in reach", mView.getRowTopPixels(0) >= 0f);
         mView.setTopRow(0);
         mFind.cancel();
         assertEquals(atRest, mView.getRowTopPixels(0), 0f);
@@ -257,6 +268,16 @@ public class TerminalFindCoordinatorTest {
         search("nowhere");
         ticks(41, 60);
         assertEquals(0, mView.getTopRow());
+    }
+
+    /** Room for {@code rows} lines, and the four rows a session has at least; answers the height. */
+    private int shorten(int rows) {
+        TerminalEmulator emulator = mView.mEmulator;
+        int spacing = mView.mRenderer.getFontLineSpacing();
+        int height = mView.mRenderer.getFontLineSpacingAndAscent() + rows * spacing + 1;
+        emulator.resize(emulator.mColumns, 4, (int) mView.mRenderer.getFontWidth(), spacing);
+        mView.layout(0, 0, 1080, height);
+        return height;
     }
 
     private void search(String query) {

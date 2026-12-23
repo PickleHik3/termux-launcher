@@ -1779,8 +1779,44 @@ public final class WidgetPaneView extends FrameLayout
             velocityX = pagingVelocity.getXVelocity();
         }
         // The one page rule; a drag to the left (negative) brings the next page in.
-        int direction = -com.termux.app.wall.PagePolicy.turn(dx, velocityX,
-            Math.max(1, getWidth()), getResources().getDisplayMetrics().density);
+        turnPage(-com.termux.app.wall.PagePolicy.turn(dx, velocityX,
+            Math.max(1, getWidth()), getResources().getDisplayMetrics().density), dx, 0f, velocityX);
+    }
+
+    // ---- a drag from outside the page (ScreenDrag) ---------------------------------------------------
+
+    /** Where the content stood when a finger outside the page took it: a settle caught on its way. */
+    private float outsideDragFromPx;
+    private boolean outsideDragging;
+
+    /** Whether a page of the run in front stands {@code step} away. */
+    boolean canDragPage(int step) {
+        int to = currentPage + step;
+        return step != 0 && to >= runFirstPage() && to <= runLastPage();
+    }
+
+    /** A finger outside the page takes it, from where a settle under way has it; false while it is edited or held. */
+    boolean beginPageDrag() {
+        if (picker.isOpen() || editHoldsTouch() || pagingDragging) return false;
+        outsideDragFromPx = contentShiftPx;
+        outsideDragging = true;
+        return true;
+    }
+
+    /** That finger has gone {@code dx} sideways: the page follows as under one of its own. */
+    void dragPage(float dx) {
+        if (outsideDragging) dragContentTo(outsideDragFromPx + resistedDrag(dx));
+    }
+
+    /** That finger let go at {@code dx}, moving at {@code velocityX} px/s: the page {@code step} away comes in, or this one goes back (0). */
+    void endPageDrag(int step, float dx, float velocityX) {
+        if (!outsideDragging) return;
+        outsideDragging = false;
+        turnPage(step, dx, outsideDragFromPx, velocityX);
+    }
+
+    /** The drag at {@code dx}, begun with the content {@code fromPx} off its rest, ends on the page {@code direction} away. */
+    private void turnPage(int direction, float dx, float fromPx, float velocityX) {
         int target = Math.max(runFirstPage(), Math.min(runLastPage(), currentPage + direction));
         // The content moved with the finger, at its speed, except into an end, where it only
         // ever took the resistance's share of the travel and so of the speed too.
@@ -1789,7 +1825,7 @@ public final class WidgetPaneView extends FrameLayout
         if (target != currentPage && listener != null) {
             pageCommitPending = true;
             pageCommitDirection = direction;
-            pageCommitDragX = resistedDrag(dx);
+            pageCommitDragX = fromPx + resistedDrag(dx);
             pageCommitVelocity = velocityX;
             listener.onPageChangeRequested(target);
             if (pageCommitPending) { // the coordinator did not re-render; recover in place

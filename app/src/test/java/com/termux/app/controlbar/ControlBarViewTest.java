@@ -64,7 +64,7 @@ public class ControlBarViewTest {
             }
             @Override public void onFoldTab(long paneId) { heard.add("fold " + paneId); }
             @Override public void onPlaceHeld() { heard.add("place held"); }
-            @Override public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+            @Override public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir) {
                 heard.add("flick " + dir);
                 return stepsOn;
             }

@@ -5,9 +5,9 @@
     <string name="fl_around_section_workspace">Workspace</string>
     <string name="fl_around_section_search">Rechercher</string>
     <string name="fl_around_nav_title">Navigation</string>
-    <string name="fl_around_nav_line">Balayez le Dock pour avancer d’un pas dans ce sens</string>
-    <string name="fl_around_nav_1">Sur un Workspace, balayez le Dock sur le côté pour parcourir ses fenêtres et panneaux, et vers le haut ou le bas pour parcourir les Workspaces.</string>
-    <string name="fl_around_nav_2">Sur l’accueil, balayez à côté de vos applis épinglées : balayer une appli ne vous déplace pas.</string>
+    <string name="fl_around_nav_line">Balayez le Dock et l’écran suit votre doigt</string>
+    <string name="fl_around_nav_1">Sur un Workspace, balayez le Dock sur le côté pour parcourir ses fenêtres, et vers le haut ou le bas pour parcourir les Workspaces.</string>
+    <string name="fl_around_nav_2">Balayer vos applis marche aussi. Avec plusieurs pages d’applis, les balayer sur le côté tourne la page.</string>
     <string name="fl_around_keyboard_title">Clavier</string>
     <string name="fl_around_keyboard_line">L’afficher et le ranger</string>
     <string name="fl_around_keyboard_1">Ranger : appuyez sur la poignée en haut du clavier.</string>
@@ -45,8 +45,8 @@
     <string name="fl_around_panes_split_2">Fermer : la touche Trmx, puis W.</string>
     <string name="fl_around_panes_minimise_1">Sur l’accueil, appuyez sur la pastille d’un panneau flottant, puis sur le moins. Appuyez sur sa pastille au-dessus du Dock pour le rappeler.</string>
     <string name="fl_around_panes_stack_1">Empiler : déposez un panneau au milieu d’un autre.</string>
-    <string name="fl_around_panes_stack_2">Désempiler : faites glisser son onglet hors du groupe.</string>
-    <string name="fl_around_panes_move_1">Déplacer : faites glisser la pastille sur un autre panneau.</string>
+    <string name="fl_around_panes_stack_2">Désempiler : appuyez un instant sur son onglet, puis faites-le glisser hors du groupe.</string>
+    <string name="fl_around_panes_move_1">Déplacer : appuyez un instant sur la pastille, puis faites-la glisser sur un autre panneau.</string>
     <string name="fl_around_panes_move_2">Redimensionner : faites glisser l’espace entre deux panneaux.</string>
     <string name="fl_around_palette_title">Palette de commandes</string>
     <string name="fl_around_palette_line">Une recherche pour applis, actions et fenêtres ouvertes</string>

@@ -1458,7 +1458,9 @@ public class TerminalPaneController {
     /**
      * Draws {@code w}'s pane in {@code slot}, filling it: the widget came on screen, or was built
      * again at a new size. Moved there from any slot it was in before, and drawn once, since
-     * output that came while it was off screen was not.
+     * output that came while it was off screen was not. A pane already standing there is drawn
+     * again only when it missed output: a Workspace attaches its panes at every pass, four of them
+     * in one slide, and each drew the text and the screen effect whole.
      */
     public void attachHostedFloat(@NonNull Window w, @NonNull HostedFloatSlot slot) {
         if (!mHostedFloats.contains(w) || w.active == null) return;
@@ -1467,12 +1469,28 @@ public class TerminalPaneController {
             container = new HostedFloatContainer(w);
             mHostedContainers.put(w, container);
         }
+        boolean moves = container.slot() != slot || !container.isInSlot();
         container.enter(slot);
         // Drawn outside the pane host: the motion overlay has to stand over it, and doRender, which
         // attaches it for the panes of this host, is never entered for a hosted pane.
         placeMotionOverlay();
         TerminalView view = mPaneViews.get(w.active.session);
-        if (view != null) view.onScreenUpdated();
+        if (view != null && (moves || view.isScreenMissed())) view.onScreenUpdated();
+        if (moves && view != null && mFocus.isFocused(targetOf(w))) keepKeysOf(view);
+    }
+
+    /**
+     * The focused pane's view changed frames (floated, tiled again). Android took the keys from it
+     * as it left and gave them to the next view it found, a pane out of sight, while the focus never
+     * moved: they come back, unless a text field or a display holds them.
+     */
+    private void keepKeysOf(@NonNull TerminalView view) {
+        // Out of the window it cannot be seen who holds them, and it would take them as it came in.
+        if (!view.isAttachedToWindow()) return;
+        View holder = view.getRootView().findFocus();
+        if (holder != null && !(holder instanceof TerminalView)
+            && (holder.onCheckIsTextEditor() || holder instanceof android.view.SurfaceView)) return;
+        if (mHost.shouldTerminalTakeFocus()) PaneKeys.handTo(view, true);
     }
 
     /**
@@ -1827,6 +1845,7 @@ public class TerminalPaneController {
     public static final float PANE_PRESS_SLACK_DP = 4f;
 
     private final Map<FrameLayout, DockPlankController> mPanePlanks = new HashMap<>();
+    @NonNull private final android.graphics.Rect mPaneInSight = new android.graphics.Rect();
     @Nullable private DockPlankController mPressedPlank;
     private float mPlankLeft;
     private float mPlankTop;
@@ -1931,8 +1950,11 @@ public class TerminalPaneController {
         FrameLayout hit = null;
         int[] location = new int[2];
         for (FrameLayout frame : mPaneFrames.values()) {
-            if (frame.getVisibility() != View.VISIBLE || frame.getWindowToken() == null
-                || frame.getWidth() <= 0 || frame.getHeight() <= 0) continue;
+            // The places above and below the one in front stand laid out past its edges, under the
+            // Dock and the keyboard: a pane there is not under the finger.
+            if (!frame.isShown() || frame.getWindowToken() == null
+                || frame.getWidth() <= 0 || frame.getHeight() <= 0
+                || !frame.getGlobalVisibleRect(mPaneInSight)) continue;
             frame.getLocationOnScreen(location);
             if (rawX < location[0] || rawX > location[0] + frame.getWidth()
                 || rawY < location[1] || rawY > location[1] + frame.getHeight()) continue;

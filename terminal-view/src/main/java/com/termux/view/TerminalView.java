@@ -1175,11 +1175,24 @@ public final class TerminalView extends View {
         }
     }
 
+    /** The screen changed and was not drawn, since nobody could see it ({@link #noteScreenMissed}). */
+    private boolean mScreenMissed;
+
+    /** The screen changed while this view was out of sight: {@link #onScreenUpdated} is still owed. */
+    public void noteScreenMissed() {
+        mScreenMissed = true;
+    }
+
+    public boolean isScreenMissed() {
+        return mScreenMissed;
+    }
+
     public void onScreenUpdated() {
         onScreenUpdated(false);
     }
 
     public void onScreenUpdated(boolean skipScrolling) {
+        mScreenMissed = false;
         if (mEmulator == null)
             return;
         TerminalContent content = mEmulator.getContent();
@@ -3863,7 +3876,7 @@ public final class TerminalView extends View {
                 if (mTerminalCursorBlinkerRunnable != null)
                     mTerminalCursorBlinkerRunnable.setEmulator(mEmulator);
                 mTopRow = 0;
-                mFindLiftRows = 0;
+                mFindLiftRows = mFindOverlay == null ? 0 : cursorLiftRows();
                 clearScrollOffset();
                 scrollTo(0, 0);
                 // Reflow moved every cell, so the remembered cursor cell no longer means anything.
@@ -4434,7 +4447,7 @@ public final class TerminalView extends View {
      */
     public static int rowsFor(int heightPx, int topInsetPx, int spacingAndAscentPx, int lineSpacingPx) {
         int usable = heightPx - Math.max(0, topInsetPx);
-        return Math.max(4, (usable - spacingAndAscentPx) / lineSpacingPx);
+        return Math.max(LEAST_ROWS, (usable - spacingAndAscentPx) / lineSpacingPx);
     }
 
     /**
@@ -4524,8 +4537,8 @@ public final class TerminalView extends View {
             // grid, up to the view's top: drawn the same way, with nothing cut above them.
             final float bandShown = mHistoryBandShown;
             final float gridTopPx = drawOffset + mRenderer.mFontLineSpacingAndAscent;
-            // Rows a search moved out over the top take no place in it: there it draws nothing.
-            final boolean lifted = travelRows == 0 && findLiftRows() > 0;
+            // Rows raised over the top of a very short view take no place in it: there it draws nothing.
+            final boolean lifted = travelRows == 0 && liftRows() > 0;
             final int fillRows = travelRows > 0 ? travelRows : lifted ? 0 : historyBandRows(bandShown > 0f && mTextTopInsetPx > 0,
                 mEmulator.isAlternateBufferActive(), gridTopPx,
                 mRenderer.mFontLineSpacing, mTopRow, mEmulator.getContent().historyRows());
@@ -4566,10 +4579,11 @@ public final class TerminalView extends View {
                 canvas.clipRect(0f, fillClipTop - drawOffset, getWidth(), getHeight() - drawOffset);
                 canvas.translate(0f, -fillRows * (float) mRenderer.mFontLineSpacing);
             }
-            if (lifted && mTextTopInsetPx > 0) {
+            if (lifted) {
                 mRenderer.clearFrame(mEmulator, canvas, mUseTransparentFrameClear,
                     mTransparentFrameOverlayColor);
-                canvas.clipRect(0f, mTextTopInsetPx - drawOffset, getWidth(), getHeight() - drawOffset);
+                canvas.clipRect(0f, mTextTopInsetPx + mRenderer.mFontLineSpacingAndAscent - drawOffset, getWidth(),
+                    getHeight() - drawOffset);
             }
             // Between row crossings a smooth scroll only moves the grid, so it is drawn from a
             // recording made at zero translation; the translation above stays outside it. A held
@@ -5300,7 +5314,7 @@ public final class TerminalView extends View {
         if (mEmulator == null || mRenderer == null) {
             return 0f;
         }
-        float lift = findLiftRows() * (float) mRenderer.mFontLineSpacing;
+        float lift = liftRows() * (float) mRenderer.mFontLineSpacing;
         // A held grid stays at the top of its pane while the pane changes size under it.
         if (mHeldGridSlackPx >= 0) return Math.max(0, mTextTopInsetPx) + mHeldGridSlackPx - lift;
         int contentHeight = mEmulator.mRows * mRenderer.mFontLineSpacing
@@ -5343,11 +5357,12 @@ public final class TerminalView extends View {
      * The view only draws them; every decision about what they contain lives above it.
      */
     public void setFindOverlay(@Nullable TerminalFindOverlay overlay) {
-        mFindOverlay = overlay;
-        if (overlay == null && mFindLiftRows != 0) {
-            mFindLiftRows = 0;
+        if ((overlay == null) != (mFindOverlay == null) && mEmulator != null && overflowRows() > 0) {
+            // A search starts from what shows, and gives the view back to the cursor.
+            mFindLiftRows = overlay == null ? 0 : cursorLiftRows();
             notifyCursorTrailSnap();
         }
+        mFindOverlay = overlay;
         invalidate();
     }
 
@@ -5367,7 +5382,7 @@ public final class TerminalView extends View {
         int lowest = -mEmulator.getContent().historyRows();
         int shown = rowsInSight();
         int margin = Math.max(0, Math.min(marginRows, Math.max(0, (shown - 1) / 2)));
-        int lift = findLiftRows();
+        int lift = liftRows();
         int first = mTopRow + lift;
         int target = first;
         if (row < first + margin) target = row - margin;
@@ -5384,18 +5399,35 @@ public final class TerminalView extends View {
         return true;
     }
 
-    /** Rows of the live screen a search has moved out over the top of a view too short to show them all. */
+    /** A session has at least this many rows, however short its view. */
+    private static final int LEAST_ROWS = 4;
+
+    /** How many rows a search has raised the live screen by ({@link #liftRows}). */
     private int mFindLiftRows;
 
-    private int findLiftRows() {
-        if (mFindLiftRows == 0) return 0;
-        int lift = Math.min(mFindLiftRows, mEmulator.mRows - rowsInSight());
+    /**
+     * Rows of the live screen that stand out over the top of a view too short to show them all: the
+     * cursor's row stays in sight, or while a search is open the row it stands on.
+     */
+    private int liftRows() {
+        int over = overflowRows();
+        if (over <= 0) return 0;
+        int lift = Math.min(over, mFindOverlay != null ? mFindLiftRows : cursorLiftRows());
         // Scrolled back to the oldest rows it is given up, or they would stay over the top.
         return mTopRow == 0 ? lift
             : Math.min(lift, Math.max(0, mEmulator.getContent().historyRows() + mTopRow));
     }
 
-    /** The rows that fit in this view: a very short one shows fewer than the four a session has at least. */
+    private int cursorLiftRows() {
+        return Math.max(0, Math.min(overflowRows(), mEmulator.getCursorRow() - rowsInSight() + 1));
+    }
+
+    /** The live rows this view has no room for. A grid with more than the least is only held a while. */
+    private int overflowRows() {
+        return mEmulator.mRows > LEAST_ROWS ? 0 : mEmulator.mRows - rowsInSight();
+    }
+
+    /** The rows that fit in this view. */
     private int rowsInSight() {
         if (mRenderer == null || getHeight() <= 0) return mEmulator.mRows;
         return Math.max(1, Math.min(mEmulator.mRows, (gridHeightPx(getHeight()) - mTextTopInsetPx
@@ -5656,6 +5688,9 @@ public final class TerminalView extends View {
                 mTerminalCursorBlinkerHandler = new Handler(Looper.getMainLooper());
             mTerminalCursorBlinkerRunnable = new TerminalCursorBlinkerRunnable(mEmulator, mTerminalCursorBlinkerRate);
             mEmulator.setCursorBlinkingEnabled(true);
+            // Every blinker starts with the cursor shown; one started under a hold would not say so
+            // itself, and the cursor would stay off where the last one left it.
+            if (mBlinkHeld) mEmulator.setCursorBlinkState(true);
             mTerminalCursorBlinkerRunnable.run();
         }
     }
@@ -5669,6 +5704,14 @@ public final class TerminalView extends View {
                 mClient.logVerbose(LOG_TAG, "Stopping cursor blinker");
             mTerminalCursorBlinkerHandler.removeCallbacks(mTerminalCursorBlinkerRunnable);
         }
+    }
+
+    /** Whether the cursor keeps the state it is in ({@link #holdBlink}). */
+    private boolean mBlinkHeld;
+
+    /** Holds the cursor as it is while the view moves: a blink draws the whole view again. */
+    public void holdBlink(boolean held) {
+        mBlinkHeld = held;
     }
 
     private class TerminalCursorBlinkerRunnable implements Runnable {
@@ -5691,7 +5734,7 @@ public final class TerminalView extends View {
 
         public void run() {
             try {
-                if (mEmulator != null) {
+                if (mEmulator != null && !mBlinkHeld) {
                     // Toggle the blink state and then invalidate() the view so
                     // that onDraw() is called, which then calls TerminalRenderer.render()
                     // which checks with TerminalEmulator.shouldCursorBeVisible() to decide whether
@@ -5974,7 +6017,10 @@ public final class TerminalView extends View {
      * frame give one report.
      */
     private void reportVisibility(boolean visible) {
+        boolean comesIn = visible && !mVisibleNow;
         mVisibleNow = visible;
+        // Whatever brings it in, a slide, a finger or its app, its first frame is up to date.
+        if (comesIn && mScreenMissed) onScreenUpdated();
         if (visible) {
             if (mHiddenReportPending) {
                 removeCallbacks(mReportHidden);

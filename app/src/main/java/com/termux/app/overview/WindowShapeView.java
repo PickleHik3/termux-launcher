@@ -4,11 +4,13 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.app.tiling.Windows;
 
 /**
@@ -22,6 +24,7 @@ final class WindowShapeView extends View {
     private static final float GAP_DP = 3f;
     private static final float CORNER_DP = 3f;
     private static final float STROKE_DP = 1f;
+    private static final float CUP_DP = 14f;
     private static final int FAINT_ALPHA = 0x66;
     private static final int TINT_ALPHA = 0x1F;
 
@@ -33,16 +36,21 @@ final class WindowShapeView extends View {
     private final float mDensity;
     private final int mInk;
     private final int mAccent;
+    private final int mOnAccent;
     @Nullable private Windows.Shape mShape;
     /** The pane count a window past three panes shows, made when the shape is set. */
     @NonNull private String mCount = "";
     private long mLit = Windows.NONE;
+    private long mAwake = Windows.NONE;
+    /** The wake lock's sign; null until a pane here holds it. */
+    @Nullable private Drawable mCup;
     private boolean mFitted;
 
     WindowShapeView(@NonNull Context context, int ink, int accent) {
         super(context);
         mInk = ink;
         mAccent = accent;
+        mOnAccent = androidx.core.graphics.ColorUtils.calculateLuminance(accent) > 0.4 ? 0xFF000000 : 0xFFFFFFFF;
         mDensity = context.getResources().getDisplayMetrics().density;
         mStroke.setStyle(Paint.Style.STROKE);
         mStroke.setStrokeWidth(STROKE_DP * mDensity);
@@ -59,6 +67,22 @@ final class WindowShapeView extends View {
         if (mRects.length < shape.ids.length * 4) mRects = new float[shape.ids.length * 4];
         mFitted = false;
         invalidate();
+    }
+
+    /** Marks pane {@code pane} as holding the wake lock; false when this view does not draw that pane. */
+    boolean setAwake(long pane) {
+        Windows.Shape shape = mShape;
+        boolean drawn = false;
+        if (shape != null && WindowShapeGeometry.drawn(shape)) for (long id : shape.ids) drawn |= id == pane;
+        long marked = drawn ? pane : Windows.NONE;
+        if (marked != mAwake) {
+            mAwake = marked;
+            if (drawn && mCup == null) {
+                mCup = androidx.core.content.ContextCompat.getDrawable(getContext(), R.drawable.ic_ms_local_cafe).mutate();
+            }
+            invalidate();
+        }
+        return drawn;
     }
 
     /** The pane at ({@code x}, {@code y}) in this view; {@link com.termux.app.tiling.TilingStack#NO_PANE} for none. */
@@ -103,6 +127,13 @@ final class WindowShapeView extends View {
             if (!lit) {
                 mStroke.setColor(withAlpha(mInk, FAINT_ALPHA));
                 canvas.drawRoundRect(mRect, corner, corner, mStroke);
+            }
+            if (mCup != null && shape.ids[i] == mAwake) {
+                float half = Math.min(CUP_DP * mDensity, Math.min(mRect.width(), mRect.height())) / 2f;
+                mCup.setBounds(Math.round(mRect.centerX() - half), Math.round(mRect.centerY() - half),
+                    Math.round(mRect.centerX() + half), Math.round(mRect.centerY() + half));
+                mCup.setTint(lit ? mOnAccent : mInk);
+                mCup.draw(canvas);
             }
         }
     }

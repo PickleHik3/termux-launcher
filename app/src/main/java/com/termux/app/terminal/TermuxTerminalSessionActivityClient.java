@@ -318,8 +318,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     @Override
     public void onTextChanged(@NonNull TerminalSession changedSession) {
-        if (!mHost.isVisible())
+        if (!mHost.isVisible()) {
+            com.termux.view.TerminalView hidden = mHost.viewForSession(changedSession);
+            if (hidden != null) hidden.noteScreenMissed();
             return;
+        }
         // Every screen update is output activity — this is tmux's monitor-activity. Noted above the
         // early return below: windows other than the active one have no TerminalView, so their
         // activity would otherwise never register.
@@ -337,6 +340,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // shell activity, the emulator, the scrollback, titles and bells — is untouched.
         if (!mHost.isTerminalPlaceOnScreen() && !paneCanBeSeen(changedView)) {
             mDeferredScreenUpdateSessions.add(changedSession);
+            changedView.noteScreenMissed();
             return;
         }
         if (!mPendingScreenUpdateSessions.add(changedSession))
@@ -373,15 +377,18 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private void redrawChangedSession(@NonNull TerminalSession changedSession) {
         mPendingScreenUpdateSessions.remove(changedSession);
         mTerminalScreenUpdatePending = !mPendingScreenUpdateSessions.isEmpty();
-        if (!mHost.isVisible())
-            return;
-        // The wall left for another place between the post and this frame: hand the pane to
-        // the deferred set rather than drawing it, so the one redraw happens on return.
         com.termux.view.TerminalView view = mHost.viewForSession(changedSession);
         if (view == null)
             return;
+        if (!mHost.isVisible()) {
+            view.noteScreenMissed();
+            return;
+        }
+        // The wall left for another place between the post and this frame: hand the pane to
+        // the deferred set rather than drawing it, so the one redraw happens on return.
         if (!mHost.isTerminalPlaceOnScreen() && !paneCanBeSeen(view)) {
             mDeferredScreenUpdateSessions.add(changedSession);
+            view.noteScreenMissed();
             return;
         }
         drawScreen(view);
@@ -410,7 +417,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             mDeferredScreenUpdateSessions.clear();
             for (TerminalSession session : deferred) {
                 com.termux.view.TerminalView view = mHost.viewForSession(session);
-                if (view != null)
+                // Coming into sight it may have drawn itself already.
+                if (view != null && view.isScreenMissed())
                     drawScreen(view);
             }
         } finally {
@@ -1188,6 +1196,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      */
     public boolean keepsServiceWhenEmpty() {
         return mHost.staysWhenTerminalEmpty();
+    }
+
+    /** The service took or released the wake lock, or another pane asked for it. */
+    public void onWakeLockChanged() {
+        mHost.onWakeLockChanged();
     }
 
     public void removeFinishedSession(TerminalSession finishedSession) {
