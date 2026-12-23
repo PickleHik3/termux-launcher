@@ -426,19 +426,17 @@ public final class EditJournal {
         List<Domain> asked = changed();
         if (asked.isEmpty()) return RevertResult.NOTHING;
         List<Domain> refusing;
+        List<Entry> before = new ArrayList<>(mEntries);
         mReverting = true;
         mRevertEntries.clear();
         try {
-            refusing = putBack(asked, d -> {
-                List<Entry> before = new ArrayList<>();
-                for (Entry e : mEntries) if (e.domain == d) before.add(e);
-                if (!d.revertAll()) return false;
-                mEntries.removeAll(before);
-                mTouched.remove(d);
-                // The domain lets go of the steps the journal no longer offers.
-                for (Entry e : before) if (d.hasStep(e.token)) d.forget(e.token);
-                return true;
-            });
+            refusing = putBack(asked, Domain::revertAll);
+            // Only now: one asked twice may have refused the second time.
+            before.removeIf(e -> !asked.contains(e.domain) || refusing.contains(e.domain));
+            mEntries.removeAll(before);
+            for (Domain d : asked) if (!refusing.contains(d)) mTouched.remove(d);
+            // The domain lets go of the steps the journal no longer offers.
+            for (Entry e : before) if (e.domain.hasStep(e.token)) e.domain.forget(e.token);
         } finally {
             mReverting = false;
             mRevertEntries.clear();

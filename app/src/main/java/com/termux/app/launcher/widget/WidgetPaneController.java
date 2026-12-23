@@ -2924,19 +2924,38 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     private static final class EditSnapshot {
         @NonNull final List<LauncherWidgetRecord> records;
-        final int pageCount;
-        /** Those pages by wall id: a page can be moved, taken away or put back under a new one since. */
+        /** Its pages by wall id: one can be moved, taken away or put back under a new one since. */
         @NonNull final List<Integer> pageIds;
         /** Which of those pages were the user's own empty ones, so the cross puts them back too. */
         @NonNull final java.util.Set<Integer> freshPages;
         /** What a Revert put away: going back to it brings back what the visit had added. */
         boolean beforeRevert;
-        EditSnapshot(@NonNull List<LauncherWidgetRecord> records, int pageCount,
-                     @NonNull List<Integer> pageIds, @NonNull java.util.Set<Integer> freshPages) {
+        EditSnapshot(@NonNull List<LauncherWidgetRecord> records, @NonNull List<Integer> pageIds,
+                     @NonNull java.util.Set<Integer> freshPages) {
             this.records = records;
-            this.pageCount = pageCount;
             this.pageIds = pageIds;
             this.freshPages = freshPages;
+        }
+
+        /** These pages by the ids they have now, after what {@code visit} put back. */
+        @NonNull List<Integer> pageIds(@Nullable com.termux.app.overview.PagesJournal visit) {
+            List<Integer> now = new ArrayList<>(pageIds.size());
+            for (int id : pageIds) now.add(visit == null ? id : visit.homePageNow(id));
+            return now;
+        }
+
+        /** The id page {@code page} has now; -1 for none. */
+        int pageId(int page, @Nullable com.termux.app.overview.PagesJournal visit) {
+            if (page < 0 || page >= pageIds.size()) return -1;
+            return visit == null ? pageIds.get(page) : visit.homePageNow(pageIds.get(page));
+        }
+
+        /** The pages with nothing on them: the user's own, and the one a bare Home has. */
+        @NonNull java.util.Set<Integer> emptyPages() {
+            java.util.Set<Integer> empty = new java.util.HashSet<>();
+            for (int page = 0; page < pageIds.size(); page++) empty.add(page);
+            for (LauncherWidgetRecord record : records) empty.remove(record.page);
+            return empty;
         }
 
         /** Whether every widget here holds the settings its card changes as in {@code other}. */
@@ -2952,7 +2971,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
         /** Whether {@code other} holds every widget on the same page and cells, and the same pages. */
         boolean sameLayout(@NonNull EditSnapshot other) {
-            if (pageCount != other.pageCount || records.size() != other.records.size()) return false;
+            if (!pageIds.equals(other.pageIds) || records.size() != other.records.size()) return false;
             java.util.Map<Integer, LauncherWidgetRecord> theirs = new java.util.HashMap<>();
             for (LauncherWidgetRecord record : other.records) theirs.put(record.appWidgetId, record);
             for (LauncherWidgetRecord mine : records) {
@@ -3016,8 +3035,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             // The opening layout is put back whatever the step window still holds.
             if (sessionOpen() && editSnapshot != null) {
                 // The steps go only once the store took the layout back: a refusal keeps them.
+                // The journal lets go of them, once the pages are back too.
                 if (!restoreLayout(editSnapshot)) return false;
-                editHistory.clear();
                 publishEditChanges();
             }
             return true;
@@ -3038,8 +3057,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     @NonNull private EditSnapshot layoutNow() {
         LauncherWidgetRepository repository = widgets.repository();
-        return new EditSnapshot(repository.records(), repository.pageCount(), repository.pageIds(),
-            repository.freshPages());
+        return new EditSnapshot(repository.records(), repository.pageIds(), repository.freshPages());
     }
 
     /** A move or resize begins: remember the layout it starts from. */
@@ -3352,33 +3370,49 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             remove.add(id);
         }
         java.util.Set<Integer> waiting = repository.releasing();
+        // A built-in a replacement took off comes back, and what a Revert holds; anything binned
+        // does not.
+        java.util.function.Predicate<LauncherWidgetRecord> comesBack = was ->
+            visitReplaced.containsKey(was.appWidgetId) || (visitHeld.contains(was.appWidgetId)
+                && (!was.hasPlatformId() || waiting.contains(was.appWidgetId)));
+        com.termux.app.overview.PagesJournal visit = host.visitPages();
+        EditSnapshot opened = snapshot == editSnapshot && visitPagesOpened != null ? visitPagesOpened : snapshot;
+        List<Integer> standing = repository.pageIds();
+        List<Integer> pages = pagesOf(snapshot, opened, visit, was ->
+            repository.get(was.appWidgetId) != null || comesBack.test(was));
         List<LauncherWidgetRecord> batch = new ArrayList<>();
-        if (snapshot == editSnapshot) snapshot = openingOnPagesNow(snapshot);
-        int pages = snapshot.pageCount;
         for (LauncherWidgetRecord was : snapshot.records) {
+            int page = pages.indexOf(snapshot.pageId(was.page, visit));
+            // Its page is still to be put back: it stays where it is until then.
+            if (page < 0) continue;
             LauncherWidgetRecord now = repository.get(was.appWidgetId);
             if (now == null) {
-                // A built-in a replacement took off comes back, and what a Revert holds; anything
-                // binned does not.
-                if (visitReplaced.containsKey(was.appWidgetId) || (visitHeld.contains(was.appWidgetId)
-                        && (!was.hasPlatformId() || waiting.contains(was.appWidgetId)))) batch.add(was);
+                if (comesBack.test(was)) batch.add(was.withPage(page));
                 continue;
             }
             boolean settings = settingsDiffer(now, was);
-            if (now.page != was.page || !now.cell.equals(was.cell) || settings) {
-                LauncherWidgetRecord back = now.withPage(was.page).withCell(was.cell);
+            if (!pages.get(page).equals(standing.get(now.page)) || !now.cell.equals(was.cell) || settings) {
+                LauncherWidgetRecord back = now.withPage(page).withCell(was.cell);
                 // What its card changed goes back as it was; what the widget itself keeps stays.
                 if (settings) back = back.withSizeOptions(cardSettingsOf(now.sizeOptions(), was.sizeOptions()));
                 batch.add(back);
             }
         }
-        // A page something outside this layout's records still stands on stays.
-        for (LauncherWidgetRecord now : repository.records()) {
-            if (!held.contains(now.appWidgetId) && !remove.contains(now.appWidgetId)) {
-                pages = Math.max(pages, now.page + 1);
-            }
+        java.util.Set<Integer> fresh = new java.util.HashSet<>();
+        // The one page of a bare Home stays beside an added one, or that one could not go again.
+        for (int page : pages.size() > 1 ? opened.emptyPages() : opened.freshPages) {
+            fresh.add(pages.indexOf(opened.pageId(page, visit)));
         }
-        boolean restored = repository.restoreLayout(remove, batch, pages, snapshot.freshPages);
+        // What belongs on a page may come back only with the pages' turn: until then it stays.
+        if (pagesToCome(snapshot, visit)) for (int id : opened.pageIds(visit)) fresh.add(pages.indexOf(id));
+        // An added page waits, empty, for its own step to take it away.
+        for (int id : pages) if (visit != null && visit.takesBack(id)) fresh.add(pages.indexOf(id));
+        fresh.remove(-1);
+        boolean restored = repository.restoreLayout(remove, batch, pages, fresh);
+        List<Integer> stand = repository.pageIds();
+        for (int i = 0; restored && visit != null && i < pages.size() && i < stand.size(); i++) {
+            if (!standing.contains(pages.get(i))) visit.homePageCameBack(pages.get(i), stand.get(i));
+        }
         if (restored) {
             if (edit != null && remove.contains(edit.appWidgetId)) exitEditMode();
             visitAdds.removeAll(remove);
@@ -3399,64 +3433,46 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * {@code opening} laid on Home's pages as they stand, for a Revert. A page is known by its id:
-     * the visit may have moved it, or put it back under a new one. Which pages there were, and in
-     * what order, is what the visit opened on ({@link #visitPagesOpened}): {@code opening} is only
-     * taken at the first widget change. A page the visit added keeps its place, empty, and one it
-     * removed is left out, until the pages' own Undo takes the one away or puts the other back.
+     * Home's pages, by id and in order, for {@code layout} to go back on: the ones that stand, and
+     * those that have gone and hold something again ({@code back} says which of its widgets do) or
+     * were empty. Which pages there were is what {@code opened} says: the
+     * layout of a Revert is only taken at the visit's first widget change, and the visit can change
+     * the pages before that. While a page step is still to be taken back they keep the order they
+     * have, and one the visit removed is left out: the pages' own history puts it back.
      */
     @NonNull
-    private EditSnapshot openingOnPagesNow(@NonNull EditSnapshot opening) {
-        com.termux.app.overview.PagesJournal visit = host.visitPages();
-        EditSnapshot opened = visitPagesOpened;
-        if (visit == null || opened == null) return opening;
-        LauncherWidgetRepository repository = widgets.repository();
-        java.util.Set<Integer> added = new java.util.TreeSet<>();
-        for (int page = 0; page < repository.pageCount(); page++) {
-            if (visit.takesBack(repository.pageIdAt(page))) added.add(page);
-        }
-        List<Integer> order = new ArrayList<>();
-        for (int id : opened.pageIds) if (!visit.putsBack(id)) order.add(visit.homePageNow(id));
-        // One that came since by itself, for what a smaller grid left no room for, is Home's too.
-        for (LauncherWidgetRecord was : opening.records) {
-            if (was.page < 0 || was.page >= opening.pageIds.size()) continue;
-            int id = opening.pageIds.get(was.page);
-            int now = visit.homePageNow(id);
-            if (!order.contains(now) && !visit.putsBack(id) && !visit.takesBack(id)) order.add(now);
-        }
-        List<Integer> standing = new ArrayList<>();
-        for (int id : order) if (repository.indexOfPage(id) >= 0) standing.add(id);
-        // Pages the visit moved stand in their opening order again; one its widgets left empty has
-        // gone meanwhile, and comes back between the same neighbours.
-        standing.sort(java.util.Comparator.comparingInt(repository::indexOfPage));
-        java.util.Map<Integer, Integer> places = new java.util.HashMap<>();
-        int next = 0;
-        int stood = 0;
-        for (int id : order) {
-            while (added.contains(next)) next++;
-            places.put(repository.indexOfPage(id) >= 0 ? standing.get(stood++) : id, next++);
-        }
-        List<LauncherWidgetRecord> records = new ArrayList<>();
-        for (LauncherWidgetRecord was : opening.records) {
-            Integer place = placeOf(was.page, opening, visit, places);
-            if (place != null) records.add(was.withPage(place));
-        }
-        java.util.Set<Integer> fresh = new java.util.HashSet<>(added);
-        for (int page : opened.freshPages) {
-            Integer place = placeOf(page, opened, visit, places);
-            if (place != null) fresh.add(place);
-        }
-        int count = added.isEmpty() ? next : Math.max(next, java.util.Collections.max(added) + 1);
-        return new EditSnapshot(records, Math.max(1, count), opening.pageIds, fresh);
+    private List<Integer> pagesOf(@NonNull EditSnapshot layout, @NonNull EditSnapshot opened,
+                                  @Nullable com.termux.app.overview.PagesJournal visit,
+                                  @NonNull java.util.function.Predicate<LauncherWidgetRecord> back) {
+        List<Integer> standing = widgets.repository().pageIds();
+        java.util.Set<Integer> held = new java.util.HashSet<>(standing);
+        for (int page : opened.emptyPages()) held.add(opened.pageId(page, visit));
+        for (LauncherWidgetRecord was : layout.records) if (back.test(was)) held.add(layout.pageId(was.page, visit));
+        held.remove(-1);
+        // A page that came since by itself, for what a smaller grid left no room for, is Home's too.
+        List<Integer> order = joined(opened.pageIds(visit), layout.pageIds(visit));
+        order.removeIf(id -> !held.contains(id)
+            || (visit != null && !standing.contains(id) && visit.putsBack(id)));
+        return pagesToCome(layout, visit) ? joined(standing, order) : joined(order, standing);
     }
 
-    /** Where {@code layout}'s page {@code page} goes, of {@code places} by the id a page has now; null for nowhere. */
-    @Nullable
-    private static Integer placeOf(int page, @NonNull EditSnapshot layout,
-                                   @NonNull com.termux.app.overview.PagesJournal visit,
-                                   @NonNull java.util.Map<Integer, Integer> places) {
-        return page < 0 || page >= layout.pageIds.size() ? null
-            : places.get(visit.homePageNow(layout.pageIds.get(page)));
+    /** Whether {@code layout} is a Revert's, and the pages' own history has still to take its turn. */
+    private boolean pagesToCome(@NonNull EditSnapshot layout,
+                                @Nullable com.termux.app.overview.PagesJournal visit) {
+        return layout == editSnapshot && visit != null && visit.homePagesChanged();
+    }
+
+    /** {@code pages}, with those only {@code more} has each after the one before it there. */
+    @NonNull
+    private static List<Integer> joined(@NonNull List<Integer> pages, @NonNull List<Integer> more) {
+        List<Integer> all = new ArrayList<>(new java.util.LinkedHashSet<>(pages));
+        int at = 0;
+        for (int id : more) {
+            int has = all.indexOf(id);
+            if (has < 0) all.add(at, id);
+            at = (has < 0 ? at : has) + 1;
+        }
+        return all;
     }
 
     /** Whether two records of one widget differ in what its card changes: its Opacity and its own settings. */
@@ -5632,6 +5648,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @NonNull final java.util.Map<Integer, LauncherWidgetRecord> replaced;
         /** What a Revert holds; an app's widget among them does not outlive the window. */
         @NonNull final java.util.Set<Integer> held;
+        /** The lowest key given to an item: the layouts here may name one that has gone. */
+        final int lowestKey;
         /** A sheet add waiting on Android's bind or configure screen, whose step is still to record. */
         @Nullable final PendingAdd pendingAdd;
 
@@ -5639,13 +5657,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                       @NonNull StepStack<EditSnapshot> steps,
                       @NonNull java.util.Set<Integer> adds,
                       @NonNull java.util.Map<Integer, LauncherWidgetRecord> replaced,
-                      @NonNull java.util.Set<Integer> held, @Nullable PendingAdd pendingAdd) {
+                      @NonNull java.util.Set<Integer> held, int lowestKey,
+                      @Nullable PendingAdd pendingAdd) {
             this.opening = opening;
             this.pagesOpened = pagesOpened;
             this.steps = steps;
             this.adds = new java.util.HashSet<>(adds);
             this.replaced = new java.util.HashMap<>(replaced);
             this.held = new java.util.HashSet<>(held);
+            this.lowestKey = lowestKey;
             this.pendingAdd = pendingAdd;
         }
     }
@@ -5802,6 +5822,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 boolean carriesOn = parked != null && (journal.awaits(EditJournal.DOMAIN_WIDGETS)
                     || journal.awaits(EditJournal.DOMAIN_PAGES));
                 visitPagesOpened = carriesOn ? parked.pagesOpened : layoutNow();
+                if (carriesOn) widgets.repository().keepKeysFrom(parked.lowestKey);
                 if (parked != null && editSnapshot == null && editHistory.isEmpty()
                     && journal.awaits(EditJournal.DOMAIN_WIDGETS)) {
                     editSnapshot = parked.opening;
@@ -5845,7 +5866,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 : pendingAdd != null ? pendingAdd.mark : null;
             parkedHistory = editModeVisit
                 ? new ParkedHistory(opening, visitPagesOpened, editHistory.copy(), visitAdds, visitReplaced, visitHeld,
-                    pendingAdd) : null;
+                    widgets.repository().lowestKey(), pendingAdd) : null;
         }
 
         @Override public void listen(@Nullable Runnable changed) {

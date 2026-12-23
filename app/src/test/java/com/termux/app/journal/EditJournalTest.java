@@ -15,7 +15,7 @@ import java.util.List;
 public class EditJournalTest {
 
     /** A domain whose steps are plain tokens; the log shows what the journal asked it. */
-    private static final class Fake implements EditJournal.Domain {
+    private static class Fake implements EditJournal.Domain {
         final String id;
         final boolean survives;
         final EditJournal journal;
@@ -238,6 +238,25 @@ public class EditJournalTest {
         assertEquals(EditJournal.RevertResult.REFUSED, journal.revertAsStep());
 
         assertEquals("[revert widgets, revert pages, revert widgets]", log.toString());
+    }
+
+    /** Leaving asks the widgets again after the pages: refused then, their edits are still counted. */
+    @Test
+    public void leavingKeepsTheStepsOfADomainThatRefusesOnItsSecondTurn() {
+        Fake pages = new Fake(EditJournal.DOMAIN_PAGES, true, journal, log);
+        int[] asked = {0};
+        Fake widgets = new Fake(EditJournal.DOMAIN_WIDGETS, true, journal, log) {
+            @Override public boolean revertAll() {
+                return ++asked[0] < 2;
+            }
+        };
+        pages.step();
+        widgets.step();
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revert());
+
+        assertEquals("only what refused is left", 1, journal.changes());
+        assertTrue("and Undo still has it", journal.undo());
     }
 
     @Test

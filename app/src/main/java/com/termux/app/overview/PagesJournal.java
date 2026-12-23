@@ -71,7 +71,17 @@ public final class PagesJournal implements EditJournal.Domain {
         int putBackHomePage(@NonNull Object kept, int at);
     }
 
-    private enum Kind { MOVE_HOME, MOVE_WORKSPACE, ADD_HOME, ADD_WORKSPACE, REMOVE_HOME, ADD_DISPLAY, REVERT }
+    private enum Kind {
+        MOVE_HOME(true), MOVE_WORKSPACE(false), ADD_HOME(true), ADD_WORKSPACE(false), REMOVE_HOME(true),
+        ADD_DISPLAY(false), REVERT(false);
+
+        /** Whether it is a step of one of Home's pages. */
+        final boolean home;
+
+        Kind(boolean home) {
+            this.home = home;
+        }
+    }
 
     private static final class Step {
         final Kind kind;
@@ -444,12 +454,15 @@ public final class PagesJournal implements EditJournal.Domain {
         boolean all = true;
         mHeldByContents = false;
         for (Step step : standing()) {
+            if (mHeldByContents && !step.kind.home) continue;
             Undone again = undone(step);
-            // This one and those before it stand; what went back so far is a step of its own.
-            all = take(step);
-            if (!all) {
-                mHeldByContents = step.kind == Kind.ADD_HOME;
-                break;
+            if (!take(step)) {
+                // This one stands; what went back is a step of its own.
+                all = false;
+                if (step.kind != Kind.ADD_HOME) break;
+                // What is on it may belong on a page an older step puts back, so Home's go on.
+                mHeldByContents = true;
+                continue;
             }
             step.taken = true;
             covers.add(step);
@@ -490,23 +503,38 @@ public final class PagesJournal implements EditJournal.Domain {
         return false;
     }
 
+    /** Whether Revert has still to take back a step of Home's pages. */
+    public boolean homePagesChanged() {
+        for (Step step : standing()) if (step.kind.home) return true;
+        return false;
+    }
+
+    /** Home page {@code id} went with the last widget on it, and stands as {@code now} with its widgets back. */
+    public void homePageCameBack(int id, int now) {
+        if (mJournal != null) standsAs(id, now);
+    }
+
     /** The wall id of the Home page once known as {@code id}: one put back has a new one. */
     public int homePageNow(int id) {
         return idNow(id);
     }
 
     @Override public boolean revertAll() {
+        boolean all = true;
         mHeldByContents = false;
         for (Step step : standing()) {
+            if (mHeldByContents && !step.kind.home) continue;
             if (!take(step)) {
-                mHeldByContents = step.kind == Kind.ADD_HOME;
-                return false;
+                all = false;
+                if (step.kind != Kind.ADD_HOME) break;
+                mHeldByContents = true;
+                continue;
             }
-            // Should an older one refuse, Undo passes over this one.
+            // Should another one refuse, Undo passes over this one.
             step.taken = true;
         }
-        mSteps.clear();
-        return true;
+        if (all) mSteps.clear();
+        return all;
     }
 
     @Override public boolean waitsForWidgets() {

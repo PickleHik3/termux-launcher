@@ -419,11 +419,11 @@ public final class LauncherWidgetRepository {
     }
     /**
      * The next free key for a built-in widget: negative, below every built-in the wall holds on
-     * any page or in any shelved orientation, so a key is never reused while a layout still
-     * names it.
+     * any page or in any shelved orientation, and below every one it held since it was read, so a
+     * key is never reused while a layout still names it, Undo's own included.
      */
     public synchronized int allocateBuiltinId() {
-        int lowest = 0;
+        int lowest = lowestKey;
         for (int id : records.keySet()) lowest = Math.min(lowest, id);
         for (int id : orphans.keySet()) lowest = Math.min(lowest, id);
         for (OrientationLayout layout : layouts.values()) {
@@ -1195,6 +1195,9 @@ public final class LauncherWidgetRepository {
         return !trimFailed;
     }
 
+    /** The lowest key an item here has had: one that has gone may still be in a layout Undo holds. */
+    private int lowestKey;
+
     /** Whether the last trim had pages to take away and could not write it. */
     private boolean trimFailed;
 
@@ -1395,16 +1398,35 @@ public final class LauncherWidgetRepository {
         return commitValidated(next, pending, grid, pageCount, revision + 1);
     }
 
+    /** The lowest key an item has had, for a repository read anew under the same Undo history. */
+    public synchronized int lowestKey() {
+        return allocateBuiltinId() + 1;
+    }
+
+    /** Hands out no key from {@code lowest} up: a history from before this repository names them. */
+    public synchronized void keepKeysFrom(int lowest) {
+        lowestKey = Math.min(lowestKey, lowest);
+    }
+
     /**
      * Puts an earlier layout back in one save: {@code remove} go (a platform widget's host ID joins
-     * {@link #releasing} in the same save, for the caller to give back once this returns true),
-     * {@code put} are stored under their keys, and Home has {@code nextPageCount} pages with
-     * {@code fresh} the user's own empty ones. All or nothing.
+     * {@link #releasing} in the same save, for the caller to give back once this returns true) and
+     * {@code put} are stored under their keys, each on the page its number names in {@code pages}.
+     * Those are the ids of Home's pages in their new order: every page there is, and in its place
+     * any that has gone, which is made again under a new id. What is on a page goes along with it.
+     * {@code fresh} are the user's own empty ones, by number. All or nothing.
      */
     public synchronized boolean restoreLayout(@NonNull Collection<Integer> remove,
                                               @NonNull Collection<LauncherWidgetRecord> put,
-                                              int nextPageCount, @NonNull Collection<Integer> fresh) {
-        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+                                              @NonNull List<Integer> pages,
+                                              @NonNull Collection<Integer> fresh) {
+        if (!pages.containsAll(ids)) return false;
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>();
+        for (LauncherWidgetRecord record : records.values()) {
+            boolean onPage = record.page >= 0 && record.page < pageCount;
+            next.put(record.appWidgetId,
+                onPage ? record.withPage(pages.indexOf(ids.get(record.page))) : record);
+        }
         List<LauncherWidgetRecord> released = new ArrayList<>();
         for (Integer id : remove) {
             LauncherWidgetRecord gone = next.remove(id);
@@ -1422,7 +1444,23 @@ public final class LauncherWidgetRepository {
         boolean returned = false;
         for (LauncherWidgetRecord record : put) returned |= waiting.remove(record.appWidgetId);
         if (returned) stagedReleasing = waiting;
-        return commitValidated(next, pending, grid, Math.max(1, nextPageCount), fresh, revision + 1);
+        WidgetAddTransaction nextPending = pending != null && pending.page >= 0 && pending.page < pageCount
+            ? pending.withPage(pages.indexOf(ids.get(pending.page))) : pending;
+        List<Integer> plan = new ArrayList<>(pages);
+        List<Integer> gone = new ArrayList<>(pages);
+        gone.removeAll(ids);
+        if (!gone.isEmpty()) {
+            List<Integer> made = ownerAdd(gone.size());
+            if (made.size() != gone.size()) {
+                ownerRemove(made);
+                stagedReleasing = null;
+                return false;
+            }
+            for (int i = 0; i < made.size(); i++) plan.set(plan.indexOf(gone.get(i)), made.get(i));
+            preGrown = new ArrayList<>(made);
+        }
+        plannedIds = plan;
+        return commitValidated(next, nextPending, grid, plan.size(), fresh, revision + 1);
     }
 
     public synchronized boolean removeRecord(int appWidgetId) {
@@ -1741,6 +1779,8 @@ public final class LauncherWidgetRepository {
             if (!back.isEmpty()) ownerRemove(back);
             return false;
         }
+        for (int id : records.keySet()) lowestKey = Math.min(lowestKey, id);
+        for (int id : next.keySet()) lowestKey = Math.min(lowestKey, id);
         records = new LinkedHashMap<>(next);
         pending = nextPending;
         grid = nextGrid;
