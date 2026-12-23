@@ -434,6 +434,7 @@
     <string name="linux_desktop_pieces_title">Завершите настройку рабочего стола</string>
     <string name="linux_app_pieces_title">Донастройте приложения Linux</string>
     <string name="linux_app_pieces_sub">Установить</string>
+    <string name="sound_add_on_downloading">Загружается исправление звука для Linux</string>
     <string name="linux_xwayland_missing_title">Приложениям X11 нужен ещё один компонент</string>
     <string name="linux_xwayland_missing_sub">Запустите настройку приложений Linux, чтобы открыть это приложение в Wayland Display.</string>
     <string name="linux_xwayland_missing_tap_sub">Нажмите, чтобы установить его и открыть это приложение в Wayland Display.</string>

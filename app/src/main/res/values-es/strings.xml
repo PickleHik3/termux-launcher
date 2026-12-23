@@ -432,6 +432,7 @@
     <string name="linux_desktop_pieces_title">Termina de configurar el escritorio</string>
     <string name="linux_app_pieces_title">Completa las apps de Linux</string>
     <string name="linux_app_pieces_sub">Toca para instalar.</string>
+    <string name="sound_add_on_downloading">Descargando una mejora de sonido para Linux</string>
     <string name="linux_xwayland_missing_title">Las apps X11 necesitan una parte más</string>
     <string name="linux_xwayland_missing_sub">Vuelve a configurar las apps de Linux para abrir esta app con Wayland Display.</string>
     <string name="linux_xwayland_missing_tap_sub">Toca para instalarla y abrir esta app con Wayland Display.</string>
