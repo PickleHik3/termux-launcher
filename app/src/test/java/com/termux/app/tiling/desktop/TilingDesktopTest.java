@@ -990,22 +990,8 @@ public class TilingDesktopTest {
     /** Frame a single Display on, a single terminal off: each kind alone in its window goes by its own switch. */
     @Test public void aLinuxAppAloneKeepsItsFrameWhereATerminalAloneGoesBare() {
         TilingDesktop desktop = start();
-        PaneLook.Source bare = bareLook(shorteningLook());
-        boolean[] displays = {true};
-        PaneLook.Source look = new PaneLook.Source() {
-            @Override public int gapDp() { return bare.gapDp(); }
-            @Override public int cornerDp() { return bare.cornerDp(); }
-            @Override public int glassOpacity() { return bare.glassOpacity(); }
-            @Override public boolean rimOn() { return true; }
-            @NonNull @Override public String rimColour() { return bare.rimColour(); }
-            @Override public int unfocusedDimPercent() { return 0; }
-            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
-            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
-            @Override public boolean frameSinglePane() { return !displays[0]; }
-            @Override public boolean frameSingleDisplay() { return displays[0]; }
-            @Override public boolean linuxAppsAlone() { return true; }
-        };
-        desktop.setPaneLook(look);
+        boolean[] frames = {false, true};
+        desktop.setPaneLook(framingLook(frames));
         desktop.run(TilingInput.Command.DOWN);
         idle();
         desktop.linuxWindowOpened(70, "firefox", null, false);
@@ -1014,11 +1000,71 @@ public class TilingDesktopTest {
         assertTrue("the terminal is bare", fieldOf(frame(desktop, 1), "mBare") == Boolean.TRUE);
         assertTrue("the app is framed", fieldOf(frame(desktop, app), "mBare") == Boolean.FALSE);
 
-        displays[0] = false;
-        desktop.setPaneLook(look);
+        frames[0] = true;
+        frames[1] = false;
+        desktop.setPaneLook(framingLook(frames));
         idle();
         assertTrue("the terminal is framed", fieldOf(frame(desktop, 1), "mBare") == Boolean.FALSE);
         assertTrue("the app is bare", fieldOf(frame(desktop, app), "mBare") == Boolean.TRUE);
+    }
+
+    /** A bare terminal's window in the same row leaves the app's own switch its motion. */
+    @Test public void aLinuxAppGrowsItsFrameBesideATerminalThatStaysBare() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        boolean[] frames = {false, false};
+        desktop.setPaneLook(framingLook(frames));
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        idle();
+        long app = desktop.paneOfLinux(70);
+        assertEquals("the app is in front", app, desktop.frontFocusedPaneId());
+        assertTrue("the app is bare", fieldOf(frame(desktop, app), "mBare") == Boolean.TRUE);
+        assertTrue("nothing slides at rest", slides(desktop).isEmpty());
+
+        frames[1] = true;
+        desktop.setPaneLook(framingLook(frames));
+        assertEquals("the frame grows in", 1, slides(desktop).size());
+        assertTrue(slides(desktop).get(0).split());
+    }
+
+    /** Terminal bare, app framed, one tab group: showing the other tab is no split, so nothing opens. */
+    @Test public void aTabSwitchFromABareTerminalToAFramedAppOpensNothing() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(framingLook(new boolean[] {false, true}));
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        idle();
+        long app = desktop.paneOfLinux(70);
+        assertTrue(desktop.joinTab(app, 1));
+        idle();
+        desktop.focusPane(1);
+        idle();
+        assertTrue("the terminal's tab is bare", fieldOf(frame(desktop, 1), "mBare") == Boolean.TRUE);
+
+        desktop.focusPane(app);
+        for (LandingSlide slide : slides(desktop)) {
+            assertEquals("no pane opens out of an edge", TilingStack.NO_PANE, fieldOf(slide, "mCarried"));
+        }
+        idle();
+        assertTrue("the app's tab is framed", fieldOf(frame(desktop, app), "mBare") == Boolean.FALSE);
+    }
+
+    /** A look that frames a lone terminal by {@code frames[0]} and a lone Display by {@code frames[1]}. */
+    @NonNull private PaneLook.Source framingLook(@NonNull boolean[] frames) {
+        PaneLook.Source bare = bareLook(shorteningLook());
+        return new PaneLook.Source() {
+            @Override public int gapDp() { return bare.gapDp(); }
+            @Override public int cornerDp() { return bare.cornerDp(); }
+            @Override public int glassOpacity() { return bare.glassOpacity(); }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return bare.rimColour(); }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return frames[0]; }
+            @Override public boolean frameSingleDisplay() { return frames[1]; }
+            @Override public boolean linuxAppsAlone() { return true; }
+        };
     }
 
     /** {@code look} with Frame a single pane off: a window of one tile goes bare. */

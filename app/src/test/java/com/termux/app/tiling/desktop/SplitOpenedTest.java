@@ -14,19 +14,19 @@ public class SplitOpenedTest {
 
     @Test
     public void aSplitOpensTheNewPane() {
-        assertEquals(7L, TilingDesktop.splitOpened(false, new HashSet<>(Arrays.asList(3L)), 7L));
+        assertEquals(7L, TilingDesktop.splitOpened(true, new HashSet<>(Arrays.asList(3L)), 7L));
     }
 
     @Test
-    public void framingTheOnePaneOpensNothing() {
-        // Frame a single pane turned on: the same pane, now framed, grows its frame where it stands.
-        assertEquals(TilingStack.NO_PANE,
-            TilingDesktop.splitOpened(false, new HashSet<>(Arrays.asList(3L)), 3L));
-    }
-
-    @Test
-    public void turningBareOpensNothing() {
+    public void aPaneThatShowedOpensNothing() {
         assertEquals(TilingStack.NO_PANE,
             TilingDesktop.splitOpened(true, new HashSet<>(Arrays.asList(3L, 7L)), 3L));
+    }
+
+    @Test
+    public void aWindowOfOneTileOpensNothing() {
+        // A tab group alone in its window shows another tab: the pane is new, the tile is not.
+        assertEquals(TilingStack.NO_PANE,
+            TilingDesktop.splitOpened(false, new HashSet<>(Arrays.asList(3L)), 7L));
     }
 }

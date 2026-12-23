@@ -4469,13 +4469,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 : heldWindows(number, layout, scroll, viewport.width);
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
             // The window in front turning bare or split moves there as one motion (spec "Motion").
-            Boolean wasBare = mPageBare.put(number, anyBare);
+            // Each window by its own panes: one that turns moves though another in the row stays bare.
+            Set<Long> bareNow = new HashSet<>();
+            Set<Long> front = new HashSet<>();
+            int frontColumn = -1;
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                if (p.paneId == state.focused) frontColumn = p.column;
+            }
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareNow.add(p.paneId);
+                if (p.column == frontColumn) front.add(p.paneId);
+            }
+            Set<Long> bareBefore = mPageBare.put(number, bareNow);
             Set<Long> panesNow = new HashSet<>();
             for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
             Set<Long> panesBefore = mPagePanes.put(number, panesNow);
-            if (number == current && wasBare != null && wasBare != anyBare && fullScreen == null
-                && !leftFullScreen && Float.isNaN(slid) && !mView.isResizingGap()) {
-                mView.armSplitSlide(number, splitOpened(anyBare, panesBefore, state.focused));
+            if (number == current && fullScreen == null && !leftFullScreen && Float.isNaN(slid)
+                && !mView.isResizingGap() && turned(bareBefore, bareNow, panesBefore, front)) {
+                mView.armSplitSlide(number, splitOpened(
+                    front.size() > 1 && !bareNow.contains(state.focused), panesBefore, state.focused));
             }
             page.setPanes(shown, fullScreen != null ? 0f : scroll,
                 fullScreen != null ? fullScreen.id() : state.focused, live,
@@ -5691,16 +5703,32 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     @Nullable private BareGroundSink mBareGroundSink;
-    /** Whether each page's window was bare at its last render, for the split motion. */
-    @NonNull private final Map<Integer, Boolean> mPageBare = new HashMap<>();
+    /** The panes each page showed bare at its last render, for the split motion. */
+    @NonNull private final Map<Integer, Set<Long>> mPageBare = new HashMap<>();
+
     /**
-     * The pane that opens out of an edge as a window turns bare ({@code bareNow}) or split: the
-     * focused one, only when it is new to the page ({@code before}, the panes it showed last). Frame
-     * a single pane turned on frames the window's one pane where it stands, margins and corners
-     * growing in, rather than opening it again from nothing.
+     * Whether a render moves as a split does: the page went from having a bare window to having
+     * none or back, or a pane of the window in {@code front} that showed {@code before} too went
+     * bare or was framed. The second alone tells it where another window in the row stays bare.
      */
-    static long splitOpened(boolean bareNow, @Nullable Set<Long> before, long focused) {
-        return !bareNow && before != null && !before.contains(focused) ? focused : TilingStack.NO_PANE;
+    private static boolean turned(@Nullable Set<Long> bareBefore, @NonNull Set<Long> bareNow,
+                                  @Nullable Set<Long> before, @NonNull Set<Long> front) {
+        if (bareBefore == null) return false;
+        if (bareBefore.isEmpty() != bareNow.isEmpty()) return true;
+        for (long pane : front) {
+            if (before != null && before.contains(pane) && bareBefore.contains(pane) != bareNow.contains(pane)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The pane that opens out of an edge as a window turns bare or split: the focused one, only when
+     * its window is {@code split} now and it is new to the page ({@code before}, the panes it showed
+     * last). A single pane given a frame grows its margins and corners where it stands, and
+     * a tab group alone in its window swaps the tab it shows: neither opens from nothing.
+     */
+    static long splitOpened(boolean split, @Nullable Set<Long> before, long focused) {
+        return split && before != null && !before.contains(focused) ? focused : TilingStack.NO_PANE;
     }
 
     /** The panes each page showed at its last render: a split's opened pane is the one new among them. */
