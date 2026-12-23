@@ -71,6 +71,20 @@ public class TitleLineTest {
     }
 
     @Test
+    public void inFullScreenALoneLineRisesBesideTheCamera() {
+        int[] box = {480, 0, 625, 136};
+        int gap = StatusPlacement.topBarTopPx(0, 0, DENSITY);
+        assertEquals("Floating, where a row with no cutout stands", 0,
+            TitleLine.cutoutOverPx(box, false, 1080, 24, LINE, 136, 0f, DENSITY));
+        assertEquals("Docked, the row's gap over its name", gap,
+            TitleLine.cutoutOverPx(box, true, 1080, 24, LINE, 136, 0f, DENSITY));
+        assertTrue("lower on a screen with round corners",
+            TitleLine.cutoutOverPx(box, false, 1080, 24, LINE, 136, 60f * DENSITY, DENSITY) > 0);
+        assertEquals("out of Full screen", 136,
+            TitleLine.cutoutOverPx(null, false, 1080, 24, LINE, 136, 0f, DENSITY));
+    }
+
+    @Test
     public void onTheDockItStandsOnItsTopSquareBelow() {
         TitleLine.Place p = TitleLine.onDock(20, 1060, 2000, LINE, 30f);
         assertEquals(2000 - LINE, p.top);

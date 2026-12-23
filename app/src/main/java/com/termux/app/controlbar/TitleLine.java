@@ -126,6 +126,27 @@ public final class TitleLine {
             cornerPx(dockCornerPx, height), true);
     }
 
+    /** The least room the line's name and its pill need on either side of the camera, dp. */
+    private static final float CAMERA_SIDE_DP = 48f;
+
+    /**
+     * The room {@link #aloneAtTop} keeps over the lone line for the camera, px: {@code cutoutPx},
+     * or, once the line rises to the screen's top beside the camera's {@code box} (null out of Full
+     * screen) as the top bar does ({@link TopBarCamera}), only what clears the screen's round corner
+     * ({@code screenCornerPx}): its card's ends Floating, its name Docked, with the row's gap over it.
+     */
+    static int cutoutOverPx(@androidx.annotation.Nullable int[] box, boolean docked, int layerWidth, int sidePx,
+                            int lineHeightPx, int cutoutPx, float screenCornerPx, float density) {
+        int side = docked ? 0 : Math.max(0, sidePx);
+        int gap = StatusPlacement.topBarTopPx(0, 0, density);
+        int top = Math.max(gap, com.termux.app.chrome.FullScreenCornerPolicy.cornerClearGapPx(
+            docked ? gap : side, docked ? 0f : lineHeightPx / 2f, screenCornerPx));
+        TopBarCamera.Answer answer = TopBarCamera.answer(box, false, side, layerWidth - side, top,
+            top + lineHeightPx, Math.round(CAMERA_SIDE_DP * density));
+        if (!answer.rises) return cutoutPx;
+        return docked ? top : top - gap;
+    }
+
     /**
      * Alone in the top row's place, the row holding nothing. Docked: full width from the screen's
      * top ({@code layerTopPx} above the layer's), its band under Android's status bar and cutout,
