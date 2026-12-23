@@ -3184,6 +3184,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 mDeck.oneLine = mTopSpot != null || mPlacingTopRow;
                 // The terminal's app search matches come and go as you type: their icons keep a size.
                 mDeck.fullPage = mSearchShown;
+                mDeck.arriving = mDeckOpenCell ? 1 : 0;
                 mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinned.size(),
                     mKit.density, mDeck.oneLine ? 0 : mAppsPerPage, appsLines);
                 followDeckCorner();

@@ -207,7 +207,10 @@ public final class AppDeckLayout {
         /** The top of the room the rows share, and one row's height. */
         public float rowsTop;
         public float rowPx;
-        /** The most apps a page could hold here at this icon size, less the leading cells. */
+        /**
+         * The most apps a page could be chosen to hold here, less the leading cells: what one holds
+         * at the asked Icon size with apps enough to fill it, whatever is chosen now.
+         */
         public int capacity;
         public int pages = 1;
         /** The apps the deck holds, page after page. */
@@ -230,6 +233,8 @@ public final class AppDeckLayout {
          * deck whose apps come and go as you type, or are as many as fit. Set before {@link #place}.
          */
         public boolean fullPage;
+        /** Apps carried over the deck, to stand on it when let go: the icons leave them room. Set before {@link #place}. */
+        public int arriving;
         public float radiusPx;
         /** The density the icons are drawn at: the screen's, times the Icon size shown. */
         public float iconDensity;
@@ -307,14 +312,13 @@ public final class AppDeckLayout {
             innerPx = Math.max(0f, deckRight - plateLeft - 2f * padPx);
             float airDp = container ? ICON_AIR_DP : BARE_ICON_AIR_DP;
             float roomDp = tallDp - airDp - (reflection ? REFLECTION_ROOM_DP : airDp);
-            int across = fullPage ? Integer.MAX_VALUE : this.apps + this.leading;
+            int across = fullPage ? Integer.MAX_VALUE : this.apps + Math.max(0, arriving) + this.leading;
             if (wanted > 0) across = Math.min(across, wanted + this.leading);
-            // Never below today's icon: a row too short for it keeps the icon it always had.
-            float largestDp = Math.max(ICON_DP, largestIconDp(Math.min(MOST_ICON_SCALE * ICON_DP, roomDp),
-                rowDp(padDp, Float.MAX_VALUE, packed, gap, density), gap, leastTarget, across));
+            float mostDp = Math.min(MOST_ICON_SCALE * ICON_DP, roomDp);
+            float largestDp = largestDp(mostDp, padDp, packed, gap, leastTarget, across, density);
             largestIconScale = largestDp / ICON_DP;
-            float iconDp = Math.max(LEAST_ICON_SCALE * ICON_DP,
-                Math.min(largestDp, ICON_DP * (iconScale > 0f ? iconScale : 1f)));
+            float askedDp = ICON_DP * (iconScale > 0f ? iconScale : 1f);
+            float iconDp = Math.max(LEAST_ICON_SCALE * ICON_DP, Math.min(largestDp, askedDp));
             shownScale = iconDp / ICON_DP;
             iconDensity = density * shownScale;
             rows = oneLine ? 1 : rowsFor(lines, tallDp, iconDp);
@@ -323,9 +327,12 @@ public final class AppDeckLayout {
             iconGapPx = packed ? gapDp * density : -1f;
             fallbackTargetPx = packed ? com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(iconDensity) + iconGapPx
                 : Math.max(leastTarget, iconDp + gap) * density;
-            capacity = Math.max(0, countAt(rowDp(padDp, iconDp, packed, gap, density),
-                Math.max(leastTarget, iconDp + gap)) - this.leading);
-            perRow = wanted <= 0 ? capacity : Math.min(wanted, capacity);
+            int fit = Math.max(0, fitAcross(iconDp, padDp, packed, gap, leastTarget, density) - this.leading);
+            // Not at the icon drawn: that one grows as fewer are chosen, and the way back would close.
+            float fullDp = Math.max(LEAST_ICON_SCALE * ICON_DP, Math.min(askedDp,
+                largestDp(mostDp, padDp, packed, gap, leastTarget, Integer.MAX_VALUE, density)));
+            capacity = Math.max(0, fitAcross(fullDp, padDp, packed, gap, leastTarget, density) - this.leading);
+            perRow = wanted <= 0 ? fit : Math.min(wanted, fit);
             perPage = perRow * rows;
             pages = oneLine ? 1 : pageCount(this.apps, perPage);
             rowsTop = deckTop;
@@ -334,6 +341,26 @@ public final class AppDeckLayout {
             pageLineY = deckBottom - BORDER_DP * density / 2f;
             radiusPx = RADIUS_DP * density;
             spread(this.apps);
+        }
+
+        /**
+         * The largest icon, in dp, {@code apps} apps stand at in a row here. Never below today's
+         * icon: a row too short for it keeps the icon it always had.
+         */
+        private float largestDp(float mostDp, float padDp, boolean packed, float gap, float leastTarget,
+                                int apps, float density) {
+            float innerDp = rowDp(padDp, Float.MAX_VALUE, packed, gap, density);
+            float largest = Math.max(ICON_DP, largestIconDp(mostDp, innerDp, gap, leastTarget, apps));
+            // A smaller icon keeps wider margins, which may cost the very app it gave up size for:
+            // then it gives up none.
+            int held = fitAcross(largest, padDp, packed, gap, leastTarget, density);
+            return held >= apps ? largest
+                : Math.max(ICON_DP, largestIconDp(mostDp, innerDp, gap, leastTarget, held));
+        }
+
+        /** How many {@code iconDp} icons stand across the deck, the leading cells' among them. */
+        private int fitAcross(float iconDp, float padDp, boolean packed, float gap, float leastTarget, float density) {
+            return countAt(rowDp(padDp, iconDp, packed, gap, density), Math.max(leastTarget, iconDp + gap));
         }
 
         /**

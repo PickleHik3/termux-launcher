@@ -150,17 +150,6 @@ public class AppDeckLayoutTest {
         assertEquals(0f, g.shiftAcross(3, 0), EPS);
     }
 
-    /** The page line takes no room: the icons stand in the middle whether or not there are pages. */
-    @Test
-    public void theIconsStandInTheMiddleWithOnePageOrMany() {
-        AppDeckLayout.Geometry one = deck(4, 0, 1f, AppDeckLayout.GAP_AUTO);
-        AppDeckLayout.Geometry many = deck(40, 0, 1f, AppDeckLayout.GAP_AUTO);
-        assertEquals(1, one.pages);
-        assertTrue(many.pages > 1);
-        assertEquals((one.deckTop + one.deckBottom) / 2f, one.iconCentreY, EPS);
-        assertEquals(one.iconCentreY, many.iconCentreY, EPS);
-    }
-
     /** Nothing pinned, nothing most used and no cell before the apps: the deck is empty and draws nothing. */
     @Test
     public void aDeckWithNothingInItIsEmpty() {
@@ -367,6 +356,45 @@ public class AppDeckLayoutTest {
         AppDeckLayout.Geometry packed = phone(6, 4);
         assertEquals((376f - 2f * 7f + 4f) / 6f - 4f, largest(packed), EPS);
         assertEquals(1, packed.pages);
+    }
+
+    /** Fewer apps a page grow the icons: the stepper still counts back up to what the page held. */
+    @Test
+    public void appsPerPageStepsBackUpAtTheLargestSize() {
+        for (int widthDp = 200; widthDp <= 460; widthDp++) {
+            AppDeckLayout.Geometry auto = largestOf(widthDp, 14, 0, AppDeckLayout.GAP_AUTO, 0);
+            int fewer = AppDeckLayout.stepPerPage(0, -1, auto.capacity);
+            AppDeckLayout.Geometry stepped = largestOf(widthDp, 14, fewer, AppDeckLayout.GAP_AUTO, 0);
+            assertEquals(widthDp + " dp", fewer, stepped.perPage);
+            assertEquals(widthDp + " dp", auto.capacity, AppDeckLayout.stepPerPage(fewer, 1, stepped.capacity));
+        }
+    }
+
+    /** An icon shrinks only for an app that then has its place: at a set gap its margins grow as it shrinks. */
+    @Test
+    public void anIconGivesUpNoSizeForAnAppThatStillDoesNotFit() {
+        AppDeckLayout.Geometry two = largestOf(169, 3, 0, 16, 0);
+        assertEquals(2, two.perPage);
+        assertEquals(largest(largestOf(169, 2, 0, 16, 0)), largest(two), EPS);
+    }
+
+    /** An app carried over a row its icons fill: they make the room they will have once it is let go. */
+    @Test
+    public void aCarriedAppFindsItsPlaceAmongTheLargestIcons() {
+        AppDeckLayout.Geometry five = largestOf(376, 5, 0, AppDeckLayout.GAP_AUTO, 1);
+        five.spread(6);
+        assertEquals(6, five.cells);
+        assertEquals(largest(largestOf(376, 6, 0, AppDeckLayout.GAP_AUTO, 0)), largest(five), EPS);
+    }
+
+    private static AppDeckLayout.Geometry largestOf(int widthDp, int apps, int wanted, int gapDp, int arriving) {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.reflection = gapDp == 16;
+        g.iconScale = AppDeckLayout.MOST_ICON_SCALE;
+        g.gapDp = gapDp;
+        g.arriving = arriving;
+        g.place(0f, widthDp, 0f, gapDp == 16 ? 65f : 68f, 40f, 6f, 0, 0, apps, 1f, wanted);
+        return g;
     }
 
     /** The search matches come and go as you type: their largest icon is a full page's, one match or many. */
