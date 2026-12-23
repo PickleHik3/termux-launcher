@@ -1742,6 +1742,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.layoutDp(typing);
     }
 
+    /**
+     * How thick a Workspace's Dock stands while {@code typing}, dp, whichever place is in front: the
+     * Terminal layout's own thickness on its grid ({@link DockButtonRows#layoutDp}). A start on Home
+     * lays the Workspaces out against it before any has been in front.
+     */
+    float workspaceLayoutDp(boolean typing) {
+        return DockButtonRows.of(dockLayout(DockLayoutKind.TERMINAL), ControlBarPlacement.Place.WORKSPACE)
+            .layoutDp(typing);
+    }
+
+    /** Whether a Workspace's Dock in {@code form} has the keyboard's handle under it, Home in front or not. */
+    boolean workspaceHasKeyboardHandle(@NonNull ControlBarForm form) {
+        return form.ridesKeyboard() && mHost.keyboardHandle().applies();
+    }
+
     /** Ctrl, Alt, Shift and Fn's shared state, which armed and locked modifier buttons show. */
     public void setModifiers(@Nullable ExtraKeyModifiers modifiers) {
         if (mModifiers == modifiers) return;
