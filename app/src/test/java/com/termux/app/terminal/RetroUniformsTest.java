@@ -125,10 +125,9 @@ public class RetroUniformsTest {
     /** Sideways, a full-screen pane's ground goes on beside the camera and under the gesture bar. */
     @Test
     public void onlyAnEdgeAtTheSystemsOwnStripIsRunPast() {
-        assertTrue("the camera's strip", RetroUniforms.runsPast(0f, 136f, 136, 21f));
-        assertTrue("a sliver clear of the gesture bar", RetroUniforms.runsPast(0f, 68f, 63, 21f));
-        assertFalse("the Dock stands there", RetroUniforms.runsPast(0f, 400f, 136, 21f));
-        assertFalse("the window's own edge", RetroUniforms.runsPast(0f, 0f, 0, 21f));
-        assertFalse("a card ends at its edge", RetroUniforms.runsPast(40f, 136f, 136, 21f));
+        assertTrue("the camera's strip", RetroUniforms.runsPast(136f, 136, 21f));
+        assertTrue("a sliver clear of the gesture bar", RetroUniforms.runsPast(68f, 63, 21f));
+        assertFalse("the Dock stands there", RetroUniforms.runsPast(400f, 136, 21f));
+        assertFalse("the window's own edge", RetroUniforms.runsPast(0f, 0, 21f));
     }
 }

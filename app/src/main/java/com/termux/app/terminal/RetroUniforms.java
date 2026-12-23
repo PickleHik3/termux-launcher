@@ -157,14 +157,14 @@ public final class RetroUniforms {
     }
 
     /**
-     * Whether a pane's ground goes on past one of its edges, which stands {@code gapPx} from the
-     * window's: a pane with no card of its own shares its ground with the strip beside the camera
+     * Whether a bare pane's ground goes on past one of its edges, which stands {@code gapPx} from
+     * the window's: with no card of its own it shares its ground with the strip beside the camera
      * or under a system bar ({@code insetPx}), which the effect does not reach. What the effect
      * lays on the ground may not stop at that edge, or it draws a line. An edge further in than
      * the strip and {@code airPx} meets the Dock or another bar, and ends there.
      */
-    public static boolean runsPast(float cardRadius, float gapPx, int insetPx, float airPx) {
-        return cardRadius <= 0f && gapPx > 0.5f && gapPx <= insetPx + airPx;
+    public static boolean runsPast(float gapPx, int insetPx, float airPx) {
+        return gapPx > 0.5f && gapPx <= insetPx + airPx;
     }
 
     /** The edges the pane's ground goes on past ({@link #runsPast}), after {@link #place}. */

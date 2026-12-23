@@ -42,6 +42,11 @@ public final class RetroEffectBinder {
             return false;
         }
 
+        /** Whether the pane is a bare window's: edge to edge, with no card round it. */
+        default boolean bare() {
+            return false;
+        }
+
         /** The effect was read again, before a frame or at a change: what follows the bend is told. */
         default void onRefreshed() {}
     }
@@ -85,7 +90,7 @@ public final class RetroEffectBinder {
     private float mSeenX = Float.NaN;
     private float mSeenY = Float.NaN;
     private float mSeenVeil;
-    /** The edges the pane's ground goes on past, as last read at rest ({@link #readOpenEdges}). */
+    /** The edges the pane's ground goes on past, as last read ({@link #readOpenEdges}). */
     private boolean mOpenLeft;
     private boolean mOpenTop;
     private boolean mOpenRight;
@@ -369,7 +374,7 @@ public final class RetroEffectBinder {
             mSeenVeil = share;
         }
         float radius = mShape.card(mView, mCard);
-        readOpenEdges(root, radius);
+        readOpenEdges(root);
         boolean tube = mStyle.usesCrt();
         mScratch.place(width, height, originX, originY, toVeilX, toVeilY, density,
                 RetroVeil.periodPx(mStyle, density), share)
@@ -415,23 +420,28 @@ public final class RetroEffectBinder {
     }
 
     /**
-     * Reads which edges of the card the pane's ground goes on past ({@link RetroUniforms#runsPast}),
-     * in window px: the veil may stop short of the system's bars. A pane on the move keeps the
-     * answer it had at rest, so nothing pops as it slides.
+     * Reads which edges of a bare pane its ground goes on past ({@link RetroUniforms#runsPast}).
+     * They are read where the pane is laid out, not where a slide or Edit mode's miniature has it
+     * now, and to the bottom it is laid out to, so nothing pops while it or the keyboard moves.
      */
-    private void readOpenEdges(@NonNull View root, float radius) {
-        if (mMoving) return;
-        android.view.WindowInsets insets = radius > 0f || Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+    private void readOpenEdges(@NonNull View root) {
+        android.view.WindowInsets insets = !mShape.bare() || Build.VERSION.SDK_INT < Build.VERSION_CODES.R
             ? null : mView.getRootWindowInsets();
         if (insets == null) {
             mOpenLeft = mOpenTop = mOpenRight = mOpenBottom = false;
             mEdgeInsets = null;
             return;
         }
-        float left = mLocation[0] + mCard[0] * mScale[0];
-        float top = mLocation[1] + mCard[1] * mScale[1];
-        float right = root.getWidth() - mLocation[0] - mCard[2] * mScale[0];
-        float bottom = root.getHeight() - mLocation[1] - mCard[3] * mScale[1];
+        float left = 0f;
+        float top = 0f;
+        for (View v = mView; v != root; v = (View) v.getParent()) {
+            left += v.getLeft();
+            top += v.getTop();
+        }
+        float right = root.getWidth() - left - mCard[2];
+        float bottom = root.getHeight() - top - mCard[4];
+        left += mCard[0];
+        top += mCard[1];
         if (insets == mEdgeInsets && left == mGaps[0] && top == mGaps[1] && right == mGaps[2]
             && bottom == mGaps[3])
             return;
@@ -443,10 +453,10 @@ public final class RetroEffectBinder {
         android.graphics.Insets edge = insets.getInsets(android.view.WindowInsets.Type.systemBars()
             | android.view.WindowInsets.Type.displayCutout());
         float air = AIR_DP * mView.getResources().getDisplayMetrics().density;
-        mOpenLeft = RetroUniforms.runsPast(radius, left, edge.left, air);
-        mOpenTop = RetroUniforms.runsPast(radius, top, edge.top, air);
-        mOpenRight = RetroUniforms.runsPast(radius, right, edge.right, air);
-        mOpenBottom = RetroUniforms.runsPast(radius, bottom, edge.bottom, air);
+        mOpenLeft = RetroUniforms.runsPast(left, edge.left, air);
+        mOpenTop = RetroUniforms.runsPast(top, edge.top, air);
+        mOpenRight = RetroUniforms.runsPast(right, edge.right, air);
+        mOpenBottom = RetroUniforms.runsPast(bottom, edge.bottom, air);
     }
 
     /** {@code view}'s scale and every ancestor's, multiplied. */

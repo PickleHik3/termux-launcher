@@ -4871,7 +4871,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /** Whether this pane wears a bare window's look now (a split's motion may hold it). */
-        boolean bare() {
+        @Override public boolean bare() {
             return mBare;
         }
 

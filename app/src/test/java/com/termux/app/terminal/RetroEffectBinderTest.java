@@ -98,6 +98,32 @@ public class RetroEffectBinderTest {
         assertEquals(3, binder.mWraps);
     }
 
+    /** Only a bare pane's ground goes on past it: a split's pane is its own card at the same edge. */
+    @Test
+    public void onlyABarePaneIsOpenAtTheWindowsEdge() {
+        boolean[] bare = {false};
+        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
+            @Override public float card(@NonNull View view, @NonNull float[] rect) {
+                return whole.card(view, rect);
+            }
+
+            @Override public boolean bare() {
+                return bare[0];
+            }
+        });
+        pane.layout(8, 0, 208, 300);
+        binder.setStyle(PaneRetroStyle.STARFIELD);
+        assertEquals("a card 8 dp in", 0f, binder.mOnScreen.openLeft, 0f);
+
+        bare[0] = true;
+        binder.refresh();
+        assertEquals("a bare pane there", 1f, binder.mOnScreen.openLeft, 0f);
+
+        pane.setTranslationX(600f);
+        binder.refresh();
+        assertEquals("and as it slides", 1f, binder.mOnScreen.openLeft, 0f);
+    }
+
     /**
      * On its way to Home a pane keeps one picture for many frames, its shader run a few times and
      * not once a frame; standing still again it has its rows exactly, whatever it passed.

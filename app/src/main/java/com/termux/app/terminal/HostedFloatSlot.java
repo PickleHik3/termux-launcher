@@ -22,6 +22,11 @@ public interface HostedFloatSlot {
     /** The radius the widget's card is cut to; the terminal keeps its text clear of it. */
     float cornerRadiusPx();
 
+    /** Whether the terminal stands edge to edge with no card round it (a bare window's pane). */
+    default boolean bare() {
+        return false;
+    }
+
     /**
      * How far down the slot the text starts, in px ({@link com.termux.view.TerminalView#setTextTopInsetPx}):
      * a bare Workspace pane reaches under the top bar and keeps its grid below it. 0 elsewhere.

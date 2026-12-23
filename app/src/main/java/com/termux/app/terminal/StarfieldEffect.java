@@ -62,6 +62,8 @@ public final class StarfieldEffect {
         // How far in from the left, the top, the right and the bottom the sky fades out, in px; 0
         // for an edge it is cut at.
         + "uniform float4 uFade;\n"
+        // The bottom the card is laid out to, below its own while a travel cuts it short.
+        + "uniform float uRest;\n"
         // Dave Hoskins' hash without sine (MIT), as the wallpaper's.
         + "float hash21(float2 p) {\n"
         + "    float3 p3 = fract(float3(p.xyx) * 0.1031);\n"
@@ -109,7 +111,7 @@ public final class StarfieldEffect {
         + layerLine(StarfieldSky.FAR, StarfieldSky.FAR.inWallpaperSky ? "uOneSky" : "0.0")
         + layerLine(StarfieldSky.MID, StarfieldSky.MID.inWallpaperSky ? "uOneSky" : "0.0")
         + layerLine(StarfieldSky.NEAR, StarfieldSky.NEAR.inWallpaperSky ? "uOneSky" : "0.0")
-        + "    float4 from = float4(p - uCard.xy, uCard.zw - p);\n"
+        + "    float4 from = float4(p - uCard.xy, uCard.z - p.x, uRest - p.y);\n"
         + "    float4 in4 = mix(float4(1.0), smoothstep(float4(0.0), max(uFade, float4(1.0)), from),\n"
         + "        step(float4(0.5), uFade));\n"
         + "    float shown = in4.x * in4.y * in4.z * in4.w;\n"
@@ -163,6 +165,7 @@ public final class StarfieldEffect {
             shader.setFloatUniform("uCard", pane.cardLeft, pane.cardTop, pane.cardRight, pane.cardBottom);
             shader.setFloatUniform("uRadius", pane.radius);
             shader.setFloatUniform("uAmount", pane.amount);
+            shader.setFloatUniform("uRest", pane.bendBottom);
             float fade = FADE_DP * pane.density;
             shader.setFloatUniform("uFade", pane.openLeft * fade, pane.openTop * fade,
                 pane.openRight * fade, pane.openBottom * fade);

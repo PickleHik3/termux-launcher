@@ -1552,6 +1552,7 @@ public class TerminalPaneController {
             PaneContentFrame frame = session == null ? null : mPaneFrames.get(session);
             if (frame != null) {
                 frame.setPaneShape(slot.cornerRadiusPx(), false);
+                frame.setBare(slot.bare());
                 frame.setRimStrokePx(0f);
                 PaneRim rim = mBorderStates.remove(session);
                 if (rim != null) rim.clear(frame);
