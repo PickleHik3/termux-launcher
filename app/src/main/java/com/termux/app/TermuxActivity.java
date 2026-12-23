@@ -19885,6 +19885,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The letters move between the A–Z setting and the grid of the Dock layout in front: the arrangement,
         // which reads trmxAzJoinsBar, is resolved again.
         mControlBar.setAzOwnerListener(this::onLettersOwnerChanged);
+        mControlBar.setAzInkListener(this::syncAzJoinedRowInk);
         // The arrangement was read before the row existed; Home's is read again with it.
         mHomeArrangement = null;
     }
@@ -38754,9 +38755,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the control bar reads and does through the activity. */
     private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
-        // Joined, the letters stand on the Dock's glass: a Dock of another size has another face.
-        @Override public void dockResized() { syncAzJoinedRowInk(); }
-
         @NonNull @Override public com.termux.app.controlbar.KeyboardHandle.Listener keyboardHandle() {
             return mKeyboardHandleListener;
         }

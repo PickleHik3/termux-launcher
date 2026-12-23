@@ -470,9 +470,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** What the bar needs from the activity; at most a handful of methods. */
     public interface Host {
-        /** The Dock was dressed again at a new size: what wears its ink beside it follows. */
-        default void dockResized() { }
-
         /** How many Home pages there are. */
         int homePageCount();
 
@@ -1370,6 +1367,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         DockLayout front = dockLayout(mDockKind);
         return front != null && !com.termux.app.controlbar.dock.AzEdgeMigration.OFF.equals(
             com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(front));
+    }
+
+    @Nullable private Runnable mAzInkListener;
+
+    /** Who inks the joined letters, run when the Dock is dressed again at a new size: they stand on its glass. */
+    public void setAzInkListener(@Nullable Runnable listener) {
+        mAzInkListener = listener;
     }
 
     /** Who hears that {@link #azFollowsGrid} changed, posted after the change. */
@@ -2986,7 +2990,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** A view's size changed: dressed again, the peek card's glass only if its own size is new. */
     private void restyleSized() {
         restyle(false);
-        mHost.dockResized();
+        if (mAzInkListener != null) mAzInkListener.run();
     }
 
     /**
