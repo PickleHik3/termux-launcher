@@ -227,8 +227,10 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
 - **`ci/x11-patch/0007-flush-only-the-drawn-lines.patch`** keeps the root buffer locked from frame
   to frame and cleans only the damaged lines from the CPU's caches (`LorieBuffer_flush`), where
   upstream unlocks and locks the whole buffer. It falls back to that where the buffer is not a
-  dma-buf (emulators), on other processors than 64-bit ARM, and for the frame after the GPU wrote to
-  the root (`rootGpuWritten`). On a nightly merge: a new GPU write to the root must set that flag.
+  dma-buf (emulators), on other processors than 64-bit ARM, and after the GPU wrote to the root
+  (`rootGpuWritten`), until a frame starts with no copy left in the renderer's queue. On a nightly
+  merge: a new GPU write to the root must set that flag and go through that queue, or hold the flag
+  itself until its fence fires.
   Native only, like 0005.
 
 ## `loader/`
