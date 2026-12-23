@@ -5100,10 +5100,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         com.termux.app.chrome.GlassTop.apply(getBackground(), cardTopPx());
     }
 
-    /** The drawn card's top in the view, px: the outline's, under a top row standing apart on the board. */
+    /**
+     * The drawn glass's top in the view, px: the outline's, under an empty top row standing apart on
+     * the board. A top row that holds something is glass too, so the rim goes round both.
+     */
     private int cardTopPx() {
         int top = drawnTopPx();
-        return mStaged && cardStandsApart() ? Math.max(top, Math.round(contentTopPx() + mApartDockTop)) : top;
+        if (!mStaged || !cardStandsApart() || mApartTopHolds) return top;
+        return Math.max(top, Math.round(contentTopPx() + mApartDockTop));
     }
 
     @Override

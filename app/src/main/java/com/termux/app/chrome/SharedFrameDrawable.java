@@ -400,7 +400,6 @@ public final class SharedFrameDrawable extends Drawable
         mPrograms.curve(mCurveBend, mCurveRect);
     }
 
-    /** The rim follows the bounds, pushed past them on every seam side; see {@link GlassRefraction#rimRect}. */
     /** The rim's top edge below the bounds' own ({@link GlassTop}). */
     private int mTopPx;
 
@@ -412,6 +411,7 @@ public final class SharedFrameDrawable extends Drawable
         invalidateSelf();
     }
 
+    /** The rim follows the bounds, pushed past them on every seam side; see {@link GlassRefraction#rimRect}. */
     private void syncRimRect() {
         GlassRefraction.Look look = mLook;
         if (look == null) return;

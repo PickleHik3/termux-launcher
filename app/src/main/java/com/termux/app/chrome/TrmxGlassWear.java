@@ -648,8 +648,9 @@ public final class TrmxGlassWear {
      * {@link #REFRACTION_SCALE}, whose effect is the program's runtime shader over it, so the rim,
      * the bent edge and the light on it are the shader's; the node is drawn scaled back up. The
      * node is recorded again on each draw (it holds the picture's blur node by reference, a
-     * handful of operations); the effect is built again only when the bounds move, since an
-     * effect copies the program's uniforms as they are. A software canvas draws the picture plain.
+     * handful of operations); the effect is built again only when the bounds or the
+     * glass's top move (each frame of a Dock changing height), since an effect copies the program's
+     * uniforms as they are. A software canvas draws the picture plain.
      */
     @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
     static final class RefractedPicture extends Drawable implements Drawable.Callback,
