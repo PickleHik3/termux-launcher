@@ -333,6 +333,28 @@ public class RetroEffectBinderTest {
         assertEquals("one picture for the whole way in", rest + 1, binder.mWraps);
     }
 
+    /** A touch tips a pane and shrinks it by a hair, over fifty frames; its picture is not made for each. */
+    @Test
+    public void aHairOfScaleMakesNoNewPicture() {
+        RetroEffectBinder binder = new RetroEffectBinder(pane, whole);
+        binder.setStyle(PaneRetroStyle.CRT);
+        int rest = binder.mWraps;
+        for (int frame = 1; frame <= 10; frame++) {
+            pane.setScaleX(1f - 0.0001f * frame);
+            pane.setScaleY(1f - 0.0001f * frame);
+            binder.refresh();
+        }
+        assertEquals("a third of a px over the whole pane", rest, binder.mWraps);
+        pane.setScaleX(0.99f);
+        pane.setScaleY(0.99f);
+        binder.refresh();
+        assertEquals("three px are drawn", rest + 1, binder.mWraps);
+        pane.setScaleX(1f);
+        pane.setScaleY(1f);
+        binder.refresh();
+        assertEquals("and its own size exactly", rest + 2, binder.mWraps);
+    }
+
     /** At Home the first Workspace waits under the Dock, in the window: it too is drawn once coming up. */
     @Test
     public void aPaneWaitingUnderTheDockIsDrawnOnceComingUp() {

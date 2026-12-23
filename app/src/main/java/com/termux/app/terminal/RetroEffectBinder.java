@@ -422,6 +422,7 @@ public final class RetroEffectBinder {
             .tuning(mAmount, styleBend())
             .open(mOpenLeft, mOpenTop, mOpenRight, mOpenBottom)
             .picture(mShape.lightGround(), mStyle.wearsVeil() ? mDim : 0f, tube && mComposite);
+        if (mApplied && mOnScreenStyle == mStyle) mScratch.nearScale(mOnScreen);
         if (mMoving) mScratch.moving(carry(share));
         else setDown();
         long now = SystemClock.uptimeMillis();
