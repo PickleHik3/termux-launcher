@@ -6496,6 +6496,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void dressBareGlass(@NonNull com.termux.app.chrome.GroundStripView strip) {
         com.termux.app.tiling.desktop.BareGround bare = mWindowGround;
+        if (bare == null && wallpaperSampleable()) {
+            // Home in front: the strip shows none, and the next Workspace wears this one again
+            // rather than one built in the first frame of its slide (5 ms on pong). Its panes hold
+            // the same frame; a frame changed meanwhile is told by the compare below, and memory
+            // running short lets it go (forgetBareGlass).
+            strip.setBareGlass(null, 0, 0);
+            return;
+        }
         if (bare == null || !bare.wearsGlass() || mPreferences == null || mChrome == null
                 || !wallpaperSampleable()) {
             mBareGlassSpec = null;
@@ -6517,6 +6525,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mBareGlass = storedPaneGlass(0f, strip, bare.blurDp, bare.glassTintPercent, frame, false);
         }
         strip.setBareGlass(mBareGlass, bare.blurDp, bare.glassInk);
+    }
+
+    /** The bare window's glass kept for the next Workspace goes, with the frame it holds, unless worn now. */
+    private void forgetBareGlass() {
+        if (mWindowGround != null) return;
+        mBareGlassSpec = null;
+        mBareGlassFrame = null;
+        mBareGlassInk = 0;
+        mBareGlass = null;
     }
 
     /** The Terminal card's Wallpaper dim, percent; read at rest, never per frame. */
@@ -8150,6 +8167,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void releaseUnwantedBlurLevels() {
         if (mIsInvalidState || mPreferences == null) return;
         mChrome.blurCache().releaseUnwanted(wantedBlurLevels());
+        // A glass kept for the next Workspace never outlives the frame it holds.
+        if (mBareGlassFrame != null && !mChrome.blurCache().containsFrame(mBareGlassFrame)) forgetBareGlass();
     }
 
     /**
@@ -13046,6 +13065,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Under pressure while in front, the levels no glass wants go first, at the first step
         // (none while a Look is being chosen: the cache's budget bounds those); the whole set goes
         // only at the background levels below.
+        if (level >= TRIM_MEMORY_RUNNING_MODERATE) forgetBareGlass();
         if (level >= TRIM_MEMORY_RUNNING_MODERATE && mPreferences != null) {
             mChrome.blurCache().releaseUnwanted(wantedBlurLevels());
             // And the Home pages' glass frames kept for a return: a return cuts them again.

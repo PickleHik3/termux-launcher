@@ -1934,12 +1934,44 @@ public final class GlassRefraction {
             Factory factory = sFactoryForTest;
             if (factory != null) return factory.create(density);
             try {
-                RuntimeShader shader = new RuntimeShader(source());
+                RuntimeShader shader = sReady.poll();
+                if (shader == null) shader = new RuntimeShader(source());
+                makeReady();
                 return new Program(density, shader, new ShaderUniforms(shader));
             } catch (Throwable t) {
                 Logger.logStackTraceWithMessage("GlassRefraction", "Glass refraction shader failed; drawing plain", t);
                 return null;
             }
+        }
+
+        /**
+         * Shaders compiled ahead on a worker. A pane or a card shown for the first time takes one:
+         * compiling took 2 ms of the main thread each (pong, 12-23), one in the first frame of a
+         * slide to a Workspace and four in the frame it lands in.
+         */
+        private static final java.util.concurrent.ConcurrentLinkedQueue<RuntimeShader> sReady =
+            new java.util.concurrent.ConcurrentLinkedQueue<>();
+        /** How many wait: what a landing's busiest frame asks for. */
+        private static final int READY = 3;
+        private static final java.util.concurrent.atomic.AtomicBoolean sMaking =
+            new java.util.concurrent.atomic.AtomicBoolean();
+
+        /** Fills {@link #sReady} up again, off the main thread. */
+        private static void makeReady() {
+            if (sReady.size() >= READY || !sMaking.compareAndSet(false, true)) return;
+            Thread worker = new Thread(() -> {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                try {
+                    while (sReady.size() < READY) sReady.add(new RuntimeShader(source()));
+                } catch (Throwable t) {
+                    // The caller that finds none ready compiles its own, and says what is wrong.
+                    Logger.logStackTraceWithMessage("GlassRefraction", "No glass shader made ahead", t);
+                } finally {
+                    sMaking.set(false);
+                }
+            }, "GlassShaders");
+            worker.setDaemon(true);
+            worker.start();
         }
 
         /** Makes the programs {@link #create} hands out, in a test. */
