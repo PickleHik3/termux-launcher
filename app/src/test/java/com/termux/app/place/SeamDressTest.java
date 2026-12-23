@@ -58,7 +58,7 @@ public class SeamDressTest {
                 assertSame("fraction " + fraction, HOME,
                     SeamDress.stackPage(TERMINAL, HOME, DockPlan.SLIDE_IN, progress));
                 assertTrue(SeamDress.wearsHome(Surface.STACK, TERMINAL,
-                    SeamDress.stackPage(TERMINAL, HOME, DockPlan.SLIDE_IN, progress), true));
+                    SeamDress.stackPage(TERMINAL, HOME, DockPlan.SLIDE_IN, progress)));
             }
         }
     }
@@ -77,26 +77,16 @@ public class SeamDressTest {
     // ---- each surface wears the half it belongs to
 
     @Test
-    public void theStatusBarWearsTheTerminalsDressThroughAnySlideAcrossTheSeam() {
-        // From Home toward a window: the bar arrives with its page in the Terminal's dress.
-        assertFalse(SeamDress.wearsHome(Surface.STATUS, HOME, HOME, true));
-        assertFalse(SeamDress.wearsHome(Surface.STATUS, TERMINAL, HOME, true));
-        // At rest it is the committed half's, as everything is.
-        assertTrue(SeamDress.wearsHome(Surface.STATUS, HOME, HOME, false));
-        assertFalse(SeamDress.wearsHome(Surface.STATUS, TERMINAL, TERMINAL, false));
-    }
-
-    @Test
     public void theFrameStaysWithTheCommittedHalf() {
-        assertFalse(SeamDress.wearsHome(Surface.FRAME, TERMINAL, HOME, true));
-        assertTrue(SeamDress.wearsHome(Surface.FRAME, HOME, TERMINAL, true));
+        assertFalse(SeamDress.wearsHome(Surface.FRAME, TERMINAL, HOME));
+        assertTrue(SeamDress.wearsHome(Surface.FRAME, HOME, TERMINAL));
     }
 
     @Test
     public void atRestEverySurfaceWearsTheCommittedHalf() {
         for (Surface surface : Surface.values()) {
-            assertTrue(SeamDress.wearsHome(surface, HOME, HOME, false));
-            assertFalse(SeamDress.wearsHome(surface, TERMINAL, TERMINAL, false));
+            assertTrue(SeamDress.wearsHome(surface, HOME, HOME));
+            assertFalse(SeamDress.wearsHome(surface, TERMINAL, TERMINAL));
         }
     }
 

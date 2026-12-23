@@ -223,7 +223,7 @@ public final class GlassRefraction {
          * The glass sinks into the page instead of standing out of it: the program draws the
          * picture through the concave lens ({@link GlassRefraction#concavePullPx}) and nothing
          * else, none of the convex rim's bend, rim line or colour split. Not stored; the
-         * page bar asks for it ({@code PageBarGlassStyle}).
+         * drawer's search pill asks for it ({@code AppDrawerPillGlass}).
          */
         public final boolean concave;
         /** Shine, 0..100 ({@link GlassMaterial}); the default is the glass as it ships. */
@@ -571,8 +571,7 @@ public final class GlassRefraction {
      * The rim rect for a surface whose bounds are {@code bounds}: the bounds themselves, pushed
      * out by {@code reachPx} on every seam side so that edge — and the corner arcs that would
      * have met it — lands past the visible surface and reads as interior glass. The keyboard
-     * host over the under-pill strip and the status band over the window bar are the cases; a
-     * rim drawn at their shared edge is a bright line through one sheet of glass.
+     * host over the under-pill strip is the case; a rim drawn at their shared edge is a bright line through one sheet of glass.
      *
      * @param out {@code {left, top, right, bottom}}
      */

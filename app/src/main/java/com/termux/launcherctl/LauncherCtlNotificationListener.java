@@ -2,11 +2,9 @@ package com.termux.launcherctl;
 
 import android.app.Notification;
 import android.content.ComponentName;
-import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
-import android.graphics.drawable.Icon;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSession;
@@ -14,9 +12,7 @@ import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.HandlerThread;
 import android.os.Looper;
-import android.os.Process;
 import android.os.SystemClock;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -28,14 +24,9 @@ import androidx.core.app.Person;
 
 import com.termux.app.launcher.notifications.LauncherNotificationBadgeStore;
 import com.termux.app.launcher.notifications.NotificationCardSurface;
-import com.termux.app.statusbar.EssentialNotificationRule;
-import com.termux.app.statusbar.EssentialNotificationRules;
 import com.termux.app.statusbar.MediaSessionPick;
-import com.termux.app.statusbar.PinnedConversations;
-import com.termux.app.statusbar.PinnedNotification;
 import com.termux.app.statusbar.TopPaneFeed;
 import com.termux.app.statusbar.TopPaneMediaState;
-import com.termux.app.statusbar.TopPaneSlotMode;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -46,15 +37,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Feeds the top-pane widget slot through {@link TopPaneFeed}, keeps the app-icon dots current, and
+ * Feeds what is playing to {@link TopPaneFeed}, keeps the app-icon dots current, and
  * hands the notifications of the apps the user enabled to {@link LauncherCtlNotificationStore}
- * (and to the {@code /v1/notifications/active} route through {@link #captureActive}). The media
- * widget and the pinned notifications depend on listener access, so they surface only while this
- * service is connected.
+ * (and to the {@code /v1/notifications/active} route through {@link #captureActive}). What is playing depends on listener access, so it surfaces only while this service is
+ * connected.
  */
 public class LauncherCtlNotificationListener extends NotificationListenerService
         implements TopPaneFeed.Controls {
@@ -64,13 +52,6 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
     private static final String NOTIFICATION_LISTENER_HINT =
         "Enable notification access for Trmx Launcher so notification history can be recorded.";
 
-    /**
-     * How long a burst of posts and removals is gathered before the pinned cards are rebuilt
-     * once for all of it.
-     */
-    private static final long PINNED_REBUILD_DELAY_MS = 120L;
-    /** Stands for a removed notification among the pending shade changes. */
-    private static final Object REMOVED = new Object();
     /** At most this often does the bar coming on screen re-read the active sessions. */
     private static final long MEDIA_RESYNC_MIN_INTERVAL_MS = 1000L;
 
@@ -79,34 +60,6 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
 
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     /**
-     * Where the pinned cards are worked out: rule matching, messaging-style parsing and avatars,
-     * none of which the main thread needs to wait for. Only the finished cards come back.
-     */
-    @Nullable private HandlerThread mWorkerThread;
-    @Nullable private volatile Handler mWorker;
-    private final CoalescingTask mPinnedRebuild = new CoalescingTask(PINNED_REBUILD_DELAY_MS,
-        (task, delayMs) -> {
-            Handler worker = mWorker;
-            return worker != null && worker.postDelayed(task, delayMs);
-        },
-        this::rebuildPinnedOnWorker);
-    /**
-     * Posts and removals not yet folded into {@link #mShade}, by key: the latest notification, or
-     * {@link #REMOVED}. Written on main as the callbacks arrive, drained by the worker, so a
-     * notification re-posted ten times in a burst is read once.
-     */
-    private final ConcurrentHashMap<String, Object> mShadeChanges = new ConcurrentHashMap<>();
-    /** Set when the worker's mirror must be rebuilt from scratch; carries the shade if known. */
-    private final AtomicBoolean mShadeReseed = new AtomicBoolean();
-    private final AtomicReference<StatusBarNotification[]> mShadeSeed = new AtomicReference<>();
-    /**
-     * The worker's mirror of the shade, in post order: just what pinning needs from each
-     * notification, so it holds no notification (and no bitmap) the rules did not match.
-     */
-    private final LinkedHashMap<String, ShadeEntry> mShade = new LinkedHashMap<>();
-    /** The rules {@link #mShade}'s candidates were matched against; worker only. */
-    @Nullable private List<EssentialNotificationRule> mShadeRules;
-    /**
      * Group key of every active notification that is not a group summary, by key, so the history
      * can tell whether a summary has children without asking for the whole shade again.
      */
@@ -114,14 +67,6 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
     @Nullable private volatile TermuxAppSharedPreferences mPreferences;
     /** Read from the listener, main and API threads, so concurrent. */
     private final Map<String, String> mAppLabels = new ConcurrentHashMap<>();
-    /**
-     * The cards on the pane, by conversation ({@link PinnedNotification#conversationId}), in the
-     * order they are shown; insertion-ordered so a match past the ceiling evicts the oldest.
-     */
-    private final LinkedHashMap<String, PinnedNotification> mPinned = new LinkedHashMap<>();
-    /** Keys unpinned by hand, so an unpinned but still-posted notification does not come back. */
-    private final Set<String> mUnpinned = new HashSet<>();
-
     private final MediaSessionManager.OnActiveSessionsChangedListener mSessionsListener =
         controllers -> {
             if (isLive()) watchSessions(controllers);
@@ -186,22 +131,8 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
     }
 
     @Override
-    public void onCreate() {
-        super.onCreate();
-        HandlerThread thread = new HandlerThread("PinnedNotifications",
-            Process.THREAD_PRIORITY_BACKGROUND);
-        thread.start();
-        mWorkerThread = thread;
-        mWorker = new Handler(thread.getLooper());
-    }
-
-    @Override
     public void onDestroy() {
         mDestroyed = true;
-        mWorker = null;
-        HandlerThread thread = mWorkerThread;
-        mWorkerThread = null;
-        if (thread != null) thread.quitSafely();
         super.onDestroy();
     }
 
@@ -217,20 +148,14 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         Logger.logInfo(LOG_TAG, "Notification listener connected");
         TopPaneFeed.setControls(this);
         TopPaneFeed.setListenerConnected(true);
-        StatusBarNotification[] active = rebuildBadges();
-        seedChildGroups(active);
+        seedChildGroups(rebuildBadges());
         registerSessionsListener();
         syncTopPaneMedia();
-        // The badges just read the whole shade; the worker starts its mirror from that copy.
-        mShadeChanges.clear();
-        mShadeSeed.set(active);
-        mShadeReseed.set(true);
-        mPinnedRebuild.request();
     }
 
     /**
      * The framework calls this from {@link #onDestroy} as well, so it can run twice; and it can
-     * run for an instance a newer one has already replaced. Its own sessions and cards always go;
+     * run for an instance a newer one has already replaced. Its own sessions always go;
      * the process-wide state (the dots, the feed) only when it is still the live instance.
      */
     @Override
@@ -240,13 +165,7 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         mConnected = false;
         unregisterSessionsListener();
         unwatchAllSessions();
-        mPinned.clear();
-        mUnpinned.clear();
-        mShadeChanges.clear();
-        mShadeSeed.set(null);
         mChildGroups.clear();
-        Handler worker = mWorker;
-        if (worker != null) worker.post(this::clearShadeOnWorker);
         if (!current) return;
         listenerConnected = false;
         LauncherNotificationBadgeStore.clear();
@@ -287,7 +206,6 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         LauncherNotificationBadgeStore.onNotificationPosted(sbn, null);
         onShadePosted(sbn);
         persistPosted(sbn);
-        mPinnedRebuild.request();
         refreshTopPaneMediaFor(sbn);
     }
 
@@ -297,7 +215,6 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         LauncherNotificationBadgeStore.onNotificationPosted(sbn, rankingMap);
         onShadePosted(sbn);
         persistPosted(sbn);
-        mPinnedRebuild.request();
         refreshTopPaneMediaFor(sbn);
     }
 
@@ -305,26 +222,16 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
     public void onNotificationRemoved(StatusBarNotification sbn) {
         if (!isLive()) return;
         LauncherNotificationBadgeStore.onNotificationRemoved(sbn);
-        if (sbn != null) {
-            mUnpinned.remove(sbn.getKey());
-            mChildGroups.remove(sbn.getKey());
-            mShadeChanges.put(sbn.getKey(), REMOVED);
-        }
+        if (sbn != null) mChildGroups.remove(sbn.getKey());
         persistRemoved(sbn);
-        mPinnedRebuild.request();
         refreshTopPaneMediaFor(sbn);
     }
 
-    /** Records a post for the pinned mirror and the history's group lookup. */
+    /** Records a post for the history's group lookup. */
     private void onShadePosted(@Nullable StatusBarNotification sbn) {
         if (sbn == null || sbn.getKey() == null) return;
-        if (sbn.getNotification() == null) {
-            mChildGroups.remove(sbn.getKey());
-            mShadeChanges.put(sbn.getKey(), REMOVED);
-            return;
-        }
-        trackChildGroup(sbn);
-        mShadeChanges.put(sbn.getKey(), sbn);
+        if (sbn.getNotification() == null) mChildGroups.remove(sbn.getKey());
+        else trackChildGroup(sbn);
     }
 
     private void trackChildGroup(@NonNull StatusBarNotification sbn) {
@@ -431,7 +338,7 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
     }
 
     /**
-     * Opens {@code key} the way tapping it in the shade would, as {@link #openPinned} does: its
+     * Opens {@code key} the way tapping it in the shade would: its
      * {@code contentIntent} is sent and an auto-cancelling notification is cleared. False when the
      * notification is gone, has no such intent, or the intent was cancelled; the caller then
      * opens the app.
@@ -490,8 +397,8 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
      * What the history keeps, read from preferences on every call so a change in Settings takes
      * effect on the next notification.
      *
-     * <p>Notification access alone does not authorise writing anything: it is granted for dots,
-     * the status bar and the top pane, which read notifications in memory and forget them. History
+     * <p>Notification access alone does not authorise writing anything: it is granted for dots
+     * and what is playing, which read notifications in memory and forget them. History
      * persists them under the Termux home, where anything running as the app UID -- any package
      * installed in the shell, any script a user pastes -- can read message bodies long after the
      * notification itself is gone. So it records only the packages the user put in the set.
@@ -674,224 +581,10 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         return metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
     }
 
-    // ---- Top pane widget slot --------------------------------------------
-
-    /** Re-evaluate the pin rules, e.g. after a rule was added or removed through the registry. */
-    public static void requestPinnedRefresh() {
-        LauncherCtlNotificationListener listener = activeInstance;
-        if (listener == null) return;
-        listener.mPinnedRebuild.request();
-    }
-
-    /** What pinning needs to remember of one notification in the shade. */
-    private static final class ShadeEntry {
-        @Nullable final String groupKey;
-        final boolean summary;
-        final long postTime;
-        /** The card it would make, or null when no rule matches it. */
-        @Nullable final PinnedConversations.Candidate candidate;
-
-        ShadeEntry(@Nullable String groupKey, boolean summary, long postTime,
-                   @Nullable PinnedConversations.Candidate candidate) {
-            this.groupKey = groupKey;
-            this.summary = summary;
-            this.postTime = postTime;
-            this.candidate = candidate;
-        }
-    }
-
-    @NonNull
-    private ShadeEntry shadeEntry(@NonNull StatusBarNotification sbn,
-                                  @NonNull List<EssentialNotificationRule> rules) {
-        return new ShadeEntry(sbn.getGroupKey(), isGroupSummary(sbn), sbn.getPostTime(),
-            rules.isEmpty() ? null : toPinnedCandidate(sbn, rules));
-    }
-
-    private void clearShadeOnWorker() {
-        mShade.clear();
-        mShadeRules = null;
-    }
-
-    /**
-     * Brings the mirror level with the shade and works out the cards, on the worker. Only the
-     * steps that read state the main thread owns (the hand-unpinned keys, the cards on screen)
-     * are left for {@link #applyPinned}.
-     */
-    private void rebuildPinnedOnWorker() {
-        if (activeInstance != this) return;
-        List<EssentialNotificationRule> rules = EssentialNotificationRules.loadCached(preferences());
-        boolean reseed = mShadeReseed.getAndSet(false);
-        StatusBarNotification[] seed = mShadeSeed.getAndSet(null);
-        // New rules change which notifications make cards: every candidate is matched again, so
-        // the shade is read afresh rather than kept.
-        if (rules != mShadeRules) reseed = true;
-        if (reseed) {
-            if (seed == null) {
-                try {
-                    seed = getActiveNotifications();
-                } catch (Throwable throwable) {
-                    Logger.logWarn(LOG_TAG, "Failed to read active notifications: "
-                        + throwable.getMessage());
-                }
-            }
-            mShade.clear();
-            if (seed != null) {
-                for (StatusBarNotification sbn : seed) {
-                    if (sbn == null || sbn.getKey() == null || sbn.getNotification() == null) continue;
-                    mShade.put(sbn.getKey(), shadeEntry(sbn, rules));
-                }
-            }
-            mShadeRules = rules;
-        }
-        for (Map.Entry<String, Object> change : mShadeChanges.entrySet()) {
-            String key = change.getKey();
-            Object value = change.getValue();
-            if (value == REMOVED) {
-                mShade.remove(key);
-            } else {
-                // Re-inserted at the end: a re-post is the newest arrival, as in the shade.
-                mShade.remove(key);
-                mShade.put(key, shadeEntry((StatusBarNotification) value, rules));
-            }
-            // A newer change to the same key, made meanwhile, stays for the next pass.
-            mShadeChanges.remove(key, value);
-        }
-
-        Set<String> activeKeys = new HashSet<>(mShade.keySet());
-        List<PinnedConversations.Candidate> matched = new ArrayList<>();
-        if (!rules.isEmpty()) {
-            Set<String> groupsWithChildren = new HashSet<>();
-            List<ShadeEntry> sorted = new ArrayList<>(mShade.values());
-            for (ShadeEntry entry : sorted) {
-                if (!entry.summary && entry.groupKey != null) groupsWithChildren.add(entry.groupKey);
-            }
-            sorted.sort((a, b) -> Long.compare(a.postTime, b.postTime));
-            for (ShadeEntry entry : sorted) {
-                // A group summary repeats what its children already say: chat apps post one
-                // beside every message, which would pin the same message twice.
-                if (entry.summary && groupsWithChildren.contains(entry.groupKey)) continue;
-                if (entry.candidate != null) matched.add(entry.candidate);
-            }
-        }
-        mMainHandler.post(() -> applyPinned(matched, activeKeys));
-    }
-
-    /**
-     * Puts the worker's cards on the pane, on main. {@code found} is every rule-matched
-     * notification in post order, group summaries with children already left out.
-     */
-    private void applyPinned(@NonNull List<PinnedConversations.Candidate> found,
-                             @NonNull Set<String> activeKeys) {
-        // The listener was disconnected or replaced while the worker ran: the cards are stale.
-        if (activeInstance != this || !listenerConnected) return;
-        // Two notifications reading exactly the same are one message seen twice, whatever their
-        // keys (a summary beside its only child, a re-post): the first is kept and the repeat
-        // neither makes a card nor adds to a conversation's count. Messages that differ from one
-        // conversation are no longer dropped here — they fold into one card below
-        // (PinnedConversations), which counts them.
-        List<PinnedConversations.Candidate> candidates = new ArrayList<>();
-        Set<String> seenContent = new HashSet<>();
-        for (PinnedConversations.Candidate candidate : found) {
-            if (mUnpinned.contains(candidate.pin.key)) continue;
-            if (!seenContent.add(contentSignature(candidate.pin))) continue;
-            candidates.add(candidate);
-        }
-        mUnpinned.retainAll(activeKeys);
-
-        Map<String, PinnedNotification> matched = new LinkedHashMap<>();
-        for (PinnedNotification card : PinnedConversations.group(candidates)) {
-            matched.put(card.conversationId, card);
-        }
-        // Keep the order of cards already on screen, then append new conversations oldest-first.
-        List<PinnedNotification> ordered = new ArrayList<>();
-        for (String conversation : mPinned.keySet()) {
-            PinnedNotification pin = matched.remove(conversation);
-            if (pin != null) ordered.add(pin);
-        }
-        ordered.addAll(matched.values());
-        while (ordered.size() > TopPaneSlotMode.MAX_PINNED) ordered.remove(0);
-
-        mPinned.clear();
-        for (PinnedNotification pin : ordered) mPinned.put(pin.conversationId, pin);
-        TopPaneFeed.setPinned(ordered);
-    }
+    // ---- What is playing --------------------------------------------
 
     private static boolean isGroupSummary(@NonNull StatusBarNotification sbn) {
         return (sbn.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) != 0;
-    }
-
-    /** Two pins reading exactly the same are one message seen twice, whatever their keys. */
-    @NonNull
-    private static String contentSignature(@NonNull PinnedNotification pin) {
-        return pin.packageName + '\n' + pin.sender + '\n' + pin.body;
-    }
-
-    /**
-     * A rule-matched notification with what grouping needs: its conversation (shortcut id, else
-     * conversation title, else sender; {@link PinnedConversations#key}), how many messages its
-     * MessagingStyle carries, and the sender's picture — the latest incoming message's person
-     * icon, else the notification's large icon, else none (the card then shows the app icon).
-     */
-    @Nullable
-    private PinnedConversations.Candidate toPinnedCandidate(@NonNull StatusBarNotification sbn,
-                                                            @NonNull List<EssentialNotificationRule> rules) {
-        Notification notification = sbn.getNotification();
-        Bundle extras = notification.extras;
-        String title = toStringOrNull(extras, Notification.EXTRA_TITLE);
-        String body = toStringOrNull(extras, Notification.EXTRA_TEXT);
-        if (body == null || body.isEmpty()) body = toStringOrNull(extras, Notification.EXTRA_BIG_TEXT);
-        EssentialNotificationRule rule =
-            EssentialNotificationRules.firstMatch(rules, sbn.getPackageName(), title, body);
-        if (rule == null) return null;
-
-        String conversationTitle = toStringOrNull(extras, Notification.EXTRA_CONVERSATION_TITLE);
-        int messages = 0;
-        Icon avatar = null;
-        try {
-            NotificationCompat.MessagingStyle style =
-                NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification);
-            if (style != null) {
-                CharSequence styleTitle = style.getConversationTitle();
-                if (styleTitle != null && styleTitle.length() > 0) {
-                    conversationTitle = styleTitle.toString();
-                }
-                List<NotificationCompat.MessagingStyle.Message> list = style.getMessages();
-                messages = list.size();
-                for (int i = list.size() - 1; i >= 0; i--) {
-                    // A message with no person is the user's own reply; the picture wanted is
-                    // the latest one from the other side.
-                    Person person = list.get(i).getPerson();
-                    if (person == null) continue;
-                    if (person.getIcon() != null) avatar = person.getIcon().toIcon(this);
-                    break;
-                }
-            }
-        } catch (Throwable throwable) {
-            Logger.logWarn(LOG_TAG, "Could not read pinned messaging style: " + throwable.getMessage());
-        }
-        if (avatar == null) avatar = largeIcon(notification);
-
-        String key = sbn.getKey();
-        PinnedNotification pin = new PinnedNotification(key, sbn.getPackageName(), title,
-            appLabel(sbn.getPackageName()), body, rule.id, rule.clearOnDismiss, sbn.getPostTime(),
-            null, null, 1, avatar);
-        String conversation = PinnedConversations.key(sbn.getPackageName(),
-            notification.getShortcutId(), conversationTitle, title, key);
-        return new PinnedConversations.Candidate(pin, conversation, messages);
-    }
-
-    @Nullable
-    private static Icon largeIcon(@NonNull Notification notification) {
-        try {
-            Icon icon = notification.getLargeIcon();
-            if (icon != null) return icon;
-            Object extra = notification.extras == null ? null
-                : notification.extras.get(Notification.EXTRA_LARGE_ICON);
-            if (extra instanceof Icon) return (Icon) extra;
-            if (extra instanceof Bitmap) return Icon.createWithBitmap((Bitmap) extra);
-        } catch (Throwable ignored) {
-        }
-        return null;
     }
 
     private String appLabel(@NonNull String packageName) {
@@ -1214,95 +907,12 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
     }
 
     @Override
-    public boolean dismissPinned(@NonNull String key, boolean clear) {
-        mUnpinned.add(key);
-        // The card goes as a whole: the slot dismisses every key folded into it, and whichever
-        // of them arrives first takes the card off the pane.
-        String conversation = conversationOf(key);
-        boolean unpinned = conversation != null && mPinned.remove(conversation) != null;
-        TopPaneFeed.setPinned(new ArrayList<>(mPinned.values()));
-        if (!clear) return unpinned;
-        try {
-            cancelNotification(key);
-            return true;
-        } catch (Throwable throwable) {
-            Logger.logWarn(LOG_TAG, "Failed to cancel pinned notification: " + throwable.getMessage());
-            return unpinned;
-        }
-    }
-
-    /**
-     * Opens a pin the way tapping it in the shade would: by sending the notification's own
-     * {@code contentIntent}, so the app lands on the screen the notification is about rather than on
-     * whatever it happens to show at launch. Only if there is no such intent — or it has been
-     * cancelled — does the app's plain launcher entry get used.
-     *
-     * <p>Auto-cancelling notifications are cleared afterwards, as the shade does; a pin whose source
-     * is gone would otherwise stay on the pane until it is dismissed by hand.
-     */
-    @Override
-    public boolean openPinned(@NonNull String key) {
-        StatusBarNotification sbn = activeNotification(key);
-        Notification notification = sbn == null ? null : sbn.getNotification();
-        String conversation = conversationOf(key);
-        String packageName = sbn == null
-            ? (conversation != null ? mPinned.get(conversation).packageName : null)
-            : sbn.getPackageName();
-        if (notification != null && notification.contentIntent != null) {
-            try {
-                notification.contentIntent.send();
-                if ((notification.flags & Notification.FLAG_AUTO_CANCEL) != 0) {
-                    // The conversation was opened: its older messages folded into the card go
-                    // with the latest, or the card would come back showing one of them.
-                    List<String> keys = conversation == null
-                        ? java.util.Collections.singletonList(key)
-                        : new ArrayList<>(mPinned.get(conversation).keys);
-                    for (String folded : keys) dismissPinned(folded, true);
-                }
-                return true;
-            } catch (Throwable throwable) {
-                Logger.logWarn(LOG_TAG,
-                    "Pinned notification content intent failed: " + throwable.getMessage());
-            }
-        }
-        if (packageName == null) return false;
-        Intent launch =
-            getPackageManager().getLaunchIntentForPackage(packageName);
-        if (launch == null) {
-            Logger.logWarn(LOG_TAG, "No way to open " + packageName + " for a pinned notification");
-            return false;
-        }
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            startActivity(launch);
-            return true;
-        } catch (Throwable throwable) {
-            Logger.logWarn(LOG_TAG, "Cannot open " + packageName + ": " + throwable.getMessage());
-            return false;
-        }
-    }
-
-    @Override
-    public void refreshPinned() {
-        mPinnedRebuild.request();
-    }
-
-    @Override
     public void resyncMedia() {
         if (!isLive()) return;
         long now = SystemClock.elapsedRealtime();
         if (now - mLastMediaResyncMs < MEDIA_RESYNC_MIN_INTERVAL_MS) return;
         mLastMediaResyncMs = now;
         syncTopPaneMedia();
-    }
-
-    /** The conversation whose card holds {@code key}, or null. */
-    @Nullable
-    private String conversationOf(@NonNull String key) {
-        for (Map.Entry<String, PinnedNotification> entry : mPinned.entrySet()) {
-            if (entry.getValue().keys.contains(key)) return entry.getKey();
-        }
-        return null;
     }
 
     @Nullable

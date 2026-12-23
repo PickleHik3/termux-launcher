@@ -275,6 +275,11 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         return mSamplerWanted;
     }
 
+    /** Whether the slot wants the weather now. */
+    public boolean wantsWeather() {
+        return wants(ReadingKind.WEATHER);
+    }
+
     @NonNull
     public ReadingSet readings() {
         return mSet;

@@ -29,14 +29,13 @@ import com.termux.app.wall.PageRef;
  *   <li>{@link SeamCrossing}, which stays the tested answerer of what each frame shows.</li>
  * </ul>
  *
- * <p>A frame is three calls, in the order the activity applies them: {@link #frame} for the seam's
- * answers and the dock's dress, {@link #stack} once the frame's pre-rolls and the seam's layout
- * pass have run (the stack's sink and its translation), and {@link #rideBar} and
- * {@link #fade} once the bar's host is laid out. A reversal, or a window chip tapped mid-slide,
+ * <p>A frame is two calls, in the order the activity applies them: {@link #frame} for the seam's
+ * answers and the dock's dress, and {@link #stack} once the frame's pre-rolls and the seam's layout
+ * pass have run (the stack's sink and its translation). A reversal, or a window chip tapped mid-slide,
  * needs nothing of its own: the rests stay, so no measurement jumps. {@link #land} clears everything the crossing held in one step; the stack's
  * dress, which the page's commit still reads, goes at {@link #end}.
  *
- * <p>Its adapter is only what moves: the {@link Stack}, the {@link Bar}, the {@link Cover} and the
+ * <p>Its adapter is only what moves: the {@link Stack}, the {@link Cover} and the
  * {@link Keyboard}; the dock's rows travel with their side, so a crossing asks nothing of them. Frames read and write fields only; nothing here
  * allocates after {@link #begin}.
  */
@@ -48,8 +47,6 @@ public final class Crossing {
         void translate(float dockPx, float keyboardPx);
         /** The rows' sink into the keyboard's top edge (0 puts every layer back). */
         void sink(float px);
-        /** The status content's travel alpha (1 puts it back). */
-        void alpha(float status);
 
         /**
          * The crossing's two ends by side and the wall's progress between them (0 the side it
@@ -68,12 +65,6 @@ public final class Crossing {
 
         /** The crossing is over: the lanes stand at the front side's rest again. */
         default void endSides() {}
-    }
-
-    /** The status bar, riding with the Terminal's page. */
-    public interface Bar {
-        /** The bar drawn {@code px} from its rest (0 puts it back). */
-        void rideX(float px);
     }
 
     /** The travel cover, which the pane controller holds and applies to the window in front. */
@@ -120,7 +111,6 @@ public final class Crossing {
     @NonNull private final Stack mStack;
     /** The scene's travel for this frame, reused by every frame ({@link #stack}). */
     private final StackScene.Motion mMotion = new StackScene.Motion();
-    @NonNull private final Bar mBar;
     @NonNull private final Cover mCover;
     @NonNull private final Keyboard mKeyboard;
 
@@ -156,10 +146,9 @@ public final class Crossing {
     /** What a hold let go on its own hands back for the seam: nothing to do. Never written. */
     private final SeamCrossing.Landing mNoSeam = new SeamCrossing.Landing();
 
-    public Crossing(@NonNull Stack stack, @NonNull Bar bar, @NonNull Cover cover,
+    public Crossing(@NonNull Stack stack, @NonNull Cover cover,
                     @NonNull Keyboard keyboard) {
         mStack = stack;
-        mBar = bar;
         mCover = cover;
         mKeyboard = keyboard;
     }
@@ -248,23 +237,6 @@ public final class Crossing {
         float translation = motion.dockTravelPx;
         mStack.translate(translation, motion.keyboardSharePx);
         return translation;
-    }
-
-    /**
-     * The status bar for this frame: drawn where the page that carries it stands whenever the
-     * seam says it rides ({@link SeamCrossing#rideBar}), the Terminal's across the seam and the
-     * Home page that wears it between two Home pages ({@link SeamCrossing#barScreenXPx}), else at
-     * its rest. Whether it rides.
-     */
-    public boolean rideBar(@NonNull Frame frame, boolean hostCanRide, int wallWidthPx) {
-        boolean rides = mSeam.rideBar(frame, hostCanRide);
-        mBar.rideX(rides ? mSeam.barScreenXPx(frame, wallWidthPx) : 0f);
-        return rides;
-    }
-
-    /** The status content's alpha for this frame. */
-    public void fade(float status) {
-        mStack.alpha(status);
     }
 
     /**
@@ -468,9 +440,8 @@ public final class Crossing {
 
     /**
      * The wall landed on {@code landed}: everything the crossing held is cleared in one step (the
-     * content hold, the keyboard and content pre-rolls, the cover, the stack's translation, sink and
-     * alphas, the bar's ride, the rests and the held arrangements), the row lays out the
-     * landed half's rest, which its last frame already drew, and the seam's crossing lands.
+     * content hold, the keyboard and content pre-rolls, the cover, the stack's translation and
+     * sink, the rests and the held arrangements), the row lays out the landed half's rest, which its last frame already drew, and the seam's crossing lands.
      * Answers what the settle has left to do; {@code revision} is the store's now, and a store
      * that moved under the slide is the landing's to lay out ({@link Landing#storeMoved}).
      */
@@ -480,9 +451,7 @@ public final class Crossing {
         Landing landing = releaseInto(mLanding);
         landing.storeMoved = mCommitted != null && revision != mRevision;
         landing.seam = mSeam.land(landed.kind);
-        mBar.rideX(0f);
         mStack.sink(0f);
-        mStack.alpha(1f);
         mCommitted = null;
         mHere = null;
         mThere = null;

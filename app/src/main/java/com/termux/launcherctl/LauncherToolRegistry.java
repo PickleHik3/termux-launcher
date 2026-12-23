@@ -1051,7 +1051,7 @@ public final class LauncherToolRegistry {
                 .build(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL);
         add(map, TOOL_WINDOW_RENAME,
-            "Rename the current window, the tab it occupies in the window bar."
+            "Rename the current window."
                 + " An empty name restores the automatic process/directory label.",
             schemaObject()
                 .withString("name", "New name. Empty restores the automatic label.", true)

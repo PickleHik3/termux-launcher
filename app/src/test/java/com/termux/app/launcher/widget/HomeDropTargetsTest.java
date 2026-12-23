@@ -104,9 +104,9 @@ public class HomeDropTargetsTest {
     @Test
     public void theFallbackBandRunsJustUnderTheSystemBar() {
         assertEquals(new HomeDropTargets.Box(0, 0, 1080, 72 + 112),
-            HomeDropTargets.fallbackBand(0, 0, 1080, 72, 2f));
+            HomeDropTargets.topBand(0, 0, 1080, 72, 2f));
         assertEquals(new HomeDropTargets.Box(10, 5, 410, 5 + 56),
-            HomeDropTargets.fallbackBand(10, 5, 400, -3, 1f));
+            HomeDropTargets.topBand(10, 5, 400, -3, 1f));
     }
 
 }

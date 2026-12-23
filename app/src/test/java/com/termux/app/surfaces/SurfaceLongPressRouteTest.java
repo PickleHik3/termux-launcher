@@ -24,8 +24,7 @@ import java.util.List;
  */
 public class SurfaceLongPressRouteTest {
 
-    // A 1000 x 2000 phone: the status bar on top, a keyboard over the dock at the bottom, the A–Z host standing on the right, the terminal in between.
-    private static final Box STATUS = new Box(0, 0, 1000, 100);
+    // A 1000 x 2000 phone: a keyboard over the dock at the bottom, the A–Z host standing on the right, the terminal in between.
     private static final Box AZ_HOST = new Box(940, 100, 1000, 1200);
     private static final Box KEYBOARD = new Box(0, 1200, 1000, 1700);
     private static final Box APPS = new Box(0, 1780, 1000, 1920);
@@ -34,7 +33,6 @@ public class SurfaceLongPressRouteTest {
     private static List<Zone> zones() {
         return Arrays.asList(
             new Zone(Target.KEYBOARD, null, KEYBOARD),
-            new Zone(Target.STATUS, null, STATUS),
             new Zone(Target.DOCK, Element.AZ, AZ_HOST),
             new Zone(Target.DOCK, Element.APPS, APPS),
             new Zone(Target.DOCK, null, DOCK_FRAME));
@@ -45,7 +43,7 @@ public class SurfaceLongPressRouteTest {
     }
 
     @Test
-    public void bareDockStatusAndKeyboardFrameOpenThePopupOnTheirOwnTarget() {
+    public void bareDockAndKeyboardFrameOpenThePopupOnTheirOwnTarget() {
         Answer apps = press(500, 1850);
         assertTrue(apps.opensPopup());
         assertEquals(Target.DOCK, apps.target());
@@ -55,7 +53,6 @@ public class SurfaceLongPressRouteTest {
         assertEquals("the frame between bars is the dock's", Target.DOCK, between.target());
         assertNull(between.bar());
 
-        assertEquals(Target.STATUS, press(300, 50).target());
         assertNull("the frame over the apps row", press(10, 1740).bar());
         assertEquals("the A–Z host's margin", Element.AZ, press(945, 600).bar());
 
@@ -139,12 +136,10 @@ public class SurfaceLongPressRouteTest {
     @Test
     public void editOpensEachTargetsCardThroughItsDoor() {
         assertEquals(EditorDoor.POPUP_DOCK, Target.DOCK.door);
-        assertEquals(EditorDoor.POPUP_STATUS, Target.STATUS.door);
         assertEquals(EditorDoor.POPUP_KEYBOARD, Target.KEYBOARD.door);
         for (Target target : Target.values())
             assertEquals(target.card, target.door.cardFor(null, null));
         assertEquals("popup-dock -> DOCK", EditorDoor.POPUP_DOCK.line(EditorCard.DOCK));
-        assertEquals("popup-status -> STATUS", EditorDoor.POPUP_STATUS.line(EditorCard.STATUS));
         assertEquals("popup-keyboard -> KEYBOARD",
             EditorDoor.POPUP_KEYBOARD.line(EditorCard.KEYBOARD));
         assertEquals(EditorCard.DOCK, EditorDoor.APP_MENU_EDIT_DOCK.cardFor(null, null));
@@ -156,12 +151,10 @@ public class SurfaceLongPressRouteTest {
     public void onlyTheKeyboardOffersDockedAndFloating() {
         assertTrue(Target.KEYBOARD.offersForm());
         assertFalse(Target.DOCK.offersForm());
-        assertFalse(Target.STATUS.offersForm());
     }
 
     @Test
     public void hideTakesWhatTheCardsEyeTakes() {
-        assertEquals(Element.STATUS, SurfaceLongPressRoute.hides(Target.STATUS, null));
         assertEquals(Element.APPS, SurfaceLongPressRoute.hides(Target.DOCK, null));
         assertEquals(Element.AZ, SurfaceLongPressRoute.hides(Target.DOCK, Element.AZ));
         assertNull("the keyboard is switched off, not put away",

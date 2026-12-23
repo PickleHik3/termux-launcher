@@ -273,7 +273,7 @@ public class TerminalActionDispatcherSignalsTest {
             return panes.get(id);
         }
 
-        @Override public void scheduleWindowBarRefresh() {
+        @Override public void scheduleHeaderRefresh() {
             windowBarRefreshes++;
         }
     }

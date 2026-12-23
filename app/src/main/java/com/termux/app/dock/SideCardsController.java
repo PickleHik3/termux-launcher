@@ -12,10 +12,8 @@ import com.termux.app.place.ChromeShape.Box;
 import com.termux.app.place.KeyboardOverlayPolicy;
 import com.termux.app.place.PlaceChromePolicy;
 import com.termux.app.place.PlaceLayout;
-import com.termux.app.place.PlaceLayout.Edge;
 import com.termux.app.place.RestCards;
 import com.termux.app.place.StackLayout;
-import com.termux.app.statusbar.StatusBarEdgeGeometry;
 import com.termux.app.wall.PageRef;
 
 /**
@@ -66,8 +64,6 @@ public final class SideCardsController {
          * front page's keyboard.
          */
         int restKeyboardPx(@NonNull PageRef page);
-        /** The band a status bar along the bottom claims on {@code layout}, 0 elsewhere. */
-        int bottomStatusBandPx(@NonNull PlaceLayout layout);
         /** The navigation band the content keeps clear at the screen's bottom. */
         int keptBandPx();
 
@@ -497,7 +493,6 @@ public final class SideCardsController {
         int keyboard = mHost.restKeyboardPx(page);
         in.keyboardShown = com.termux.app.place.SideCards.restKeyboardShown(keyboard);
         in.keyboardHeightPx = com.termux.app.place.SideCards.restKeyboardKeysPx(keyboard);
-        in.statusBandPx = mHost.bottomStatusBandPx(layout);
         in.imeLiftPx = front.imeLiftPx;
         in.ceilingBeforeMarginPx = front.ceilingBeforeMarginPx;
         in.keyboardOverlays = KeyboardOverlayPolicy.overlays(kind, layout);
@@ -513,16 +508,11 @@ public final class SideCardsController {
         android.util.DisplayMetrics metrics = mHost.displayMetrics();
         float density = metrics.density;
         RestCards.Rest rest = new RestCards.Rest(pass, page, metrics.widthPixels,
-            metrics.heightPixels, density, mHost.measuredKeyboardPx(),
-            StatusBarEdgeGeometry.thicknessPx(Edge.TOP, false, false, density),
-            StatusBarEdgeGeometry.thicknessPx(Edge.TOP, true, false, density));
+            metrics.heightPixels, density, mHost.measuredKeyboardPx());
         rest.keptBandPx = mHost.keptBandPx();
         rest.azEdgeThicknessPx = mHost.measuredBandPx(com.termux.app.place.Element.AZ,
             pass.dock.arrangement);
         rest.restFlushPaddingPx = mHost.terminalRestFlushPaddingPx();
-        // Each side's own layout: the other side's status bar is not the front's.
-        rest.statusOnDockPlank = com.termux.app.terminal.AccessoryStackLayoutPolicy
-            .statusOnDockPlank(pass.dock.arrangement);
         rest.keyboardGlassShared = mHost.keyboardGlassShared();
         return rest;
     }

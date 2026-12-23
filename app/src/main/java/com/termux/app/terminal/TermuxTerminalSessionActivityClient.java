@@ -472,7 +472,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         //
         // The chips do care: an agent's title is how it says its turn started or ended, so the bar
         // is repainted on the same coalesced beat as output rather than at the next label poll.
-        mHost.scheduleWindowBarRefresh();
+        mHost.scheduleHeaderRefresh();
         termuxSessionListNotifyUpdated();
     }
 
@@ -508,7 +508,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             // The snow plays on the pane as it is; nothing waits for it.
             panes.screenEvent(finishedSession, PaneScreenEvent.Kind.DEATH_SNOW);
             showKilledShellNotice(finishedSession);
-            mHost.scheduleWindowBarRefresh();
+            mHost.scheduleHeaderRefresh();
             mHost.rebuildDrawerSessions();
             termuxSessionListNotifyUpdated();
             return;
@@ -805,7 +805,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     @Override
     public void onProgramStatusChanged(@NonNull TerminalSession session,
                                        @NonNull java.util.List<com.termux.terminal.ProgramStatus> raised) {
-        mHost.scheduleWindowBarRefresh();
+        mHost.scheduleHeaderRefresh();
         TerminalEmulator current = session.getEmulator();
         if (current != null) mProgramStatusAlerts.retainCurrent(session, current.getProgramStatus());
         if (current != null) mSignals.programStatus(session, raised, current.getProgramStatus());

@@ -29,16 +29,6 @@ public final class ChromeEdgeRule {
     public static final int BOTTOM = GlassRefraction.SEAM_BOTTOM;
     public static final int ALL = LEFT | TOP | RIGHT | BOTTOM;
 
-    /** What leads the top edge's stack, and so what the strip behind the system status bar continues. */
-    public enum TopLead {
-        /** Nothing there, a capsule, or fullscreen: the strip is not shown. */
-        NONE,
-        /** The status bar's window bar: the strip continues its glass, as it always has. */
-        WINDOW_BAR,
-        /** A sheet in the dock's material off the dock: the pinned apps plank, the alphabets bar. */
-        DOCK_SHEET
-    }
-
     /** The one edge a bar standing on {@code edge} of the screen touches. */
     public static int edgeBit(@NonNull PlaceLayout.Edge edge) {
         switch (edge) {
@@ -48,37 +38,6 @@ public final class ChromeEdgeRule {
             case RIGHT:
             default: return RIGHT;
         }
-    }
-
-    /**
-     * The edges of a flush row standing on the top or the bottom of the screen: that edge and the
-     * two sides. A column down a side touches only its own side: the stacks above and below it
-     * stand between it and the screen's corners.
-     */
-    public static int flushEdges(@NonNull PlaceLayout.Edge standsOn) {
-        return standsOn.isOnSide() ? edgeBit(standsOn) : edgeBit(standsOn) | LEFT | RIGHT;
-    }
-
-    /** The edge facing the terminal of a surface standing on {@code standsOn}. */
-    public static int innerEdge(@NonNull PlaceLayout.Edge standsOn) {
-        switch (standsOn) {
-            case TOP: return BOTTOM;
-            case BOTTOM: return TOP;
-            case LEFT: return RIGHT;
-            case RIGHT:
-            default: return LEFT;
-        }
-    }
-
-    /**
-     * The refraction seams: edges that take no rim and no bend.
-     *
-     * @param capsule the floating style
-     * @param outer   edges touching the screen or a system-bar strip (docked only)
-     * @param joined  edges another glass surface continues past, whatever the style
-     */
-    public static int seams(boolean capsule, int outer, int joined) {
-        return (capsule ? joined : outer | joined) & ALL;
     }
 
     /**
@@ -107,25 +66,5 @@ public final class ChromeEdgeRule {
      */
     public static boolean innerCornersOnly(boolean capsule, int outer) {
         return !capsule && (outer & ALL) != NONE;
-    }
-
-    /**
-     * The strip behind the system status bar: shown in docked only, with a status inset to fill,
-     * outside fullscreen, and with something leading the top edge's stack to continue.
-     */
-    @NonNull
-    public static TopLead statusInsetLead(boolean capsule, boolean fullscreen, int statusInsetPx,
-                                          @NonNull TopLead lead) {
-        if (capsule || fullscreen || statusInsetPx <= 0) return TopLead.NONE;
-        return lead;
-    }
-
-    /**
-     * Where the light model splits between the strip and the surface it continues: the strip
-     * renders {@code [0, f]} and the surface {@code [f, 1]}, so one sheen runs over both.
-     */
-    public static float stripFraction(int stripPx, int surfacePx) {
-        int total = Math.max(0, stripPx) + Math.max(0, surfacePx);
-        return total <= 0 ? 0f : Math.max(0, stripPx) / (float) total;
     }
 }

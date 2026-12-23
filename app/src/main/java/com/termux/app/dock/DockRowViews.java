@@ -53,15 +53,6 @@ public final class DockRowViews implements DockRows.Views {
         if (shelf != null && shelf.getVisibility() != visibility) shelf.setVisibility(visibility);
     }
 
-    @Override public boolean setStatusBarShown(boolean shown) {
-        View bar = mFinder.find(R.id.terminal_window_bar_host);
-        if (bar == null) return false;
-        int visibility = shown ? View.VISIBLE : View.GONE;
-        if (bar.getVisibility() == visibility) return false;
-        bar.setVisibility(visibility);
-        return true;
-    }
-
     @Override public void setRowShown(@NonNull Element row, boolean shown) {
         int id = rowId(row);
         if (id != 0) show(id, shown);

@@ -62,8 +62,6 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     int terminalGlassFrostUpdates;
     int captureCount;
     int cacheClearedCallbacks;
-    /** What the last top-pane frost pass told the window bar; null before any. */
-    @Nullable Boolean windowBarEdge;
     @NonNull final List<Bitmap> inUse = new ArrayList<>();
 
     @NonNull
@@ -202,19 +200,19 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
 
     /**
      * {@link ChromeRenderer.Surfaces#chromeGroundUnder}: the ground as a chrome hole shows it; null leaves
-     * it at {@link #groundUnder}. Read while {@link #barHole}.
+     * it at {@link #groundUnder}. Read while {@link #dockHole}.
      */
-    Integer barGround;
-    boolean barHole;
+    Integer chromeGround;
+    boolean dockHole;
 
     @Override
     public int chromeGroundUnder(@NonNull android.graphics.Rect screenRect) {
-        return barGround != null ? barGround : groundUnder(screenRect);
+        return chromeGround != null ? chromeGround : groundUnder(screenRect);
     }
 
     @Override
-    public boolean barIsChromeHole() {
-        return barHole;
+    public boolean dockIsChromeHole() {
+        return dockHole;
     }
 
     /** {@link ChromeRenderer.Surfaces#homeGround}; null leaves it at the wall-wide dim. */
@@ -244,16 +242,6 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     @Override
     public int outlineColor() {
         return 0xFF808080;
-    }
-
-    @Override
-    public boolean roundedDockStyle() {
-        return rounded;
-    }
-
-    @Override
-    public float statusBarRimCornerRadiusPx() {
-        return 24f;
     }
 
     @NonNull
@@ -308,11 +296,6 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     @Override
     public GlassRefraction.Look fancierGlassLook() {
         return look;
-    }
-
-    @Override
-    public void onWindowBarFrostEdge(boolean drawsEdge) {
-        windowBarEdge = drawsEdge;
     }
 
     @Override

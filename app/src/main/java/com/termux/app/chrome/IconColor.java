@@ -52,16 +52,6 @@ public final class IconColor {
         return pixels == null ? fallback : fromPixels(pixels, fallback, false);
     }
 
-    /**
-     * {@link #dominant}, except that a near-white winner gives way to the most saturated bucket
-     * that still has a real share of the vote: the colour a tint wash can actually be seen in.
-     */
-    @ColorInt
-    public static int tint(@Nullable Drawable drawable, @ColorInt int fallback) {
-        int[] pixels = render(drawable);
-        return pixels == null ? fallback : fromPixels(pixels, fallback, true);
-    }
-
     @Nullable
     private static int[] render(@Nullable Drawable drawable) {
         if (drawable == null) return null;

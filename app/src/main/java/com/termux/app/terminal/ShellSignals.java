@@ -18,7 +18,7 @@ import com.termux.terminal.TerminalSession;
 
 /**
  * The one path for each thing a program says to the user around the terminal rather than in it:
- * a notification in the phone's shade, the progress ring on a window chip, and the clipboard.
+ * a notification in the phone's shade, the progress a program reports, and the clipboard.
  *
  * <p>Two kinds of caller arrive here. A program with a terminal writes an escape ({@code OSC 99},
  * {@code OSC 9;4}, {@code OSC 52}) and the session client's callbacks land here. A process with
@@ -248,16 +248,15 @@ public final class ShellSignals {
     // --- Progress ---
 
     /**
-     * The progress ring on the chip of the window {@code session} lives in, as {@code OSC 9;4}
-     * sets it: {@code state} is a {@link TerminalEmulator}{@code .PROGRESS_STATE_*} constant,
+     * The progress of the pane {@code session} lives in, as {@code OSC 9;4} sets it: {@code state} is a {@link TerminalEmulator}{@code .PROGRESS_STATE_*} constant,
      * {@code percent} the value or negative to keep the last one. The report is stored on the
-     * shell's emulator, which is what the window bar reads, and the bar is asked to repaint.
+     * shell's emulator, which is where its readers find it, and the headers are asked to repaint.
      * False when the shell has no emulator yet or the state is not one this terminal knows.
      */
     public boolean progress(@NonNull TerminalSession session, int state, int percent) {
         TerminalEmulator emulator = session.getEmulator();
         if (emulator == null || !emulator.setProgress(state, percent)) return false;
-        mHost.scheduleWindowBarRefresh();
+        mHost.scheduleHeaderRefresh();
         return true;
     }
 

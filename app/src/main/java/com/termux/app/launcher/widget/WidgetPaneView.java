@@ -6,7 +6,6 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.os.SystemClock;
-import android.graphics.Paint;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
@@ -27,11 +26,6 @@ import androidx.core.view.ViewCompat;
 import com.termux.R;
 import com.termux.app.AnimationSpeed;
 import com.termux.app.launcher.home.HomeGestures;
-import com.termux.app.launcher.home.HomePageIndicator;
-import com.termux.app.wall.pageswitch.PageBarBand;
-import com.termux.app.wall.pageswitch.PageBarLook;
-import com.termux.app.wall.pageswitch.PageBarModel;
-import com.termux.app.wall.pageswitch.PageBarView;
 import com.termux.app.launcher.home.HomePageTransition;
 import com.termux.app.wall.SettleSpring;
 
@@ -221,13 +215,6 @@ public final class WidgetPaneView extends FrameLayout
     private final TextView emptyMessage;
     private final TextView notice;
     private final WidgetPickerSheetView picker;
-    /** The page bar: the band under the grid ({@link PageBarBand}), the pill in it. */
-    private final PageBarView dots;
-    /**
-     * The Marks look's line, inside the pill ({@link PageBarView#setFittedContent}): fed by the
-     * activity's marks controller, a title of its own never shown (the pill has no row to end in).
-     */
-    private final com.termux.app.statusbar.MarksLineView marks;
     /** The empty page's hint stands on the wallpaper: its ink follows it. */
     private final HomeLabelInk hintInk = new HomeLabelInk();
     private final Runnable hideNotice;
@@ -235,8 +222,6 @@ public final class WidgetPaneView extends FrameLayout
     private final int doubleTapSlop;
     private Listener listener;
     private boolean reducedMotion;
-    @NonNull private HomePageIndicator indicator = HomePageIndicator.DEFAULT;
-    @NonNull private PageBarLook pageBarLook = PageBarLook.DEFAULT;
     /** How the page moves while a swipe turns it (Settings › Home › Page transition). */
     @NonNull private HomePageTransition transition = HomePageTransition.DEFAULT;
     /**
@@ -342,12 +327,7 @@ public final class WidgetPaneView extends FrameLayout
         grid = new WidgetGridView(context); grid.setId(R.id.widget_grid);
         float cameraDistance = CAMERA_DISTANCE_DP * getResources().getDisplayMetrics().density;
         grid.setCameraDistance(cameraDistance);
-        // The page bar sits in a band below the grid, never over its last row. The band is kept
-        // while the indicator is on (a keyboard hides the pill, not the band, and adding a page
-        // does not shrink every cell); with the indicator off the grid takes the band's height.
         LayoutParams gridParams = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
-        gridParams.bottomMargin = gridBottomInsetPx(0, bandOn(), 0,
-            getResources().getDisplayMetrics().density);
         addView(grid, gridParams);
 
         empty = new LinearLayout(context); empty.setOrientation(LinearLayout.VERTICAL);
@@ -360,21 +340,6 @@ public final class WidgetPaneView extends FrameLayout
         addView(empty, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         // Out until a render says the device has no widgets, so a supported one never flashes it.
         empty.setVisibility(GONE);
-
-        dots = new PageBarView(context); dots.setId(R.id.widget_page_dots);
-        LayoutParams dotsParams = new LayoutParams(LayoutParams.MATCH_PARENT,
-            PageBarBand.bandHeightPx(bandOn(), false, dockEdgeGapPx, density()),
-            Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        dotsParams.bottomMargin = 0;
-        addView(dots, dotsParams);
-        dots.setVisibility(INVISIBLE);
-        marks = new com.termux.app.statusbar.MarksLineView(context, null);
-        marks.setId(R.id.widget_page_marks);
-        marks.setTitleShown(false);
-        marks.setZoomListener(() -> dots.setTouchedEnd(marks.touchedEndPx()));
-        dots.setGroundInkListener(marks::setGroundInk);
-        dots.setFittedContent(marks);
-        dots.setFitted(pageBarLook.marksShown());
 
         notice = new TextView(context); notice.setId(R.id.widget_pane_notice); notice.setGravity(Gravity.CENTER);
         hideNotice = () -> notice.setVisibility(GONE);
@@ -525,7 +490,7 @@ public final class WidgetPaneView extends FrameLayout
     }
 
     /**
-     * Pins {@code layer} to the Home pages: drawn over the grid and under the page dots, the picker
+     * Pins {@code layer} to the Home pages: drawn over the grid and under the picker
      * and the edit chrome, told which page is on screen and carried with the page's content.
      */
     public <T extends View & PagePinnedLayer> void setPagePinnedLayer(@Nullable T layer) {
@@ -591,80 +556,6 @@ public final class WidgetPaneView extends FrameLayout
     }
     public void setReducedMotion(boolean value) { reducedMotion = value; }
 
-    /**
-     * Settings › Home › Page indicator: the dots, or none. With none the band they stood in goes
-     * to the grid, which resizes once.
-     */
-    public void setPageIndicator(@NonNull HomePageIndicator value) {
-        if (indicator == value) return;
-        indicator = value;
-        applyBand();
-        setPageState(pageCount, currentPage);
-    }
-
-    /**
-     * Status bar card › Page bar: Marks fits the pill to the marks, Glyphs keeps one slot a glyph.
-     * The band stands under both looks. Compared before it applies.
-     */
-    public void setPageBarLook(@NonNull PageBarLook value) {
-        if (pageBarLook == value) return;
-        pageBarLook = value;
-        marks.cancelTouch();
-        dots.setFitted(value.marksShown());
-        setPageState(pageCount, currentPage);
-    }
-
-    private boolean bandOn() {
-        return PageBarBand.bandOn(indicator.glyphsShown());
-    }
-
-    /**
-     * Whether a keyboard, the in-app one or the system's, is up on Home. The pill is put away
-     * while it is and comes back with the keyboard down; the band keeps its height, so no keyboard
-     * toggle resizes the grid.
-     */
-    public void setKeyboardUp(boolean up) {
-        if (keyboardUp == up) return;
-        keyboardUp = up;
-        applyBand();
-    }
-
-    /**
-     * The band, from the indicator, the dock's reserve and the keyboard ({@link PageBarBand}): its
-     * height and bottom margin, the grid's bottom margin and the pill's visibility, each compared
-     * before it is set. INVISIBLE, never GONE: the band is the grid's inset whether or not the
-     * pill shows.
-     */
-    private void applyBand() {
-        float density = density();
-        boolean on = bandOn();
-        LayoutParams gridParams = (LayoutParams) grid.getLayoutParams();
-        int gridBottom = gridBottomInsetPx(dockReservePx, on, dockEdgeGapPx, density);
-        if (gridParams.bottomMargin != gridBottom) {
-            gridParams.bottomMargin = gridBottom;
-            grid.setLayoutParams(gridParams);
-        }
-        LayoutParams dotsParams = (LayoutParams) dots.getLayoutParams();
-        int band = PageBarBand.bandHeightPx(on, PageBarBand.dockRowsBelow(dockReservePx),
-            dockEdgeGapPx, density);
-        int bottom = PageBarBand.bottomMarginPx(dockReservePx);
-        if (dotsParams.height != band || dotsParams.bottomMargin != bottom) {
-            dotsParams.height = band;
-            dotsParams.bottomMargin = bottom;
-            dots.setLayoutParams(dotsParams);
-        }
-        boolean shown = PageBarBand.shown(on, keyboardUp);
-        int visibility = shown ? VISIBLE : INVISIBLE;
-        if (dots.getVisibility() != visibility) {
-            // A touch already down on the pill is given back before it goes.
-            if (!shown) {
-                dots.release();
-                marks.cancelTouch();
-            }
-            dots.setVisibility(visibility);
-        }
-    }
-
     /** What swipe up on the free area is set to; the drawer follows the finger. */
     public void setSwipeUpAction(@NonNull com.termux.app.launcher.home.HomeGestures.Action action) {
         swipeUpAction = action;
@@ -693,7 +584,7 @@ public final class WidgetPaneView extends FrameLayout
     /**
      * What the page writes straight on the wallpaper takes light or dark ink from the wallpaper
      * under it, not from the theme (editor-redesign §8): every icon's and folder's label, the
-     * empty page's hint and the page dots. Called on the page's dress pass (a new Look, frame or
+     * empty page's hint. Called on the page's dress pass (a new Look, frame or
      * wallpaper) and after a layout; cheap when nothing moved, each piece keeping its own sample.
      */
     public void refreshWallpaperInk() {
@@ -703,13 +594,12 @@ public final class WidgetPaneView extends FrameLayout
         refreshOwnInks(source);
     }
 
-    /** The hint and the dots, on their own sample each. */
+    /** The hint, on its own sample. */
     private void refreshOwnInks(@NonNull com.termux.app.chrome.WidgetInkSource source) {
         if (empty.getVisibility() == VISIBLE && emptyMessage.getVisibility() == VISIBLE) {
             hintInk.wallpaperUnder(emptyMessage, source);
             hintInk.apply(emptyMessage, false, getResources().getDisplayMetrics().density);
         }
-        if (dots.getVisibility() == VISIBLE) dots.redress();
     }
 
     /** Every Home icon and folder under {@code parent}; widgets' own trees are not walked. */
@@ -736,44 +626,26 @@ public final class WidgetPaneView extends FrameLayout
 
     /** The band at the pane's bottom the dock takes at rest; see {@link #setDockReservePx}. */
     private int dockReservePx;
-    /** The edge gap the dock keeps above the pane's bottom; see {@link #setDockReservePx}. */
-    private int dockEdgeGapPx;
 
     /**
      * The band at the pane's bottom the dock stands over at rest
-     * ({@code KeyboardOverlayPolicy#homeGridDockReservePx}, #104): the page bar and the grid stand
-     * above it, so the grid's last row is never behind the dock. The grid's rows are cut from what
-     * is left. Zero when no dock rows stand at the bottom: the pill then takes the dock's place
-     * where the dock's bottom would stand: {@code edgeGapPx}, the dock's own edge gap, is the air
-     * under it. The two arrive together so the band is cut once.
+     * ({@code KeyboardOverlayPolicy#homeGridDockReservePx}, #104): the grid stands above it, so
+     * its last row is never behind the dock. The grid's rows are cut from what is left. Zero when
+     * no dock rows stand at the bottom.
      */
-    public void setDockReservePx(int px, int edgeGapPx) {
+    public void setDockReservePx(int px) {
         int wanted = Math.max(0, px);
-        int wantedGap = Math.max(0, edgeGapPx);
-        if (dockReservePx == wanted && dockEdgeGapPx == wantedGap) return;
-        boolean reserveMoved = dockReservePx != wanted;
+        if (dockReservePx == wanted) return;
         dockReservePx = wanted;
-        dockEdgeGapPx = wantedGap;
-        applyBand();
+        LayoutParams gridParams = (LayoutParams) grid.getLayoutParams();
+        gridParams.bottomMargin = wanted;
+        grid.setLayoutParams(gridParams);
         // In the sheets layer the picker stands over the Dock, so it keeps no band for it.
-        if (reserveMoved && !pickerInSheets()) picker.setDockReservePx(wanted);
+        if (!pickerInSheets()) picker.setDockReservePx(wanted);
     }
-
-    /** Whether a keyboard is up on Home; see {@link #setKeyboardUp}. */
-    private boolean keyboardUp;
 
     public int dockReservePx() {
         return dockReservePx;
-    }
-
-    /**
-     * How far above the pane's bottom the grid ends: the dock's band, then the page bar's band
-     * (none with the indicator off; kept while a keyboard hides the pill).
-     */
-    static int gridBottomInsetPx(int dockReservePx, boolean indicatorOn, int edgeGapPx,
-                                 float density) {
-        return PageBarBand.bottomMarginPx(dockReservePx) + PageBarBand.bandHeightPx(indicatorOn,
-            PageBarBand.dockRowsBelow(dockReservePx), edgeGapPx, density);
     }
 
     /**
@@ -1241,24 +1113,11 @@ public final class WidgetPaneView extends FrameLayout
     }
 
 
-    /** The page bar's pages: what the wall has, in its order, and where the user is. */
-    public void setPageBar(@Nullable PageBarModel model) {
-        dots.setModel(model);
-    }
-
-    /** Where a touch on the page bar goes. */
-    public void setPageBarEntry(@Nullable PageBarView.Entry entry) {
-        dots.setEntry(entry);
-    }
-
-    private float density() { return getResources().getDisplayMetrics().density; }
-
-    /** Updates the indicator and, after a committed swipe, slides the new page's content in. */
+    /** Notes the page and, after a committed swipe, slides the new page's content in. */
     public void setPageState(int count, int current) {
         int previousPage = currentPage;
         pageCount = Math.max(1, count);
         currentPage = Math.max(0, Math.min(pageCount - 1, current));
-        applyBand();
         if (pinnedLayer instanceof PagePinnedLayer)
             ((PagePinnedLayer) pinnedLayer).onHomePageShown(currentPage);
         if (pageCommitPending && currentPage != previousPage) {

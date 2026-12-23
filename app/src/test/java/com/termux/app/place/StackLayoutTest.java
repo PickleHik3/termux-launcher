@@ -36,15 +36,6 @@ public class StackLayoutTest {
     private static final PlaceLayout HOME = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
         false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
-    /** The same Home layout with its status bar along the bottom. */
-    private static final PlaceLayout HOME_STATUS_BOTTOM = new PlaceLayout(Edge.BOTTOM,
-        RowPlacement.BOTTOM, false, Edge.BOTTOM,
-        PlaceLayout.KeyboardMode.RESIZE, PlaceLayout.KeyboardForm.DOCKED, 4, 5);
-    /** The window with its status bar along the bottom. */
-    private static final PlaceLayout WINDOW_STATUS_BOTTOM = new PlaceLayout(Edge.BOTTOM,
-        RowPlacement.BOTTOM, false, Edge.BOTTOM,
-        PlaceLayout.KeyboardMode.RESIZE, PlaceLayout.KeyboardForm.DOCKED, 4, 5);
-
     private static Half half(PlaceLayout layout, boolean searchField) {
         return Half.builder(layout).floating(false).dockHeightScale(1.95f)
             .design(DockStyle.GLASS_TRAY).searchField(searchField).build();
@@ -79,11 +70,9 @@ public class StackLayoutTest {
     @Test
     public void theStackIsTheDocksRowsThenTheKeyboardAndTheMarginStandsUnderAllOfIt() {
         StackLayout.Input in = window(true);
-        in.statusBandPx = 33;
         StackLayout.Result r = run(in);
         DockLayout dock = r.dock;
-        assertEquals("the rows, with the status band", dock.combinedHeight() + 33,
-            r.dockContentHeightPx);
+        assertEquals("the rows", dock.combinedHeight(), r.dockContentHeightPx);
         assertEquals("the stack is the rows plus the keyboard", r.dockContentHeightPx + KEYBOARD,
             r.stackHeightPx);
         assertEquals("the margin is the shared edge gap and the IME's lift",
@@ -101,17 +90,6 @@ public class StackLayoutTest {
         assertEquals(false, r.stackShown);
         assertEquals("the content carries the gap the dock would", r.bottomMarginPx,
             r.contentEdgeGapPx);
-    }
-
-    @Test
-    public void aBottomStatusBarKeepsTheStackUpOnItsOwn() {
-        StackLayout.Input in = window(false);
-        in.toolbarShown = false;
-        in.statusBandPx = 50;
-        StackLayout.Result r = run(in);
-        assertTrue(r.stackShown);
-        assertEquals(50, r.dockContentHeightPx);
-        assertEquals(0, r.contentEdgeGapPx);
     }
 
     // ---- keyboard up and down ----
@@ -254,15 +232,13 @@ public class StackLayoutTest {
     public void aDisplayPageInOverlayModeKeepsItsRowsBelowItAndOneSizeKeyboardUpOrDown() {
         StackLayout.Input down = window(false);
         down.keyboardOverlays = true;
-        down.statusBandPx = 33;
         StackLayout.Result rest = run(down);
-        assertEquals("the extra keys and a bottom status bar take their room below the display",
+        assertEquals("the rows take their room below the display",
             rest.dockContentHeightPx + rest.bottomMarginPx, rest.contentReservationPx);
         assertEquals("nothing in the stack lies over the display at rest", 0,
             rest.contentOverlapPx);
         StackLayout.Input up = window(true);
         up.keyboardOverlays = true;
-        up.statusBandPx = 33;
         StackLayout.Result open = run(up);
         assertEquals("the keyboard lies over the display, which keeps its size",
             rest.contentReservationPx, open.contentReservationPx);
@@ -396,27 +372,21 @@ public class StackLayoutTest {
      * field and status band, so a rest read off the half on screen comes out wrong.
      */
     private static Snapshot apartCommittedTo(PageRef committed) {
-        Half home = Half.builder(HOME_STATUS_BOTTOM).floating(true).dockHeightScale(1.95f)
+        Half home = Half.builder(HOME).floating(true).dockHeightScale(1.95f)
             .design(DockStyle.GLASS_TRAY).searchField(true).build();
         Half window = half(WINDOW, false);
         return device(home, window).rows(committed)
-            .arrangement(committed == PageRef.HOME ? HOME_STATUS_BOTTOM : WINDOW)
+            .arrangement(committed == PageRef.HOME ? HOME : WINDOW)
             .fieldReveal(committed == PageRef.HOME ? 1f : 0f).build();
     }
-
-    /** A status bar's band in a Style: thicker Floating, so a Style mixed up shows. */
-    private static final StackLayout.StatusBand STATUS_BAND = floating -> floating ? 61 : 47;
 
     @Test
     public void aWindowNotShownDuringASlideMeasuresTheSameAsTheOneShown() {
         // The pane gap: the window's room was read off the stack Home's rows made, 213 px short,
-        // in Home's Style (Floating keeps the edge gap under the stack, Docked none) and with
-        // Home's status band.
+        // in Home's Style (Floating keeps the edge gap under the stack, Docked none).
         StackLayout.RestInput shown = rest(apartCommittedTo(PageRef.TERMINAL), PageRef.TERMINAL);
         StackLayout.RestInput notShown = rest(apartCommittedTo(PageRef.HOME), PageRef.TERMINAL);
-        shown.statusBand = STATUS_BAND;
-        notShown.statusBand = STATUS_BAND;
-        // The window as a pass lays it out at rest: Docked, no status band on the stack.
+        // The window as a pass lays it out at rest: Docked.
         int laidOut = run(window(false)).contentReservationPx;
         assertTrue(laidOut > 0);
         assertEquals(laidOut, StackLayout.restReservationPx(shown));
@@ -428,21 +398,6 @@ public class StackLayoutTest {
             StackLayout.restReservationPx(notShown));
         assertEquals(StackLayout.restReservationPx(shown),
             StackLayout.restReservationPx(notShown));
-    }
-
-    @Test
-    public void aWindowsRestCarriesItsOwnStatusBandInItsOwnStyle() {
-        // A window that stands its bar along the bottom, while Floating Home is committed: its
-        // own band, in its own Style, Docked.
-        Half home = Half.builder(HOME).floating(true).dockHeightScale(1.95f)
-            .design(DockStyle.GLASS_TRAY).build();
-        Half window = half(WINDOW_STATUS_BOTTOM, false);
-        Snapshot fromHome = device(home, window).rows(PageRef.HOME).arrangement(HOME).build();
-        StackLayout.RestInput barred = rest(fromHome, PageRef.TERMINAL);
-        barred.statusBand = STATUS_BAND;
-        StackLayout.RestInput bare = rest(fromHome, PageRef.TERMINAL);
-        assertEquals("the window's band in its own Style, Docked", 47,
-            StackLayout.restReservationPx(barred) - StackLayout.restReservationPx(bare));
     }
 
     @Test
@@ -470,18 +425,6 @@ public class StackLayoutTest {
         in.imeLiftPx = imeLiftPx;
         in.dockOverlays = true;
         return in;
-    }
-
-    @Test
-    public void theEdgeGapAHomeRestKeepsIsThePassesForTheFloatingAndTheFlushDock() {
-        for (boolean floating : new boolean[] {false, true}) {
-            Snapshot s = homeIn(DockStyle.GLASS_TRAY, floating, false);
-            DockLayout rest = DockGeometry.compute(s.restOf(PageRef.HOME));
-            StackLayout.RestInput in = new StackLayout.RestInput(s, PageRef.HOME);
-            in.toolbarShown = true;
-            assertEquals("floating=" + floating, run(home(s, false, 0)).stackEdgeGapPx,
-                StackLayout.restGridEdgeGapPx(in, rest));
-        }
     }
 
 }

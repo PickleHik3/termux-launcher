@@ -46,13 +46,6 @@ public class LinuxWindowRowTest {
     }
 
     @Test
-    public void theAppsPixelsStartBelowTheStatusRowsRoomAndNothingMore() {
-        assertEquals("no band for a tab", 0, LinuxWindowRow.slotTopPx(0));
-        assertEquals(42, LinuxWindowRow.slotTopPx(42));
-        assertEquals(0, LinuxWindowRow.slotTopPx(-5));
-    }
-
-    @Test
     public void goToTerminalFromALinuxPageFindsTheNearestTerminalWindow() {
         // [t1] [gtk] [t2]: the earlier one wins the tie.
         assertEquals(0, LinuxWindowRow.nearestTerminalPlace(1, new boolean[] {false, true, false}));

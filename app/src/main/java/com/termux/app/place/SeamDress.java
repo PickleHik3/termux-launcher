@@ -24,8 +24,6 @@ import java.util.Objects;
  *       in look its glass blends with the wall ({@link StackDress#structureEquals}), and where
  *       they dress it apart in structure the slab and the keyboard blend their numbers
  *       ({@link StackScene}).</li>
- *   <li><b>The status bar</b> is the Terminal's alone (Home wears none), so it wears the
- *       Terminal's dress through any slide across the seam, laid out over Home or not.</li>
  *   <li><b>The frame</b> (the window's border, its panes and Home's floats, which share their
  *       pane style) stays with the committed half and switches at settle.</li>
  * </ul>
@@ -40,8 +38,6 @@ public final class SeamDress {
     public enum Surface {
         /** The dock's rows, the index and the keyboard. */
         STACK,
-        /** The status bar, the Terminal's alone. */
-        STATUS,
         /** The window's frame, its panes and Home's floats: the committed half's. */
         FRAME
     }
@@ -142,17 +138,11 @@ public final class SeamDress {
      * @param committed  the page the chrome is committed to
      * @param stackPage  the page whose half the stack wears ({@link #stackPage}); the committed
      *                   page at rest
-     * @param seamTravel whether the wall is sliding across the seam: a frame of the gesture has
-     *                   reached the other half and the wall has not landed yet
-     *                   ({@link SeamCrossing#sliding}). A landed crossing is at rest, so the
-     *                   page's commit dresses the status bar in its own half's look, the one
-     *                   every later pass reads
      */
     public static boolean wearsHome(@NonNull Surface surface, @NonNull PageKind committed,
-                                    @NonNull PageKind stackPage, boolean seamTravel) {
+                                    @NonNull PageKind stackPage) {
         switch (surface) {
             case STACK: return stackPage == PageKind.HOME;
-            case STATUS: return !seamTravel && committed == PageKind.HOME;
             case FRAME:
             default: return committed == PageKind.HOME;
         }
@@ -162,13 +152,12 @@ public final class SeamDress {
      * The page whose look values {@code surface} wears on this frame (ADR 0015): the page whose
      * dress it wears ({@link #wearsHome}), {@link PageKind#HOME} for Home's and
      * {@link PageKind#TERMINAL} for the Terminal's. The stack's look so changes with its
-     * rows, where none of it shows; the status bar wears the Terminal's through a slide and its
-     * own page's at rest; the frame its committed page's.
+     * rows, where none of it shows; the frame its committed page's.
      */
     @NonNull
     public static PageKind lookPage(@NonNull Surface surface, @NonNull PageKind committed,
-                                        @NonNull PageKind stackPage, boolean seamTravel) {
-        return wearsHome(surface, committed, stackPage, seamTravel) ? PageKind.HOME
+                                        @NonNull PageKind stackPage) {
+        return wearsHome(surface, committed, stackPage) ? PageKind.HOME
             : PageKind.TERMINAL;
     }
 

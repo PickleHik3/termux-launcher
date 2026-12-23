@@ -431,9 +431,9 @@ public class ClockWidgetTest {
             float budgetW = faceView.getWidth(), budgetH = faceView.getHeight();
             renderer.setSeconds(true);
             renderer.setPeriodShown(true);
-            float[] with = renderer.fitPlan(budgetW, budgetH, false);
+            float[] with = renderer.fitPlan(budgetW, budgetH);
             renderer.setPeriodShown(false);
-            float[] without = renderer.fitPlan(budgetW, budgetH, false);
+            float[] without = renderer.fitPlan(budgetW, budgetH);
             assertEquals(face + ": the period adds no width to the column", without[2], with[2],
                 0.5f);
         }

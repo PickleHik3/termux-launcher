@@ -36,19 +36,14 @@ public class EdgeStackPolicyTest {
     private static final int RAIL_MARGIN = 30;              // DockLayoutPolicy.DOCK_RAIL_EDGE_MARGIN_DP
     private static final int RAIL_THICKNESS = 174;          // railWidthPx - railEdgeInsetPx
     private static final int AZ_THICKNESS = 87;             // AzBarHostGeometry.thicknessPx
-    private static final int STATUS_OUTER_MARGIN = 6;       // statusBarColumnOuterMarginPx()
-    private static final int STATUS_COLUMN_BAR = 228;       // targetStatusBarHeightPx, vertical
-    private static final int STATUS_ROW_BAR = 288;
     private static final int APPS_ROW_HEIGHT = 210;
     private static final int AZ_ROW_HEIGHT = 57;
 
     private static final int AZ_COLUMN = 2 * RAIL_MARGIN + AZ_THICKNESS;
-    private static final int STATUS_COLUMN = STATUS_OUTER_MARGIN + STATUS_COLUMN_BAR;
 
     private static EdgeStackPolicy.Metrics metrics() {
         return EdgeStackPolicy.Metrics.builder()
             .cutout(CUTOUT_LEFT, CUTOUT_RIGHT)
-            .status(STATUS_ROW_BAR, STATUS_COLUMN)
             .apps(APPS_ROW_HEIGHT, RAIL_THICKNESS)
             .az(AZ_ROW_HEIGHT, AZ_COLUMN)
             .build();
@@ -63,19 +58,15 @@ public class EdgeStackPolicyTest {
 
     /**
      * What {@code TermuxActivity.applyTerminalOverlayInsets} computed for one side before the edge
-     * stacks replaced it, with the four footprints it called out spelled in line. Every one of
+     * stacks replaced it, with the footprints it called out spelled in line. Every one of
      * them is gone from the activity now, which is why they live here as arithmetic rather than
      * as calls: this is the oracle the replacement is held to.
      *
      * <ul>
      *   <li>{@code getDockLayout().railWidthPx} — DockLayoutPolicy.java:240-246, the side's cutout
      *       plus a fixed column.</li>
-     *   <li>{@code statusBarColumnFootprintPx} — TermuxActivity.java:3549-3554 over
-     *       {@code StatusBarEdgeGeometry.contentInsetPx}: the cutout and the bar's own outer
-     *       margin, and <em>not</em> anything else on that edge — a status column and a rail share
-     *       one column lengthwise today rather than standing beside each other.</li>
      *   <li>{@code azBarColumnFootprintPx} — TermuxActivity.java:6835-6839 over
-     *       the old {@code AzBarHostGeometry.edgeInsetPx}: past the widest of the three above.</li>
+     *       the old {@code AzBarHostGeometry.edgeInsetPx}: past the wider of the two above.</li>
      * </ul>
      */
     private static int legacyContentInsetPx(PlaceLayout layout, boolean right) {
@@ -87,15 +78,9 @@ public class EdgeStackPolicyTest {
         int railWidthPx = railActive ? cutout + RAIL_THICKNESS : 0;
         int inset = railActive ? railWidthPx : cutout;
 
-        int statusFootprint = 0;
-        if (layout.slot(Element.STATUS).edge == side) {
-            statusFootprint = cutout + STATUS_OUTER_MARGIN + STATUS_COLUMN_BAR;
-        }
-        inset = Math.max(inset, statusFootprint);
-
         boolean azOnSide = (!layout.slot(Element.AZ).hidden) && PlaceChromePolicy.azBarEdge(layout) == side;
         if (azOnSide) {
-            int azEdgeInset = Math.max(Math.max(cutout, railWidthPx), statusFootprint);
+            int azEdgeInset = Math.max(cutout, railWidthPx);
             inset = Math.max(inset, azEdgeInset + 2 * RAIL_MARGIN + AZ_THICKNESS);
         }
         return inset;
@@ -112,14 +97,6 @@ public class EdgeStackPolicyTest {
         return all;
     }
 
-    /** Whether the shipped chain merges the status column with something instead of stacking it. */
-    private static boolean statusSharesASide(PlaceLayout layout, boolean right) {
-        Edge side = right ? Edge.RIGHT : Edge.LEFT;
-        RowPlacement railSide = right ? RowPlacement.RIGHT : RowPlacement.LEFT;
-        return layout.slot(Element.STATUS).edge == side
-            && rowOf(layout, com.termux.app.place.Element.APPS) == railSide;
-    }
-
     // ------------------------------------------------------------------ equivalence
 
     @Test
@@ -129,7 +106,6 @@ public class EdgeStackPolicyTest {
         for (PlaceLayout layout : everyOldArrangement()) {
             EdgeStackPolicy.Insets insets = EdgeStackPolicy.contentInsets(layout, metrics);
             for (boolean right : new boolean[] {false, true}) {
-                if (statusSharesASide(layout, right)) continue;
                 assertEquals(layout + (right ? " right" : " left"),
                     legacyContentInsetPx(layout, right), right ? insets.right : insets.left);
                 compared++;
@@ -139,7 +115,7 @@ public class EdgeStackPolicyTest {
             assertEquals(layout.toString(), insets,
                 EdgeStackPolicy.contentInsets(layout, metrics));
         }
-        assertEquals("every arrangement, both sides, minus the shared-column ones", 240, compared);
+        assertEquals("every arrangement, both sides", 256, compared);
     }
 
     @Test
@@ -169,20 +145,7 @@ public class EdgeStackPolicyTest {
         assertEquals(Arrays.asList(Element.AZ, Element.APPS),
             EdgeStackPolicy.stack(portrait, Edge.BOTTOM));
         assertEquals(AZ_ROW_HEIGHT + APPS_ROW_HEIGHT, portraitInsets.bottom);
-        assertEquals(STATUS_ROW_BAR, portraitInsets.top);
-    }
-
-    @Test
-    public void aStatusColumnSharingASideNowStacksInsteadOfMerging() {
-        // The one deliberate difference. Today the bar and the rail share one column, the bar
-        // taking the top half of it, so the edge costs the wider of the two; stacked, it costs
-        // both. Pinned here so the change cannot happen by accident.
-        PlaceLayout shared = layout(Edge.LEFT, RowPlacement.LEFT, false, Edge.BOTTOM);
-        int legacy = legacyContentInsetPx(shared, false);
-        assertEquals(CUTOUT_LEFT + Math.max(RAIL_THICKNESS, STATUS_COLUMN), legacy);
-        assertEquals(CUTOUT_LEFT + RAIL_THICKNESS + STATUS_COLUMN,
-            EdgeStackPolicy.contentInsets(shared, metrics()).left);
-        assertNotEquals(legacy, EdgeStackPolicy.contentInsets(shared, metrics()).left);
+        assertEquals(0, portraitInsets.top);
     }
 
     @Test
@@ -192,7 +155,7 @@ public class EdgeStackPolicyTest {
         EdgeStackPolicy.Insets insets = EdgeStackPolicy.contentInsets(bare, metrics);
         assertEquals(CUTOUT_LEFT, insets.left);
         assertEquals(CUTOUT_RIGHT, insets.right);
-        assertEquals(STATUS_ROW_BAR, insets.top);
+        assertEquals(0, insets.top);
         assertEquals(0, insets.bottom);
 
         // The same arrangement with the two rows back on the bottom edge, so the bottom is the
@@ -201,7 +164,7 @@ public class EdgeStackPolicyTest {
         EdgeStackPolicy.Insets stacked = EdgeStackPolicy.contentInsets(full, metrics);
         assertEquals(AZ_ROW_HEIGHT + APPS_ROW_HEIGHT, stacked.bottom);
         assertEquals(CUTOUT_LEFT, stacked.left);
-        assertEquals(STATUS_ROW_BAR, stacked.top);
+        assertEquals(0, stacked.top);
     }
 
     @Test
@@ -210,7 +173,6 @@ public class EdgeStackPolicyTest {
         // ask, so a caller with an empty rail hands it a zero band and the edge reads bare.
         EdgeStackPolicy.Metrics empty = EdgeStackPolicy.Metrics.builder()
             .cutout(CUTOUT_LEFT, CUTOUT_RIGHT)
-            .status(STATUS_ROW_BAR, STATUS_COLUMN)
             .apps(APPS_ROW_HEIGHT, 0)
             .az(AZ_ROW_HEIGHT, AZ_COLUMN)
             .build();
@@ -366,7 +328,7 @@ public class EdgeStackPolicyTest {
         assertEquals("the bottom is untouched", EdgeStackPolicy.stack(layout, Edge.BOTTOM),
             EdgeStackPolicy.stack(away, Edge.BOTTOM));
         EdgeStackPolicy.Metrics metrics = EdgeStackPolicy.Metrics.builder()
-            .status(40, 32).apps(60, 50).az(20, 18).build();
+            .apps(60, 50).az(20, 18).build();
         assertEquals("nothing is given up along the top", 0,
             EdgeStackPolicy.contentInsets(away, metrics).top);
         // It keeps the edge and the position it comes back to.
@@ -506,10 +468,6 @@ public class EdgeStackPolicyTest {
     @Test
     public void thicknessReadsTheBandForTheEdgeItIsAskedAbout() {
         EdgeStackPolicy.Metrics metrics = metrics();
-        assertEquals(STATUS_ROW_BAR,
-            EdgeStackPolicy.thicknessPx(Element.STATUS, Edge.TOP, metrics));
-        assertEquals(STATUS_COLUMN,
-            EdgeStackPolicy.thicknessPx(Element.STATUS, Edge.RIGHT, metrics));
         assertEquals(APPS_ROW_HEIGHT,
             EdgeStackPolicy.thicknessPx(Element.APPS, Edge.BOTTOM, metrics));
         assertEquals(RAIL_THICKNESS,
@@ -667,41 +625,6 @@ public class EdgeStackPolicyTest {
         }
     }
 
-    // ------------------------------------------------------------------ the bar overlaying Home
-
-    @Test
-    public void anOverlayingBarOnTheTopHandsBackExactlyItsBand() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
-        assertEquals(STATUS_ROW_BAR, EdgeStackPolicy.topOverlapPx(layout, metrics(), true));
-        // The content's top, with the canvas reaching up by the overlap, is where it is with no bar.
-        int top = EdgeStackPolicy.contentInsets(layout, metrics()).top
-            - EdgeStackPolicy.topOverlapPx(layout, metrics(), true);
-        PlaceLayout noBar = layout.withSlot(Element.STATUS, Slot.hiddenFrom(Edge.TOP, 0));
-        assertEquals(EdgeStackPolicy.contentInsets(noBar, metrics()).top, top);
-    }
-
-    @Test
-    public void aBarThatDoesNotOverlayTakesItsBandAsAlways() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
-        assertEquals(0, EdgeStackPolicy.topOverlapPx(layout, metrics(), false));
-    }
-
-    @Test
-    public void nothingOverlaysTheTopWhileTheBarStandsElsewhereOrIsHidden() {
-        PlaceLayout bottom = layout(Edge.BOTTOM, RowPlacement.BOTTOM, true, Edge.BOTTOM);
-        assertEquals(0, EdgeStackPolicy.topOverlapPx(bottom, metrics(), true));
-        PlaceLayout hidden = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM).withSlot(Element.STATUS, Slot.hiddenFrom(Edge.TOP, 0));
-        assertEquals(0, EdgeStackPolicy.topOverlapPx(hidden, metrics(), true));
-    }
-
-    @Test
-    public void otherTopBandsKeepTheirRoomBesideAnOverlayingBar() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.TOP);
-        assertEquals(STATUS_ROW_BAR + AZ_ROW_HEIGHT,
-            EdgeStackPolicy.stackThicknessPx(layout, Edge.TOP, metrics()));
-        assertEquals(STATUS_ROW_BAR, EdgeStackPolicy.topOverlapPx(layout, metrics(), true));
-    }
-
     // ------------------------------------------------------------------ the dock overlaying Home
 
     /**
@@ -745,25 +668,4 @@ public class EdgeStackPolicyTest {
         assertEquals(0, EdgeStackPolicy.sideStackBottomInsetPx(layout, Edge.RIGHT, true, 400));
     }
 
-    /**
-     * Moved from the Home chrome policy's test. Home wears no status bar of any kind
-     * (2026-10-19): its layout keeps the bar put away, so nothing stands on the top edge for it
-     * and the grid starts where the page's top does, below the system bar's inset alone. A bar
-     * there would overlay the page.
-     */
-    @Test
-    public void homeWearsNoStatusBarSoTheGridStartsAtThePagesTop() {
-        PlaceLayout home = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-            true, Edge.BOTTOM,
-            KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5)
-            .withSlot(Element.STATUS, Slot.hiddenFrom(Edge.TOP, 0));
-        EdgeStackPolicy.Metrics metrics = EdgeStackPolicy.Metrics.builder()
-            .status(120, 200).apps(150, 90).az(40, 60).build();
-        boolean overlays = true;
-        assertEquals(0, EdgeStackPolicy.contentInsets(home, metrics).top
-            - EdgeStackPolicy.topOverlapPx(home, metrics, overlays));
-        assertEquals(0, EdgeStackPolicy.stackThicknessPx(home, Edge.TOP, metrics));
-        assertEquals(0, EdgeStackPolicy.sideStackTopInsetPx(home, Edge.LEFT, metrics,
-            overlays));
-    }
 }

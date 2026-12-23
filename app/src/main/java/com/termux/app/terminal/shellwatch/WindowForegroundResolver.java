@@ -7,7 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
-import com.termux.app.terminal.TerminalWindowBar;
+import com.termux.app.terminal.ProcessNames;
 import com.termux.privileged.PrivilegedBackendManager;
 
 import java.util.ArrayList;
@@ -524,7 +524,7 @@ public final class WindowForegroundResolver implements ShellWatch.Foreground {
         String process = processName(argv);
         if (process == null) return null;
         String openFile = null;
-        if (TerminalWindowBar.isEditor(process)) {
+        if (ProcessNames.isEditor(process)) {
             for (int i = argv.length - 1; i >= 1; i--) {
                 String arg = argv[i];
                 if (arg.isEmpty() || arg.startsWith("-") || arg.startsWith("+")) continue;

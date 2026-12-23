@@ -27,7 +27,6 @@ import com.termux.app.place.RestCards.CardId;
 import com.termux.app.place.RestCards.StackView;
 import com.termux.app.terminal.AccessoryStackLayoutPolicy;
 import com.termux.app.terminal.inappkeyboard.FloatingKeyboardGeometry;
-import com.termux.app.statusbar.StatusBarEdgeGeometry;
 import com.termux.app.wall.PageRef;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle;
@@ -104,26 +103,7 @@ public class RestCardsParityTest {
         "KEYBOARD shape≠frame: FLOATING TERMINAL bottom",
         "KEYBOARD shape≠frame: FLOATING TERMINAL left",
         "KEYBOARD shape≠frame: FLOATING TERMINAL right",
-        "KEYBOARD shape≠frame: FLOATING TERMINAL top",
-        // The status bar under Floating: the shape model stands its card Margin in from the
-        // screen's edges (pong: [31.5,31.5 - 1048.5,283.5]) while the bar is laid out full width
-        // from the screen's top ([0,0 - 1080,252]); Docked they agree.
-        "STATUS shape≠layout: FLOATING HOME kbDown bottom",
-        "STATUS shape≠layout: FLOATING HOME kbDown left",
-        "STATUS shape≠layout: FLOATING HOME kbDown right",
-        "STATUS shape≠layout: FLOATING HOME kbDown top",
-        "STATUS shape≠layout: FLOATING HOME kbUp bottom",
-        "STATUS shape≠layout: FLOATING HOME kbUp left",
-        "STATUS shape≠layout: FLOATING HOME kbUp right",
-        "STATUS shape≠layout: FLOATING HOME kbUp top",
-        "STATUS shape≠layout: FLOATING TERMINAL kbDown bottom",
-        "STATUS shape≠layout: FLOATING TERMINAL kbDown left",
-        "STATUS shape≠layout: FLOATING TERMINAL kbDown right",
-        "STATUS shape≠layout: FLOATING TERMINAL kbDown top",
-        "STATUS shape≠layout: FLOATING TERMINAL kbUp bottom",
-        "STATUS shape≠layout: FLOATING TERMINAL kbUp left",
-        "STATUS shape≠layout: FLOATING TERMINAL kbUp right",
-        "STATUS shape≠layout: FLOATING TERMINAL kbUp top"));
+        "KEYBOARD shape≠frame: FLOATING TERMINAL top"));
 
     private static final Set<String> FOUND = new TreeSet<>();
     /** One case per key found: the fixture and the two numbers, for the message. */
@@ -200,12 +180,6 @@ public class RestCardsParityTest {
         return Math.max(0, back - front);
     }
 
-    private static boolean statusOnPlank(PlaceLayout layout) {
-        List<Element> bottom = EdgeStackPolicy.stack(layout, Edge.BOTTOM);
-        return bottom.contains(Element.STATUS)
-            && !AccessoryStackLayoutPolicy.statusKeepsOwnGlass(bottom);
-    }
-
     private Views views(PageRef page, boolean up, boolean floating, StackLayout.Input pass) {
         Views v = new Views();
         PlaceLayout layout = f.layoutOf(page);
@@ -238,14 +212,13 @@ public class RestCardsParityTest {
         v.columnBottom = v.containerH - insets.stackPaddingPx - insets.keyboardColumnMarginPx;
         v.columnTop = v.columnBottom - v.columnH;
         v.sideMargin = DockHostBounds.sideMarginPx(v.floats, v.dock.horizontalInsetPx);
-        int statusAbove = statusOnPlank(layout) ? 0 : v.r.statusBandPx;
         v.unified = !v.r.bandsUnderKeyboard
             && ChromePolicy.shouldUseUnifiedDefaultKeyboardGlassSurface(pass.toolbarShown, up,
                 floating, true, HomeKeyboardCover.liftsRows(page.kind, pass.homeKeyboardAlwaysOn));
         v.rowsDrop = HomeKeyboardCover.rowsDropPx(
             HomeKeyboardCover.liftsRows(page.kind, pass.homeKeyboardAlwaysOn), v.kbLaid,
             StackScene.keyboardTranslationPx(0f, v.kbDown));
-        v.hostTop = statusAbove + v.dock.slabTopInsetPx + v.slack;
+        v.hostTop = v.dock.slabTopInsetPx + v.slack;
         v.hostBottom = v.unified || v.dockFoot ? v.containerH : v.columnTop;
         v.hostLaidOut = v.containerLaidOut && pass.toolbarShown && v.hostBottom > v.hostTop;
         v.underBottom = v.columnBottom - v.r.underKeyboardBottomMarginPx;
@@ -307,7 +280,6 @@ public class RestCardsParityTest {
     private ChromeShape shape(PageRef page, boolean up, boolean floating,
                               StackLayout.Input pass, DockLayout dock, float cornersPx) {
         PlaceLayout layout = f.layoutOf(page).withKeyboardShown(up);
-        float status = StatusBarEdgeGeometry.thicknessPx(Edge.TOP, floating, false, f.density);
         float apps = bandOf(Element.APPS, dock, pass);
         // The activity measures the A-Z bar's own host off the dock (chromeThicknessPx): its
         // letter band there, the dock's band on it.
@@ -317,7 +289,7 @@ public class RestCardsParityTest {
                     false, false, f.density) : 0f;
         float keyboard = up ? pass.keyboardHeightPx : 0f;
         return LiveChromeShape.of(layout, floating ? LayoutStyle.FLOATING : LayoutStyle.DOCKED,
-            f.widthPx, f.heightPx, ChromeShapeModel.Thickness.of(status, status, apps, apps, az,
+            f.widthPx, f.heightPx, ChromeShapeModel.Thickness.of(0f, 0f, apps, apps, az,
                 az, keyboard), cornersPx,
             Math.max(0, pass.dock.rowsHalf().marginDp) * f.density, 0f, f.density, 1,
             ChromeShapeModel.SplitAxis.STACKED, 0f, null);
@@ -348,18 +320,14 @@ public class RestCardsParityTest {
 
     // ---- Two cards under Floating -------------------------------------------------------------
 
-    /** {@code page}'s rest with both sides' status flags set the way the activity sets them. */
+    /** {@code page}'s rest beside the other side's. */
     private RestCards.Rest restWithOther(PageRef page, boolean up) {
         RestCards.Rest rest = f.cardsRest(page, up, true);
-        rest.statusOnDockPlank = statusOnPlank(f.layoutOf(page));
-        PageRef otherPage = page.isHome() ? PageRef.TERMINAL : PageRef.HOME;
-        rest.other.statusOnDockPlank = statusOnPlank(f.layoutOf(otherPage));
         return rest;
     }
 
     private RestCards.Rest restAlone(PageRef page, boolean up) {
         RestCards.Rest rest = f.cardsRestOf(page, up, true);
-        rest.statusOnDockPlank = statusOnPlank(f.layoutOf(page));
         return rest;
     }
 
@@ -479,7 +447,6 @@ public class RestCardsParityTest {
         PlaceLayout layout = f.layoutOf(page);
         // One side alone: today's views, whatever the two-card rule says (checkApart holds that).
         RestCards.Rest rest = f.cardsRestOf(page, up, floating);
-        rest.statusOnDockPlank = statusOnPlank(layout);
         RestCards cards = RestCards.of(rest);
         Views v = views(page, up, floating, pass);
         final int w = f.widthPx;
@@ -582,31 +549,6 @@ public class RestCardsParityTest {
         // The A-Z bar: where the layout stands it and which card carries it.
         checkAz(at, layout, cards, v, pass);
 
-        // The status bar.
-        RestCards.Card statusCard = cards.card(CardId.STATUS);
-        boolean statusTop = EdgeStackPolicy.stack(layout, Edge.TOP).contains(Element.STATUS);
-        assertEquals(at + " status card", statusTop, statusCard != null);
-        if (statusCard != null) {
-            int t = StatusBarEdgeGeometry.thicknessPx(Edge.TOP, floating, false, f.density);
-            assertBox(at + " status", new Box(0, 0, w, t), statusCard.box);
-            assertBox(at + " status laid out", new Box(0, 0, w, t),
-                cards.laidOut(StackView.STATUS_BAR));
-            ChromeShape shape = shape(page, up, floating, pass, v.dock, cornersPx);
-            ChromeShape.Piece piece = shape.piece(PieceId.STATUS);
-            assertNotNull(at, piece);
-            assertEquals(at + " status corners", piece.corners, statusCard.corners);
-            for (Edge e : Edge.values())
-                assertEquals(at + " status " + e, piece.kind(e), statusCard.edge(e));
-            // The shape model's own box for the bar against where the bar is laid out.
-            String key = "STATUS shape≠layout: " + (floating ? "FLOATING" : "DOCKED") + " "
-                + page + " " + (up ? "kbUp" : "kbDown");
-            note(key, "left", piece.box.left, statusCard.box.left);
-            note(key, "top", piece.box.top, statusCard.box.top);
-            note(key, "right", piece.box.right, statusCard.box.right);
-            note(key, "bottom", piece.box.bottom, statusCard.box.bottom);
-        } else {
-            assertNull(at + " status laid out", cards.laidOut(StackView.STATUS_BAR));
-        }
         assertEquals(at, page, cards.page());
     }
 

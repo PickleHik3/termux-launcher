@@ -438,14 +438,12 @@ public final class ControlBarPlacement {
 
     /**
      * A Home page's top inset with the top status bar's band ({@link #statusTopBandPx}) over it:
-     * its own inset, or, where the band reaches further below the page's top
-     * ({@code pageTopInWindowPx}), down to the band, so every widget keeps its cell and nothing
-     * sits under the bar. With no band it is exactly its own.
+     * what the band reaches below the page's top ({@code pageTopInWindowPx}), so every widget
+     * keeps its cell and nothing sits under the bar. With no band it is 0.
      */
-    public static int homeTopInsetPx(int ownInsetPx, int statusBandPx, int pageTopInWindowPx) {
-        int own = Math.max(0, ownInsetPx);
-        if (statusBandPx <= 0) return own;
-        return Math.max(own, statusBandPx - Math.max(0, pageTopInWindowPx));
+    public static int homeTopInsetPx(int statusBandPx, int pageTopInWindowPx) {
+        if (statusBandPx <= 0) return 0;
+        return Math.max(0, statusBandPx - Math.max(0, pageTopInWindowPx));
     }
 
     /** A page's bottom inset {@code pageInsetPx} with the bar standing in it: never under the bar. */

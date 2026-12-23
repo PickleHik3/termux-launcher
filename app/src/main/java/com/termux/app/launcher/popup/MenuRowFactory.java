@@ -3,7 +3,6 @@ package com.termux.app.launcher.popup;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.LinearLayout;
@@ -13,7 +12,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
-import com.google.android.material.divider.MaterialDivider;
 import com.google.android.material.shape.MaterialShapeDrawable;
 import com.termux.app.chrome.ChromeShade;
 import com.termux.app.material.M3;
@@ -105,16 +103,6 @@ public final class MenuRowFactory {
     /** The M3 text colour of a menu row: {@code colorOnSurface}. */
     private int rowInk() {
         return M3.onSurface(context);
-    }
-
-    /** Group separator between two groups of rows, the theme's divider. */
-    public void addDivider(@NonNull LinearLayout shell) {
-        MaterialDivider divider = new MaterialDivider(context);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(dp(8), dp(5), dp(8), dp(4));
-        divider.setLayoutParams(lp);
-        shell.addView(divider);
     }
 
     /** Loads a menu glyph, tints it to {@code color} (alpha respected) and bounds it to {@code sizePx}. */

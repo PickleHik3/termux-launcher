@@ -190,12 +190,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         /** The finger holding the menu travelled on and lifted the icon: the menu closes. */
         default void dismissHomeAppMenu() { }
-        /**
-         * The status chrome along the top of the screen, on screen, where the Remove and Uninstall
-         * targets go while a Home icon is dragged. False when there is none along the top; the
-         * targets then sit just under the system bar.
-         */
-        default boolean homeDropTargetBand(@NonNull Rect outOnScreen) { return false; }
         /** What the terminal is wearing, for the targets to wear the notice pill's dress. */
         @Nullable default com.termux.app.notice.TerminalDress.Source homeDropTargetDress() {
             return null;
@@ -809,26 +803,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     public void setFolderStyle(@NonNull HomeFolderDensity density) {
         folderDensity = density;
-    }
-
-    /** The page bar under the grid: what the wall has pages for and where the user is. */
-    public void setPageBar(@Nullable com.termux.app.wall.pageswitch.PageBarModel model) {
-        pane.setPageBar(model);
-    }
-
-    /** Where a touch on the page bar goes. */
-    public void setPageBarEntry(@Nullable com.termux.app.wall.pageswitch.PageBarView.Entry entry) {
-        pane.setPageBarEntry(entry);
-    }
-
-    /** The glyphs under the grid, or none (Settings › Home › Page indicator). */
-    public void setPageIndicator(@NonNull com.termux.app.launcher.home.HomePageIndicator indicator) {
-        pane.setPageIndicator(indicator);
-    }
-
-    /** Under the Marks look Home gives the pill's band to its grid (Status bar card › Page bar). */
-    public void setPageBarLook(@NonNull com.termux.app.wall.pageswitch.PageBarLook look) {
-        pane.setPageBarLook(look);
     }
 
     /** How Home's app icons and folders are drawn (Settings › Home › Icons and labels). */
@@ -2388,7 +2362,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** The folder popup's look when the host lends none: light ink on the default glass. */
     private static final com.termux.app.launcher.popup.AnchoredMenuTheme PLAIN_MENU_THEME =
         new com.termux.app.launcher.popup.AnchoredMenuTheme() {
-            @Override public int textColor() { return 0xFFFFFFFF; }
             @Override public int opacityPercent() { return 85; }
             @Override public boolean blurEnabled() { return false; }
             @Override public int blurRadiusDp() { return 0; }
@@ -4062,7 +4035,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** Where the targets are, on screen, and which they are; null while none are up. */
     @Nullable private HomeDropTargets.Layout dropLayout;
     @Nullable private List<HomeDropTargets.Target> dropKinds;
-    private final Rect dropBand = new Rect();
     /** The cell the overlay's picture of the dragged icon stands in for, hidden meanwhile. */
     @Nullable private View carriedCell;
     private final int[] carriedLocation = new int[2];
@@ -4215,9 +4187,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * Puts the targets up in the band the status chrome occupies along the top (or just under the
-     * system bar without one): Remove, and Uninstall for an app that can be uninstalled. Measured
-     * and placed once here; the drag only hit-tests them.
+     * Puts the targets up just under the system bar: Remove, and Uninstall for an app that can be
+     * uninstalled. Measured and placed once here; the drag only hit-tests them.
      */
     private void showDropTargets(@NonNull LauncherWidgetRecord record, float rawX, float rawY) {
         LiftOverlay overlay = liftOverlay;
@@ -4227,8 +4198,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         List<HomeDropTargets.Target> kinds = LiftDropPolicy.targetsFor(record.isFolder()
             ? LiftDropPolicy.Item.HOME_FOLDER : LiftDropPolicy.Item.HOME_APP, canUninstall(record));
-        Rect band = host.homeDropTargetBand(dropBand) && !dropBand.isEmpty() ? dropBand : null;
-        HomeDropTargets.Layout layout = overlay.showTargets(kinds, band,
+        HomeDropTargets.Layout layout = overlay.showTargets(kinds,
             host.homeDropTargetDress(), !host.reducedMotion());
         if (layout == null) return;
         dropLayout = layout;

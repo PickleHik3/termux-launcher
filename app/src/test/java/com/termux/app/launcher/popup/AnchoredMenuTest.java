@@ -548,7 +548,6 @@ public class AnchoredMenuTest {
     }
 
     private static class FixedTheme implements AnchoredMenuTheme {
-        @Override public int textColor() { return 0xFFEEEEEE; }
         @Override public int opacityPercent() { return 80; }
         @Override public boolean blurEnabled() { return false; }
         @Override public int blurRadiusDp() { return 0; }

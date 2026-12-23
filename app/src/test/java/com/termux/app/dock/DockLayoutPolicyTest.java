@@ -38,7 +38,7 @@ public class DockLayoutPolicyTest {
     @Parameterized.Parameters(name = "{0} preset={1} capsule={2} appsRowOnEdge={3} cutout={4}")
     public static List<Object[]> cases() {
         // preset, capsule, appsRowOnEdge, appsBar, hint, azRow, band, inset, capsuleContentInset,
-        // appsTop, appsBottom, combined, compactStatusBar, iconScale, icon
+        // appsTop, appsBottom, combined, iconScale, icon
         // With the apps row on an edge the letters are the dock's top row and wear a 6dp crown
         // (17px): 52 -> 69, and the stack grows with it.
         // The band under the apps row is the page ticks' own strip (9dp = 25px) rather than the
@@ -54,24 +54,24 @@ public class DockLayoutPolicyTest {
         // — the pair of them — is `icon + 50`, 9px shorter than the `icon + 34` plus a 25px band
         // it used to be. A rail carries no strip across its row axis, so its columns keep 17.
         Object[][] rows = {
-            {1.72f, false, false, 100, 75, 52, 25, 0, 67, 25, 25, 177, 88, 1.3068f, 75},
-            {1.72f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 69, 88, 1.3068f, 75},
-            {1.72f, true, false, 108, 83, 52, 25, 28, 67, 25, 25, 185, 83, 1.7252f, 83},
-            {1.72f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 69, 83, 1.7252f, 83},
-            {1.95f, false, false, 116, 91, 52, 25, 0, 67, 25, 25, 193, 88, 1.487604f, 91},
-            {1.95f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 69, 88, 1.487604f, 91},
-            {1.95f, true, false, 121, 96, 52, 25, 28, 67, 25, 25, 198, 83, 1.9633334f, 96},
-            {1.95f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 69, 83, 1.9633334f, 96},
-            {2.18f, false, false, 135, 110, 52, 25, 0, 67, 25, 25, 212, 88, 1.68f, 110},
-            {2.18f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 69, 88, 1.68f, 110},
-            {2.18f, true, false, 133, 108, 52, 25, 28, 67, 25, 25, 210, 83, 2.21312f, 108},
-            {2.18f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 69, 83, 2.21312f, 108},
+            {1.72f, false, false, 100, 75, 52, 25, 0, 67, 25, 25, 177, 1.3068f, 75},
+            {1.72f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 69, 1.3068f, 75},
+            {1.72f, true, false, 108, 83, 52, 25, 28, 67, 25, 25, 185, 1.7252f, 83},
+            {1.72f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 69, 1.7252f, 83},
+            {1.95f, false, false, 116, 91, 52, 25, 0, 67, 25, 25, 193, 1.487604f, 91},
+            {1.95f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 69, 1.487604f, 91},
+            {1.95f, true, false, 121, 96, 52, 25, 28, 67, 25, 25, 198, 1.9633334f, 96},
+            {1.95f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 69, 1.9633334f, 96},
+            {2.18f, false, false, 135, 110, 52, 25, 0, 67, 25, 25, 212, 1.68f, 110},
+            {2.18f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 69, 1.68f, 110},
+            {2.18f, true, false, 133, 108, 52, 25, 28, 67, 25, 25, 210, 2.21312f, 108},
+            {2.18f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 69, 2.21312f, 108},
             // Docked at 2.45 was past its old cap (2.36), where the curve stood still at 128px;
             // with the larger top it is inside the stretch and draws the extended curve's icon.
-            {2.45f, false, false, 164, 139, 52, 25, 0, 67, 25, 25, 241, 88, 1.9960802f, 139},
-            {2.45f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 69, 88, 1.9960802f, 139},
-            {2.45f, true, false, 147, 122, 52, 25, 28, 67, 25, 25, 224, 83, 2.508f, 122},
-            {2.45f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 69, 83, 2.508f, 122},
+            {2.45f, false, false, 164, 139, 52, 25, 0, 67, 25, 25, 241, 1.9960802f, 139},
+            {2.45f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 69, 1.9960802f, 139},
+            {2.45f, true, false, 147, 122, 52, 25, 28, 67, 25, 25, 224, 2.508f, 122},
+            {2.45f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 69, 2.508f, 122},
         };
         List<Object[]> cases = new ArrayList<>();
         for (int cutoutPx : new int[]{0, 44}) {
@@ -96,11 +96,10 @@ public class DockLayoutPolicyTest {
     @Parameterized.Parameter(9) public int expectedAppsTopPx;
     @Parameterized.Parameter(10) public int expectedAppsBottomPx;
     @Parameterized.Parameter(11) public int expectedCombinedPx;
-    @Parameterized.Parameter(12) public int expectedCompactStatusPx;
-    @Parameterized.Parameter(13) public float expectedIconScale;
+    @Parameterized.Parameter(12) public float expectedIconScale;
     /** What each preset's icon has always been: the pin that keeps this change to the air alone. */
-    @Parameterized.Parameter(14) public int expectedIconPx;
-    @Parameterized.Parameter(15) public int cutoutPx;
+    @Parameterized.Parameter(13) public int expectedIconPx;
+    @Parameterized.Parameter(14) public int cutoutPx;
 
     private DockLayout compute() {
         return DockLayoutPolicy.compute(inputs(preset, capsule, appsRowOnEdge)
@@ -157,7 +156,6 @@ public class DockLayoutPolicyTest {
         assertEquals("appsTopPaddingPx", expectedAppsTopPx, l.appsTopPaddingPx);
         assertEquals("appsBottomPaddingPx", expectedAppsBottomPx, l.appsBottomPaddingPx);
         assertEquals("capsuleBottomGapPx", 17, l.capsuleBottomGapPx);
-        assertEquals("compactStatusBarHeightPx", expectedCompactStatusPx, l.compactStatusBarHeightPx);
         // The capsule margin is the inset as if the capsule style were selected, either way.
         assertEquals("capsuleHorizontalMarginPx", 28, l.capsuleHorizontalMarginPx);
     }

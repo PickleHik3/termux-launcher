@@ -27,12 +27,4 @@ public final class SeamFade {
         return t * t * (3f - 2f * t);
     }
 
-    /**
-     * How much of the surface shows at {@code share} when it stands on one end only or on both:
-     * fading in toward a half that has it, out toward one that has none, whole where both do.
-     */
-    public static float presence(boolean hereShown, boolean thereShown, float share) {
-        float s = share < 0f ? 0f : share > 1f ? 1f : share;
-        return (hereShown ? 1f - s : 0f) + (thereShown ? s : 0f);
-    }
 }

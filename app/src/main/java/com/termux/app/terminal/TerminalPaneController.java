@@ -1,65 +1,31 @@
 package com.termux.app.terminal;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.graphics.Canvas;
-import android.graphics.ColorFilter;
-import android.graphics.PixelFormat;
 import android.graphics.drawable.Drawable;
 import android.graphics.Color;
-import android.graphics.Outline;
-import android.graphics.Paint;
-import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
-import android.os.Trace;
-import android.view.Gravity;
-import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
-import android.view.TouchDelegate;
 import android.view.View;
-import android.view.ViewPropertyAnimator;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-import android.view.ViewOutlineProvider;
-import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
-import android.widget.ImageButton;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.ColorUtils;
-import androidx.core.view.OneShotPreDrawListener;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.DockPlankController;
-import com.termux.app.chrome.CornerHold;
-import com.termux.app.chrome.CornerTabGeometry;
-import com.termux.app.chrome.CornerTabGlyphs;
-import com.termux.app.chrome.CornerZones;
-import com.termux.app.chrome.PaneCornerHold;
 import com.termux.app.chrome.LiveChromeShape;
-import com.termux.app.haptics.Haptics;
-import com.termux.app.launcher.popup.AnchoredMenu;
-import com.termux.app.launcher.popup.AnchoredMenuTheme;
-import com.termux.app.launcher.popup.MenuRowFactory;
-import com.termux.app.launcher.popup.MenuSpec;
-import com.termux.app.material.M3;
-import com.termux.app.wall.PaneControlsView;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TextStyle;
-import com.termux.view.HoldTiming;
 import com.termux.view.KittyCursorTrail;
 import com.termux.view.TerminalView;
 
@@ -68,7 +34,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Owns the terminals that Terminal widgets and Workspace panes host.
@@ -134,7 +99,7 @@ public class TerminalPaneController {
         void onActivePaneChanged();
         /**
          * A touch moved focus to another pane of the window already shown ({@link
-         * PaneFocusNotice.Kind#PANE}): what is keyed off the active view, and the window chips.
+         * PaneFocusNotice.Kind#PANE}): what is keyed off the active view.
          */
         default void onActivePaneMoved() { onActivePaneChanged(); }
         /** The set of windows/panes changed; activity should rebuild the drawer. */
@@ -2175,18 +2140,6 @@ public class TerminalPaneController {
         return true;
     }
 
-    /** Whether the font toggle has a pane to act on: a focused pane that is not the scratchpad. */
-    public boolean canToggleActivePaneCompact() {
-        Leaf leaf = fontSizeLeaf();
-        return leaf != null && !isScratchpadLeaf(leaf);
-    }
-
-    /** Whether the focused pane is at the Compact size the font toggle gave it. */
-    public boolean isActivePaneCompact() {
-        Leaf leaf = fontSizeLeaf();
-        return leaf != null && FontCompactPolicy.isCompact(leaf.compactReturn);
-    }
-
     /**
      * The font toggle on the focused pane: its own size and Compact, back and forth, through the
      * same per-pane size the zoom pins, so the shell restarts nothing and a TUI gets the normal
@@ -2238,25 +2191,6 @@ public class TerminalPaneController {
         applyCursorOwnership();
         // A glow made while the page is parked off screen starts held, not pulsing unseen.
         applyAttentionHold();
-    }
-
-    /** The status bar's thin row the top pane of every window holds ({@link #setStatusRowPx}). */
-    private int mStatusRowPx;
-
-    /**
-     * Gives every pane along the top of every window (StatusRowPane.alongTop: the columns along
-     * its tiled tree's top, or the maximized or stacked pane alone) the status bar's thin row above
-     * its content, and every other pane none (PaneRowPolicy.paneTopInsetPx), so the first lines of
-     * text along the top line up. Under three or more columns their cards also start below the row,
-     * which stands above them as a band (PaneRowPolicy.cardTopPx). Floats never hold it.
-     * Neighbour windows hold it too, so the window a slide brings in is the window that lands.
-     * Only a change re-dresses, so the terminals take their rows once per change of place.
-     */
-    public void setStatusRowPx(int rowPx) {
-        int row = Math.max(0, rowPx);
-        if (row == mStatusRowPx) return;
-        mStatusRowPx = row;
-        updateActiveBorders();
     }
 
     /**

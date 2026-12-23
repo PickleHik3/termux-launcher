@@ -236,10 +236,4 @@ public class CrossingPathTest {
         assertEquals(Verb.NONE, status(false, false, true, true));
     }
 
-    @Test public void aStayingBarCrossfadesOnlyWhatDiffers() {
-        assertTrue(CrossingPath.statusCrossfades(Verb.STAY, 1, 2, true, true));
-        assertTrue(CrossingPath.statusCrossfades(Verb.STAY, 1, 1, true, false));
-        assertFalse(CrossingPath.statusCrossfades(Verb.STAY, 1, 1, true, true));
-        assertFalse(CrossingPath.statusCrossfades(Verb.RIDE, 1, 2, true, false));
-    }
 }

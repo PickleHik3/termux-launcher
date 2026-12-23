@@ -47,7 +47,6 @@ public class SurfaceDirtyLedgerTest {
             assertFalse(backdrop.name(), ledger.lastManagedSource(backdrop));
             assertTrue(backdrop.name(), ledger.matchesLastRect(backdrop, new Rect()));
         }
-        assertTrue(ledger.isFrostDirty());
     }
 
     @Test
@@ -110,30 +109,25 @@ public class SurfaceDirtyLedgerTest {
     }
 
     @Test
-    public void allFrostCropsShareOneDirtyFlagBecauseTheyShareOneBlurredFrame() {
+    public void aNewFrameLeavesTheFrostsRectAndRadiusMemosAlone() {
         Rect palette = new Rect(0, 0, 100, 100);
         ledger.recordFrostRect(SurfaceDirtyLedger.FrostRect.COMMAND_PALETTE, palette);
         ledger.setFrostRadiusDp(SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE, 12);
-        ledger.clearFrostDirty();
-        assertFalse(ledger.isFrostDirty());
-
         ledger.markFrostDirty();
 
-        assertTrue(ledger.isFrostDirty());
-        // The geometry and radius memos survive; only the "is the frame still good" answer changed.
         assertTrue(ledger.matchesFrostRect(SurfaceDirtyLedger.FrostRect.COMMAND_PALETTE, palette));
         assertEquals(12, ledger.frostRadiusDp(SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE));
     }
 
     @Test
     public void frostRectsAreTrackedPerSurface() {
-        Rect status = new Rect(0, 0, 100, 40);
-        ledger.recordFrostRect(SurfaceDirtyLedger.FrostRect.TOP_PANE_STATUS, status);
+        Rect drawer = new Rect(0, 0, 100, 40);
+        ledger.recordFrostRect(SurfaceDirtyLedger.FrostRect.APP_DRAWER, drawer);
 
-        assertTrue(ledger.matchesFrostRect(SurfaceDirtyLedger.FrostRect.TOP_PANE_STATUS, status));
-        assertFalse(ledger.matchesFrostRect(SurfaceDirtyLedger.FrostRect.TOP_PANE_WINDOW_BAR, status));
+        assertTrue(ledger.matchesFrostRect(SurfaceDirtyLedger.FrostRect.APP_DRAWER, drawer));
+        assertFalse(ledger.matchesFrostRect(SurfaceDirtyLedger.FrostRect.TERMINAL_SHEET, drawer));
 
-        ledger.clearFrostRect(SurfaceDirtyLedger.FrostRect.TOP_PANE_STATUS);
-        assertFalse(ledger.matchesFrostRect(SurfaceDirtyLedger.FrostRect.TOP_PANE_STATUS, status));
+        ledger.clearFrostRect(SurfaceDirtyLedger.FrostRect.APP_DRAWER);
+        assertFalse(ledger.matchesFrostRect(SurfaceDirtyLedger.FrostRect.APP_DRAWER, drawer));
     }
 }

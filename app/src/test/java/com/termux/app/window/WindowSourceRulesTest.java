@@ -51,7 +51,6 @@ public class WindowSourceRulesTest {
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> place",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
-        "chrome <-> statusbar",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> surfaces",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
@@ -65,7 +64,6 @@ public class WindowSourceRulesTest {
         // page and element edge: cut as the page steps (5 to 7) land
         "dock <-> place",
         // page and element edge: cut as the page steps (5 to 7) land
-        "dock <-> statusbar",
         // element edge: cut when either side takes a Host
         "fragments <-> launcher",
         // element edge: cut when either side takes a Host
@@ -77,7 +75,6 @@ public class WindowSourceRulesTest {
         // element edge: cut when either side takes a Host
         "launcher <-> launcherctl",
         // page and element edge: cut as the page steps (5 to 7) land
-        "launcher <-> statusbar",
         // element edge: cut when either side takes a Host
         "launcher <-> surfaces",
         // page and element edge: cut as the page steps (5 to 7) land
@@ -97,9 +94,7 @@ public class WindowSourceRulesTest {
         // element edge: cut when either side takes a Host
         "sound <-> x11",
         // page and element edge: cut as the page steps (5 to 7) land
-        "statusbar <-> surfaces",
         // page and element edge: cut as the page steps (5 to 7) land
-        "statusbar <-> terminal",
         // page and element edge: cut as the page steps (5 to 7) land
         "terminal <-> theme",
         // page and element edge: cut as the page steps (5 to 7) land
@@ -204,7 +199,6 @@ public class WindowSourceRulesTest {
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/terminal/TerminalCommandPaletteController.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
-        "app/terminal/TerminalWindowBar.java:2",
         // Workspace Trackpad's pointer motion to a Linux window, once a frame with the last position
         "app/tiling/desktop/WorkspaceTrackpad.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
@@ -247,7 +241,6 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/notice/AppNoticeHostView.java:1",
         // Z doubles as draw order: the row stacks are being rebuilt
-        "app/place/EdgeStackView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/setup/AppearanceResetCard.java:1",
         // elevation for a shadow or lift: classify when its layer moves
@@ -274,9 +267,7 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalSheetController.java:1",
         // the lifted chip's shadow (it draws last by the strip's draw order)
-        "app/terminal/TerminalWindowBar.java:3",
         // the raised glass's lift shadow on the key's page bar (its child; the bar's layer orders it)
-        "app/wall/pageswitch/PageBarView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/inappkeyboard/voice/VoiceListeningIndicator.java:1",
         // elevation for a shadow or lift: classify when its layer moves
@@ -306,7 +297,6 @@ public class WindowSourceRulesTest {
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/place/CrossingController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/statusbar/StatusBarController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/surfaces/SurfaceEditorController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
@@ -510,26 +500,6 @@ public class WindowSourceRulesTest {
         }
         assertTrue("the landing re-reads the pages at every commit",
             !activity.substring(open, end).contains("refreshPages()"));
-    }
-
-    @Test
-    public void theBarsHaveNoWallpaperTwin() throws IOException {
-        Path layout = root().resolve("../../../../main/res/layout/activity_termux.xml").normalize();
-        String xml = new String(Files.readAllBytes(layout), java.nio.charset.StandardCharsets.UTF_8);
-        List<String> problems = new ArrayList<>();
-        for (String twin : new String[]{"terminal_status_bar_wallpaper_backdrop",
-            "terminal_window_bar_wallpaper_backdrop", "terminal_window_bar_wallpaper_backdrop_side"}) {
-            if (xml.contains("@+id/" + twin + "\"")) problems.add("twin still declared: " + twin);
-        }
-        for (String glass : new String[]{"terminal_status_bar_glass_surface",
-            "terminal_window_bar_background", "terminal_window_bar_background_side"}) {
-            java.util.regex.Matcher tag = java.util.regex.Pattern
-                .compile("<([\\w.]+)[^>]*?@\\+id/" + glass + "\"", java.util.regex.Pattern.DOTALL)
-                .matcher(xml);
-            if (!tag.find() || !"com.termux.app.chrome.BarGlassView".equals(tag.group(1)))
-                problems.add(glass + " is not a BarGlassView");
-        }
-        assertNone(problems);
     }
 
     /**

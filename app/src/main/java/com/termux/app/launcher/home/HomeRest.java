@@ -23,6 +23,6 @@ public final class HomeRest {
             && (in.floatAsksKeyboard || in.homeAlwaysOn || in.keyboardRemembered);
         PageKind keys = in.floatFocused
             ? (in.floatIsDisplay ? PageKind.DISPLAY : PageKind.TERMINAL) : PageKind.HOME;
-        return new Rest(keyboardUp, keys, true, in.barShown, true, PageKind.HOME);
+        return new Rest(keyboardUp, keys, true, PageKind.HOME);
     }
 }

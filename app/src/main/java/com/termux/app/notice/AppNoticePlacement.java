@@ -41,7 +41,6 @@ public final class AppNoticePlacement implements View.OnLayoutChangeListener {
     static final int[] DEFAULT_CHROME_IDS = {
         com.termux.shared.R.id.toolbar_container,
         com.termux.shared.R.id.toolbar,
-        com.termux.R.id.terminal_window_bar_host,
     };
 
     /** Air between the chrome's bottom edge and the pill. */

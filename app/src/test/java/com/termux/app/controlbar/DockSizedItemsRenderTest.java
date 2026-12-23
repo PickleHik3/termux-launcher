@@ -301,9 +301,6 @@ public class DockSizedItemsRenderTest {
             @Override public boolean skipPrevious() { acts.add("previous"); return true; }
             @Override public boolean togglePlayPause(boolean play) { acts.add(play ? "play" : "pause"); return true; }
             @Override public boolean skipNext() { acts.add("next"); return true; }
-            @Override public boolean dismissPinned(@NonNull String key, boolean clear) { return false; }
-            @Override public boolean openPinned(@NonNull String key) { return false; }
-            @Override public void refreshPinned() {}
             @Override public void resyncMedia() {}
         });
         try {

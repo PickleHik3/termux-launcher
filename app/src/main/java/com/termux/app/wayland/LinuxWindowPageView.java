@@ -79,10 +79,8 @@ public final class LinuxWindowPageView extends PaneContentFrame
     private boolean embedded;
     /** The page wears no dress of its own ({@link #setBare}). */
     private boolean bare;
-    /** The page is a Float on Home (#388): the Float's titlebar is its top, so nothing above the app. */
+    /** The page is a Float on Home (#388): its corners are the Float's. */
     private boolean floating;
-    /** The status row's room at the top, as the Terminal's top pane holds it. */
-    private int topInsetPx;
 
     public LinuxWindowPageView(@NonNull Context context, @NonNull Host host) {
         super(context);
@@ -97,7 +95,6 @@ public final class LinuxWindowPageView extends PaneContentFrame
         slot = new FrameLayout(context);
         LayoutParams slotParams = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT);
-        slotParams.topMargin = slotTop();
         addView(slot, slotParams);
         cornerMask = new PaneGlassBackdropView(context);
         cornerMask.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -151,46 +148,11 @@ public final class LinuxWindowPageView extends PaneContentFrame
     }
 
     /**
-     * Makes this page a Float's picture (#388): the Float's titlebar is its top, so the status
-     * row's room above the app's pixels goes. Set before it shows, and back with {@code false}
-     * when the window returns to a row or a split; compares first.
+     * Makes this page a Float's picture (#388), whose corners are the Float's. Set before it
+     * shows, and back with {@code false} when the window returns to a row or a split.
      */
     public void setFloating(boolean floating) {
-        if (this.floating == floating) return;
         this.floating = floating;
-        LayoutParams lp = (LayoutParams) slot.getLayoutParams();
-        int top = slotTop();
-        if (lp.topMargin != top) {
-            lp.topMargin = top;
-            slot.setLayoutParams(lp);
-        }
-    }
-
-    /** Where the app's pixels start: below the status row's room, or the top of a Float's picture. */
-    private int slotTop() {
-        return floating ? 0 : LinuxWindowRow.slotTopPx(topInsetPx);
-    }
-
-    /**
-     * Holds the app's slot {@code px} below the top, where the status bar
-     * stands as the row in the pane (the room the Terminal's top pane holds: PaneRowPolicy
-     * .paneTopInsetPx); 0 gives it back. Compares first; lays out only on a change.
-     */
-    public void setTopInsetPx(int px) {
-        int inset = Math.max(0, px);
-        if (inset == topInsetPx) return;
-        topInsetPx = inset;
-        LayoutParams lp = (LayoutParams) slot.getLayoutParams();
-        int top = slotTop();
-        if (lp.topMargin != top) {
-            lp.topMargin = top;
-            slot.setLayoutParams(lp);
-        }
-    }
-
-    /** The slot's height on a page {@code pageHeight} px high: below the status row's room. */
-    int slotHeightFor(int pageHeight) {
-        return Math.max(0, pageHeight - LinuxWindowRow.slotTopPx(topInsetPx));
     }
 
     /**
@@ -347,7 +309,7 @@ public final class LinuxWindowPageView extends PaneContentFrame
     @Override
     public Rest rest(@NonNull Rest.Inputs in) {
         boolean keyboardUp = !in.overviewPreviewing && in.keyboardRemembered && !in.minimal;
-        return new Rest(keyboardUp, PageKind.TERMINAL, false, in.barShown, true, PageKind.TERMINAL);
+        return new Rest(keyboardUp, PageKind.TERMINAL, false, PageKind.TERMINAL);
     }
 
     @Override public void onFront() { host.frontChanged(true); }

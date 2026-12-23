@@ -2,7 +2,6 @@ package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -227,7 +226,7 @@ public class ChromeInkBandsTest {
      */
     @Test
     public void theTerminalPaneVotesInTheChromesPolarity() {
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
         assertEquals(ChromeInk.Polarity.PALE_INK, ink.polarity());
 
@@ -239,7 +238,7 @@ public class ChromeInkBandsTest {
     /** And so does the keyboard. */
     @Test
     public void theKeyboardVotesInTheChromesPolarity() {
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
         assertEquals(ChromeInk.Polarity.PALE_INK, ink.polarity());
 
@@ -260,7 +259,7 @@ public class ChromeInkBandsTest {
         int ceiling = Math.round(255f * (77f / 255f + 0.15f));
         for (int i = 0; i < levels.length; i++) {
             surfaces.legibility = levels[i];
-            OnGlass.Resolution status = ink.onGlass(GlassBackdropCache.Band.STATUS_BAR,
+            OnGlass.Resolution status = ink.onGlass(GlassBackdropCache.Band.DOCK,
                 STATUS_RECT, LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
             assertEquals(body[i], status.target, 1e-9);
             assertTrue(levels[i] + ": " + status, status.ratio >= body[i] || status.shortfall);
@@ -271,17 +270,6 @@ public class ChromeInkBandsTest {
             assertTrue(levels[i] + " pane within the ceiling: " + top,
                 Color.alpha(top.veil) <= ceiling);
         }
-    }
-
-    /** A second ink on a band is held to the level too, at its own scaled tier. */
-    @Test
-    public void inkOnABandIsHeldToTheLevel() {
-        surfaces.legibility = LegibilityLevel.HARDER;
-        OnGlass.Resolution status = ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT,
-            LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
-        int glyph = ink.inkOn(status, LIGHT_INK, NIGHT_INK, OnGlass.TARGET_LARGE_TEXT);
-        assertTrue(OnGlass.ratio(glyph, status.surface)
-            >= LegibilityLevel.HARDER.target(OnGlass.TARGET_LARGE_TEXT));
     }
 
     // ------------------------------------------------------------------ root space
@@ -331,7 +319,7 @@ public class ChromeInkBandsTest {
 
         // STATUS_RECT (0,0)-(1080,96) drawn at half size about the centre.
         Rect onScreen = new Rect(270, 600, 810, 648);
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, onScreen, LIGHT_INK, NIGHT_INK,
+        ink.onGlass(GlassBackdropCache.Band.DOCK, onScreen, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
 
         assertTrue("the sampler was asked for the unscaled rect: " + wallpaper.asked,
@@ -579,17 +567,13 @@ public class ChromeInkBandsTest {
 
     @Test
     public void theBarsInkReadsNoTintWhileTheBarIsAChromeHole() {
-        assertTrue(ChromeInk.showsChromeGround(GlassBackdropCache.Band.STATUS_BAR, true, false, false));
-        assertTrue(ChromeInk.showsChromeGround(GlassBackdropCache.Band.WINDOW_BAR, true, false, false));
-        assertFalse("Docked, or without its frost, the tint shows whole",
-            ChromeInk.showsChromeGround(GlassBackdropCache.Band.WINDOW_BAR, false, true, false));
         assertFalse("Docked, the Dock is the frame",
-            ChromeInk.showsChromeGround(GlassBackdropCache.Band.DOCK, true, true, false));
+            ChromeInk.showsChromeGround(GlassBackdropCache.Band.DOCK, true, false));
         assertTrue("the Floating style's Dock card, its ink chosen on the face it shows",
-            ChromeInk.showsChromeGround(GlassBackdropCache.Band.DOCK, false, false, true));
+            ChromeInk.showsChromeGround(GlassBackdropCache.Band.DOCK, false, true));
         assertTrue("the Floating style's keyboard card",
-            ChromeInk.showsChromeGround(GlassBackdropCache.Band.KEYBOARD, false, true, false));
+            ChromeInk.showsChromeGround(GlassBackdropCache.Band.KEYBOARD, true, false));
         assertFalse("a floating keyboard, raised, shows it",
-            ChromeInk.showsChromeGround(GlassBackdropCache.Band.KEYBOARD, true, false, false));
+            ChromeInk.showsChromeGround(GlassBackdropCache.Band.KEYBOARD, false, false));
     }
 }

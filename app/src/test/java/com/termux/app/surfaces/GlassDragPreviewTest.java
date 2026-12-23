@@ -37,7 +37,7 @@ import android.app.Application;
 /**
  * A Blur or Tint drag on a card: each tick is one light glass pass at most, and the
  * work a tick cannot afford (the full glass pass with its backdrop re-cut, keyboard face sampling
- * and palette, and the window bar's full refresh) runs not at all until the release, then once.
+ * and palette, and the other surfaces' full refresh) runs not at all until the release, then once.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -108,7 +108,7 @@ public class GlassDragPreviewTest {
 
         assertFalse("the release leaves the light pass", light);
         assertEquals("the release runs the full glass pass once", 1, fullGlassPasses);
-        assertEquals("and the window bar's full refresh once", 1, fullBarRefreshes);
+        assertEquals("and the other surfaces' full refresh once", 1, fullBarRefreshes);
     }
 
     @Test
@@ -188,7 +188,7 @@ public class GlassDragPreviewTest {
                         if (light) lightGlassPasses++;
                         else fullGlassPasses++;
                         return null;
-                    case "refreshTerminalWindowBar":
+                    case "refreshSurfaces":
                         if (light) lightBarRefreshes++;
                         else fullBarRefreshes++;
                         return null;

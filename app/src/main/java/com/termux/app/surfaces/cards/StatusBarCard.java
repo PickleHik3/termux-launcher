@@ -3,36 +3,30 @@ package com.termux.app.surfaces.cards;
 import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
-import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
 import com.termux.app.statusbar.StatusRowItem;
 import com.termux.app.statusbar.StatusRowOrder;
-import com.termux.app.statusbar.TopPaneClockForm;
 import com.termux.app.surfaces.EditorRows;
 import com.termux.app.surfaces.EditorRows.Offers;
 import com.termux.app.surfaces.EditorRows.Row;
 import com.termux.app.surfaces.EditorRows.Spec;
 import com.termux.app.surfaces.rows.EditorGlyphs;
-import com.termux.app.surfaces.rows.PreviewTilesRow;
 import com.termux.app.surfaces.rows.ReorderList;
 import com.termux.app.surfaces.rows.SectionHeader;
 import com.termux.app.surfaces.rows.SegmentRow;
 import com.termux.app.surfaces.rows.FoldChoiceRow;
 import com.termux.app.surfaces.rows.SwitchChipsRow;
 import com.termux.app.surfaces.rows.TileGrid;
-import com.termux.app.terminal.TerminalClockWidget;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Calendar;
 import java.util.List;
 
 /**
@@ -208,17 +202,6 @@ public final class StatusBarCard {
         return !TERMUX_APP.STATUS_BAR_CUTOUT_OFF.equals(cutoutMode);
     }
 
-    /** The time every face tile reads, 07:48, today in the phone's own zone. */
-    @VisibleForTesting
-    static long previewTime() {
-        Calendar at = Calendar.getInstance();
-        at.set(Calendar.HOUR_OF_DAY, 7);
-        at.set(Calendar.MINUTE, 48);
-        at.set(Calendar.SECOND, 0);
-        at.set(Calendar.MILLISECOND, 0);
-        return at.getTimeInMillis();
-    }
-
     private static int indexOf(@NonNull String[] values, @Nullable String value) {
         for (int i = 0; i < values.length; i++)
             if (values[i].equals(value)) return i;
@@ -325,24 +308,6 @@ public final class StatusBarCard {
             context.getString(R.string.appearance_row_clock_face), names,
             host.choice(Row.CLOCK_FACE), index -> host.setChoice(Row.CLOCK_FACE, index));
         return new CardRowView(row.root, () -> row.select(host.choice(Row.CLOCK_FACE)));
-    }
-
-    /**
-     * One face as the bar draws it, held at 07:48 with no seconds and no period so every tile
-     * reads the same time, scaled down to its tile.
-     */
-    @NonNull
-    static View facePreview(@NonNull Context context, @NonNull String style) {
-        TerminalClockWidget clock = new TerminalClockWidget(context, null);
-        clock.setForm(TopPaneClockForm.COMPACT);
-        clock.setStyle(style);
-        clock.setUseAmPm(false);
-        clock.setSeconds(false);
-        clock.holdTime(previewTime());
-        FitFrame frame = new FitFrame(context);
-        frame.addView(clock, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.MATCH_PARENT));
-        return frame;
     }
 
     @NonNull
@@ -475,53 +440,4 @@ public final class StatusBarCard {
         });
     }
 
-    /**
-     * Holds one preview at its own width and scales it down, about its centre, until it fits the
-     * frame: a face drawn at the bar's size, shown whole on a tile.
-     */
-    static final class FitFrame extends FrameLayout {
-
-        FitFrame(@NonNull Context context) {
-            super(context);
-            setClipChildren(true);
-        }
-
-        @Override
-        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int width = MeasureSpec.getSize(widthMeasureSpec);
-            int height = MeasureSpec.getSize(heightMeasureSpec);
-            setMeasuredDimension(width, height);
-            if (getChildCount() == 0)
-                return;
-            View child = getChildAt(0);
-            child.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
-                MeasureSpec.makeMeasureSpec(Math.max(0, height), MeasureSpec.EXACTLY));
-        }
-
-        @Override
-        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-            if (getChildCount() == 0)
-                return;
-            View child = getChildAt(0);
-            int width = right - left;
-            int height = bottom - top;
-            int childWidth = child.getMeasuredWidth();
-            int childHeight = child.getMeasuredHeight();
-            int x = (width - childWidth) / 2;
-            int y = (height - childHeight) / 2;
-            child.layout(x, y, x + childWidth, y + childHeight);
-            float scale = fitScale(width, height, childWidth, childHeight);
-            child.setPivotX(childWidth / 2f);
-            child.setPivotY(childHeight / 2f);
-            child.setScaleX(scale);
-            child.setScaleY(scale);
-        }
-
-        /** The scale a {@code childW} by {@code childH} preview takes to fit; never above 1. */
-        static float fitScale(int width, int height, int childW, int childH) {
-            if (childW <= 0 || childH <= 0)
-                return 1f;
-            return Math.min(1f, Math.min(width / (float) childW, height / (float) childH));
-        }
-    }
 }

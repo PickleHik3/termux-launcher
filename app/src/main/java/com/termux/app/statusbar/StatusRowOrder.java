@@ -13,12 +13,6 @@ public final class StatusRowOrder {
 
     private StatusRowOrder() {}
 
-    /** The shipped order: the order the items are declared in. */
-    @NonNull
-    public static StatusRowItem[] defaults() {
-        return StatusRowItem.values();
-    }
-
     /** The order {@code stored} names, normalised as the class describes. */
     @NonNull
     public static StatusRowItem[] parse(@Nullable String stored) {
@@ -70,16 +64,4 @@ public final class StatusRowOrder {
         return out;
     }
 
-    /**
-     * The dots of a row whose items, in order, are shown as {@code shown}: the dot before item
-     * {@code i} shows exactly when item {@code i} shows and some shown item stands before it, so
-     * two shown neighbours have one dot between them and none is left at either end.
-     */
-    public static void dots(@NonNull boolean[] shown, @NonNull boolean[] out) {
-        boolean before = false;
-        for (int i = 0; i < shown.length; i++) {
-            out[i] = shown[i] && before;
-            before |= shown[i];
-        }
-    }
 }

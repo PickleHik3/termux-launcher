@@ -5,7 +5,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.page.PageKind;
-import com.termux.app.place.PlaceLayout;
 
 import org.junit.Test;
 
@@ -13,15 +12,15 @@ import org.junit.Test;
 public class CommitDockDressTest {
 
     private static CommitDockDress.Inputs inputs(DockStyle design, boolean drawerTile,
-                                                 int revision, boolean statusCompact,
+                                                 int revision,
                                                  boolean keyboardUp, int halfRedresses) {
         return new CommitDockDress.Inputs(PageKind.HOME, PageKind.HOME, design,
-            false, drawerTile, revision, statusCompact, PlaceLayout.Edge.TOP, keyboardUp,
+            false, drawerTile, revision, keyboardUp,
             halfRedresses);
     }
 
     private static CommitDockDress.Inputs base() {
-        return inputs(DockStyle.GLASS_TRAY, true, 3, true, false, 0);
+        return inputs(DockStyle.GLASS_TRAY, true, 3, false, 0);
     }
 
     @Test
@@ -39,25 +38,18 @@ public class CommitDockDressTest {
         dress.begin();
         dress.dressed(base());
         DockStyle other = DockStyle.values()[1];
-        assertFalse(dress.worn(inputs(other, true, 3, true, false, 0)));
-        assertFalse(dress.worn(inputs(DockStyle.GLASS_TRAY, false, 3, true, false, 0)));
-        assertFalse(dress.worn(inputs(DockStyle.GLASS_TRAY, true, 4, true, false, 0)));
-        assertFalse(dress.worn(inputs(DockStyle.GLASS_TRAY, true, 3, false, false, 0)));
-        assertFalse(dress.worn(inputs(DockStyle.GLASS_TRAY, true, 3, true, true, 0)));
+        assertFalse(dress.worn(inputs(other, true, 3, false, 0)));
+        assertFalse(dress.worn(inputs(DockStyle.GLASS_TRAY, false, 3, false, 0)));
+        assertFalse(dress.worn(inputs(DockStyle.GLASS_TRAY, true, 4, false, 0)));
+        assertFalse(dress.worn(inputs(DockStyle.GLASS_TRAY, true, 3, true, 0)));
         assertFalse("a half re-dress ran after it",
-            dress.worn(inputs(DockStyle.GLASS_TRAY, true, 3, true, false, 1)));
+            dress.worn(inputs(DockStyle.GLASS_TRAY, true, 3, false, 1)));
         assertFalse(dress.worn(new CommitDockDress.Inputs(PageKind.TERMINAL,
-            PageKind.HOME, DockStyle.GLASS_TRAY, false, true, 3, true,
-            PlaceLayout.Edge.TOP, false, 0)));
+            PageKind.HOME, DockStyle.GLASS_TRAY, false, true, 3, false, 0)));
         assertFalse(dress.worn(new CommitDockDress.Inputs(PageKind.HOME,
-            PageKind.TERMINAL, DockStyle.GLASS_TRAY, false, true, 3, true,
-            PlaceLayout.Edge.TOP, false, 0)));
+            PageKind.TERMINAL, DockStyle.GLASS_TRAY, false, true, 3, false, 0)));
         assertFalse(dress.worn(new CommitDockDress.Inputs(PageKind.HOME,
-            PageKind.HOME, DockStyle.GLASS_TRAY, true, true, 3, true,
-            PlaceLayout.Edge.TOP, false, 0)));
-        assertFalse(dress.worn(new CommitDockDress.Inputs(PageKind.HOME,
-            PageKind.HOME, DockStyle.GLASS_TRAY, false, true, 3, true,
-            PlaceLayout.Edge.BOTTOM, false, 0)));
+            PageKind.HOME, DockStyle.GLASS_TRAY, true, true, 3, false, 0)));
     }
 
     @Test

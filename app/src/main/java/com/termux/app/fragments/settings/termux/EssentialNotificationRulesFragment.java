@@ -24,7 +24,6 @@ import com.termux.R;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.statusbar.EssentialNotificationRule;
 import com.termux.app.statusbar.EssentialNotificationRules;
-import com.termux.launcherctl.LauncherCtlNotificationListener;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.List;
@@ -182,7 +181,6 @@ public class EssentialNotificationRulesFragment extends Fragment {
             AppNotice.show(context, R.string.essential_rules_full, false);
             return;
         }
-        LauncherCtlNotificationListener.requestPinnedRefresh();
         packageInput.setText("");
         keywordsInput.setText("");
         clearSwitch.setChecked(false);
@@ -242,9 +240,7 @@ public class EssentialNotificationRulesFragment extends Fragment {
         enabled.setChecked(rule.enabled);
         enabled.setContentDescription(getString(R.string.essential_rules_enabled_description, match));
         enabled.setOnCheckedChangeListener((button, checked) -> {
-            if (EssentialNotificationRules.setEnabled(prefs, rule.id, checked) != null) {
-                LauncherCtlNotificationListener.requestPinnedRefresh();
-            }
+            EssentialNotificationRules.setEnabled(prefs, rule.id, checked);
             button.post(this::rebuildRules);
         });
         LinearLayout.LayoutParams enabledParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -255,9 +251,7 @@ public class EssentialNotificationRulesFragment extends Fragment {
         remove.setContentDescription(getString(R.string.essential_rules_remove_description));
         remove.setOnClickListener(v -> {
             TaiMotion.tick(v);
-            if (EssentialNotificationRules.remove(prefs, rule.id) != null) {
-                LauncherCtlNotificationListener.requestPinnedRefresh();
-            }
+            EssentialNotificationRules.remove(prefs, rule.id);
             rebuildRules();
         });
         LinearLayout.LayoutParams removeParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);

@@ -19,10 +19,8 @@ import androidx.annotation.NonNull;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
-import com.termux.app.place.PlaceLayout;
 import com.termux.app.statusbar.StatusNotificationsMark;
 import com.termux.app.surfaces.EditorRows.Row;
-import com.termux.app.terminal.TerminalClockWidget;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import org.junit.After;
@@ -33,11 +31,9 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
-import org.robolectric.shadows.ShadowLooper;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Calendar;
 import java.util.List;
 import android.app.Application;
 
@@ -135,17 +131,6 @@ public class StatusTerminalCardsTest {
         assertEquals("3", StatusNotificationsMark.label(3));
         assertEquals("9", StatusNotificationsMark.label(9));
         assertEquals("9+", StatusNotificationsMark.label(12));
-    }
-
-    @Test
-    public void aFacePreviewShrinksToItsTileAndNeverGrows() {
-        assertEquals(0.5f, StatusBarCard.FitFrame.fitScale(50, 30, 100, 30), 1e-6f);
-        assertEquals(1f, StatusBarCard.FitFrame.fitScale(100, 40, 50, 20), 1e-6f);
-        assertEquals(0.5f, StatusBarCard.FitFrame.fitScale(100, 15, 50, 30), 1e-6f);
-        Calendar at = Calendar.getInstance();
-        at.setTimeInMillis(StatusBarCard.previewTime());
-        assertEquals(7, at.get(Calendar.HOUR_OF_DAY));
-        assertEquals(48, at.get(Calendar.MINUTE));
     }
 
     // ----------------------------------------------------------------------- status rows

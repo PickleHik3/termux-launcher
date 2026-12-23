@@ -242,27 +242,6 @@ public class SeamTravelTest {
         assertFalse(SeamTravel.statusCanArriveOver(layout(top)));
     }
 
-    @Test
-    public void theBarStandsWhereTheTerminalPageStands() {
-        for (float fraction : new float[] {0f, 0.1f, 0.5f, 0.9f, 1f}) {
-            // The terminal page comes in from the right: it is (1 - f) widths off its rest.
-            assertEquals((1f - fraction) * WIDTH,
-                SeamTravel.terminalScreenXPx(homeToTerminal(fraction), WIDTH), 0.5f);
-            // Read from the terminal's side the frame is the same, and so is the bar.
-            assertEquals((1f - fraction) * WIDTH,
-                SeamTravel.terminalScreenXPx(terminalToHome(fraction), WIDTH), 0.5f);
-        }
-        // Between two windows the bar stays put; past Home it is off to the right.
-        Frame windows = PlaceChromeTravel.at(ROW, PageKind.TERMINAL, -0.4f * WIDTH, WIDTH,
-            STATES);
-        assertEquals(0f, SeamTravel.terminalScreenXPx(windows, WIDTH), EPSILON);
-        Frame home = PlaceChromeTravel.rest(PageKind.HOME, STATES.restOf(PageKind.HOME));
-        assertEquals(WIDTH, SeamTravel.terminalScreenXPx(home, WIDTH), EPSILON);
-        Frame terminal = PlaceChromeTravel.rest(PageKind.TERMINAL,
-            STATES.restOf(PageKind.TERMINAL));
-        assertEquals(0f, SeamTravel.terminalScreenXPx(terminal, WIDTH), EPSILON);
-    }
-
     // ---- Between two Home pages (#173 slice E) ----
 
     private static final PageRef HOME_2 = PageRef.of(PageKind.HOME, 2);
@@ -314,24 +293,6 @@ public class SeamTravelTest {
             assertEquals(SeamTravel.otherHalfProgress(back, PageKind.TERMINAL),
                 SeamTravel.otherEndProgress(back, PageRef.TERMINAL), EPSILON);
         }
-    }
-
-    @Test
-    public void eachHomePageStandsWhereThePagerDrawsIt() {
-        // Shifted left: the page coming in stands on the right.
-        Frame left = pager(-300f);
-        assertEquals(1, left.towardSide);
-        assertEquals(-300f, SeamTravel.endScreenXPx(left, HOME_2, WIDTH), EPSILON);
-        assertEquals(700f, SeamTravel.endScreenXPx(left, HOME_3, WIDTH), EPSILON);
-        // Shifted right: it comes in from the left.
-        Frame right = pager(300f);
-        assertEquals(-1, right.towardSide);
-        assertEquals(300f, SeamTravel.endScreenXPx(right, HOME_2, WIDTH), EPSILON);
-        assertEquals(-700f, SeamTravel.endScreenXPx(right, HOME_3, WIDTH), EPSILON);
-        // A page the frame does not show, or the arriving one at rest, is out of sight.
-        assertEquals(WIDTH, SeamTravel.endScreenXPx(left, PageRef.of(PageKind.HOME, 7),
-            WIDTH), EPSILON);
-        assertEquals(WIDTH, SeamTravel.endScreenXPx(pager(0f), HOME_3, WIDTH), EPSILON);
     }
 
     @Test

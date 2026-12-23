@@ -108,7 +108,6 @@ public class PlaceLayoutSharedMigrationTest {
             KeyboardForm.DOCKED, portrait.keyboardForm);
         assertEquals(1.3f, store.keyboardHeightScale(PlaceOrientation.PORTRAIT), 0.0001f);
         assertEquals(12, store.keyboardChinDp(PlaceOrientation.PORTRAIT));
-        assertFalse(store.isStatusCompact(PlaceOrientation.PORTRAIT));
 
         PlaceLayout landscape = store.resolve(PlaceOrientation.LANDSCAPE);
         // The stored form; the keyboard itself wears the one form Home's layout holds.
@@ -224,7 +223,6 @@ public class PlaceLayoutSharedMigrationTest {
         assertEquals(RowPlacement.RIGHT,
             rowOf(store.resolve(PlaceOrientation.LANDSCAPE), Element.APPS));
         assertEquals(1.25f, store.keyboardHeightScale(PlaceOrientation.PORTRAIT), 0.0001f);
-        assertFalse(store.isStatusCompact(PlaceOrientation.LANDSCAPE));
         for (String key : prefs.getAll().keySet())
             assertFalse(key, PER_PLACE_KEY.matcher(key).matches());
     }

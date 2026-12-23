@@ -12,7 +12,6 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingInput;
-import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
@@ -4167,6 +4166,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Whether the slot wants the system sampler now. */
     public boolean readingWantsSampler() {
         return mReadings != null && mReadings.wantsSampler();
+    }
+
+    /** Whether the slot wants the weather now. */
+    public boolean readingWantsWeather() {
+        return mReadings != null && mReadings.wantsWeather();
     }
 
     /** Whether the status popover is open. */

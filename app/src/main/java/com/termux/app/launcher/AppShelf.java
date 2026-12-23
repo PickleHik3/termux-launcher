@@ -224,7 +224,6 @@ public final class AppShelf {
      * blur can run at all (the wallpaper blurs here) stays the host's call ({@link #setBlurConfig}).
      */
     private final AnchoredMenuTheme menuTheme = new AnchoredMenuTheme() {
-        @Override public int textColor() { return resolveLauncherTextColor(); }
         @Override public int opacityPercent() {
             com.termux.app.look.TrmxGlass.Worn sheets = sheetsGlass();
             return sheets == null ? appBarOpacity : sheets.opacityPercent;

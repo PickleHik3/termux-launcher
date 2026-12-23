@@ -4243,8 +4243,7 @@ public final class AppDrawerContentView extends FrameLayout
     };
 
     /** Reused by the capsule's ink solve, which runs on a dress pass and on a new size only. */
-    private final com.termux.app.wall.pageswitch.PageBarGlass.Ink mSearchInk =
-        new com.termux.app.wall.pageswitch.PageBarGlass.Ink();
+    private final AppDrawerPillGlass.Ink mSearchInk = new AppDrawerPillGlass.Ink();
     private final com.termux.app.chrome.WidgetBody.Answer mSearchBody =
         new com.termux.app.chrome.WidgetBody.Answer();
     private final int[] mSearchOrigin = new int[2];
@@ -4333,8 +4332,8 @@ public final class AppDrawerContentView extends FrameLayout
         }
         float radius = AppDrawerSectionSwitchGlass.radiusPx(Math.round(
             AppDrawerSectionSwitchGeometry.HEIGHT_DP * mDensity));
-        boolean shown = com.termux.app.wall.pageswitch.PageBarGlass.dress(getContext(), look,
-            this, glass, radius);
+        boolean shown = AppDrawerPillGlass.dress(getContext(), look, this, glass, radius,
+            false);
         // No frame or no glass (blur off, battery saver): the switch draws its wash instead.
         mSectionSwitch.setGlassShown(shown);
         if (shown) glass.requestLayout();
@@ -4351,7 +4350,7 @@ public final class AppDrawerContentView extends FrameLayout
 
     /**
      * Lays the capsule's glass under the pill and asks the glass service for Live. The slab is
-     * the concave glass the page bar's pill wears, so Live shows the rows passing under it,
+     * a concave glass ({@link AppDrawerPillGlass}), so Live shows the rows passing under it,
      * refracted; when the service grants Wallpaper it draws the frosted wallpaper frame instead.
      */
     private void dressSearchGlass(@NonNull com.termux.app.chrome.DrawerCardGlassStyle look) {
@@ -4373,8 +4372,8 @@ public final class AppDrawerContentView extends FrameLayout
             : Math.round(AppDrawerSearchPillView.HEIGHT_DP * mDensity);
         float radius = mCardCornerRadiusPx < 0f ? searchHeight * 0.5f
             : AppDrawerCapsuleLayout.capsuleRadiusPx(mCardCornerRadiusPx, searchHeight, mDensity);
-        boolean shown = com.termux.app.wall.pageswitch.PageBarGlass.dress(getContext(), look,
-            this, glass, radius, com.termux.app.wall.pageswitch.PageBarGlassStyle.CONCAVE);
+        boolean shown = AppDrawerPillGlass.dress(getContext(), look, this, glass, radius,
+            true);
         mPill.setGlassShown(shown);
         mSearchGlassShown = shown;
         mSearchInkLook = look;
@@ -4407,7 +4406,7 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     /**
-     * Solves the capsule's ink on what it stands on, by Home's page bar pill's recipe: a widget's
+     * Solves the capsule's ink on what it stands on, by {@link AppDrawerPillGlass}'s recipe: a widget's
      * card on the sheets' glass, at the sheets' floored opacity, with the veil the band asks for
      * and the even-out the slab is drawn through. The full bar's rect, where the pill is laid out;
      * on a dress pass and when that rect moves, never per frame.
@@ -4430,10 +4429,8 @@ public final class AppDrawerContentView extends FrameLayout
         mSearchInk.veil = android.graphics.Color.TRANSPARENT;
         mSearchInk.ink = android.graphics.Color.WHITE;
         mSearchBody.evenOut = null;
-        // The concave glass draws no floor shade: the ink is solved on the bare glass.
-        com.termux.app.wall.pageswitch.PageBarGlass.measure(this, mSearchInkRect, look, accent,
-            true, mSearchInk, mSearchBody, glass, 0.5f, 0.5f, false, mSearchOrigin, mSearchRoot,
-            mSearchInkScratch);
+        AppDrawerPillGlass.measure(this, mSearchInkRect, look, accent, true, mSearchInk,
+            mSearchBody, glass, mSearchOrigin, mSearchRoot, mSearchInkScratch);
         mPill.setSolvedInk(mSearchInk.ink, mSearchInk.accent, mSearchInk.veil);
         // The capsule's switch and clear button draw in the ink just solved.
         if (mCapsule) {

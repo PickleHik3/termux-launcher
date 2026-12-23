@@ -166,23 +166,6 @@ public class AppDrawerEdgeToEdgeTest {
         assertEquals(0f, host.getElevation(), 0.001f);
     }
 
-    /** The strip leaves on the fade of the pane whose glass it continues, and comes back at 1. */
-    @Test public void theInsetStripFadesWithThePaneItContinues() {
-        View strip = mRoot.findViewById(R.id.terminal_status_bar_background);
-        ReflectionHelpers.setField(mController, "mStatusInsetStripView", strip);
-        ReflectionHelpers.setField(mController, "mStatusBarView",
-            mRoot.findViewById(R.id.terminal_window_bar_host));
-        ReflectionHelpers.setField(mController, "mStatusBand",
-            new AppDrawerAccessoryChoreography.Band(0f, 300f));
-        ReflectionHelpers.setField(mController, "mStatusCompactHeightPx", 200f);
-
-        applyStatusBand(0f);
-        assertEquals("a dock-sized plane leaves the strip alone", 1f, strip.getAlpha(), 0.001f);
-
-        applyStatusBand(1f);
-        assertEquals("a full drawer has no second material at the top", 0f, strip.getAlpha(), 0.01f);
-    }
-
     // ------------------------------------------------------------------ helpers
 
     /** The host bleeds at the top only; the bottom band is the sheets layer's, from the host. */

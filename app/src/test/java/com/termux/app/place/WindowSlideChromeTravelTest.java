@@ -57,7 +57,6 @@ public class WindowSlideChromeTravelTest {
         assertEquals(1f, frame.statusReveal, EPSILON);
         assertEquals(0f, PlaceChromeTravel.stackTranslationPx(frame, KEYBOARD_PX, DOCK_PX),
             EPSILON);
-        assertEquals(0f, SeamTravel.terminalScreenXPx(frame, WIDTH), EPSILON);
     }
 
     @Test

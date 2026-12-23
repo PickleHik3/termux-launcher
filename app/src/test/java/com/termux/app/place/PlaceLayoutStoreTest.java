@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -20,7 +19,6 @@ import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.app.place.PlaceLayout.KeyboardMode;
 import com.termux.app.place.PlaceLayout.RowPlacement;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import org.junit.Before;
@@ -428,56 +426,7 @@ public class PlaceLayoutStoreTest {
     }
 
     @Test
-    public void theBarRestsOncePerOrientationForEveryPlace() {
-        PlaceLayoutStore store = store();
-        // Portrait starts compact, the way the launcher's one status bar always has.
-        assertTrue(store.isStatusCompact(PlaceOrientation.PORTRAIT));
-        store.setStatusCompact(PlaceOrientation.PORTRAIT, false);
-        // Portrait opened the bar; the landscape screen it never opened it on is untouched.
-        assertFalse(store.isStatusCompact(PlaceOrientation.PORTRAIT));
-        assertTrue(store.isStatusCompact(PlaceOrientation.LANDSCAPE));
-        // And the other way about: a landscape bar left open stays open there and nowhere else.
-        store.setStatusCompact(PlaceOrientation.LANDSCAPE, false);
-        store.setStatusCompact(PlaceOrientation.PORTRAIT, true);
-        assertFalse(store.isStatusCompact(PlaceOrientation.LANDSCAPE));
-        assertTrue(store.isStatusCompact(PlaceOrientation.PORTRAIT));
-    }
-
-    @Test
-    public void anExplicitlyOpenedBarBeatsEveryDefaultAndSurvivesAReopen() {
-        PlaceLayoutStore store = store();
-        // The landscape default is compact. A user who says otherwise is not asked again — not by
-        // the default, and not by the next store built over the same preferences.
-        store.setStatusCompact(PlaceOrientation.LANDSCAPE, false);
-        assertFalse(store.isStatusCompact(PlaceOrientation.LANDSCAPE));
-        assertFalse(store().isStatusCompact(PlaceOrientation.LANDSCAPE));
-        assertEquals(MIGRATED, prefs.getInt("place.migrated", 0));
-    }
-
-    @Test
-    public void portraitKeepsTheStateTheLaunchersOneBarAlwaysRead() {
-        // Portrait's default is the old global, unchanged: nothing about portrait moves here.
-        prefs.edit().putBoolean("top_pane_clock_collapsed", false).commit();
-        PlaceLayoutStore store = store();
-        assertFalse(store.isStatusCompact(PlaceOrientation.PORTRAIT));
-        // The same global with the migration already run seeds landscape too, so the expanded bar
-        // the user chose is what landscape reads as well.
-        assertFalse(store.isStatusCompact(PlaceOrientation.LANDSCAPE));
-    }
-
-    @Test
-    public void aRestingStateNobodyChoseIsNeverWrittenDown() {
-        PlaceLayoutStore store = store();
-        assertTrue(store.isStatusCompact(PlaceOrientation.LANDSCAPE));
-        assertTrue(store.isStatusCompact(PlaceOrientation.PORTRAIT));
-        // Reading a default must not pin it: the store cannot tell a pinned default from a choice
-        // afterwards, so one written here is a choice the user can never be given back.
-        assertFalse(prefs.contains("layout.landscape.status_compact"));
-        assertFalse(prefs.contains("layout.portrait.status_compact"));
-    }
-
-    @Test
-    public void theRestingStateIsSeededFromTheTerminalsOneValue() {
+    public void theOldRestingStateKeysAreGoneAfterTheFold() {
         // An install that migrated before the key moved to the orientation: one value per place.
         prefs.edit()
             .putInt("place.migrated", 4)
@@ -485,21 +434,11 @@ public class PlaceLayoutStoreTest {
             .putBoolean("place.home.status_compact", true)
             .commit();
 
-        PlaceLayoutStore store = store();
-        // The terminal's open bar is still open — in both orientations, so the choice is kept
-        // wherever the user had it, and the landscape default does not get to overrule it.
-        assertFalse(store.isStatusCompact(PlaceOrientation.PORTRAIT));
-        assertFalse(store.isStatusCompact(PlaceOrientation.LANDSCAPE));
-        // The keys it came from are gone, and the fold does not run again.
+        store();
         assertFalse(prefs.contains("place.terminal.status_compact"));
         assertFalse(prefs.contains("place.home.status_compact"));
         assertFalse(prefs.contains("place.terminal.landscape.status_compact"));
         assertEquals(MIGRATED, prefs.getInt("place.migrated", 0));
-
-        store.setStatusCompact(PlaceOrientation.LANDSCAPE, true);
-        PlaceLayoutStore reopened = store();
-        assertTrue(reopened.isStatusCompact(PlaceOrientation.LANDSCAPE));
-        assertFalse(reopened.isStatusCompact(PlaceOrientation.PORTRAIT));
     }
 
     // ------------------------------------------------------------------ migration
@@ -511,15 +450,12 @@ public class PlaceLayoutStoreTest {
             .putString("x11_extra_keys_side", "left")
             .putBoolean("x11_hide_status_bar", true)
             .putBoolean("x11_keyboard_shown", true)
-            // Expanded, which is not the shipped default: only the migration can produce it.
             .putBoolean("top_pane_clock_collapsed", false)
             .commit();
 
         PlaceLayoutStore store = store();
         assertEquals(RowPlacement.RIGHT,
             rowOf(store.resolve(PlaceOrientation.LANDSCAPE), Element.APPS));
-        for (PlaceOrientation orientation : PlaceOrientation.values())
-            assertFalse("status " + orientation, store.isStatusCompact(orientation));
         assertTrue(store.wasKeyboardOpen(PageKind.DISPLAY));
         // There is no hidden status bar any more, and the display's keyboard memory has moved.
         assertFalse(prefs.contains("x11_hide_status_bar"));
@@ -529,12 +465,9 @@ public class PlaceLayoutStoreTest {
         // A second store over the same preferences must not fold anything again: the user's own
         // choices since the migration stand.
         store.setAppsRow(PlaceOrientation.LANDSCAPE, RowPlacement.LEFT);
-        store.setStatusCompact(PlaceOrientation.LANDSCAPE, true);
         PlaceLayoutStore reopened = store();
         assertEquals(RowPlacement.LEFT,
             rowOf(reopened.resolve(PlaceOrientation.LANDSCAPE), Element.APPS));
-        assertTrue(reopened.isStatusCompact(PlaceOrientation.LANDSCAPE));
-        assertFalse(reopened.isStatusCompact(PlaceOrientation.PORTRAIT));
     }
 
     @Test

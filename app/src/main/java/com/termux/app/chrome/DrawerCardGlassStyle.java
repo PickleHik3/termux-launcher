@@ -20,7 +20,7 @@ import java.util.Arrays;
 
 /**
  * The open app drawer's own card surface as a {@link PaneSurfaceStyle}, so the section switch's
- * slab ({@code PageBarGlass.dress}) shows what the card shows: the wallpaper frost at the card's
+ * slab ({@code AppDrawerPillGlass.dress}) shows what the card shows: the wallpaper frost at the card's
  * blur radius (the very cache entry the card's frost holds, so no new radius), its refraction, the
  * veil the plane's picture wears and the plane's tint, lifted a little ({@link
  * AppDrawerSectionSwitchGlass#tint}). Global's Look is not consulted.

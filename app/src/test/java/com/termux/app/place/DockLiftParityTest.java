@@ -39,8 +39,7 @@ public class DockLiftParityTest {
         StackLayout.Input in = f.pass(PageRef.TERMINAL, keyboardUp, dockFloating);
         StackLayout.Result r = StackLayout.layout(in, new com.termux.app.dock.DockGeometry());
         int keyboardPx = keyboardUp ? f.keyboardLaidOutPx() : 0;
-        int rows = PlaceChromeTravel.dockRowsLaidOutPx(r.stackHeightPx, keyboardPx,
-            r.statusBandPx);
+        int rows = PlaceChromeTravel.dockRowsLaidOutPx(r.stackHeightPx, keyboardPx);
         // What the settle laid out as the dock: its rows (DockGeometry), the air under the
         // keyboard and the flush padding.
         int settled = r.dock.combinedHeight()
@@ -54,11 +53,11 @@ public class DockLiftParityTest {
         assertEquals(what + ": at rest nothing slides", 0f, PlaceChromeTravel.stackTranslationPx(
             PlaceChromeTravel.rest(PageKind.TERMINAL, rest), keyboardPx, dockPx), 0f);
         // The dock gone, the keyboard still up: what stands over the screen's bottom edge is the
-        // keyboard and a bottom status band, nothing of the dock.
+        // keyboard, nothing of the dock.
         float gone = PlaceChromeTravel.stackTranslationPx(keyboardUp ? 1f : 0f, 0f, keyboardPx,
             dockPx);
-        assertEquals(what + ": a dock gone leaves the keyboard and the band",
-            keyboardPx + r.statusBandPx, r.stackHeightPx + r.bottomMarginPx - gone, 0f);
+        assertEquals(what + ": a dock gone leaves the keyboard",
+            keyboardPx, r.stackHeightPx + r.bottomMarginPx - gone, 0f);
     }
 
     @Test

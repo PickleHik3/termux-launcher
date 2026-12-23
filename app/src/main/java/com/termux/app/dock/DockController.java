@@ -1,6 +1,5 @@
 package com.termux.app.dock;
 
-import android.content.Context;
 import android.graphics.Color;
 import android.graphics.RenderEffect;
 import android.graphics.Shader;
@@ -10,8 +9,6 @@ import android.os.Build;
 import android.util.DisplayMetrics;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -25,7 +22,6 @@ import com.termux.R;
 import com.termux.app.launcher.AppShelf;
 import com.termux.app.chrome.ChromeRenderer;
 import com.termux.app.page.PageKind;
-import com.termux.app.place.LayoutVariant;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.PlaceLayoutStore;
 import com.termux.app.place.PlaceOrientation;
@@ -150,9 +146,6 @@ public final class DockController {
         /** The field's share as last laid out. */
         float appliedPromptFieldReveal();
         /** The page whose half's rows the Drawer tile was last laid out for; null before one. */
-        /** Whether the status bar is compact, and the edge it stands on. */
-        boolean isStatusBarCompact();
-        @NonNull PlaceLayout.Edge statusBarEdge();
         /** The count of half re-dresses that ran. */
         int halfRedressCount();
         /** The A–Z row and the pull tab's letters; null before they are made. */
@@ -198,13 +191,6 @@ public final class DockController {
         /** The A–Z bar's thickness, and the air a bar off the dock keeps from the screen, px. */
         int azBarThicknessPx();
         int azBarHostMarginPx();
-        /** Docked with the strip behind the status bar showing: whether it leads with these. */
-        boolean dockedStatusStripLeadsWith(@NonNull PlaceLayout layout,
-            @NonNull java.util.List<com.termux.app.place.Element> elements);
-        /** Whether {@code sheet} runs on into the strip behind the status bar. */
-        boolean continuesIntoStatusInsetStrip(@Nullable View sheet);
-        /** Where {@code sheet}'s slice of the strip's light model starts, 0..1. */
-        float statusInsetSheetSliceStart(@Nullable View sheet);
         /** {@code view}'s padding set; whether it moved. */
         boolean updateViewPadding(@Nullable View view, int left, int top, int right, int bottom);
 
@@ -389,11 +375,6 @@ public final class DockController {
     /** The air the plank keeps outside its sheet of glass. */
     public int offDockPlankAirPx(@NonNull java.util.List<com.termux.app.place.Element> onPlank) {
         return mSurface.offDockPlankAirPx(onPlank);
-    }
-
-    /** The plank's glass thickness as last sized. */
-    public int offDockPlankGlassHeightPx() {
-        return mSurface.offDockPlankGlassHeightPx();
     }
 
     /** The off-dock plank shown, sized or put away for {@code layout}; whether it changed. */

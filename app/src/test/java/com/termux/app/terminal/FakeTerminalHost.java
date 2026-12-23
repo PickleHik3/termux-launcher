@@ -5,7 +5,6 @@ import android.content.SharedPreferences;
 import android.graphics.PointF;
 import android.view.KeyEvent;
 import android.view.View;
-import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -369,7 +368,7 @@ class FakeTerminalHost implements TerminalHost {
         return true;
     }
 
-    @Override public boolean activePaneCompact() {
+    public boolean activePaneCompact() {
         return FontCompactPolicy.isCompact(paneCompactReturn);
     }
 

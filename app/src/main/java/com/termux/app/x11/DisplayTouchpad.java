@@ -31,7 +31,6 @@ public final class DisplayTouchpad {
         @NonNull DisplayTouchpadView newTouchpad(@NonNull DisplayTouchpadView.PointerSink sink);
         void setTouchMouseMode(boolean mouseMode);
         void setMouseMode(boolean enabled);
-        void syncMouseModeMark();
         void claimDrawerRaisedKeyboard();
         void hideClipboardPanel();
         boolean isReducedMotionEnabled();
@@ -115,7 +114,6 @@ public final class DisplayTouchpad {
         // keyboard.show) claims the keyboard up: yours from here on, so mouse mode's end leaves it.
         if (decision.mouseMode() && decision.intent == DisplayFrameContentPolicy.Intent.PIN)
             claimDisplayFrameKeyboard();
-        mHost.syncMouseModeMark();
         if (mDisplayServer.controller() == null) return;
         if (decision.intent != DisplayFrameContentPolicy.Intent.NONE)
             mHost.claimDrawerRaisedKeyboard();

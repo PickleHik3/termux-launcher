@@ -1,13 +1,10 @@
 package com.termux.app.dock;
 
 import android.app.Application;
-import android.content.Context;
 import android.os.Build;
 import android.util.DisplayMetrics;
 import android.util.SparseArray;
 import android.view.MotionEvent;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.widget.FrameLayout;
 
@@ -21,7 +18,6 @@ import com.termux.app.launcher.AppShelf;
 import com.termux.app.chrome.ChromeSpec;
 import com.termux.app.chrome.TestChromeRenderers;
 import com.termux.app.chrome.ChromeRenderer;
-import com.termux.app.chrome.GlassRefraction;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.ChromeShape;
 import com.termux.app.place.Element;
@@ -225,7 +221,7 @@ public class DockControllerTest {
         mHost.views.put(R.id.accessory_row_stack, rowStack);
         mHost.views.put(R.id.apps_bar_row_host, rowHost);
         mHost.rows.apply(new ChromeSpec(PlaceChromePolicy.dockShown(HOME), false, 0, true,
-            PlaceChromePolicy.appsRowShown(HOME), PlaceChromePolicy.azRowOnDock(HOME), 0.8f, 24), false);
+            PlaceChromePolicy.appsRowShown(HOME), PlaceChromePolicy.azRowOnDock(HOME), 0.8f, 24), null);
     }
 
     @Test
@@ -366,7 +362,6 @@ public class DockControllerTest {
         mHost.views.put(R.id.place_off_dock_plank_host, plank);
         assertTrue("shown before, gone now: a change", mDock.syncOffDockPlank(HOME));
         assertEquals(View.GONE, plank.getVisibility());
-        assertEquals(0, mDock.offDockPlankGlassHeightPx());
         assertEquals(1, mHost.offDockGlassPasses);
         assertEquals(1, mHost.insetRequests);
 
@@ -492,8 +487,6 @@ public class DockControllerTest {
         @Override public boolean promptFieldWanted() { return fieldWanted; }
         @Override public float promptFieldReveal() { return 0f; }
         @Override public float appliedPromptFieldReveal() { return 0f; }
-        @Override public boolean isStatusBarCompact() { return false; }
-        @NonNull @Override public PlaceLayout.Edge statusBarEdge() { return Edge.TOP; }
         @Override public int halfRedressCount() { return 0; }
         @Nullable @Override public AzScrubRowView azScrubRowView() { return null; }
         @Nullable @Override public AzScrubRowView azTabRowView() { return null; }
@@ -537,14 +530,6 @@ public class DockControllerTest {
         @Override public boolean syncPromptLineField(@NonNull DockLayout layout) { return false; }
         @Override public int azBarThicknessPx() { return 50; }
         @Override public int azBarHostMarginPx() { return 12; }
-        @Override public boolean dockedStatusStripLeadsWith(@NonNull PlaceLayout layout,
-                                                            @NonNull List<Element> elements) {
-            return stripLeads;
-        }
-        @Override public boolean continuesIntoStatusInsetStrip(@Nullable View sheet) {
-            return false;
-        }
-        @Override public float statusInsetSheetSliceStart(@Nullable View sheet) { return 0f; }
         @Override public boolean updateViewPadding(@Nullable View view, int left, int top,
                                                    int right, int bottom) {
             if (view == null) return false;

@@ -2,7 +2,6 @@ package com.termux.app.place;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -158,9 +157,8 @@ public class SeamCrossingTest {
     private static final class Step {
         float fraction, progress, dockReveal, keyboardReveal, frameKeyboardReveal;
         float fieldShare;
-        float barMarginShare, barMarginDp, endShare;
-        boolean active, rowsSink, relayout, restyle, restyleShape, bandsMoved, rides;
-        boolean barRedressed;
+        float endShare;
+        boolean active, rowsSink, relayout, restyle, restyleShape, bandsMoved;
         PageKind stackDressPage;
         PlaceLayout layout;
     }
@@ -173,7 +171,6 @@ public class SeamCrossingTest {
         final PlaceChromeTravel.States states;
         final List<Step> steps = new ArrayList<>();
         int begins;
-        boolean barFirst;
 
         Drive(@NonNull SeamCrossing.Endpoint here, @NonNull SeamCrossing.Endpoint there,
               @NonNull SeamCrossing.Stage stage) {
@@ -198,11 +195,9 @@ public class SeamCrossingTest {
             if (other != null && other != crossing.other()) {
                 begins++;
                 crossing.begin(here, there, stage);
-                if (begins == 1) barFirst = crossing.barTakesTerminalDressFirst();
             }
             SeamCrossing.Answers answers = crossing.frame(frame, true, false, false);
             if (answers.relayout()) crossing.standLayout();
-            boolean rides = crossing.rideBar(frame, true);
             Step step = new Step();
             step.fraction = fraction;
             step.active = crossing.other() != null;
@@ -210,16 +205,12 @@ public class SeamCrossingTest {
             step.dockReveal = answers.dockReveal();
             step.keyboardReveal = answers.keyboardReveal();
             step.frameKeyboardReveal = frame.keyboardReveal;
-            step.barMarginShare = answers.barMarginShare();
-            step.barMarginDp = crossing.barMarginDp(answers.barMarginShare());
             step.endShare = answers.endShare();
             step.rowsSink = answers.rowsSink(100);
             step.relayout = answers.relayout();
             step.restyle = answers.restyle();
             step.restyleShape = answers.restyleShape();
             step.bandsMoved = answers.bandsMoved();
-            step.rides = rides;
-            step.barRedressed = answers.barRedressed();
             step.stackDressPage = crossing.stackDressPage();
             step.layout = crossing.layout();
             step.fieldShare = crossing.searchFieldShare(here.dress.searchField() ? 1f : 0f);
@@ -301,7 +292,6 @@ public class SeamCrossingTest {
             assertEquals("the keyboard keeps its own travel at " + step.fraction,
                 step.frameKeyboardReveal, step.keyboardReveal, EPSILON);
         }
-        assertFalse(drive.barFirst);
     }
 
     /**
@@ -455,32 +445,6 @@ public class SeamCrossingTest {
         }
     }
 
-    @Test
-    public void homesOwnWithoutTheBarLaysTheTerminalsBarOverHomeFromTheFirstFrame() {
-        Drive drive = drive(homeLayoutOn(), PageKind.HOME, homeWithoutBar(), false,
-            PageKind.TERMINAL, window(), false).slow(0f, 1f);
-        // One shape across the wall: the bar has no dress of Home's to take off first.
-        assertFalse(drive.barFirst);
-        for (Step step : drive.steps) {
-            assertFalse("nothing to dress again at " + step.fraction, step.restyle);
-            assertEquals("the rows stay whole at " + step.fraction, 1f, step.dockReveal, EPSILON);
-        }
-        // The window's bar is stood over Home from the first frame into the window's half, once.
-        assertEquals(1, drive.count(s -> s.relayout));
-        Step first = null;
-        for (Step step : drive.steps) if (step.relayout && first == null) first = step;
-        assertNotNull(first);
-        assertTrue(first.progress > 0f);
-        PlaceLayout stood = SeamTravel.withStatusOf(homeWithoutBar(), window());
-        assertEquals(stood, first.layout);
-        assertEquals(stood, drive.last().layout);
-        // The bar rides with the window's page while any of Home shows, and stands at its rest
-        // once the frame is the window's alone.
-        assertTrue(drive.steps.get(drive.steps.size() / 2).rides);
-        assertFalse(drive.last().rides);
-        assertBandsLandOnTheOtherHalfsRest(drive);
-    }
-
     private static float clamp01(float value) {
         return value < 0f ? 0f : value > 1f ? 1f : value;
     }
@@ -500,107 +464,6 @@ public class SeamCrossingTest {
         assertEquals(1f, drive.last().dockReveal, EPSILON);
         assertNull(drive.last().stackDressPage);
         assertFalse(drive.crossing.land().redressesBack(PageKind.HOME));
-    }
-
-    /**
-     * Home and the Terminal hold different Margins (Margin is per kind) and stand the bar alike:
-     * the bar stays on screen through the crossing, either way, rather than riding off with the
-     * Terminal's page and leaving Home without one until the landing. The landing's half re-dress
-     * insets it for the half it lands on.
-     */
-    @Test
-    public void aBarBothHalvesStandAlikeStaysOnScreenWhenOnlyTheirMarginsDiffer() {
-        for (PageKind from : BOTH) {
-            Stored stored = new Stored();
-            stored.homeShape = WallShape.of(SHAPE.style, SHAPE.cornersDp, SHAPE.marginDp + 8);
-            Drive drive = from == PageKind.HOME
-                ? drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
-                    window(), false)
-                : drive(stored, PageKind.TERMINAL, window(), false, PageKind.HOME,
-                    home(), false);
-            drive.slow(0f, 1f);
-            assertFalse("from " + from + ": no dress of Home's to take off a bar on screen",
-                drive.barFirst);
-            for (Step step : drive.steps) {
-                assertFalse("from " + from + ": the bar stands at " + step.fraction, step.rides);
-                if (step.layout != null) {
-                    assertFalse(step.layout.slot(Element.STATUS).hidden);
-                }
-            }
-            // The stack is not dressed again on the way: the bar eases, the landing re-dresses.
-            assertEquals(0, drive.count(s -> s.restyle));
-        }
-    }
-
-    /**
-     * A still bar between two Margins eases from the committed page's to the arriving page's with
-     * the wall (amendment 2026-11-04): the frame the wall lands on draws it at the arriving
-     * Margin, so the landing's re-dress has nothing to show.
-     */
-    @Test
-    public void aStillBarEasesItsMarginWithTheWall() {
-        for (PageKind from : BOTH) {
-            Stored stored = new Stored();
-            stored.homeShape = WallShape.of(SHAPE.style, SHAPE.cornersDp, SHAPE.marginDp + 8);
-            Drive drive = from == PageKind.HOME
-                ? drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
-                    window(), false)
-                : drive(stored, PageKind.TERMINAL, window(), false, PageKind.HOME,
-                    home(), false);
-            drive.slow(0f, 1f);
-            int here = from == PageKind.HOME ? SHAPE.marginDp + 8 : SHAPE.marginDp;
-            int there = from == PageKind.HOME ? SHAPE.marginDp : SHAPE.marginDp + 8;
-            float last = -1f;
-            for (Step step : drive.steps) {
-                if (!step.active) continue;
-                assertFalse("from " + from + ": eases at " + step.fraction,
-                    Float.isNaN(step.barMarginShare));
-                assertTrue("from " + from + ": never goes back", step.barMarginShare >= last);
-                assertEquals(here + (there - here) * step.barMarginShare, step.barMarginDp,
-                    EPSILON);
-                last = step.barMarginShare;
-            }
-            assertEquals("from " + from + ": lands at the arriving Margin", 1f,
-                drive.last().barMarginShare, EPSILON);
-            assertEquals(there, drive.last().barMarginDp, EPSILON);
-            // And back the other way, the committed page's Margin again.
-            drive.slow(1f, 0f);
-            assertEquals(here, drive.last().barMarginDp, EPSILON);
-        }
-    }
-
-    /**
-     * The landing changes nothing the last moving frame drew (amendment 2026-11-04): driven to
-     * that frame between halves with Margins apart, the bar was drawn at the landed page's Margin,
-     * which the landing's re-dress lays it out at; the bar never rode, so nothing puts it back;
-     * and the same holds for a slide that came back, at the committed page's Margin.
-     */
-    @Test
-    public void theLandingChangesNothingTheLastFrameDrew() {
-        for (PageKind from : BOTH) {
-            for (boolean comesBack : new boolean[] {false, true}) {
-                Stored stored = new Stored();
-                stored.homeShape = WallShape.of(SHAPE.style, SHAPE.cornersDp, SHAPE.marginDp + 8);
-                boolean fromHome = from == PageKind.HOME;
-                Drive drive = fromHome
-                    ? drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
-                        window(), false)
-                    : drive(stored, PageKind.TERMINAL, window(), false, PageKind.HOME,
-                        home(), false);
-                drive.slow(0f, 1f);
-                if (comesBack) drive.slow(1f, 0f);
-                Step last = drive.last();
-                PageKind landed = comesBack ? from : drive.there.page.kind;
-                int landedMargin = (landed == drive.here.page.kind ? drive.here : drive.there)
-                    .stack.shape.marginDp;
-                String why = "from " + from + (comesBack ? ", back" : "");
-                assertFalse(why + ": the re-dress moves nothing",
-                    SeamCrossing.landingMovesBar(last.barMarginDp, landedMargin));
-                SeamCrossing.Landing landing = drive.crossing.land();
-                assertFalse(why + ": the bar never rode", landing.barTravelled());
-                assertFalse(why + ": nothing to dress back", landing.redressesBack(landed));
-            }
-        }
     }
 
     /**
@@ -633,49 +496,6 @@ public class SeamCrossingTest {
         }
     }
 
-    /** One Margin on both ends: nothing eases. */
-    @Test
-    public void oneMarginEasesNothing() {
-        Drive drive = oneLayout(PageKind.HOME).slow(0f, 1f);
-        for (Step step : drive.steps) assertTrue(Float.isNaN(step.barMarginShare));
-    }
-
-    /**
-     * Under a page transition that turns the pages, the Terminal's bar of another Style fades in
-     * place by the way toward the Terminal's page instead of riding a turned page (amendment
-     * 2026-11-04).
-     */
-    @Test
-    public void aBarApartFadesInPlaceWhileThePagesTurn() {
-        for (PageKind from : BOTH) {
-            Stored stored = new Stored();
-            stored.homeShape = WallShape.of(LayoutStyle.FLOATING, SHAPE.cornersDp, SHAPE.marginDp);
-            DressResolver dresses = new DressResolver(stored);
-            boolean fromHome = from == PageKind.HOME;
-            Drive drive = new Drive(
-                half(dresses, from, fromHome ? home() : window(), false),
-                half(dresses, fromHome ? PageKind.TERMINAL : PageKind.HOME,
-                    fromHome ? window() : home(), false),
-                SeamCrossing.Stage.of(true, false));
-            drive.slow(0f, 1f);
-            SeamCrossing.Answers answers = drive.crossing.frame(drive.frameAt(1f), true, false,
-                false);
-            assertEquals("from " + from + ": the Terminal's bar shows there", fromHome ? 1f : 0f,
-                answers.statusFade(), EPSILON);
-            assertEquals("from " + from + ": never rides", 0, drive.count(st -> st.rides));
-        }
-    }
-
-    /** A Style apart still reshapes the bar: it rides with the Terminal's page. */
-    @Test
-    public void aBarOfAnotherStyleStillRidesWithTheTerminal() {
-        Stored stored = new Stored();
-        stored.homeShape = WallShape.of(LayoutStyle.FLOATING, SHAPE.cornersDp, SHAPE.marginDp);
-        Drive drive = drive(stored, PageKind.TERMINAL, window(), false, PageKind.HOME,
-            home(), false).slow(0f, 0.6f);
-        assertTrue(drive.count(s -> s.rides) > 0);
-    }
-
     // ---- Rest ----
 
     @Test
@@ -687,8 +507,6 @@ public class SeamCrossingTest {
         assertEquals(frame.keyboardReveal, answers.keyboardReveal(), EPSILON);
         assertFalse(answers.relayout());
         assertFalse(answers.moved());
-        assertFalse(crossing.rideBar(frame, true));
-        assertFalse(answers.barRedressed());
         assertNull(crossing.layout());
         assertNull(crossing.other());
     }
@@ -862,74 +680,6 @@ public class SeamCrossingTest {
         assertFalse(crossing.footKeyboardUp(false));
     }
 
-    // ---- The status bar's look half through the settle ----
-
-    /** The half whose look the status bar's glass, and the strip behind the system bar, read. */
-    private static PageKind statusHalf(@NonNull Drive drive, @NonNull PageKind committed) {
-        PageKind stackPage = drive.crossing.stackDressPage();
-        return SeamDress.lookPage(SeamDress.Surface.STATUS, committed,
-            stackPage != null ? stackPage : committed, drive.crossing.sliding());
-    }
-
-    /**
-     * Terminal to Home: the page's commit runs between land and end, and it is where the status
-     * bar's glass is built for the landed half. It used to read "a crossing names another page" as
-     * still sliding, so on Home it built the pane in the Terminal's look while the strip behind
-     * the system bar, glazed again at the next insets pass after end, took Home's: the two parted.
-     * The commit now reads the same half every later pass does.
-     */
-    @Test
-    public void statusBarWearsTheLandedHalfLookThroughThePageCommit() {
-        Drive drive = oneLayout(PageKind.TERMINAL).slow(0f, 1f);
-        assertTrue(drive.crossing.sliding());
-        assertEquals(PageKind.TERMINAL, statusHalf(drive, PageKind.TERMINAL));
-        drive.crossing.land();
-        // The stack still reads the crossing through the commit...
-        assertNotNull(drive.crossing.other());
-        // ...but the wall is at rest: the commit, now on Home, dresses the bar in Home's look.
-        assertFalse(drive.crossing.sliding());
-        PageKind atCommit = statusHalf(drive, PageKind.HOME);
-        assertEquals(PageKind.HOME, atCommit);
-        // The reading the commit used to take, which answered the Terminal on Home.
-        assertEquals(PageKind.TERMINAL, SeamDress.lookPage(SeamDress.Surface.STATUS,
-            PageKind.HOME, PageKind.HOME, drive.crossing.other() != null));
-        drive.crossing.end();
-        assertEquals("every pass after the settle reads what the commit built", atCommit,
-            statusHalf(drive, PageKind.HOME));
-    }
-
-    /** Home to the Terminal and back: each landing's commit reads its own half's look. */
-    @Test
-    public void statusBarLookHalfFollowsARoundTripAcrossTheSeam() {
-        Drive out = oneLayout(PageKind.HOME).slow(0f, 1f);
-        assertEquals(PageKind.TERMINAL, statusHalf(out, PageKind.HOME));
-        out.crossing.land();
-        assertEquals(PageKind.TERMINAL, statusHalf(out, PageKind.TERMINAL));
-        out.crossing.end();
-        Drive back = oneLayout(PageKind.TERMINAL).slow(0f, 1f);
-        back.crossing.land();
-        assertEquals(PageKind.HOME, statusHalf(back, PageKind.HOME));
-        back.crossing.end();
-        assertEquals(PageKind.HOME, statusHalf(back, PageKind.HOME));
-    }
-
-    /**
-     * A slide from Home that springs back commits nothing, so the settle itself must see that
-     * the bar's half changed from the Terminal's it slid in to Home's at rest.
-     */
-    @Test
-    public void statusBarLookHalfReturnsToHomeWhenASlideSpringsBack() {
-        Drive drive = oneLayout(PageKind.HOME).slow(0f, 0.5f).slow(0.5f, 0f);
-        assertNotNull(drive.crossing.other());
-        PageKind travelled = statusHalf(drive, PageKind.HOME);
-        assertEquals(PageKind.TERMINAL, travelled);
-        drive.crossing.land();
-        drive.crossing.end();
-        PageKind atRest = statusHalf(drive, PageKind.HOME);
-        assertEquals(PageKind.HOME, atRest);
-        assertTrue(travelled != atRest);
-    }
-
     // ---- Between two Home pages (#173 slice E) ----
 
     private static final PageRef HOME_2 = PageRef.of(PageKind.HOME, 2);
@@ -962,120 +712,4 @@ public class SeamCrossingTest {
             half(new DressResolver(stored), PageKind.TERMINAL, window(), false)));
     }
 
-    /**
-     * From page 2, which puts the bar away, to page 3, which wears it along the top: the bar is
-     * laid out over page 2 from the first frame and rides in with page 3, dressed for Home
-     * throughout; nothing of the dock moves and the stack keeps its dress.
-     */
-    @Test
-    public void towardAHomePageThatWearsTheBarItRidesInWithThatPage() {
-        Stored stored = new Stored();
-        SeamCrossing crossing = new SeamCrossing();
-        crossing.begin(homePage(stored, HOME_2, homeWithoutBar()),
-            homePage(stored, HOME_3, home()), SeamCrossing.Stage.of(true));
-        assertTrue(crossing.oneKind());
-        assertEquals(HOME_3, crossing.otherEnd());
-        assertFalse(crossing.barTakesTerminalDressFirst());
-        for (float fraction = SLOW; fraction < 1f; fraction += SLOW) {
-            Frame frame = pagerAt(2, 3, fraction);
-            SeamCrossing.Answers answers = crossing.frame(frame, true, false, false);
-            if (answers.relayout()) crossing.standLayout();
-            assertTrue(crossing.rideBar(frame, true));
-            assertFalse(answers.barRedressed());
-            assertEquals((1f - fraction) * WIDTH, crossing.barScreenXPx(frame, WIDTH), 0.01f);
-            assertTrue(Float.isNaN(answers.statusFade()));
-            assertEquals(1f, answers.dockReveal(), EPSILON);
-            assertNull(crossing.stackDressPage());
-            assertFalse("the bar wears Home's dress", crossing.barDressedAcross());
-            if (SeamTravel.otherEndProgress(frame, HOME_2) > 0f) {
-                assertNotNull(crossing.layout());
-                assertFalse(crossing.layout().slot(Element.STATUS).hidden);
-            }
-        }
-        SeamCrossing.Landing landing = crossing.land();
-        assertTrue(landing.laidOut());
-        assertFalse(landing.barTravelled());
-        crossing.end();
-        assertNull(crossing.otherEnd());
-    }
-
-    /** Under a page transition that turns the pages the bar fades instead, either way. */
-    @Test
-    public void betweenTurningHomePagesTheBarFadesInPlace() {
-        Stored stored = new Stored();
-        SeamCrossing.Stage turning = SeamCrossing.Stage.of(true, false);
-        SeamCrossing toward = new SeamCrossing();
-        toward.begin(homePage(stored, HOME_2, homeWithoutBar()),
-            homePage(stored, HOME_3, home()), turning);
-        SeamCrossing away = new SeamCrossing();
-        away.begin(homePage(stored, HOME_3, home()),
-            homePage(stored, HOME_2, homeWithoutBar()), turning);
-        for (float fraction = SLOW; fraction < 1f; fraction += SLOW) {
-            Frame in = pagerAt(2, 3, fraction);
-            float progress = SeamTravel.otherEndProgress(in, HOME_2);
-            SeamCrossing.Answers answers = toward.frame(in, true, false, false);
-            if (answers.relayout()) toward.standLayout();
-            assertFalse(toward.rideBar(in, true));
-            assertEquals(progress, answers.statusFade(), EPSILON);
-            if (progress > 0f) assertFalse(toward.layout().slot(Element.STATUS).hidden);
-
-            Frame out = pagerAt(3, 2, fraction);
-            SeamCrossing.Answers leaving = away.frame(out, true, false, false);
-            if (leaving.relayout()) away.standLayout();
-            assertFalse(away.rideBar(out, true));
-            assertEquals(1f - SeamTravel.otherEndProgress(out, HOME_3), leaving.statusFade(),
-                EPSILON);
-            assertNull("the leaving page's bar stays laid out", away.layout());
-        }
-    }
-
-    /** A bar both ends stand alike stays put and keeps the committed page's look through the slide. */
-    @Test
-    public void aStillBarIsNotDressedAcrossWhileTheWallSlides() {
-        for (PageKind from : new PageKind[] {PageKind.HOME, PageKind.TERMINAL}) {
-            Drive drive = oneLayout(from).slow(0f, 0.6f);
-            assertTrue(drive.crossing.sliding());
-            assertTrue(drive.crossing.barStill());
-            assertFalse(drive.crossing.barDressedAcross());
-            assertFalse(drive.crossing.oneKind());
-        }
-    }
-
-    /** A bar only the Terminal shows rides with its page, dressed for the Terminal's look. */
-    @Test
-    public void aRidingBarIsDressedAcrossWhileTheWallSlides() {
-        Drive drive = drive(new Stored(), PageKind.HOME, homeWithoutBar(), false,
-            PageKind.TERMINAL, window(), false).slow(0f, 0.6f);
-        assertTrue(drive.crossing.sliding());
-        assertFalse(drive.crossing.barStill());
-        assertTrue(drive.crossing.barDressedAcross());
-        assertFalse(drive.crossing.oneKind());
-    }
-
-    /** The riding bar wears the Terminal's look: the other end from Home, the committed one from it. */
-    @Test
-    public void theRidingBarWearsTheOtherEndOnlyWhenThatIsTheTerminal() {
-        Drive fromHome = drive(new Stored(), PageKind.HOME, homeWithoutBar(), false,
-            PageKind.TERMINAL, window(), false).slow(0f, 0.6f);
-        assertTrue(fromHome.crossing.barRideWearsOther());
-        Drive toHome = drive(new Stored(), PageKind.TERMINAL, window(), false,
-            PageKind.HOME, homeWithoutBar(), false).slow(0f, 0.6f);
-        assertFalse(toHome.crossing.barStill());
-        assertFalse(toHome.crossing.barRideWearsOther());
-    }
-
-    /** Between two Home pages the page that wears the bar is the one it wears. */
-    @Test
-    public void betweenHomePagesTheRidingBarWearsThePageThatWearsIt() {
-        Stored stored = new Stored();
-        SeamCrossing toward = new SeamCrossing();
-        toward.begin(homePage(stored, HOME_2, homeWithoutBar()), homePage(stored, HOME_3, home()),
-            SeamCrossing.Stage.of(true));
-        assertTrue(toward.barRideWearsOther());
-        SeamCrossing away = new SeamCrossing();
-        away.begin(homePage(stored, HOME_3, home()), homePage(stored, HOME_2, homeWithoutBar()),
-            SeamCrossing.Stage.of(true));
-        assertFalse(away.barRideWearsOther());
-        assertFalse(new SeamCrossing().barRideWearsOther());
-    }
 }

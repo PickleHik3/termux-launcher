@@ -1,6 +1,5 @@
 package com.termux.app.dock;
 
-import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.view.View;
@@ -13,8 +12,6 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.DockShelfView;
 import com.termux.app.chrome.ChromeSpec;
-import com.termux.app.chrome.GlassBackdropCache;
-import com.termux.app.chrome.OnGlass;
 import com.termux.app.place.Element;
 import com.termux.app.place.PlaceChromePolicy;
 import com.termux.app.place.PlaceLayout;
@@ -356,12 +353,8 @@ final class DockSurface {
             int airPx = offDockPlankAirPx(onPlank);
             // Padding rather than margins: the glass fills the padded box, so whatever air the
             // plank keeps is outside the sheet and the sheet is exactly what the radius rounds.
-            // A lone row keeps none here — its air is inside the sheet instead. Docked and leading
-            // the top edge, the sheet runs on into the strip behind the status bar, so its air goes
-            // below it instead: the same band claimed, with no gap between the sheet and the strip.
-            boolean flushTop = mHost.dockedStatusStripLeadsWith(layout, onPlank);
-            mHost.updateViewPadding(host, sideInsetPx, flushTop ? 0 : airPx, sideInsetPx,
-                flushTop ? 2 * airPx : airPx);
+            // A lone row keeps none here — its air is inside the sheet instead.
+            mHost.updateViewPadding(host, sideInsetPx, airPx, sideInsetPx, airPx);
         }
         boolean changed = (host.getVisibility() == View.VISIBLE) != want
             || mOffDockPlankGlassHeightPx != glassHeightPx;
@@ -422,15 +415,10 @@ final class DockSurface {
         View sheetHost = glass != null && glass.getParent() instanceof View
             ? (View) glass.getParent() : null;
         // The edge rule is the model's: Docked, only the edge facing the opening is a rim and
-        // every join and screen edge is a seam; the one leading the top edge runs on into the
-        // strip behind the status bar as well, and renders the lower slice of the light model the
-        // strip renders the top of. Floating keeps a rim all round, as it always has.
+        // every join and screen edge is a seam. Floating keeps a rim all round, as it always has.
         com.termux.app.place.ChromeShape shape = mHost.chromeShape(layout);
-        boolean continuesStrip = !capsule && edge == PlaceLayout.Edge.TOP
-            && mHost.continuesIntoStatusInsetStrip(sheetHost);
         int seams = capsule ? com.termux.app.chrome.ChromeEdgeRule.NONE
             : com.termux.app.chrome.LiveChromeShape.seamEdges(shape, pieces);
-        float sliceStart = continuesStrip ? mHost.statusInsetSheetSliceStart(sheetHost) : 0f;
         View frostView = mHost.findViewById(frostId);
         // Under a joined Docked frame the frame's glass is this sheet: frost and wash go.
         if (mHost.frameStandsDown()) {
@@ -449,7 +437,7 @@ final class DockSurface {
             // Without the dark foot: this is a plank floating clear of the screen's edges, not a
             // slab standing on one, so a shaded underside would read as a drawn border.
             surface.setBackground(
-                mHost.chrome().glass().dockSurface(opacity, sliceStart, 1f, false));
+                mHost.chrome().glass().dockSurface(opacity, 0f, 1f, false));
             surface.setAlpha(1f);
         }
         // The sheet is what clips, not the host: the host has to let the wave's lift out of it.

@@ -62,7 +62,7 @@ public class DockRowsSeamTest {
 
     /** The accessory views as a test sees them: their state, and every write in order. */
     private static final class FakeViews implements DockRows.Views {
-        boolean stack, surface, dockGlass, azLayers = true, underKeyboard, shelf, statusBar;
+        boolean stack, surface, dockGlass, azLayers = true, underKeyboard, shelf;
         final Map<Element, Boolean> rows = new EnumMap<>(Element.class);
         final Map<Element, Integer> heights = new EnumMap<>(Element.class);
         int pageBandHeight = -1;
@@ -74,12 +74,6 @@ public class DockRowsSeamTest {
         @Override public void setSurfaceShown(boolean shown) { surface = shown; log.add("surface"); }
         @Override public void setDockGlassShown(boolean shown) { dockGlass = shown; log.add("glass"); }
         @Override public void setShelfShown(boolean shown) { shelf = shown; log.add("shelf"); }
-        @Override public boolean setStatusBarShown(boolean shown) {
-            boolean moved = statusBar != shown;
-            statusBar = shown;
-            log.add("status");
-            return moved;
-        }
         @Override public void setRowShown(@NonNull Element row, boolean shown) {
             rows.put(row, shown);
             log.add("row " + row);
@@ -163,7 +157,7 @@ public class DockRowsSeamTest {
         DockRows rows = new DockRows(views);
         DockLayout dock = rest(device, PageRef.HOME);
         rows.applyLayout(dock);
-        rows.apply(chrome(HOME, false), false);
+        rows.apply(chrome(HOME, false), null);
 
         assertTrue("the stack is up", views.stack);
         assertTrue("the dock's glass host is up", views.surface);
@@ -186,12 +180,11 @@ public class DockRowsSeamTest {
         FakeViews views = new FakeViews();
         DockRows rows = new DockRows(views);
         rows.applyLayout(rest(device, PageRef.TERMINAL));
-        rows.apply(chrome(WINDOW, false), false);
+        rows.apply(chrome(WINDOW, false), null);
 
         assertTrue(views.stack);
         assertTrue(views.row(Element.APPS));
         assertTrue(rows.isRowOnScreen(Element.APPS));
-        assertFalse("no status bar stands on the dock", rows.isRowOnScreen(Element.STATUS));
     }
 
     @Test
@@ -199,7 +192,7 @@ public class DockRowsSeamTest {
         FakeViews views = new FakeViews();
         views.ticksAreTheDocks = false;
         DockRows rows = new DockRows(views);
-        rows.apply(chrome(WINDOW, false), false);
+        rows.apply(chrome(WINDOW, false), null);
         // The dock's height counts the band, so a gone band would be a gap.
         assertEquals(DockRows.PageBand.HELD, views.pageBand);
     }
@@ -208,7 +201,7 @@ public class DockRowsSeamTest {
     public void aWindowWithoutDockRowsHidesTheDockAndKeepsTheStackOnlyForWhatStandsInIt() {
         FakeViews views = new FakeViews();
         DockRows rows = new DockRows(views);
-        rows.apply(chrome(WINDOW_BARE, false), false);
+        rows.apply(chrome(WINDOW_BARE, false), null);
         assertFalse("nothing stands in the stack", views.stack);
         assertFalse(views.surface);
         assertFalse(views.dockGlass);
@@ -218,43 +211,9 @@ public class DockRowsSeamTest {
         for (Element element : Element.values())
             assertFalse(element + " has no row on screen", rows.isRowOnScreen(element));
 
-        rows.apply(chrome(WINDOW_BARE, true), false);
+        rows.apply(chrome(WINDOW_BARE, true), null);
         assertTrue("the keyboard stands in the stack", views.stack);
         assertFalse("but the dock's rows stay away", views.surface);
-
-        rows.setStatusBarShown(true);
-        rows.apply(chrome(WINDOW_BARE, false), true);
-        assertTrue("a status bar along the bottom keeps the stack up", views.stack);
-        assertTrue(rows.isRowOnScreen(Element.STATUS));
-        assertFalse(views.surface);
-    }
-
-    // ---- the status bar and the shelf ----
-
-    @Test
-    public void theStatusBarIsOnTheStackWhileItShowsAlongTheBottom() {
-        FakeViews views = new FakeViews();
-        DockRows rows = new DockRows(views);
-        assertTrue("shown, it is written", rows.setStatusBarShown(true));
-        assertTrue(views.statusBar);
-        assertTrue(rows.statusBarShown());
-        assertFalse("shown again, nothing moves", rows.setStatusBarShown(true));
-
-        rows.apply(chrome(WINDOW_BARE, false), false);
-        assertFalse("along the top it is no band of the stack",
-            rows.isRowOnScreen(Element.STATUS));
-        assertFalse(views.stack);
-
-        rows.apply(chrome(WINDOW_BARE, false), true);
-        assertTrue("along the bottom it is", rows.isRowOnScreen(Element.STATUS));
-        assertTrue(views.stack);
-
-        // Put away in the Layout editor: gone, and gone from the stack at the next pass.
-        assertTrue(rows.setStatusBarShown(false));
-        assertFalse(views.statusBar);
-        rows.apply(chrome(WINDOW_BARE, false), true);
-        assertFalse(rows.isRowOnScreen(Element.STATUS));
-        assertFalse("nothing stands in the stack", views.stack);
     }
 
     @Test
@@ -267,14 +226,14 @@ public class DockRowsSeamTest {
         DockRows rows = new DockRows(views);
         rows.applyLayout(DockGeometry.compute(device.rows(PageRef.HOME).arrangement(towardHome)
             .build()));
-        rows.apply(chrome(towardHome, false), false);
+        rows.apply(chrome(towardHome, false), null);
         assertTrue("Home's pinned apps", views.row(Element.APPS));
 
         // And back, from Home toward a window: the window's rows.
         PlaceLayout towardWindow = SeamTravel.withDockOf(HOME, WINDOW);
         rows.applyLayout(DockGeometry.compute(device.rows(PageRef.TERMINAL)
             .arrangement(towardWindow).build()));
-        rows.apply(chrome(towardWindow, false), false);
+        rows.apply(chrome(towardWindow, false), null);
         assertTrue(views.row(Element.APPS));
     }
 
@@ -301,19 +260,19 @@ public class DockRowsSeamTest {
         DockRows rows = new DockRows(views);
         DockRows.Union both = new DockRows.Union(true, true);
         // Home in front: the Terminal's letters are its lane, laid out and shown.
-        rows.apply(chrome(HOME, false), false, both);
+        rows.apply(chrome(HOME, false), both);
         assertTrue("the letters stand for the Terminal", views.row(Element.AZ));
         assertTrue(views.row(Element.APPS));
         assertFalse("what the readers ask is the front layout's",
             rows.isRowOnScreen(Element.AZ));
         // The landing's commit on the Terminal changes no row's visibility.
         views.log.clear();
-        rows.apply(chrome(WINDOW_AZ, false), false, both);
+        rows.apply(chrome(WINDOW_AZ, false), both);
         assertTrue(views.row(Element.AZ));
         assertTrue(views.row(Element.APPS));
         assertTrue(rows.isRowOnScreen(Element.AZ));
         // And back: the front layout's answer changes, the views do not.
-        rows.apply(chrome(HOME, false), false, both);
+        rows.apply(chrome(HOME, false), both);
         assertTrue(views.row(Element.AZ));
     }
 
@@ -323,27 +282,27 @@ public class DockRowsSeamTest {
         DockRows rows = new DockRows(views);
         DockRows.Union homesApps = new DockRows.Union(true, false);
         // Home's rest: the row's own ticks draw its band.
-        rows.apply(chrome(HOME, false), false, homesApps);
+        rows.apply(chrome(HOME, false), homesApps);
         DockRows.PageBand homeRest = views.pageBand;
         assertEquals(DockRows.PageBand.TICKS, homeRest);
         // The Terminal in front (no apps row of its own), and every pass of a crossing back,
         // keyboard down or up: the band is Home's rest's, so the landing swaps nothing.
         for (boolean keyboard : new boolean[] {false, true}) {
             views.log.clear();
-            rows.apply(chrome(WINDOW_BARE, keyboard), false, homesApps);
+            rows.apply(chrome(WINDOW_BARE, keyboard), homesApps);
             assertEquals("keyboard " + keyboard, homeRest, views.pageBand);
-            rows.apply(chrome(HOME, keyboard), false, homesApps);
+            rows.apply(chrome(HOME, keyboard), homesApps);
             assertEquals("keyboard " + keyboard, homeRest, views.pageBand);
         }
         // What the readers ask stays the front layout's.
-        rows.apply(chrome(WINDOW_BARE, false), false, homesApps);
+        rows.apply(chrome(WINDOW_BARE, false), homesApps);
         assertFalse(rows.isRowOnScreen(Element.APPS));
         // Before the row binds its ticks the kept band is held, never gone.
         views.ticksAreTheDocks = false;
-        rows.apply(chrome(WINDOW_BARE, false), false, homesApps);
+        rows.apply(chrome(WINDOW_BARE, false), homesApps);
         assertEquals(DockRows.PageBand.HELD, views.pageBand);
         // Neither side shows the apps row: gone.
-        rows.apply(chrome(WINDOW_BARE, false), false, new DockRows.Union(false, false));
+        rows.apply(chrome(WINDOW_BARE, false), new DockRows.Union(false, false));
         assertEquals(DockRows.PageBand.GONE, views.pageBand);
     }
 
@@ -352,9 +311,9 @@ public class DockRowsSeamTest {
         FakeViews views = new FakeViews();
         DockRows rows = new DockRows(views);
         DockRows.Union both = new DockRows.Union(true, false);
-        rows.apply(chrome(HOME, false), false, both);
+        rows.apply(chrome(HOME, false), both);
         assertFalse(views.row(Element.AZ));
-        rows.apply(chrome(WINDOW, false), false, both);
+        rows.apply(chrome(WINDOW, false), both);
         assertFalse(views.row(Element.AZ));
     }
 
@@ -362,9 +321,9 @@ public class DockRowsSeamTest {
     public void withoutAUnionTheFrontLayoutAloneDecidesAsBefore() {
         FakeViews views = new FakeViews();
         DockRows rows = new DockRows(views);
-        rows.apply(chrome(WINDOW_AZ, false), false);
+        rows.apply(chrome(WINDOW_AZ, false), null);
         assertTrue(views.row(Element.AZ));
-        rows.apply(chrome(HOME, false), false);
+        rows.apply(chrome(HOME, false), null);
         assertFalse("no union, no lane", views.row(Element.AZ));
     }
 
@@ -380,7 +339,7 @@ public class DockRowsSeamTest {
                 .build().restOf(PageRef.TERMINAL));
         // The bare Terminal shows no apps row of its own: Home's lane sizes the row.
         rows.setOtherLayout(home);
-        rows.apply(chrome(WINDOW_BARE, false), false,
+        rows.apply(chrome(WINDOW_BARE, false),
             new DockRows.Union(true, false));
         rows.applyLayout(bare);
         assertEquals(home.appsBarHeightPx, (int) views.heights.get(Element.APPS));
@@ -409,7 +368,7 @@ public class DockRowsSeamTest {
         // At rest with the owner of the rows in front.
         rows.setOtherLayout(arrivingLayout);
         rows.setLanes(owner, owner, owner);
-        rows.apply(chrome(leavingPlace, false), false,
+        rows.apply(chrome(leavingPlace, false),
             new DockRows.Union(true, true));
         rows.applyLayout(leavingLayout);
         int apps = views.heights.get(Element.APPS);
@@ -426,7 +385,7 @@ public class DockRowsSeamTest {
         assertEquals("az in the commit pass", az, (int) views.heights.get(Element.AZ));
         assertEquals("the apps row's page band in the commit pass", band, views.pageBandHeight);
         // The settle: the rows are renewed for the arriving side, then laid out again.
-        rows.apply(chrome(arrivingPlace, false), false,
+        rows.apply(chrome(arrivingPlace, false),
             new DockRows.Union(true, true));
         rows.applyLayout(arrivingLayout);
         assertEquals("apps after the settle", apps, (int) views.heights.get(Element.APPS));
@@ -483,13 +442,13 @@ public class DockRowsSeamTest {
         FakeViews views = new FakeViews();
         DockRows rows = new DockRows(views);
         rows.setKeyboardLaidOut(true);
-        rows.apply(chrome(WINDOW_BARE, false), false);
+        rows.apply(chrome(WINDOW_BARE, false), null);
         assertTrue("the container stays laid out for the down keyboard", views.stack);
         assertFalse("what readers ask still says the stack has nothing to show",
             rows.stackShown());
 
         rows.setKeyboardLaidOut(false);
-        rows.apply(chrome(WINDOW_BARE, false), false);
+        rows.apply(chrome(WINDOW_BARE, false), null);
         assertFalse(views.stack);
     }
 }

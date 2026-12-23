@@ -36,7 +36,7 @@ import androidx.core.graphics.ColorUtils;
 import com.termux.R;
 import com.termux.app.ReducedMotion;
 import com.termux.app.notice.TerminalDress;
-import com.termux.app.statusbar.StatusBarLensView;
+import com.termux.app.page.PageAccent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -258,7 +258,7 @@ public final class HelpOverlayView extends FrameLayout {
         pendingSelect = selectTopicId;
         pendingGesture = withGesture;
         dress = TerminalDress.stored(getContext());
-        accent = StatusBarLensView.accentFor(getContext(), place);
+        accent = PageAccent.of(getContext(), place);
         if (!showing) getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
         showing = true;
         setVisibility(VISIBLE);
@@ -326,7 +326,7 @@ public final class HelpOverlayView extends FrameLayout {
             dash = new DashPathEffect(new float[]{dp(4), dp(3)}, 0);
         }
         TerminalDress currentDress = TerminalDress.stored(getContext());
-        int currentAccent = StatusBarLensView.accentFor(getContext(), place);
+        int currentAccent = PageAccent.of(getContext(), place);
         HelpTargets.Snapshot measured = targets.measure(place);
         String next = getWidth() + ":" + getHeight() + ":"
             + getResources().getConfiguration().fontScale + ":" + density + ":"

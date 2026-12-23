@@ -34,10 +34,6 @@ import java.util.List;
  * no longer follows the pinned apps row about: the index rides that row only while the two of them
  * hold the same edge ({@link PlaceChromePolicy#azRidesAppsRow}), so every element here draws on
  * the edge its own slot names and a row moved on its own leaves the index where it stood.
- *
- * <p>One rule is a renderer fact rather than a policy one, recorded here so the next reader does
- * not look for it: only a status bar standing on {@link Edge#TOP} gets the system-bar glass strip
- * behind it ({@code applyTerminalWindowBarBackdropInsets}). Nothing in this class decides that.
  */
 public final class EdgeStackPolicy {
 
@@ -93,9 +89,6 @@ public final class EdgeStackPolicy {
      *
      * <p>Where the activity already knows each of them:
      * <ul>
-     *   <li>status row — {@code targetStatusBarHeightPx(capsule, compact)};
-     *       status column — the same for a vertical edge plus
-     *       {@code statusBarColumnOuterMarginPx()}.</li>
      *   <li>apps row — {@code getDockLayout().appsBarHeightPx}; apps column —
      *       {@code getDockLayout().railWidthPx} minus {@code railEdgeInsetPx}, which is the cutout
      *       this class adds back itself. An empty rail claims nothing: pass 0.</li>
@@ -111,8 +104,6 @@ public final class EdgeStackPolicy {
     public static final class Metrics {
         public final int cutoutLeftPx;
         public final int cutoutRightPx;
-        public final int statusRowPx;
-        public final int statusColumnPx;
         public final int appsRowPx;
         public final int appsColumnPx;
         public final int azRowPx;
@@ -121,8 +112,6 @@ public final class EdgeStackPolicy {
         private Metrics(@NonNull Builder b) {
             cutoutLeftPx = Math.max(0, b.cutoutLeftPx);
             cutoutRightPx = Math.max(0, b.cutoutRightPx);
-            statusRowPx = Math.max(0, b.statusRowPx);
-            statusColumnPx = Math.max(0, b.statusColumnPx);
             appsRowPx = Math.max(0, b.appsRowPx);
             appsColumnPx = Math.max(0, b.appsColumnPx);
             azRowPx = Math.max(0, b.azRowPx);
@@ -144,8 +133,6 @@ public final class EdgeStackPolicy {
         public static final class Builder {
             private int cutoutLeftPx;
             private int cutoutRightPx;
-            private int statusRowPx;
-            private int statusColumnPx;
             private int appsRowPx;
             private int appsColumnPx;
             private int azRowPx;
@@ -154,12 +141,6 @@ public final class EdgeStackPolicy {
             public Builder cutout(int leftPx, int rightPx) {
                 cutoutLeftPx = leftPx;
                 cutoutRightPx = rightPx;
-                return this;
-            }
-
-            public Builder status(int rowPx, int columnPx) {
-                statusRowPx = rowPx;
-                statusColumnPx = columnPx;
                 return this;
             }
 
@@ -386,7 +367,6 @@ public final class EdgeStackPolicy {
                                   @NonNull Metrics metrics) {
         boolean column = edge.isOnSide();
         switch (element) {
-            case STATUS: return column ? metrics.statusColumnPx : metrics.statusRowPx;
             case APPS: return column ? metrics.appsColumnPx : metrics.appsRowPx;
             case AZ: return column ? metrics.azColumnPx : metrics.azRowPx;
             default: return 0;
@@ -413,35 +393,6 @@ public final class EdgeStackPolicy {
             stackThicknessPx(layout, Edge.TOP, metrics),
             metrics.cutoutRightPx + stackThicknessPx(layout, Edge.RIGHT, metrics),
             stackThicknessPx(layout, Edge.BOTTOM, metrics));
-    }
-
-    /**
-     * How far the content reaches up under the top edge's stack: the status bar's band while the
-     * bar stands on the top edge and overlays the page (as a bar on a Home page would),
-     * and nothing otherwise. Applied to the canvas by {@link EdgeStackView#overlayFollowing}, it
-     * hands back exactly the band the bar took, so the content keeps the bounds it has without the bar and the bar
-     * draws over it. Every other band on the top edge keeps taking its room.
-     *
-     * <p>What covers the content from the top is still the whole stack: {@link #stackThicknessPx}
-     * of the top edge is where the room under the bar begins.
-     */
-    public static int topOverlapPx(@NonNull PlaceLayout layout, @NonNull Metrics metrics,
-                                   boolean statusOverlays) {
-        if (!statusOverlays || !stack(layout, Edge.TOP).contains(Element.STATUS)) return 0;
-        return thicknessPx(Element.STATUS, Edge.TOP, metrics);
-    }
-
-    /**
-     * Where a side stack's bands start below its top, while the canvas reaches up under the status
-     * bar ({@link #topOverlapPx}): by exactly that overlap, so a side column (a dock rail in
-     * landscape on Home) starts at the bar's edge, as it does on the Terminal where the bar takes
-     * its own row, and never stands under the bar's chips. 0 for an empty side and wherever the
-     * bar does not overlay.
-     */
-    public static int sideStackTopInsetPx(@NonNull PlaceLayout layout, @NonNull Edge side,
-                                          @NonNull Metrics metrics, boolean statusOverlays) {
-        if (!side.isOnSide() || stack(layout, side).isEmpty()) return 0;
-        return topOverlapPx(layout, metrics, statusOverlays);
     }
 
     /**

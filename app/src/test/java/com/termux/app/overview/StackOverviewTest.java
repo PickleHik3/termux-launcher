@@ -1697,7 +1697,6 @@ public class StackOverviewTest {
                 @Override public void goToPage(int pageId) { }
                 @Override public void showTerminalWindow(int index) { }
                 @Override public void goToTerminal() { }
-                @Override public void openOverview() { }
             };
         }
         @Override public CardFacts facts(@NonNull OverviewModel.Card card, @NonNull TextBudget budget) {

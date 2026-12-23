@@ -10,13 +10,11 @@ public final class DockHostBounds {
     private DockHostBounds() {}
 
     /**
-     * How far the dock's sheet starts below the top of the accessory stack: the band of a bottom
-     * status bar that keeps a sheet of its own ({@code ownSheetStatusBandPx}, 0 while the bar is
-     * a band of the dock's plank), the band of page dashes a design floats above its slab
+     * How far the dock's sheet starts below the top of the accessory stack: the band of page dashes a design floats above its slab
      * ({@link DockLayout#slabTopInsetPx}), and the lane slack the stack is laid out taller by.
      */
-    public static int topInsetPx(int ownSheetStatusBandPx, int slabTopInsetPx, int laneSlackPx) {
-        return ownSheetStatusBandPx + slabTopInsetPx + laneSlackPx;
+    public static int topInsetPx(int slabTopInsetPx, int laneSlackPx) {
+        return slabTopInsetPx + laneSlackPx;
     }
 
     /**

@@ -7,13 +7,6 @@ import android.view.ViewGroup;
 import android.view.ViewParent;
 
 import com.termux.R;
-import com.termux.app.dock.DockLayout;
-import com.termux.app.dock.DockLayoutPolicy;
-import com.termux.app.launcher.model.AppRef;
-import com.termux.app.launcher.model.PinnedAppItem;
-import com.termux.app.launcher.model.PinnedItem;
-import com.termux.app.launcher.paging.PageTickStrip;
-import com.termux.app.launcher.paging.PageTickStripView;
 import com.termux.app.place.EdgeStackView;
 import com.termux.app.place.Element;
 import com.termux.app.place.PlaceLayout;
@@ -27,17 +20,11 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.annotation.Config;
-import org.robolectric.util.ReflectionHelpers;
 
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-
-import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -62,7 +49,6 @@ public class TermuxActivityBottomStackOrderTest {
     private static final int APPS_PX = 160;
     private static final int BAND_PX = 9;
     private static final int AZ_PX = 52;
-    private static final int STATUS_PX = 64;
     private static final int KEYBOARD_PX = 300;
 
     private TermuxActivity activity;
@@ -81,7 +67,6 @@ public class TermuxActivityBottomStackOrderTest {
         show(R.id.apps_bar_viewpager, APPS_PX);
         show(R.id.apps_bar_indicator_band, BAND_PX);
         show(R.id.apps_bar_az_row, AZ_PX);
-        show(R.id.terminal_window_bar_host, STATUS_PX);
         show(R.id.inapp_keyboard_container, KEYBOARD_PX);
     }
 
@@ -136,15 +121,13 @@ public class TermuxActivityBottomStackOrderTest {
     @Test
     public void everyBandIsOnScreenWhicheverOrderTheyStandIn() {
         Element[][] orders = {
-            {Element.APPS, Element.AZ, Element.STATUS},
-            {Element.STATUS, Element.AZ, Element.APPS},
-            {Element.AZ, Element.STATUS, Element.APPS},
-            {Element.APPS, Element.STATUS, Element.AZ},
+            {Element.APPS, Element.AZ},
+            {Element.AZ, Element.APPS},
         };
         for (Element[] order : orders) {
             activity.applyEdgeStacks(bottom(order));
             layoutContainer();
-            int total = APPS_PX + BAND_PX + AZ_PX + STATUS_PX;
+            int total = APPS_PX + BAND_PX + AZ_PX;
             assertEquals(java.util.Arrays.toString(order) + " fills the dock",
                 total, rows.getHeight());
             assertEquals(java.util.Arrays.toString(order) + " sits on the keyboard",
@@ -239,12 +222,8 @@ public class TermuxActivityBottomStackOrderTest {
 
     @Test
     public void theStackDrawsNoLineBetweenItsBandsOrAtItsEdges() {
-        // No line between joined pieces in either Style: three bands on one sheet draw none.
-        activity.applyEdgeStacks(bottom(Element.APPS, Element.AZ, Element.STATUS));
-        assertEquals(0, rows.getSeparatorCount());
-
-        // Re-ordered, still none.
-        activity.applyEdgeStacks(bottom(Element.AZ, Element.STATUS, Element.APPS));
+        // No line between joined pieces in either Style: two bands on one sheet draw none.
+        activity.applyEdgeStacks(bottom(Element.APPS, Element.AZ));
         assertEquals(0, rows.getSeparatorCount());
 
         // A lone band has nothing to be joined to.
@@ -266,74 +245,15 @@ public class TermuxActivityBottomStackOrderTest {
             topIn(container, strip));
     }
 
-    // ---------------------------------------------------------------- the status bar
-
-    @Test
-    public void theStatusBarStandsWhereItsOrderPutsItAmongTheDocksRows() {
-        // The defect P9 fixed: the bar had a stack of its own above the whole dock, so this order
-        // — apps, status, letters, reading down the screen — drew as status, apps, letters
-        // however the user arranged it.
-        activity.applyEdgeStacks(bottom(Element.APPS, Element.STATUS, Element.AZ));
-
-        assertEquals(3, rows.getChildCount());
-        assertSame(activity.findViewById(R.id.apps_bar_row_host), rows.getChildAt(0));
-        assertSame("the bar stands between the apps and the letters, as ordered",
-            activity.findViewById(R.id.terminal_window_bar_host), rows.getChildAt(1));
-        assertSame(activity.findViewById(R.id.apps_bar_az_host), rows.getChildAt(2));
-
-        layoutContainer();
-        int keyboardTop = HEIGHT - KEYBOARD_PX;
-        assertBand(R.id.apps_bar_az_row, keyboardTop - AZ_PX, keyboardTop);
-        assertBand(R.id.terminal_window_bar_host, keyboardTop - AZ_PX - STATUS_PX,
-            keyboardTop - AZ_PX);
-        assertBand(R.id.apps_bar_viewpager, keyboardTop - AZ_PX - STATUS_PX - APPS_PX,
-            keyboardTop - AZ_PX - STATUS_PX);
-
-        assertTrue("on the plank it wears no glass of its own",
-            activity.statusBarStandsOnTheDockPlank());
-        assertEquals("three bands on one sheet, joined with no line between them",
-            0, rows.getSeparatorCount());
-    }
-
-    @Test
-    public void theBandTouchingTheCanvasKeepsItsOwnGlassAndTodaysPixels() {
-        // Status innermost, which is the only placement a bottom bar has ever had: it stands over
-        // the whole dock on a sheet of its own, and the dock's rows are seamed as before.
-        activity.applyEdgeStacks(bottom(Element.STATUS, Element.APPS, Element.AZ));
-
-        assertEquals(3, rows.getChildCount());
-        assertSame(activity.findViewById(R.id.terminal_window_bar_host), rows.getChildAt(0));
-        assertSame(activity.findViewById(R.id.apps_bar_row_host), rows.getChildAt(1));
-        assertSame(activity.findViewById(R.id.apps_bar_az_host), rows.getChildAt(2));
-
-        layoutContainer();
-        // The same pixels the chain drew, with the bar sitting exactly on top of them.
-        int keyboardTop = HEIGHT - KEYBOARD_PX;
-        assertBand(R.id.apps_bar_az_row, keyboardTop - AZ_PX, keyboardTop);
-        assertBand(R.id.apps_bar_indicator_band, keyboardTop - AZ_PX - BAND_PX - APPS_PX,
-            keyboardTop - AZ_PX - APPS_PX);
-        assertBand(R.id.apps_bar_viewpager, keyboardTop - AZ_PX - APPS_PX, keyboardTop - AZ_PX);
-        assertBand(R.id.terminal_window_bar_host,
-            keyboardTop - AZ_PX - BAND_PX - APPS_PX - STATUS_PX,
-            keyboardTop - AZ_PX - BAND_PX - APPS_PX);
-
-        assertFalse("it is not on the dock's sheet, so it keeps its own",
-            activity.statusBarStandsOnTheDockPlank());
-        assertEquals("and no line floats between the two sheets", 0, rows.getSeparatorCount());
-    }
-
     @Test
     public void theWholeBottomStackStandsAboveTheKeyboardInEveryForm() {
-        activity.applyEdgeStacks(bottom(Element.APPS, Element.STATUS, Element.AZ));
+        activity.applyEdgeStacks(bottom(Element.APPS, Element.AZ));
         View keyboard = activity.findViewById(R.id.inapp_keyboard_container);
-        View statusBar = activity.findViewById(R.id.terminal_window_bar_host);
 
         // Docked: the keyboard is the stack's own bottom child and every band is over it.
         layoutContainer();
         assertTrue(topIn(container, rows) + rows.getHeight() <= topIn(container, keyboard));
-        assertTrue(topIn(container, statusBar) + statusBar.getHeight()
-            <= topIn(container, keyboard));
-        assertEquals(APPS_PX + BAND_PX + STATUS_PX + AZ_PX, rows.getHeight());
+        assertEquals(APPS_PX + BAND_PX + AZ_PX, rows.getHeight());
 
         // Closed.
         keyboard.setVisibility(View.GONE);
@@ -341,16 +261,15 @@ public class TermuxActivityBottomStackOrderTest {
         assertEquals("keyboard down", HEIGHT, topIn(container, rows) + rows.getHeight());
 
         // Floating or split: the controller lifts the keyboard container out of the stack, and
-        // the bands — the status bar with them — land on the stack's own bottom.
+        // the bands land on the stack's own bottom.
         ((ViewGroup) keyboard.getParent()).removeView(keyboard);
         layoutContainer();
         assertEquals("keyboard lifted out", HEIGHT, topIn(container, rows) + rows.getHeight());
-        assertEquals(APPS_PX + BAND_PX + STATUS_PX + AZ_PX, rows.getHeight());
+        assertEquals(APPS_PX + BAND_PX + AZ_PX, rows.getHeight());
     }
 
     /**
-     * The order the developer arranged — status bar, apps row, letters reading up from the dock's rim — with
-     * the apps row carrying the air the dock gives its icons. Joined bands draw no line between
+     * The apps row over the letters, with the apps row carrying the air the dock gives its icons. Joined bands draw no line between
      * them, so what is left is the air: each band starts where the one before it ends, and the
      * gap between two bands' content is that air alone, measured from the band edges.
      */
@@ -359,29 +278,21 @@ public class TermuxActivityBottomStackOrderTest {
         int airTop = 17;
         int airBottom = 8;
         activity.findViewById(R.id.apps_bar_viewpager).setPadding(0, airTop, 0, airBottom);
-        activity.applyEdgeStacks(bottom(Element.STATUS, Element.APPS, Element.AZ));
+        activity.applyEdgeStacks(bottom(Element.APPS, Element.AZ));
         layoutContainer();
 
         assertEquals(0, rows.getSeparatorCount());
 
-        // Walking down the stack: the status bar, then the apps row's host, then the letters.
-        int barBottom = topIn(rows, activity.findViewById(R.id.terminal_window_bar_host))
-            + STATUS_PX;
+        // Walking down the stack: the apps row's host, then the letters.
         View appsHost = activity.findViewById(R.id.apps_bar_row_host);
         int hostTop = topIn(rows, appsHost);
         int hostBottom = hostTop + appsHost.getHeight();
-        // The ticks are the row's own air on that side rather than its content, so the gap
-        // between the bar and the icons reaches the icons, ticks and all.
-        int iconsTop = topIn(rows, activity.findViewById(R.id.apps_bar_viewpager)) + airTop;
         int iconsBottom = topIn(rows, activity.findViewById(R.id.apps_bar_viewpager))
             + APPS_PX - airBottom;
         int lettersTop = topIn(rows, activity.findViewById(R.id.apps_bar_az_row));
 
-        assertTrue("the row stands under the bar: " + hostTop, hostTop >= barBottom);
         assertEquals("the letters stand directly under the row", hostBottom, lettersTop);
-        assertTrue("the icons keep their own air from the bar: " + iconsTop,
-            iconsTop >= barBottom);
-        assertTrue("and from the letters: " + iconsBottom, iconsBottom <= lettersTop);
+        assertTrue("the icons keep their own air from the letters: " + iconsBottom, iconsBottom <= lettersTop);
     }
 
     // ------------------------------------------------- which side of the row the ticks stand on

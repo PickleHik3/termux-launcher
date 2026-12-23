@@ -129,12 +129,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
     /** The page bar's pill holds the blur frame while it is dressed in glass. */
     private boolean mBarGlassWanted;
 
-    @Override public void setBarGlassWanted(boolean wanted) {
-        if (mBarGlassWanted == wanted) return;
-        mBarGlassWanted = wanted;
-        syncLookWorn();
-    }
-
     @Override public void removeGlassWidget(
             @NonNull com.termux.app.launcher.widget.builtin.BuiltinWidgetView widget) {
         mGlassWidgets.remove(widget);

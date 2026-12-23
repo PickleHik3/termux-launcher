@@ -1066,9 +1066,8 @@ public final class StackRenderer implements DockPlankController.SlabSink {
             g.bodyWidthPx = Math.max(0, parent.getWidth() - parent.getPaddingLeft()
                 - parent.getPaddingRight() - margins.leftMargin - margins.rightMargin);
             // The parent's height with the top margin it was laid out with, never one written
-            // since: the canvas reaching under the status bar moves the margin at once and the
-            // parent's height on the next layout (PageTopInsets), so the two read together are off
-            // by the reach for the frame between. The bottom is the room's, written before the
+            // since: a margin moves at once and the parent's height on the next layout, so the two
+            // read together are off for the frame between. The bottom is the room's, written before the
             // layout it asks for.
             int top = parent == mBodyParent && mBodyParentTopMarginPx >= 0
                 ? mBodyParentTopMarginPx : margins.topMargin;

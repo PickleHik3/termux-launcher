@@ -6,14 +6,13 @@ import com.termux.app.chrome.ChromePolicy;
 import com.termux.app.dock.DockGeometry;
 import com.termux.app.dock.DockLayout;
 import com.termux.app.dock.DockRows;
-import com.termux.app.dock.DockSurfaceSpec;
 import com.termux.app.dock.UnderKeyboardBand;
 import com.termux.app.page.PageKind;
 import com.termux.app.wall.PageRef;
 
 /**
  * Stack layout (ADR 0011): the whole bottom stack as a pure function of one snapshot. The dock's
- * rows (from Dock geometry), the status band, the air under the keyboard, the keyboard, the
+ * rows (from Dock geometry), the air under the keyboard, the keyboard, the
  * margin under all of it, the ceiling the stack is squeezed against, the terminal's flush
  * padding, how far the content reaches under the stack, what a slide holds, and what Home's
  * floats and grid are told. The activity gathers the {@link Input}, calls {@link #layout} once per
@@ -53,8 +52,6 @@ public final class StackLayout {
         public boolean keyboardShown;
         /** The in-app keyboard's reserved height, 0 while it is down. */
         public int keyboardHeightPx;
-        /** A status bar standing along the bottom, with its margin; 0 elsewhere. */
-        public int statusBandPx;
         /** The system keyboard's lift while it stands under the dock. */
         public int imeLiftPx;
         /** What the window holds for the stack before the margin comes off, {@link #NO_CEILING}. */
@@ -95,8 +92,7 @@ public final class StackLayout {
         public final int underKeyboardAirPx;
         public final int underKeyboardTopMarginPx;
         public final int underKeyboardBottomMarginPx;
-        public final int statusBandPx;
-        /** The dock's rows with the status band and the air under the keyboard. */
+        /** The dock's rows with the air under the keyboard. */
         public final int dockContentHeightPx;
         /** The terminal's dock padding, and the half of it under the rows. */
         public final int flushPaddingPx;
@@ -135,7 +131,7 @@ public final class StackLayout {
                 in.keyboardOverlays, in.keyboardShown, in.keyboardHeightPx);
             int projectedPx = stackHeightPx(
                 probe.combinedHeight()
-                    + in.statusBandPx + base.airPx, 0, in.keyboardHeightPx);
+                    + base.airPx, 0, in.keyboardHeightPx);
             // The ceiling exists to keep a usable slice of content under the stack. A floating
             // keyboard takes none of that slice, so only what the stack really costs the content
             // is measured against it.
@@ -157,8 +153,7 @@ public final class StackLayout {
             underKeyboardTopMarginPx = bandsUnderKeyboard ? UnderKeyboardBand.topGapPx(dock) : 0;
             underKeyboardBottomMarginPx = bandsUnderKeyboard
                 ? UnderKeyboardBand.bottomAirPx(dock, base.edgeGapPx) : 0;
-            statusBandPx = in.statusBandPx;
-            dockContentHeightPx = base.dockContentPx(dock, in.toolbarShown, in.statusBandPx);
+            dockContentHeightPx = base.dockContentPx(dock, in.toolbarShown);
             int accessoryContentPx = stackHeightPx(dockContentHeightPx, 0, in.keyboardHeightPx);
             flushPaddingPx = in.keyboardShown || !in.toolbarShown || !in.flushAllowed ? 0
                 : in.flush.paddingPx(accessoryContentPx, base.marginPx);
@@ -194,8 +189,7 @@ public final class StackLayout {
             }
             contentOverlapPx = overlapPx;
             homeImeReachPx = imeReachPx;
-            stackShown = DockRows.stackShown(in.toolbarShown, in.keyboardShown,
-                in.statusBandPx > 0);
+            stackShown = DockRows.stackShown(in.toolbarShown, in.keyboardShown);
             // With the stack away the content is the surface on the bottom edge and keeps the gap
             // the dock would.
             contentEdgeGapPx = stackShown ? 0 : base.marginPx;
@@ -209,7 +203,7 @@ public final class StackLayout {
     /**
      * What a pass and a half's rest build the same way, from the dock they measure: the shared
      * edge gap and the IME's lift under the stack, whether bands stand under the keyboard and the
-     * air they keep there, and the dock's content (its rows, the status band and that air).
+     * air they keep there, and the dock's content (its rows and that air).
      *
      * <p>The edge gap is the half's Style's: the Floating card's gap under the dock, none while
      * the dock is Docked and flush with the screen's edge.</p>
@@ -236,10 +230,9 @@ public final class StackLayout {
             airPx = UnderKeyboardBand.airPx(dock, edgeGapPx, bandsUnderKeyboard);
         }
 
-        /** The dock's rows (none while it is away), the status band and the air under the keyboard. */
-        int dockContentPx(@NonNull DockLayout dock, boolean toolbarShown, int statusBandPx) {
-            return (toolbarShown ? dock.combinedHeight() : 0)
-                + statusBandPx + airPx;
+        /** The dock's rows (none while it is away) and the air under the keyboard. */
+        int dockContentPx(@NonNull DockLayout dock, boolean toolbarShown) {
+            return (toolbarShown ? dock.combinedHeight() : 0) + airPx;
         }
     }
 
@@ -282,25 +275,14 @@ public final class StackLayout {
     }
 
     /**
-     * The band a status bar standing along the bottom claims in a Style: the bar and the air the
-     * Style keeps under it, or 0 while the bar is switched off. A rule the activity hands in, since
-     * the bar's own geometry is the status bar's.
-     */
-    public interface StatusBand {
-        int px(boolean floating);
-    }
-
-    /**
-     * What a half's rest reservation is read from, besides the snapshot. The half's Style and
-     * whether its layout stands the status bar along the bottom are its own, read from the
-     * snapshot's half, never from the half on screen.
+     * What a half's rest reservation is read from, besides the snapshot. The half's Style is its own,
+     * read from the snapshot's half, never from the half on screen.
      */
     public static final class RestInput {
         @NonNull public final DockGeometry.Snapshot dock;
         /** The page whose rest it is. */
         @NonNull public final PageRef page;
         public boolean toolbarShown;
-        @NonNull public StatusBand statusBand = floating -> 0;
         public int imeLiftPx;
         /** Whether the half wants its keyboard up, and how tall it stands. */
         public boolean keyboardShown;
@@ -347,8 +329,7 @@ public final class StackLayout {
 
     /**
      * The room {@code page}'s chrome leaves the content at rest, built from the stack's parts the
-     * way {@link #layout} builds them: its own dock rows in its own Style, its own status band,
-     * the terminal's padding, the keyboard when it is up and the margin under all of that. Home's
+     * way {@link #layout} builds them: its own dock rows in its own Style, the terminal's padding, the keyboard when it is up and the margin under all of that. Home's
      * chrome takes none.
      */
     public static int restReservationPx(@NonNull RestInput in) {
@@ -356,8 +337,7 @@ public final class StackLayout {
         DockLayout rest = DockGeometry.compute(in.dock.restOf(in.page));
         Base base = new Base(rest, half, half.layout, in.toolbarShown, in.keyboardShown,
             in.imeLiftPx, in.page.kind, in.homeKeyboardAlwaysOn);
-        int statusBandPx = statusAlongTheBottom(half.layout) ? in.statusBand.px(half.floating) : 0;
-        int dockContentPx = base.dockContentPx(rest, in.toolbarShown, statusBandPx);
+        int dockContentPx = base.dockContentPx(rest, in.toolbarShown);
         // Home's chrome takes no room. A Display page's rows take theirs in either mode, below the
         // display; an overlaying keyboard hands back only its own height.
         return KeyboardOverlayPolicy.restReservationPx(in.page.isHome(), dockContentPx,
@@ -368,7 +348,7 @@ public final class StackLayout {
     /**
      * The band of the widget pane {@code page}'s dock takes at rest, built the way {@link #layout}
      * builds {@link Result#homeGridDockReservePx}: its own dock rows in its own Style
-     * ({@code rest}, {@code page}'s rest from {@code in}'s snapshot), its own status band and the
+     * ({@code rest}, {@code page}'s rest from {@code in}'s snapshot), the
      * air under the keyboard, and the edge gap under them, while the stack shows. Only Home's dock
      * floats over a grid; every other page takes none.
      */
@@ -376,27 +356,10 @@ public final class StackLayout {
         DockGeometry.Half half = in.dock.half(in.page);
         Base base = new Base(rest, half, half.layout, in.toolbarShown, in.keyboardShown,
             in.imeLiftPx, in.page.kind, in.homeKeyboardAlwaysOn);
-        int statusBandPx = statusAlongTheBottom(half.layout) ? in.statusBand.px(half.floating) : 0;
-        int dockContentPx = base.dockContentPx(rest, in.toolbarShown, statusBandPx);
-        boolean stackShown = DockRows.stackShown(in.toolbarShown, in.keyboardShown,
-            statusBandPx > 0);
+        int dockContentPx = base.dockContentPx(rest, in.toolbarShown);
+        boolean stackShown = DockRows.stackShown(in.toolbarShown, in.keyboardShown);
         return KeyboardOverlayPolicy.homeGridDockReservePx(in.page.isHome() && stackShown,
             dockContentPx, base.edgeGapPx);
     }
 
-    /**
-     * The edge gap {@code page}'s dock keeps above the pane's bottom at rest, built the way
-     * {@link #layout} builds {@link Result#stackEdgeGapPx}: the page bar's pill stands that far up
-     * when no dock rows stand under it.
-     */
-    public static int restGridEdgeGapPx(@NonNull RestInput in, @NonNull DockLayout rest) {
-        DockGeometry.Half half = in.dock.half(in.page);
-        return new Base(rest, half, half.layout, in.toolbarShown, in.keyboardShown,
-            in.imeLiftPx, in.page.kind, in.homeKeyboardAlwaysOn).edgeGapPx;
-    }
-
-    /** Whether {@code layout} stands the status bar along the bottom, a band of the stack. */
-    private static boolean statusAlongTheBottom(@NonNull PlaceLayout layout) {
-        return EdgeStackPolicy.stack(layout, PlaceLayout.Edge.BOTTOM).contains(Element.STATUS);
-    }
 }

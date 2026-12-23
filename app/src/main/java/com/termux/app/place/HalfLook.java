@@ -75,11 +75,6 @@ public final class HalfLook {
         return rangeEquals(other, 0, STATUS_START);
     }
 
-    /** Whether the status bar looks alike in both. */
-    public boolean statusEquals(@NonNull HalfLook other) {
-        return rangeEquals(other, STATUS_START, mCells.length);
-    }
-
     private boolean rangeEquals(@NonNull HalfLook other, int from, int to) {
         for (int i = from; i < to; i++) {
             if (mCells[i] != other.mCells[i]) return false;

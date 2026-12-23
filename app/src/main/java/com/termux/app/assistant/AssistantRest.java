@@ -18,7 +18,7 @@ public final class AssistantRest {
     @NonNull
     public static Rest of(@NonNull Rest.Inputs in) {
         boolean keyboardUp = !in.overviewPreviewing && in.keyboardRemembered && !in.minimal;
-        return new Rest(keyboardUp, PageKind.ASSISTANT, !in.inAppKeyboard, true, true,
+        return new Rest(keyboardUp, PageKind.ASSISTANT, !in.inAppKeyboard,
             PageKind.TERMINAL);
     }
 }

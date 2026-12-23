@@ -47,13 +47,6 @@ public class TrmxWallTest {
         assertFalse(TrmxWall.laysOut(PageKind.ASSISTANT, true));
     }
 
-    @Test public void underTrmxTheGlyphRowIsAlwaysOff() {
-        com.termux.app.launcher.home.HomePageIndicator glyphs = com.termux.app.launcher.home.HomePageIndicator.GLYPHS;
-        com.termux.app.launcher.home.HomePageIndicator off = com.termux.app.launcher.home.HomePageIndicator.OFF;
-        assertEquals(off, TrmxWall.indicator(glyphs, true));
-        assertEquals("v1's choice with the switch off", glyphs, TrmxWall.indicator(glyphs, false));
-    }
-
     @Test public void withTheSwitchOffEveryPageIsLaidOut() {
         for (PageKind kind : PageKind.values()) assertTrue(kind.name(), TrmxWall.laysOut(kind, false));
     }

@@ -27,22 +27,6 @@ public class DisplayWindowNameTest {
         assertEquals(-1, DisplayWindowName.frontIndex(-1, 0));
     }
 
-    @Test public void theDesktopEntrysNameWins() {
-        assertEquals("Firefox ESR", DisplayWindowName.of("Firefox ESR", "Firefox-esr", "Display"));
-        assertEquals("trimmed", "GIMP", DisplayWindowName.of("  GIMP ", "Gimp", "Display"));
-    }
-
-    @Test public void withoutAnEntryTheWindowsOwnLabel() {
-        assertEquals("Xeyes", DisplayWindowName.of(null, "Xeyes", "Display"));
-        assertEquals("a blank entry name is none", "Xeyes",
-            DisplayWindowName.of("   ", "Xeyes", "Display"));
-    }
-
-    @Test public void displayOnlyWhenNothingNamesAnApp() {
-        assertEquals("Display", DisplayWindowName.of(null, null, "Display"));
-        assertEquals("Display", DisplayWindowName.of("", " ", "Display"));
-    }
-
     // The Display pane's Settings opened the display's page whatever app was in front, so an app
     // that opens on Single screen had no way to its own page from its window.
     @Test public void settingsOpenTheFrontAppsPage() {

@@ -119,19 +119,6 @@ public final class SeamTravel {
     }
 
     /**
-     * Where Home page {@code end} stands on screen in a frame of Home's pager, as an x offset from
-     * its rest: the page in front at the pager's shift, the page coming in a width beyond it on
-     * the side the shift opens. A page the frame does not show stands a width off to the right,
-     * out of sight. What a status bar only one of two Home pages wears rides at.
-     */
-    public static float endScreenXPx(@NonNull Frame frame, @NonNull PageRef end, int widthPx) {
-        if (end.id >= 0 && end.id == frame.fromId) return -frame.towardSide * frame.fraction * widthPx;
-        if (end.id >= 0 && end.id == frame.towardId && frame.towardSide != 0)
-            return frame.towardSide * (1f - frame.fraction) * widthPx;
-        return widthPx;
-    }
-
-    /**
      * Which of two Home pages' layouts wears the bar that crosses between them (#173 slice E):
      * the one that stands it along the top while the other puts it away, so it can ride in or
      * out with that page ({@link #statusRides}); toward it, only where the committed page stands
@@ -256,21 +243,6 @@ public final class SeamTravel {
         return EdgeStackPolicy.stack(home, Edge.TOP).isEmpty()
             && EdgeStackPolicy.stack(home, Edge.LEFT).isEmpty()
             && EdgeStackPolicy.stack(home, Edge.RIGHT).isEmpty();
-    }
-
-    /**
-     * Where the Terminal's page stands on screen in {@code frame}, as an x offset from its rest,
-     * which is where the status bar is drawn while it travels with that page: 0 on a frame between
-     * two windows, the page's own offset on a frame across the seam, and one width off to the
-     * right on a frame between two Home pages, the side the Terminal stands on in the row.
-     */
-    public static float terminalScreenXPx(@NonNull Frame frame, int widthPx) {
-        boolean fromTerminal = frame.from != PageKind.HOME;
-        boolean towardTerminal = frame.toward != PageKind.HOME;
-        if (fromTerminal && towardTerminal) return 0f;
-        if (!fromTerminal && !towardTerminal) return widthPx;
-        // The far side of a frame stands one width to the right of the near one.
-        return towardTerminal ? (1f - frame.fraction) * widthPx : -frame.fraction * widthPx;
     }
 
     private static float clamp01(float value) {

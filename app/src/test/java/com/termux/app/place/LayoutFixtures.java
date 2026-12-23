@@ -49,8 +49,6 @@ public final class LayoutFixtures {
     public static final int FLUSH_PX = 30;
     /** Pong's text row. */
     public static final int TEXT_ROW_PX = 32;
-    /** A Docked status bar along the bottom: its 28dp at 420 dpi. */
-    public static final int BOTTOM_STATUS_BAND_PX = Math.round(28f * DENSITY);
 
     /** Home: its pinned apps alone along the bottom, no status bar of its own. */
     public static final PlaceLayout HOME = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
@@ -172,12 +170,6 @@ public final class LayoutFixtures {
             return page.isHome() ? home : window;
         }
 
-        /** The band a status bar along the bottom claims on {@code layout}, 0 elsewhere. */
-        public int bottomStatusBandPx(@NonNull PlaceLayout layout) {
-            return EdgeStackPolicy.stack(layout, Edge.BOTTOM).contains(Element.STATUS)
-                ? BOTTOM_STATUS_BAND_PX : 0;
-        }
-
         private Half half(@NonNull PlaceLayout layout, boolean dockFloating) {
             return Half.builder(layout).floating(dockFloating).dockHeightScale(1.95f)
                 .design(layout == home ? homeDesign : terminalDesign).build();
@@ -208,7 +200,6 @@ public final class LayoutFixtures {
             in.toolbarShown = PlaceChromePolicy.dockShown(layout);
             in.keyboardShown = keyboardUp;
             in.keyboardHeightPx = keyboardUp ? keyboardLaidOutPx() : 0;
-            in.statusBandPx = bottomStatusBandPx(layout);
             in.keyboardOverlays = KeyboardOverlayPolicy.overlays(place(page), layout);
             in.dockOverlays = home;
             in.flushAllowed = !home && paneCount <= 1;
@@ -233,7 +224,6 @@ public final class LayoutFixtures {
                                           boolean keyboardUp, boolean dockFloating) {
             StackLayout.RestInput in = new StackLayout.RestInput(
                 snapshot(committed, dockFloating), page).ownRows();
-            in.statusBand = floating -> BOTTOM_STATUS_BAND_PX;
             in.keyboardShown = keyboardUp;
             // The keyboard's last measured height while it is down; the pass's while it shows,
             // which is 0 for a floating one.
@@ -281,21 +271,13 @@ public final class LayoutFixtures {
                 dockFloating || floatingForm, floatingForm, false, r.bandsUnderKeyboard,
                 laidOut));
             RestCards.Rest rest = new RestCards.Rest(pass, page, widthPx, heightPx, density,
-                laidOut ? keyboardLaidOutPx() + foot : 0,
-                com.termux.app.statusbar.StatusBarEdgeGeometry.thicknessPx(Edge.TOP, false, false,
-                    density),
-                com.termux.app.statusbar.StatusBarEdgeGeometry.thicknessPx(Edge.TOP, true, false,
-                    density));
+                laidOut ? keyboardLaidOutPx() + foot : 0);
             rest.keptBandPx = keptBandPx;
             // The A-Z bar off the dock, as the activity measures its edge host: the letter band.
             rest.azEdgeThicknessPx = RestCards.azPlacementOf(layoutOf(page))
                 == RestCards.AzPlacement.EDGE
                 ? com.termux.app.terminal.AccessoryStackLayoutPolicy.computeAzRowHeightPx(true,
                     false, false, density) : 0;
-            // A bottom status bar that is a band of the dock's plank, as the activity reads it
-            // for each side's own layout (the status bar at the bottom is one).
-            rest.statusOnDockPlank = com.termux.app.terminal.AccessoryStackLayoutPolicy
-                .statusOnDockPlank(layoutOf(page));
             rest.restFlushPaddingPx = settle(PageRef.TERMINAL, false, dockFloating).flushPaddingPx;
             if (floatingForm) {
                 rest.floatingKeyboardRoom = floatingKeyboardRoom();
@@ -338,9 +320,6 @@ public final class LayoutFixtures {
     /** Pong with a floating keyboard. */
     public static final Fixture FLOATING_KEYBOARD = new Fixture("floating keyboard", 1080, 2412,
         appsUnder(window(Edge.TOP, KeyboardForm.FLOATING)), 1);
-    /** Pong with its status bar along the bottom. */
-    public static final Fixture STATUS_BOTTOM = new Fixture("status bar at the bottom", 1080,
-        2412, appsUnder(window(Edge.BOTTOM, KeyboardForm.DOCKED)), 1);
     /**
      * Pong with two panes. Stack layout takes no pane count; the panes only stand the flush
      * absorption down ({@link StackLayout.Input#flushAllowed}), which the keyboard does too.
@@ -349,7 +328,7 @@ public final class LayoutFixtures {
         appsUnder(window(Edge.TOP, KeyboardForm.DOCKED)), 2);
 
     public static final List<Fixture> ALL = Collections.unmodifiableList(Arrays.asList(
-        PONG, TL16, FLOATING_KEYBOARD, STATUS_BOTTOM, SPLIT_PANE));
+        PONG, TL16, FLOATING_KEYBOARD, SPLIT_PANE));
 
     /** Pong with its keyboard split. */
     public static final Fixture SPLIT_KEYBOARD = new Fixture("split keyboard", 1080, 2412,
@@ -370,15 +349,6 @@ public final class LayoutFixtures {
             KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5), HOME, 1);
 
     /**
-     * The status bar along the bottom as the outermost band, the pinned apps over the keyboard
-     * inside it: a band of the dock's plank ({@code AccessoryStackLayoutPolicy#statusOnDockPlank};
-     * #305: the Terminal's card spans it).
-     */
-    public static final Fixture STATUS_ON_PLANK = new Fixture("status bar on the plank", 1080,
-        2412, window(Edge.BOTTOM, KeyboardForm.DOCKED).withSlot(Element.STATUS,
-            Slot.on(Edge.BOTTOM, 0)), 1);
-
-    /**
      * The A–Z bar off the dock on {@code edge} on both sides: a bar of its own with a glass sheet
      * of its own (#307), the rest of each side's layout as on pong.
      */
@@ -390,13 +360,10 @@ public final class LayoutFixtures {
 
     /** The A–Z bar along the left edge on both sides (#307). */
     public static final Fixture AZ_LEFT = azOn("a-z on the left edge", Edge.LEFT);
-    /**
-     * The A–Z bar along the left edge on both sides, the Terminal's status bar along the bottom:
-     * the two sides' bars stand at different heights (#307).
-     */
+    /** The A–Z bar along the left edge on both sides, longer on Home, which shows no dock (#307). */
     public static final Fixture AZ_LEFT_APART = new Fixture("a-z on the left edge, apart", 1080,
-        2412, STATUS_BOTTOM.window.withSlot(Element.AZ, Slot.on(Edge.LEFT, 0)),
-        HOME.withSlot(Element.AZ, Slot.on(Edge.LEFT, 0)), 1);
+        2412, AZ_LEFT.window, AZ_LEFT.home.withSlot(Element.APPS,
+            AZ_LEFT.home.slot(Element.APPS).withHidden(true)), 1);
     /** The A–Z bar along the top edge on both sides, under the status bar (#307). */
     public static final Fixture AZ_TOP = azOn("a-z on the top edge", Edge.TOP);
     /** The A–Z bar along the left edge on Home only: the Terminal shows none (#307). */
@@ -409,8 +376,7 @@ public final class LayoutFixtures {
     /**
      * The fixtures the per-rest card answer is held to: {@link #ALL}, pong and tl16 with a foot and flush padding, a split
      * keyboard, the A–Z bar on the dock, on the left and the top edge, on Home's left edge alone
-     * and as its pull tab, the floating keyboard with a foot, a new install and a Terminal with
-     * its status bar on the plank, each in every design. Kept apart from {@link #ALL}, whose numbers other tests pin.
+     * and as its pull tab, the floating keyboard with a foot and a new install, each in every design. Kept apart from {@link #ALL}, whose numbers other tests pin.
      */
     @NonNull
     public static List<Fixture> cardFixtures() {
@@ -425,7 +391,6 @@ public final class LayoutFixtures {
         base.add(AZ_TAB);
         base.add(FLOATING_KEYBOARD.withFoot(KEPT_BAND_PX, FLUSH_PX));
         base.add(DEFAULT_INSTALL);
-        base.add(STATUS_ON_PLANK);
         List<Fixture> out = new ArrayList<>();
         for (Fixture fixture : base)
             for (DockStyle design : DockStyle.CHOICES) out.add(fixture.withDesign(design));

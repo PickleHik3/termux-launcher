@@ -19,13 +19,12 @@ import java.util.List;
  * </pre>
  *
  * <p>The rule table: anywhere on the dock's frame (the apps row, the A–Z and extra-keys strips,
- * between items), anywhere on the status bar, the keyboard's frame and top edge (the band above
+ * between items), the keyboard's frame and top edge (the band above
  * its top row, the margins beside and under the rows and the gaps between keys; a Floating
  * keyboard's card with its handle row). What keeps its own long-press: app icons
  * (the App menu), extra keys, the A–Z letters (the scrub starts on the touch, so a press on them is
  * already a scrub), keyboard keys (each drawn key's core, {@link #POPUP_KEY_CORE_INSET_DP} inside its edges;
- * not its outer band nor the gaps), and on the status bar the window
- * chips and pinned notifications, which lift or open a menu on a hold. The terminal and Home are
+ * not its outer band nor the gaps). The terminal and Home are
  * no target at all, so their long-presses are never seen here.</p>
  *
  * <p>Zones are given in priority order: the first that holds the point is the target, so a
@@ -43,10 +42,9 @@ public final class SurfaceLongPressRoute {
      */
     public static final float POPUP_KEY_CORE_INSET_DP = 4f;
 
-    /** The three surfaces a long-press can open the popup on. */
+    /** The two surfaces a long-press can open the popup on. */
     public enum Target {
         DOCK(EditorDoor.POPUP_DOCK, EditorCard.DOCK),
-        STATUS(EditorDoor.POPUP_STATUS, EditorCard.STATUS),
         KEYBOARD(EditorDoor.POPUP_KEYBOARD, EditorCard.KEYBOARD);
 
         /** The door the popup's Edit goes through. */
@@ -228,14 +226,12 @@ public final class SurfaceLongPressRoute {
     }
 
     /**
-     * The element the popup's Hide puts away, the way the card's eye does: the status bar's for
-     * the status bar, the bar pressed on the dock (the apps row from the frame between bars, as
+     * The element the popup's Hide puts away, the way the card's eye does: the bar pressed on the dock (the apps row from the frame between bars, as
      * the Dock card's eye does), and null for the keyboard, whose eye switches it off instead.
      */
     @Nullable
     public static Element hides(@NonNull Target target, @Nullable Element bar) {
         switch (target) {
-            case STATUS: return Element.STATUS;
             case DOCK: return bar == null ? Element.APPS : bar;
             case KEYBOARD:
             default: return null;

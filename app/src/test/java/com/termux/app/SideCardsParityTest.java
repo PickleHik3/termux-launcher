@@ -3,7 +3,6 @@ package com.termux.app;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -156,9 +155,6 @@ public class SideCardsParityTest {
                 return SideCards.restKeyboardPx(
                     SideCards.restKeyboardUp(page.equals(front), keyboardUp, otherUp),
                     f.pass(page, true, floating).keyboardHeightPx);
-            }
-            @Override public int bottomStatusBandPx(@NonNull PlaceLayout layout) {
-                return f.bottomStatusBandPx(layout);
             }
             @Override public int keptBandPx() { return f.keptBandPx; }
             @Override public int terminalRestFlushPaddingPx() { return flush; }
@@ -535,7 +531,6 @@ public class SideCardsParityTest {
             @Override public int restKeyboardPx(@NonNull PageRef page) {
                 return SideCards.KEYBOARD_DOWN;
             }
-            @Override public int bottomStatusBandPx(@NonNull PlaceLayout layout) { return 0; }
             @Override public int keptBandPx() { return 0; }
             @Override public int terminalRestFlushPaddingPx() { return 0; }
             @Override public boolean terminalFlushAllowed() { return false; }

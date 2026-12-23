@@ -40,14 +40,12 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
-import android.os.MessageQueue;
 import android.os.SystemClock;
 import android.os.Trace;
 import android.os.UserHandle;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
-import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.KeyEvent;
@@ -65,13 +63,10 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
-import android.widget.SeekBar;
 import android.widget.TextView;
-import android.widget.ArrayAdapter;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
-import com.github.mmin18.widget.AndroidStockBlurImpl;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.app.notice.AppNotice;
@@ -114,21 +109,14 @@ import com.termux.app.launcher.animation.LauncherTransitionController;
 import com.termux.app.launcher.az.AzBarHostGeometry;
 import com.termux.app.launcher.az.AzTabPolicy;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
-import com.termux.app.launcher.drawer.AppDrawerGestureArbiter;
 import com.termux.app.launcher.drawer.AppDrawerPullGeometry;
-import com.termux.app.launcher.drawer.DockRailScrollView;
-import com.termux.app.launcher.paging.PageTickStrip;
 import com.termux.app.launcher.data.LauncherConfigRepository;
-import com.termux.app.launcher.folder.FolderRenameController;
-import com.termux.app.launcher.folder.FolderRenameModel;
 import com.termux.app.launcher.folder.FolderRenameTitleView;
 import com.termux.app.launcher.LauncherLockAccessibilityAccess;
 import com.termux.app.launcher.LockAccessibilityService;
-import com.termux.app.launcher.TerminalAppSearchKeyDecision;
 import com.termux.launcherctl.LauncherCtlApiServer;
 import com.termux.privileged.PrivilegedBackendManager;
 import com.termux.privileged.ShizukuBackend;
-import com.termux.app.terminal.AccessoryStackLayoutPolicy;
 import com.termux.app.terminal.ClipboardText;
 import com.termux.app.terminal.GeometryScheduler;
 import com.termux.app.terminal.PaneShape;
@@ -194,12 +182,10 @@ import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
-import androidx.core.content.FileProvider;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -217,9 +203,6 @@ import java.util.Set;
 
 import com.termux.launcherctl.LauncherToolRegistry;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStream;
 
 import juloo.keyboard2.Keyboard2View;
 
@@ -538,7 +521,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Lets the motion invariants close a crossing's window after its settle; posted only while the Motion log is on. */
     private final Handler mMotionInvariantHandler = new Handler(Looper.getMainLooper());
     private final Runnable mMotionInvariantTick = MotionLog::tick;
-    /** Trailing CPU/RAM/weather widgets, their data controllers, and the shared detail card host. */
+    /** The one sampler of the processor, memory and graphics readings; made when something reads it. */
     @Nullable private com.termux.app.statusbar.SystemStatsController mStatsController;
 
     /** See {@link com.termux.app.controlbar.dock.editor.LauncherDockEditorHost#gpuNeedsBackend}. */
@@ -555,26 +538,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.statusbar.StatusStatNeedsPolicy.gpuNeedsBackend(access,
             com.termux.privileged.PrivilegedBackendManager.getInstance().currentStatus());
     }
-    @Nullable private com.termux.app.statusbar.AiIndicatorController mAiIndicatorController;
-    /**
-     * The CPU reading needs privileged access, so it shows or hides as access comes and goes.
-     * Registered from onStart to onStop, the same span the stats sampler runs: a stopped activity
-     * re-reads availability on its next onStart anyway.
-     */
-    private final com.termux.privileged.PrivilegedAvailabilitySignal.Listener
-        mPrivilegedAvailabilityListener = available -> this.mStatusBar.updateStatusWidgets();
-    @Nullable private com.termux.app.statusbar.SystemStatsCardView mStatsCardView;
-    /**
-     * Presentation smoothing for the two bar readings only. One controller feeds both surfaces, and
-     * the card wants every raw sample; the bar does not — see {@link
-     * com.termux.app.statusbar.StatusBarStatSmoother}.
-     */
-    private final com.termux.app.statusbar.StatusBarStatSmoother mBarCpuSmoother =
-        com.termux.app.statusbar.StatusBarStatSmoother.forCpuPercent();
-    private final com.termux.app.statusbar.StatusBarStatSmoother mBarGpuSmoother =
-        com.termux.app.statusbar.StatusBarStatSmoother.forGpuPercent();
-    private final com.termux.app.statusbar.StatusBarStatSmoother mBarMemorySmoother =
-        com.termux.app.statusbar.StatusBarStatSmoother.forMemoryPercent();
     /**
      * Sampling cadence while the mini-btop card is open. A live monitor is the point of the card, so
      * this is the one number here that must not grow.
@@ -591,14 +554,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Lazy-mode multipliers for the two sampling cadences; the readings are the same, just rarer. */
     private static final long STATS_LAZY_MULTIPLIER = com.termux.app.chrome.LazyCadence.MULTIPLIER;
     @Nullable private com.termux.app.statusbar.WeatherController mWeatherController;
-    @Nullable private com.termux.app.statusbar.WeatherCardView mWeatherCardView;
     private boolean mWeatherLocationAsked;
 
-    /** Fork-native sessions list dropped beneath the status-row session chip. */
+    /** Fork-native sessions list. */
     private final TerminalFrameMetricsMonitor mTerminalFrameMetricsMonitor =
         new TerminalFrameMetricsMonitor();
-    private final com.termux.app.statusbar.StatusCardHost mStatusCardHost =
-        new com.termux.app.statusbar.StatusCardHost();
     @Nullable private com.termux.app.wall.PaneWallController mPaneWallController;
     /** The Linux windows in the row under Wayland Display (spec #384); null in a build without them. */
     @Nullable private com.termux.app.wayland.LinuxWindowsController mLinuxWindows;
@@ -638,7 +598,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** How long the display stays empty of apps before its temporary page goes (a relaunch, a
      *  splash window handing over to the main one, a desktop being replaced all pass through 0). */
     private static final long TEMPORARY_DISPLAY_APP_GONE_MS = 2000L;
-    /** Turns a display window's {@code WM_CLASS} into the app icon its chip wears. */
+    /** Turns a display window's {@code WM_CLASS} into the app icon its window wears. */
     @Nullable private com.termux.app.x11.X11WindowIconResolver mDisplayWindowIcons;
     /**
      * The place whose keyboard state is on screen: the one the wall last settled on, so arriving
@@ -672,16 +632,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.place.CrossingViews mCrossingViews =
         new com.termux.app.place.CrossingViews(this, new CrossingViewsHost());
     private final com.termux.app.place.Crossing mCrossing = new com.termux.app.place.Crossing(
-        mCrossingViews, mCrossingViews, mCrossingViews, mCrossingViews);
+        mCrossingViews, mCrossingViews, mCrossingViews);
     /** The crossing's per-frame driver (ADR 0018 D17); it reaches this activity through {@link CrossingControllerHost}. */
     private final com.termux.app.place.CrossingController mCrossingController =
         new com.termux.app.place.CrossingController(mCrossing, new CrossingControllerHost());
     /** The dock's events and state (ADR 0018 §1); it reaches this activity through {@link DockControllerHost}. */
     private final com.termux.app.dock.DockController mDock =
         new com.termux.app.dock.DockController(new DockControllerHost());
-    /** The status bar's events and state (ADR 0018 §1); it reaches this activity through {@link StatusBarControllerHost}. */
-    private final com.termux.app.statusbar.StatusBarController mStatusBar =
-        new com.termux.app.statusbar.StatusBarController(new StatusBarControllerHost());
     /** The sheets' own code (chrome.sheets.SheetsController; ADR 0018 wave H, D17). */
     private final com.termux.app.chrome.sheets.SheetsController mSheets =
         new com.termux.app.chrome.sheets.SheetsController(new SheetsControllerHost());
@@ -756,13 +713,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mArrangedHomePageId = -1;
     /** The arrangement the chrome was last laid out for, so an unchanged one costs nothing. */
     @Nullable private PlaceLayout mAppliedPlaceLayout;
-    /**
-     * Whether the bar is a band of the dock's own sheet of glass: on the bottom edge with another
-     * band ordered above it. Then it draws no glass of its own — the plank's is already under it —
-     * and the dock's sheet covers it. Written by the arrangement walk, which is the one place the
-     * resolved order is known.
-     */
-    private boolean mStatusBarOnDockPlank;
     /** What the prefix's desktop files looked like when the drawer last listed them. */
     private long mLinuxAppsSignature;
     @Nullable private com.termux.app.launcher.widget.LauncherWidgetHostController mWidgetHostController;
@@ -892,7 +842,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mVoiceMicrophonePromptShowing;
     /** Whether the microphone was asked for from the voice key rather than the Dictate key. */
     private boolean mVoiceMicrophoneAskedFromKeyboard;
-    /** Visible sessions = service sessions minus secondary panes. Backs the window bar and browser. */
+    /** Visible sessions = service sessions minus secondary panes. Backs the sessions browser. */
     private final java.util.List<com.termux.shared.termux.shell.command.runner.terminal.TermuxSession> mDrawerSessions = new java.util.ArrayList<>();
 
     /** The one {@link com.termux.app.terminal.TerminalHost} every terminal client is given. */
@@ -953,7 +903,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .homeAlwaysOn(store != null && store.isHomeKeyboardAlwaysOn())
             .overviewPreviewing(false)
             .inAppKeyboard(isInAppKeyboardEnabled())
-            .barShown(!home || homeWearsBarAtRest())
             .floatFocused(mPaneController != null && mPaneController.focusedHomeFloat() != null)
             .androidKeyboard(mPreferences != null && mPreferences.isX11AndroidKeyboardEnabled())
             .displayRunning(mDisplayServer.isRunning())
@@ -1241,17 +1190,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final Runnable mLauncherCatalogWarmRunnable = this::runLauncherCatalogWarmup;
 
     /**
-     * The handler the coalesced chip refresh and the marks refresh are posted on.
+     * The handler the coalesced header refresh and the marks refresh are posted on.
      */
     private final android.os.Handler mShellActivityHandler =
         new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable mShellActivityRefresh = this::refreshShellActivityIndication;
+    private final Runnable mShellActivityRefresh = this::runHeaderRefresh;
     private boolean mShellActivityRefreshPending;
     /**
-     * Output arrives far faster than a status row can usefully redraw. A quarter of a second is the
-     * floor: a burst of shell output used to rebuild the window row and the window column about
-     * five times a second while nothing about either of them had changed, and nothing a chip shows
-     * — working, asking, finished, a percentage, a window opened or closed — is news that cannot
+     * Titles arrive far faster than a header can usefully redraw. A quarter of a second is the
+     * floor: nothing a header shows (working, asking, finished, a percentage) is news that cannot
      * wait this long to be drawn.
      */
     private static final long SHELL_ACTIVITY_REFRESH_MS = 250L;
@@ -1727,7 +1674,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mPaneWallController == null ? null : mPaneWallController.widgetsPage();
             }
             @Override public void batchBarRefresh(@NonNull Runnable work) {
-                batchWindowBarRefresh(work);
+                batchSurfaceRefresh(work);
             }
             @Override public void releaseHomeFloatFocus() {
                 if (mPaneController != null) mPaneController.releaseHomeFloatFocus(
@@ -1888,14 +1835,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         R.color.termux_surface_panel_high),
                     getTermuxThemeColor(com.termux.shared.R.attr.termuxColorOnSurface,
                         R.color.termux_on_surface),
-                    com.termux.app.statusbar.StatusBarLensView.accentFor(TermuxActivity.this,
+                    com.termux.app.page.PageAccent.of(TermuxActivity.this,
                         com.termux.app.page.PageKind.DISPLAY));
             }
+            @Override public void setMouseMode(boolean enabled) { TermuxActivity.this.setMouseMode(enabled); }
             @Override public void setTouchMouseMode(boolean mouseMode) {
                 if (mPaneController != null) mPaneController.setTouchMouseMode(mouseMode);
             }
-            @Override public void setMouseMode(boolean enabled) { TermuxActivity.this.setMouseMode(enabled); }
-            @Override public void syncMouseModeMark() { TermuxActivity.this.syncMouseModeMark(); }
             @Override public void claimDrawerRaisedKeyboard() { mSheets.claimDrawerRaisedKeyboard(); }
             @Override public void hideClipboardPanel() {
                 if (mClipboardPanel != null) mClipboardPanel.hide();
@@ -2007,25 +1953,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.stackLookPage();
         }
 
-        // The Dock's material and the status bar at the top wear the Dock's glass of the Look.
         @Override public int dockGrainPercent() {
             return TermuxActivity.this.dockGrainPercent();
         }
 
         @Override public int dockTintPercent() {
             return TermuxActivity.this.dockTintPercent();
-        }
-
-        @Override public int statusGrainPercent() {
-            return TermuxActivity.this.dockGrainPercent();
-        }
-
-        @Override public int statusTintPercent() {
-            return TermuxActivity.this.dockTintPercent();
-        }
-
-        @Override public int statusLookPage() {
-            return mStatusBar.statusLookPage();
         }
 
         @Override public int orientation() {
@@ -2095,15 +2028,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mControlBar != null && !isDockedForm();
         }
 
-        @Override public boolean barIsChromeHole() {
-            if (mWindowBarGlass == null) {
-                View bar = findViewById(R.id.terminal_window_bar_background);
-                if (bar instanceof com.termux.app.chrome.BarGlassView)
-                    mWindowBarGlass = (com.termux.app.chrome.BarGlassView) bar;
-            }
-            return mWindowBarGlass != null && mWindowBarGlass.laysChromeGround();
-        }
-
         @Override public int homeGround() {
             return groundOfWallPage(com.termux.app.page.PageKind.HOME);
         }
@@ -2114,57 +2038,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public int wallpaperHintColor() {
             return resolveWallpaperHintColor();
-        }
-
-        @Override public boolean roundedDockStyle() {
-            return isRoundedStyle(com.termux.app.place.SeamDress.Surface.STATUS);
-        }
-
-        @Override public void onWindowBarFrostEdge(boolean drawsEdge) {
-            boolean hole = barIsChromeHole();
-            if (drawsEdge == mWindowBarFrostDrawsEdge && hole == mWindowBarChromeHole) return;
-            boolean groundMoved = hole != mWindowBarChromeHole;
-            mWindowBarFrostDrawsEdge = drawsEdge;
-            mWindowBarChromeHole = hole;
-            // The bar's ink reads no Workspace tint only while its frost lays none: what the bars
-            // stand on changed, so the ink's answers go, as on any change of ground
-            // (syncGroundInk), and the chips and the column re-measure on their next draw, which
-            // is asked for here: the glass that changed is their sibling, not their parent.
-            if (groundMoved && mChrome != null) {
-                mChrome.ink().invalidate();
-                View chips = findViewById(R.id.terminal_window_bar);
-                if (chips != null) chips.invalidate();
-                View column = findViewById(R.id.terminal_status_window_column);
-                if (column != null) column.invalidate();
-            }
-            // The bar's glass is dressed from this, so it is re-dressed now, not on the next pass.
-            refreshTerminalWindowBar();
-        }
-
-        @Override public boolean statusBarOnDockPlank() {
-            // Under a joined Docked frame the bar is on the frame's glass, which is as good as
-            // the plank's: it wears no frost of its own.
-            return mStatusBarOnDockPlank || frameStandsDown();
-        }
-
-        @NonNull @Override public com.termux.app.chrome.ChromeEdgeRule.TopLead topStackLead() {
-            // The strip behind the system status bar is the frame's glass there; no frost of its own.
-            return frameStandsDown() ? com.termux.app.chrome.ChromeEdgeRule.TopLead.NONE
-                : topEdgeStackLead();
-        }
-
-        @NonNull @Override public PlaceLayout.Edge statusBarEdge() {
-            return mStatusBar.statusBarEdge();
-        }
-
-        @Override public int statusBarSeamEdges() {
-            return com.termux.app.chrome.LiveChromeShape.seamEdges(chromeShape(com.termux.app.place.SeamDress.Surface.STATUS),
-                Collections.singletonList(com.termux.app.place.ChromeShape.PieceId.STATUS));
-        }
-
-        @Override public float statusBarRimCornerRadiusPx() {
-            return mStatusBar.resolveStatusBarCapsuleCornerRadiusPx(mStatusBar.targetStatusBarHeightPx(true,
-                mStatusBar.isStatusBarCompact()));
         }
 
         @NonNull @Override public Rect wallpaperFrameRect() {
@@ -2232,7 +2105,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         && mChromeGlass.madeWear().holds(frame))
                     || (mLookGlass != null && mLookGlass.holds(frame))
                     || (mDrawerCardGlass != null && mDrawerCardGlass.holds(frame))
-                    || (mRaisedGlass != null && mRaisedGlass.holds(frame))
                     || isSharedWallpaperBlurFrameInUse(frame));
         }
 
@@ -2247,7 +2119,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mWallBehindFrame = null;
             if (mLookGlass != null) mLookGlass.onCacheCleared();
             if (mDrawerCardGlass != null) mDrawerCardGlass.onCacheCleared();
-            if (mRaisedGlass != null) mRaisedGlass.onCacheCleared();
             // Trmx's glass keeps the frame it draws while the cache blurs its replacement (it
             // keeps answering isFrameInUse for it until then), and is cut again from the next
             // frame the cache bakes, as it lands (updateTerminalGlassFrost): a glass dressed on
@@ -2467,9 +2338,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         // The bottom stack's writer is a step of the frame table, on the pipeline's guards.
         mStackRenderer.attach(mFrames);
-        // The top stack's writer joins it: the bar's ride, the strip and the chips' slide.
-        mTopStackRenderer.attach(mFrames);
-        mStatusBar.bindTopStackInks();
         mRowsGuard.attach(mFrames.guards());
         mFrames.setLog((event, detail) -> {
             if (com.termux.app.chrome.MotionLog.enabled) com.termux.app.chrome.MotionLog.log(event, detail);
@@ -2533,7 +2401,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mIsInvalidState = true;
             return;
         }
-        attachPageBar();
         // Before this activity builds anything that reads the catalogue: a snapshot already held
         // by the process singleton may predate an install made while no activity was listening.
         com.termux.app.launcher.data.LauncherAppDataProvider heldProvider =
@@ -2630,19 +2497,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             applyAppDrawerEdgeBleed(insetsCompat);
             mImeRide.onInsets(insetsCompat.isVisible(Type.ime()));
             hideRestoredSystemImeIfUnasked(insetsCompat.isVisible(Type.ime()));
-            mMaximise.noteBars(insetsCompat.isVisible(Type.statusBars()));
             // In Top, Home starts below the top status bar's band, which the status bar and the
             // cutout place (#492); posted out of the dispatch, and the wall sets it only when it moved.
             v.post(this::applyHomeTopInset);
-            androidx.core.graphics.Insets gestures = insetsCompat.getInsets(Type.systemGestures());
             // The full-screen handle stands above Android's bottom gesture, which no app can claim.
             int mandatory = insetsCompat.getInsets(Type.mandatorySystemGestures()).bottom;
             if (mandatory != mGestureBottomPx) {
                 mGestureBottomPx = mandatory;
                 syncControlBarPlacement();
             }
-            mMaximise.noteGestureBands(gestures.top, gestures.bottom,
-                Math.round(24f * getResources().getDisplayMetrics().density));
             mImeLiftPx = computeDockImeLiftPx(insetsCompat);
             mDisplayKeys.applyDisplayImeRoom(mDisplayKeys.displayImeRoomPx(insetsCompat));
             applyTerminalOverlayInsets(insetsCompat);
@@ -2701,7 +2564,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         createWidgetPaneController();
         attachHomeFloatLayer();
         landWall();
-        setTerminalWindowBar();
         readyAccessoryStack();
         initializeInAppKeyboard(savedInstanceState);
         // Only a fresh launch may enter adjust mode: after process death the system re-delivers
@@ -3049,6 +2911,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTerminalFrameMetricsMonitor.start(getWindow());
 
         mIsVisible = true;
+        // A player whose change was missed while the launcher was away shows in the Dock at once.
+        com.termux.app.statusbar.TopPaneFeed.requestMediaResync();
         reclaimTerminalSessionClient();
         resetInheritedImeLayoutState();
         if (mAppShelf != null) {
@@ -3083,13 +2947,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         syncTerminalWallpaperRenderingMode();
         applySeamlessStatusBackgroundModeIfNeeded();
         applyTerminalSurfaceAppearance();
-        // onStop() stops the stats sampler, and the only thing that starts it is
-        // updateStatusWidgets(), reached solely from refreshTerminalWindowBar()'s tail — which
-        // neither onStart nor onResume calls. Without this the CPU and memory readings never
-        // resumed after leaving the app and coming back.
-        PrivilegedBackendManager.getInstance().addAvailabilityListener(mPrivilegedAvailabilityListener);
-        mStatusBar.setBatteryWindowStarted(true);
-        mStatusBar.updateStatusWidgets();
         if (mControlBar != null) mControlBar.setInFront(true);
         // onStop let go of the display's surface; nothing else re-attaches it when the wall
         // already rests on the Display place, and a display whose surface is not attached takes
@@ -3146,10 +3003,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // every claim below (an edge swipe at the bottom included): a hold on a pip opens its
             // card, and nothing reaches the terminal under it.
             if (mControlBar != null && mControlBar.raisedBarStream(ev)) return super.dispatchTouchEvent(ev);
-            // Maximised, a swipe from the top or the bottom edge is the system's (and brings the
-            // row back from the top): none of it reaches the window under the edge.
-            if (mTermuxActivityRootView != null && mMaximise.onWindowTouch(ev.getActionMasked(),
-                ev.getY(), mTermuxActivityRootView.getRootView().getHeight())) return true;
             // A Linux window lifted with Move owns every finger until it is set down (#386).
             if (mLinuxWindows != null && mLinuxWindows.carryTouch(ev)) return true;
             // A stream that starts on the notice pill is the pill's whole: it can rest over the
@@ -3164,13 +3017,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return super.dispatchTouchEvent(ev);
             }
             int streamAction = ev.getActionMasked();
-            // The page bar (Home's, the key's and its open popup) takes its stream whole, ahead of
-            // the seam's swipe and the surface long-press.
-            if (mPageBar != null && mPageBar.claimsTouch(ev)) return super.dispatchTouchEvent(ev);
-            // The thin status row lies over the top pane, where the views would give its presses
-            // to the pane: it takes a stream that starts on it whole, its hold included.
-            com.termux.app.statusbar.StatusBarSwipeLayout statusHost = statusRowHost();
-            if (statusHost != null && statusHost.dispatchWindowRowTouch(ev)) return true;
             // A stream that starts on full screen's handle is the handle's whole: the page's keyboard
             // swipe off its bottom border never takes the slide that brings the bar (round 4).
             if (streamAction == MotionEvent.ACTION_DOWN)
@@ -3205,19 +3051,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.launcher.popup.LayerPopups layerPopups() {
         return getWindow() == null ? null
             : com.termux.app.launcher.popup.LayerPopups.of(getWindow().peekDecorView());
-    }
-
-    /** The status host, found once: every window touch asks it whether the thin row owns it. */
-    @Nullable private com.termux.app.statusbar.StatusBarSwipeLayout mStatusRowHost;
-
-    @Nullable
-    private com.termux.app.statusbar.StatusBarSwipeLayout statusRowHost() {
-        if (mStatusRowHost == null) {
-            View host = findViewById(R.id.terminal_window_bar_host);
-            if (host instanceof com.termux.app.statusbar.StatusBarSwipeLayout)
-                mStatusRowHost = (com.termux.app.statusbar.StatusBarSwipeLayout) host;
-        }
-        return mStatusRowHost;
     }
 
     /**
@@ -3357,7 +3190,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mControlBar.view().post(() -> { if (mFirstRunTips != null) mFirstRunTips.refresh(); });
         }
         Logger.logVerbose(LOG_TAG, "onResume");
-        refreshPageGlyphs();
         // A flip while stopped found the overlays closed already; this records the new look.
         closeOverlaysIfThemeMoved();
         // Text left waiting in the pill holds the screen again, its idle release started over.
@@ -3470,7 +3302,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 refreshPaneSizesOnReturn();
                 // Settings may have flipped the pane behaviour toggles while we were away.
                     }
-            refreshTerminalWindowBar();
+            refreshDockWeather();
 
             updateWindowBackgroundForCurrentSession();
             syncTerminalWallpaperRenderingMode();
@@ -3863,8 +3695,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(false);
         if (mTilingDesktop != null) mTilingDesktop.onPause();
         if (mLinuxWindows != null) mLinuxWindows.cancelCarry();
-        mStatusRow.endMarksTouch();
-        if (mPageBar != null) mPageBar.close();
         cancelReturnWait();
         // A home press's landing held behind a frame with no pages settles and shows now.
         mHomeExitController.onPause();
@@ -4045,10 +3875,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Trace.beginSection("Surface.statusColor");
             applyTerminalStatusBarSurfaceColor(showSurface, terminalSurfaceColor);
             Trace.endSection();
-            Trace.beginSection("Surface.barInsets");
+            Trace.beginSection("Surface.frost");
             mFrostCoveredByPass = mSurfacePassFrosted;
             try {
-                applyTerminalWindowBarBackdropInsets();
+                mChrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
             } finally {
                 mFrostCoveredByPass = false;
             }
@@ -4089,8 +3919,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.beginSection("Surface.statusColor");
         applyTerminalStatusBarSurfaceColor(showSurface, terminalSurfaceColor);
         Trace.endSection();
-        Trace.beginSection("Surface.barInsets");
-        applyTerminalWindowBarBackdropInsets();
+        Trace.beginSection("Surface.frost");
+        mChrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
         Trace.endSection();
         Trace.beginSection("Surface.keyboard");
         redressKeyboardForStyle();
@@ -4230,14 +4060,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * A side stack's padding: the frame inset at both ends, plus the status bar's band on top on a
-     * page it overlays (EdgeStackPolicy.sideStackTopInsetPx), so a side column starts at the bar's
-     * edge, and the dock's reach at the bottom on a page it overlays
+     * A side stack's padding: the frame inset at both ends, plus the dock's reach at the bottom on a page it overlays
      * (EdgeStackPolicy.sideStackBottomInsetPx), so it ends above the dock. Whether it changed.
      */
     private boolean padSideStack(int side, @Nullable View stack) {
         if (stack == null) return false;
-        int top = mSideStackFrameInsetPx + mSideStackBarInsetPx[side];
+        int top = mSideStackFrameInsetPx;
         int bottom = mSideStackFrameInsetPx + mSideStackDockInsetPx[side];
         if (stack.getPaddingTop() == top && stack.getPaddingBottom() == bottom) return false;
         stack.setPadding(stack.getPaddingLeft(), top, stack.getPaddingRight(), bottom);
@@ -4246,9 +4074,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The frame inset both side stacks keep at each end (applySideStackFrameInset). */
     private int mSideStackFrameInsetPx;
-
-    /** Per side stack (left, right), the status bar's band it starts below; 0 off Home. */
-    @NonNull private final int[] mSideStackBarInsetPx = new int[2];
 
     /** Per side stack (left, right), the dock's reach it ends above; 0 off Home. */
     @NonNull private final int[] mSideStackDockInsetPx = new int[2];
@@ -4353,20 +4178,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ViewGroup.LayoutParams borderParams = borderView.getLayoutParams();
         if (borderParams instanceof ViewGroup.MarginLayoutParams) {
             ViewGroup.MarginLayoutParams marginParams = (ViewGroup.MarginLayoutParams) borderParams;
-            // It frames the terminal page from outside the wall, so it starts where that page
-            // does: the Terminal's top inset below the frame's own (applyTerminalTopInset).
             mTerminalBorderFrameTopPx = borderVerticalInsetPx;
-            int borderTopPx = borderVerticalInsetPx + mTerminalTopInsetPx;
             // The Terminal's frame line ends above the canvas's bottom by the Terminal's own room.
             int borderBottomPx = borderVerticalInsetPx + (mPaneWallController == null ? 0
                 : mPaneWallController.wall().pageBottomInsetPx(
                     com.termux.app.page.PageKind.TERMINAL));
             if (marginParams.leftMargin != borderHorizontalInsetPx || marginParams.rightMargin != borderHorizontalInsetPx
-                || marginParams.topMargin != borderTopPx
+                || marginParams.topMargin != borderVerticalInsetPx
                 || marginParams.bottomMargin != borderBottomPx) {
                 marginParams.leftMargin = borderHorizontalInsetPx;
                 marginParams.rightMargin = borderHorizontalInsetPx;
-                marginParams.topMargin = borderTopPx;
+                marginParams.topMargin = borderVerticalInsetPx;
                 marginParams.bottomMargin = borderBottomPx;
                 borderView.setLayoutParams(marginParams);
             }
@@ -4489,8 +4311,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The screen's top radius the pane host's top corners take, or 0: only in Full screen with
-     * the status row hidden, when the host's top stands inside the top corners' band.
+     * The screen's top radius the pane host's top corners take, or 0: only in Full screen, when the host's top stands inside the top corners' band.
      */
     private float fullScreenPaneTopRadiusPx(@NonNull View paneHost) {
         if (!panesReachScreenTop() || paneHost.getHeight() <= 0) return 0f;
@@ -4501,11 +4322,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             origin[1], screen);
     }
 
-    /** Whether Full screen may lift the panes to the screen's top: the status row hidden. */
+    /** Whether Full screen may lift the panes to the screen's top. */
     private boolean panesReachScreenTop() {
-        if (mProperties == null || !mProperties.isUsingFullScreen()) return false;
-        View row = findViewById(R.id.terminal_status_row);
-        return row == null || !row.isShown();
+        return mProperties != null && mProperties.isUsingFullScreen();
     }
 
     /** How deep the pane rim's top line is cut where the camera stands over it, in dp. */
@@ -4524,9 +4343,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * outline is the host's own. Compares first: a pane at rest costs a walk up its parents.
      */
     private void syncPanesForScreenTop() {
-        syncBarSplit();
-        // The thin row follows the top pane's laid-out place (a split, a keyboard, a rotation).
-        mStatusRow.syncStatusRowPlace();
         int[] box = panesReachScreenTop() ? mCameraBox : null;
         java.util.List<TerminalView> panes = mPaneController != null
             ? java.util.Collections.<TerminalView>emptyList()
@@ -4685,12 +4501,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View root = findViewById(R.id.activity_termux_root_view);
         if (root == null) return;
         root.post(() -> {
-            refreshTerminalWindowBar();
+            refreshSurfaces();
             refreshOffDockGlass();
-            applyTerminalWindowBarBackdropInsets();
             if (mChrome != null) mChrome.requestSync(ChromeRenderer.SCOPE_BACKDROPS
                 | ChromeRenderer.SCOPE_KEYBOARD_BACKDROP | ChromeRenderer.SCOPE_ACCESSORY_RENDER
-                | ChromeRenderer.SCOPE_TOP_PANE_FROST);
+                | ChromeRenderer.SCOPE_TERMINAL_FROST);
         });
     }
 
@@ -4817,14 +4632,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ViewGroup.LayoutParams params = bodySurface.getLayoutParams();
         if (params instanceof ViewGroup.MarginLayoutParams) {
             ViewGroup.MarginLayoutParams marginParams = (ViewGroup.MarginLayoutParams) params;
-            // Below the bar the canvas reaches up behind, where the canvas used to start
-            // (PageTopInsets.bodySurfaceTopPx).
-            int top = mBodySurfaceTopPx;
-            // And ends where the front page's room does (applyBodySurfaceBottom).
+            // It ends where the front page's room does (applyBodySurfaceBottom).
             int bottom = mBodySurfaceBottomPx;
-            if (marginParams.leftMargin != 0 || marginParams.topMargin != top
+            if (marginParams.leftMargin != 0 || marginParams.topMargin != 0
                 || marginParams.rightMargin != 0 || marginParams.bottomMargin != bottom) {
-                marginParams.setMargins(0, top, 0, bottom);
+                marginParams.setMargins(0, 0, 0, bottom);
                 bodySurface.setLayoutParams(marginParams);
             }
         }
@@ -5323,8 +5135,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mSheets.appDrawerControllerIfBuilt() != null)
             mSheets.appDrawerControllerIfBuilt().onGlassChanged();
         Trace.endSection();
-        // The key's page bar, opened while its raised blur was baking, wears the frame that landed.
-        if (mPageBar != null) mPageBar.onGlassFramesMoved();
         // Trmx's glass on the stored frame wears the frame that landed, or the one it moved to.
         Trace.beginSection("Frost.terminal.storedWear");
         if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().refreshStored();
@@ -5370,7 +5180,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.beginSection("Frost.terminal.paneStyle");
         try {
             mPaneController.setSurfaceStyle(style);
-            mStatusRow.dressBand(style);
             if (mPaneWallController != null) mPaneWallController.applyStyle(style);
         } finally {
             Trace.endSection();
@@ -7399,16 +7208,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean chromeWearsHomeShape(@NonNull com.termux.app.place.SeamDress.Surface surface) {
         // On the one shared layout Home wears the Terminal's shape: there is no other to wear.
         return homeHoldsOwnLayout()
-            && com.termux.app.place.SeamDress.wearsHome(surface, mLastWallPage, stackDressPage(),
-                mCrossing.seam().barDressedAcross());
+            && com.termux.app.place.SeamDress.wearsHome(surface, mLastWallPage, stackDressPage());
     }
 
+    /** No page's look id. */
+    private static final int NO_LOOK = Integer.MIN_VALUE;
+
     /**
-     * While the top band's arriving end is built as a crossing begins: the arriving page's look id,
-     * which the status and stack reads answer so the builders dress it as the landing's re-dress
-     * will. {@link com.termux.app.place.TopBandFadePlan#NONE} otherwise.
+     * While the keyboard's arriving end is built as a crossing begins: the arriving page's look id,
+     * which the stack's reads answer so the builders dress it as the landing's re-dress will.
+     * {@link #NO_LOOK} otherwise.
      */
-    private int mLookIdOverride = com.termux.app.place.TopBandFadePlan.NONE;
+    private int mLookIdOverride = NO_LOOK;
 
     /**
      * The half of the wall whose look values {@code surface} wears now (ADR 0013). Unlike the
@@ -7416,16 +7227,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * half; until a half is edited both answer the same numbers.
      */
     private int lookPageId(@NonNull com.termux.app.place.SeamDress.Surface surface) {
-        if (mLookIdOverride != com.termux.app.place.TopBandFadePlan.NONE
-            && (surface == com.termux.app.place.SeamDress.Surface.STATUS
-                || surface == com.termux.app.place.SeamDress.Surface.STACK))
-            return mLookIdOverride;
-        // Between two Home pages the bar is Home's on both ends (SeamCrossing#barDressedAcross).
+        if (mLookIdOverride != NO_LOOK
+            && surface == com.termux.app.place.SeamDress.Surface.STACK) return mLookIdOverride;
         // Each surface reads the page it stands on (ADR 0015 §6): the Home page in front, the
         // bound Display page, or the Terminal's; mid-crossing the end the surface wears.
         com.termux.app.page.PageKind stackPage = stackDressPage();
         com.termux.app.page.PageKind kind = com.termux.app.place.SeamDress.lookPage(surface,
-            mLastWallPage, stackPage, mCrossing.seam().barDressedAcross());
+            mLastWallPage, stackPage);
         com.termux.app.page.PageKind window =
             surface == com.termux.app.place.SeamDress.Surface.STACK ? stackPage : mLastWallPage;
         // The Assistant page reads its own page's look cells (@kind:assistant, ADR 0022).
@@ -7648,7 +7456,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The Floating Style for one surface's dress: the arrangement of the half it wears. */
     /** Whether chrome is in the Floating style (rounded cards) rather than Docked. */
     public boolean isFloatingStyle() {
-        return isRoundedStyle(com.termux.app.place.SeamDress.Surface.STATUS);
+        return isRoundedStyle(com.termux.app.place.SeamDress.Surface.FRAME);
     }
 
     private boolean isRoundedStyle(@NonNull com.termux.app.place.SeamDress.Surface surface) {
@@ -7700,7 +7508,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             redressChromeFromState(false);
             updateAppLauncherBarHeight();
             setTerminalToolbarHeight(true);
-            refreshTerminalWindowBar();
+            refreshSurfaces();
             if (mInAppKeyboard != null) { mInAppKeyboard.onPreferencesReloaded(); syncKeyboardHandleApplies(); }
             applyAppShelfStyling();
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME
@@ -7753,9 +7561,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void runLandingSettle() {
         if (isDestroyed()) return;
         flushLandingRestyle();
-        // The re-dress has laid the bar out at the Margin it eased to; whatever it found to do,
-        // no ease outlives the crossing.
-        if (!mCrossing.crossing()) mStatusBar.resetStatusMarginEase();
         if (mChrome != null && !mCrossing.crossing()) mChrome.settleEvenOut();
         // The dock's frost stood on the landed end through the landing's frame; from here a pass
         // measures it where it rests, and one is booked so the measure does not wait for one.
@@ -7840,10 +7645,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int measured = edge.isOnSide() ? host.getWidth() : host.getHeight();
             if (measured > 0) return measured;
         }
-        if (element == Element.STATUS)
-            return mStatusBar.targetStatusBarHeightPx(
-                isRoundedStyle(com.termux.app.place.SeamDress.Surface.STATUS),
-                mStatusBar.isStatusBarCompact());
         // Not laid out yet: a side column's band is the shared frame width, the same the host
         // is given, so the insert's gutter lines up with the glass from the first frame.
         if (edge.isOnSide()) {
@@ -7937,34 +7738,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private com.termux.app.chrome.LiveChromeShape.Clip chromeClipOf(
         @NonNull com.termux.app.place.ChromeShape.PieceId... ids) {
-        return com.termux.app.chrome.LiveChromeShape.outlineOf(chromeShape(surfaceOf(ids)),
+        return com.termux.app.chrome.LiveChromeShape.outlineOf(chromeShape(),
             Arrays.asList(ids));
     }
 
     /** What the views standing where {@code ids} stand draw rim light on, as edge bits. */
     private int chromeRimEdges(@NonNull com.termux.app.place.ChromeShape.PieceId... ids) {
-        return com.termux.app.chrome.LiveChromeShape.rimEdges(chromeShape(surfaceOf(ids)),
+        return com.termux.app.chrome.LiveChromeShape.rimEdges(chromeShape(),
             Arrays.asList(ids));
-    }
-
-    /** The surface whose dress the model's {@code ids} are read in: the status bar's, or the stack's. */
-    @NonNull
-    private static com.termux.app.place.SeamDress.Surface surfaceOf(
-            @NonNull com.termux.app.place.ChromeShape.PieceId... ids) {
-        for (com.termux.app.place.ChromeShape.PieceId id : ids)
-            if (id == com.termux.app.place.ChromeShape.PieceId.STATUS)
-                return com.termux.app.place.SeamDress.Surface.STATUS;
-        return com.termux.app.place.SeamDress.Surface.STACK;
-    }
-
-    /**
-     * Symmetric outer screen inset for one editable surface. The floating capsule sits at the
-     * configured dp (10dp by default · design redline · Outer margin 10); the edge-to-edge default
-     * shape stays flush until the user pushes the inset past that baseline.
-     */
-    private int resolveSurfaceHorizontalInsetPx(int configuredDp, boolean capsule) {
-        return DockLayoutPolicy.surfaceHorizontalInsetPx(configuredDp, capsule,
-            getResources().getDisplayMetrics().density);
     }
 
     /** The dock's outer screen margin, shared with the app drawer plane's seed rect. */
@@ -7977,16 +7758,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mPreferences == null
             ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_HORIZONTAL_INSET
             : TermuxAppSharedPreferences.clampSurfaceHorizontalInset(chromeMarginDp());
-    }
-
-    /**
-     * The top pane's COMPACT height in the current style. Read by the app drawer's top-band
-     * choreography, which fakes the expanded→compact collapse with a clip while the plane grows:
-     * the real two-state animator writes the pane's height, and the drawer transition freezes
-     * exactly that.
-     */
-    public int getCompactTopStatusBarHeightPx() {
-        return mDock.appliedDockLayout().compactStatusBarHeightPx;
     }
 
     /**
@@ -8062,16 +7833,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return keyboardContainer != null && keyboardContainer.getVisibility() != View.GONE;
     }
 
-    /**
-     * Whether the accessory stack is on screen. Since the whole bottom edge stands in it, a status
-     * bar the place put along the bottom keeps it up on its own — the dock's rows can all be
-     * hidden or standing on other edges and the bar still has to be drawn.
-     */
-    static boolean shouldShowAccessoryStack(boolean toolbarShown, boolean keyboardShown,
-                                            boolean bottomStatusBar) {
-        return com.termux.app.dock.DockRows.stackShown(toolbarShown, keyboardShown, bottomStatusBar);
-    }
-
     static int computeAccessoryStackHeight(int dockContentHeight, int terminalFlushPadding,
                                            int keyboardHeight) {
         return Math.max(0, dockContentHeight)
@@ -8109,9 +7870,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The blur of the strip behind Android's status bar and of the window bar: the Dock's glass as
-     * the Look dresses it, which the status bar at the top wears too, so a Look pick reaches them
-     * with the rest of the Dock's material. None without a wallpaper to sample.
+     * The blur of the strip behind Android's status bar: the Dock's glass as the Look dresses it,
+     * so a Look pick reaches it with the rest of the Dock's material. None without a wallpaper to sample.
      */
     private int statusBarBlurRadiusDp() {
         if (mPreferences == null || !wallpaperSampleable()) return 0;
@@ -8162,8 +7922,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private java.util.Set<Integer> wantedBlurLevels() {
         com.termux.app.look.TrmxLookStore look = com.termux.app.chrome.SheetLook.trmxLook(mPreferences);
-        // The page bar's popup wears the sheets' glass (the sheet wearer), a level the
-        // look's own already holds.
         return com.termux.app.look.GlassRadii.wanted(look,
             getEffectiveExtraKeysBlurRadius(), statusBarBlurRadiusDp(), terminalSheetBlurDp(),
             drawerBlurDp(), getEffectiveInAppKeyboardBlurRadius(),
@@ -8426,182 +8184,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private KeyboardMaterialPolicy.Material inAppKeyboardMaterial() {
         return KeyboardMaterialPolicy.hostMaterial(inAppKeyboardForm(), inAppKeyboardOverlays(),
             inAppKeyboardOnHome(), inAppKeyboardOnDisplay());
-    }
-
-    // ---- The band behind the system bar and the bar across the seam ---------------------------
-    //
-    // On pong (TopBandDiag) the strip's glass behind the system status bar was re-dressed into the
-    // Terminal's look in place, full width, on a crossing's second frame, while the bar's own
-    // glass under it kept Home's until the landing: a dark band, then the bar a moment later. Now
-    // the first re-dress of either mid-crossing builds both in the arriving dress, once, beside
-    // the dresses they wore, and both cross by the one share of the way (SeamFade). Later
-    // re-dresses in the crossing change nothing; the landing leaves each on the dress it reached.
-
-    /**
-     * A crossing begins, or reads its ends again for another page of the other half: the top
-     * stack's two ends, each with what its layout says of the bar, its look, and the chips and
-     * strip as they stand. The two ends draw the bar in one outline exactly when the seam says
-     * the bar stands still ({@link com.termux.app.place.SeamCrossing#barStill}), which the scene's
-     * {@code shared} must agree with. Each end's inks are measured here, once (a crossing
-     * measures nothing, ADR 0029 section 9): the committed end as the bar stands, the other under
-     * its page's look; an end that cannot be measured wears the other's, so nothing flips.
-     */
-    private void beginTopStack(@NonNull com.termux.app.wall.PageRef here,
-                               @NonNull com.termux.app.wall.PageRef there,
-                               @NonNull PlaceLayout hereLayout, @NonNull PlaceLayout thereLayout) {
-        boolean still = mCrossing.seam().barStill();
-        fillTopEnd(mTopEndHere, here, hereLayout, 0);
-        fillTopEnd(mTopEndThere, there, thereLayout, still ? 0 : 1);
-        View strip = findViewById(R.id.terminal_status_bar_glass_surface);
-        boolean stripHereShown = mTopFadeActive ? mTopFadeStripHere != null
-            : strip != null && strip.isShown();
-        fillTopInks(here, there);
-        mTopStackRenderer.begin(mTopEndHere, mTopEndThere, stripHereShown);
-    }
-
-    /**
-     * Both top ends' inks: the chrome wears one look on every page (ADR 0031), so both ends are
-     * inked from the glass drawn now; the sessions chip, which slides with the chips and does not
-     * blend, is inked on the Terminal end's band.
-     */
-    private void fillTopInks(@NonNull com.termux.app.wall.PageRef here,
-                             @NonNull com.termux.app.wall.PageRef there) {
-        boolean ok = mStatusBar.resolveStatusInks(mTopEndHere.inks);
-        com.termux.app.chrome.OnGlass.Resolution band = ok ? mStatusBar.resolvedStatusBand() : null;
-        if (ok) System.arraycopy(mTopEndHere.inks, 0, mTopEndThere.inks, 0,
-            mTopEndHere.inks.length);
-        // The bar's glass shows the ground beneath it (#283): toward a page whose ground differs,
-        // the arriving end is inked over that ground, read now and recording nothing, so the
-        // inks cross with the wall to what the landing measures.
-        if (ok && com.termux.app.chrome.GlassGround.ON) {
-            int thereGround = groundOfWallPage(there.kind);
-            if (thereGround != groundOfWallPage(here.kind))
-                mStatusBar.probeStatusInks(mTopEndThere.inks, thereGround);
-        }
-        mTopEndHere.inksResolved = ok;
-        mTopEndThere.inksResolved = ok;
-        mStatusBar.applySessionsBand(band);
-    }
-
-    private void fillTopEnd(@NonNull com.termux.app.statusbar.TopStackScene.End end,
-                            @NonNull com.termux.app.wall.PageRef page, @NonNull PlaceLayout layout,
-                            int outlineKey) {
-        com.termux.app.place.Slot status = layout.slot(Element.STATUS);
-        end.barShown = !status.hidden;
-        end.edge = status.edge;
-        end.side = com.termux.app.page.Side.of(page.isHome());
-        end.lookId = lookIdOf(page);
-        end.outlineKey = outlineKey;
-        fillTopStripState(end);
-    }
-
-    /** The chips and the strip behind the system bar as they stand; one view of each for both ends. */
-    private void fillTopStripState(@NonNull com.termux.app.statusbar.TopStackScene.End end) {
-        View chips = findViewById(R.id.terminal_status_place_content);
-        end.chipsShown = chips != null && chips.getVisibility() == View.VISIBLE;
-        View strip = findViewById(R.id.terminal_status_bar_background);
-        end.stripShown = strip != null && strip.getVisibility() == View.VISIBLE;
-        end.stripDressedForBar =
-            mStatusStripLead == com.termux.app.chrome.ChromeEdgeRule.TopLead.WINDOW_BAR;
-    }
-
-    /**
-     * The top stack at rest on {@code front}'s side: the chips a wall to the right on Home, in
-     * place on the Terminal. Where the rest may have moved: the wall moved or was laid out, the
-     * place bar was synced, a crossing landed. Does not end a crossing.
-     */
-    private void restTopStack(@NonNull com.termux.app.page.PageKind front) {
-        if (mCrossing.crossing()) return;
-        com.termux.app.statusbar.TopStackScene.End end = mTopEndRest;
-        end.side = com.termux.app.page.Side.of(front == com.termux.app.page.PageKind.HOME);
-        end.edge = mStatusBar.statusBarEdge();
-        fillTopStripState(end);
-        mTopStackRenderer.setWidth(
-            mPaneWallController == null ? 0 : mPaneWallController.wall().getWidth());
-        mTopStackRenderer.rest(end);
-    }
-
-    private boolean mTopFadeActive;
-    @Nullable private com.termux.app.wall.PageRef mTopFadeHerePage;
-    @Nullable private Drawable mTopFadeStripHere;
-    @Nullable private Drawable mTopFadeBarHere;
-    private boolean mTopFadeBuilt;
-
-    /** A crossing between Home and the Terminal begins: the band and the bar keep their glass. */
-    private void beginTopBandFade(@NonNull com.termux.app.wall.PageRef here,
-                                  @NonNull com.termux.app.wall.PageRef there) {
-        endTopBandFade();
-        if (here.isHome() == there.isHome()) return;
-        mTopFadeActive = true;
-        mTopFadeHerePage = here;
-        View strip = findViewById(R.id.terminal_status_bar_glass_surface);
-        mTopFadeStripHere = strip != null && strip.isShown() ? strip.getBackground() : null;
-        View bar = findViewById(R.id.terminal_window_bar_background);
-        mTopFadeBarHere = bar != null ? bar.getBackground() : null;
-        // One look on every page (ADR 0031): no arriving end is built here; the first re-dress
-        // on the way builds it (topFadeTakesRedress).
-    }
-
-    /** Builds both crossfades, the arriving end as the band is dressed now, once per crossing. */
-    private void buildTopBandFadeEnds(@NonNull View host) {
-        mTopFadeBuilt = true;
-        View strip = findViewById(R.id.terminal_status_bar_glass_surface);
-        if (strip != null) {
-            strip.setBackground(new com.termux.app.chrome.CrossfadeDrawable(mTopFadeStripHere,
-                buildStatusInsetStripSurface(host), mTopStackRenderer.glassShare()));
-        }
-        View bar = findViewById(R.id.terminal_window_bar_background);
-        if (bar != null) {
-            bar.setBackground(new com.termux.app.chrome.CrossfadeDrawable(mTopFadeBarHere,
-                buildTerminalWindowBarBackground(host), mTopStackRenderer.glassShare()));
-        }
-        // The top stack's writer puts the blend's share (and the band's presence) on them.
-        mTopStackRenderer.requestApply();
-    }
-
-    /**
-     * Whether a re-dress of the band or the bar is the fade's to answer: mid-crossing it is. The
-     * first one builds both in the dress worn now beside the ones they began with; every later one
-     * changes nothing.
-     */
-    private boolean topFadeTakesRedress() {
-        if (!mTopFadeActive) return false;
-        if (!mCrossing.crossing()) {
-            endTopBandFade();
-            return false;
-        }
-        if (mTopFadeBuilt) return true;
-        View host = findViewById(R.id.terminal_window_bar_host);
-        if (host == null || mChrome == null) return false;
-        buildTopBandFadeEnds(host);
-        return true;
-    }
-
-    /** The crossing is over: each blend gives way to the dress it reached, nothing rebuilt. */
-    private void endTopBandFade() {
-        if (mTopFadeBuilt) {
-            View strip = findViewById(R.id.terminal_status_bar_glass_surface);
-            settleCrossfade(strip);
-            if (strip != null && strip.getAlpha() != 1f) {
-                // Faded out on a cancel toward a half that shows no band: it goes as it was; the
-                // landing's pass hides it, as that half wears it.
-                if (strip.getAlpha() == 0f && mTopFadeStripHere == null)
-                    strip.setVisibility(View.GONE);
-                strip.setAlpha(1f);
-            }
-            settleCrossfade(findViewById(R.id.terminal_window_bar_background));
-        }
-        mTopFadeActive = false;
-        mTopFadeHerePage = null;
-        mTopFadeStripHere = null;
-        mTopFadeBarHere = null;
-        mTopFadeBuilt = false;
-    }
-
-    private static void settleCrossfade(@Nullable View view) {
-        Drawable background = view == null ? null : view.getBackground();
-        if (background instanceof com.termux.app.chrome.CrossfadeDrawable)
-            view.setBackground(((com.termux.app.chrome.CrossfadeDrawable) background).endpoint());
     }
 
     /**
@@ -9185,7 +8767,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 state.azRowEnabled, state.barAlpha,
                 state.blurRadiusDp));
         } finally {
-            mLookIdOverride = com.termux.app.place.TopBandFadePlan.NONE;
+            mLookIdOverride = NO_LOOK;
         }
         com.termux.app.chrome.CrossfadeDrawable blend = mKeyboardLookBlend;
         View surfaceHost = findViewById(R.id.inapp_keyboard_view_host);
@@ -10955,15 +10537,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ImageView frost = findViewById(frostId);
             if (frost != null && drawableShowsFrame(frost.getDrawable(), frame)) return true;
         }
-        // The bars' glass views hold their own frost.
-        int[] barIds = {R.id.terminal_status_bar_glass_surface, R.id.terminal_window_bar_background,
-            R.id.terminal_window_bar_background_side};
-        for (int barId : barIds) {
-            View bar = findViewById(barId);
-            if (bar instanceof com.termux.app.chrome.BarGlassView
-                && drawableShowsFrame(((com.termux.app.chrome.BarGlassView) bar).getFrost(), frame))
-                return true;
-        }
         View keyboardHost = findViewById(R.id.inapp_keyboard_view_host);
         if (keyboardHost != null && drawableShowsFrame(keyboardHost.getBackground(), frame))
             return true;
@@ -11227,7 +10800,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final class RestFrost {
         @Nullable android.graphics.ColorFilter filter;
         final Rect rect = new Rect();
-        int look = com.termux.app.place.TopBandFadePlan.NONE;
+        int look = NO_LOOK;
         int ground;
         int frames;
         int dress;
@@ -11329,12 +10902,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Trace.endSection();
             doApplyChromeSpec(state);
             mRowsGuard.afterCommit();
-            // The bar's ink is measured from the wallpaper under it, so it is re-asked on the same
-            // pass that re-cuts the glass — a wallpaper, palette, mode or geometry change reaches
-            // both through one request.
-            Trace.beginSection("Chrome.statusBarInk");
-            mStatusBar.syncStatusBarInk();
-            Trace.endSection();
         } finally {
             Trace.endSection();
         }
@@ -11363,8 +10930,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View laidOutKeyboard = findViewById(R.id.inapp_keyboard_container);
         mDockRows.setKeyboardLaidOut(keyboardStaysLaidOut() && laidOutKeyboard != null
             && laidOutKeyboard.getVisibility() != View.GONE);
-        mDockRows.apply(state, mStatusBar.statusBarEdge() == PlaceLayout.Edge.BOTTOM,
-            dockRowsUnion());
+        mDockRows.apply(state, dockRowsUnion());
         Trace.endSection();
         if (state.toolbarShown && !state.appsRowEnabled) {
             // The letters keep their scrub without the apps row — it just shows its matches on the
@@ -11398,7 +10964,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mDock.dockPlankController() != null) {
                 mDock.dockPlankController().setEnabled(false);
             }
-            mChrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+            mChrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
             return;
         }
 
@@ -11448,7 +11014,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             clearInAppKeyboardBackdrop();
         }
         Trace.endSection();
-        mChrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+        mChrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
         azEngine().updateAzOverflowAffordance();
         // The stack's transforms for this rest: written only where they differ from the last.
         mStackRenderer.applyAtRest();
@@ -11706,7 +11272,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         androidx.core.graphics.Insets cutoutInsets = insetsCompat.getInsets(Type.displayCutout());
         mLastDisplayCutoutInsetLeft = cutoutInsets.left;
         mLastDisplayCutoutInsetRight = cutoutInsets.right;
-        syncStatusRowKeepOut(insetsCompat);
+        syncCameraKeepOut(insetsCompat);
         syncAzBarHosts();
         syncOffDockPlank(arrangement().layout());
         // The arithmetic below counts the bands on each edge, so the bars stand in their stacks
@@ -11739,13 +11305,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         applyTerminalSurfaceAppearance();
     }
 
-    /**
-     * Hands the status row what the screen takes from it (#163): the camera's box on the top edge,
-     * the screen's corner radii and the user's cutout choice. The row works out from where it
-     * stands whether the camera shares its band and how far its ends step in
-     * ({@link com.termux.app.statusbar.StatusRowKeepOut}); these insets are the window's, since
-     * the content view they arrive on starts at the window's origin.
-     */
     /** The screen's corner radii, top-left, top-right, bottom-left, bottom-right; 0 unknown. */
     @NonNull private float[] mDisplayCornerRadiiPx = new float[4];
 
@@ -11776,134 +11335,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The camera's keep-out box in window px while Full screen has one; null otherwise. */
     @Nullable private int[] mCameraBox;
-    /** {@link #syncBarSplit}'s scratch: the margins it wants (main left/right, second left/right), and the host's origin. */
-    private final int[] mBarSplitWant = new int[4];
-    private final int[] mBarSplitOrigin = new int[2];
-    private final int[] mBarSplitScratch = new int[2];
-
-    /**
-     * Splits the Floating status bar round the camera: the host's glass becomes two convex cards
-     * with the hole between them ({@link com.termux.app.chrome.CameraHoleGeometry}). The main card
-     * keeps the host's own glass views and takes the wider side; the second card is the side
-     * views'; with one side too narrow the main card is trimmed to the hole's far edge. The split
-     * is a function of the bar's rest rect and the box, so it needs one answer per layout and is
-     * laid only when it changed (margins and visibility compared before they are set). Docked
-     * bars, bars below the camera's band and bars on a side or bottom edge answer NONE.
-     */
-    private void syncBarSplit() {
-        View host = findViewById(R.id.terminal_window_bar_host);
-        View main = findViewById(R.id.terminal_window_bar_background);
-        View side = findViewById(R.id.terminal_window_bar_background_side);
-        if (host == null || main == null || side == null) return;
-        int[] want = mBarSplitWant;
-        java.util.Arrays.fill(want, 0);
-        boolean sideWanted = false;
-        com.termux.app.chrome.CameraHoleGeometry.Split split =
-            com.termux.app.chrome.CameraHoleGeometry.Split.NONE;
-        int[] box = mCameraBox;
-        if (box != null && host.getVisibility() == View.VISIBLE && host.getWidth() > 0
-            && host.getHeight() > 0 && !mStatusBar.isStatusBarVertical() && mChrome != null
-            && isRoundedStyle(com.termux.app.place.SeamDress.Surface.STATUS)
-            && !frameStandsDown()) {
-            int[] origin = mBarSplitOrigin;
-            com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(host, origin, mBarSplitScratch);
-            int left = origin[0];
-            int top = origin[1];
-            int right = left + host.getWidth();
-            float radius = mStatusBar.resolveStatusBarCapsuleCornerRadiusPx(host.getHeight());
-            split = com.termux.app.chrome.CameraHoleGeometry.split(box, left, top, right,
-                top + host.getHeight(), com.termux.app.chrome.CameraHoleGeometry.minSidePx(radius,
-                    getResources().getDisplayMetrics().density));
-            sideWanted = com.termux.app.chrome.CameraHoleGeometry.barCardMargins(split, left,
-                right, want);
-        }
-        int mainLeft = want[com.termux.app.chrome.CameraHoleGeometry.MAIN_LEFT];
-        int mainRight = want[com.termux.app.chrome.CameraHoleGeometry.MAIN_RIGHT];
-        int sideLeft = want[com.termux.app.chrome.CameraHoleGeometry.SIDE_LEFT];
-        int sideRight = want[com.termux.app.chrome.CameraHoleGeometry.SIDE_RIGHT];
-        // Each card's view draws its wallpaper frost under its tint and rim, so one set of
-        // margins places both.
-        boolean changed = false;
-        changed |= setBarCardMargins(main, mainLeft, mainRight);
-        changed |= setBarCardMargins(side, sideLeft, sideRight);
-        if (side.getVisibility() == View.VISIBLE != sideWanted) {
-            side.setVisibility(sideWanted ? View.VISIBLE : View.GONE);
-            changed = true;
-        }
-        // A split card ends at the camera inside the host, where the host's outline does not
-        // round it: each layer clips to the card's own rounded rect, inner ends included.
-        boolean cut = sideWanted || mainLeft != 0 || mainRight != 0;
-        clipBarCardLayer(main, cut);
-        clipBarCardLayer(side, cut);
-        // The slot (clock, pinned cards, media) stands in the main card only.
-        View slot = findViewById(R.id.terminal_top_widget_area);
-        if (slot != null) changed |= setBarCardMargins(slot, mainLeft, mainRight);
-        if (!changed) return;
-        // The cards' dress and frost follow the new rects, once, after this layout.
-        host.post(() -> {
-            View current = findViewById(R.id.terminal_window_bar_host);
-            if (current == null || mChrome == null) return;
-            dressBarSideCard(current);
-            mChrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
-        });
-    }
-
-    /** The second card's glass: the main card's own dress, built for the bar as it stands now. */
-    private void dressBarSideCard(@NonNull View host) {
-        // A re-dress may carry a new Corners: the cards' clips take it.
-        for (int id : BAR_CARD_LAYERS) {
-            View layer = findViewById(id);
-            if (layer != null && layer.getOutlineProvider() == mBarCardOutline)
-                layer.invalidateOutline();
-        }
-        View side = findViewById(R.id.terminal_window_bar_background_side);
-        if (side == null || side.getVisibility() != View.VISIBLE) return;
-        side.setBackground(buildTerminalWindowBarBackground(host));
-    }
-
-    /** The layers that draw the split bar's two cards: each card's frost, tint and rim. */
-    private static final int[] BAR_CARD_LAYERS = {R.id.terminal_window_bar_background,
-        R.id.terminal_window_bar_background_side};
-
-    /**
-     * A split bar card's own shape: its rect at the bar's radius for its height, so a card that
-     * grows with the expanded bar keeps the radius the host's outline has.
-     */
-    private final android.view.ViewOutlineProvider mBarCardOutline =
-        new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, android.graphics.Outline outline) {
-                int width = view.getWidth();
-                int height = view.getHeight();
-                if (width <= 0 || height <= 0) {
-                    outline.setEmpty();
-                    return;
-                }
-                outline.setRoundRect(0, 0, width, height,
-                    mStatusBar.resolveStatusBarCapsuleCornerRadiusPx(height));
-            }
-        };
-
-    /** Clips one layer of a bar card to the card's rounded rect, or lets it draw as laid out. */
-    private void clipBarCardLayer(@Nullable View layer, boolean cut) {
-        if (layer == null) return;
-        android.view.ViewOutlineProvider provider = cut ? mBarCardOutline
-            : android.view.ViewOutlineProvider.BACKGROUND;
-        if (layer.getOutlineProvider() != provider) layer.setOutlineProvider(provider);
-        if (layer.getClipToOutline() != cut) layer.setClipToOutline(cut);
-    }
-
-    /** Puts side margins on {@code card} unless they are already there; whether it moved. */
-    private static boolean setBarCardMargins(@NonNull View card, int left, int right) {
-        ViewGroup.LayoutParams params = card.getLayoutParams();
-        if (!(params instanceof ViewGroup.MarginLayoutParams)) return false;
-        ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
-        if (margins.leftMargin == left && margins.rightMargin == right) return false;
-        margins.leftMargin = left;
-        margins.rightMargin = right;
-        card.setLayoutParams(margins);
-        return true;
-    }
 
     /** The window's width for the camera box: the decor's, else the display's. */
     private int windowWidthForCutout() {
@@ -11922,9 +11353,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         Integer centreDp = mPreferences.getLegacyStatusBarCutoutCenter();
         Integer widthDp = mPreferences.getLegacyStatusBarCutoutWidth();
-        boolean custom = com.termux.app.statusbar.StatusRowKeepOut.Mode.fromPreference(
+        boolean custom = com.termux.app.chrome.CameraHoleGeometry.Mode.fromPreference(
             mPreferences.getStatusBarCutoutMode())
-            == com.termux.app.statusbar.StatusRowKeepOut.Mode.CUSTOM;
+            == com.termux.app.chrome.CameraHoleGeometry.Mode.CUSTOM;
         if (custom || centreDp != null || widthDp != null) {
             float density = getResources().getDisplayMetrics().density;
             int centrePx = Math.round((centreDp == null ? 0 : centreDp) * density);
@@ -11943,8 +11374,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPreferences.setStatusBarCutoutMigrated(true);
     }
 
-    private void syncStatusRowKeepOut(@NonNull WindowInsetsCompat insetsCompat) {
-        View row = findViewById(R.id.terminal_status_row);
+    /**
+     * Reads what the screen itself takes from the window's top (#163): the camera's box, the
+     * corner radii and the user's cutout choice, for the row along the top and the panes.
+     */
+    private void syncCameraKeepOut(@NonNull WindowInsetsCompat insetsCompat) {
         // The top edge's camera shape, kept per cutout: the insets arrive every frame of the IME's
         // animation, the cutout never changes under them.
         androidx.core.view.DisplayCutoutCompat cutout = insetsCompat.getDisplayCutout();
@@ -11972,9 +11406,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         syncPanesForScreenTop();
         int topBand = insetsCompat.getInsetsIgnoringVisibility(Type.statusBars()).top;
-        com.termux.app.statusbar.StatusRowKeepOut.Mode mode = mPreferences == null
-            ? com.termux.app.statusbar.StatusRowKeepOut.Mode.AUTO
-            : com.termux.app.statusbar.StatusRowKeepOut.Mode.fromPreference(
+        com.termux.app.chrome.CameraHoleGeometry.Mode mode = mPreferences == null
+            ? com.termux.app.chrome.CameraHoleGeometry.Mode.AUTO
+            : com.termux.app.chrome.CameraHoleGeometry.Mode.fromPreference(
                 mPreferences.getStatusBarCutoutMode());
         migrateCutoutPreferences(hole, windowWidthForCutout());
         int dxPx = mPreferences == null ? 0
@@ -11987,16 +11421,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int marginPx = Math.round(dpToPx(mPreferences == null
             ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_STATUS_BAR_CUTOUT_MARGIN
             : mPreferences.getStatusBarCutoutMargin()));
-        com.termux.app.statusbar.StatusRowKeepOut.Screen screen =
-            new com.termux.app.statusbar.StatusRowKeepOut.Screen(hole != null,
+        // The one box the top bar and the panes read, in window pixels; only in Full screen.
+        int[] cameraBox = mProperties == null || !mProperties.isUsingFullScreen() ? null
+            : com.termux.app.chrome.CameraHoleGeometry.keepOutBox(mode, hole != null,
                 hole == null ? 0 : hole.left, hole == null ? 0 : hole.top,
-                hole == null ? 0 : hole.right, hole == null ? 0 : hole.bottom, topBand,
-                radii[0], radii[1], radii[2], radii[3], mode, dxPx, dyPx, scalePct, marginPx,
-                Math.round(dpToPx(com.termux.app.chrome.CameraHoleGeometry.CUSTOM_BASE_DP)));
-        // The one box the bar's split and the panes read, in window pixels; only in Full screen.
-        int windowWidth = windowWidthForCutout();
-        int[] cameraBox = mProperties != null && mProperties.isUsingFullScreen()
-            ? com.termux.app.statusbar.StatusRowKeepOut.keepOutBox(screen, windowWidth) : null;
+                hole == null ? 0 : hole.right, hole == null ? 0 : hole.bottom, topBand, dxPx, dyPx,
+                scalePct, marginPx,
+                Math.round(dpToPx(com.termux.app.chrome.CameraHoleGeometry.CUSTOM_BASE_DP)),
+                windowWidthForCutout());
         boolean boxMoved = !java.util.Arrays.equals(cameraBox, mCameraBox);
         mCameraBox = cameraBox;
         if (boxMoved) syncPanesForScreenTop();
@@ -12004,228 +11436,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar != null) mControlBar.setTopBarCameraBox(cameraBox, screenTopCornerPx());
         // The panes run up to the screen's top there, or to that bar, clear of the same box.
         syncPanesFullScreenTop();
-        // The Floating bar's gap from the screen's edge follows Full screen and the screen's
-        // corners (applyStatusBarStyle); restyle once when either changed under it.
-        boolean fullScreen = mProperties != null && mProperties.isUsingFullScreen();
-        if (fullScreen != mStatusBar.statusStyleFullScreen()
-            || !java.util.Arrays.equals(radii, mStatusBar.statusStyleCornerRadii())) {
-            View barHost = findViewById(R.id.terminal_window_bar_host);
-            if (barHost != null) mStatusBar.applyStatusBarStyle(barHost);
-        }
-        // The window bar reads the same answer for where it stands, but only in Full screen: with
-        // the system bar showing it never reaches the camera's band, and stays as it always was.
-        View windowBar = findViewById(R.id.terminal_window_bar);
-        if (windowBar instanceof com.termux.app.terminal.TerminalWindowBar)
-            ((com.termux.app.terminal.TerminalWindowBar) windowBar).setScreenKeepOut(
-                mProperties != null && mProperties.isUsingFullScreen() ? screen : null);
-        if (!(row instanceof com.termux.app.statusbar.StatusRowLayout)) return;
-        ((com.termux.app.statusbar.StatusRowLayout) row).setScreenKeepOut(screen);
-    }
-
-    /**
-     * Whether the strip behind the system status bar repeats the top pane's veil.
-     *
-     * <p>True (user decision 2026-09-17): the strip carries whatever veil the pane below it wears,
-     * so the docked top pane is one continuous sheet of glass from the physical top edge of the
-     * screen down. The strip is still not a band of its own — it asks no question and notes no
-     * glass; it only repeats the pane's answer. False leaves the strip bare glass: the veil stays
-     * strictly under the content that asked for it, at the price of a step at the system bar's
-     * bottom edge.</p>
-     */
-    private static final boolean STATUS_INSET_STRIP_CONTINUES_PANE_VEIL = true;
-
-    /**
-     * Continue the top pane's glass through the system status-bar inset. This surface is a sibling
-     * of the drawer, so Android cannot clip it at the drawer's top bound. The compact window row
-     * remains bottom-aligned inside its expanded pane and the terminal still starts below that pane.
-     *
-     * <p>The strip carries no content of its own — every status widget, the lens and the chips are
-     * laid out in the pane below it — so it is not a chrome band and asks for no veil. See
-     * {@link #STATUS_INSET_STRIP_CONTINUES_PANE_VEIL}.</p>
-     */
-    /**
-     * The first band showing in the top edge's stack — outermost first, so the one against the
-     * system status bar — or null while that stack shows none.
-     */
-    @Nullable
-    private View topEdgeStackLeadView() {
-        View stack = findViewById(R.id.place_edge_stack_top);
-        if (!(stack instanceof ViewGroup) || stack.getVisibility() != View.VISIBLE) return null;
-        ViewGroup bands = (ViewGroup) stack;
-        for (int index = 0; index < bands.getChildCount(); index++) {
-            View band = bands.getChildAt(index);
-            if (band.getVisibility() == View.VISIBLE) return band;
-        }
-        return null;
-    }
-
-    /**
-     * What leads the top edge in the docked style: the window bar, a sheet in the dock's material
-     * (the pinned-apps plank, the alphabets bar's own capsule), or nothing a strip could continue.
-     * The capsule has no lead: it floats clear of the status bar. Extra keys standing along the top
-     * wear no glass of their own, so they count as nothing here.
-     */
-    @NonNull
-    private com.termux.app.chrome.ChromeEdgeRule.TopLead topEdgeStackLead() {
-        if (isRoundedStyle(com.termux.app.place.SeamDress.Surface.STATUS)) return com.termux.app.chrome.ChromeEdgeRule.TopLead.NONE;
-        View lead = topEdgeStackLeadView();
-        if (lead == null) return com.termux.app.chrome.ChromeEdgeRule.TopLead.NONE;
-        int id = lead.getId();
-        if (id == R.id.terminal_window_bar_host)
-            return com.termux.app.chrome.ChromeEdgeRule.TopLead.WINDOW_BAR;
-        if (id == R.id.place_off_dock_plank_host || id == R.id.place_az_bar_host)
-            return com.termux.app.chrome.ChromeEdgeRule.TopLead.DOCK_SHEET;
-        return com.termux.app.chrome.ChromeEdgeRule.TopLead.NONE;
-    }
-
-    /** The lead the strip behind the system status bar continues, or NONE while it is not shown. */
-    @NonNull
-    private com.termux.app.chrome.ChromeEdgeRule.TopLead statusInsetStripLead() {
-        // Under a joined Docked frame the frame's glass runs up under the system bar: no strip.
-        if (frameStandsDown()) return com.termux.app.chrome.ChromeEdgeRule.TopLead.NONE;
-        return com.termux.app.chrome.ChromeEdgeRule.statusInsetLead(isRoundedStyle(com.termux.app.place.SeamDress.Surface.STATUS),
-            !shouldEnableSeamlessStatusBackground(), mLastStatusBarInsetTop, topEdgeStackLead());
-    }
-
-    /** The lead the status inset strip was last given; see {@link #applyTerminalWindowBarBackdropInsets}. */
-    @NonNull private com.termux.app.chrome.ChromeEdgeRule.TopLead mStatusStripLead =
-        com.termux.app.chrome.ChromeEdgeRule.TopLead.NONE;
-
-    /** Whether {@code sheet} is the band the status inset strip continues. */
-    private boolean continuesIntoStatusInsetStrip(@Nullable View sheet) {
-        return sheet != null && statusInsetStripLead() != com.termux.app.chrome.ChromeEdgeRule.TopLead.NONE
-            && topEdgeStackLeadView() == sheet;
-    }
-
-    /**
-     * The strip behind the system status bar, in the docked style, for whatever leads the top
-     * edge: the window bar's own glass, as it always was, or the dock's material over a sheet off
-     * the dock — each at its own opacity, blur and frost, and on the upper slice of the light model
-     * the surface below renders the rest of, so the two read as one card running up under the
-     * system bar. Nothing leading, the capsule, or fullscreen: no strip.
-     */
-    private void applyTerminalWindowBarBackdropInsets() {
-        View host = findViewById(R.id.terminal_window_bar_host);
-        View statusGlass = findViewById(R.id.terminal_status_bar_background);
-        if (host == null || statusGlass == null) return;
-        Trace.beginSection("BarInsets.lead");
-        com.termux.app.chrome.ChromeEdgeRule.TopLead lead = statusInsetStripLead();
-        Trace.endSection();
-        com.termux.app.chrome.ChromeEdgeRule.TopLead previous = mStatusStripLead;
-        mStatusStripLead = lead;
-        if (previous != lead) {
-            // The surface the strip used to continue, or now continues, renders a different slice
-            // and takes a different top seam: re-glaze it, after this pass rather than inside it.
-            if (previous == com.termux.app.chrome.ChromeEdgeRule.TopLead.WINDOW_BAR
-                || lead == com.termux.app.chrome.ChromeEdgeRule.TopLead.WINDOW_BAR)
-                host.post(this::refreshTerminalWindowBar);
-            if (previous == com.termux.app.chrome.ChromeEdgeRule.TopLead.DOCK_SHEET
-                || lead == com.termux.app.chrome.ChromeEdgeRule.TopLead.DOCK_SHEET)
-                host.post(this::refreshOffDockGlass);
-        }
-        View statusSurface = findViewById(R.id.terminal_status_bar_glass_surface);
-        if (lead == com.termux.app.chrome.ChromeEdgeRule.TopLead.NONE) {
-            // Over the wallpaper this view is only ever the strip, so a strip that has just lost
-            // its lead goes with it rather than waiting for the next appearance pass.
-            if (previous != lead && shouldUseWallpaperPassthroughMode())
-                statusGlass.setVisibility(View.GONE);
-            statusGlass.setTranslationY(0f);
-            if (statusSurface != null) statusSurface.setVisibility(View.GONE);
-            Trace.beginSection("BarInsets.frostSync");
-            mChrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
-            Trace.endSection();
-            return;
-        }
-        if (lead == com.termux.app.chrome.ChromeEdgeRule.TopLead.DOCK_SHEET) {
-            applyStatusInsetStripOverDockSheet(statusGlass, statusSurface);
-            return;
-        }
-        float opacity = dockOpacityPercent() / 100f;
-        int glassInset = mStatusBar.resolveStatusBarHorizontalInsetPx();
-        ViewGroup.LayoutParams glassParams = statusGlass.getLayoutParams();
-        if (glassParams instanceof ViewGroup.MarginLayoutParams) {
-            ViewGroup.MarginLayoutParams glassMargins = (ViewGroup.MarginLayoutParams) glassParams;
-            if (glassMargins.leftMargin != glassInset || glassMargins.rightMargin != glassInset) {
-                glassMargins.leftMargin = glassInset;
-                glassMargins.rightMargin = glassInset;
-                statusGlass.setLayoutParams(glassMargins);
-                if (!mCrossing.seam().sliding()) mStatusBar.resetStatusMarginEase(statusGlass);
-            }
-        }
-        statusGlass.setTranslationY(-mLastStatusBarInsetTop);
-        statusGlass.setBackgroundColor(Color.TRANSPARENT);
-        statusGlass.setVisibility(View.VISIBLE);
-        if (statusSurface != null) {
-            // Mid-crossing the fade holds the strip's glass (and the bar's): both are built once
-            // in the arriving half's dress and cross with the finger (TopBandFade).
-            Trace.beginSection("BarInsets.stripSurface");
-            if (!topFadeTakesRedress()) statusSurface.setBackground(buildStatusInsetStripSurface(host));
-            Trace.endSection();
-            statusSurface.setVisibility(View.VISIBLE);
-        }
-        // Shown, or dressed again, while the bar rides: it stands where the bar stands from this
-        // pass, not at its rest until the bar's next move.
-        Trace.beginSection("BarInsets.topStack");
-        mTopStackRenderer.requestApply();
-        Trace.endSection();
-        Trace.beginSection("BarInsets.frostSync");
-        mChrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
-        Trace.endSection();
-    }
-
-    /**
-     * The strip over a sheet in the dock's material leading the top edge: the dock's opacity, the
-     * dock's blur radius, and the slice of the light model above the one the sheet renders
-     * ({@link #statusInsetSheetSliceStart}). The frost is the painter's, at the dock's radius.
-     */
-    private void applyStatusInsetStripOverDockSheet(@NonNull View statusGlass,
-                                                    @Nullable View statusSurface) {
-        float opacity = dockOpacityPercent() / 100f;
-        int glassInset = mDock.appliedDockLayout().horizontalInsetPx;
-        ViewGroup.LayoutParams glassParams = statusGlass.getLayoutParams();
-        if (glassParams instanceof ViewGroup.MarginLayoutParams) {
-            ViewGroup.MarginLayoutParams glassMargins = (ViewGroup.MarginLayoutParams) glassParams;
-            if (glassMargins.leftMargin != glassInset || glassMargins.rightMargin != glassInset) {
-                glassMargins.leftMargin = glassInset;
-                glassMargins.rightMargin = glassInset;
-                statusGlass.setLayoutParams(glassMargins);
-                if (!mCrossing.seam().sliding()) mStatusBar.resetStatusMarginEase(statusGlass);
-            }
-        }
-        statusGlass.setTranslationY(-mLastStatusBarInsetTop);
-        statusGlass.setBackgroundColor(Color.TRANSPARENT);
-        statusGlass.setVisibility(View.VISIBLE);
-        if (statusSurface != null) {
-            statusSurface.setBackground(mChrome.glass().dockSurface(opacity, 0f,
-                statusInsetSheetSliceStart(topEdgeStackLeadView()), false,
-                mChrome.glass().statusTintStrength()));
-            statusSurface.setVisibility(View.VISIBLE);
-        }
-        // Shown, or dressed again, while the bar rides: it stands where the bar stands from this
-        // pass, not at its rest until the bar's next move.
-        mTopStackRenderer.requestApply();
-        mChrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
-    }
-
-    /**
-     * Where the dock's light model splits between the status inset strip and the sheet leading the
-     * top edge under it: the strip renders {@code [0, f]}, the sheet {@code [f, 1]}. 0 for a sheet
-     * the strip does not continue, which then renders the whole model as it always has.
-     */
-    private float statusInsetSheetSliceStart(@Nullable View sheet) {
-        if (!continuesIntoStatusInsetStrip(sheet)) return 0f;
-        int sheetPx = sheet.getId() == R.id.place_off_dock_plank_host
-            ? offDockPlankGlassHeightPx() : azBarThicknessPx();
-        return com.termux.app.chrome.ChromeEdgeRule.stripFraction(mLastStatusBarInsetTop, sheetPx);
-    }
-
-    private float terminalWindowGlassStatusFraction(@NonNull View host) {
-        int paneHeight = host.getLayoutParams() != null ? host.getLayoutParams().height : 0;
-        if (paneHeight <= 0) {
-            paneHeight = Math.round(
-                dpToPx(com.termux.app.statusbar.StatusBarEdgeGeometry.ROW_EXPANDED_DOCKED_DP));
-        }
-        return mLastStatusBarInsetTop / (float) (mLastStatusBarInsetTop + paneHeight);
     }
 
     private void applyDockImeOffset(int imeLiftPx) {
@@ -12285,22 +11495,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
 
-    /**
-     * The only writer of the top stack's transforms and the top band's blend
-     * ({@link com.termux.app.statusbar.TopStackRenderer}); the crossing hands it its ends at the
-     * begin ({@link #beginTopStack}), the wall's progress and the ride each frame
-     * (StatusBarController#syncStatusTravel), and the rest where it may have moved
-     * ({@link #restTopStack}).
-     */
-    private final com.termux.app.statusbar.TopStackRenderer mTopStackRenderer =
-        new com.termux.app.statusbar.TopStackRenderer(this::hotView);
-    private final com.termux.app.statusbar.TopStackScene.End mTopEndHere =
-        new com.termux.app.statusbar.TopStackScene.End();
-    private final com.termux.app.statusbar.TopStackScene.End mTopEndThere =
-        new com.termux.app.statusbar.TopStackScene.End();
-    private final com.termux.app.statusbar.TopStackScene.End mTopEndRest =
-        new com.termux.app.statusbar.TopStackScene.End();
-
     /** Home's and the Terminal's Floating cards at rest, from one answer (ADR 0032, #302). */
     private final com.termux.app.dock.SideCardsController mSideCards =
         new com.termux.app.dock.SideCardsController(new com.termux.app.dock.SideCardsController.Host() {
@@ -12338,10 +11532,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         : com.termux.app.page.PageKind.TERMINAL),
                     mKeyboardGeometry == null ? 0
                         : inAppKeyboardKeysPx(mKeyboardGeometry.measureHeightPx()));
-            }
-            @Override public int bottomStatusBandPx(@NonNull PlaceLayout layout) {
-                return com.termux.app.place.EdgeStackPolicy.stack(layout, PlaceLayout.Edge.BOTTOM)
-                    .contains(com.termux.app.place.Element.STATUS) ? mStatusBar.bottomStatusBandPx() : 0;
             }
             @Override public int keptBandPx() { return mBottomKeptPx; }
             @Override public int terminalRestFlushPaddingPx() { return terminalRestFlushPx(mLastWallPage == com.termux.app.page.PageKind.HOME); }
@@ -12793,7 +11983,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Writes Full screen and wears it at once: Android's bars hidden or shown, the window edge to
-     * edge, and the insets that follow carry the camera's box to the top bar (syncStatusRowKeepOut).
+     * edge, and the insets that follow carry the camera's box to the top bar (syncCameraKeepOut).
      */
     private void applyFullScreenSetting(boolean on) {
         com.termux.app.settings.TermuxPropertiesFile.write(
@@ -12811,7 +12001,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View decorView = getWindow().getDecorView();
         WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(
             getWindow(), decorView);
-        boolean fullscreen = mMaximise.hidesSystemBars(mProperties.isUsingFullScreen());
+        boolean fullscreen = mProperties.isUsingFullScreen();
         if (fullscreen) {
             insetsController.setSystemBarsBehavior(
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
@@ -12872,7 +12062,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     protected void onStop() {
         super.onStop();
         com.termux.app.setup.progress.SetupProgress.get(this).unwatch(mSetupChanged);
-        mStatusBar.setBatteryWindowStarted(false);
         if (mControlBar != null) mControlBar.setInFront(false);
         releaseKeyboardFrost();
         mSurfaceLongPress.dismiss();
@@ -12895,16 +12084,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         azEngine().stopAzEdgePagingLoop();
         azEngine().cancelAzOverflowRefresh();
         if (mShellWatch != null) mShellWatch.stop();
-        mStatusCardHost.dismiss();
         mKeybindHintPresenter.hideNow(false);
         if (mStatsController != null) mStatsController.stop();
-        if (mAiIndicatorController != null) mAiIndicatorController.stop();
-        PrivilegedBackendManager.getInstance().removeAvailabilityListener(mPrivilegedAvailabilityListener);
-        // Sampling stops here, so the smoothed history stops meaning anything. Dropped now rather
-        // than aged out on resume: the first reading the user sees again has to be the true one.
-        mBarCpuSmoother.reset();
-        mBarMemorySmoother.reset();
-        mBarGpuSmoother.reset();
         if (mIsInvalidState)
             return;
         autosaveArrangementNow();
@@ -13148,7 +12329,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mLinuxWindows = null;
         }
         unregisterRotationListener();
-        if (mPageBar != null) mPageBar.close();
         // The package listeners live as long as the activity so an install made while another
         // app is in front is heard.
         unregisterPackageChangeReceiver();
@@ -13166,8 +12346,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // First: what follows (the keyboard's teardown among it) must not book passes or holds
         // on the main looper for a window that is going away.
         mGeometry.dispose();
-        // The badge store is process-wide: it must not hold on to a dead activity.
-        mStatusBar.removeStatusNotificationsListener();
         // Dropped, not resumed: the panes go with the window.
         cancelReturnWait();
         mReturnHoldOpen = false;
@@ -13483,11 +12661,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The arrangement is per orientation: which edge the rows stand on, and how big the widget
         // grid is, are both answers that have just changed.
         syncPlaceLayout();
-        // So is how the status bar rests. The edge has not necessarily moved, and the pass that
-        // applies an edge returns early when it has not, so the bar is re-rested here or it keeps
-        // the height the orientation being left was holding it at. Asking for the state it already
-        // resolves to writes nothing: setTopStatusBarCollapsed only stores a state it is moved to.
-        mStatusBar.setTopStatusBarCollapsed(mStatusBar.isStatusBarCompact(), false);
         // The render state hides the apps and A-Z rows in landscape and shows them in portrait, and
         // it is derived, not stored — so it has to be rebuilt here too. Without this the rows a
         // landscape session collapsed stayed collapsed after rotating back, with their preferences
@@ -13573,8 +12746,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Update the {@link TerminalSession} and {@link TerminalEmulator} clients.
         mTermuxService.setTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
         rebuildDrawerSessions();
-        // The sessions are restored: the glyphs' first look at the windows comes after onResume's.
-        refreshPageGlyphsIfWindowsMoved();
         // A message tapped in the shade while the launcher was away waits here for its shell.
         deliverPendingShellNotificationTap();
     }
@@ -14465,7 +13636,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             (ViewGroup.MarginLayoutParams) paneHost.getLayoutParams();
         layer.setTextInsets(new int[] {
             margins.leftMargin + paneHost.getPaddingLeft(),
-            mTerminalTopInsetPx + margins.topMargin + paneHost.getPaddingTop(),
+            margins.topMargin + paneHost.getPaddingTop(),
             margins.rightMargin + paneHost.getPaddingRight(),
             margins.bottomMargin + paneHost.getPaddingBottom()});
     }
@@ -14501,11 +13672,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void refreshOffDockGlass(@NonNull PlaceLayout layout) {
         refreshAzTabGlass();
         mDock.refreshOffDockPlankGlass(layout);
-        // The strip behind the status bar is these sheets' glass whenever one of them leads the
-        // top edge, so it is re-glazed with them — and when the lead has just come or gone.
-        if (mStatusStripLead == com.termux.app.chrome.ChromeEdgeRule.TopLead.DOCK_SHEET
-            || statusInsetStripLead() != mStatusStripLead)
-            applyTerminalWindowBarBackdropInsets();
     }
 
     /** The bar's own view inside a host, filling whatever box the host's padding leaves it. */
@@ -14575,14 +13741,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         } else if (column) {
             gravity = -1;
-        }
-        // Docked and leading the top edge, the capsule runs on into the strip behind the status
-        // bar: its air goes below it, so the band it claims is the same and no gap opens above.
-        if (!column && edge == PlaceLayout.Edge.TOP
-            && dockedStatusStripLeadsWith(arrangement().layout(),
-                java.util.Collections.singletonList(Element.AZ))) {
-            bottomMargin = topMargin + bottomMargin;
-            topMargin = 0;
         }
         if (params.width != width || params.height != height
             || params.topMargin != topMargin || params.bottomMargin != bottomMargin
@@ -14934,9 +14092,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             key = mixKey(key, rootRelativeLayoutHeightPx(root));
             key = mixKey(key, mTmpViewLocation[1]);
         }
-        View bar = findViewById(R.id.terminal_window_bar_host);
-        boolean barShown = bar != null && bar.getVisibility() == View.VISIBLE;
-        key = mixKey(key, barShown ? bar.getHeight() : -1);
         int panes = visiblePaneCount();
         boolean floating = false;
         key = mixKey(key, panes);
@@ -15394,8 +14549,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mKeyboardBlendOn;
 
     private void legendBlend(float share) {
-        // The bar's inks over each page's ground cross on the same share (#283).
-        mTopStackRenderer.setInkShare(share);
         if (mBarInkBlendOn && mControlBar != null) {
             mControlBar.showInk(com.termux.app.controlbar.ControlBarLegibility.blend(mBarInkHere,
                 mBarInkThere, share));
@@ -15547,7 +14700,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mChrome.ink().standBandEvenOutOver(com.termux.app.chrome.GlassBackdropCache.Band.KEYBOARD,
                 mKeyboardArrivalRect, groundOfWallPage(there.kind));
         } finally {
-            mLookIdOverride = com.termux.app.place.TopBandFadePlan.NONE;
+            mLookIdOverride = NO_LOOK;
         }
     }
 
@@ -15699,7 +14852,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ChromeSpec state = buildChromeSpec();
             thereMaterial = buildInAppKeyboardSurfaceBackground(state, surfaceHost, false, 0f, true);
         } finally {
-            mLookIdOverride = com.termux.app.place.TopBandFadePlan.NONE;
+            mLookIdOverride = NO_LOOK;
         }
         if (thereMaterial == null) return;
         Drawable here = surfaceHost.getBackground();
@@ -16291,7 +15444,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The widget behind the subject is Home's: Home's top bar, by the band its own placement gives it.
             boolean homeBar = mControlBar != null && mControlBar.topHeld();
             if (root != null) bottom = Math.max(bottom, windowTop + topBarBandPx(root, homeBar, true));
-            // The bars of the top edge's stack: the window bar, the pinned-apps plank, the A-Z bar.
+            // The bars of the top edge's stack: the pinned-apps plank, the A-Z bar.
             View stack = findViewById(R.id.place_edge_stack_top);
             if (stack instanceof ViewGroup && stack.isShown()) {
                 ViewGroup bands = (ViewGroup) stack;
@@ -17337,7 +16490,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case KEYBOARD_HEIGHT:
                         mPreferences.setInAppKeyboardHeightScale((Integer) value / 100f);
                         // The size's one owner, as the grip and the Layout editor: the keyboard,
-                        // its backdrop, the terminals' room and the window bar follow together.
+                        // its backdrop and the terminals' room follow together.
                         if (applyPlaceSizes()) applySizedSurfaces();
                         break;
                     case KEY_CORNERS:
@@ -17808,17 +16961,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         }
 
-        @Override public boolean statusBarFoldable() {
-            return mStatusBar.isBorderStatusBarFoldable() && mPreferences != null;
-        }
-
-        @Override public boolean statusBarCompact() {
-            return mStatusBar.isStatusBarCompact();
-        }
-
-        @Override public void setStatusBarCompact(boolean compact) {
-            mStatusBar.setTopStatusBarCollapsed(compact, true);
-        }
     }
 
     /** The activity's half of the surface editor's seam: its views, its prefs, its render pipeline. */
@@ -17897,10 +17039,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean isAppsRowAlone() {
             return TermuxActivity.this.isAppsRowAlone(arrangement().layout());
-        }
-
-        @Override public void setTopStatusBarExpandedForEditor(boolean expanded, boolean animate) {
-            mStatusBar.setTopStatusBarExpandedForEditor(expanded, animate);
         }
 
         @Override public void applyDockButtonCount(int count) {
@@ -18032,9 +17170,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             };
         }
 
-        @Override public void refreshTerminalWindowBar() {
-            if (mGlassDragPreview) refreshTerminalWindowBarGlass();
-            else TermuxActivity.this.refreshTerminalWindowBar();
+        @Override public void refreshSurfaces() {
+            // A Frost, Opacity or Tint drag's tick: the release's full pass runs it once.
+            if (!mGlassDragPreview) TermuxActivity.this.refreshSurfaces();
         }
 
         @Override public void applyTerminalMotionLook() {
@@ -19376,10 +18514,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private ResolvedArrangement arrangementOf(@NonNull com.termux.app.wall.PageRef page) {
         ResolvedArrangement held = mCrossing.heldArrangement(page);
         if (held != null) return held;
-        // A maximised window's page stands the Terminal side's one arrangement: what shows and
-        // the room the panes are given both read it (MaximiseController#arrangement).
-        ResolvedArrangement stored = storeArrangementOf(page);
-        return page.isHome() ? stored : mMaximise.arrangement(stored);
+        return storeArrangementOf(page);
     }
 
     /**
@@ -19495,7 +18630,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @NonNull
     private ResolvedArrangement underControlBar(@NonNull ResolvedArrangement arrangement) {
-        if (mControlBar == null || mPreferences == null) return arrangement;
         // Home's A–Z is the Dock layout's, never the old stored alphabets: an item of the bar's card
         // (a column of the rail in landscape), or a side column when its row stands on a side.
         return arrangement.underControlBar(homeAzJoinsBar() ? null : azEdge(azPlace()));
@@ -19808,15 +18942,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the bottom bars sitting above the in-app keyboard. On every other edge the same views are
      * lent to a portable host. Either way it is a host this walk moves, never the bar itself.
      *
-     * <p>The status bar is one host on every edge, the bottom included: it is a band of the dock's
-     * stack there like any other.
-     *
      * <p>Null only before the layout has been inflated.
      */
     @Nullable
     private View edgeStackHost(@NonNull Element element, @NonNull PlaceLayout.Edge edge) {
         boolean bottom = edge == PlaceLayout.Edge.BOTTOM;
-        if (element == Element.STATUS) return findViewById(R.id.terminal_window_bar_host);
         // A row's host, through the side that owns it.
         return findViewById(com.termux.app.dock.SideRowViews.id(element, bottom
             ? com.termux.app.dock.SideRowViews.Part.BOTTOM_HOST
@@ -19923,9 +19053,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 stack.setSeparatorAppearance(android.graphics.Color.TRANSPARENT, 0, 0);
             }
         }
-        // Joined bars draw no line between them in either Style (SPEC 3.7). Whether the status
-        // bar rides the dock's plank is still the arrangement's answer.
-        mStatusBarOnDockPlank = AccessoryStackLayoutPolicy.statusOnDockPlank(layout);
         return moved;
     }
 
@@ -20042,23 +19169,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Docked, with the strip behind the status bar showing: whether the band the top edge shows
-     * first is one of {@code elements}. Read off the arrangement rather than the views, because the
-     * sheets are sized before the walk stands them in their stack. A status bar the split panes do
-     * not show stands nowhere, so the band after it leads.
-     */
-    private boolean dockedStatusStripLeadsWith(@NonNull PlaceLayout layout,
-                                               @NonNull List<Element> elements) {
-        if (isRoundedStyle(com.termux.app.place.SeamDress.Surface.STATUS) || !shouldEnableSeamlessStatusBackground()
-            || mLastStatusBarInsetTop <= 0) return false;
-        for (Element element : EdgeStackPolicy.stack(layout, PlaceLayout.Edge.TOP)) {
-            if (element == Element.STATUS && !isSplitPanesEnabled()) continue;
-            return elements.contains(element);
-        }
-        return false;
-    }
-
-    /**
      * Whether the pinned-apps row shares its container with another band: the dock's other rows
      * along the bottom — a status bar ordered onto the same plank counts as one of them
      * ({@link DockLayoutPolicy#appsRowAloneOnDock}) — or the index riding its plank
@@ -20067,11 +19177,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean isAppsRowAlone(@NonNull PlaceLayout layout) {
         return com.termux.app.dock.DockGeometry.appsRowAlone(layout);
-    }
-
-    /** The off-dock plank's glass thickness (DockController); kept for the arrangement test. */
-    int offDockPlankGlassHeightPx() {
-        return mDock.offDockPlankGlassHeightPx();
     }
 
     /**
@@ -20098,232 +19203,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean moved = applyEdgeStacks(layout, otherSideLayout == null ? layout : otherSideLayout,
             com.termux.app.page.Side.of(frontHome), committedArrangement().layout());
         Trace.endSection();
-        Trace.beginSection("Place.edgeStacks.metrics");
-        EdgeStackPolicy.Metrics metrics = buildEdgeStackMetrics();
-        Trace.endSection();
-        // While a Home page can be on screen the canvas reaches up under the status bar and each
-        // page keeps its own top (PageTopInsets): the Terminal's a bar band below it, and Home's
-        // one band of its own bar below it, the same band where Home wears the Terminal's bar
-        // (#90), so a slide across the seam settles without moving either and the two line up.
-        boolean reachedBefore = mCanvasReachesUnderBar;
-        boolean barShown = isSplitPanesEnabled();
-        // Status bar › Place: In the pane. The row stands where the Terminal's layout stands the
-        // bar along the top; then every page reaches under the bar as Home does and the top pane
-        // holds the row (PaneRowPolicy), read once here per arrangement, never per frame.
-        PlaceLayout terminalLayout = terminalPlaceLayout();
-        mStatusRow.readArrangement(barShown, layout, terminalLayout);
-        boolean reaches = canvasReachesUnderBarNow();
-        mCanvasReachesUnderBar = reaches;
-        int reachPx = com.termux.app.place.PageTopInsets.canvasReachPx(reaches, barShown, layout,
-            metrics);
-        boolean reached = applyTopStackOverlap(reachPx);
-        // Home starts below the bar it wears as a window's page does (#90), read off Home's own
-        // layout rather than the one on screen, which a slide from Home may have lent the
-        // Terminal's bar; its top border, where the status swipe starts, is at the bar's foot.
-        if (mPaneWallController != null) {
-            PlaceLayout home = homePlaceLayout();
-            mHomeOwnTopInsetPx = home == null ? 0
-                : com.termux.app.place.PageTopInsets.homeTopInsetPx(reaches, barShown, home, metrics);
-            applyHomeTopInset();
-        }
-        // The side stacks ride up with the canvas; they start back at the bar's edge.
-        boolean overlays = reachPx > 0;
-        reached |= applySideStackTopInset(0, R.id.place_edge_stack_left,
-            EdgeStackPolicy.sideStackTopInsetPx(layout, PlaceLayout.Edge.LEFT, metrics,
-                overlays));
-        reached |= applySideStackTopInset(1, R.id.place_edge_stack_right,
-            EdgeStackPolicy.sideStackTopInsetPx(layout, PlaceLayout.Edge.RIGHT, metrics,
-                overlays));
-        applyTerminalTopInset(com.termux.app.place.PageTopInsets.terminalTopInsetPx(reaches,
-                barShown, layout, terminalLayout == null ? layout : terminalLayout, metrics,
-                mStatusRow.paneRowStands()),
-            com.termux.app.place.PageTopInsets.bodySurfaceTopPx(mLastWallPage, reachPx,
-                mStatusRow.paneRowStands()));
-        mStatusRow.syncStatusPresentation();
-        // The canvas reaching up or coming back down moves nothing on screen (every page keeps
-        // its rect), so only a reach that changed for any other reason re-cuts the glass.
-        if (reached && reaches == reachedBefore) moved = true;
         if (moved) mChrome.onArrangementChanged();
         return moved;
-    }
-
-    /**
-     * Whether the canvas reaches up under the status bar right now (PageTopInsets): committed to
-     * Home, or the wall off its rest.
-     */
-    private boolean canvasReachesUnderBarNow() {
-        com.termux.app.wall.PaneWallLayout wall =
-            mPaneWallController == null ? null : mPaneWallController.wall();
-        boolean atRest = wall == null || com.termux.app.place.PageTopInsets.wallAtRestOn(
-            mLastWallPage, wall.isMoving(), wall.offsetPx(), wall.currentPage());
-        return com.termux.app.place.PageTopInsets.canvasReachesUnderBar(mLastWallPage, atRest,
-            mStatusRow.paneRowStands());
-    }
-
-    /** The thin row's presentation, place and sizes (StatusRowController). */
-    @NonNull private final com.termux.app.statusbar.StatusRowController mStatusRow =
-        new com.termux.app.statusbar.StatusRowController(
-            new com.termux.app.statusbar.StatusRowController.Host() {
-                @Nullable @Override public TermuxAppSharedPreferences preferences() {
-                    return mPreferences;
-                }
-
-                @NonNull @Override public android.content.Context context() {
-                    return TermuxActivity.this;
-                }
-
-                @Nullable @Override public View findView(int id) {
-                    return findViewById(id);
-                }
-
-                @NonNull @Override public com.termux.app.page.PageKind wallPage() {
-                    return mLastWallPage;
-                }
-
-                @Nullable @Override public com.termux.app.wall.PaneWallLayout wall() {
-                    return mPaneWallController == null ? null : mPaneWallController.wall();
-                }
-
-                @Nullable @Override public com.termux.app.wall.PageRef crossingOtherEnd() {
-                    return mCrossing == null ? null : mCrossing.seam().otherEnd();
-                }
-
-                @Nullable @Override public com.termux.app.terminal.PaneContentFrame pageFrame(
-                        @NonNull com.termux.app.page.PageKind page) {
-                    if (page == com.termux.app.page.PageKind.TERMINAL)
-                        return null;
-                    if (page == com.termux.app.page.PageKind.LINUX)
-                        return mLinuxWindows == null ? null : mLinuxWindows.page();
-                    return mPaneWallController == null ? null
-                        : mPaneWallController.statusRowFrame(page);
-                }
-
-                @Nullable @Override public com.termux.app.terminal.PaneContentFrame pageFrameEnd(
-                        @NonNull com.termux.app.page.PageKind page) {
-                    if (page == com.termux.app.page.PageKind.TERMINAL)
-                        return null;
-                    return pageFrame(page);
-                }
-
-                @Override public void setPaneStatusRowPx(int px) {
-                    mStatusRowRoomPx = px;
-                    if (mPaneController != null) mPaneController.setStatusRowPx(px);
-                    if (mLinuxWindows != null) mLinuxWindows.page().setTopInsetPx(px);
-                    if (mPaneWallController != null) mPaneWallController.setStatusRowPx(px);
-                }
-
-                @Override public void refreshTerminalWindowBar() {
-                    TermuxActivity.this.refreshTerminalWindowBar();
-                }
-
-                @Override public boolean marksLookShown() {
-                    return mMarksLine.marksLookShown();
-                }
-
-                @Override public boolean homeShowsBar(@NonNull com.termux.app.wall.PageRef home) {
-                    return com.termux.app.statusbar.StatusPresentation.homeShowsBar(
-                        isSplitPanesEnabled(),
-                        arrangementOf(home).layout().slot(Element.STATUS).hidden);
-                }
-            });
-
-    /** The status bar's Marks line (MarksLineController). */
-    @NonNull private final com.termux.app.statusbar.MarksLineController mMarksLine =
-        new com.termux.app.statusbar.MarksLineController(
-            new com.termux.app.statusbar.MarksLineController.Host() {
-                @Nullable @Override public TermuxAppSharedPreferences preferences() {
-                    return mPreferences;
-                }
-
-                @Nullable @Override public View findView(int id) {
-                    return findViewById(id);
-                }
-
-                @Override public boolean isReducedMotionEnabled() {
-                    return TermuxActivity.this.isReducedMotionEnabled();
-                }
-
-                @Override public boolean statusBarVertical() {
-                    return mStatusBar.isStatusBarVertical();
-                }
-
-                @NonNull @Override
-                public com.termux.app.wall.pageswitch.PageSwitchTargets.Navigator
-                pageSwitchNavigator() {
-                    return TermuxActivity.this.pageSwitchNavigator();
-                }
-
-                @NonNull @Override public com.termux.app.wall.pageswitch.PageBarModel pageBarModel() {
-                    return TermuxActivity.this.pageBarModel();
-                }
-
-                @Nullable @Override public com.termux.app.chrome.ChromeInk chromeInk() {
-                    return mChrome.ink();
-                }
-
-                @Override public int marksAccent() {
-                    return resolveAzGestureAccentColor();
-                }
-
-                @Nullable @Override
-                public com.termux.app.wall.pageswitch.PageMarkIcons pageMarkIcons() {
-                    return TermuxActivity.this.pageMarkIcons();
-                }
-
-                @Nullable @Override public com.termux.app.statusbar.MarksLineView.WindowControls windowControls() { return windowControlRouter(); }
-
-                @Override public int titleGlassTint() {
-                    if (mPreferences == null) return Color.TRANSPARENT;
-                    // The capsule stands over the Dock's marks: raised, as a popup (ADR 0063).
-                    com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
-                    return androidx.core.graphics.ColorUtils.setAlphaComponent(
-                        trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(worn))
-                            .tintBase(worn.tintAmountPercent),
-                        Math.round(worn.opacityPercent / 100f * 255f));
-                }
-
-                @Nullable @Override
-                public Drawable titleGlass(float cornerRadiusPx, @NonNull View anchor) {
-                    // Over the stored wallpaper frame: never a Live picture, which would show the
-                    // readings standing under the capsule as ghosts.
-                    if (mPreferences == null) return null;
-                    // A popup's glass (raised, floored as the Look lets it), its Tint colour mixed in.
-                    com.termux.app.look.TrmxGlass.Worn trmx = trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
-                    int blurDp = trmx.blurDp;
-                    com.termux.app.chrome.SharedFrameDrawable backdrop = null;
-                    View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
-                    if (blurDp > 0 && wallpaperFrame != null && wallpaperSampleable()) {
-                        Bitmap frame = mChrome.blurCache().obtain(blurDp, wallpaperFrame);
-                        if (frame != null && !frame.isRecycled()) {
-                            backdrop = new com.termux.app.chrome.SharedFrameDrawable(frame,
-                                new Rect(mChrome.blurCache().frameRectRef()), mWallpaperParallax,
-                                com.termux.app.chrome.GlassAnchor.screen(anchor));
-                        }
-                    }
-                    // The capsule's view does not clip its glass: the stack cuts itself.
-                    com.termux.app.chrome.GlassStack.Spec spec =
-                        com.termux.app.chrome.TrmxGlassSpecs.surface(cornerRadiusPx,
-                            mFancierGlassLook, trmx);
-                    return com.termux.app.chrome.GlassStack.build(
-                        trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(trmx)), spec,
-                        getResources().getDisplayMetrics().density, backdrop);
-                }
-            });
-
-    /**
-     * The canvas reaches up under the bar as the wall leaves its rest on the Terminal, and comes
-     * back down as it rests there again: one arrangement pass on the change, in the frame that
-     * makes it, and nothing on the frames between. No page moves on screen either way.
-     */
-    private void syncCanvasTopReach() {
-        mStatusRow.syncStatusPresentation();
-        if (canvasReachesUnderBarNow() == mCanvasReachesUnderBar) return;
-        Trace.beginSection("Wall.canvasReach");
-        try {
-            applyEdgeStacksAndInvalidate(arrangement().layout());
-        } finally {
-            Trace.endSection();
-        }
     }
 
     /**
@@ -20349,77 +19230,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Gives the wall's Terminal pages their top inset (PageTopInsets.terminalTopInsetPx), the
-     * terminal's frame line the same, since it frames the terminal page from outside the wall,
-     * and the flat body surface its old top (PageTopInsets.bodySurfaceTopPx).
-     */
-    private void applyTerminalTopInset(int insetPx, int bodyTopPx) {
-        if (mPaneWallController != null) mPaneWallController.wall().setTerminalTopInsetPx(insetPx);
-        if (insetPx != mTerminalTopInsetPx) {
-            mTerminalTopInsetPx = insetPx;
-            refreshAzTabTextInsets();
-            View borderView = findViewById(R.id.terminal_border_overlay);
-            if (borderView != null
-                && borderView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-                ViewGroup.MarginLayoutParams params =
-                    (ViewGroup.MarginLayoutParams) borderView.getLayoutParams();
-                int top = mTerminalBorderFrameTopPx + insetPx;
-                if (params.topMargin != top) {
-                    params.topMargin = top;
-                    borderView.setLayoutParams(params);
-                }
-            }
-        }
-        if (bodyTopPx != mBodySurfaceTopPx) {
-            mBodySurfaceTopPx = bodyTopPx;
-            View body = findViewById(R.id.terminal_background);
-            if (body != null && body.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-                ViewGroup.MarginLayoutParams params =
-                    (ViewGroup.MarginLayoutParams) body.getLayoutParams();
-                if (params.topMargin != bodyTopPx) {
-                    params.topMargin = bodyTopPx;
-                    body.setLayoutParams(params);
-                }
-            }
-        }
-    }
-
-    /** Whether the canvas reaches up under the status bar (PageTopInsets.canvasReachesUnderBar). */
-    private boolean mCanvasReachesUnderBar;
-    /** The top inset the wall's Terminal pages were last given (applyTerminalTopInset). */
-    private int mTerminalTopInsetPx;
-    /** The terminal frame line's own top margin, before the Terminal's top inset. */
-    private int mTerminalBorderFrameTopPx;
-    /** Where the flat body surface starts below the canvas's top (applyTerminalTopInset). */
-    private int mBodySurfaceTopPx;
-
-    /**
-     * Lets the canvas reach up under the top edge's stack by {@code overlapPx} (EdgeStackPolicy
-     * .topOverlapPx), keeping the bounds it has without the stack, with the stack raised so it
-     * draws and takes touches over it: the status bar on Home overlays the widget grid as the dock
-     * does (EdgeStackView.overlayFollowing).
-     *
-     * @return whether the canvas moved
-     */
-    private boolean applyTopStackOverlap(int overlapPx) {
-        View band = findViewById(R.id.terminal_canvas_band);
-        View stack = findViewById(R.id.place_edge_stack_top);
-        if (band == null || !(stack instanceof com.termux.app.place.EdgeStackView)) return false;
-        return ((com.termux.app.place.EdgeStackView) stack).overlayFollowing(band, overlapPx);
-    }
-
-    /**
-     * A side stack starts below the status bar's band on a page the bar overlays
-     * (EdgeStackPolicy.sideStackTopInsetPx), on top of the frame inset its bottom padding holds
-     * (applySideStackFrameInset). Whether it changed.
-     */
-    private boolean applySideStackTopInset(int side, int stackId, int insetPx) {
-        if (mSideStackBarInsetPx[side] == insetPx) return false;
-        mSideStackBarInsetPx[side] = insetPx;
-        return padSideStack(side, findViewById(stackId));
-    }
-
-    /**
      * Every band's thickness, measured where the activity already knows it, for the policy to add
      * up. Each figure is the band the bar itself claims — its own margins included, never the
      * cutout, which the stacks carry and the policy adds once.
@@ -20427,14 +19237,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private EdgeStackPolicy.Metrics buildEdgeStackMetrics() {
         DockLayout dockLayout = mDock.appliedDockLayout();
-        float density = getResources().getDisplayMetrics().density;
-        boolean capsule = isRoundedStyle(com.termux.app.place.SeamDress.Surface.STATUS);
-        boolean compact = mStatusBar.isStatusBarCompact();
-        // The page ticks are a band of the row's own host off the dock, so they are part of what
-        // the row claims wherever it stands — on the dock the FX layers draw them over the glass
-        // and they cost nothing.
-        int indicatorBandPx = PageTickStrip.bandPx(getResources().getDisplayMetrics().density);
-        int appsColumnPx = 0;
         // Off the dock the index gets a host of its own; on it, it is the dock's own row.
         // The pull tab claims no band, so only a band of the index's own counts here.
         ResolvedArrangement arranged = arrangement();
@@ -20443,9 +19245,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             && azBarEdge() != PlaceLayout.Edge.BOTTOM;
         List<Element> onPlank = mDock.offDockPlankElements(layout, mDock.offDockPlankEdge(layout));
         // The plank carries the air either side of it once, for both bars: the row's band grows by
-        // it and the index riding the plank claims only the letters themselves. The ticks stand in
-        // the row's own air wherever it lies down, so a lying-down row claims its band and nothing
-        // more; only a rail's strip is a column beside it.
+        // it and the index riding the plank claims only the letters themselves.
         // On the dock the Search field stands under the row, on the same slab.
         int appsRowPx = dockLayout.appsRowBandPx + dockLayout.promptFieldBandPx
             + (onPlank.isEmpty() ? 0 : 2 * mDock.offDockPlankAirPx(onPlank));
@@ -20456,12 +19256,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 : dockLayout.azRowHeightPx;
         return EdgeStackPolicy.Metrics.builder()
             .cutout(mLastDisplayCutoutInsetLeft, mLastDisplayCutoutInsetRight)
-            .status(com.termux.app.statusbar.StatusBarEdgeGeometry.thicknessPx(
-                        PlaceLayout.Edge.TOP, capsule, compact, density),
-                com.termux.app.statusbar.StatusBarEdgeGeometry.thicknessPx(
-                        PlaceLayout.Edge.LEFT, capsule, compact, density)
-                    + mStatusBar.statusBarColumnOuterMarginPx())
-            .apps(appsRowPx, appsColumnPx)
+            .apps(appsRowPx, 0)
             .az(azRowPx, lettersOffDock ? azBarHostBandPx() : 0)
             .build();
     }
@@ -20558,9 +19353,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // appearance pass owns the same number but does not necessarily run on this one.
         Trace.beginSection("Place.edgeStacks.frameInset");
         applySideStackFrameInset(hasDockedFrameCard() ? 0 : terminalFrameInsetPx(true));
-        Trace.endSection();
-        Trace.beginSection("Place.edgeStacks.statusEdge");
-        mStatusBar.applyStatusBarEdge(layout);
         Trace.endSection();
         Trace.endSection();
         Trace.beginSection("Place.hosts");
@@ -20669,7 +19461,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             setTerminalToolbarHeight(true);
             applyAppShelfStyling();
             applyTerminalSurfaceAppearance();
-            refreshTerminalWindowBar();
             // Only the sizes moved: the keyboard takes its rows' heights directly, without the
             // full preference reload that re-reads the tap-correction model from disk.
             if (mInAppKeyboard != null && mPreferences != null) {
@@ -20686,46 +19477,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * How far the dock's own sheet of glass starts below the top of the accessory stack: the band
-     * of a bottom status bar that kept a sheet of its own, and the band of page dashes a style
-     * floats above its slab (the Glass tray, {@link DockLayout#slabTopInsetPx}). Zero everywhere
-     * else, which is every arrangement that shipped.
+     * of page dashes a style floats above its slab (the Glass tray, {@link
+     * DockLayout#slabTopInsetPx}). Zero everywhere else.
      */
     private int dockGlassTopInsetPx() {
         return com.termux.app.dock.DockHostBounds.topInsetPx(
-            mStatusBarOnDockPlank ? 0 : mStatusBar.bottomStatusBandPx(),
             mDock.appliedDockLayout().slabTopInsetPx, mLaneSlackPx);
     }
 
     /**
-     * Whether the status bar is a band of the dock's own sheet rather than a bar with a sheet of
-     * its own. Package-visible for the same reason {@link #applyEdgeStacks} is: the arrangement
-     * test reads the walk's answer instead of re-deriving it.
-     */
-    boolean statusBarStandsOnTheDockPlank() {
-        return mStatusBarOnDockPlank;
-    }
-
-    /**
-     * Ceiling for the accessory stack: whatever the window holds minus the status inset, the
-     * window bar, and a minimum usable terminal slice, before the margin under the stack comes
+     * Ceiling for the accessory stack: whatever the window holds minus the status inset and a
+     * minimum usable terminal slice, before the margin under the stack comes
      * off it (Stack layout does that). {@code NO_CEILING} before first layout.
      */
     private int accessoryStackCeilingBeforeMarginPx() {
-        // The root relative layout already sits below the status-bar inset, so only the window bar
-        // and the reserved terminal slice come out of its height.
+        // The root relative layout already sits below the status-bar inset, so only the reserved
+        // terminal slice comes out of its height.
         View root = findViewById(R.id.activity_termux_root_relative_layout);
         int rootHeightPx = root != null ? rootRelativeLayoutHeightPx(root) : 0;
         if (rootHeightPx <= 0)
             return com.termux.app.place.StackLayout.NO_CEILING;
-        // A bar standing in a column takes no height from the stack at all; only a row does — and
-        // a row along the bottom is a band of this very stack, counted into what is measured
-        // against the ceiling rather than taken off the ceiling itself. Only a top row is content
-        // the stack has to leave room for.
-        View windowBarHost = mStatusBar.isStatusBarVertical()
-            || mStatusBar.statusBarEdge() == PlaceLayout.Edge.BOTTOM ? null
-            : findViewById(R.id.terminal_window_bar_host);
-        int windowBarPx = windowBarHost != null && windowBarHost.getVisibility() == View.VISIBLE
-            ? windowBarHost.getHeight() : 0;
         View azBarTop = findViewById(R.id.place_az_bar_host);
         int azBarTopPx = azBarTop != null && azBarTop.getVisibility() == View.VISIBLE
             && mAzBarEdge == PlaceLayout.Edge.TOP
@@ -20737,7 +19508,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // extra-keys row and a keyboard came to share 600px with four lines of terminal.
         int minTerminalPx = CanvasBudgetPolicy.canvasFloorPx(rootHeightPx,
             currentPlaceOrientation(), getResources().getDisplayMetrics().density);
-        return rootHeightPx - windowBarPx - azBarTopPx - minTerminalPx;
+        return rootHeightPx - azBarTopPx - minTerminalPx;
     }
 
     public void setTerminalToolbarHeight() {
@@ -20818,7 +19589,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         stackIn.keyboardShown = state.keyboardShown;
         // The keys' height: the keyboard's foot is its own, and every room reads the keys.
         stackIn.keyboardHeightPx = inAppKeyboardKeysPx(state.keyboardHeight);
-        stackIn.statusBandPx = mStatusBar.bottomStatusBandPx();
         stackIn.imeLiftPx = mImeLiftPx;
         stackIn.ceilingBeforeMarginPx = accessoryStackCeilingBeforeMarginPx();
         stackIn.keyboardOverlays = keyboardOverlays;
@@ -20968,16 +19738,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             : findViewById(R.id.widget_pane);
         if (widgetPane instanceof com.termux.app.launcher.widget.WidgetPaneView) {
             ((com.termux.app.launcher.widget.WidgetPaneView) widgetPane).setDockReservePx(
-                stack.homeGridDockReservePx, stack.stackEdgeGapPx);
-            // The page bar's pill is put away while either keyboard is up on Home; its band stays.
-            // Away from Home it wears Home's own rest, which a crossing toward Home also hands it
-            // as it begins (applyArrivingHomeGridReserve), so it slides in as it lands.
-            ((com.termux.app.launcher.widget.WidgetPaneView) widgetPane).setKeyboardUp(
-                com.termux.app.wall.pageswitch.PageBarBand.homeKeyboardUp(
-                    mLastWallPage == com.termux.app.page.PageKind.HOME,
-                    state.keyboardShown || isImeVisible(),
-                    mInAppKeyboard != null && mInAppKeyboard.isEnabled()
-                        && restWantsKeyboard(com.termux.app.page.PageKind.HOME)));
+                stack.homeGridDockReservePx);
         }
         // The content column fills the window to its bottom; what each page leaves of it is that
         // page's own rest (applyPageRooms). All it keeps of its old bottom margin is the system
@@ -21254,6 +20015,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         return true;
     }
+
+    /** The terminal frame line's own top margin. */
+    private int mTerminalBorderFrameTopPx;
 
     /** The Terminal's frame line ends above the canvas's bottom by the Terminal's own room. */
     private boolean applyTerminalBorderBottom() {
@@ -21873,40 +20637,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The bar's {@code +} on Home: a new terminal window in the Terminal's row, after the one in
-     * front, and the Terminal slides in on it. Never a Home float: the row shows the Terminal's
-     * windows, so the new one is one of them.
-     */
-    private void onNewTerminalFromHome() {
-        if (mPaneWallController != null)
-            mPaneWallController.goTo(com.termux.app.page.PageKind.TERMINAL, isVisible());
-        createRowWindow();
-        // A row that had no window in front before (no current session) only joins the wall with
-        // the new window: the slide waited for it.
-        if (mPaneWallController != null && mPaneWallController.currentPage()
-                != com.termux.app.page.PageKind.TERMINAL)
-            mPaneWallController.goTo(com.termux.app.page.PageKind.TERMINAL, isVisible());
-    }
-
-    /**
-     * The bar's {@code +}: a new Terminal window in the current session's row, after the one in
-     * front, on both halves (#90). Tapped on Home it slides the Terminal in on the new window, as
-     * the bar's {@code +} does; a Home float stays the long-press menu's Terminal. Without split
-     * panes there are no windows to add, and the bar shows no {@code +} on either half
-     * (refreshPlaceBar).
-     *
-     * <p>Never a new session while one stands (createRowWindow).
-     */
-    private void onBarNewWindow() {
-        if (!isSplitPanesEnabled()) return;
-        if (mPages.isCommitted(com.termux.app.page.PageKind.HOME)) {
-            onNewTerminalFromHome();
-            return;
-        }
-        createNewWindow();
-    }
-
-    /**
      * Whether the pinned-apps row is the band next to the canvas, as the last arrangement had it.
      * The shipped order is the one that is, which is what the dock draws before any pass has run.
      */
@@ -22241,49 +20971,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void openSettingsHome() {
         ActivityUtils.startActivity(this, com.termux.app.activities.SettingsDoor.plain(this));
-    }
-
-    /** Clock apps the platform intents do not reach, tried in order once those have failed. */
-    private static final String[] CLOCK_PACKAGES = {
-        "com.google.android.deskclock",
-        "com.android.deskclock",
-        "com.sec.android.app.clockpackage",
-        "com.oneplus.deskclock",
-        "com.coloros.alarmclock",
-        "com.nothing.clock",
-    };
-
-    /**
-     * Destination of a tap on the top-pane clock: the device's own clock app.
-     *
-     * <p>{@code ACTION_SHOW_ALARMS} first because it is the documented way to ask for whatever the
-     * user's clock app is, without this fork having to know its package. Only if nothing handles it —
-     * some OEM clocks declare neither alarm action — does the package list get a turn.
-     */
-    private void openSystemClockApp() {
-        if (startClockIntent(new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) return;
-        for (String packageName : CLOCK_PACKAGES) {
-            Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
-            if (launch != null && startClockIntent(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)))
-                return;
-        }
-        Logger.logWarn(LOG_TAG, "No clock app available for the top-pane clock tap");
-    }
-
-    /**
-     * Launch attempt reported by outcome rather than by a prior {@code resolveActivity}: under
-     * Android 11 package visibility that query is filtered for an action this app does not declare in
-     * {@code <queries>}, so it answers "nothing handles this" even when the clock app does.
-     */
-    private boolean startClockIntent(@NonNull Intent intent) {
-        try {
-            startActivity(intent);
-            return true;
-        } catch (Exception exception) {
-            Logger.logWarn(LOG_TAG, "Cannot open clock app: " + exception.getMessage());
-            return false;
-        }
     }
 
     /** The long-press action dialog's rows, and the two legacy menu items that share their ids. */
@@ -22952,10 +21639,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mWidgetPaneController == null ? null : mHomeAppDropTarget;
         }
 
-        @Override public boolean dropTargetBand(@NonNull android.graphics.Rect out) {
-            return TermuxActivity.this.dropTargetBand(out);
-        }
-
         @Nullable @Override public TerminalDress.Source dropTargetDress() {
             return terminalDressSource();
         }
@@ -23376,29 +22059,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             // Each is a sheet that goes at once: nothing exits on a motion.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
-        });
-        // The key's page bar popup stands over the wall and nothing else: Back puts it away first.
-        registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
-            @Override public boolean onBack() {
-                if (mPageBar == null || !mPageBar.isPopupOpen()) return false;
-                mPageBar.close();
-                return true;
-            }
-            @Override public boolean isOpen() {
-                return mPageBar != null && mPageBar.isPopupOpen();
-            }
-            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                if (mPageBar == null) return;
-                if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.HOME) mPageBar.closeNow();
-                else mPageBar.close();
-            }
-            @Override public void exitViews(@NonNull java.util.List<View> out) {
-                View popup = mPageBar == null ? null : mPageBar.exitView();
-                if (popup != null) out.add(popup);
-            }
-            @Override public void exitStarted(long durationMs) {
-                if (mPageBar != null) mPageBar.exitStarted();
-            }
         });
         // The setup wizard is innermost: Back steps to the previous section, never out.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
@@ -23970,12 +22630,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override
         public View anchorFor(@NonNull com.termux.app.terminal.rename.TerminalRenameTarget target) {
             switch (target) {
-                case WINDOW: {
-                    com.termux.app.terminal.TerminalWindowBar bar =
-                        findViewById(R.id.terminal_window_bar);
-                    View tab = bar == null ? null : bar.selectedTabView();
-                    return tab != null ? tab : bar;
-                }
+                case WINDOW:
+                    return null;
                 case PANE:
                 default:
                     return getTerminalView();
@@ -24071,7 +22727,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         public void onRenameEnded(@NonNull com.termux.app.terminal.rename.TerminalRenameTarget target,
                                   boolean committed) {
             if (!committed) return;
-            refreshTerminalWindowBar();
             if (getTermuxTerminalSessionClient() != null)
                 getTermuxTerminalSessionClient().termuxSessionListNotifyUpdated();
         }
@@ -25315,15 +23970,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     void termuxSessionListNotifyUpdated() {
         // A shell retitling itself arrives here too, several times a second under an agent's
-        // spinner. While the sessions browser is shut nothing lists the titles but the chips, so a
-        // notification that moved nothing the drawer list is built from takes the chips' coalesced
+        // spinner. While the sessions browser is shut nothing lists the titles but the headers, so a
+        // notification that moved nothing the drawer list is built from takes the headers' coalesced
         // refresh (the same 250 ms beat the title change already asked for) instead of the full
-        // rebuild — the window bar's glass, blur and preferences pass behind it.
+        // rebuild.
         if (mDrawerShape.isRecorded()) {
             mDrawerShape.beginProbe();
             feedDrawerShape();
             if (mDrawerShape.endProbe()) {
-                scheduleWindowBarRefresh();
+                scheduleHeaderRefresh();
                 return;
             }
         }
@@ -26496,7 +25151,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mDrawerShape.beginRecord();
         feedDrawerShape();
         mDrawerShape.endRecord();
-        refreshTerminalWindowBar();
+        refreshSurfaces();
         // The same funnel is where the autosave hears that the windows or their trees moved.
         scheduleArrangementAutosave();
     }
@@ -26543,9 +25198,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         flushLandingRestyle();
         com.termux.app.page.PageKind left = mLastWallPage;
         mLastWallPage = page;
-        // A touch on the marks always ends with the page it was pressed on.
-        mStatusRow.endMarksTouch();
-        mMaximise.checkLater(); // Maximised is the window's: a page change away ends it.
         // The dock is dressed once in the commit: a dress the place pass makes is noted, and the
         // Dock design step below finds it worn (CommitDockDress).
         mDock.commitDockDress().begin();
@@ -26555,9 +25207,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Trace.beginSection("Settle.arrangement");
             syncChromeArrangement();
             Trace.endSection();
-            // The status host follows the committed page: the row on a page with a pane, the
-            // strip on Home (StatusPresentation); a compare under the strip.
-            mStatusRow.syncStatusPresentation();
             // Home wears its own Style, Corners and Margin: a crossing between halves that differ
             // dresses the chrome for the arriving one, as the variant above re-arranged it. A slide
             // whose stack already changed into that dress on the way leaves the landed frame
@@ -26695,76 +25344,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } finally {
             Trace.endSection();
         }
-    }
-
-    /** The bar host's plain glass layers: what a Margin ease stretches, and nothing else. */
-    private static final int[] BAR_GLASS_LAYERS = {R.id.terminal_window_bar_background,
-        R.id.terminal_window_bar_background_side, R.id.terminal_status_lens};
-
-    /**
-     * The bar drawn {@code insetPx} from each side while laid out at the committed page's Margin
-     * (com.termux.app.place.BarMarginEase): its glass layers stretch about the host's centre, its
-     * outline (which clips them on a card) grows or shrinks with them, and its content keeps its
-     * size, each end's cluster drawn moved with its edge. The host itself is never scaled. Writes
-     * only what moved; no layout.
-     */
-    private void applyBarMarginEase(@Nullable View host, float insetPx) {
-        if (host == null || host.getWidth() <= 0 || !(host.getParent() instanceof View)) return;
-        View parent = (View) host.getParent();
-        float room = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
-        // The inset it is laid out at, read from where it stands: its margins are even.
-        float grow = com.termux.app.place.BarMarginEase.growPx((room - host.getWidth()) / 2f,
-            insetPx);
-        if (host.getScaleX() != 1f) host.setScaleX(1f);
-        float centre = host.getWidth() / 2f;
-        for (int id : BAR_GLASS_LAYERS) easeBarGlassLayer(hotView(id), centre, grow, host.getWidth());
-        if (host.getOutlineProvider() == mStatusBar.statusBarSurfaceOutline()
-            && mStatusBar.statusBarSurfaceOutline().setHorizontalGrow(Math.round(grow)))
-            host.invalidateOutline();
-        com.termux.app.statusbar.StatusRowLayout row = hotView(R.id.terminal_status_row);
-        if (row != null) row.setEdgeGrow(grow);
-        com.termux.app.statusbar.TopPaneWidgetSlot slot = hotView(R.id.terminal_top_widget_area);
-        if (slot != null) slot.setEdgeGrow(grow);
-    }
-
-    /**
-     * One glass layer of the bar, stretched about the host's centre by {@code grow} a side. A
-     * card of a bar split round the camera stands against one host edge only: it stretches from
-     * its inner edge, so the edge at the hole stays where the camera is and the outer one moves.
-     */
-    private static void easeBarGlassLayer(@Nullable View layer, float hostCentre, float grow,
-                                          int hostWidth) {
-        if (layer == null || layer.getWidth() <= 0) return;
-        boolean atLeft = layer.getLeft() <= 0;
-        boolean atRight = layer.getRight() >= hostWidth;
-        float pivot;
-        float scale;
-        if (atLeft == atRight) {
-            pivot = hostCentre - layer.getLeft();
-            scale = com.termux.app.place.BarMarginEase.layerScale(pivot, grow);
-        } else {
-            float width = layer.getWidth();
-            scale = Math.max(0.01f, (width + grow) / width);
-            pivot = atLeft ? width : 0f;
-        }
-        if (layer.getPivotX() != pivot) layer.setPivotX(pivot);
-        if (layer.getScaleX() != scale) layer.setScaleX(scale);
-    }
-
-    /** The bar's glass layers, outline and content drawn as laid out again. */
-    private void resetBarMarginEase(@NonNull View host) {
-        if (host.getScaleX() != 1f) host.setScaleX(1f);
-        for (int id : BAR_GLASS_LAYERS) {
-            View layer = findViewById(id);
-            if (layer != null && layer.getScaleX() != 1f) layer.setScaleX(1f);
-        }
-        if (mStatusBar.statusBarSurfaceOutline().setHorizontalGrow(0)
-            && host.getOutlineProvider() == mStatusBar.statusBarSurfaceOutline())
-            host.invalidateOutline();
-        com.termux.app.statusbar.StatusRowLayout row = findViewById(R.id.terminal_status_row);
-        if (row != null) row.setEdgeGrow(0f);
-        com.termux.app.statusbar.TopPaneWidgetSlot slot = findViewById(R.id.terminal_top_widget_area);
-        if (slot != null) slot.setEdgeGrow(0f);
     }
 
     /**
@@ -26988,70 +25567,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public float dpToPx(float dp) { return TermuxActivity.this.dpToPx(dp); }
     }
 
-    /** What only the activity gives the status bar's controller (statusbar.StatusBarController). */
-    private final class StatusBarControllerHost
-            implements com.termux.app.statusbar.StatusBarController.Host {
-        @Override public void applyPlaceStripInset(float expansion) { TermuxActivity.this.applyPlaceStripInset(expansion); }
-        @Override public @Nullable com.termux.app.chrome.LiveChromeShape.Clip chromeClipOf( @NonNull com.termux.app.place.ChromeShape.PieceId... ids) { return TermuxActivity.this.chromeClipOf(ids); }
-        @Override public PlaceOrientation currentPlaceOrientation() { return TermuxActivity.this.currentPlaceOrientation(); }
-        @Override public float dpToPx(float dp) { return TermuxActivity.this.dpToPx(dp); }
-        @Override public @Nullable <T extends View> T findViewById(int id) { return TermuxActivity.this.findViewById(id); }
-        @Override public @NonNull android.content.res.Resources getResources() { return TermuxActivity.this.getResources(); }
-        @Override public void growAccessoryStackBy(int deltaPx) { TermuxActivity.this.growAccessoryStackBy(deltaPx); }
-        @Override public boolean isAppDrawerEngaged() { return mSheets.isAppDrawerEngaged(); }
-        @Override public boolean isCommandPaletteOpen() { return mSheets.isCommandPaletteOpen(); }
-        @Override public boolean isReducedMotionEnabled() { return TermuxActivity.this.isReducedMotionEnabled(); }
-        @Override public boolean isRoundedStyle(@NonNull com.termux.app.place.SeamDress.Surface surface) { return TermuxActivity.this.isRoundedStyle(surface); }
-        @Override public @Nullable PlaceLayoutStore placeLayoutStore() { return TermuxActivity.this.placeLayoutStore(); }
-        @Override public void refreshTerminalWindowBar() { TermuxActivity.this.refreshTerminalWindowBar(); }
-        @Override public GeometryScheduler geometry() { return mGeometry; }
-        @Override public @Nullable com.termux.app.wall.PaneWallController paneWallController() { return mPaneWallController; }
-        @Override public TermuxAppSharedPreferences preferences() { return mPreferences; }
-        @Override public SurfaceEditorController surfaceEditor() { return mSurfaceEditor; }
-        @Override public int chromeMarginDp(@NonNull com.termux.app.place.SeamDress.Surface surface) { return TermuxActivity.this.chromeMarginDp(surface); }
-        @Override public @NonNull com.termux.app.place.ChromeShape chromeShape( @NonNull com.termux.app.place.SeamDress.Surface surface) { return TermuxActivity.this.chromeShape(surface); }
-        @Override public @NonNull com.termux.app.chrome.Dress dressOf(@NonNull com.termux.app.page.PageKind page) { return TermuxActivity.this.dressOf(page); }
-        @Override public float layoutCornersPx(@NonNull com.termux.app.place.SeamDress.Surface surface) { return TermuxActivity.this.layoutCornersPx(surface); }
-        @Override public int lookPageId(@NonNull com.termux.app.place.SeamDress.Surface surface) { return TermuxActivity.this.lookPageId(surface); }
-        @Override public int resolveSurfaceHorizontalInsetPx(int configuredDp, boolean capsule) { return TermuxActivity.this.resolveSurfaceHorizontalInsetPx(configuredDp, capsule); }
-        @Override public int terminalLookPageId() { return TermuxActivity.this.terminalLookPageId(); }
-        @Override public boolean wallpaperSampleable() { return TermuxActivity.this.wallpaperSampleable(); }
-        @Override public com.termux.app.place.Crossing crossing() { return mCrossing; }
-        @Override public @NonNull float[] displayCornerRadiiPx() { return mDisplayCornerRadiiPx; }
-        @Override public TermuxAppSharedProperties properties() { return mProperties; }
-        @Override public void applyTerminalWindowBarBackdropInsets() { TermuxActivity.this.applyTerminalWindowBarBackdropInsets(); }
-        @Override public boolean isSplitPanesEnabled() { return TermuxActivity.this.isSplitPanesEnabled(); }
-        @Override public com.termux.app.dock.DockRows dockRows() { return mDockRows; }
-        @Override public TermuxActivityRootView termuxActivityRootView() { return mTermuxActivityRootView; }
-        @Override public void ensureAiIndicatorController() { TermuxActivity.this.ensureAiIndicatorController(); }
-        @Override public com.termux.app.statusbar.SystemStatsController ensureStatsController() { return TermuxActivity.this.ensureStatsController(); }
-        @Override public @NonNull com.termux.app.statusbar.WeatherController ensureWeatherController() { return TermuxActivity.this.ensureWeatherController(); }
-        @Override public void runOnUiThread(@NonNull Runnable action) { TermuxActivity.this.runOnUiThread(action); }
-        @Override public boolean statsConsumerVisible() { return TermuxActivity.this.statsConsumerVisible(); }
-        @Override public long statsInterval(long normalMs) { return TermuxActivity.this.statsInterval(normalMs); }
-        @Override public long statsBarIntervalMs() { return STATS_BAR_INTERVAL_MS; }
-        @Override public long statsCardIntervalMs() { return STATS_CARD_INTERVAL_MS; }
-        @Override public com.termux.app.statusbar.StatusBarStatSmoother barCpuSmoother() { return mBarCpuSmoother; }
-        @Override public com.termux.app.statusbar.StatusBarStatSmoother barMemorySmoother() { return mBarMemorySmoother; }
-        @Override public com.termux.app.statusbar.StatusBarStatSmoother barGpuSmoother() { return mBarGpuSmoother; }
-        @Override public void syncFontToggle() { TermuxActivity.this.syncFontToggle(); }
-        @Override public ChromeRenderer chrome() { return mChrome; }
-        @Override public @Nullable com.termux.app.statusbar.SystemStatsCardView statsCardView() { return mStatsCardView; }
-        @Override public @Nullable com.termux.app.statusbar.SystemStatsController statsController() { return mStatsController; }
-        @Override public com.termux.app.statusbar.StatusCardHost statusCardHost() { return mStatusCardHost; }
-        @Override public @Nullable com.termux.app.statusbar.WeatherController weatherController() { return mWeatherController; }
-        @Override public @NonNull android.content.Context context() { return TermuxActivity.this; }
-        @Override public void toggleStatsCard(@NonNull View anchor) { TermuxActivity.this.toggleStatsCard(anchor); }
-        @Override public void toggleWeatherCard(@NonNull View anchor) { TermuxActivity.this.toggleWeatherCard(anchor); }
-        @Override public void applyBarMarginEase(@Nullable View host, float insetPx) { TermuxActivity.this.applyBarMarginEase(host, insetPx); }
-        @Override public @Nullable @SuppressWarnings("unchecked") <T extends View> T hotView(int id) { return TermuxActivity.this.hotView(id); }
-        @Override public void resetBarMarginEase(@NonNull View host) { TermuxActivity.this.resetBarMarginEase(host); }
-        @Override public void syncPlaceBar() { TermuxActivity.this.syncPlaceBar(); }
-        @Override public @NonNull com.termux.app.chrome.ChromeEdgeRule.TopLead statusStripLead() { return mStatusStripLead; }
-        @Override public void markChromeTravelMoved() { mChromeTravelMoved = true; }
-        @Override public @NonNull com.termux.app.statusbar.TopStackRenderer topStack() { return mTopStackRenderer; }
-    }
-
     /**
      * What only the activity gives the dock's controller (dock.DockController): the window's
      * views, the crossing's share of the dock's bands, the dock's design and placement, and what
@@ -27159,22 +25674,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override
         public int azBarHostMarginPx() {
             return TermuxActivity.this.azBarHostMarginPx();
-        }
-
-        @Override
-        public boolean dockedStatusStripLeadsWith(@NonNull PlaceLayout layout,
-                                                  @NonNull List<Element> elements) {
-            return TermuxActivity.this.dockedStatusStripLeadsWith(layout, elements);
-        }
-
-        @Override
-        public boolean continuesIntoStatusInsetStrip(@Nullable View sheet) {
-            return TermuxActivity.this.continuesIntoStatusInsetStrip(sheet);
-        }
-
-        @Override
-        public float statusInsetSheetSliceStart(@Nullable View sheet) {
-            return TermuxActivity.this.statusInsetSheetSliceStart(sheet);
         }
 
         @Override
@@ -27329,8 +25828,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean promptFieldWanted() { return TermuxActivity.this.promptFieldWanted(); }
         @Override public float promptFieldReveal() { return TermuxActivity.this.promptFieldReveal(); }
         @Override public float appliedPromptFieldReveal() { return mAppliedPromptFieldReveal; }
-        @Override public boolean isStatusBarCompact() { return mStatusBar.isStatusBarCompact(); }
-        @NonNull @Override public PlaceLayout.Edge statusBarEdge() { return mStatusBar.statusBarEdge(); }
         @Override public int halfRedressCount() { return mHalfRedressCount; }
         @Nullable @Override public AzScrubRowView azScrubRowView() { return mAzScrubRowView; }
         @Nullable @Override public AzScrubRowView azTabRowView() { return mAzTabRowView; }
@@ -27374,23 +25871,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mStackRenderer;
         }
 
-        @Nullable
-        @Override
-        public View hotView(int id) {
-            return TermuxActivity.this.hotView(id);
-        }
-
         @Override
         public void translateStack(float dockPx, float keyboardPx) {
             mDockTravelTranslationPx = dockPx;
             mKeyboardTravelSharePx = keyboardPx;
             applyAccessoryStackTranslation();
-        }
-
-        @Override
-        public void rideStatusX(float px) {
-            // The bar's x is the top stack's: StatusBarController#syncStatusTravel hands it to
-            // mTopStackRenderer with the wall's progress.
         }
 
         @Override
@@ -27433,7 +25918,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean isSplitPanesEnabled() { return TermuxActivity.this.isSplitPanesEnabled(); }
         @Override public @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences() { return mPreferences; }
         @Override public @Nullable com.termux.app.chrome.ChromeRenderer chrome() { return mChrome; }
-        @Override public void refreshTerminalWindowBar() { TermuxActivity.this.refreshTerminalWindowBar(); }
         // ---- wall and pages --------------------------------------------------------
         @Override public @NonNull com.termux.app.page.PageKind lastWallPage() { return mLastWallPage; }
         @Override public @NonNull com.termux.app.page.PageKind currentWallPlace() { return TermuxActivity.this.currentWallPlace(); }
@@ -27525,13 +26009,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public float dockTravelTranslationPx() { return mDockTravelTranslationPx; }
         @Override public @Nullable com.termux.app.page.PageKind dockDesignTravelledTo() { return mDockDesignTravelledTo; }
         @Override public void setDockDesignTravelledTo(@Nullable com.termux.app.page.PageKind place) { mDockDesignTravelledTo = place; }
-        // ---- status bar ------------------------------------------------------------
-        @Override public int bottomStatusBandAtRestPx(boolean floating) { return mStatusBar.bottomStatusBandAtRestPx(floating); }
-        @Override public int bottomStatusBandPx() { return mStatusBar.bottomStatusBandPx(); }
-        @Override public boolean syncStatusTravel(@NonNull com.termux.app.place.PlaceChromeTravel.Frame frame, @NonNull com.termux.app.place.SeamCrossing.Answers seam) { return mStatusBar.syncStatusTravel(frame, seam); }
-        @Override public void syncStatusMarginEase(@NonNull com.termux.app.place.SeamCrossing.Answers seam) { mStatusBar.syncStatusMarginEase(seam); }
-        @Override public void beginTopStack(@NonNull com.termux.app.wall.PageRef here, @NonNull com.termux.app.wall.PageRef there, @NonNull PlaceLayout hereLayout, @NonNull PlaceLayout thereLayout) { TermuxActivity.this.beginTopStack(here, there, hereLayout, thereLayout); }
-        @Override public void beginTopBandFade(@NonNull com.termux.app.wall.PageRef here, @NonNull com.termux.app.wall.PageRef there) { TermuxActivity.this.beginTopBandFade(here, there); }
         @Override public void syncSeamBandShare(@NonNull com.termux.app.place.SeamCrossing.Answers seam) { TermuxActivity.this.syncSeamBandShare(seam); }
         // ---- chrome travel state ---------------------------------------------------
         @Override public com.termux.app.place.PlaceChromeTravel.Rest chromeRestOf(@NonNull com.termux.app.page.PageKind place) { return TermuxActivity.this.chromeRestOf(place); }
@@ -27612,9 +26089,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             boolean leavingKeyboardUp = committedKeyboardVisible();
             moved = mChromeTravelMoved;
             com.termux.app.page.PageKind left = mLastWallPage;
-            // The half whose look the status bar wore through the slide: the Terminal's while
-            // the wall slid across the seam (SeamDress), its own half's otherwise.
-            int statusHalfTravelled = mStatusBar.statusLookPage();
             mChromeTravelMoved = false;
             // The material blend, if one ran, has landed on the arriving place's material; the
             // pass below paints that material plainly, and the blend's layers go with it.
@@ -27633,7 +26107,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             storeMoved = crossingLanding.storeMoved();
             // The stack's next frame is the landing's: it should write nothing new.
             mStackRenderer.onLanding();
-            mTopStackRenderer.onLanding();
             // And the next chrome commit is its landing's: within a side it may move rows to the
             // arriving page's edges; between Home and the Terminal it writes none.
             mRowsGuard.onLanding(
@@ -27676,10 +26149,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // settle-time show the pre-roll stood in for would have told it.
                 mDisplayServer.controller().onUserKeyboardIntent(true);
             }
-            // The strip's crossing has landed on one end's dress: the commit below dresses it
-            // plainly, as that end wears it.
             Trace.beginSection("Settle.fades");
-            endTopBandFade();
             // The dock's frost lands on the page the wall did, whatever share the blend last saw.
             landDockGroundBlend(page != left);
             mCrossingController.endEndBlend();
@@ -27719,19 +26189,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Trace.endSection();
             Trace.beginSection("Settle.tail");
             mCrossing.end();
-            // The top stack rests on the page the wall landed on.
-            restTopStack(page);
             syncLegibilityCrossing();
             // What waits for the landed frame (the half's re-dress, the even-out's settle) runs
             // just after it.
             postLandingSettle();
-            // A slide that came back to Home committed nothing, so no commit dressed the status
-            // bar back out of the Terminal's look it slid in. Its glass and the strip behind the
-            // system status bar are glazed again here, together, in Home's, or the strip alone
-            // takes Home's at the next insets pass and parts from the pane below it.
-            if (page == left && mStatusBar.statusLookPage() != statusHalfTravelled
-                && mStatusBar.statusDressDiffersAcrossHalves())
-                refreshTerminalWindowBar();
             // A slide that came back past the swap without a frame there to undo it (the drawer
             // or reduced motion took the last frames) leaves the stack dressed for the half it did
             // not land on: it is dressed back now, in the frame that puts the stack back on screen.
@@ -27744,10 +26205,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mDockDesignTravelledTo != null && mDockDesignTravelledTo != mLastWallPage)
                 mDock.restyleDockSurface();
             mDockDesignTravelledTo = null;
-            // Resting on the Terminal, the canvas comes back down below the bar, its pages out of
-            // the band with it, so nothing on screen moves (PageTopInsets).
-            syncCanvasTopReach();
-            mStatusRow.logRow("landing");
             // A pass that finds the arrangement already applied changes nothing.
             // The landing's commit has laid the place out already; a second pass on the same
             // inputs finds nothing to do (15 ms of the landed frame on pong, run twice).
@@ -27761,12 +26218,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mGeometry.requestNow(GeometryScheduler.Reason.PLACE_SETTLE,
                     GeometryScheduler.ResizePolicy.NOW);
             }
-            if (seamLanding.barTravelled()) syncPlaceBar();
-            // Every landing, a jump with the house key included: the selected chip is a window to
-            // close only where that window is on screen.
-            com.termux.app.terminal.TerminalWindowBar landedBar = findViewById(R.id.terminal_window_bar);
-            if (landedBar != null) landedBar.setSelectedChipOffersClose(
-                com.termux.app.terminal.TerminalWindowBar.selectedChipOnScreen(page));
             Trace.endSection();
             // The hold is over: one geometry pass gives the content the room the place it landed
             // on leaves it, which is the terminal's one resize for the whole slide. A slide that
@@ -27801,9 +26252,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mAppliedChromeVariant = variant;
         mAppliedChromeHome = home;
         syncPlaceLayout();
-        Trace.beginSection("Place.statusChrome");
-        mStatusBar.applyMinimalStatusChrome();
-        Trace.endSection();
     }
 
     // ---- Minimal mode ------------------------------------------------------------------------
@@ -28821,16 +27269,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // a trace shows whether the chrome lands with the wall or after it.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             Trace.setCounter("Wall.offsetPx", Math.round(offsetPx));
-        Trace.beginSection("Wall.barOffset");
-        syncPlaceBarOffset(offsetPx);
+        Trace.beginSection("Wall.groundStrip");
         syncGroundStrip(offsetPx);
         Trace.endSection();
-        // Off its rest on the Terminal, the canvas reaches up under the bar so Home's
-        // page stands at its own top from this frame on (PageTopInsets).
-        syncCanvasTopReach();
         // The terminal's own frame line stays put while its page leaves: it fades.
         syncTerminalFrameLineTravel();
-        // The dock, the keyboard and the status bar's content travel with the wall
+        // The dock and the keyboard travel with the wall
         // between the two places' states, as transforms only.
         mCrossingController.syncChromeTravel(offsetPx);
         // The wallpaper pans with the wall, and every glass surface follows it. The
@@ -28918,7 +27362,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         };
         mPaneWallController = new com.termux.app.wall.PaneWallController(
             (com.termux.app.wall.PaneWallLayout) wall, wallFacts);
-        mPaneWallController.setStatusRowPx(mStatusRowRoomPx);
         mPaneWallController.setTerminal(new com.termux.app.wall.WallTerminal() {
             @Override public boolean restore() {
                 com.termux.app.wall.WallPages.Result back = wallPagesStore().edit(
@@ -28950,7 +27393,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void stepBegin(int steps) {
                 if (MotionLog.enabled) MotionLog.log("inner-step-begin", "page=TERMINAL steps=" + steps);
-                mStatusCardHost.dismiss();
                 // A terminal window leaving for another is pictured, unless the one arriving
                 // stands live beside it: then the leaving one stays live too and carries on.
                 captureTerminalDeparture();
@@ -28996,9 +27438,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         wall != null && wall.settleEndsSlide(), windowDraws, page)) {
                     Trace.beginSection("Wall.landed");
                     Trace.endSection();
-                    // The wall already answers the arriving page as current: the glyphs
-                    // change in the frame the motion lands, not in the settle after it.
-                    refreshPageGlyphs();
                     com.termux.app.page.PageKind earlier = mLandedFrameSettle.hold(page);
                     if (earlier != null) runWallPageSettle(earlier);
                     mFrames.requestNextFrame(com.termux.app.window.FrameStep.PAGE_SETTLE);
@@ -29009,27 +27448,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void committed(
                     @NonNull com.termux.app.page.PageKind page) {
-                // A page change by any other means puts the key's page bar away.
-                if (mPageBar != null) mPageBar.close();
                 // Onto or off the AI page: the bar's pages pill thumb sets off now (#485).
                 if (mControlBar != null) mControlBar.onFrontChanged();
                 // A landing still waiting for its post lands before the page changes again.
                 flushLandedFrameSettle();
-                // One window-bar refresh for the whole change, however many syncs ask.
-                batchWindowBarRefresh(() -> {
+                // One surface pass for the whole change, however many syncs ask.
+                batchSurfaceRefresh(() -> {
                     noteTerminalPlaceMayBeVisible();
                     if (mPaneWallController.displayWindow() != null) {
                         mPaneWallController.displayWindow().dismissControls();
                     }
-                    // Only the bar is re-dressed at release, beside the cheap put-aways above:
-                    // it is the pager, and it names the place the wall has committed to. The
-                    // rest waits for the settle (syncPlaceState).
-                    syncPlaceBar();
-                    // The window chips belong to the Terminal: its row's windows, the
-                    // display window's among them, and none on Home.
-                    com.termux.app.terminal.TerminalWindowBar chips =
-                        findViewById(R.id.terminal_window_bar);
-                    if (chips != null && isSplitPanesEnabled()) syncWindowBarItems(chips);
                     // A change the wall makes at rest — a page taken away while it was
                     // showing hands the wall to Home without a slide — is followed by no
                     // settle, so the place's state is applied here instead.
@@ -29074,7 +27502,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 finishKeyboardSwipeTravel(open);
             }
         });
-        mPaneWallController.setStatusFold(mStatusBar.wallStatusFold());
         // The wall's pose: the travel reads the offset and the sink, the terminal's panes the
         // rims and whether their page is off screen.
         mPaneWallController.addPoseReader((pose, changed) -> {
@@ -29092,11 +27519,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if ((changed & com.termux.app.wall.WallPose.OFF_SCREEN) != 0
                     && !pose.terminalOffScreen()) mTerminalPages.onPanesBackOnScreen();
             }
-        });
-        // The chips rest a wall's width off on Home: a wall laid out at another width stands the
-        // top stack's rest again (an offset change alone is not told of it).
-        mPaneWallController.wall().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol) restTopStack(mLastWallPage);
         });
         // Before anything lands the wall: Home's pages, run and press page come from the seam.
         mPaneWallController.setHome(mHomeSeam);
@@ -29127,16 +27549,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mAppliedPaneStyleKey = null;
         mPaneWallController.applyStyle(paneSurfaceStyle());
         // Where the wall starts is decided in landWall(), once the widget grid can be turned.
-        // Minimal mode is remembered across launches. The arrangement reads it on its own
-        // (arrangementOf); the bar is told once here, and every change after this
-        // goes through syncChromeArrangement.
         boolean home = mLastWallPage == com.termux.app.page.PageKind.HOME;
-        if (chromeVariant() != mAppliedChromeVariant
-            || !Boolean.valueOf(home).equals(mAppliedChromeHome)) {
-            mAppliedChromeVariant = chromeVariant();
-            mAppliedChromeHome = home;
-            mStatusBar.applyMinimalStatusChrome();
-        }
+        mAppliedChromeVariant = chromeVariant();
+        mAppliedChromeHome = home;
     }
 
     /** The place settle a slide's landed frame left for just after it (LandedFrameSettle). */
@@ -29171,7 +27586,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void doRunWallPageSettle(
             @NonNull com.termux.app.page.PageKind wallPage) {
-        refreshPageGlyphs();
         // The place the Terminal's page shows: the display's while the display
         // window is in front of it.
         com.termux.app.page.PageKind page = wallPage;
@@ -29258,171 +27672,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         borderView.setAlpha(alpha);
     }
 
-    /**
-     * The bar is the pager. Its place content — the badge and chips of the status row, the summary
-     * beside the clock, the glyphs in the lens edges and the tint of the glass — belongs to the
-     * place on screen and follows the wall. This re-reads which places the wall has and dresses
-     * the bar for the one showing; {@link #syncPlaceBarOffset} moves it with the finger.
-     */
-    private void refreshPlaceBar() {
-        View slotView = findViewById(R.id.terminal_top_widget_area);
-        if (mPaneWallController != null) {
-            // A preference sync can have taken a place away or given one back.
-            mPaneWallController.refreshPages();
-        }
-        if (slotView instanceof com.termux.app.statusbar.TopPaneWidgetSlot) {
-            ((com.termux.app.statusbar.TopPaneWidgetSlot) slotView).setClockAlignment(
-                mPreferences == null ? null : mPreferences.getTopPaneClockAlignment());
-        }
-        syncPlaceBar();
-    }
-
     /** The place on screen, as {@link #currentWallPlace} answers it. */
     @NonNull
     private com.termux.app.page.PageKind currentWallPage() {
         return currentWallPlace();
-    }
-
-    /** Where the wall stands relative to its rest, as its last offset callback said. */
-    private float mWallOffsetPx;
-
-    /** Dress the bar for the place on screen: row content, accents, summary, icons and tint. */
-    private void syncPlaceBar() {
-        // One bar across the wall (#90): the same badge and chips on Home as on every window, in
-        // the Terminal's accent, so nothing in the row changes colour on the swipe.
-        int accent = com.termux.app.statusbar.StatusBarLensView.accentFor(this,
-            com.termux.app.page.PageKind.TERMINAL);
-        Integer placeAccent = accent;
-        // The row's badge is the Terminal session's and the chips are its windows, the display
-        // window's and the Home floats' with them, on both halves alike.
-        boolean terminal = true;
-        com.termux.app.statusbar.SessionsIndicatorView sessions =
-            findViewById(R.id.terminal_sessions_indicator);
-        if (sessions != null) {
-            sessions.setAccent(placeAccent);
-            sessions.setVisibility(mStatusRow.sessionsIndicatorVisibility(terminal,
-                mMarksLine.marksLookShown()));
-        }
-        boolean windowsShown = terminal
-            && com.termux.app.wall.PaneWallPolicy.showsWindowChips(currentWallPage());
-        com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
-        if (bar != null) {
-            // The chips are drawn on glass, so they ask the chrome what they are standing on
-            // rather than trusting a role colour authored against an opaque card.
-            bar.setChromeInk(mChrome.ink());
-            bar.setPlaceAccent(placeAccent);
-            bar.setVisibility(windowsShown && !mStatusRow.chipsKeptAway(mMarksLine.marksLookShown())
-                && !mStatusBar.isStatusBarVertical()
-                ? View.VISIBLE : View.GONE);
-            // The font toggle's pill follows the page the bar is dressed for.
-            syncFontToggle();
-            // The plus opens a terminal window right after the window in front, whichever it is;
-            // without split panes there are no windows to open, on either half.
-            bar.setCreateButtonShown(terminal && isSplitPanesEnabled());
-            // Seen from Home the selected chip is a window to go to, not one to close.
-            bar.setSelectedChipOffersClose(
-                com.termux.app.terminal.TerminalWindowBar.selectedChipOnScreen(currentWallPage()));
-        }
-        com.termux.app.statusbar.StatusBarWindowColumn windowColumn =
-            findViewById(R.id.terminal_status_window_column);
-        if (windowColumn != null) {
-            windowColumn.setChromeInk(mChrome.ink());
-            windowColumn.setPlaceAccent(placeAccent);
-            windowColumn.setVisibility(windowsShown && !mMarksLine.marksLookShown()
-                && mStatusBar.isStatusBarVertical() ? View.VISIBLE : View.GONE);
-        }
-        // Under the Marks look the line stands where the chips were, so the chips are put away.
-        mMarksLine.syncMarksLine();
-        bindPlaceBadge(sessions);
-        com.termux.app.statusbar.StatusBarLensView lens = findViewById(R.id.terminal_status_lens);
-        if (lens != null) {
-            // The icons are chips of the same kit as the badge beside them: same corner.
-            lens.setChipRadiusPx(mStatusBar.resolveStatusIndicatorCornerRadiusPx(Math.round(dpToPx(20)),
-                isRoundedStyle(com.termux.app.place.SeamDress.Surface.STATUS)));
-            // Nothing to keep clear of: a column stands in the canvas band, which already starts
-            // below the system status bar and ends above the navigation bar.
-            lens.setAlongInsets(0, 0);
-            if (!mStatusBar.isStatusBarFoldInteractive()) {
-                lens.setExpansion(mStatusBar.isStatusBarCompact()
-                    ? 0f : 1f);
-            }
-        }
-        applyPlaceStripInset(mStatusBar.isStatusBarCompact()
-            ? 0f : 1f);
-        syncPlaceBarOffset(mWallOffsetPx);
-        // A column's weather is the bare number; it reads the bar's form, so it follows it.
-        if (mWeatherController != null && mWeatherController.cache().valid) {
-            onWeatherUpdated(mWeatherController.cache());
-        }
-    }
-
-    /**
-     * The row's place content starts after the lens, in both forms: the place icons live behind
-     * the content and past the edges, and take no room from the row.
-     */
-    private void applyPlaceStripInset(float expansion) {
-        applyPlaceStripInset(findViewById(R.id.terminal_status_place_content));
-        applyPlaceStripInset(findViewById(R.id.terminal_status_home_chips));
-    }
-
-    /** {@link #applyPlaceStripInset(float)} for one side's strip. */
-    private void applyPlaceStripInset(@Nullable View strip) {
-        if (strip == null) return;
-        int lens = Math.round(dpToPx(com.termux.app.statusbar.PlaceContentStrip.LENS_WIDTH_DP));
-        // The lens runs along the bar, so what it keeps clear is the bar's leading end: the row's
-        // start on a row, the column's top on a column.
-        // Each is put back to nothing on the other axis: a column's top padding carried over into
-        // a row once, and pushed the row's chips down out of their 24dp.
-        boolean vertical = mStatusBar.isStatusBarVertical();
-        // A column keeps a foot under its chips. A row keeps nothing at its end: the window bar
-        // owns the gap before the readings there (StatusRowLayout), and a strip padding on top of
-        // it was dead space between the chips and the CPU figure. Neither is carried across: a
-        // trailing padding left standing across a column is width the chips do not have — a 26dp
-        // chip in a 34dp column — so they slide off the bar's centre line and the curve clips them.
-        int start = vertical ? 0 : lens;
-        int top = vertical ? lens : 0;
-        int end = 0;
-        int bottom = vertical
-            ? Math.round(dpToPx(com.termux.app.statusbar.PlaceContentStrip.COLUMN_FOOT_DP)) : 0;
-        if (strip.getPaddingStart() != start || strip.getPaddingTop() != top
-            || strip.getPaddingEnd() != end || strip.getPaddingBottom() != bottom) {
-            strip.setPaddingRelative(start, top, end, bottom);
-        }
-    }
-
-    /**
-     * The wall moved: the place's row content and summary go with it, the lens glyphs travel
-     * along their legs, and the glass drifts towards the colour of the place coming in.
-     */
-    private void syncPlaceBarOffset(float offsetPx) {
-        mWallOffsetPx = offsetPx;
-        int width = mPaneWallController == null ? 0 : mPaneWallController.wall().getWidth();
-        // The readings stand still while the wall moves under them, so the row never fades
-        // or clips with the wall. The badge and the window chips are the Terminal's (ADR 0030
-        // section 2): they rest a wall to the right on Home and slide in with the Terminal's
-        // rows, which the top stack's renderer writes (TopStackRenderer), the bar carrying them
-        // when it rides.
-        View strip = hotView(R.id.terminal_status_place_content);
-        if (strip != null) {
-            if (strip.getTranslationY() != 0f) strip.setTranslationY(0f);
-            if (strip.getAlpha() != 1f) strip.setAlpha(1f);
-        }
-        // At rest the top stack stands the front page's side; the wall moving or laid out again
-        // (its width) and the place bar's sync are the one place every rest change passes.
-        restTopStack(mLastWallPage);
-        if (mPaneWallController == null) return;
-        // The marks are the wall's cells, read around the current one (ADR 0016).
-        com.termux.app.statusbar.StatusBarLensView lens = hotView(R.id.terminal_status_lens);
-        if (lens != null) {
-            lens.setWallState(mPaneWallController.cellKinds(),
-                mPaneWallController.currentCellIndex(), offsetPx, width);
-        }
-    }
-
-    /** The badge at the start of the status row is the terminal session's, on both halves. */
-    private void bindPlaceBadge(@Nullable com.termux.app.statusbar.SessionsIndicatorView badge) {
-        if (badge == null) return;
-        badge.setSession(null, 0, -1);
     }
 
     /** The bridge that types the in-app keyboard's values into X. Built once. */
@@ -29619,12 +27872,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void onDisplayFrontChanged() {
         if (mPaneWallController == null) return;
-        mStatusCardHost.dismiss();
         com.termux.app.x11.X11PaneFrame display = mPaneWallController.displayWindow();
         if (display != null) display.dismissControls();
         if (mPaneWallController.currentPage() != com.termux.app.page.PageKind.TERMINAL) return;
-        syncPlaceBar();
-        refreshTerminalWindowBar();
+        refreshSurfaces();
         com.termux.app.wall.PaneWallLayout wall = mPaneWallController.wall();
         if (wall.isMoving() || wall.offsetPx() != 0f) return;
         com.termux.app.page.PageKind place = currentWallPlace();
@@ -29638,7 +27889,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // place has arrived.
         if (place != com.termux.app.page.PageKind.DISPLAY) {
             dropUnstartedDisplayWhenSettled(windowSwitchMs(
-                com.termux.app.terminal.TerminalWindowBar.WINDOW_SWITCH_ANIMATION_DURATION_MS));
+                WINDOW_SWITCH_MS));
         }
     }
 
@@ -29664,65 +27915,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneWallController.goToTerminal(isVisible() && !isReducedMotionEnabled());
     }
 
-    // ---- A window's controls on its mark (status-row-and-marks, Window controls) -------------
-
-    /** Where a held mark's or window chip's controls go (WindowControlRouter); made at first use. */
-    @Nullable private com.termux.app.statusbar.WindowControlRouter mWindowControlRouter;
-    private final int[] mControlLoc = new int[2];
-
-    @NonNull
-    private com.termux.app.statusbar.WindowControlRouter windowControlRouter() {
-        if (mWindowControlRouter == null) mWindowControlRouter = new com.termux.app.statusbar.WindowControlRouter(
-            new com.termux.app.statusbar.WindowControlRouter.Actions() {
-                @Override public void closeDisplay(int pageId) { closeDisplayWindowFromRow(); }
-                @Override public void toggleMaximise(@NonNull com.termux.app.wall.pageswitch.PageBarModel.Target target) { mMaximise.toggle(target); }
-            });
-        return mWindowControlRouter;
-    }
-
-    /** The Glyphs look's hold on the window bar, kept to open its controls for a window's app. */
-    @Nullable private com.termux.app.statusbar.ChipControlsHold mChipControlsHold;
-
-    /** The Glyphs look: a still hold on a window chip opens the window's controls over the bar. */
-    @NonNull
-    private com.termux.app.statusbar.ChipControlsHold chipControlsHold(@NonNull com.termux.app.terminal.TerminalWindowBar bar) {
-        return new com.termux.app.statusbar.ChipControlsHold(bar, new com.termux.app.statusbar.ChipControlsHold.Host() {
-            // On a Display page the bar's chips are the display's apps, not windows.
-            @Nullable @Override public com.termux.app.wall.pageswitch.PageBarModel.Entry heldWindow(int i) { return isDisplayWindowInFront() ? null : pageBarModel().rowWindow(i); }
-            @Override public int accent() { return resolveAzGestureAccentColor(); }
-            @Nullable @Override public com.termux.app.statusbar.MarksLineView.TitleGlass glass() { return mMarksLine.titleGlass(); }
-            @NonNull @Override public com.termux.app.statusbar.MarksLineView.WindowControls controls() { return windowControlRouter(); }
-        });
-    }
-
-    /** A window's Maximise: which window fills the screen, and the arrangement it stands. */
-    @NonNull private final com.termux.app.chrome.MaximiseController mMaximise =
-        new com.termux.app.chrome.MaximiseController(new com.termux.app.chrome.MaximiseController.Host() {
-            @Override public void applyMaximise() { applyFullscreenMode(); syncPlaceLayout(); mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME); }
-            @Override public void navigateTo(@NonNull com.termux.app.wall.pageswitch.PageBarModel.Target t) { com.termux.app.wall.pageswitch.PageSwitchTargets.carryOut(t, pageSwitchNavigator()); }
-            @NonNull @Override public String frontKey() { return com.termux.app.chrome.MaximiseController.frontKeyOf(pageBarModel()); }
-            @Override public boolean keyboardShown() { return isInAppKeyboardShown(); }
-            @Override public void post(@NonNull Runnable r) { if (mTermuxActivityRootView != null) mTermuxActivityRootView.post(r); }
-            @Override public void postDelayed(@NonNull Runnable r, long ms) { if (mTermuxActivityRootView != null) mTermuxActivityRootView.postDelayed(r, ms); }
-            @Override public void removeCallbacks(@NonNull Runnable r) { if (mTermuxActivityRootView != null) mTermuxActivityRootView.removeCallbacks(r); }
-        });
-
-    /**
-     * The display window's close: it is the display, so closing it stops it — every app on it is
-     * asked to close first (Stop's sequence), asked first when an app is open, since closing them
-     * may lose their work. A display still starting, or waiting for its keyboard layouts, simply
-     * goes. The window leaves the row when the display does ({@link com.termux.app.x11.DisplayServer#tearDown}).
-     */
-    private void closeDisplayWindowFromRow() {
-        if (!isDisplayUp()) return;
-        if (!mDisplayServer.isRunning()) {
-            mDisplayServer.tearDown();
-            return;
-        }
-        if (mDisplayServer.windows().isEmpty()) mDisplayServer.stop();
-        else confirmStopEmbeddedDisplay();
-    }
-
     /**
      * The display window comes in front of the current row: joined at the row's end if another
      * session's row held it, and the wall brought to the Terminal.
@@ -29740,7 +27932,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Logger.logWarn(LOG_TAG, "No Display page on the wall to show the display on");
         }
         onWallPlacesChanged();
-        refreshTerminalWindowBar();
     }
 
     /**
@@ -29800,11 +27991,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Brings the chrome that reads the wall up to date after a place came or went at rest: the
-     * bar's marks and gesture, then the stack's geometry, which a place coming or going can move.
+     * Brings what reads the wall up to date after a place came or went at rest: its pages, then
+     * the stack's geometry, which a place coming or going can move.
      */
     private void onWallPlacesChanged() {
-        refreshPlaceBar();
+        if (mPaneWallController != null) mPaneWallController.refreshPages();
         setTerminalToolbarHeight();
     }
 
@@ -29818,10 +28009,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Whether the display was up the last time the row was re-read for it. */
     private boolean mDisplayUpOnRow;
 
-    /**
-     * The row re-read after the display came up or went down, and the chrome that names the
-     * row's windows with it: the chips, and the place bar when the display came or went.
-     */
+    /** The wall's pages read again after the display came up or went down. */
     private void syncDisplayOnRow() {
         if (mPaneWallController == null) return;
         mPaneWallController.refreshPages();
@@ -29830,8 +28018,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mDisplayUpOnRow = up;
             onWallPlacesChanged();
         }
-        // The display's chip comes and goes with its window.
-        refreshTerminalWindowBar();
     }
 
     /**
@@ -30660,10 +28846,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.launcher.home.HomeSettings.pageTransition(this),
             com.termux.app.AnimationSpeed.multiplier(this));
         mWidgetPaneController.setIconStyle(com.termux.app.launcher.home.HomeSettings.iconStyle(this));
-        // Under Trmx Home's glyph row is always off: the control bar shows the pages.
-        mWidgetPaneController.setPageIndicator(com.termux.app.wall.TrmxWall.indicator(
-            com.termux.app.launcher.home.HomeSettings.pageIndicator(this), mTilingDesktop != null));
-        syncHomeBandLook();
         mWidgetPaneController.setLayoutLocked(
             com.termux.app.launcher.home.HomeSettings.isLayoutLocked(this));
         mWidgetPaneController.setFolderStyle(
@@ -31347,7 +29529,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.x11.X11PaneFrame frame = mPaneWallController == null
                         ? null : mPaneWallController.displayWindow();
                     if (frame != null) frame.applyRunning(false);
-                    syncPlaceBar();
                     // A temporary page goes with its display.
                     removeTemporaryDisplayPage();
                 }
@@ -31407,16 +29588,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mDisplayWindowIcons == null) {
             mDisplayWindowIcons = new com.termux.app.x11.X11WindowIconResolver(getResources(),
                 (wmClass, icon, name) -> {
-                    // A Linux window's chip dresses as its icon or name resolves, not at the next refresh.
-                    boolean linuxChips = mLinuxWindows != null && !mLinuxWindows.chips().isEmpty();
-                    if (icon != null) mLinuxIconsResolved++;
                     // A Linux app's window mark in the Dock wears the icon as it lands.
                     if (icon != null && mControlBar != null) mControlBar.paneIconsChanged();
-                    if ((icon == null && name == null) || !(isDisplayUp() || linuxChips)
-                        || !isSplitPanesEnabled()) return;
-                    com.termux.app.terminal.TerminalWindowBar bar =
-                        findViewById(R.id.terminal_window_bar);
-                    if (bar != null) syncWindowBarItems(bar);
                 });
             // A Linux app's colour icon (the page marks') is the drawer's, from its bounded store.
             mDisplayWindowIcons.setColourIcons(ref ->
@@ -31425,70 +29598,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mDisplayWindowIcons;
     }
 
-    /**
-     * The display window's chip: named after the app in front, the way a terminal window's chip
-     * names what runs in it, and wearing that app's icon once one resolves; Display, with the
-     * chip's generic glyph, while no app is open (DisplayWindowName).
-     */
-    @NonNull
-    private com.termux.app.chrome.DisplayAppChips displayAppChips() {
-        java.util.List<Integer> ids = new java.util.ArrayList<>();
-        for (com.termux.app.x11.X11WindowList.Window w : mDisplayServer.windows()) ids.add(w.id);
-        return new com.termux.app.chrome.DisplayAppChips(ids,
-            com.termux.app.x11.DisplayWindowName.frontIndex(mDisplayServer.windows().size(),
-                mDisplayServer.activeWindow()));
-    }
-
-    /** One chip per app open on the display, named and iconed like the old single chip. */
-    @NonNull
-    private java.util.List<com.termux.app.terminal.TerminalWindowBar.WindowItem>
-            displayAppItems() {
-        String display = getString(R.string.launcher_entry_display);
-        com.termux.app.x11.X11WindowIconResolver apps = displayWindowIcons();
-        java.util.List<com.termux.app.terminal.TerminalWindowBar.WindowItem> items =
-            new java.util.ArrayList<>();
-        for (com.termux.app.x11.X11WindowList.Window window : mDisplayServer.windows()) {
-            String name = com.termux.app.x11.DisplayWindowName.of(
-                apps == null ? null : apps.nameFor(window.wmClass), window.label, display);
-            String spoken = name.equals(display) ? display
-                : getString(R.string.display_window_spoken_label, name, display);
-            items.add(new com.termux.app.terminal.TerminalWindowBar.WindowItem(name, spoken)
-                .withIcon(apps == null ? null : apps.iconFor(window.wmClass)));
-        }
-        return items;
-    }
-
-    @NonNull
-    private com.termux.app.terminal.TerminalWindowBar.WindowItem displayWindowItem() {
-        String display = getString(R.string.launcher_entry_display);
-        int front = com.termux.app.x11.DisplayWindowName.frontIndex(mDisplayServer.windows().size(),
-            mDisplayServer.activeWindow());
-        if (front < 0) {
-            return new com.termux.app.terminal.TerminalWindowBar.WindowItem(display, display);
-        }
-        com.termux.app.x11.X11WindowList.Window window = mDisplayServer.windows().get(front);
-        com.termux.app.x11.X11WindowIconResolver apps = displayWindowIcons();
-        String name = com.termux.app.x11.DisplayWindowName.of(
-            apps == null ? null : apps.nameFor(window.wmClass), window.label, display);
-        String spoken = name.equals(display) ? display
-            : getString(R.string.display_window_spoken_label, name, display);
-        return new com.termux.app.terminal.TerminalWindowBar.WindowItem(name, spoken)
-            .withIcon(apps == null ? null : apps.iconFor(window.wmClass));
-    }
-
     private void onDisplayWindowsChanged(
             @NonNull java.util.List<com.termux.app.x11.X11WindowList.Window> windows, int active) {
         noteTemporaryDisplayWindows(windows.size());
-        // The display's chip wears its front app's name and icon, so a new front app re-dresses it.
-        if (!isDisplayUp() || !isSplitPanesEnabled()) return;
-        com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
-        if (bar != null) syncWindowBarItems(bar);
     }
 
     /** What the display server's lifecycle needs from the activity. */
     private final class DisplayServerHost implements com.termux.app.x11.DisplayServer.Host {
-        @Override public void refreshPageGlyphs() { TermuxActivity.this.refreshPageGlyphs(); }
-
         @Override public void setStartFailure(@Nullable String reason) {
             setDisplayStartFailure(reason);
         }
@@ -31515,7 +29631,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (frame != null) frame.applyRunning(running);
             if (mPaneWallController != null) mPaneWallController.onDisplayRunningChanged();
             mDisplayPageBinding.applyStill();
-            TermuxActivity.this.syncPlaceBar();
             mTouchpad.syncDisplayTouchpad();
             syncDisplayEnvironment();
         }
@@ -31537,7 +29652,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void onDisplayGone() {
             if (mPaneWallController != null) mPaneWallController.onDisplayRunningChanged();
-            TermuxActivity.this.syncPlaceBar();
         }
 
         @Override public void onWindowsChanged(
@@ -31545,8 +29659,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 int active) {
             onDisplayWindowsChanged(windows, active);
         }
-
-        @Override public void syncPlaceBar() { TermuxActivity.this.syncPlaceBar(); }
 
         @Nullable @Override public TermuxService service() { return mTermuxService; }
 
@@ -31612,7 +29724,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         R.color.termux_on_surface),
                     getTermuxThemeColor(com.termux.shared.R.attr.termuxColorOnSurfaceVariant,
                         R.color.termux_on_surface_variant),
-                    com.termux.app.statusbar.StatusBarLensView.accentFor(TermuxActivity.this,
+                    com.termux.app.page.PageAccent.of(TermuxActivity.this,
                         com.termux.app.page.PageKind.TERMINAL));
             }
 
@@ -31629,152 +29741,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }, ClipboardHistory.get(this));
         return mClipboardPanel;
     }
-
-    // ---- The page bar ----------------------------------------------------------------------------
-
-    /** Whether something covers the wall (an editor, the drawer, a sheet, first-run setup): the page bar takes no touch. */
-    private boolean pageSwitchSuppressed() {
-        return mSurfaceEditor.isActive() || mLayoutEditor.isActive()
-            || mSheets.isAppDrawerEngaged() || mSheets.isCommandPaletteOpen()
-            || isLayerOpen()
-            || setupWizardComesFirst()
-            || (mSetupWizard != null && mSetupWizard.isCardSheetShowing());
-    }
-
-    /** The page bar's owner, Home's and the key's popup: answers the bar's questions and claims its touch. */
-    @Nullable private com.termux.app.wall.pageswitch.PageBarController mPageBar;
-
-    /**
-     * The raised glass the key's page bar wears (the sheets' glass, the sheet wearer's), worn only
-     * while that bar is shown: it reads the shared blur cache's frame at the raised radius, holds
-     * no pixels of its own and takes no Live glass slot.
-     */
-    @Nullable private com.termux.app.chrome.LookGlassStyle mRaisedGlass;
-
-    @NonNull
-    private com.termux.app.chrome.LookGlassStyle raisedGlassStyle() {
-        if (mRaisedGlass == null) {
-            mRaisedGlass = new com.termux.app.chrome.LookGlassStyle(this, mChrome,
-                new com.termux.app.chrome.LookGlassStyle.Host() {
-                    @Override public TermuxAppSharedPreferences preferences() { return mPreferences; }
-                    @Override public View wallpaperFrame() {
-                        return findViewById(R.id.activity_termux_root_view);
-                    }
-                    @Override public boolean wallpaperBlurs() { return wallpaperSampleable(); }
-                    @Override public int glassBaseColor() { return resolveAccessoryGlassBaseColor(); }
-                    // The Fancier Glass look the dock's cards wear, so the pop-up is
-                    // the same material with the cards' lit edge; null (plain frost) when it is off.
-                    @Override public com.termux.app.chrome.GlassRefraction.Look refraction() {
-                        return mFancierGlassLook;
-                    }
-                    @Override public com.termux.app.chrome.WallpaperParallax parallax() {
-                        return mWallpaperParallax;
-                    }
-                    @Override public com.termux.app.chrome.LookGlassSpec spec() {
-                        // The worn Look's sheets, as a popup wears them: already raised, no gain
-                        // on top (the developer, 2026-12-17).
-                        com.termux.app.look.TrmxGlass.Worn sheets = mPreferences != null
-                            ? trmxLooks().wear(com.termux.app.look.Wearer.SHEET)
-                            : com.termux.app.chrome.SheetLook.sheets(
-                                (TermuxAppSharedPreferences) null);
-                        return com.termux.app.chrome.LookGlassSpec.of(
-                            mPreferences != null && mPreferences.isUseSystemWallpaperEnabled(),
-                            sheets.blurDp, sheets.opacityPercent, sheets.grainPercent,
-                            sheets.tintAmountPercent, sheets.cornersDp);
-                    }
-                });
-        }
-        return mRaisedGlass;
-    }
-
-    private void attachPageBar() {
-        if (mPageBar != null) return;
-        final com.termux.app.wall.pageswitch.PageSwitchTargets.Navigator nav = pageSwitchNavigator();
-        mPageBar = new com.termux.app.wall.pageswitch.PageBarController(this,
-            new com.termux.app.wall.pageswitch.PageBarController.Host() {
-                @Override public void goToPage(int pageId) { nav.goToPage(pageId); }
-                @Override public void showTerminalWindow(int index) { nav.showTerminalWindow(index); }
-                @Override public void goToTerminal() { nav.goToTerminal(); }
-                @Override public void openOverview() { nav.openOverview(); }
-
-                @Override public boolean hapticsEnabled() {
-                    return mPreferences != null && mPreferences.isAppHapticsEnabled();
-                }
-
-                @Override public boolean isReducedMotionEnabled() {
-                    return TermuxActivity.this.isReducedMotionEnabled();
-                }
-
-                @Override public boolean isSuppressed() {
-                    return pageSwitchSuppressed();
-                }
-
-                @Override public int accent() {
-                    // The A-Z bar's accent: the scheme's primary.
-                    return resolveAzGestureAccentColor();
-                }
-
-                @NonNull @Override public com.termux.app.wall.pageswitch.PageBarModel pageBarModel() {
-                    return TermuxActivity.this.pageBarModel();
-                }
-
-                @Override public int ink() {
-                    return getTermuxThemeColor(com.termux.shared.R.attr.termuxColorOnSurface,
-                        R.color.termux_on_surface);
-                }
-
-                @Override public com.termux.app.chrome.LookGlassStyle raisedGlass() {
-                    return raisedGlassStyle();
-                }
-
-            }, (FrameLayout) findViewById(R.id.page_switch_layer));
-    }
-
-    /** Gives Home's glyph row the pages the wall has now; called when a page settles or the list changes. */
-    private void refreshPageGlyphs() {
-        if (mWidgetPaneController != null) {
-            mWidgetPaneController.setPageBarEntry(mPageBar);
-            mWidgetPaneController.setPageBar(pageBarModel());
-        }
-        mMarksLine.syncMarksLine();
-    }
-
-    /**
-     * Tells Home's pane the status bar's page bar look: Marks fits the pill to its marks. Called when the look can have changed (settings return, the editor's row), never per
-     * page change; the pane compares before it resizes.
-     */
-    private void syncHomeBandLook() {
-        if (mWidgetPaneController == null || mPreferences == null) return;
-        mWidgetPaneController.setPageBarLook(com.termux.app.wall.pageswitch.PageBarLook
-            .fromValue(mPreferences.getPageBarLook()));
-        // Home's pill under Marks holds a line of its own; it is fed with the status bar's.
-        mMarksLine.syncMarksLine();
-    }
-
-    /** The window count and current window the glyphs were last given. */
-    private int mGlyphWindowCount = -1;
-    private int mGlyphWindowCurrent = -1;
-
-    /**
-     * Terminal's glyph holds the window you would return to, so the glyphs follow the window list
-     * wherever the window bar's items are rebuilt. Compares before it refreshes.
-     */
-    private void refreshPageGlyphsIfWindowsMoved() {
-        int count = rowWindowCount();
-        int current = count == 0 ? -1 : rowCurrentIndex();
-        // A Linux window's mark key changes with its icon: an icon set, or an entry icon that
-        // resolved, redresses the marks through this same refresh.
-        int icons = (mLinuxWindows == null ? 0 : mLinuxWindows.iconVersion()) + mLinuxIconsResolved;
-        if (count == mGlyphWindowCount && current == mGlyphWindowCurrent && icons == mGlyphIconVersion) return;
-        mGlyphWindowCount = count;
-        mGlyphWindowCurrent = current;
-        mGlyphIconVersion = icons;
-        refreshPageGlyphs();
-    }
-
-    /** The Linux icon version the glyphs were last given, and how many entry icons have resolved. */
-    private int mGlyphIconVersion = -1;
-    private int mLinuxIconsResolved;
 
     private boolean switcherAnimates() {
         return isVisible() && !isReducedMotionEnabled();
@@ -31814,34 +29780,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.wall.pageswitch.PageBarModel.build(in);
     }
 
-    /**
-     * The page mark key of Linux window {@code id}: it names the window and changes with its icon;
-     * null when it is gone or has no icon to show. {@link #pageMarkIcons} answers it.
-     */
-    @Nullable
-    private String linuxWindowIconKey(long id) {
-        return mLinuxWindows == null ? null : mLinuxWindows.iconKey(id);
-    }
-
-    /**
-     * The glyph a terminal window's mark wears while its focused pane runs a full-screen program
-     * the glyph table knows; null otherwise. The program is the one the window bar's chip uses
-     * ({@link #buildWindowItem}), read from the resolver's last answer, not resolved again.
-     */
-    @Nullable
-    private String windowProgramGlyph(
-            @NonNull com.termux.app.terminal.TerminalPaneController.Window window) {
-        TerminalSession session = mPaneController == null ? null
-            : mPaneController.windowActiveSession(window);
-        if (session == null || !isFullScreenApplication(session)) return null;
-        com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
-            foregroundOf(session.getPid());
-        String process = info != null && !info.idle ? glyphProcessFor(info)
-            : com.termux.app.terminal.TerminalWindowBar.processName(session.getTitle());
-        return com.termux.app.wall.pageswitch.PageMarkGlyph.forProgram(true, process);
-    }
-
-    @Nullable private com.termux.app.wall.pageswitch.PageMarkIcons mPageMarkIcons;
     /** The Linux windows' icon fallback: the Display's desktop-entry icons, in the form asked. */
     @NonNull private final com.termux.app.wayland.LinuxWindowIcons.Lookup mLinuxIconLookup =
         new com.termux.app.wayland.LinuxWindowIcons.Lookup() {
@@ -31861,22 +29799,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     ? apps.colourNamed(name) : apps.iconNamed(name);
             }
         };
-
-    /**
-     * Where the page bar's views get a Linux app's icon and the program glyphs' face: the window
-     * chips' icon resolver and the bundled symbols font. Not wired into a view yet.
-     */
-    @NonNull
-    com.termux.app.wall.pageswitch.PageMarkIcons pageMarkIcons() {
-        if (mPageMarkIcons == null) {
-            mPageMarkIcons = new com.termux.app.x11.ResolverPageMarkIcons(
-                getResources(), this::displayWindowIcons,
-                () -> com.termux.shared.termux.font.NerdFontSpans.typeface(this),
-                id -> mLinuxWindows == null ? null : mLinuxWindows.windowIcon(id,
-                    com.termux.app.wayland.LinuxWindowIcons.Form.COLOUR));
-        }
-        return mPageMarkIcons;
-    }
 
     /** What a chosen cell does on the wall. */
     @NonNull
@@ -31899,10 +29821,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mPaneWallController == null) return;
                 bringTerminalWindowInFront();
                 mPaneWallController.goTo("terminal");
-            }
-
-            @Override public void openOverview() {
-                toggleOverview();
             }
 
         };
@@ -31960,22 +29878,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
-    /** A small mouse in the status row while mouse mode is on; gone the moment it is off. */
-    private void syncMouseModeMark() {
-        com.termux.app.statusbar.StatusBarWidgetView mark = findViewById(R.id.terminal_status_widget_mouse);
-        if (mark == null) return;
-        if (mFrameContent.isMouseMode() && mark.getTag() == null) {
-            mark.setTag("wired");
-            mark.setColorRole(com.termux.app.statusbar.StatusBarWidgetView.ColorRole.PRIMARY);
-            mark.setIconResource(R.drawable.ic_rl_mouse);
-            mark.setValue("");
-            mark.setOnClickListener(v -> toggleMouseMode());
-        }
-        mark.setVisibility(mFrameContent.isMouseMode() ? View.VISIBLE : View.GONE);
-        mStatusBar.syncRowDots();
-        mStatusBar.syncStatusBarInk();
-    }
-
     public boolean isMouseMode() {
         return mFrameContent.isMouseMode();
     }
@@ -31988,25 +29890,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * reads as one more key on the keyboard's background; anywhere else it is the panel over the
      * whole frame.
      */
-    @NonNull
-    private final int[] mDropTargetBandAt = new int[2];
-
-    /**
-     * Where the Remove and Uninstall targets sit while an icon is dragged, on screen: the status
-     * bar, while it runs along the top of the screen. False otherwise; they then sit just under
-     * the system bar.
-     */
-    private boolean dropTargetBand(@NonNull android.graphics.Rect out) {
-        View bar = findViewById(R.id.terminal_window_bar_host);
-        if (bar == null || !bar.isShown() || bar.getHeight() <= 0) return false;
-        bar.getLocationOnScreen(mDropTargetBandAt);
-        View root = bar.getRootView();
-        if (mDropTargetBandAt[1] + bar.getHeight() / 2 > root.getHeight() / 2) return false;
-        out.set(mDropTargetBandAt[0], mDropTargetBandAt[1],
-            mDropTargetBandAt[0] + bar.getWidth(), mDropTargetBandAt[1] + bar.getHeight());
-        return true;
-    }
-
     /** Whether the pane's own widget picker follows the Look (registered once, below). */
     private boolean mPanePickerFollowsLook;
 
@@ -32100,7 +29983,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     // A Home page added or removed changes the bar's dots, and the pages' Floats.
                     if (mControlBar != null) mControlBar.onFrontChanged();
                     if (mTilingDesktop != null) mTilingDesktop.onHomePagesChanged();
-                    refreshPageGlyphs();
                     // A widget added or removed may change which Home page holds a terminal.
                     mHomeTerminalPageId = -1;
                     // A Terminal widget gone from Home takes its shell with it, however it went.
@@ -32130,10 +30012,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     } else {
                         syncChromeArrangement();
                     }
-                    syncPlaceBar();
-                    com.termux.app.terminal.TerminalWindowBar chips =
-                        findViewById(R.id.terminal_window_bar);
-                    if (chips != null && isSplitPanesEnabled()) syncWindowBarItems(chips);
                 }
                 // A provider text input inside a widget follows the toolbar text-input seam: the
                 // in-app keyboard yields (clearing its disable-IME window flags), then the editor
@@ -32178,9 +30056,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 @Override public void dismissHomeAppMenu() {
                     if (mAppShelf != null) mAppShelf.dismissContextPopups();
-                }
-                @Override public boolean homeDropTargetBand(@NonNull android.graphics.Rect out) {
-                    return dropTargetBand(out);
                 }
                 @Override @Nullable public TerminalDress.Source homeDropTargetDress() {
                     return terminalDressSource();
@@ -32344,64 +30219,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         applyHomeSettings();
     }
 
-    /**
-     * A tap, or a close ({@code close}, the × on a chip), on the window chip at {@code index} of
-     * {@code surface}: the bar's row or its column. The
-     * window chips say what it means ({@link
-     * com.termux.app.chrome.WindowChips#tap}, {@link com.termux.app.chrome.WindowChips#close}),
-     * each surface counting its own index, and this carries it out: a window is brought in front
-     * (the display window's as any other's, at its place in the row), the Terminal sliding in
-     * first from Home's dock or the bar seen from Home; a float comes back on its Home page, the
-     * wall travelling Home first from the Terminal's bar; a window closes, a terminal
-     * window taking its panes with it and the display window stopping its display ({@link
-     * #closeDisplayWindowFromRow}); a float's shell ends.
-     */
-    private void onWindowChip(@NonNull com.termux.app.chrome.WindowChips.Surface surface,
-                              int index, boolean close) {
-        if (surface == com.termux.app.chrome.WindowChips.Surface.BAR && !isSplitPanesEnabled())
-            return;
-        if (surface == com.termux.app.chrome.WindowChips.Surface.BAR && !isDisplayWindowInFront()) {
-            // The bar's chips are row places: the Terminal's row holds no window of its own.
-            return;
-        }
-        if (surface == com.termux.app.chrome.WindowChips.Surface.BAR && isDisplayWindowInFront()) {
-            // #192: on a Display page the bar's chips are the display's apps.
-            if (!mDisplayServer.hasWindowList()) return;
-            com.termux.app.chrome.DisplayAppChips apps = displayAppChips();
-            int id = close ? apps.closeWindowId(index) : apps.tapWindowId(index);
-            if (id < 0) return;
-            if (close) mDisplayServer.closeWindowById(id); else mDisplayServer.activateWindow(id);
-            return;
-        }
-        if (mPaneController == null) return;
-        com.termux.app.chrome.WindowChips<com.termux.app.terminal.TerminalPaneController.Window>
-            chips = windowChips();
-        com.termux.app.chrome.WindowChips.Meaning<
-            com.termux.app.terminal.TerminalPaneController.Window> meaning =
-                close ? chips.close(surface, index) : chips.tap(surface, index);
-        switch (meaning.action) {
-            case SHOW_WINDOW:
-                if (meaning.travel) {
-                    if (mPaneWallController == null) return;
-                    mPaneWallController.goTo(com.termux.app.page.PageKind.TERMINAL,
-                        isVisible());
-                }
-                return;
-            case RESTORE_FLOAT:
-                return;
-            case CLOSE_WINDOW:
-                return;
-            case CLOSE_FLOAT: {
-                // A float's × closes it as its titlebar's Close does: its shell ends.
-                TerminalSession shell = meaning.window == null ? null
-                    : mPaneController.windowActiveSession(meaning.window);
-                if (shell != null) shell.finishIfRunning();
-                return;
-            }
-            default:
-        }
-    }
-
     // ---- Linux windows (spec #384): the seam is LinuxWindowsController; this only lends it the wall.
 
     /** Builds the Linux windows' controller and hands its view to the wall: Wayland builds only. */
@@ -32452,7 +30269,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mControlBar.onFrontChanged();
                         mControlBar.paneIconsChanged();
                     }
-                    refreshTerminalWindowBarChips();
                 }
                 @Override public void attentionChanged() {
                     scheduleTrmxMarks();
@@ -32555,7 +30371,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (mTilingDesktop != null) return;
                 }
         });
-        mLinuxWindows.page().setTopInsetPx(mStatusRowRoomPx);
         mPaneWallController.setLinuxWindows(mLinuxWindows.page(), mLinuxWindows, this::syncLinuxFront);
         com.termux.app.wayland.WaylandAppRunner.shared(this).setWindowsSurface(mLinuxWindows::showWindow);
         mLinuxWindows.start();
@@ -32602,9 +30417,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         };
     }
 
-    /** The room the Terminal's top pane holds for the status row; a Linux window's page holds the same. */
-    private int mStatusRowRoomPx;
-
     /**
      * Stands the Linux window in front of the current row, if any, in the Terminal page's place,
      * and tells the Linux windows which one the view shows and whether it holds its surface: the
@@ -32623,33 +30435,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mLinuxWindows.setInFront(false);
     }
 
-    /** A Linux window joined or left the row without paging: the wall, chips and drawer follow. */
+    /** A Linux window came or went without paging: the wall and the drawer follow. */
     private void onLinuxRowChanged() {
         syncLinuxFront();
-        refreshTerminalWindowBar();
         rebuildDrawerSessions();
-    }
-
-    /** A Linux window's name on the bar and the page bar: its app's name, else a plain word. */
-    @NonNull
-    private String linuxWindowName(long id) {
-        com.termux.app.wayland.LinuxWindowsController.Chip chip =
-            mLinuxWindows == null ? null : mLinuxWindows.chip(id);
-        return chip != null ? chip.label : getString(R.string.linux_window_app);
-    }
-
-    /** True when any pane of {@code window} is running something. */
-    private boolean windowHasForegroundJob(
-            @NonNull com.termux.app.terminal.TerminalPaneController.Window window) {
-        if (mPaneController == null) return false;
-        java.util.List<TerminalSession> shells = mPaneController.shellsOf(window);
-        Boolean[] idle = new Boolean[shells.size()];
-        for (int i = 0; i < idle.length; i++) {
-            com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
-                foregroundOf(shells.get(i).getPid());
-            idle[i] = info == null ? null : info.idle;
-        }
-        return com.termux.app.statusbar.WindowControlRouter.asksBeforeClose(idle);
     }
 
     /**
@@ -32699,512 +30488,66 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return !editModeOpen && !overviewOpen && !appearanceOpen;
     }
 
-    /** Which description the font toggle's pill carries: 0 none yet, 1 normal size, 2 Compact. */
-    private int mFontToggleDescribed;
-
     /**
-     * The status bar's font toggle pill: a tap switches the focused pane between its size and
-     * Compact, a long press opens the settings holding the Compact size. It shows while its
-     * switch is on and a pane is focused on Home or the Terminal, and its mark follows that
-     * pane's state ({@link com.termux.app.statusbar.StatusStatsClusterPolicy#fontToggleShown}).
+     * Another pane took the focus: the surfaces are dressed for it once the stack rests, not in a
+     * slide's first frame, where it took 4 ms (pong, 12-23).
      */
-    private void syncFontToggle() {
-        com.termux.app.statusbar.StatusBarWidgetView pill =
-            findViewById(R.id.terminal_status_widget_font_toggle);
-        if (pill == null) return;
-        if (pill.getTag() == null) {
-            pill.setTag("wired");
-            pill.setOnClickListener(v -> {
-                TermuxTerminalViewClient client = mTermuxTerminalViewClient;
-                if (client != null) client.toggleCompactFontSize();
-            });
-            pill.setOnLongClickListener(v -> {
-                startActivity(com.termux.app.activities.SettingsActivity.createFragmentIntent(this,
-                    com.termux.app.fragments.settings.termux.TermuxFontsPreferencesFragment.class,
-                    R.string.termux_fonts_preferences_title, null,
-                    com.termux.app.fragments.settings.termux.TermuxFontsPreferencesFragment
-                        .KEY_COMPACT_SIZE));
-                return true;
-            });
-        }
-        boolean toggleable = mPaneController != null && mPaneController.canToggleActivePaneCompact();
-        boolean shown = com.termux.app.statusbar.StatusStatsClusterPolicy.fontToggleShown(
-            mPreferences != null && mPreferences.isStatusWidgetFontToggleEnabled(),
-            currentWallPage(), toggleable);
-        boolean compact = toggleable && mPaneController.isActivePaneCompact();
-        int described = compact ? 2 : 1;
-        if (mFontToggleDescribed != described) {
-            mFontToggleDescribed = described;
-            pill.setContentDescription(getString(compact
-                ? R.string.font_toggle_restore_content_description
-                : R.string.font_toggle_content_description));
-        }
-        // The row's dots follow the pill there (StatusBarWidgets.syncRowDots).
-        mStatusBar.syncFontToggle(shown, compact);
-    }
-
-    private void setTerminalWindowBar() {
-        com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
-        if (bar == null) return;
-        // The column's chips stand for the same windows as the row's pills and answer the same
-        // way, so one selection rule serves both.
-        com.termux.app.statusbar.StatusBarWindowColumn windowColumn =
-            findViewById(R.id.terminal_status_window_column);
-        if (windowColumn != null) windowColumn.setListener(index ->
-            onWindowChip(com.termux.app.chrome.WindowChips.Surface.BAR, index, false));
-        bar.setOnWindowSelectedListener(index ->
-            onWindowChip(com.termux.app.chrome.WindowChips.Surface.BAR, index, false));
-        // Every chip tap, not only the ones that change which window is current: the tap that
-        // asks the selected chip for its close button is spent on that reveal and never reaches
-        // the selection listener, and it is exactly the tap the run's window card asks for.
-        bar.setOnWindowCloseRequestedListener(index ->
-            onWindowChip(com.termux.app.chrome.WindowChips.Surface.BAR, index, true));
-        mChipControlsHold = chipControlsHold(bar);
-        bar.setOnWindowChipHeldListener(mChipControlsHold);
-        // On the display window too: the new window goes right after it, as after any window.
-        bar.setOnCreateWindowListener(this::onBarNewWindow);
-        applyLazyMode();
-
-        com.termux.app.statusbar.SessionsIndicatorView sessionsIndicator =
-            findViewById(R.id.terminal_sessions_indicator);
-        if (sessionsIndicator != null) {
-            // The chip opens Overview (the wall as one strip of cards); the native drawer opens
-            // by its edge swipe.
-            sessionsIndicator.setOnClickListener(v -> toggleOverview());
-        }
-        View statusBarHost = findViewById(R.id.terminal_window_bar_host);
-        if (statusBarHost instanceof com.termux.app.statusbar.StatusBarSwipeLayout) {
-            com.termux.app.statusbar.StatusBarSwipeLayout swipeHost =
-                (com.termux.app.statusbar.StatusBarSwipeLayout) statusBarHost;
-            swipeHost.setCollapsed(mStatusBar.isStatusBarCompact());
-            swipeHost.setExpansionAllowed(
-                com.termux.app.statusbar.StatusBarGesturePolicy.expansionAllowed(mStatusBar.statusBarEdge()));
-            swipeHost.setListener(new com.termux.app.statusbar.StatusBarSwipeLayout.Listener() {
-                @Override public void onCollapsedStateRequested(boolean collapsed) {
-                    mStatusBar.setTopStatusBarCollapsed(collapsed, true);
-                }
-                @Override public void onCollapsedStateRequested(boolean collapsed,
-                                                                float towardOpenVelocityPxPerSec) {
-                    // The fold lands from wherever the finger left the bar, at the speed it let go.
-                    mStatusBar.setTopStatusBarCollapsed(collapsed, true, towardOpenVelocityPxPerSec);
-                }
-                @Override public void onFoldDrag(float towardOpenPx) {
-                    mStatusBar.dragTopStatusBar(towardOpenPx);
-                }
-                @Override public void onFoldDragCancelled() {
-                    // Back to the form the bar had, from wherever the finger left it.
-                    if (mStatusBar.isStatusBarFoldDragging()) mStatusBar.setTopStatusBarCollapsed(mStatusBar.isStatusBarCompact(), true, 0f);
-                }
-                @Override public boolean isStatusGestureBlocked() {
-                    // A live COMPACT/EXPANDED animator is deliberately eligible for takeover.
-                    return mSheets.isCommandPaletteOpen() || mSheets.isAppDrawerEngaged() || mSurfaceEditor.isActive();
-                }
-            });
-        }
-        com.termux.app.statusbar.StatusBarLensView lens = findViewById(R.id.terminal_status_lens);
-        if (lens != null) {
-            // A tap on a peeking place icon slides the wall to the place it stands for.
-            lens.setListener(page -> {
-                if (mPaneWallController == null) return;
-                mPaneWallController.goTo(page, true);
-            });
-            View slotView = findViewById(R.id.terminal_top_widget_area);
-            if (slotView instanceof com.termux.app.statusbar.TopPaneWidgetSlot) {
-                // The home icon sits on the clock's time line at the band's height; the slot
-                // says where that is after every layout, relative to itself. The lens spans the
-                // whole bar, and the slot stands at its foot on a bottom bar, so the line is
-                // carried into the bar's own coordinates here.
-                ((com.termux.app.statusbar.TopPaneWidgetSlot) slotView).setHomeAnchorListener(
-                    (centerYPx, sizePx) -> lens.setHomeAnchor(slotView.getTop() + centerYPx,
-                        sizePx));
-            }
-        }
-        refreshTerminalWindowBar();
-    }
-
-    /**
-     * Grows the accessory stack's explicit height by a band's change, without the pass that
-     * computes it: one height write for a frame of a bottom bar's fold. The stack is the sum of its
-     * bands ({@link #computeAccessoryStackHeight}), so this is exact until the stack meets its
-     * ceiling, where the settle's pass sheds the dock's rows as it always has.
-     */
-    private void growAccessoryStackBy(int deltaPx) {
-        if (deltaPx == 0) return;
-        View stack = findViewById(R.id.accessory_stack_container);
-        ViewGroup.LayoutParams params = stack == null ? null : stack.getLayoutParams();
-        if (params == null || params.height < 0) return;
-        params.height = Math.max(0, params.height + deltaPx);
-        stack.setLayoutParams(params);
-    }
-
-    /**
-     * Another pane took the focus. A window bar that shows says so at once; one put away has
-     * nothing to show, and what its refresh keeps in step waits for the stack to rest: it took
-     * 4 ms of the first frame of a slide between places (pong, 12-23).
-     */
-    private void refreshBarOnFocus() {
-        View host = findViewById(R.id.terminal_window_bar_host);
-        if (host == null || host.getVisibility() == View.VISIBLE || mTilingDesktop == null) {
-            refreshTerminalWindowBar();
-            return;
-        }
-        mShellActivityHandler.removeCallbacks(mHiddenBarRefresh);
-        mShellActivityHandler.postDelayed(mHiddenBarRefresh,
+    private void refreshSurfacesOnFocus() {
+        mShellActivityHandler.removeCallbacks(mSurfacesOnFocus);
+        mShellActivityHandler.postDelayed(mSurfacesOnFocus,
             com.termux.app.tiling.desktop.StackMotion.MOVE_MS);
     }
 
-    private final Runnable mHiddenBarRefresh = new Runnable() {
+    private final Runnable mSurfacesOnFocus = new Runnable() {
         @Override public void run() {
             if (isFinishing() || isDestroyed()) return;
             if (mTilingDesktop != null && mTilingDesktop.pagesAreMoving()) {
                 mShellActivityHandler.postDelayed(this, com.termux.app.tiling.desktop.StackMotion.MOVE_MS);
                 return;
             }
-            refreshTerminalWindowBar();
+            refreshSurfaces();
         }
     };
 
-    /** Refresh visibility, labels, selection and the shared dock/keyboard glass treatment. */
-    public void refreshTerminalWindowBar() {
-        if (mWindowBarRefreshBatchDepth > 0) {
-            mWindowBarRefreshPending = true;
+    /**
+     * What stands behind and around the windows dressed for how things are now (the wallpaper's
+     * dim, the terminal's ground and frost, the frame, the keyboard's glass), and the Dock's
+     * weather with it. Inside {@link #batchSurfaceRefresh} it is only noted.
+     */
+    public void refreshSurfaces() {
+        if (mSurfaceRefreshBatchDepth > 0) {
+            mSurfaceRefreshPending = true;
             return;
         }
-        Trace.beginSection("Bar.refresh");
+        Trace.beginSection("Surface.refresh");
         try {
-            doRefreshTerminalWindowBar();
+            applyTerminalSurfaceAppearance();
+            refreshDockWeather();
         } finally {
             Trace.endSection();
         }
     }
 
-    /**
-     * Whether the window bar's frost is on screen drawn through the program, as the last top-pane
-     * frost pass reported it ({@code onWindowBarFrostEdge}); the bar's stroke stands down while
-     * it is.
-     */
-    private boolean mWindowBarFrostDrawsEdge;
-    /** Whether the window bar's glass laid the tint lighter at the last frost pass. */
-    private boolean mWindowBarChromeHole;
-    /** The window bar's glass, found once ({@code barIsChromeHole}). */
-    @Nullable private com.termux.app.chrome.BarGlassView mWindowBarGlass;
+    /** Depth of {@link #batchSurfaceRefresh}; while above zero a refresh is only noted. */
+    private int mSurfaceRefreshBatchDepth;
+    private boolean mSurfaceRefreshPending;
 
-    /** Depth of {@link #batchWindowBarRefresh}; while above zero a refresh is only noted. */
-    private int mWindowBarRefreshBatchDepth;
-    private boolean mWindowBarRefreshPending;
-
-    /**
-     * Runs {@code action} with the window bar's refresh held to one pass at its end. The bar
-     * re-reads everything it shows on every refresh, so a page change whose several syncs each
-     * ask for one — the status bar's height, the place's row, its look — pays for it once.
-     */
-    private void batchWindowBarRefresh(@NonNull Runnable action) {
-        mWindowBarRefreshBatchDepth++;
+    /** Runs {@code action} with every {@link #refreshSurfaces} it asks for held to one at its end. */
+    private void batchSurfaceRefresh(@NonNull Runnable action) {
+        mSurfaceRefreshBatchDepth++;
         try {
             action.run();
         } finally {
-            if (--mWindowBarRefreshBatchDepth == 0 && mWindowBarRefreshPending) {
-                mWindowBarRefreshPending = false;
-                refreshTerminalWindowBar();
+            if (--mSurfaceRefreshBatchDepth == 0 && mSurfaceRefreshPending) {
+                mSurfaceRefreshPending = false;
+                refreshSurfaces();
             }
         }
-    }
-
-    private void doRefreshTerminalWindowBar() {
-        View host = findViewById(R.id.terminal_window_bar_host);
-        com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
-        if (host == null || bar == null) return;
-        // Nested sections split Bar.refresh in a trace; the bar put away (Trmx) takes the
-        // Bar.hidden branch.
-        Trace.beginSection("Bar.bandLook");
-        syncHomeBandLook();
-        Trace.endSection();
-        // Status bar › Place changed (the editor's row, a settings return): the reach, the
-        // Terminal's top and the top pane's row are re-read on the one arrangement pass.
-        if (mStatusRow.placeChanged()) {
-            applyEdgeStacksAndInvalidate(arrangement().layout());
-        }
-        // Re-applied here, not only at setup, so a lazy-mode toggle takes effect on the
-        // settings-return refresh instead of waiting for the activity to be recreated.
-        Trace.beginSection("Bar.lazyClock");
-        applyLazyMode();
-        Trace.endSection();
-        boolean visible = isSplitPanesEnabled()
-            && !arrangement().layout().slot(Element.STATUS).hidden;
-        host.setVisibility(visible ? View.VISIBLE : View.GONE);
-        int chips = com.termux.app.wall.PaneWallPolicy.showsWindowChips(mLastWallPage)
-            && !mStatusRow.chipsKeptAway(mMarksLine.marksLookShown()) ? View.VISIBLE : View.GONE;
-        if (bar.getVisibility() != chips) bar.setVisibility(chips);
-        Trace.beginSection("Bar.borderSwipe");
-        mStatusBar.syncBorderStatusSwipe(visible);
-        Trace.endSection();
-        if (!visible) {
-            Trace.beginSection("Bar.hidden.surface");
-            applyTerminalSurfaceAppearance();
-            Trace.endSection();
-            // Idempotence: the widgets live inside the GONE host here, so nothing is shown either
-            // way — but updateStatusWidgets also owns starting and stopping the sampler, and
-            // skipping it would make that depend on which mode the user happens to be in.
-            Trace.beginSection("Bar.widgets");
-            mStatusBar.updateStatusWidgets();
-            Trace.endSection();
-            return;
-        }
-
-        com.termux.app.terminal.TerminalClockWidget clock = findViewById(R.id.terminal_clock_widget);
-        if (clock != null) {
-            if (mPreferences != null) {
-                clock.setStyle(mPreferences.getTopPaneClockStyle());
-                clock.setAlignment(mPreferences.getTopPaneClockAlignment());
-                clock.setUseAmPm(mPreferences.isTopPaneClockAmPmEnabled());
-                clock.setSeconds(mPreferences.isStatusClockSecondsEnabled());
-            }
-        }
-        // The slot places the clock's cell by the same alignment the widget draws with, so the
-        // two move together whether the change came from settings or the surface editor.
-        View slotView = findViewById(R.id.terminal_top_widget_area);
-        if (slotView instanceof com.termux.app.statusbar.TopPaneWidgetSlot) {
-            ((com.termux.app.statusbar.TopPaneWidgetSlot) slotView).setClockAlignment(
-                mPreferences == null ? null : mPreferences.getTopPaneClockAlignment());
-            // The Status bar card's Clock toggle; the collapsed bar hides the whole slot anyway.
-            ((com.termux.app.statusbar.TopPaneWidgetSlot) slotView).setClockShown(
-                mStatusBar.isStatusClockShown());
-        }
-        com.termux.app.statusbar.StatusBarStackedClockView stackedClock =
-            findViewById(R.id.terminal_status_column_clock);
-        if (stackedClock != null && mPreferences != null) {
-            stackedClock.setUseAmPm(mPreferences.isTopPaneClockAmPmEnabled());
-            // Only reachable while the panel is expanded: the widget slot the clock lives in is GONE
-            // in the collapsed bar, so this needs no state check of its own.
-            if (clock.getTag() == null) {
-                clock.setTag("wired");
-                clock.setOnClickListener(v -> openSystemClockApp());
-            }
-        }
-        Trace.beginSection("Bar.placeBar");
-        try {
-            refreshPlaceBar();
-        } finally {
-            Trace.endSection();
-        }
-
-        Trace.beginSection("Bar.glass");
-        try {
-            applyTerminalWindowBarGlass(host);
-        } finally {
-            Trace.endSection();
-        }
-
-        bindPlaceBadge(findViewById(R.id.terminal_sessions_indicator));
-
-        Trace.beginSection("Bar.chips");
-        try {
-            syncWindowBarItems(bar);
-        } finally {
-            Trace.endSection();
-        }
-        Trace.beginSection("Bar.widgets");
-        try {
-            mStatusBar.updateStatusWidgets();
-        } finally {
-            Trace.endSection();
-        }
-        // The tab a chip hangs from can move when the row re-lays out (a window opened, a label
-        // widened), so a live chip follows it instead of drifting off its anchor.
-        if (mRenameCoordinator != null && mRenameCoordinator.isActive())
-            mRenameCoordinator.reposition();
-    }
-
-    /**
-     * The window bar's glass, blur and style: the part of {@link #doRefreshTerminalWindowBar} a
-     * glass value moves, and all a Look editor drag's tick refreshes
-     * ({@link #refreshTerminalWindowBarGlass}).
-     */
-    private void applyTerminalWindowBarGlass(@NonNull View host) {
-        View background = findViewById(R.id.terminal_window_bar_background);
-        if (background != null && !topFadeTakesRedress()) {
-            background.setBackground(buildTerminalWindowBarBackground(host));
-            dressBarSideCard(host);
-        }
-        mStatusBar.applyStatusBarStyle(host);
-        applyTerminalWindowBarBackdropInsets();
-    }
-
-    /** The strip's glass behind the system bar, continuing the bar's, in the dress worn now. */
-    @NonNull
-    private Drawable buildStatusInsetStripSurface(@NonNull View host) {
-        float opacity = dockOpacityPercent() / 100f;
-        return mChrome.glass().statusBarExtensionSurface(opacity, 0f,
-            terminalWindowGlassStatusFraction(host),
-            STATUS_INSET_STRIP_CONTINUES_PANE_VEIL
-                ? com.termux.app.chrome.GlassBackdropCache.Band.WINDOW_BAR
-                : null);
-    }
-
-    /** The bar's own glass in the dress worn now; null where it wears none (on the plank). */
-    @Nullable
-    private Drawable buildTerminalWindowBarBackground(@NonNull View host) {
-        boolean joinsDock = mStatusBar.statusBarEdge() == PlaceLayout.Edge.BOTTOM;
-        boolean onPlank = (joinsDock && mStatusBarOnDockPlank) || frameStandsDown();
-        float opacity = mPreferences == null ? 1f
-            : dockOpacityPercent()
-                / 100f;
-        boolean capsuleStatusBar = isRoundedStyle(com.termux.app.place.SeamDress.Surface.STATUS);
-        // The capsule floats below the status bar as its own slab, so its glass spans the full
-        // pane height. The default pane merges with the behind-status glass, so it renders only
-        // the lower slice and the extension draws the rest.
-        // The edge rule is the model's: Docked, only the edge facing the opening keeps the
-        // line; the bar's screen edges and joins take none, and the strip behind the system
-        // status bar continues it where it leads. The capsule keeps it all round.
-        boolean stripContinues = statusInsetStripLead()
-            == com.termux.app.chrome.ChromeEdgeRule.TopLead.WINDOW_BAR;
-        int barStroke = capsuleStatusBar ? com.termux.app.chrome.ChromeEdgeRule.ALL
-            : chromeRimEdges(com.termux.app.place.ChromeShape.PieceId.STATUS);
-        return onPlank ? null
-            : joinsDock
-                ? mChrome.glass().dockSurface(opacity, 0f, 1f, false,
-                    mChrome.glass().statusTintStrength())
-                : mChrome.glass().statusBarSurface(opacity,
-                    capsuleStatusBar || mStatusBar.isStatusBarVertical() || !stripContinues
-                        ? 0f : terminalWindowGlassStatusFraction(host), 1f, barStroke,
-                    com.termux.app.chrome.GlassBackdropCache.Band.WINDOW_BAR,
-                    // While the bar's frost draws the gathered light along the same outline,
-                    // as the last frost pass found it, the bar lays no stroke beside it.
-                    mWindowBarFrostDrawsEdge);
-    }
-
-    /**
-     * {@link #refreshTerminalWindowBar} for a Frost, Opacity or Tint drag's tick: the bar's glass
-     * only. The rest of the refresh (the window chips, the clock, the place bar, the label poll)
-     * reads nothing a glass value moves; the release's full pass runs it once.
-     */
-    private void refreshTerminalWindowBarGlass() {
-        View host = findViewById(R.id.terminal_window_bar_host);
-        if (host == null || host.getVisibility() != View.VISIBLE) return;
-        applyTerminalWindowBarGlass(host);
-    }
-
-    /**
-     * {@link #refreshTerminalWindowBar} for focus moved to another pane of the window on screen
-     * ({@code PaneFocusNotice.Kind.PANE}): the window chips and their label poll only. A bar put
-     * away takes the full pass.
-     */
-    private void refreshTerminalWindowBarChips() {
-        if (mWindowBarRefreshBatchDepth > 0) {
-            mWindowBarRefreshPending = true;
-            return;
-        }
-        View host = findViewById(R.id.terminal_window_bar_host);
-        com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
-        if (host == null || bar == null) return;
-        if (host.getVisibility() != View.VISIBLE) {
-            refreshTerminalWindowBar();
-            return;
-        }
-        Trace.beginSection("Bar.chipsOnly");
-        try {
-            syncWindowBarItems(bar);
-            if (mRenameCoordinator != null && mRenameCoordinator.isActive())
-                mRenameCoordinator.reposition();
-        } finally {
-            Trace.endSection();
-        }
-    }
-
-    /**
-     * Push the current window list — labels, selection and working state — into {@code bar}.
-     * Split out of {@link #refreshTerminalWindowBar()} so the shell-activity refresh can update
-     * the pills without redoing the bar's glass, blur and palette work several times a second.
-     */
-    private void syncWindowBarItems(
-            @NonNull com.termux.app.terminal.TerminalWindowBar bar) {
-        // The window chips (the display window's at its place among the terminal windows', ADR
-        // 0008 amended 2026-10-19, then the Home floats), built once and dressed once: every
-        // window's shells, the floats' included, are observed once for this refresh's marks, and
-        // the bar shows the chips as they come out of that.
-        com.termux.app.chrome.WindowChips<com.termux.app.terminal.TerminalPaneController.Window>
-            chips = windowChips();
-        // The Terminal's windows on the bar; the Home floats follow them.
-        java.util.Map<com.termux.app.terminal.TerminalPaneController.Window,
-            com.termux.app.terminal.TerminalWindowBar.WindowItem> floatItems =
-                new java.util.HashMap<>();
-        java.util.List<com.termux.app.terminal.TerminalWindowBar.WindowItem> items =
-            windowChipItems(chips, floatItems);
-        int selected = chips.selected(com.termux.app.chrome.WindowChips.Surface.BAR);
-        mMarksLine.setWindowAttention(chips, items);
-        // The bar lists the Terminal's own windows; the floats are Home's chips (#295).
-        items = new java.util.ArrayList<>(
-            items.subList(0, chips.count(com.termux.app.chrome.WindowChips.Surface.BAR)));
-        // On a Display page the bar shows no terminal window chips (A3c2): the status widgets
-        // beside them stay; the terminal chips come back with the wall's return to the Terminal page.
-        // #192: the Display page's chips are the display's apps, one each; none when empty.
-        // The window in front, for the scene's wake on a switch: its identity, not its chip's text,
-        // which follows the running command.
-        java.util.List<com.termux.app.chrome.WindowChips.Chip<
-            com.termux.app.terminal.TerminalPaneController.Window>> chipList = chips.chips();
-        Object frontWindow = selected >= 0 && selected < chipList.size()
-            && chipList.get(selected).window != null ? (Object) chipList.get(selected).window.id : null;
-        if (isDisplayWindowInFront()) {
-            items = displayAppItems();
-            selected = displayAppChips().selected();
-            frontWindow = selected >= 0 ? "display " + selected : null;
-        }
-        // The row's own windows can be dragged to reorder, Linux windows' chips among them: not
-        // the Home floats' or minimised Linux windows' after them. The same on both halves.
-        bar.setMovableChipCount(items.isEmpty() || isDisplayWindowInFront() ? 0
-            : Math.min(items.size(), rowWindowCount()));
-        bar.setWindows(items, selected);
-        syncFontToggle();
-        refreshPageGlyphsIfWindowsMoved();
-        mMarksLine.syncMarksLine();
-        if (mScene != null) mScene.onFocusedWindow(frontWindow);
-        com.termux.app.statusbar.StatusBarWindowColumn windowColumn =
-            findViewById(R.id.terminal_status_window_column);
-        if (windowColumn != null) windowColumn.setWindows(items, selected);
-    }
-
-    /**
-     * The chip for the terminal window {@code window} at {@code index} — a row's window or a Home
-     * float — its marks read from this refresh's observation of its shells; {@code seen} when the
-     * user is looking at it.
-     */
-    @NonNull
-    private com.termux.app.terminal.TerminalWindowBar.WindowItem windowItem(
-            @NonNull com.termux.app.terminal.TerminalPaneController.Window window, int index,
-            boolean seen, long now) {
-        TerminalSession session = mPaneController.windowActiveSession(window);
-        com.termux.terminal.TerminalEmulator progress = windowProgressReporter(window, now);
-        com.termux.app.terminal.TerminalWindowBar.WindowItem built =
-            buildWindowItem(session, index, mPaneController.windowName(window));
-        return built
-            .withBusy(progress != null)
-            .withProgress(progress == null || progress.getProgressState()
-                    == com.termux.terminal.TerminalEmulator.PROGRESS_STATE_INDETERMINATE
-                    ? com.termux.app.terminal.TerminalWindowBar.WindowItem.NO_PERCENTAGE
-                    : progress.getProgressValue(),
-                progress != null && progress.getProgressState()
-                    == com.termux.terminal.TerminalEmulator.PROGRESS_STATE_ERROR)
-            .withStatus(windowProgramStatus(window, built.label));
-    }
-
-    /** What a program in {@code window} reports about itself; null when none has anything but idle. */
-    @Nullable
-    private com.termux.app.terminal.TerminalWindowBar.WindowItem.Status windowProgramStatus(
-            @NonNull com.termux.app.terminal.TerminalPaneController.Window window,
-            @NonNull String windowLabel) {
-        java.util.List<TerminalSession> shells = mPaneController.shellsOf(window);
-        java.util.ArrayList<com.termux.terminal.ProgramStatusStore> stores =
-            new java.util.ArrayList<>(shells.size());
-        for (TerminalSession shell : shells) {
-            TerminalEmulator emulator = shell.getEmulator();
-            stores.add(emulator == null ? null : emulator.getProgramStatus());
-        }
-        return com.termux.app.terminal.ProgramStatusLabel.forWindow(stores, windowLabel);
     }
 
     /**
      * An agent's own report about its pane, from {@code launcherctl agent}. Authoritative, so the
-     * chips and the browser are repainted straight away rather than at the next poll.
+     * headers and the browser are repainted straight away rather than at the next poll.
      */
     void reportAgentStatus(@NonNull TerminalSession pane, @Nullable String agent,
                            @Nullable com.termux.app.terminal.AgentStatus.State state) {
@@ -33249,31 +30592,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (pid < 1 || mPaneController == null) return;
         if (mScene != null) mScene.onBell(mPaneController.getViewForSession(session));
         if (mShellWatch != null) mShellWatch.bell(pid);
-    }
-
-    /**
-     * The emulator in {@code window} that is reporting progress (OSC 9;4), or null when none is.
-     * The first reporting shell wins: a window's pill has one ring.
-     */
-    @Nullable
-    private com.termux.terminal.TerminalEmulator windowProgressReporter(
-            @NonNull com.termux.app.terminal.TerminalPaneController.Window window, long nowMs) {
-        if (mPaneController == null) return null;
-        for (TerminalSession shell : mPaneController.shellsOf(window)) {
-            com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
-            if (emulator == null || emulator.getProgressState()
-                == com.termux.terminal.TerminalEmulator.PROGRESS_STATE_NONE) continue;
-            // A report belongs to the command that made it. A program killed part-way through never
-            // sends the closing "OSC 9;4;0", and its ring would then turn for the rest of the
-            // session; once the shell itself has the terminal back there is nothing left to report
-            // on. Only a reading fresh enough to still mean something may retire a report.
-            com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
-                foregroundOf(shell.getPid());
-            if (info != null && info.idle && nowMs - info.atMs
-                <= com.termux.app.terminal.shellwatch.WindowForegroundResolver.WORKING_TTL_MS) continue;
-            return emulator;
-        }
-        return null;
     }
 
     /** Whether {@code shell} has a full-screen application on the alternate screen buffer. */
@@ -33425,6 +30743,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void refreshTrmxMarks() {
         if (mTilingDesktop == null) return;
         if (mShellWatch != null) mShellWatch.onScreenChanged();
+        if (mScene != null) mScene.onFocusedWindow(mTilingDesktop.frontPaneId());
         mTilingDesktop.refreshMarks();
     }
 
@@ -33448,61 +30767,27 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * One coalesced window-bar refresh, for news that changes what a chip shows without being output
+     * One coalesced refresh of the pane headers, for news that changes what one shows without being output
      * of its own — an agent retitling its pane. Deliberately not routed through
      * {@link #noteShellActivity}: a title is not activity, and counting it as such would ring a
      * plain shell that only renamed its window.
      */
-    void scheduleWindowBarRefresh() {
+    void scheduleHeaderRefresh() {
         if (mShellActivityRefreshPending) return;
         mShellActivityRefreshPending = true;
         mShellActivityHandler.postDelayed(mShellActivityRefresh, SHELL_ACTIVITY_REFRESH_MS);
     }
 
-    private void refreshShellActivityIndication() {
+    private void runHeaderRefresh() {
         mShellActivityRefreshPending = false;
         // A shell's title or folder changed: the pane headers say it (Trmx).
         if (mTilingDesktop != null) mTilingDesktop.refreshHeaders();
         // A desktop shell's title may have moved: Shell watch reads its agent rules again.
         if (mShellWatch != null) mShellWatch.lookSoon();
-        com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
-        if (bar != null && isSplitPanesEnabled()) syncWindowBarItems(bar);
     }
 
     /**
-     * Build a window pill label following the priority: open file basename (editors) &gt; foreground
-     * process name &gt; directory basename (idle). Falls back to the title/cwd label when foreground
-     * detection has no data yet. Collects the pane pid into {@code foregroundPids} for the next
-     * resolver poll.
-     */
-    @NonNull
-    private com.termux.app.terminal.TerminalWindowBar.WindowItem buildWindowItem(
-            @Nullable TerminalSession session, int index, @Nullable String windowName) {
-        if (session == null) {
-            return windowName == null
-                ? com.termux.app.terminal.TerminalWindowBar.itemFor(this, null, index)
-                : com.termux.app.terminal.TerminalWindowBar.itemForNamed(this, windowName, null);
-        }
-        int pid = session.getPid();
-        com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
-            foregroundOf(pid);
-        // A user-given name outranks every derived label: the whole point of naming a window is that
-        // its tab stops changing under you as the foreground process comes and goes.
-        if (windowName != null) {
-            String process = info != null && !info.idle ? glyphProcessFor(info)
-                : com.termux.app.terminal.TerminalWindowBar.processName(session.getTitle());
-            return com.termux.app.terminal.TerminalWindowBar.itemForNamed(this, windowName, process);
-        }
-        if (info != null && !info.idle && info.processName != null) {
-            return com.termux.app.terminal.TerminalWindowBar.itemForForegroundProcess(this,
-                glyphProcessFor(info), info.openFile);
-        }
-        // Idle or not yet resolved: directory basename via the existing title/cwd derivation.
-        return com.termux.app.terminal.TerminalWindowBar.itemFor(this, session, index);
-    }
-
-    /**
-     * The name the chip should wear for a resolved foreground: the agent the argv identifies when
+     * The name a header should wear for a resolved foreground: the agent the argv identifies when
      * procfs only saw its runtime ({@code node} hosting Claude Code, {@code npx} hosting Codex),
      * otherwise the process name itself. An agent's own name is the one the glyph table knows.
      */
@@ -33525,40 +30810,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Whether anything showing the CPU and RAM readings is on screen, for the sampler's pause
-     * (StatsPollCadence): the open stats card or the status bar, on Home as on a window (#91).
+     * (StatsPollCadence): the Dock's reading (#428).
      */
     private boolean statsConsumerVisible() {
-        boolean cardShowing = mStatusCardHost.isShowing() && mStatsCardView != null;
-        View barHost = findViewById(R.id.terminal_window_bar_host);
-        // The Trmx bar's reading slot is a reading on screen of its own (#428).
-        return cardShowing || (mControlBar != null && mControlBar.readingWantsSampler())
-            || (barHost != null && barHost.getVisibility() == View.VISIBLE);
+        return mControlBar != null && mControlBar.readingWantsSampler();
     }
 
     /** The sampler follows whether anything shows its readings ({@link #statsConsumerVisible}). */
     private void syncStatsConsumer() {
         if (mStatsController != null) mStatsController.setConsumerVisible(statsConsumerVisible());
-    }
-
-    /**
-     * The AI glyph has no preference behind it. It is a live state, not a choice: it appears while a
-     * model is resident and greys out on its way back off screen, so it is wired once and left to
-     * its own visibility rule.
-     */
-    private void ensureAiIndicatorController() {
-        com.termux.app.statusbar.StatusBarWidgetView ai = findViewById(R.id.terminal_status_widget_ai);
-        if (ai == null) return;
-        if (mAiIndicatorController == null) {
-            mAiIndicatorController = new com.termux.app.statusbar.AiIndicatorController(ai,
-                () -> mStatusBar.syncRowDots());
-            ai.setOnClickListener(view -> {
-                Intent intent = com.termux.app.activities.SettingsDoor.plain(this);
-                intent.putExtra(com.termux.app.activities.SettingsActivity.EXTRA_OPEN_TAI_SETTINGS, true);
-                startActivity(intent);
-            });
-        }
-        mAiIndicatorController.start();
-        mAiIndicatorController.refresh();
     }
 
     /** The sampling cadence, stretched in lazy mode. */
@@ -33570,23 +30830,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mPreferences != null && mPreferences.isLazyModeEnabled();
     }
 
-    /**
-     * Pushes the lazy-mode toggle to every consumer that caches it — the window bar and the clock;
-     * the stats sampler reads {@link #isLazyModeEnabled()} on each cadence instead.
-     */
-    private void applyLazyMode() {
-        boolean lazy = isLazyModeEnabled();
-        com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
-        if (bar != null) bar.setLazyMode(lazy);
-        com.termux.app.terminal.TerminalClockWidget clock = findViewById(R.id.terminal_clock_widget);
-        if (clock != null) clock.setLazyMode(lazy);
-    }
-
-    private int mSeenDirectCpu;
-    @Nullable private com.termux.privileged.PrivilegedChoice.Status mSeenBackendStatus;
-    private com.termux.app.statusbar.StatusStatNeedsPolicy.Access mSeenGpuAccess =
-        com.termux.app.statusbar.StatusStatNeedsPolicy.Access.UNKNOWN;
-
     private com.termux.app.statusbar.SystemStatsController ensureStatsController() {
         if (mStatsController == null) {
             mStatsController = new com.termux.app.statusbar.SystemStatsController(this, this::onStatsUpdated);
@@ -33594,87 +30837,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mStatsController;
     }
 
-    /**
-     * The one callback behind two surfaces with opposite needs. The card is a monitor and gets the raw
-     * snapshot at whatever cadence it asked for; the bar is a glance and goes through the smoothers,
-     * which repaint it on their own calm rhythm and, in the common case, say "nothing changed" so no
-     * view is touched at all.
-     */
     private void onStatsUpdated(@NonNull com.termux.app.statusbar.SystemStatsController.Stats stats) {
-        long nowMs = android.os.SystemClock.uptimeMillis();
-        // What the phone lets the app read decides whether CPU and GPU stand greyed or show; the
-        // bar is redrawn once when that is learned, not per sample.
-        com.termux.privileged.PrivilegedChoice.Status backendStatus =
-            com.termux.privileged.PrivilegedBackendManager.getInstance().currentStatus();
-        if (stats.directCpu != mSeenDirectCpu || stats.gpuAccess != mSeenGpuAccess
-            || backendStatus != mSeenBackendStatus) {
-            mSeenDirectCpu = stats.directCpu;
-            mSeenGpuAccess = stats.gpuAccess;
-            mSeenBackendStatus = backendStatus;
-            mStatusBar.updateStatusWidgets();
-        }
-        com.termux.app.statusbar.StatusBarWidgetView cpu = findViewById(R.id.terminal_status_widget_cpu);
-        com.termux.app.statusbar.StatusBarWidgetView ram = findViewById(R.id.terminal_status_widget_ram);
-        // The GPU smoother is fed while the switch is on, shown or not: a hidden widget learns it
-        // can show from the first sample that reads a load, and the bar is redrawn once on that
-        // change (and when the reading goes away), not per sample.
-        if (mPreferences != null && mPreferences.isStatusWidgetGpuEnabled()) {
-            com.termux.app.statusbar.StatusBarWidgetView gpu = findViewById(R.id.terminal_status_widget_gpu);
-            boolean gpuKnownBefore = mBarGpuSmoother.publishedPercent()
-                != com.termux.app.statusbar.StatusBarStatSmoother.UNKNOWN;
-            int gpuLoad = stats.hardware != null
-                ? stats.hardware.gpuBusyPercent : com.termux.app.statusbar.StatusBarStatSmoother.UNKNOWN;
-            boolean gpuChanged = mBarGpuSmoother.offer(gpuLoad, nowMs);
-            boolean gpuKnown = mBarGpuSmoother.publishedPercent()
-                != com.termux.app.statusbar.StatusBarStatSmoother.UNKNOWN;
-            if (gpuKnown != gpuKnownBefore) {
-                mStatusBar.updateStatusWidgets();
-            } else if (gpuChanged && gpu != null && gpu.getVisibility() == View.VISIBLE) {
-                gpu.setValue(mBarGpuSmoother.text());
-            }
-        }
-        // The smoothers feed the bar's widgets, on Home as on a window (#91).
-        if (cpu != null && cpu.getVisibility() == View.VISIBLE
-            && mBarCpuSmoother.offer(stats.cpuPercent, nowMs)) {
-            cpu.setValue(mBarCpuSmoother.text());
-        }
-        if (ram != null && ram.getVisibility() == View.VISIBLE) {
-            int memPct = stats.memTotalKb > 0
-                ? (int) Math.round(100.0 * stats.memUsedKb / stats.memTotalKb) : -1;
-            if (mBarMemorySmoother.offer(memPct, nowMs)) ram.setValue(mBarMemorySmoother.text());
-        }
-        if (mStatsCardView != null && mStatusCardHost.isShowing()) {
-            mStatsCardView.bind(stats);
-        }
-        if (mControlBar != null) mControlBar.onStats(stats, nowMs);
-    }
-
-    private void toggleStatsCard(@NonNull View anchor) {
-        if (mStatusCardHost.isShowing()) {
-            // Keyed on the card, not the tapped widget: CPU and RAM both open this one card.
-            boolean same = mStatusCardHost.isShowingContent(mStatsCardView);
-            mStatusCardHost.dismiss();
-            if (same) return;
-        }
-        if (mStatsCardView == null) {
-            mStatsCardView = new com.termux.app.statusbar.SystemStatsCardView(this);
-        }
-        detachFromParent(mStatsCardView);
-        mStatsCardView.bind(ensureStatsController().latest());
-        ensureStatsController().start(statsInterval(STATS_CARD_INTERVAL_MS), true, true);
-        setWidgetAccent(anchor, true);
-        mStatusCardHost.setDropEdge(findViewById(R.id.terminal_window_bar_host));
-        mStatusCardHost.setEdge(mStatusBar.statusBarEdge());
-        mStatusCardHost.show(anchor, mStatsCardView, mStatusBar.statusCardStyleProvider(), () -> {
-            setWidgetAccent(anchor, false);
-            if (mStatsController != null
-                && mPreferences != null
-                && (mPreferences.isStatusWidgetCpuEnabled() || mPreferences.isStatusWidgetRamEnabled()
-                    || mPreferences.isStatusWidgetGpuEnabled())) {
-                mStatsController.start(statsInterval(STATS_BAR_INTERVAL_MS), false,
-                    mPreferences.isStatusWidgetGpuEnabled());
-            }
-        });
+        if (mControlBar != null) mControlBar.onStats(stats, android.os.SystemClock.uptimeMillis());
     }
 
     /** Overview: opened by the status bar's session chip and overview.toggle, closed by the same tap. */
@@ -33717,16 +30881,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * rail and Overview.
      */
     private int trmxCutoutClearPx(int cutoutPx) {
-        com.termux.app.statusbar.StatusRowKeepOut.Mode mode = mPreferences == null
-            ? com.termux.app.statusbar.StatusRowKeepOut.Mode.AUTO
-            : com.termux.app.statusbar.StatusRowKeepOut.Mode.fromPreference(
+        com.termux.app.chrome.CameraHoleGeometry.Mode mode = mPreferences == null
+            ? com.termux.app.chrome.CameraHoleGeometry.Mode.AUTO
+            : com.termux.app.chrome.CameraHoleGeometry.Mode.fromPreference(
                 mPreferences.getStatusBarCutoutMode());
         int room = Math.round(dpToPx(mPreferences == null
             ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_STATUS_BAR_CUTOUT_MARGIN
             : mPreferences.getStatusBarCutoutMargin()));
         return com.termux.app.controlbar.ControlBarPlacement.cutoutClearPx(
-            mode == com.termux.app.statusbar.StatusRowKeepOut.Mode.OFF,
-            mode == com.termux.app.statusbar.StatusRowKeepOut.Mode.CUSTOM, cutoutPx, room);
+            mode == com.termux.app.chrome.CameraHoleGeometry.Mode.OFF,
+            mode == com.termux.app.chrome.CameraHoleGeometry.Mode.CUSTOM, cutoutPx, room);
     }
 
     /** The Switcher's seams (Trmx spec B): the tiling desktop's stack and focus, for a flick. */
@@ -34193,7 +31357,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             promptPageRename(mPaneController.windowName(window), text -> {
                 if (mPaneController == null) return;
                 mPaneController.setWindowName(window, text);
-                refreshTerminalWindowBar();
                 renamed.run();
             });
             return;
@@ -34476,18 +31639,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mOverview != null && mOverview.isOpen();
     }
 
-    private void setWidgetAccent(@NonNull View anchor, boolean accent) {
-        if (anchor instanceof com.termux.app.statusbar.StatusBarWidgetView) {
-            ((com.termux.app.statusbar.StatusBarWidgetView) anchor).setAccent(accent);
-        }
-    }
-
-    private static void detachFromParent(@NonNull View view) {
-        if (view.getParent() instanceof ViewGroup) {
-            ((ViewGroup) view.getParent()).removeView(view);
-        }
-    }
-
     @NonNull
     private com.termux.app.statusbar.WeatherController ensureWeatherController() {
         if (mWeatherController == null) {
@@ -34497,29 +31648,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void onWeatherUpdated(@NonNull com.termux.app.statusbar.WeatherController.Weather weather) {
-        com.termux.app.statusbar.StatusBarWidgetView widget = findViewById(R.id.terminal_status_widget_weather);
-        if (widget != null && widget.getVisibility() == View.VISIBLE) {
-            if (weather.valid) {
-                widget.setWeatherIcon(com.termux.app.statusbar.WeatherIcons.forCode(
-                    weather.currentCode, weather.currentIsDay));
-                boolean fahrenheit = mPreferences != null
-                    && mPreferences.isStatusWidgetWeatherFahrenheit();
-                // The temperature with the degree glyph; a side bar's chip has room for the
-                // number alone.
-                widget.setValue(mStatusBar.isStatusBarVertical()
-                    ? com.termux.app.statusbar.WeatherController.formatTempBare(
-                        weather.currentC, fahrenheit)
-                    : com.termux.app.statusbar.WeatherController.formatTemp(
-                        weather.currentC, fahrenheit));
-            } else {
-                widget.setValue(mStatusBar.isStatusBarVertical() ? "--" : "--°");
-            }
-        }
-        if (mWeatherCardView != null && mStatusCardHost.isShowing()) {
-            mWeatherCardView.setLocationAsk(weatherNeedsLocation() ? this::askWeatherLocation : null);
-            mWeatherCardView.bind(weather);
-        }
         if (mControlBar != null) mControlBar.onWeather(weather);
+    }
+
+    /**
+     * The Dock's weather kept current while the launcher stays in front, which nothing else times:
+     * the forecast is shown again (its unit may have changed) and fetched once it is stale.
+     */
+    private void refreshDockWeather() {
+        if (mControlBar != null && mControlBar.readingWantsWeather())
+            ensureWeatherController().refreshIfStale();
     }
 
     /** The weather is for where the phone is, and Android does not let the launcher know that yet. */
@@ -34542,26 +31680,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mWeatherLocationAsked = true;
         androidx.core.app.ActivityCompat.requestPermissions(this, new String[] {permission},
             REQUEST_CODE_WEATHER_LOCATION);
-    }
-
-    private void toggleWeatherCard(@NonNull View anchor) {
-        if (mStatusCardHost.isShowing()) {
-            boolean same = mStatusCardHost.isShowingContent(mWeatherCardView);
-            mStatusCardHost.dismiss();
-            if (same) return;
-        }
-        if (mWeatherCardView == null) {
-            mWeatherCardView = new com.termux.app.statusbar.WeatherCardView(this);
-        }
-        detachFromParent(mWeatherCardView);
-        mWeatherCardView.setLocationAsk(weatherNeedsLocation() ? this::askWeatherLocation : null);
-        mWeatherCardView.bind(ensureWeatherController().cache());
-        ensureWeatherController().refreshIfStale();
-        setWidgetAccent(anchor, true);
-        mStatusCardHost.setDropEdge(findViewById(R.id.terminal_window_bar_host));
-        mStatusCardHost.setEdge(mStatusBar.statusBarEdge());
-        mStatusCardHost.show(anchor, mWeatherCardView, mStatusBar.statusCardStyleProvider(),
-            () -> setWidgetAccent(anchor, false));
     }
 
     /**
@@ -34652,10 +31770,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.AnimationSpeed.scale(this, durationMs);
     }
 
+    /** How long a window's arrival travels, before the motion speed the user chose. */
+    private static final long WINDOW_SWITCH_MS = 560L;
+
     /** Session switch: the same arrival on the vertical axis. */
     void animateTerminalSessionArrival(int direction) {
         animateTerminalArrival(direction, false,
-            windowSwitchMs(com.termux.app.terminal.TerminalWindowBar.WINDOW_SWITCH_ANIMATION_DURATION_MS));
+            windowSwitchMs(WINDOW_SWITCH_MS));
     }
 
     /**
@@ -35464,87 +32585,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         openTrmxTerminal();
     }
 
-    /** A fresh terminal window of the stack, wherever the wall is (the entry's New window). */
-    private void createRowWindow() {
-        openTrmxTerminal();
-    }
-
     /**
-     * Seam for the window bar's ×: close the window at {@code index} of the current session, kill
+     * Close the window at {@code index} of the current session, kill
      * its panes, and close the session with it when it was the last one. False when there is no
-     * such window. Closing a window that is not the visible one leaves the view where it is — only
-     * the closed window's slot in the strip goes.
+     * such window. Closing a window that is not the visible one leaves the view where it is.
      */
     boolean closeWindow(int index) {
         return false;
     }
 
-    /**
-     * Home floats came, went, were minimised or restored: what shows them follows, the
-     * Terminal's chips for them among it.
-     */
+    /** Home floats came, went, were minimised or restored: what stands around them follows. */
     private void onHomeFloatsChangedInActivity() {
-        refreshTerminalWindowBar();
+        refreshSurfaces();
         scheduleArrangementAutosave();
-    }
-
-    /**
-     * The window chips as they stand now ({@link com.termux.app.chrome.WindowChips}), seen from
-     * Home while Home shows: the current row's windows, the display
-     * window's at its place, the one in front; then the Home floats in the order they were
-     * opened, each minimised or not, on a page or not, in focus or not. Nothing is observed here.
-     */
-    @NonNull
-    private com.termux.app.chrome.WindowChips<com.termux.app.terminal.TerminalPaneController.Window>
-            windowChips() {
-        com.termux.app.chrome.WindowChips<com.termux.app.terminal.TerminalPaneController.Window>
-            chips = new com.termux.app.chrome.WindowChips<>(currentWallPlace(), false,
-                java.util.Collections.<com.termux.app.terminal.TerminalPaneController.Window>
-                    emptyList(), 0);
-        if (mPaneController == null) return chips;
-        return chips;
-    }
-
-    /**
-     * Every window chip, dressed once, in its order: a terminal window's marks — a row window's
-     * and a Home float's alike — read from this refresh's one observation of its shells, the
-     * display window's chip named after its app, a float's carrying its page. In the Terminal the
-     * window in front is the one the user is looking at, and so acknowledged; nobody looks at a
-     * row window from Home, whichever surface shows its chip there, while the float in focus
-     * there is in plain sight.
-     */
-    @NonNull
-    private java.util.List<com.termux.app.terminal.TerminalWindowBar.WindowItem> windowChipItems(
-            @NonNull com.termux.app.chrome.WindowChips<
-                com.termux.app.terminal.TerminalPaneController.Window> chips,
-            @Nullable java.util.Map<com.termux.app.terminal.TerminalPaneController.Window,
-                com.termux.app.terminal.TerminalWindowBar.WindowItem> floatItemsOut) {
-        java.util.List<com.termux.app.chrome.WindowChips.Chip<
-            com.termux.app.terminal.TerminalPaneController.Window>> list =
-                chips.chips();
-        java.util.List<com.termux.app.terminal.TerminalWindowBar.WindowItem> items =
-            new java.util.ArrayList<>(list.size());
-        if (list.isEmpty() || mPaneController == null) return items;
-        long now = android.os.SystemClock.uptimeMillis();
-        // The bar on Home shows the same chips (#90), but nobody looks at a row window from
-        // there: its attention marks stay until the window is in front in the Terminal.
-        boolean home = mPages.isCommitted(com.termux.app.page.PageKind.HOME);
-        boolean looking = !home;
-        boolean onDisplay = looking && isDisplayWindowInFront();
-        int current = -1;
-        com.termux.app.terminal.TerminalPaneController.Window focusedFloat =
-            home ? mPaneController.focusedHomeFloat() : null;
-        for (com.termux.app.chrome.WindowChips.Chip<
-                com.termux.app.terminal.TerminalPaneController.Window> chip : list) {
-            com.termux.app.terminal.TerminalPaneController.Window window = chip.window;
-            if (window == null) {
-                items.add(displayWindowItem());
-            } else if (chip.kind == com.termux.app.chrome.WindowChips.Kind.WINDOW) {
-                boolean seen = looking && chip.index == current && !onDisplay;
-                items.add(windowItem(window, chip.index, seen, now));
-            }
-        }
-        return items;
     }
 
     /** What the Terminal widgets' coordinator reads and does through the activity. */
@@ -35948,9 +33001,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         mStackOverview = stackOverview;
         // The wall was built before the desktop: it drops its Terminal, Display and Assistant
-        // cells now, and Home's page dots name Home's pages alone.
+        // cells now.
         if (mPaneWallController != null) mPaneWallController.refreshPages();
-        refreshPageGlyphs();
     }
 
     @Nullable private com.termux.app.things.PinchWatch mPagesPinch;
@@ -36219,13 +33271,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             @Override public boolean toggleKeyboard(long linuxId) {
                                 return mLinuxWindows != null && toggleLauncherKeyboard();
                             }
-                            // The app's name, as the window chip reads it, for the Dock's window mark.
+                            // The app's name, for the Dock's window mark.
                             @Nullable @Override public String appName(long linuxId) {
                                 com.termux.app.wayland.LinuxWindowsController.Chip chip =
                                     mLinuxWindows == null ? null : mLinuxWindows.chip(linuxId);
                                 return chip == null || chip.label.isEmpty() ? null : chip.label;
                             }
-                            // The window chip's icon, from the same owner (#419), for its tab.
+                            // The window's icon, from the same owner (#419), for its tab.
                             @Nullable @Override public android.graphics.Bitmap icon(long linuxId) {
                                 if (mLinuxWindows == null) return null;
                                 android.graphics.Bitmap icon = mLinuxWindows.windowIcon(linuxId,
@@ -36539,9 +33591,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         mControlBar.setModifiers(mExtraKeyModifiers);
-        // The reading slot builds on v1's sources and keeps the one sampler running only while it
-        // needs it (#428).
-        mStatusBar.setStatsKeepAlive(() -> mControlBar != null && mControlBar.readingWantsSampler());
+        // The reading slot keeps the one sampler running only while it needs it (#428).
         mControlBar.attachReadings(new ControlBarReadingHost());
         android.view.ViewGroup chromeLayer = com.termux.app.window.WindowLayers.host(this,
             com.termux.app.window.WindowLayer.CHROME);
@@ -37148,9 +34198,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return Math.max(mDisplayCornerRadiiPx[0], mDisplayCornerRadiiPx[1]);
     }
 
-    /** Home's own top inset (PageTopInsets.homeTopInsetPx), as the arrangement last read it. */
-    private int mHomeOwnTopInsetPx;
-
     /**
      * How far down the window the top bar's band reaches over Home ({@code home}) or a Workspace,
      * the status bar and cutout above it included; 0 when {@code held} is false or the window has
@@ -37203,12 +34250,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             pageTop = at[1] + wall.getPaddingTop();
         }
         mPaneWallController.wall().setHomeTopInsetPx(com.termux.app.controlbar.ControlBarPlacement
-            .homeTopInsetPx(mHomeOwnTopInsetPx, homeBar ? band : 0, pageTop));
+            .homeTopInsetPx(homeBar ? band : 0, pageTop));
         // A Workspace's panes start under its own bar, keyboard up or down.
         if (mTilingDesktop != null) mTilingDesktop.setTopBarBandPx(workspaceBand);
         syncTopRowShowsHistory();
-        // Under Trmx the AI page is a page of Home left of Home 1: it starts where Home 1 does.
-        mPaneWallController.wall().setAiPageFollowsHomeTop(mControlBar != null);
     }
 
     /** Where status stands (#492), an install from before the Status row read through its Reading switch. */
@@ -37239,8 +34284,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void samplerWanted(boolean wanted, boolean hardware, boolean card,
                                             boolean processes) {
-            // The hardware wish is the slot's own, kept whoever restarts the sampler (the status bar's
-            // refresh asks for its own and cannot switch it off).
             ensureStatsController().setSlotHardware(wanted && hardware);
             if (wanted) {
                 // The one sampler, at the bar's cadence (the card's while it is open); never a second.
@@ -37250,10 +34293,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 syncStatsConsumer();
             } else if (mStatsController != null) {
                 syncStatsConsumer();
-                boolean statusBarWants = mPreferences != null
-                    && (mPreferences.isStatusWidgetCpuEnabled() || mPreferences.isStatusWidgetRamEnabled()
-                        || mPreferences.isStatusWidgetGpuEnabled());
-                if (!statusBarWants) mStatsController.stop();
+                mStatsController.stop();
             }
         }
 
@@ -38613,7 +35653,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             close.run();
             return;
         }
-        String title = com.termux.app.statusbar.WindowControlRouter.closeAskName(glyphProcessFor(info),
+        String title = com.termux.app.terminal.CloseAsk.name(glyphProcessFor(info),
             session.getTitle());
         confirmCloseRunning(title == null
             ? getString(R.string.session_browser_close_unnamed)
@@ -38765,17 +35805,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             syncKeyTarget();
             if (mTermuxTerminalSessionActivityClient != null)
                 mTermuxTerminalSessionActivityClient.onFrontPaneMaybeChanged();
-            refreshBarOnFocus();
-            syncFontToggle();
+            refreshSurfacesOnFocus();
         }
 
         @Override public void onActivePaneMoved() {
             adoptActivePane();
             if (mTermuxTerminalSessionActivityClient != null)
                 mTermuxTerminalSessionActivityClient.onFrontPaneMaybeChanged();
-            // Another pane of the same window: the bar's glass, clock, widgets and place row read
-            // nothing the active pane moves, only its window chips do.
-            refreshTerminalWindowBarChips();
         }
 
         private void adoptActivePane() {
@@ -38799,7 +35835,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onTreeGeometryChanged() {
-            // Sizes only: the drawer, wall pages, wallpaper pan, window bar and page overview
+            // Sizes only: the drawer, wall pages, wallpaper pan and page overview
             // are keyed by which windows and sessions exist, never by split weights.
             android.os.Trace.beginSection("Drawer.geometryChanged");
             try {
@@ -38832,7 +35868,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (event == KeyboardOwner.Event.HOME_TERMINAL_TURNED_AWAY) {
                 // The keyboard rides out with the page it belongs to; the pager's rest records
                 // it for that page and gives the page in front its own (onHomePageAtRest). A
-                // turn with no slide to rest from (the page bar, a page added or removed)
+                // turn with no slide to rest from (a page added or removed)
                 // lands on the next frame.
                 View root = com.termux.app.window.WindowLayers.windowRoot(TermuxActivity.this);
                 if (root != null) {
@@ -38944,20 +35980,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean setActivePaneFontSize(int size) {
-            boolean set = TermuxActivity.this.setActivePaneFontSize(size);
-            syncFontToggle();
-            return set;
-        }
-
-        @Override public boolean activePaneCompact() {
-            return mPaneController != null && mPaneController.isActivePaneCompact();
+            return TermuxActivity.this.setActivePaneFontSize(size);
         }
 
         @Override public boolean toggleActivePaneCompact(int compactSize) {
-            boolean toggled = mPaneController != null
+            return mPaneController != null
                 && mPaneController.toggleActivePaneCompact(compactSize);
-            syncFontToggle();
-            return toggled;
         }
 
         @Override public boolean refreshPaneFontSizes() {
@@ -39337,8 +36365,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return getTermuxService();
         }
 
-        @Override public void scheduleWindowBarRefresh() {
-            TermuxActivity.this.scheduleWindowBarRefresh();
+        @Override public void scheduleHeaderRefresh() {
+            TermuxActivity.this.scheduleHeaderRefresh();
         }
 
         @Override public void noteShellActivity(@Nullable TerminalSession session) {
@@ -40678,9 +37706,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTermuxTerminalSessionActivityClient.onReloadActivityStyling();
         if (mTermuxTerminalViewClient != null)
             mTermuxTerminalViewClient.onReloadActivityStyling();
-        // Re-render the status widgets (weather unit, visibility) from possibly-changed prefs;
-        // updateStatusWidgets replays the weather cache through onWeatherUpdated.
-        refreshTerminalWindowBar();
+        refreshSurfaces();
         // To change the activity and drawer theme, activity needs to be recreated.
         // It will destroy the activity, including all stored variables and views, and onCreate()
         // will be called again. Extra keys input text, terminal sessions and transcripts will be preserved.
