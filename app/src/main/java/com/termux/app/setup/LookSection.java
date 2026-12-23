@@ -111,7 +111,7 @@ final class LookSection implements SetupSection {
 
         TextView replaces = SetupUi.text(context, 13f, false, SetupUi.onSurfaceVariant(page));
         Map<String, LinearLayout> cells = new LinkedHashMap<>();
-        // Two rows of three: each picture large enough to tell one Look from the next.
+        // Three to a row: each picture large enough to tell one Look from the next.
         LinearLayout row = null;
         for (String id : ids) {
             if (row == null || row.getChildCount() == 3) {
@@ -151,6 +151,12 @@ final class LookSection implements SetupSection {
                 ViewGroup.LayoutParams.MATCH_PARENT, 1f);
             if (row.getChildCount() > 0) params.setMarginStart(SetupUi.dp(context, 8));
             row.addView(cell, params);
+        }
+        // A last row that is not full keeps its Looks the size of the others.
+        while (row != null && row.getChildCount() < 3) {
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, 0, 1f);
+            params.setMarginStart(SetupUi.dp(context, 8));
+            row.addView(new android.widget.Space(context), params);
         }
         // Said once it is true: only a pick replaces a look someone made.
         replaces.setText(R.string.first_launch_look_line_updater);
