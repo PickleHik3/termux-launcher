@@ -20,6 +20,8 @@ Touch is tuned for full-screen programs, not only for a shell prompt.
   **Paste** and **More** open where your finger landed. **More** leads to the rest of the actions.
 - **In a plain shell** there is no mouse to hand over, so the hold starts text selection at the
   first haptic, and a drag before it scrolls.
+- **In a Terminal widget on Home** a hold edits the widget, as it does for any widget. With Home's
+  layout locked, it selects text.
 - **Two fingers** scroll or pinch. **Pinch** changes the focused pane's text size, with filtering
   so a two-finger scroll does not zoom by accident.
 - **A brisk two-finger flick** on a split pane swaps it with the pane across the edge you flick

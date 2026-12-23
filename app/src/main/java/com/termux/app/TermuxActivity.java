@@ -32968,6 +32968,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         @Override public void restartTerminalWidget(int widgetId) {
                             mTerminalWidgets.restart(widgetId);
                         }
+                        @Override public boolean isHomeLayoutLocked() {
+                            return mWidgetPaneController != null && mWidgetPaneController.isLayoutLocked();
+                        }
                     };
                 }
             });
