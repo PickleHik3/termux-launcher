@@ -61,6 +61,11 @@ public final class RetroEffectBinder {
             return false;
         }
 
+        /** Whether the view is a Workspace's tile, never seen without the veil; false for one on Home. */
+        default boolean tiled() {
+            return false;
+        }
+
         /**
          * Holds the view's finished picture, effect and all, as one layer while it moves
          * ({@code on}), multiplied by {@code scale} (RGB, white for nothing). A render effect is
@@ -463,7 +468,7 @@ public final class RetroEffectBinder {
 
     /**
      * The pane is on the move under {@code share} of the veil: its picture is held in a layer, and
-     * once there is any veil it is the picture for a whole one, scaled down on the layer
+     * once there is a veil to speak of it is the picture for a whole one, scaled down on the layer
      * as the veil comes and goes, so the program runs once for the whole move. The share to draw
      * it for: a Float still on Home keeps its own lines until the veil starts.
      */
@@ -474,9 +479,9 @@ public final class RetroEffectBinder {
             setDown();
             return share;
         }
-        // Any veil at all, however thin: a pane sliding in starts under next to none, and waiting
-        // for more would draw it for none first and for a whole one a frame or two later.
-        if (share > 0f) mCarried = true;
+        // A tile sliding in starts under next to no veil: waiting for more would draw it for none
+        // first and for a whole one a frame or two later.
+        if (RetroUniforms.movingShare(share) > 0f || (share > 0f && mShape.tiled())) mCarried = true;
         if (mCarried) RetroVeil.carryScale(mStyle, mAmount, share, mCarryScale);
         else java.util.Arrays.fill(mCarryScale, 1f);
         // Out of sight there is nothing to hold: the layer would be drawn, program and all, unseen.

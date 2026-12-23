@@ -305,6 +305,10 @@ public class RetroEffectBinderTest {
                 return whole.card(view, rect);
             }
 
+            @Override public boolean tiled() {
+                return true;
+            }
+
             @Override public boolean carries() {
                 return true;
             }
@@ -355,9 +359,9 @@ public class RetroEffectBinderTest {
         assertEquals("and its own size exactly", rest + 2, binder.mWraps);
     }
 
-    /** At Home the first Workspace waits under the Dock, in the window: it too is drawn once coming up. */
+    /** A Float on Home keeps its own lines while there is hardly a veil over it. */
     @Test
-    public void aPaneWaitingUnderTheDockIsDrawnOnceComingUp() {
+    public void aFloatOnHomeKeepsItsLinesThroughASmallDrag() {
         RetroVeilView veil = veil();
         veil.setLook(PaneRetroStyle.CRT, 1f);
         veil.setShare(0f);
@@ -370,16 +374,14 @@ public class RetroEffectBinderTest {
                 return true;
             }
         });
-        pane.setTranslationY(200f);
         binder.setStyle(PaneRetroStyle.CRT);
         int rest = binder.mWraps;
-        float[] shares = {0.01f, 0.12f, 0.6f, 1f};
-        for (int i = 0; i < shares.length; i++) {
-            pane.setTranslationY(150f - 50f * i);
-            veil.setShare(shares[i]);
+        for (int px = 1; px <= 4; px++) {
+            pane.setTranslationY(-4f * px);
+            veil.setShare(0.01f * px);
             binder.refresh();
         }
-        assertEquals("one picture for the whole way up", rest + 1, binder.mWraps);
+        assertEquals("no other picture", rest, binder.mWraps);
     }
 
     /**

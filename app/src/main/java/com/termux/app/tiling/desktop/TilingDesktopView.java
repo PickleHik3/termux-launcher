@@ -5048,6 +5048,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (line != null) line.invalidate();
         }
 
+        @Override public boolean tiled() {
+            return !mInFloat;
+        }
+
         @Override public boolean historyBand() {
             return mBareHistory && (terminalReachesUp() || terminalReachesDown());
         }
