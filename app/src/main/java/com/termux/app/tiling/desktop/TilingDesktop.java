@@ -1866,8 +1866,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             onRoomChanging();
             mRoomAheadPx = mFullScreenFromHeight - mView.getHeight();
             focusChanged();
-            // Behind that pass; a Dock that did not come after all gives the height back.
-            mView.post(this::onRoomChanged);
+            // Behind that pass, which ends this itself where the view's size changed; a Dock that
+            // did not come after all gives the height back.
+            mView.post(() -> {
+                if (mRoomAheadPx != 0) onRoomChanged();
+            });
             return true;
         }
         focusChanged();

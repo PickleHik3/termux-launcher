@@ -288,6 +288,40 @@ public class ControlBarFullScreenTest {
         assertTrue(handleShown());
     }
 
+    /** They came back a keyboard handle too tall, their last row under the Dock, until the pass after. */
+    @Test public void leavingFullScreenGivesTheWorkspacesTheirHeightInOnePass() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 0);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { layout.setFullScreen(full); }
+            @Override public boolean surfaceOpen() { return false; }
+            @Override public boolean reducedMotion() { return true; }
+        });
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        assertTrue(bar.keyboardHandleShown());
+        int height = workspaces.getHeight();
+
+        enterFullScreen();
+        layout.sync();
+        lay(host);
+        assertTrue(workspaces.getHeight() > height);
+        fullScreen = false;
+        bar.onFrontChanged();
+        lay(host);
+        assertEquals(height, workspaces.getHeight());
+    }
+
     /**
      * The palette in the bar's glass (control bar refinement, wave 3): the bar's bounds grow over
      * the palette's height and the panes keep their size; they follow the bar's room once it

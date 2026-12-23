@@ -351,7 +351,9 @@ public final class ControlBarLayout {
     public void setFullScreen(boolean fullScreen) {
         if (mFullScreen == fullScreen) return;
         mFullScreen = fullScreen;
-        // At once, in the pass that asked: the handle and the Workspaces' room change together.
+        // At once, in the pass that asked: the handle and the Workspaces' room change together. The
+        // room first: in full screen the bar has no keyboard handle under it, so it stood lower.
+        syncRoomAnchor(mBar.form());
         syncSearchGrowth(mBar.form());
         syncWorkspaces(mBar.form());
         syncSearch(mBar.form());
