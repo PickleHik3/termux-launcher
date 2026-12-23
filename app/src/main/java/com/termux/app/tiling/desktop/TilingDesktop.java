@@ -1973,14 +1973,37 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Home's pages changed (one added or gone) or another came to rest in front: the stack keeps
-     * a page per Home page, and the Floats of the page in front show.
+     * Home's pages changed (one added or gone) or another came in front: the stack keeps a page
+     * per Home page, and the Floats of the page in front show.
+     *
+     * @param turning the finger turned the page and it is still settling: with no Float on either
+     *                page nothing the render works out is in sight, so it waits for
+     *                {@link #onHomePageAtRest} rather than take the first frame of the settle
      */
-    public void onHomePagesChanged() {
+    public void onHomePagesChanged(boolean turning) {
         if (mDestroyed || !mHasHome) return;
-        boolean changed = syncHomePages();
-        changed |= syncHomePage();
-        if (changed) focusChanged();
+        boolean floats = homeFloatsShown();
+        boolean pages = syncHomePages();
+        if (!syncHomePage() && !pages) return;
+        if (turning && !pages && !floats && !homeFloatsShown()) {
+            mRenderAtRest = true;
+            return;
+        }
+        focusChanged();
+    }
+
+    /** The page the finger turned to stands: the render {@link #onHomePagesChanged} left for it. */
+    public void onHomePageAtRest() {
+        if (mDestroyed || !mRenderAtRest) return;
+        focusChanged();
+    }
+
+    /** A page turn's render waits for the page to land. */
+    private boolean mRenderAtRest;
+
+    private boolean homeFloatsShown() {
+        Place place = mStack.current();
+        return place.isHome() && !mStack.homeFloats(place.homePage()).isEmpty();
     }
 
     /**
@@ -3485,6 +3508,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mHandler.postDelayed(mRecordAhead, RECORD_AHEAD_MS);
     }
 
+    /** Whether a touch or a key is fresh enough that what runs now would cost it a frame. */
+    private static boolean userMoving() {
+        return com.termux.app.window.UserMotion.shared().underWay(android.os.SystemClock.uptimeMillis());
+    }
+
     /** One live terminal out of sight records its rows ({@link TerminalView#recordAhead}), then the next. */
     private void recordAhead() {
         TerminalPaneController panes = mHost.panes();
@@ -3506,11 +3534,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed || !mStack.setFloatBox(paneId, box)) return;
         render();
         scheduleSave();
-    }
-
-    /** Whether a touch or a key is fresh enough that what runs now would cost it a frame. */
-    private static boolean userMoving() {
-        return com.termux.app.window.UserMotion.shared().underWay(android.os.SystemClock.uptimeMillis());
     }
 
     @Override
@@ -4387,6 +4410,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     private void focusChanged() {
+        mRenderAtRest = false;
         noteFocusForPictures();
         render();
         scheduleSave();

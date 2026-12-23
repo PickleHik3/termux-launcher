@@ -7163,6 +7163,32 @@ public class TilingDesktopTest {
         assertNotEquals("each Float of a page has its own hue", desktop.hueOf(here), desktop.hueOf(open));
     }
 
+    @Test public void aTurnBetweenPagesWithoutFloatsRendersOnceThePageStands() {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11, 22, 33));
+        TilingDesktop desktop = start();
+        long id = desktop.stack().openIn(Place.home(2), PaneSpec.shell(null), true);
+        desktop.onRoomChanged();
+        idle();
+        int[] fronts = {0};
+        desktop.setFrontListener(() -> fronts[0]++);
+
+        host.homePage = 1;
+        desktop.onHomePagesChanged(true);
+        assertEquals("the page is known at once", Place.home(1), desktop.front());
+        assertEquals("nothing in sight to render", 0, fronts[0]);
+        desktop.onHomePageAtRest();
+        int rendered = fronts[0];
+        assertNotEquals(0, rendered);
+        desktop.onHomePageAtRest();
+        assertEquals("rendered once", rendered, fronts[0]);
+
+        host.homePage = 2;
+        desktop.onHomePagesChanged(true);
+        assertNotNull("a page with a Float shows it as it comes in", view(desktop).floatFrameOf(id));
+    }
+
     @Test public void aHomePagesFloatStandsInHomesFloatLayerOnItsPageOnly() {
         host.homeLayer = new FrameLayout(activity);
         root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
@@ -7181,14 +7207,14 @@ public class TilingDesktopTest {
         assertFalse("Home's windows are all Floats", desktop.toggleFrontFloat());
 
         host.homePage = 1;
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         idle();
         assertEquals(Place.home(1), desktop.front());
         assertNull("another page's Float is not shown", view(desktop).floatFrameOf(id));
         assertNull(host.panes.focusedHomeFloat());
 
         host.homePage = 0;
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         desktop.onPanePressed(id, TilingDesktop.NO_TOUCH);
         assertTrue(desktop.toggleFrontPin());
         desktop.run(TilingInput.Command.DOWN);
@@ -7293,7 +7319,7 @@ public class TilingDesktopTest {
         long onC = desktop.stack().openIn(Place.home(2), PaneSpec.shell(null), true);
 
         host.homeIds = new ArrayList<>(Arrays.asList(22, 33));
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         assertEquals(Place.home(0), desktop.stack().placeOf(onB));
         assertEquals(Place.home(1), desktop.stack().placeOf(onC));
 
@@ -7320,9 +7346,9 @@ public class TilingDesktopTest {
 
         // A page turned away and back gives the focus back, as v1's floats have it.
         host.homePage = 1;
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         host.homePage = 0;
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         idle();
         assertNotNull(host.panes.focusedHomeFloat());
         assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
@@ -7331,9 +7357,9 @@ public class TilingDesktopTest {
         host.panes.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.TAPPED_BESIDE);
         desktop.onTapBesideHomeFloats();
         host.homePage = 1;
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         host.homePage = 0;
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         desktop.onRoomChanged();
         idle();
         assertNotNull(view(desktop).floatFrameOf(id));

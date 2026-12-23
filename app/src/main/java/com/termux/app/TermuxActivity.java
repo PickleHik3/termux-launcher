@@ -674,8 +674,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * only this.
      */
     @Nullable private Boolean mAppliedChromeHome;
-    /** A Home page's re-arrangement is waiting for Home's page settle to land (#173). */
-    private boolean mChromeArrangementAfterSettle;
     /** Swipe down on Home pulling the system shade live; made on the first such swipe. */
     @Nullable private com.termux.app.launcher.home.ShadePullInjector mShadePull;
     /** The variant the arrangement pass last laid out, so a keyboard element is compared within one. */
@@ -2995,9 +2993,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
-            com.termux.app.window.UserMotion.shared().onInput(android.os.SystemClock.uptimeMillis());
         Trace.beginSection("Touch.dispatch");
         try {
+            com.termux.app.window.UserMotion.shared().onInput(android.os.SystemClock.uptimeMillis());
             // Edit mode's window-level look for a pinch in on bare space; it only watches.
             if (mEditMode.isOpen() && mPagesPinch != null) mPagesPinch.onTouch(ev, mEditMode.touchClaimed());
             // A press on a popup in the layer, or anywhere while a modal one is up, is the popups'
@@ -26635,7 +26633,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mControlBar.reink();
             syncAzJoinedRowInk();
         }
-        if (mTilingDesktop != null) mTilingDesktop.onHomePagesChanged();
+        if (mTilingDesktop != null) mTilingDesktop.onHomePagesChanged(false);
         if (mLastWallPage != com.termux.app.page.PageKind.HOME) {
             mHomeKeyboardPageId = -1;
             return;
@@ -28523,9 +28521,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * overlays first, or those overlays alone — and the keys are handed back for the next one.
      * Typing never dies with the focus. See {@link com.termux.app.x11.DisplayViewFocus#routeFor}.
      */
-        com.termux.app.window.UserMotion.shared().onInput(android.os.SystemClock.uptimeMillis());
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        com.termux.app.window.UserMotion.shared().onInput(android.os.SystemClock.uptimeMillis());
         // Setup's practice takes the leader it teaches: the real one would open a real pane.
         if (mSetupWizard != null && mSetupWizard.onKey(event)) return true;
         // The rest are the flow's own buttons', never the launcher's or the terminal's behind it.
@@ -29913,6 +29911,46 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mClipboardPanel;
     }
 
+    /** Whether the chrome and the widgets' terminals follow a Home page once it has landed. */
+    private boolean mFollowHomeAtRest;
+
+    /**
+     * {@link #followHomePage} for a page the finger turned: re-arranging costs a frame of 70 to
+     * 160 ms (#173), which would eat the settle's first frame. The arrangement goes in as the page
+     * lands, the rest once that frame is on screen, once however many pages were turned meanwhile.
+     */
+    private void followHomePageAtRest() {
+        if (mFollowHomeAtRest) return;
+        mFollowHomeAtRest = true;
+        mWidgetPaneController.runWhenHomePageSettles(() -> {
+            mFollowHomeAtRest = false;
+            if (mPages.isCommitted(com.termux.app.page.PageKind.HOME)) {
+                // A crossing between the two Home pages lands first, so the landed layout is what
+                // is applied (slice E).
+                mCrossingController.landHomePagesCrossing();
+                syncChromeArrangement();
+            }
+            View decor = getWindow().peekDecorView();
+            if (decor == null) return;
+            com.termux.app.wall.FirstDrawGate.afterNextDraw(decor).then(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (mTilingDesktop != null) mTilingDesktop.onHomePageAtRest();
+                // A Terminal widget gone from Home takes its shell with it, however it went.
+                decor.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) mTerminalWidgets.reconcile();
+                });
+            });
+        });
+    }
+
+    /** What reads the Home page in front, after a render of it that turned no page. */
+    private void followHomePage() {
+        mTerminalWidgets.reconcile();
+        // The Home page in front may wear a page layout of its own (ADR 0015 section 3): landing
+        // on another one re-arranges the chrome.
+        if (mPages.isCommitted(com.termux.app.page.PageKind.HOME)) syncChromeArrangement();
+    }
+
     private boolean switcherAnimates() {
         return isVisible() && !isReducedMotionEnabled();
     }
@@ -30155,38 +30193,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (mPaneWallController != null) mPaneWallController.onHomePageTurned();
                 }
                 @Override public void onWidgetPageRendered() {
-                    // A Home page added or removed changes the bar's dots, and the pages' Floats.
+                    boolean turning = mWidgetPaneController != null
+                        && mWidgetPaneController.isHomePageSettling();
+                    // The Floats of the page in front, then the bar's marks, which read them.
+                    if (mTilingDesktop != null) mTilingDesktop.onHomePagesChanged(turning);
                     if (mControlBar != null) mControlBar.onFrontChanged();
-                    if (mTilingDesktop != null) mTilingDesktop.onHomePagesChanged();
                     // A widget added or removed may change which Home page holds a terminal.
                     mHomeTerminalPageId = -1;
-                    // A Terminal widget gone from Home takes its shell with it, however it went.
-                    mTerminalWidgets.reconcile();
                     // Another Home page in front may wear another ground, on screen or beside it.
                     refreshGroundStrip();
-                    // The badge, the chips and the summary read the page: a new page or a new
-                    // widget changes all three.
-                    if (!mPages.isCommitted(com.termux.app.page.PageKind.HOME)) return;
-                    // The Home page in front may wear a page layout of its own (ADR 0015 §3):
-                    // landing on another one re-arranges the chrome. The morph is slice E.
-                    // Re-arranging costs a frame of 70-160 ms, which would eat a page settle
-                    // under way (#173): it waits for the settle to land, once however many
-                    // renders ask in the meantime.
-                    if (mWidgetPaneController != null
-                            && mWidgetPaneController.isHomePageSettling()) {
-                        if (!mChromeArrangementAfterSettle) {
-                            mChromeArrangementAfterSettle = true;
-                            mWidgetPaneController.runWhenHomePageSettles(() -> {
-                                mChromeArrangementAfterSettle = false;
-                                // A crossing between the two Home pages lands first, so the
-                                // landed layout is what is applied (slice E).
-                                mCrossingController.landHomePagesCrossing();
-                                syncChromeArrangement();
-                            });
-                        }
-                    } else {
-                        syncChromeArrangement();
-                    }
+                    if (turning) followHomePageAtRest();
+                    else followHomePage();
                 }
                 // A provider text input inside a widget follows the toolbar text-input seam: the
                 // in-app keyboard yields (clearing its disable-IME window flags), then the editor
@@ -33363,7 +33380,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             // Its floating windows, moved to another page as it went, come back to it.
             if (mTilingDesktop != null && page.floats.length > 0) {
-                mTilingDesktop.onHomePagesChanged();
+                mTilingDesktop.onHomePagesChanged(false);
                 final com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
                 com.termux.app.overview.HomePageFloats.putBack(desktop.snapshot(),
                     new com.termux.app.overview.HomePageFloats.Mover() {
