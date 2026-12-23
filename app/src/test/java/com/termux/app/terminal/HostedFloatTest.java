@@ -553,6 +553,22 @@ public class HostedFloatTest {
     }
 
     /** A Workspace attaches its panes at every pass; only one with something new to show is drawn. */
+    /** A slide holds the cursor as it is: a blinker started meanwhile still shows its cursor at once. */
+    @Test
+    public void aBlinkerStartedInASlideShowsTheCursor() {
+        TerminalView view = new TerminalView(FakeTerminalHost.testContext(), null);
+        view.setTerminalViewClient(new com.termux.shared.termux.terminal.TermuxTerminalViewClientBase());
+        view.mEmulator = new TerminalEmulator(new SilentOutput(), false, 40, 10, 10, 20, 100, null);
+        view.setTerminalCursorBlinkerRate(500);
+        view.mEmulator.setCursorBlinkState(false);
+        view.holdBlink(true);
+
+        view.setTerminalCursorBlinkerState(true, true);
+
+        assertTrue(view.mEmulator.shouldCursorBeVisible());
+        view.setTerminalCursorBlinkerState(false, false);
+    }
+
     @Test
     public void aPaneAttachedWhereItStandsIsDrawnAgainOnlyForOutputItMissed() {
         TerminalSession shell = terminal();

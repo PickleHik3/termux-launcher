@@ -5688,6 +5688,9 @@ public final class TerminalView extends View {
                 mTerminalCursorBlinkerHandler = new Handler(Looper.getMainLooper());
             mTerminalCursorBlinkerRunnable = new TerminalCursorBlinkerRunnable(mEmulator, mTerminalCursorBlinkerRate);
             mEmulator.setCursorBlinkingEnabled(true);
+            // Every blinker starts with the cursor shown; one started under a hold would not say so
+            // itself, and the cursor would stay off where the last one left it.
+            if (mBlinkHeld) mEmulator.setCursorBlinkState(true);
             mTerminalCursorBlinkerRunnable.run();
         }
     }
