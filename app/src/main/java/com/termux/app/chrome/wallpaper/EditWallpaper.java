@@ -948,6 +948,7 @@ public final class EditWallpaper implements ThingProvider {
     private long beginPick() {
         final long pick = ++mRequestSeq;
         mPicksInFlight.add(pick);
+        mSteps.onItsWay();
         return pick;
     }
 

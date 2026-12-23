@@ -157,6 +157,11 @@ public final class WallpaperSteps {
         return () -> token != 0L && mSteps.has(token);
     }
 
+    /** A photo is on its way to the screen: a Revert pressed before it lands puts the opening one back over it. */
+    public void onItsWay() {
+        if (mJournal != null) mJournal.touched(mDomain);
+    }
+
     /** Records one step; its token, or 0 when no journal is attached (nothing is kept). */
     public long record(@NonNull Kind kind, @NonNull Back back) {
         EditJournal journal = mJournal;

@@ -468,6 +468,21 @@ public class EditWallpaperTest {
         assertEquals(0, copies());
     }
 
+    @Test public void theFirstPhotoLandingUnderARevertLeavesNothingToKeep() throws IOException {
+        OtherDomain other = new OtherDomain();
+        journal.register(other);
+        journal.recorded(other, other.steps.push("move"));
+        wallpaper.show(picked("a.png"), false, null);
+        journal.revertAsStep();
+        env.drain();
+
+        assertEquals("committed", port.onScreen);
+        assertTrue("no photo is left as a change", journal.changes() <= 1);
+        close(true);
+        env.drain();
+        assertEquals("Done sets nothing", 0, port.phoneSets);
+    }
+
     @Test public void aPhotoLandingUnderARevertLeavesNothingToKeep() throws IOException {
         wallpaper.show(picked("a.png"), false, null);
         env.drain();
