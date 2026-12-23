@@ -34,7 +34,7 @@ oneway interface ILinuxWindows {
      * onWindowEdgeRows. 17: setLayer, useView, onLayerBytes and onLayerLost. 18: onPointerIcon. 19: onWindowClearCorner, and onWindowOpaque
      * means opaque but for those corners.
      */
-    const int VERSION = 19;
+    const int VERSION = 20;
 
     // Host states, ILinuxWindowsCallback.onHostState.
     /** Asked to start; running or stopped follows. */
@@ -224,4 +224,12 @@ oneway interface ILinuxWindows {
      * last frame until setLayer(id, null), so the launcher can swap once the view has drawn.
      */
     void useView(long id);
+
+    /**
+     * Tell the launcher a small picture of what window id shows (since VERSION 20), without the
+     * menus over it: onWindowPicture once, and while live again after the window drew something
+     * else, at most once a second. One window is followed at a time; 0 follows none. The launcher's
+     * keyboard takes its colours from it.
+     */
+    void followPicture(long id, boolean live);
 }

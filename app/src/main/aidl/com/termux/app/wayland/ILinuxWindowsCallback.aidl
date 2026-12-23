@@ -131,4 +131,9 @@ oneway interface ILinuxWindowsCallback {
      * change, and replayed with the window when it is not the arrow.
      */
     void onPointerIcon(long id, int icon);
+    /**
+     * What the followed window shows, drawn width x height pixels small, 0xAARRGGBB row by row
+     * (since VERSION 20): see ILinuxWindows.followPicture. Never replayed.
+     */
+    void onWindowPicture(long id, int width, int height, in int[] argb);
 }

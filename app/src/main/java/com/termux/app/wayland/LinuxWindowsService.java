@@ -165,6 +165,11 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         }
 
         @Override
+        public void followPicture(long id, boolean live) {
+            if (mRunning) WaylandHost.nativeFollowPicture(id, live);
+        }
+
+        @Override
         public void stopIfIdle(boolean announcedOnly) {
             mMain.post(() -> {
                 if (mRunning && !WaylandHost.stopIfIdle(announcedOnly)) {
@@ -646,6 +651,12 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         w.edgeTop = top;
         w.edgeBottom = bottom;
         broadcast(cb -> cb.onWindowEdgeRows(id, top, bottom));
+    }
+
+    @Override
+    public void onWindowPicture(long id, int width, int height, int[] argb) {
+        if (!mRunning || mWindows.get(id) == null) return;
+        broadcast(cb -> cb.onWindowPicture(id, width, height, argb));
     }
 
     @Override

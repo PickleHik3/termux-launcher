@@ -310,6 +310,16 @@ pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeUseView<'l>
     guarded("nativeUseView", (), || send(Command::UseView { id }))
 }
 
+#[no_mangle]
+pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeFollowPicture<'l>(
+    _env: JNIEnv<'l>,
+    _class: JClass<'l>,
+    id: jlong,
+    live: jboolean,
+) {
+    guarded("nativeFollowPicture", (), || send(Command::FollowPicture { id, live: live != JNI_FALSE }))
+}
+
 /// The size, in pixels, of the view that shows window `id`, and the density it is shown at.
 #[no_mangle]
 pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeConfigure<'l>(

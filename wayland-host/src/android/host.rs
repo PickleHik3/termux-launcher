@@ -103,6 +103,7 @@ use smithay::input::keyboard::{FilterResult, Keycode};
 
 use crate::compose::{self, HitLayer};
 use crate::edge_rows;
+use crate::small_picture;
 use crate::geometry::{
     self, clamp_to_limit, DamageRect, content_span, integer_scale, frame_limit, integer_scale_view, logical_size, reported_size, surface_map, view_to_surface, Rect, RectF,
 };
@@ -173,6 +174,9 @@ pub enum Command {
     SetLayer { id: i64, parent: Option<NativeWindow>, token: i32 },
     /// The window's frames go to its view again; its layer keeps its last frame until let go.
     UseView { id: i64 },
+    /// Tell the launcher a small picture of window `id` (0: of none), and again as it changes
+    /// while `live` (`small_picture`).
+    FollowPicture { id: i64, live: bool },
     Configure { id: i64, width: i32, height: i32, scale: f64 },
     /// The size, in px, and scale a new full-page window gets: its first configure uses it
     /// while it has no view yet.
@@ -784,6 +788,9 @@ pub struct State {
     /// The one frame timer and its deadline, while armed. With vsync it carries only the hidden
     /// windows' keep-alive.
     timer: Option<(RegistrationToken, Instant)>,
+    /// The window the launcher's keyboard takes its colours from, and the timer of its next read.
+    follow: small_picture::Follow,
+    follow_timer: Option<RegistrationToken>,
     /// The display's vsync and its backstop timer; None paces shown windows from the frame timer.
     vsync: Option<super::vsync::Vsync>,
     /// When to ask for a vsync and when the backstop ticks instead; the measured refresh period.
@@ -1049,6 +1056,8 @@ fn setup(
         frame_period: config.frame_period,
         refresh_follow: crate::presentation::RefreshFollow::default(),
         timer: None,
+        follow: Default::default(),
+        follow_timer: None,
         vsync,
         pacer: crate::vsync::Pacer::new(config.frame_period),
         last_tick: now,
@@ -1242,6 +1251,49 @@ impl State {
         }
     }
 
+    /// Reads the followed window's small picture when it is due and tells the launcher when it
+    /// changed; due later, a timer reads it then.
+    fn read_followed(&mut self) {
+        let now = Instant::now();
+        let Some(due) = self.follow.due(now) else { return };
+        if due > now {
+            if self.follow_timer.is_none() {
+                let timer = self.loop_handle.insert_source(Timer::from_deadline(due), |_, _, state| {
+                    state.follow_timer = None;
+                    state.read_followed();
+                    TimeoutAction::Drop
+                });
+                self.follow_timer = timer.map_err(|e| lwarn!("picture timer: {e}")).ok();
+            }
+            return;
+        }
+        let picture = self.toplevel_index(self.follow.id()).and_then(|i| self.small_picture(i));
+        if self.follow.read(now, picture) {
+            self.tell_picture();
+        }
+    }
+
+    fn tell_picture(&mut self) {
+        if let Some((size, pixels)) = self.follow.told() {
+            self.events.window_picture(self.follow.id(), size, pixels);
+        }
+    }
+
+    /// What toplevel `i` shows, without the menus over it, drawn at `small_picture::size`.
+    fn small_picture(&mut self, i: usize) -> Option<((i32, i32), Vec<i32>)> {
+        let _span = TraceSection::begin(b"Wl.smallPicture\0");
+        self.build_scene(i, false);
+        let (canvas, origin, k, _) = self.canvas(i)?;
+        let (w, h) = small_picture::size(canvas)?;
+        let k = (k.0 * w as f64 / canvas.0 as f64, k.1 * h as f64 / canvas.1 as f64);
+        let mut rgba = vec![0u8; w as usize * h as usize * 4];
+        let scene = std::mem::take(&mut self.scene);
+        let own = scene.iter().take_while(|l| !l.overlay).count();
+        let read = compose_into(&scene[..own], &mut self.maps, &mut rgba, w as usize * 4, &(0, 0, w, h).into(), origin, k);
+        self.scene = scene;
+        read.then(|| ((w, h), small_picture::argb(&rgba)))
+    }
+
     /// `dump` for a view of many surfaces: the composed canvas, exactly as a copy draws it.
     fn dump_tree(&mut self, i: usize, id: i64, path: &str) {
         self.build_scene(i, false);
@@ -1284,6 +1336,12 @@ impl State {
             Command::SetWindow { id, window, token } => self.set_window(id, window, token),
             Command::SetLayer { id, parent, token } => self.set_layer(id, parent, token),
             Command::UseView { id } => self.use_view(id),
+            Command::FollowPicture { id, live } => {
+                if self.follow.set(id, live) {
+                    self.tell_picture();
+                }
+                self.read_followed();
+            }
             Command::Configure { id, width, height, scale } => self.configure(id, width, height, scale),
             Command::PageSize { width, height, scale } => {
                 self.page = (width > 0 && height > 0).then_some(((width, height), scale));
@@ -2141,6 +2199,8 @@ impl State {
             // Only a frame that reached the Surface counts (no window or an unreadable buffer posts none).
             if self.toplevels[i].stats.frames != frames_before {
                 self.tell_handover(i);
+                self.follow.posted(self.toplevels[i].id, Instant::now());
+                self.read_followed();
             }
         } else {
             self.discard_feedback(i);

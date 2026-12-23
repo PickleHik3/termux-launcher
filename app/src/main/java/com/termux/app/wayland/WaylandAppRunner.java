@@ -366,6 +366,9 @@ public final class WaylandAppRunner {
         public void onPointerIcon(long id, int icon) {}
 
         @Override
+        public void onWindowPicture(long id, int width, int height, int[] argb) {}
+
+        @Override
         public void onIdleStopRefused() {
             main.post(WaylandAppRunner.this::idleStopRefused);
         }
