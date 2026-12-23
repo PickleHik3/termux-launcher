@@ -48,8 +48,14 @@ public class ControlBarDeckTest {
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
                 heard.add("held " + index);
             }
-            @Override public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+            @Override public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir) {
                 heard.add("flick " + dir);
+                return true;
+            }
+            @Override public com.termux.app.tiling.ScreenDrag screenDrag() { return screen; }
+            @Override public boolean onQuickReplyClaims(java.util.Set<String> dotted, String start) { return true; }
+            @Override public boolean onQuickReplyOpen(java.util.Set<String> dotted, String start) {
+                heard.add("reply");
                 return true;
             }
         });
@@ -129,6 +135,77 @@ public class ControlBarDeckTest {
         touch(MotionEvent.ACTION_UP, room, y - 160f, 32L);
         // A swipe up follows the finger: the place below comes.
         assertEquals(Arrays.asList("flick DOWN"), heard);
+    }
+
+    /** The screen under the finger, as the Dock drives it; null steps instead. */
+    private com.termux.app.tiling.ScreenDrag screen;
+
+    /** Notes what the Dock asks of the screen. */
+    private final class Screen implements com.termux.app.tiling.ScreenDrag {
+        @Override public boolean begin(boolean sideways, int step) {
+            heard.add("begin " + (sideways ? "sideways " : "upright ") + step);
+            return true;
+        }
+        @Override public boolean canStep(int step) { return true; }
+        @Override public float commitPx() { return 100f; }
+        @Override public void follow(float travelPx, float commitPx) { travel = travelPx; }
+        @Override public int end(float travelPx, float velocityPx, float commitPx) {
+            heard.add("end");
+            return 0;
+        }
+        @Override public void cancel() { heard.add("cancel"); }
+    }
+
+    private float travel;
+
+    /** Developer, 12-23: a swipe up moves the screen with the finger, on an app icon as anywhere on the Dock. */
+    @Test public void aSwipeUpOnAnAppMovesTheScreenWithTheFinger() {
+        screen = new Screen();
+        view.setSwipeNavigates(true);
+        float x = iconX(1);
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, x, y, 0);
+        touch(MotionEvent.ACTION_MOVE, x + 1f, y - 20f, 16L);
+        assertEquals(Arrays.asList("begin upright 1"), heard);
+        touch(MotionEvent.ACTION_MOVE, x + 3f, y - 64f, 32L);
+        assertEquals("one to one", -64f, travel, 0.01f);
+        touch(MotionEvent.ACTION_MOVE, x + 60f, y - 40f, 48L);
+        assertEquals("back again, on its own line", -40f, travel, 0.01f);
+        touch(MotionEvent.ACTION_UP, x, y - 40f, 64L);
+        assertEquals("no app opens", Arrays.asList("begin upright 1", "end"), heard);
+    }
+
+    /** Sideways the apps' own pages turn; up, an app with a dot keeps its reply. */
+    @Test public void theAppsKeepTheirPagesAndADotItsReply() {
+        screen = new Screen();
+        view.setSwipeNavigates(true);
+        float y = deck().iconCentreY;
+        swipe(iconX(3), iconX(0), y);
+        assertEquals(1, view.appPage());
+        swipe(iconX(0), iconX(3), y);
+        assertEquals("nothing moved", java.util.Collections.emptyList(), heard);
+
+        view.setQuickReplyEnabled(true);
+        view.setDotPackages(java.util.Collections.singleton("app1"));
+        touch(MotionEvent.ACTION_DOWN, iconX(1), y, 0);
+        touch(MotionEvent.ACTION_MOVE, iconX(1), y - 20f, 16L);
+        touch(MotionEvent.ACTION_MOVE, iconX(1), y - 90f, 32L);
+        touch(MotionEvent.ACTION_UP, iconX(1), y - 90f, 48L);
+        assertEquals(Arrays.asList("reply"), heard);
+    }
+
+    /** A second finger puts the screen back, and neither finger does anything more. */
+    @Test public void aSecondFingerPutsTheScreenBack() {
+        screen = new Screen();
+        view.setSwipeNavigates(true);
+        float x = iconX(1);
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, x, y, 0);
+        touch(MotionEvent.ACTION_MOVE, x, y - 40f, 16L);
+        touch(MotionEvent.ACTION_POINTER_DOWN, x, y - 40f, 32L);
+        touch(MotionEvent.ACTION_MOVE, x, y - 120f, 48L);
+        touch(MotionEvent.ACTION_UP, x, y - 120f, 64L);
+        assertEquals(Arrays.asList("begin upright 1", "cancel"), heard);
     }
 
     @Test public void aSwipeOffTheDeckLeavesTheAppPage() {

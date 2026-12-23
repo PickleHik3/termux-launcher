@@ -5,9 +5,9 @@
     <string name="fl_around_section_workspace">Workspace</string>
     <string name="fl_around_section_search">Suche</string>
     <string name="fl_around_nav_title">Navigation</string>
-    <string name="fl_around_nav_line">Wische auf dem Dock, um einen Schritt in diese Richtung zu gehen</string>
-    <string name="fl_around_nav_1">Wische auf einem Workspace seitlich auf dem Dock, um durch Fenster und Bereiche zu gehen, und hoch oder runter für die Workspaces.</string>
-    <string name="fl_around_nav_2">Wische auf Home neben deinen angehefteten Apps: Ein Wischen auf einer App bewegt dich nicht.</string>
+    <string name="fl_around_nav_line">Wische auf dem Dock, und der Bildschirm folgt deinem Finger</string>
+    <string name="fl_around_nav_1">Wische auf einem Workspace seitlich auf dem Dock, um durch seine Fenster zu gehen, und hoch oder runter für die Workspaces.</string>
+    <string name="fl_around_nav_2">Wischen über deine Apps geht auch. Bei mehr als einer Seite mit Apps blättert seitliches Wischen auf ihnen um.</string>
     <string name="fl_around_keyboard_title">Tastatur</string>
     <string name="fl_around_keyboard_line">Holen und wegräumen</string>
     <string name="fl_around_keyboard_1">Weg: Tippe auf den Griff am oberen Rand der Tastatur.</string>

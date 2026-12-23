@@ -6,8 +6,8 @@
     <string name="practice_overview_title">Voyez tout ce qui est ouvert</string>
     <string name="practice_leader_title">Ouvrez un panneau avec la touche Trmx</string>
     <string name="practice_leader_title_keys">Ouvrez un panneau au clavier</string>
-    <string name="practice_swipe_up">Balayez vers le haut une partie vide du Dock pour aller de l’accueil à un Workspace. Appuyer sur Terminal fait de même.</string>
-    <string name="practice_swipe_down">Balayez vers le bas une partie vide du Dock pour aller de l’accueil à un Workspace. Appuyer sur Terminal fait de même.</string>
+    <string name="practice_swipe_up">Balayez le Dock vers le haut pour aller de l’accueil à un Workspace. Appuyer sur Terminal fait de même.</string>
+    <string name="practice_swipe_down">Balayez le Dock vers le bas pour aller de l’accueil à un Workspace. Appuyer sur Terminal fait de même.</string>
     <string name="practice_swipe_left">Balayez le Dock vers la gauche pour la fenêtre suivante. Appuyer sur son repère fait de même.</string>
     <string name="practice_swipe_right">Balayez le Dock vers la droite pour la fenêtre suivante. Appuyer sur son repère fait de même.</string>
     <string name="practice_places_done">Vous êtes dans la fenêtre suivante. Balayez dans l’autre sens pour revenir.</string>

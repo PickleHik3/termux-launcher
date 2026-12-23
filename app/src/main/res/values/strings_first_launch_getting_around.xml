@@ -7,9 +7,9 @@
     <string name="fl_around_section_search">Search</string>
 
     <string name="fl_around_nav_title">Navigation</string>
-    <string name="fl_around_nav_line">Swipe the Dock to move one step that way</string>
-    <string name="fl_around_nav_1">On a Workspace, swipe the Dock sideways to go through its windows and panes, and up or down to go through Workspaces.</string>
-    <string name="fl_around_nav_2">On Home, swipe beside your pinned apps: a swipe on an app does not move you.</string>
+    <string name="fl_around_nav_line">Swipe the Dock and the screen moves with your finger</string>
+    <string name="fl_around_nav_1">On a Workspace, swipe the Dock sideways to go through its windows, and up or down to go through Workspaces.</string>
+    <string name="fl_around_nav_2">Swiping over your apps works too. With more than one page of apps, a sideways swipe on them turns the page.</string>
 
     <string name="fl_around_keyboard_title">Keyboard</string>
     <string name="fl_around_keyboard_line">Bring it up and put it away</string>

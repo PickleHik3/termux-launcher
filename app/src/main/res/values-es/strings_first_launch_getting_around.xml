@@ -5,9 +5,9 @@
     <string name="fl_around_section_workspace">Workspace</string>
     <string name="fl_around_section_search">Búsqueda</string>
     <string name="fl_around_nav_title">Navegación</string>
-    <string name="fl_around_nav_line">Desliza en el Dock para avanzar un paso en esa dirección</string>
-    <string name="fl_around_nav_1">En un Workspace, desliza en el Dock a los lados para pasar por sus ventanas y paneles, y arriba o abajo para pasar por los Workspaces.</string>
-    <string name="fl_around_nav_2">En Inicio, desliza al lado de tus apps fijadas: sobre una app no te mueve.</string>
+    <string name="fl_around_nav_line">Desliza en el Dock y la pantalla sigue tu dedo</string>
+    <string name="fl_around_nav_1">En un Workspace, desliza en el Dock a los lados para pasar por sus ventanas, y arriba o abajo para pasar por los Workspaces.</string>
+    <string name="fl_around_nav_2">También sirve deslizar sobre tus apps. Si hay más de una página de apps, deslizar en ellas a los lados pasa la página.</string>
     <string name="fl_around_keyboard_title">Teclado</string>
     <string name="fl_around_keyboard_line">Sácalo y guárdalo</string>
     <string name="fl_around_keyboard_1">Guardar: toca el tirador del borde superior del teclado.</string>

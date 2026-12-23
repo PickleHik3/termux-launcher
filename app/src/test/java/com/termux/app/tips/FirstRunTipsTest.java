@@ -221,4 +221,19 @@ public class FirstRunTipsTest {
         assertEquals(Tip.NAVIGATION, tips.shown());
         assertEquals("no timer for navigation's", 1, fake.later.size());
     }
+
+    /** Developer, 12-23: the swipe is named once, to someone who keeps tapping for what it does. */
+    @Test public void theSwipeIsNamedOnceAfterAFewTapsAndNeverToSomeoneWhoSwipes() {
+        Fake fake = new Fake();
+        FirstRunTips tips = new FirstRunTips(fake, fake);
+        assertFalse(tips.onSwipeableTap());
+        assertFalse(tips.onSwipeableTap());
+        assertTrue(tips.onSwipeableTap());
+        for (int i = 0; i < 5; i++) assertFalse("once", tips.onSwipeableTap());
+
+        Fake swiper = new Fake();
+        FirstRunTips quiet = new FirstRunTips(swiper, swiper);
+        quiet.onGesture(Tip.DOCK_SWIPE);
+        for (int i = 0; i < 5; i++) assertFalse(quiet.onSwipeableTap());
+    }
 }

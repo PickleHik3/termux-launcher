@@ -230,6 +230,87 @@ public class TilingTabStripLookTest {
         }
     }
 
+    /** Developer, 12-23: a swipe on the title bar moves the screen; picking the pane up takes a press first. */
+    @Test public void aSwipeOnTheBarMovesTheScreenAndAPressedDragPicksUp() {
+        java.util.List<String> heard = new java.util.ArrayList<>();
+        View host = new View(ApplicationProvider.getApplicationContext());
+        com.termux.app.tiling.ScreenDrag screen = new com.termux.app.tiling.ScreenDrag() {
+            @Override public boolean begin(boolean sideways, int step) {
+                heard.add("screen " + (sideways ? "sideways " : "upright ") + step);
+                return true;
+            }
+            @Override public boolean canStep(int step) { return true; }
+            @Override public float commitPx() { return 100f; }
+            @Override public void follow(float travelPx, float commitPx) { }
+            @Override public int end(float travelPx, float velocityPx, float commitPx) { return 0; }
+            @Override public void cancel() { }
+        };
+        TilingTabStrip strip = new TilingTabStrip(host, new TilingTabStrip.Listener() {
+            @Override public com.termux.app.tiling.ScreenDrag screenDrag() { return screen; }
+            @Override public void onTabPressed(long paneId) { heard.add("pressed"); }
+            @Override public void onTabHeld(long paneId, float rawX, float rawY) { heard.add("tab"); }
+            @Override public void onGripHeld(long shownId, float rawX, float rawY) { heard.add("pane"); }
+            @Override public void onButton(long shownId, @NonNull TilingTabStrip.Button button,
+                                           @NonNull Rect anchor) { }
+            @Override public void onTabMove(long paneId, int step) { }
+            @Override public void onTabDetach(long paneId) { }
+        }, 0xFFFFFFFF, 0xFF3366CC);
+        host.layout(0, 0, 400, 200);
+        strip.set(tabs("vim"), 1, false);
+        float y = strip.barBox().centerY();
+
+        touchAt(strip, android.view.MotionEvent.ACTION_DOWN, 60f, y, 0L);
+        touchAt(strip, android.view.MotionEvent.ACTION_MOVE, 62f, y + 60f, 40L);
+        touchAt(strip, android.view.MotionEvent.ACTION_UP, 62f, y + 90f, 60L);
+        assertEquals(java.util.Collections.singletonList("screen upright -1"), heard);
+
+        heard.clear();
+        touchAt(strip, android.view.MotionEvent.ACTION_DOWN, 60f, y, 0L);
+        touchAt(strip, android.view.MotionEvent.ACTION_MOVE, 61f, y, 100L);
+        touchAt(strip, android.view.MotionEvent.ACTION_MOVE, 62f, y + 60f, TitleBarIntent.LIFT_MS + 20L);
+        assertEquals(java.util.Collections.singletonList("pane"), heard);
+    }
+
+    /** A long press on the name renames only as the finger lets go, so a slow press still picks the pane up. */
+    @Test public void aLongPressRenamesOnReleaseAndStillPicksUp() {
+        java.util.List<String> heard = new java.util.ArrayList<>();
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        View host = new View(activity);
+        activity.setContentView(host);
+        TilingTabStrip strip = new TilingTabStrip(host, new TilingTabStrip.Listener() {
+            @Override public void onTabPressed(long paneId) { }
+            @Override public void onTabHeld(long paneId, float rawX, float rawY) { }
+            @Override public void onGripHeld(long shownId, float rawX, float rawY) { heard.add("pane"); }
+            @Override public void onButton(long shownId, @NonNull TilingTabStrip.Button button,
+                                           @NonNull Rect anchor) { heard.add(button.name()); }
+            @Override public void onTabMove(long paneId, int step) { }
+            @Override public void onTabDetach(long paneId) { }
+        }, 0xFFFFFFFF, 0xFF3366CC);
+        host.layout(0, 0, 400, 200);
+        strip.set(tabs("vim"), 1, false);
+        float y = strip.barBox().centerY();
+        long held = android.view.ViewConfiguration.getLongPressTimeout() + 50L;
+
+        touchAt(strip, android.view.MotionEvent.ACTION_DOWN, 60f, y, 0L);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(held));
+        assertTrue("nothing covers the bar while the finger is down", heard.isEmpty());
+        touchAt(strip, android.view.MotionEvent.ACTION_UP, 60f, y, held);
+        assertEquals(java.util.Collections.singletonList("RENAME"), heard);
+
+        heard.clear();
+        touchAt(strip, android.view.MotionEvent.ACTION_DOWN, 60f, y, 0L);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(held));
+        touchAt(strip, android.view.MotionEvent.ACTION_MOVE, 62f, y + 60f, held + 20L);
+        touchAt(strip, android.view.MotionEvent.ACTION_UP, 62f, y + 60f, held + 40L);
+        assertEquals(java.util.Collections.singletonList("pane"), heard);
+    }
+
+    private static void touchAt(TilingTabStrip strip, int action, float x, float y, long at) {
+        android.view.MotionEvent ev = android.view.MotionEvent.obtain(0L, at, action, x, y, 0);
+        strip.onTouch(ev);
+        ev.recycle();
+    }
+
     @Test public void tabRemovedDuringSlideCancelsGesture() {
         java.util.List<Long> pressed = new java.util.ArrayList<>();
         java.util.List<Long> torn = new java.util.ArrayList<>();

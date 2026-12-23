@@ -30,4 +30,6 @@
     <string name="dock_key_insert">Insert</string>
     <string name="dock_said_navigation_on">Navegación activada</string>
     <string name="dock_said_navigation_off">Navegación desactivada</string>
+    <string name="dock_swipe_hint_up">Deslizar hacia arriba en el Dock también lo hace</string>
+    <string name="dock_swipe_hint_down">Deslizar hacia abajo en el Dock también lo hace</string>
 </resources>

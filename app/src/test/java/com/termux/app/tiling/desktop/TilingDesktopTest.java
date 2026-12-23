@@ -14,7 +14,9 @@ import android.app.Activity;
 import android.app.Application;
 import android.os.Build;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -5821,7 +5823,6 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        int[] before = bounds(frame(desktop, 1));
         float[] from = centreOf(frame(desktop, 1));
         desktop.toggleNavigation();
         idle();
@@ -5926,7 +5927,6 @@ public class TilingDesktopTest {
         idle();
     }
 
-    @Test public void carryDwellCreatesDestinationsAtOuterEdges() {
     /** A lone window just dropped has its title line at once, not from the next touch on. */
     @Test public void aWindowCarriedIntoAnEmptyWorkspaceShowsItsTitleLine() {
         TilingDesktop desktop = start();
@@ -5958,6 +5958,7 @@ public class TilingDesktopTest {
         });
     }
 
+    @Test public void carryDwellCreatesDestinationsAtOuterEdges() {
         // Right: held at the row's end, no window beyond, the pane settles in a new window past the end.
         TilingDesktop right = start();
         right.run(TilingInput.Command.DOWN);
@@ -7094,6 +7095,106 @@ public class TilingDesktopTest {
         return desktop;
     }
 
+    /** A finger on the Dock drags the screen {@code dx}, {@code dy} and lifts at rest. */
+    private int drag(@NonNull TilingDesktop desktop, float dx, float dy) {
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertNotNull(screen);
+        boolean sideways = Math.abs(dx) > Math.abs(dy);
+        float travel = sideways ? dx : dy;
+        if (!screen.begin(sideways, com.termux.app.tiling.ScreenDragPolicy.heading(travel))) return 0;
+        screen.follow(travel / 2f, screen.commitPx());
+        screen.follow(travel, screen.commitPx());
+        int step = screen.end(travel, 0f, screen.commitPx());
+        idle();
+        return step;
+    }
+
+    /** Developer, 12-23: the Dock drags the screen: far enough lands the next place, short of it goes back. */
+    @Test public void aDragUpBringsTheWorkspaceBelowAndAShortOneGoesBack() {
+        TilingDesktop desktop = start();
+        assertEquals("short of landing", 0, drag(desktop, 0f, -100f));
+        assertEquals(Place.home(0), desktop.stack().current());
+        assertEquals("Home is back at rest", 0f, host.homeTravel, 0f);
+
+        assertEquals(1, drag(desktop, 0f, -300f));
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertTrue(host.homeAway);
+
+        assertEquals("the last place: it gives and comes back", 0, drag(desktop, 0f, -300f));
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertEquals(1f, ((TilingDesktopView) desktop.view()).position(), 0f);
+
+        assertEquals(-1, drag(desktop, 0f, 300f));
+        assertEquals(Place.home(0), desktop.stack().current());
+    }
+
+    /** The stack stands under the finger while it drags, and a second drag or a step takes over cleanly. */
+    @Test public void theStackStandsUnderTheFingerWhileItDrags() {
+        TilingDesktop desktop = start();
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(false, 1));
+        screen.follow(-500f, screen.commitPx());
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        assertEquals("a quarter of the 2000 px screen", 0.25f, view.position(), 0.01f);
+        assertEquals("the Workspace below already shows", View.VISIBLE, view.getVisibility());
+        screen.cancel();
+        idle();
+        assertEquals(0f, view.position(), 0f);
+        assertEquals(View.INVISIBLE, view.getVisibility());
+    }
+
+    /** Sideways is the next window, never a pane beside the one in front. */
+    @Test public void aSidewaysDragGoesToTheNextWindow() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        long first = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        long second = desktop.stack().focusedPaneId();
+        assertNotEquals(first, second);
+
+        assertEquals("nothing past the last window", 0, drag(desktop, -300f, 0f));
+        assertEquals(second, desktop.stack().focusedPaneId());
+        assertEquals(-1, drag(desktop, 300f, 0f));
+        assertEquals(first, desktop.stack().focusedPaneId());
+        assertEquals(1, drag(desktop, -300f, 0f));
+        assertEquals(second, desktop.stack().focusedPaneId());
+    }
+
+    /**
+     * Developer, 12-23: a pane carried on to a place with nothing in it settles there by itself, and the
+     * finger that brought it does no more.
+     */
+    @Test public void aPaneCarriedToAnEmptyWorkspaceSettlesWithoutLettingGo() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        long carried = desktop.stack().focusedPaneId();
+        assertTrue(desktop.stack().workspace(2).isEmpty());
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingDesktopView.PaneFrame frame = view.frameOf(carried);
+        assertNotNull(frame);
+
+        view.carryFromTab(carried, 500f, 1000f, true);
+        assertTrue(desktop.isNavigating());
+        long t = SystemClock.uptimeMillis();
+        touchView(view, MotionEvent.ACTION_MOVE, 500f, 1000f, t);
+        touchView(view, MotionEvent.ACTION_MOVE, 500f, 1990f, t + 10);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1500L));
+
+        assertFalse("the carry is over", desktop.isNavigating());
+        assertEquals("it stands in the Workspace below", 1, desktop.stack().workspace(2).panes().size());
+        assertEquals(carried, desktop.stack().workspace(2).panes().get(0).id());
+        assertEquals(Place.workspace(2), desktop.stack().current());
+    }
+
+    private static void touchView(@NonNull View view, int action, float x, float y, long at) {
+        MotionEvent event = MotionEvent.obtain(at, at, action, x, y, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
     /** The activity goes and comes back: the views and the pane controller go, the shells stay. */
     private void restartActivity(@NonNull TilingDesktop desktop) {
         desktop.onDestroy();
@@ -7987,7 +8088,10 @@ public class TilingDesktopTest {
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(
             java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 100L));
         assertTrue("open at the timeout, finger still down", top.mTabBar.buttonsShowing());
-        touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), x, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), x - 80f, y + 80f);
+        assertTrue("moving on picks the pane up", desktop.isNavigating());
+        assertFalse("and the controls go", top.mTabBar.buttonsShowing());
+        touch(android.view.MotionEvent.ACTION_CANCEL, now, android.os.SystemClock.uptimeMillis(), x - 80f, y + 80f);
         idle();
     }
 

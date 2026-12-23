@@ -6,8 +6,8 @@
     <string name="practice_overview_title">Alles Offene sehen</string>
     <string name="practice_leader_title">Einen Bereich mit der Trmx-Taste öffnen</string>
     <string name="practice_leader_title_keys">Einen Bereich mit der Tastatur öffnen</string>
-    <string name="practice_swipe_up">Wische auf einer leeren Stelle des Docks nach oben, um von Home zu einem Workspace zu gehen. Tippen auf „Terminal“ tut dasselbe.</string>
-    <string name="practice_swipe_down">Wische auf einer leeren Stelle des Docks nach unten, um von Home zu einem Workspace zu gehen. Tippen auf „Terminal“ tut dasselbe.</string>
+    <string name="practice_swipe_up">Wische auf dem Dock nach oben, um von Home zu einem Workspace zu gehen. Tippen auf „Terminal“ tut dasselbe.</string>
+    <string name="practice_swipe_down">Wische auf dem Dock nach unten, um von Home zu einem Workspace zu gehen. Tippen auf „Terminal“ tut dasselbe.</string>
     <string name="practice_swipe_left">Wische auf dem Dock nach links zum nächsten Fenster. Tippen auf seine Marke tut dasselbe.</string>
     <string name="practice_swipe_right">Wische auf dem Dock nach rechts zum nächsten Fenster. Tippen auf seine Marke tut dasselbe.</string>
     <string name="practice_places_done">Du bist im nächsten Fenster. Wische in die andere Richtung, um zurückzugehen.</string>
