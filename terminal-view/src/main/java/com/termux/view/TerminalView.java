@@ -4499,7 +4499,9 @@ public final class TerminalView extends View {
             // grid, up to the view's top: drawn the same way, with nothing cut above them.
             final float bandShown = mHistoryBandShown;
             final float gridTopPx = drawOffset + mRenderer.mFontLineSpacingAndAscent;
-            final int fillRows = travelRows > 0 ? travelRows : historyBandRows(bandShown > 0f && mTextTopInsetPx > 0,
+            // Rows a search moved out over the top take no place in it: there it draws nothing.
+            final boolean lifted = travelRows == 0 && findLiftRows() > 0;
+            final int fillRows = travelRows > 0 ? travelRows : lifted ? 0 : historyBandRows(bandShown > 0f && mTextTopInsetPx > 0,
                 mEmulator.isAlternateBufferActive(), gridTopPx,
                 mRenderer.mFontLineSpacing, mTopRow, mEmulator.getContent().historyRows());
             // Under a bottom inset (the fold's capsules over a bare pane) the band shows the lines
@@ -4539,8 +4541,7 @@ public final class TerminalView extends View {
                 canvas.clipRect(0f, fillClipTop - drawOffset, getWidth(), getHeight() - drawOffset);
                 canvas.translate(0f, -fillRows * (float) mRenderer.mFontLineSpacing);
             }
-            // Rows a search moved out over the top stay out of the top inset too.
-            if (mTextTopInsetPx > 0 && findLiftRows() > 0) {
+            if (lifted && mTextTopInsetPx > 0) {
                 mRenderer.clearFrame(mEmulator, canvas, mUseTransparentFrameClear,
                     mTransparentFrameOverlayColor);
                 canvas.clipRect(0f, mTextTopInsetPx - drawOffset, getWidth(), getHeight() - drawOffset);
