@@ -369,6 +369,17 @@ final class StackOverviewView extends FrameLayout {
         header.setGravity(Gravity.CENTER_VERTICAL);
         int pad = res(R.dimen.overview_stack_row_padding);
         header.setPadding(mGutter + pad, mGutter, mGutter, pad);
+        // The wake lock, when no pane on the rows holds it: its pane closed, or the notification took it.
+        // Before the title, as each row's glyph is, so that the title alone gives way in a narrow header.
+        mAwake = new ImageView(context);
+        mAwake.setImageResource(R.drawable.ic_ms_local_cafe);
+        mAwake.setColorFilter(mLook.onSurfaceVariant);
+        mAwake.setContentDescription(context.getString(R.string.overview_stack_awake));
+        mAwake.setVisibility(GONE);
+        int cup = Math.round(resF(R.dimen.overview_label_text) * 1.2f);
+        LinearLayout.LayoutParams cupParams = new LinearLayout.LayoutParams(cup, cup);
+        cupParams.setMarginEnd(res(R.dimen.overview_glyph_gap));
+        header.addView(mAwake, cupParams);
         TextView title = new TextView(context);
         title.setText(R.string.overview_title);
         title.setAllCaps(true);
@@ -377,20 +388,9 @@ final class StackOverviewView extends FrameLayout {
         title.setTextColor(mLook.onSurfaceVariant);
         title.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text));
         title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        header.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        // The wake lock, when no pane on the rows holds it: its pane closed, or the notification took it.
-        mAwake = new ImageView(context);
-        mAwake.setImageResource(R.drawable.ic_ms_local_cafe);
-        mAwake.setColorFilter(mLook.onSurfaceVariant);
-        mAwake.setContentDescription(context.getString(R.string.overview_stack_awake));
-        mAwake.setVisibility(GONE);
-        int cup = Math.round(resF(R.dimen.overview_label_text) * 1.2f);
-        LinearLayout.LayoutParams cupParams = new LinearLayout.LayoutParams(cup, cup);
-        cupParams.setMarginStart(res(R.dimen.overview_glyph_gap));
-        header.addView(mAwake, cupParams);
-        header.addView(new View(context), new LinearLayout.LayoutParams(0, 0, 1f));
+        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         // The places not placed yet, beside Edit: each glyph is dragged to a row, or tapped.
         header.addView(mGlyphs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             res(R.dimen.overview_stack_edit_height)));

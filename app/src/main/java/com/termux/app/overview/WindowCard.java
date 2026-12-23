@@ -240,9 +240,17 @@ public final class WindowCard extends FrameLayout {
             mAwake = new ImageView(getContext());
             mAwake.setImageResource(R.drawable.ic_ms_local_cafe);
             mAwake.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            int size = Math.round(14f * r.getDisplayMetrics().density);
+            // On a ground of its own: a pane's picture under it may be of any colour, its ink's too.
+            GradientDrawable ground = new GradientDrawable();
+            ground.setShape(GradientDrawable.OVAL);
+            ground.setColor(androidx.core.graphics.ColorUtils.calculateLuminance(mInk) > 0.4 ? 0xE6000000 : 0xE6FFFFFF);
+            mAwake.setBackground(ground);
+            // As tall as the layout mark in the other corner, and as far in.
+            int size = r.getDimensionPixelSize(R.dimen.overview_stack_mark_height);
+            int inset = size / 6;
+            mAwake.setPadding(inset, inset, inset, inset);
             LayoutParams params = new LayoutParams(size, size, Gravity.TOP | Gravity.START);
-            int gap = r.getDimensionPixelSize(R.dimen.overview_caption_gap) + mRing / 2;
+            int gap = r.getDimensionPixelSize(R.dimen.overview_caption_gap);
             params.topMargin = gap;
             params.setMarginStart(gap);
             addView(mAwake, params);

@@ -25,12 +25,19 @@ final class WakeLockAsker {
 
     @NonNull private final File mFile = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, SCRIPT);
     @Nullable private FileObserver mWatch;
+    /** Waits in the script's folder for it to come back; only while it is gone. */
+    @Nullable private FileObserver mWait;
     @Nullable private String mPane;
     private long mSeenAt;
 
     /** Watches the script once it is there: a first start comes before the terminal is installed. */
     synchronized void watch() {
-        if (mWatch != null || !mFile.exists()) return;
+        if (mWatch != null) return;
+        if (!mFile.exists()) {
+            awaitScript();
+            if (!mFile.exists()) return;
+        }
+        stopWaiting();
         mWatch = new FileObserver(mFile.getPath(),
                 FileObserver.OPEN | FileObserver.DELETE_SELF | FileObserver.MOVE_SELF) {
             @Override public void onEvent(int event, @Nullable String path) {
@@ -41,7 +48,29 @@ final class WakeLockAsker {
         mWatch.startWatching();
     }
 
+    /** An update takes the old file away some time before it puts the new one there. */
+    private void awaitScript() {
+        File folder = mFile.getParentFile();
+        if (mWait != null || folder == null || !folder.isDirectory()) return;
+        mWait = new FileObserver(folder.getPath(), FileObserver.CREATE | FileObserver.MOVED_TO) {
+            @Override public void onEvent(int event, @Nullable String path) {
+                if (SCRIPT.equals(path)) returned(this);
+            }
+        };
+        mWait.startWatching();
+    }
+
+    private synchronized void returned(@NonNull FileObserver wait) {
+        if (mWait == wait) watch();
+    }
+
+    private void stopWaiting() {
+        if (mWait != null) mWait.stopWatching();
+        mWait = null;
+    }
+
     synchronized void stop() {
+        stopWaiting();
         if (mWatch != null) mWatch.stopWatching();
         mWatch = null;
     }
