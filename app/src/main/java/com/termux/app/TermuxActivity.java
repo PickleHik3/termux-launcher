@@ -14482,7 +14482,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Riding a row that is itself off the dock, the index is one of two bars on a shared
         // plank: its own capsule goes, the plank's glass is the one sheet under both of them.
         boolean onPlank = wantHost && mDock.offDockPlankElements(layout, edge).contains(Element.AZ);
-        boolean changed = mAzBarEdge != edge || mAzBarOnPlank != onPlank
+        // The edge counts while something stands on it: letters joined to a rail take no room there.
+        boolean stands = wantHost || tabShown;
+        boolean changed = stands && (mAzBarEdge != edge || mAzBarOnPlank != onPlank)
             || (host.getVisibility() == View.VISIBLE) != wantHost
             || mAzTabShown != tabShown;
         mAzBarEdge = edge;
@@ -38752,6 +38754,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the control bar reads and does through the activity. */
     private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
+        // Joined, the letters stand on the Dock's glass: a Dock of another size has another face.
+        @Override public void dockResized() { syncAzJoinedRowInk(); }
+
         @NonNull @Override public com.termux.app.controlbar.KeyboardHandle.Listener keyboardHandle() {
             return mKeyboardHandleListener;
         }

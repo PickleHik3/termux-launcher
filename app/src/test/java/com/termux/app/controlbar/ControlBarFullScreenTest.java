@@ -506,6 +506,35 @@ public class ControlBarFullScreenTest {
         assertEquals(800 - bar.view().getLeft(), beside);
     }
 
+    /** Turned on its side on Home, the Workspaces take a Workspace's room there, a full-screen one all of it. */
+    @Test public void turnedOnHomeTheWorkspacesStandAsTheNextVisitFindsThem() {
+        for (boolean full : new boolean[] {false, true}) {
+            front = Place.workspace(1);
+            org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h800dp-port-mdpi");
+            SideTrip trip = new SideTrip(360, 800);
+            trip.layout.setFullScreen(full);
+            trip.pass();
+            front = Place.home(0);
+            trip.layout.setFullScreen(false);
+            trip.pass();
+
+            org.robolectric.RuntimeEnvironment.setQualifiers("w800dp-h360dp-land-mdpi");
+            trip.width = 800;
+            trip.height = 360;
+            trip.pass();
+            assertTrue("sideways, on Home", bar.homeInFront() && bar.form().isRail());
+            int width = trip.workspaces.getWidth();
+            int height = trip.workspaces.getHeight();
+            front = Place.workspace(1);
+            trip.layout.setFullScreen(full);
+            trip.pass();
+            assertEquals("full " + full, width, trip.workspaces.getWidth());
+            assertEquals("full " + full, height, trip.workspaces.getHeight());
+            trip.layout.setFullScreen(false);
+            trip.host.removeView(bar.view());
+        }
+    }
+
     /** A wide screen's Home has a rail where its Workspaces have a row: each keeps to its own. */
     @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     @Test public void onAWideScreenTheFirstVisitMovesNoPane() {
@@ -515,11 +544,13 @@ public class ControlBarFullScreenTest {
         int width = trip.workspaces.getWidth();
         int height = trip.workspaces.getHeight();
         int beside = trip.beside[1];
+        com.termux.app.tiling.KeyboardFold.Reserve reserve = trip.reserve;
         front = Place.workspace(1);
         trip.pass();
         assertFalse("a row on a Workspace", bar.form().isRail());
         assertEquals(width, trip.workspaces.getWidth());
         assertEquals(height, trip.workspaces.getHeight());
+        assertEquals("a folded one keeps the room a row's tabs take", reserve, trip.reserve);
         assertEquals("Home's pages stay beside its rail", beside, trip.beside[1]);
         assertTrue(beside > 0 && trip.layout.besideHomePages());
     }
@@ -529,8 +560,9 @@ public class ControlBarFullScreenTest {
         final RelativeLayout host = new RelativeLayout(activity);
         final View workspaces = new View(activity);
         final int[] beside = {-1, -1};
-        final int width, height;
+        int width, height;
         final ControlBarLayout layout;
+        com.termux.app.tiling.KeyboardFold.Reserve reserve;
 
         SideTrip(int width, int height) {
             this.width = width;
@@ -546,6 +578,10 @@ public class ControlBarFullScreenTest {
                 @Override public void pagesBesideBar(int leftPx, int rightPx) {
                     beside[0] = leftPx;
                     beside[1] = rightPx;
+                }
+                @Override public void foldReserveChanged(
+                        @NonNull com.termux.app.tiling.KeyboardFold.Reserve told) {
+                    reserve = told;
                 }
             });
             host.addView(bar.view(), layout.firstParams());

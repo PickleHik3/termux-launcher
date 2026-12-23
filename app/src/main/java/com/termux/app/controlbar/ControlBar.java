@@ -470,6 +470,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** What the bar needs from the activity; at most a handful of methods. */
     public interface Host {
+        /** The Dock was dressed again at a new size: what wears its ink beside it follows. */
+        default void dockResized() { }
+
         /** How many Home pages there are. */
         int homePageCount();
 
@@ -1021,8 +1024,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The capsules' room a folded Workspace keeps under the bar's form ({@link FoldTabRow#reserve}). */
     @NonNull
-    public com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean railOnLeft) {
-        return mView.foldReserve(railOnLeft);
+    public com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean rail, boolean railOnLeft) {
+        return mView.foldReserve(rail, railOnLeft);
     }
 
     /** Runs when {@link #foldRowPx} changed. */
@@ -2983,6 +2986,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** A view's size changed: dressed again, the peek card's glass only if its own size is new. */
     private void restyleSized() {
         restyle(false);
+        mHost.dockResized();
     }
 
     /**
@@ -3678,7 +3682,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /**
      * Where a Workspace's title line will stand while Home is in front and none has been: under the
      * row its layout gives the top bar, or alone where it gives none. Home's row starts where a
-     * Workspace's does and differs in height only.
+     * Workspace's does; its height and the rail it ends beside are its own.
      */
     @Nullable
     private TitleLine.Place workspaceLineAhead(@NonNull ControlBarView bar, @NonNull View layer, float density) {
@@ -3690,7 +3694,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             : alone.bandTop + row;
         float corner = ControlBarMorph.topCornerPx(mHost.cornerRadiusPx(), row);
         if (mTopBarDocked) corner = ControlBarMorph.dockedRowCornerPx(mHost.cornerRadiusPx(), corner, density);
-        return TitleLine.underRow(stands ? bar.getLeft() : alone.left, stands ? bar.getRight() : alone.right,
+        int left = stands ? bar.getLeft() - mTopBarLeftClearPx : alone.left;
+        int right = stands ? bar.getRight() + mTopBarRightClearPx : alone.right;
+        return TitleLine.underRow(left + mWorkspaceLeftClearPx, right - mWorkspaceRightClearPx,
             bottom, mTitleLineHeightPx, corner);
     }
 
@@ -3858,6 +3864,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         params.leftMargin = mTopBarSidePx + left;
         params.rightMargin = mTopBarSidePx + right;
         bar.setLayoutParams(params);
+    }
+
+    /** {@link #mTopBarLeftClearPx} and the right one as a Workspace's own rail will have them. */
+    private int mWorkspaceLeftClearPx;
+    private int mWorkspaceRightClearPx;
+
+    /** What {@link #setTopBarBeside} will be told on a Workspace, while Home is in front. */
+    void setWorkspaceTopBarBeside(int leftPx, int rightPx) {
+        mWorkspaceLeftClearPx = Math.max(0, leftPx);
+        mWorkspaceRightClearPx = Math.max(0, rightPx);
+    }
+
+    /** Whether a Workspace's top bar is a sheet across the screen, which a rail starts under. */
+    boolean workspaceTopIsSheet() {
+        return mTopBarDocked && mWorkspaceTopHeld;
     }
 
     /** How far down the window a Docked top bar reaches in the place in front, px; 0 with none, or Floating. */

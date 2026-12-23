@@ -1416,9 +1416,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * the row's room, or the column's on the rail's side.
      */
     @NonNull
-    com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean railOnLeft) {
+    com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean rail, boolean railOnLeft) {
         float gap = dp(FoldTabRow.GAP_DP);
-        return FoldTabRow.reserve(mKit.form.isRail(), railOnLeft,
+        return FoldTabRow.reserve(rail, railOnLeft,
             Math.round(FoldTabRow.roomPx(FoldTabRow.heightPx(dp(TOOL_DP)), gap)),
             Math.round(FoldTabRow.columnRoomPx(dp(FoldTabRow.COLUMN_DP), gap)));
     }

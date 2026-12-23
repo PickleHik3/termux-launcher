@@ -1162,8 +1162,11 @@ public final class ControlBarLayout {
 
     /** How far a rail stands in from its side of the host, its own width counted, {@code thicknessPx} thick. */
     private int railInsetPx(int thicknessPx) {
-        boolean onLeft = mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
-        return railEdgeMarginPx(onLeft, marginPx()) + thicknessPx;
+        return railEdgeMarginPx(railLeft(), marginPx()) + thicknessPx;
+    }
+
+    private boolean railLeft() {
+        return mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
     }
 
     /**
@@ -1304,6 +1307,12 @@ public final class ControlBarLayout {
         // Floating, it ends beside the rail, a margin's air short of it, in a layer of its own.
         int railRoom = rail && topSheet == 0 ? topLayerGapPx(onLeft) + edge + thickness + side : 0;
         mBar.setTopBarBeside(onLeft ? railRoom : 0, rail && !onLeft ? railRoom : 0);
+        if (mBar.homeInFront()) {
+            // Where a Workspace's will end: its rail has its own width, or a wide screen's is a row.
+            int beside = !workspaceForm().isRail() || mBar.workspaceTopIsSheet() ? 0
+                : topLayerGapPx(railLeft()) + railInsetPx(px(mBar.workspaceLayoutDp(mBar.typing()))) + side;
+            mBar.setWorkspaceTopBarBeside(railLeft() ? beside : 0, railLeft() ? 0 : beside);
+        }
         int[] rules = params.getRules();
         boolean same = rules[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0
             && (rules[RelativeLayout.ALIGN_PARENT_TOP] != 0) == rail
@@ -1332,8 +1341,8 @@ public final class ControlBarLayout {
         com.termux.app.tiling.KeyboardFold.Reserve.NONE;
 
     /** Tells the desktop the capsules' reserve when the bar's form or rail side changed it. */
-    private void syncFoldReserve(boolean railOnLeft) {
-        com.termux.app.tiling.KeyboardFold.Reserve reserve = mBar.foldReserve(railOnLeft);
+    private void syncFoldReserve(boolean rail, boolean railOnLeft) {
+        com.termux.app.tiling.KeyboardFold.Reserve reserve = mBar.foldReserve(rail, railOnLeft);
         if (reserve.equals(mFoldReserve)) return;
         mFoldReserve = reserve;
         mLauncher.foldReserveChanged(reserve);
@@ -1343,6 +1352,8 @@ public final class ControlBarLayout {
     private boolean mWorkspacesLaidOut;
     /** They were laid out beside a rail then: turned on its side since, the room is told ahead again. */
     private boolean mWorkspacesBesideRail;
+    /** The one in front then was full screen: told ahead again, it still is. */
+    private boolean mWorkspacesFullScreen;
 
     /**
      * Whether the Workspaces keep the layout a Workspace's Dock gave them: Home is in front, and a
@@ -1375,13 +1386,14 @@ public final class ControlBarLayout {
         } else {
             mWorkspacesLaidOut = true;
             mWorkspacesBesideRail = form.isRail();
+            mWorkspacesFullScreen = mFullScreen;
         }
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) mWorkspaces.getLayoutParams();
         boolean rail = form.isRail();
         boolean onLeft = rail && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         int bar = mBar.view().getId();
         // Full screen: nothing of the bar's room is kept; the stack's own still is.
-        boolean over = mFullScreen;
+        boolean over = ahead ? mWorkspacesFullScreen : mFullScreen;
         boolean standOnStack = rail || over;
         // Above a row they end on its room (ControlBarMorph.roomDp, the room anchor laid out as the
         // bar's rest), not its bounds: the palette's part of the outline floats over their foot,
@@ -1392,7 +1404,7 @@ public final class ControlBarLayout {
         // are Home's while Home is in front, and a wider rail there resized every pane on the trip.
         int beside = !rail || over ? 0 : railInsetPx(ahead ? px(mBar.workspaceLayoutDp(mBar.typing()))
             : thicknessPx(form));
-        syncFoldReserve(onLeft);
+        syncFoldReserve(rail, onLeft);
         int bottom = ControlBarPlacement.workspacesBottomPx(standOnStack,
             standOnStack ? stoodOnPx() + searchRoomPx() : 0,
             mEditLiftPx);
