@@ -106,7 +106,10 @@ public class MotdScriptTest {
                     Base64.getDecoder().decode(data.toString()));
             }
         }
-        assertTrue(run(30, true).contains("Trmx Launcher"));
+        assertTrue("a narrow pane has room for it too", run(20, true).contains("\033_G"));
+        String sliver = run(17, true);
+        assertFalse(sliver.contains("\033_G"));
+        assertTrue(sliver.contains("Trmx Launcher"));
     }
 
     /** A long caption stacks the rows; it must not cost that language the logo. */
