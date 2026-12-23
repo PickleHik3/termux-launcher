@@ -23,7 +23,8 @@ import com.termux.R;
  *
  * <p>It draws the Wallpaper tint whole ({@link GroundStripView#drawUnder}), windows included, so
  * it belongs on glass that stands over the page, never on a surface inside a Workspace window:
- * what is behind a pane is the panes' own look's to decide. Base chrome in the Floating style lays
+ * what is behind a pane is the panes' own look's to decide. (The arcs painted outside a window's
+ * rounded corners stand on the page, so they draw it.) Base chrome in the Floating style lays
  * none of a Workspace's tint ({@link #setChrome}).</p>
  *
  * <p>Every draw reads the strip's bands where the glass stands now, over its bounds; the strip
@@ -148,6 +149,12 @@ public final class GroundUnderGlass extends Drawable {
             mStrip = (GroundStripView) found;
         }
         mStrip.addRider(this);
+    }
+
+    /** Whether the window has a ground showing for this to draw; false while the wall is opaque. */
+    public boolean inSight() {
+        if (mStrip == null) attach();
+        return mStrip != null && mStrip.groundInSight();
     }
 
     public void detach() {

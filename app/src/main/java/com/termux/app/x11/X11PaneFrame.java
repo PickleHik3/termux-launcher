@@ -24,10 +24,12 @@ import com.termux.app.terminal.PaneGlassBackdropView;
 import com.termux.app.terminal.PaneBorderStyle;
 import com.termux.app.terminal.PaneRim;
 import com.termux.app.terminal.PaneSurfaceStyle;
+import com.termux.app.terminal.WallCornerMask;
 import com.termux.app.AppEdition;
 import com.termux.app.wall.PaneControlsView;
 import com.termux.app.wall.SurfacePage;
 import com.termux.app.wall.SurfaceStandIn;
+import com.termux.app.wayland.LinuxLayerFrame;
 import com.termux.view.HoldTiming;
 import com.termux.x11.LorieView;
 
@@ -738,6 +740,7 @@ public final class X11PaneFrame extends PaneContentFrame
         if (mControls != null) mControls.setActionAlert(ACTION_POWER, running);
         applyDisplaySurfaceVisibility();
         if (mEmptyState != null) mEmptyState.setVisibility(running || isPageStillShown() ? GONE : VISIBLE);
+        syncWindowCorners();
         if (running) return;
         // No picture of a display that is gone is worth keeping; one standing in goes at rest.
         if (mStill.drop()) recycleStill();
@@ -940,6 +943,7 @@ public final class X11PaneFrame extends PaneContentFrame
         install.addListener(mInstallListener);
         // A place can be added to the wall while the wall is resting on another one.
         syncPageOnScreen();
+        if (mInWindow) mStillHandler.post(mSyncWindowCorners);
     }
 
     private void syncPageOnScreen() {
@@ -1714,6 +1718,40 @@ public final class X11PaneFrame extends PaneContentFrame
         applyStyle(mStyle);
     }
 
+    /** The mask the window's frame paints its corners with over a running display; built on first ask. */
+    @Nullable private PaneGlassBackdropView mWindowMask;
+    /** The window's frame that wears {@link #mWindowMask} now. */
+    @Nullable private LinuxLayerFrame mMaskedFrame;
+
+    /**
+     * In a Workspace's window a running display's surface is square under the window's rounded
+     * frame, whose outline does not reach it: the frame paints the wall into its corners, as it
+     * does over a Linux window's own layer. Not in a Float, whose corners stand on whatever is
+     * beneath it. Never called from a draw: the mask lays out as it comes and goes.
+     */
+    private void syncWindowCorners() {
+        LinuxLayerFrame frame = null;
+        if (mInWindow && mRunning && isAttachedToWindow() && WallCornerMask.canPaint(mStyle)) {
+            for (android.view.ViewParent p = getParent(); p != null && frame == null; p = p.getParent()) {
+                if (p instanceof LinuxLayerFrame) frame = (LinuxLayerFrame) p;
+            }
+            if (frame != null && frame.layerCornerMaskRefusal() != null) frame = null;
+        }
+        if (mMaskedFrame != null && mMaskedFrame != frame) mMaskedFrame.setLayerCornerMask(null);
+        mMaskedFrame = frame;
+        if (frame == null) return;
+        if (mWindowMask == null) {
+            mWindowMask = new PaneGlassBackdropView(getContext());
+            mWindowMask.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            PaneGlass.followLayout(mWindowMask);
+        }
+        WallCornerMask.feedWindow(mWindowMask, mStyle, frame.layerCornerRadiusPx());
+        frame.setLayerCornerMask(mWindowMask);
+    }
+
+    /** {@link #syncWindowCorners} once the page has been taken up or let go: not amid its parent's change. */
+    private final Runnable mSyncWindowCorners = this::syncWindowCorners;
+
     /**
      * Dress the page from the surface style — the same values the panes beside it read, so the
      * display window follows the Canvas surface with the rest of the wall. In a window it wears none
@@ -1762,7 +1800,6 @@ public final class X11PaneFrame extends PaneContentFrame
             // server. With no radius there is no arc to paint and a mask left showing would
             // paint the wall over the whole page.
             mCornerMask.setVisibility(radiusPx > 0f ? VISIBLE : GONE);
-            mCornerMask.setCornerMaskRadius(radiusPx);
             // Behind the page is the wallpaper (or the surface base colour), never a pane's own
             // frost, so the mask is fed the frame and nothing else.
             if (style != null) {
@@ -1772,17 +1809,12 @@ public final class X11PaneFrame extends PaneContentFrame
                 // behind. The arcs are never left open, or the surface would show square.
                 // Only a mask that actually took new paint needs re-aiming: every chrome apply
                 // comes through here, and the page's own layout listener re-aims it when it moves.
-                if (mCornerMask.setGlass(wallBehind, style.paneGlassBlurFrameRect(),
-                    android.graphics.Color.TRANSPARENT, null, 0, radiusPx, null)) {
-                    mCornerMask.invalidateGlassPosition();
-                }
-                // The arcs stand in for the wall behind the page, and the wall pans.
-                mCornerMask.setParallax(style.wallpaperParallax());
-                mCornerMask.setCornerMaskFallbackColor(style.wallBehindColor());
+                WallCornerMask.feed(mCornerMask, style, radiusPx);
             }
         }
         if (border) mRim.apply(this, glass, radiusPx, PaneBorderStyle.lone(), style);
         else mRim.clear(this);
+        syncWindowCorners();
     }
 
     /**
@@ -1803,6 +1835,7 @@ public final class X11PaneFrame extends PaneContentFrame
         mRecording = null;
         com.termux.app.install.InstallRun.get(getContext()).removeListener(mInstallListener);
         cancelHold();
+        if (mMaskedFrame != null) mStillHandler.post(mSyncWindowCorners);
         // A frame taken off the window lets go of the display rather than leave it frozen.
         if (mNextLayoutRelease != null) {
             dropNextLayoutHold();

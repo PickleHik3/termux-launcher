@@ -22,6 +22,7 @@ import com.termux.app.terminal.PaneGlass;
 import com.termux.app.terminal.PaneGlassBackdropView;
 import com.termux.app.terminal.PaneRim;
 import com.termux.app.terminal.PaneSurfaceStyle;
+import com.termux.app.terminal.WallCornerMask;
 import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 import com.termux.app.terminal.inappkeyboard.TypingPage;
 import com.termux.app.x11.DisplayScaleRail;
@@ -207,9 +208,7 @@ public final class LinuxWindowPageView extends PaneContentFrame
      * picture of what is behind it, the wallpaper or a wall colour (as the Display page's mask).
      */
     boolean cornerMaskReady() {
-        PaneSurfaceStyle s = style;
-        if (embedded || bare || floating || s == null) return false;
-        return s.wallBehindFrame() != null || android.graphics.Color.alpha(s.wallBehindColor()) > 0;
+        return !embedded && !bare && !floating && WallCornerMask.canPaint(style);
     }
 
     /**
@@ -228,16 +227,7 @@ public final class LinuxWindowPageView extends PaneContentFrame
 
     /** The mask's picture, radius and colour, as {@code X11PaneFrame.applyStyle} feeds its own. */
     private void feedCornerMask() {
-        PaneSurfaceStyle s = style;
-        float radius = layerCornerRadiusPx();
-        cornerMask.setCornerMaskRadius(Math.max(0f, radius));
-        if (s == null) return;
-        if (cornerMask.setGlass(s.wallBehindFrame(), s.paneGlassBlurFrameRect(),
-            android.graphics.Color.TRANSPARENT, null, 0, radiusPx, null)) {
-            cornerMask.invalidateGlassPosition();
-        }
-        cornerMask.setParallax(s.wallpaperParallax());
-        cornerMask.setCornerMaskFallbackColor(s.wallBehindColor());
+        WallCornerMask.feed(cornerMask, style, layerCornerRadiusPx());
     }
 
     /** True under the Trmx desktop: the tile's frame dresses and rounds this page. */
@@ -254,11 +244,7 @@ public final class LinuxWindowPageView extends PaneContentFrame
      */
     @Nullable
     String frameCornerMaskNo() {
-        PaneSurfaceStyle s = style;
-        if (s == null || s.wallBehindFrame() == null && android.graphics.Color.alpha(s.wallBehindColor()) == 0) {
-            return LinuxLayerFrame.CORNERS_NO_WALL;
-        }
-        return null;
+        return WallCornerMask.canPaint(style) ? null : LinuxLayerFrame.CORNERS_NO_WALL;
     }
 
     /**
@@ -274,16 +260,7 @@ public final class LinuxWindowPageView extends PaneContentFrame
             PaneGlass.followLayout(m);
             frameMask = m;
         }
-        m.setCornerMaskRadius(Math.max(0f, radiusPx));
-        PaneSurfaceStyle s = style;
-        if (s != null) {
-            if (m.setGlass(s.wallBehindFrame(), s.paneGlassBlurFrameRect(),
-                android.graphics.Color.TRANSPARENT, null, 0, radiusPx, null)) {
-                m.invalidateGlassPosition();
-            }
-            m.setParallax(s.wallpaperParallax());
-            m.setCornerMaskFallbackColor(s.wallBehindColor());
-        }
+        WallCornerMask.feedWindow(m, style, radiusPx);
         return m;
     }
 

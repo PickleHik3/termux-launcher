@@ -5082,7 +5082,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         @Override public void setLayerCornerMask(@Nullable View mask) {
-            if (mask == mLayerMask) return;
+            if (mask == mLayerMask) {
+                if (mask != null) syncLayerMask();
+                return;
+            }
             View old = mLayerMask;
             mLayerMask = mask;
             if (old != null && old.getParent() == this) removeView(old);
@@ -5091,8 +5094,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 addView(mask, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT));
             }
-            setClipToOutline(mask == null);
+            syncLayerMask();
             invalidate();
+        }
+
+        /**
+         * The mask paints the corners the frame has now. Square (a bare window), there are none: a
+         * mask of radius 0 would be a whole glass slab, so it hides and the outline clips again.
+         */
+        private void syncLayerMask() {
+            View mask = mLayerMask;
+            float radius = radiusPx();
+            if (mask instanceof com.termux.app.terminal.PaneGlassBackdropView && radius > 0f)
+                ((com.termux.app.terminal.PaneGlassBackdropView) mask).setCornerMaskRadius(radius);
+            if (mask != null) mask.setVisibility(radius > 0f ? VISIBLE : INVISIBLE);
+            setClipToOutline(mask == null || radius <= 0f);
         }
 
         @NonNull @Override public View layerFrameView() {
@@ -5124,6 +5140,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mTabBar != null && mTabBar.setGround(dragGroundColour())) invalidate();
             if (mTabBar != null) mTabBar.prepare();
             mRim.setCornerRadius(radius);
+            if (mLayerMask != null) syncLayerMask();
             if (mGlass != null) mGlass.setCornerRadius(radius);
             else if (mGlassBlur > 0 || mGround == GROUND_SHELL) wearGround();
             invalidateOutline();
@@ -5707,7 +5724,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int unclipped = clipToCorners(canvas);
             super.draw(canvas);
             canvas.restoreToCount(unclipped);
-            if (mask.getParent() != this) return;
+            if (mask.getParent() != this || mask.getVisibility() != VISIBLE) return;
             mDrawingLayerMask = true;
             drawChild(canvas, mask, getDrawingTime());
             mDrawingLayerMask = false;
