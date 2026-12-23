@@ -29,19 +29,19 @@ public class LinuxAppsReachTheDrawerTest {
         assertTrue("the drawer is told, or the new app never reaches the screen",
             body.contains("mSheets.appDrawerControllerIfBuilt().onAppCatalogChanged()"));
         assertTrue("the dock refreshes through the path that fires the catalogue listener",
-            body.contains("mSuggestionBarView.refreshAllApps(noPackage)"));
+            body.contains("mAppShelf.refreshAllApps(noPackage)"));
     }
 
     /**
-     * The provider is still refreshed when there is no suggestion bar to do it: the drawer's
+     * The provider is still refreshed when the app shelf is off: the drawer's
      * catalogue is not the dock's, and the display can be used with the dock switched off.
      */
-    @Test public void theProviderStillRefreshesWithoutASuggestionBar() throws Exception {
+    @Test public void theProviderStillRefreshesWithoutTheShelf() throws Exception {
         String body = refreshLinuxAppsBody();
-        assertTrue("the bar-less branch kicks the provider itself",
+        assertTrue("the shelf-less branch kicks the provider itself",
             body.contains(".refreshAsync(noPackage, "));
-        assertTrue("guarded, so the bar-less case is the one that falls through to it",
-            body.contains("isLauncherCatalogEnabled() && mSuggestionBarView != null"));
+        assertTrue("guarded, so the shelf-less case is the one that falls through to it",
+            body.contains("isLauncherCatalogEnabled() && mAppShelf != null"));
     }
 
     /** The signature check stays: a drawer open that changed nothing must not rebuild anything. */

@@ -19,7 +19,7 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.icon.AsyncIconBinder;
 import com.termux.app.chrome.ChromeShade;
 import com.termux.app.chrome.GlassTokens;
@@ -64,7 +64,7 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @Nullable private AppDrawerCategoryGridMetrics metrics;
     @Nullable private AppDrawerCategoryBucket bucket;
-    @Nullable private SuggestionBarView dock;
+    @Nullable private AppShelf shelf;
     @Nullable private ExpansionListener expansionListener;
     @Nullable private AppDrawerCategoryChoiceListener categoryChoiceListener;
     @Nullable private AppDrawerPickupDelegate pickupDelegate;
@@ -174,14 +174,7 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
         requestLayout();
     }
 
-    public void bind(@Nullable SuggestionBarView dock, @NonNull AppDrawerCategoryBucket bucket,
-        @NonNull AppDrawerCategoryGridMetrics metrics, @NonNull ExpansionListener listener,
-        @NonNull AppDrawerAppCellView.ClickGate clickGate,
-        @Nullable AppDrawerCategoryChoiceListener categoryChoiceListener) {
-        bind(dock, bucket, metrics, listener, clickGate, categoryChoiceListener, null);
-    }
-
-    public void bind(@Nullable SuggestionBarView dock, @NonNull AppDrawerCategoryBucket bucket,
+    public void bind(@Nullable AppShelf shelf, @NonNull AppDrawerCategoryBucket bucket,
         @NonNull AppDrawerCategoryGridMetrics metrics, @NonNull ExpansionListener listener,
         @NonNull AppDrawerAppCellView.ClickGate clickGate,
         @Nullable AppDrawerCategoryChoiceListener categoryChoiceListener,
@@ -189,7 +182,7 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
         unbind();
         this.pickupDelegate = pickupDelegate;
         boolean metricsChanged = this.metrics != metrics;
-        this.dock = dock;
+        this.shelf = shelf;
         this.bucket = bucket;
         this.metrics = metrics;
         this.expansionListener = listener;
@@ -199,8 +192,8 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
         heading.setText(label);
         heading.setClickable(true);
         // 90% of the launcher text colour, per the mock's card titles.
-        int headingColor = dock == null ? com.google.android.material.color.MaterialColors.getColor(heading,
-            com.google.android.material.R.attr.colorOnSurface, GlassTokens.HIGHLIGHT) : dock.getLauncherTextColor();
+        int headingColor = shelf == null ? com.google.android.material.color.MaterialColors.getColor(heading,
+            com.google.android.material.R.attr.colorOnSurface, GlassTokens.HIGHLIGHT) : shelf.getLauncherTextColor();
         heading.setTextColor(ColorUtils.setAlphaComponent(
             headingColor, 0xE6));
         String open = getResources().getString(R.string.app_drawer_category_open, label);
@@ -228,25 +221,25 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
             }
             LauncherAppEntry entry = previews.get(i);
             int iconPx = i < 3 ? metrics.largeIconPx : metrics.smallIconPx;
-            if (dock == null) {
+            if (shelf == null) {
                 AsyncIconBinder.cancel(icon);
                 icon.setImageDrawable(entry.icon);
             } else {
-                dock.bindRenderedIcon(icon, entry, iconPx);
+                shelf.bindRenderedIcon(icon, entry, iconPx);
             }
-            if (dock != null) dock.applyIconColorFilter(icon);
+            if (shelf != null) shelf.applyIconColorFilter(icon);
             icon.setVisibility(VISIBLE);
-            if (i < LAUNCH_ICON_COUNT && dock != null) {
+            if (i < LAUNCH_ICON_COUNT && shelf != null) {
                 // The three large slots are shortcuts: a tap launches that app instead of opening
                 // the category. Same gate as every other drawer cell, so a close drag that started
                 // on the card can never fire a launch on release.
                 icon.setClickable(true);
                 icon.setContentDescription(entry.label);
                 icon.setOnClickListener(view -> {
-                    SuggestionBarView currentDock = this.dock;
-                    if (!this.clickGate.suppressCellClick() && currentDock != null
+                    AppShelf currentShelf = this.shelf;
+                    if (!this.clickGate.suppressCellClick() && currentShelf != null
                         && !AppDrawerContentView.isEditingAround(this))
-                        currentDock.launchEntryFromDrawer(view, entry);
+                        currentShelf.launchEntryFromDrawer(view, entry);
                 });
                 // A long press reuses the dock's Material app-context popup (Category row instead
                 // of Pin) rather than jumping straight to the category picker.
@@ -257,7 +250,7 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
                     : () -> choiceListener.onCategoryChoiceRequested(entry, icon);
                 // Same binding as every drawer cell: a still press opens the popup, a press that
                 // then moves sideways picks the app up for Home through the drag controller.
-                dock.bindDrawerAppContextLongPress(icon, entry, pickupDelegate, categoryAction);
+                shelf.bindDrawerAppContextLongPress(icon, entry, pickupDelegate, categoryAction);
             } else {
                 // Display only: the mini-cluster stands for "there is more in here", so its taps
                 // fall through to the open-category target underneath.
@@ -303,7 +296,7 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
         expandTarget.setOnClickListener(null);
         expandTarget.setClickable(false);
         bucket = null;
-        dock = null;
+        shelf = null;
         expansionListener = null;
         categoryChoiceListener = null;
         pickupDelegate = null;

@@ -12,7 +12,7 @@ import com.termux.app.place.PlaceLayout.Edge;
  * <p>The drawer has one gesture and one animation, and both are the pinned apps row's: the row is
  * the surface the pull starts on and the rectangle the plane grows out of. Standing that row on
  * another edge therefore turns both, and this is the one place that turn is decided — the row's
- * touch half ({@code SuggestionBarView}, {@link DockRailScrollView}) and the plane's geometry half
+ * touch half ({@code AppShelf}, {@link DockRailScrollView}) and the plane's geometry half
  * ({@code AppDrawerController}) read the same two answers.
  *
  * <p>Three of the four edges pull <em>towards the middle of the screen</em>: a left rail opens with

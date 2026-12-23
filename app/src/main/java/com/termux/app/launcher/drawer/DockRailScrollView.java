@@ -99,26 +99,6 @@ public final class DockRailScrollView extends ScrollView {
         mSlopPx = ViewConfiguration.get(context).getScaledTouchSlop();
     }
 
-    public void setDrawerPullListener(@Nullable DrawerPullListener listener) {
-        mListener = listener;
-    }
-
-    public void setQuickReplyProbe(@Nullable QuickReplyProbe probe) {
-        mQuickReplyProbe = probe;
-    }
-
-    /**
-     * Stands this as a rail whose slots are {@code slotLengthPx} long, or as a row lying down with
-     * 0. Never called from a layout pass; a pitch that did not change asks for nothing.
-     */
-    public void setRailSlotLengthPx(int slotLengthPx) {
-        int slot = Math.max(0, slotLengthPx);
-        if (slot == mRailSlotLengthPx) return;
-        mRailSlotLengthPx = slot;
-        requestLayout();
-        invalidate();
-    }
-
     public int getRailSlotLengthPx() {
         return mRailSlotLengthPx;
     }

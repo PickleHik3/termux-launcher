@@ -210,34 +210,6 @@ public final class AsyncIconBinder {
     }
 
     /**
-     * {@link #bind} for a view already showing this entry's icon at another size, as a resize
-     * leaves it: a held icon is set now, and a miss keeps what the view shows until the icon at
-     * {@code sizePx} is rendered, then swaps it in without a tile or a fade. A size drag rebinds
-     * every frame, and a tile per frame would blink the whole row. A view with nothing settled to
-     * keep — empty, or still waiting on its own tile — is bound the ordinary way. Main thread.
-     *
-     * @return true when the icon was bound now, false when it is on the way
-     */
-    public boolean rebind(@NonNull ImageView view, @NonNull LauncherAppEntry entry, int sizePx,
-                          @Nullable Drawable fallback) {
-        Drawable showing = view.getDrawable();
-        if (showing == null || isPending(view) || sSynchronousForTesting)
-            return bind(view, entry, sizePx, fallback);
-        Slot slot = slotFor(view);
-        release(slot);
-        Drawable held = renderer.peek(entry, sizePx);
-        if (held != null) {
-            view.setImageDrawable(held);
-            return true;
-        }
-        Request request = new Request(this, view, slot, slot.generation, null, showing, entry,
-            sizePx, fallback);
-        pending.add(request);
-        worker.execute(request);
-        return false;
-    }
-
-    /**
      * Renders {@code entries} at {@code sizePx} on the icon thread ahead of their binds, skipping
      * any already held, so the cells that bind next take the immediate path. A newer prefetch
      * stops what an older one has not reached yet. Main thread.
@@ -298,13 +270,6 @@ public final class AsyncIconBinder {
     public static void cancel(@NonNull ImageView view) {
         Object tag = view.getTag(R.id.launcher_icon_request);
         if (tag instanceof Slot) release((Slot) tag);
-    }
-
-    /** True while {@code view} waits for, or is fading in, an icon from the icon thread. */
-    public static boolean isPending(@NonNull ImageView view) {
-        Object tag = view.getTag(R.id.launcher_icon_request);
-        return tag instanceof Slot && ((Slot) tag).tile != null
-            && view.getDrawable() == ((Slot) tag).tile;
     }
 
     /** Whether an arrival is worth animating: someone can see it, and animations are on. */

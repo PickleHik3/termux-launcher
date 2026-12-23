@@ -16,7 +16,7 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.fragments.settings.termux.CategorySortNow;
 import com.termux.app.launcher.data.LauncherCategoryAsk;
 import com.termux.app.launcher.data.LauncherCategoryEdits;
@@ -54,7 +54,7 @@ final class AppDrawerCategoryEditing {
 
     /** What the drawer lends the editing. */
     interface Host {
-        @Nullable SuggestionBarView dock();
+        @Nullable AppShelf shelf();
 
         /** The drawer's catalogue as it stands. */
         @NonNull List<LauncherAppEntry> catalogue();
@@ -89,10 +89,10 @@ final class AppDrawerCategoryEditing {
 
     /** The app menu's Category row: pick a category, go back to automatic, or make a new one. */
     void pick(@NonNull LauncherAppEntry entry, @NonNull View anchor) {
-        SuggestionBarView dock = host.dock();
-        if (dock == null) return;
+        AppShelf shelf = host.shelf();
+        if (shelf == null) return;
         AppDrawerCategoryList current = list.current();
-        dock.showCategoryPickerPopup(entry, anchor, current.assignable(),
+        shelf.showCategoryPickerPopup(entry, anchor, current.assignable(),
             current.fromSlug(overrides.get(entry.appRef.packageName)), picked -> {
                 if (picked == null) overrides.clear(entry.appRef.packageName);
                 else overrides.set(entry.appRef.packageName, picked.slug);
@@ -109,9 +109,9 @@ final class AppDrawerCategoryEditing {
 
     /** Held from an open category's name: its own actions, for a category the person may change. */
     void hold(@NonNull AppDrawerCategory category, @NonNull View anchor) {
-        SuggestionBarView dock = host.dock();
+        AppShelf shelf = host.shelf();
         AppDrawerCategory named = list.current().fromSlug(category.slug);
-        if (dock == null || named == null || named.fixed) return;
+        if (shelf == null || named == null || named.fixed) return;
         String label = named.label(context.getResources());
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
@@ -125,7 +125,7 @@ final class AppDrawerCategoryEditing {
         actions.add(() -> fill(named));
         labels.add(context.getString(R.string.app_drawer_category_delete));
         actions.add(() -> confirmDelete(named, label));
-        dock.showCategoryActionsPopup(label, anchor, labels, actions);
+        shelf.showCategoryActionsPopup(label, anchor, labels, actions);
     }
 
     /** A new category is offered the apps that belong in it, which then wait as moves to review. */

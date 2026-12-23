@@ -12,7 +12,7 @@ import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.widget.HomeAppDrop;
@@ -57,10 +57,10 @@ public class AppDrawerEditDragStaysTest {
 
     private static int lift(boolean mayLeave) {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        SuggestionBarView dock = new SuggestionBarView(activity, null);
+        AppShelf shelf = new AppShelf(new android.view.View(activity));
         Probe host = new Probe();
         host.mayLeave = mayLeave;
-        AppDrawerDragController drag = new AppDrawerDragController(dock,
+        AppDrawerDragController drag = new AppDrawerDragController(shelf,
             new AppDrawerDragOverlayView(activity), host);
         ImageView icon = new ImageView(activity);
         icon.setImageDrawable(new ColorDrawable(Color.RED));

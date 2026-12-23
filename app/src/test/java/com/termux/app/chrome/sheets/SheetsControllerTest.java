@@ -315,32 +315,6 @@ public class SheetsControllerTest {
         assertEquals("open, nothing is raised again", 1, mHost.barKeyboardRaises);
     }
 
-    @Test
-    public void thePaletteTileRestylesTheDockOncePerChangeOfItsStoredValue() {
-        mHost.preferences = com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
-            .build(mHost.activity, false);
-        mHost.hasBar = true;
-        com.termux.app.SuggestionBarView bar = new com.termux.app.SuggestionBarView(mHost.activity, null);
-        mSheets.syncPaletteTile(bar);
-        mSheets.syncPaletteTile(bar);
-        assertEquals("syncing restyles nothing itself", 0, mHost.dockRestyles);
-
-        android.content.SharedPreferences store = mHost.preferences.getSharedPreferences();
-        boolean on = store.getBoolean(com.termux.app.surfaces.cards.DockCard.KEY_COMMAND_PALETTE_BUTTON,
-            com.termux.app.surfaces.cards.DockCard.DEFAULT_COMMAND_PALETTE_BUTTON);
-        store.edit().putBoolean(com.termux.app.surfaces.cards.DockCard.KEY_COMMAND_PALETTE_BUTTON, !on).commit();
-        shadowOf(Looper.getMainLooper()).idle();
-        assertEquals("heard once though synced twice", 1, mHost.dockRestyles);
-
-        store.edit().putString("some_other_key", "x").commit();
-        shadowOf(Looper.getMainLooper()).idle();
-        assertEquals("another key is not the tile's", 1, mHost.dockRestyles);
-
-        store.edit().putBoolean(com.termux.app.surfaces.cards.DockCard.KEY_COMMAND_PALETTE_BUTTON, on).commit();
-        shadowOf(Looper.getMainLooper()).idle();
-        assertEquals(2, mHost.dockRestyles);
-    }
-
     // ------------------------------------------------------------------ glass and shape
 
     @Test
@@ -441,7 +415,7 @@ public class SheetsControllerTest {
 
         @NonNull @Override public Activity activity() { return activity; }
         @Override public boolean isActivityVisible() { return true; }
-        @Override public boolean hasSuggestionBarView() { return hasBar; }
+        @Override public boolean hasAppShelf() { return hasBar; }
         @Override public boolean hasPreferences() { return false; }
         @NonNull @Override public TerminalDress.Source terminalDressSource() {
             return new TerminalDress.Source() {
@@ -481,7 +455,6 @@ public class SheetsControllerTest {
         @NonNull @Override public com.termux.app.launcher.drawer.AppDrawerController.Host newAppDrawerHost() {
             return proxy(com.termux.app.launcher.drawer.AppDrawerController.Host.class);
         }
-        @Nullable @Override public com.termux.app.launcher.drawer.AppDrawerController.AppDrawerDockChoreographyTarget dockChoreographyTarget() { return null; }
         @Nullable @Override public com.termux.terminal.TerminalSession currentSession() { return null; }
         @Override public void prepareWallpaperDoor() { }
         @Override public void releasePreparedWallpaper() { }
@@ -497,13 +470,10 @@ public class SheetsControllerTest {
             return com.termux.app.place.PlaceLayout.Edge.values()[0];
         }
         @Nullable @Override public com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences() { return preferences; }
-        @Override public void restyleDockSurface() { dockRestyles++; }
-        @Override public boolean openHomeFloatHere() { return false; }
         @SuppressWarnings("ConstantConditions")
         @NonNull @Override public com.termux.app.chrome.WallpaperFrostPainter chromeFrost() { return null; }
         @SuppressWarnings("ConstantConditions")
         @NonNull @Override public com.termux.app.chrome.GlassSurfaceFactory chromeGlass() { return null; }
-        @Override public int restingPage() { return 0; }
         @Override public float dpToPx(float dp) { return dp; }
         @Override public void flushPendingAccessoryGeometry() { }
         @Override public void setPromptFieldUnderPalette(boolean under) { promptUnderPalette.add(under); }

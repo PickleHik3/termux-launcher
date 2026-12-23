@@ -134,10 +134,6 @@ public final class PopupGlass {
                 : MeasureSpec.makeMeasureSpec(resolveSize(size, spec), MeasureSpec.EXACTLY);
         }
 
-        /** Lays {@code color} over the picture (transparent: none). */
-        public void setVeil(int color) {
-            if (mBackdrop != null) mBackdrop.setVeil(color);
-        }
     }
 
     @NonNull private final Slab mRoot;

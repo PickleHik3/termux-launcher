@@ -146,7 +146,7 @@ public class AppDrawerContentViewTest {
         });
         assertFalse(grid.isLayoutRequested());
 
-        content.setDock(null);
+        content.setShelf(null);
         content.setViewType(AppDrawerViewType.VERTICAL);
         content.setMetrics(AppDrawerGridMetrics.resolve(WIDTH, density, LABEL_HEIGHT_PX));
         content.bind(null, search);

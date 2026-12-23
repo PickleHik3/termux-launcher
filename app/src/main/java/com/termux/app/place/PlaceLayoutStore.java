@@ -1256,18 +1256,6 @@ public final class PlaceLayoutStore {
     }
 
     /**
-     * Where the Drawer tile stands in this view's layout's dock row, whether or not the tile is
-     * on, so it comes back where it was; the start until the user drags it. A tile dragged to a
-     * column reads as the start here: the row asks {@link #drawerTilePlace}.
-     */
-    @NonNull
-    public DrawerTilePolicy.Position drawerTilePosition() {
-        if (mStore == null) return DrawerTilePolicy.DEFAULT;
-        return DrawerTilePolicy.parse(mStore.getString(
-            dockReadKey(layoutWideKey(dockVariant(), KEY_DRAWER_TILE_POSITION)), null));
-    }
-
-    /**
      * Where the Drawer tile stands in this view's layout's dock row, an anchor or a column
      * ({@link DrawerTilePolicy#parsePlace}); the start until the user drags it.
      */
@@ -1276,27 +1264,6 @@ public final class PlaceLayoutStore {
         if (mStore == null) return DrawerTilePolicy.DEFAULT_PLACE;
         return DrawerTilePolicy.parsePlace(mStore.getString(
             dockReadKey(layoutWideKey(dockVariant(), KEY_DRAWER_TILE_POSITION)), null));
-    }
-
-    /**
-     * The tile dropped on {@code column} of the row. Not a layout change: the dock row re-lays
-     * its slots itself.
-     */
-    public void setDrawerTileColumn(int column) {
-        DrawerTilePolicy.Place place = DrawerTilePolicy.Place.at(column);
-        if (mStore == null || place.equals(drawerTilePlace())) return;
-        mStore.edit().putString(layoutWideKey(dockVariant(), KEY_DRAWER_TILE_POSITION),
-            DrawerTilePolicy.persisted(place)).apply();
-    }
-
-    /**
-     * The tile dropped at {@code position}. Not a layout change: the dock row re-lays its slots
-     * itself.
-     */
-    public void setDrawerTilePosition(@NonNull DrawerTilePolicy.Position position) {
-        if (mStore == null || position == drawerTilePosition()) return;
-        mStore.edit().putString(layoutWideKey(dockVariant(), KEY_DRAWER_TILE_POSITION),
-            DrawerTilePolicy.persisted(position)).apply();
     }
 
     /**

@@ -11,7 +11,7 @@ import androidx.annotation.Nullable;
  * no {@code Handler}. {@code AzScrubRowView.ScrubCallback} feeds the activity a touch sample; the
  * activity snapshots the three row rectangles into a {@link Geometry} and asks this class what the
  * sample <em>means</em>. Everything that <em>happens</em> as a result — the FX layers, the
- * suggestion bar's preview and focus, the {@code Choreographer} frame loop that drives edge
+ * pinned row's preview and focus, the {@code Choreographer} frame loop that drives edge
  * paging — stays in the activity, which reads it off the returned {@link Decision}.
  *
  * <p>Three properties are worth more than the individual thresholds:
@@ -177,7 +177,7 @@ public final class AzScrubGesture {
         public final float extraKeysHeightPx;
         /** The letter row's shown bounds, source of the return band. */
         @NonNull public final Bounds azRow;
-        /** The suggestion bar's shown bounds, source of the icon corridor and capture wedge. */
+        /** The pinned row's shown bounds, source of the icon corridor and capture wedge. */
         @NonNull public final Bounds appsRow;
         /** The extra-keys row's shown bounds; they extend the return band while they lie beyond
          *  the letters, on the far side from the matches. */
@@ -270,7 +270,7 @@ public final class AzScrubGesture {
         public final boolean applyLockedInline;
         /** The letter to emphasise inline, or {@link #NO_INLINE_LETTER} to clear it. */
         public final char lockedInlineLetter;
-        /** True when the suggestion bar's focused entry should be cleared — an unlock. */
+        /** True when the pinned row's focused entry should be cleared — an unlock. */
         public final boolean clearFocusedEntry;
         /** True when {@link #previewLetter}/{@link #previewSelectionIndex} should be persisted. */
         public final boolean persistPreview;

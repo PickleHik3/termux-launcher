@@ -186,14 +186,14 @@ public class LayoutEditorHomeLayoutTest {
     public void theHomeLayoutsDrawerTileStandsWhereItWasDropped() {
         PlaceLayoutStore home = places.forVariant(com.termux.app.place.KindFixtures.HOME_PAGE);
         assertEquals(com.termux.app.dock.DrawerTilePolicy.Position.START,
-            home.drawerTilePosition());
-        home.setDrawerTilePosition(com.termux.app.dock.DrawerTilePolicy.Position.END);
+            home.drawerTilePlace().anchor);
+        places.layoutPreferences().edit().putString("layout.home.drawer_tile_position", "end").commit();
         assertEquals(com.termux.app.dock.DrawerTilePolicy.Position.END,
-            places.forVariant(LayoutVariant.HOME).drawerTilePosition());
+            places.forVariant(LayoutVariant.HOME).drawerTilePlace().anchor);
         assertEquals(com.termux.app.dock.DrawerTilePolicy.Position.END,
-            home.drawerTilePosition());
+            home.drawerTilePlace().anchor);
         assertEquals("the Terminal's dock has it there too (ADR 0023 §1)",
-            com.termux.app.dock.DrawerTilePolicy.Position.END, places.drawerTilePosition());
+            com.termux.app.dock.DrawerTilePolicy.Position.END, places.drawerTilePlace().anchor);
     }
 
     private SharedPreferences prefs() {

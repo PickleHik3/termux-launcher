@@ -13,7 +13,6 @@ import java.util.Map;
 
 /** Pure folder membership and collapse rules shared by migration, dock and drawer mutations. */
 public final class LauncherFolderMutator {
-    public enum AppendResult { APPLIED, DUPLICATE, CAPACITY, MISSING }
 
     private LauncherFolderMutator() {}
 
@@ -22,47 +21,6 @@ public final class LauncherFolderMutator {
         if (!folder.canAdd(app.appRef)) return false;
         folder.apps.add(app);
         return true;
-    }
-
-    /** Appends first, removing the top-level source only after the append succeeds. */
-    @NonNull
-    public static AppendResult moveTopLevelAppIntoFolder(@NonNull List<PinnedItem> dockItems,
-                                                          int sourceIndex,
-                                                          @NonNull PinnedFolderItem folder,
-                                                          @NonNull PinnedAppItem app) {
-        if (sourceIndex < 0 || sourceIndex >= dockItems.size()
-            || !(dockItems.get(sourceIndex) instanceof PinnedAppItem)
-            || !((PinnedAppItem) dockItems.get(sourceIndex)).appRef.stableId()
-                .equals(app.appRef.stableId())) return AppendResult.MISSING;
-        if (folder.containsApp(app.appRef)) return AppendResult.DUPLICATE;
-        if (folder.apps.size() >= PinnedFolderItem.MAX_APPS) return AppendResult.CAPACITY;
-        folder.apps.add(app);
-        dockItems.remove(sourceIndex);
-        return AppendResult.APPLIED;
-    }
-
-    /**
-     * Drag-out: removes the identified member from the folder and inserts it as a top-level dock
-     * item at {@code insertionIndex}. Callers persist through the repository afterwards, whose
-     * {@link #normalize} pass collapses the folder if fewer than two members remain.
-     */
-    @NonNull
-    public static AppendResult moveFolderAppToTopLevel(@NonNull List<PinnedItem> dockItems,
-                                                        @NonNull PinnedFolderItem folder,
-                                                        @NonNull String memberStableId,
-                                                        int insertionIndex) {
-        PinnedAppItem member = null;
-        for (PinnedAppItem app : folder.apps) {
-            if (app != null && memberStableId.equals(app.appRef.stableId())) {
-                member = app;
-                break;
-            }
-        }
-        if (member == null) return AppendResult.MISSING;
-        folder.apps.remove(member);
-        int bounded = Math.max(0, Math.min(insertionIndex, dockItems.size()));
-        dockItems.add(bounded, member);
-        return AppendResult.APPLIED;
     }
 
     @NonNull

@@ -2389,7 +2389,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private static final com.termux.app.launcher.popup.AnchoredMenuTheme PLAIN_MENU_THEME =
         new com.termux.app.launcher.popup.AnchoredMenuTheme() {
             @Override public int textColor() { return 0xFFFFFFFF; }
-            @Override public int selectedTextColor() { return 0xFFFFFFFF; }
             @Override public int opacityPercent() { return 85; }
             @Override public boolean blurEnabled() { return false; }
             @Override public int blurRadiusDp() { return 0; }

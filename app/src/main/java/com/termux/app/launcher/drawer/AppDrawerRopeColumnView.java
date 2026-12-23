@@ -21,7 +21,7 @@ import com.termux.R;
 import com.termux.app.RowHapticTickHelper;
 import com.termux.app.chrome.GlassInk;
 import com.termux.app.chrome.OnGlass;
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.haptics.Haptics;
 
 /**
@@ -88,7 +88,7 @@ public final class AppDrawerRopeColumnView extends View {
     private final int mFocusColor;
 
     @Nullable private Callbacks mCallbacks;
-    @Nullable private SuggestionBarView mDock;
+    @Nullable private AppShelf mShelf;
     @Nullable private AppDrawerRopeMetrics mMetrics;
     /** See {@link #setVisibleBottomPx}. */
     private float mVisibleBottomPx = Float.POSITIVE_INFINITY;
@@ -155,8 +155,8 @@ public final class AppDrawerRopeColumnView extends View {
     }
 
     /** The dock the base colour, the measured glass and the haptics preference are borrowed from. */
-    public void setDock(@Nullable SuggestionBarView dock) {
-        mDock = dock;
+    public void setShelf(@Nullable AppShelf shelf) {
+        mShelf = shelf;
     }
 
     /** The letter ink the rope is drawing in right now, for tests and for measuring. */
@@ -178,7 +178,7 @@ public final class AppDrawerRopeColumnView extends View {
     }
 
     private int baseInkSeed() {
-        return mDock != null ? mDock.getLauncherTextColor() : 0xFFFFFFFF;
+        return mShelf != null ? mShelf.getLauncherTextColor() : 0xFFFFFFFF;
     }
 
     /**
@@ -194,7 +194,7 @@ public final class AppDrawerRopeColumnView extends View {
 
     /** The opaque colour the letters were last resolved against; {@code 0} until measured. */
     public int glassBackdrop() {
-        return mDock != null ? mDock.glassBackdrop() : mGlassBackdrop;
+        return mShelf != null ? mShelf.glassBackdrop() : mGlassBackdrop;
     }
 
     /**
@@ -218,7 +218,7 @@ public final class AppDrawerRopeColumnView extends View {
         // The dock hands over the ink the chrome settled on, not just the surface: seeded from
         // colorOnSurface alone the rope would resolve a near-black letter on the very band the
         // dock's own rail is drawing a pale one on, and the two rails would face opposite ways.
-        int settled = mDock != null ? mDock.glassInk() : Color.TRANSPARENT;
+        int settled = mShelf != null ? mShelf.glassInk() : Color.TRANSPARENT;
         boolean pale = GlassInk.isPaleSide(
             Color.alpha(settled) == 0 ? baseColor : settled, backdrop);
         mLetterInk = Color.alpha(settled) != 0 ? settled
@@ -505,7 +505,7 @@ public final class AppDrawerRopeColumnView extends View {
         if (index < 0 || index >= mLetters.length) return;
         if (index == mActiveIndex) return;
         mActiveIndex = index;
-        if (tick && mDock != null && mDock.isRowHapticsEnabled()
+        if (tick && mShelf != null && mShelf.isRowHapticsEnabled()
             && RowHapticTickHelper.isBoundaryCrossing(mHapticIndex, index)) {
             // Per boundary, never per frame: every letter change also auto-scrolls the grid, and a
             // tick on each MOVE would buzz continuously for the length of a scrub.

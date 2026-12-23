@@ -1424,7 +1424,6 @@ public final class PinnedNotificationsView extends View {
         Context context = getContext();
         AnchoredMenuTheme theme = new AnchoredMenuTheme() {
             @Override public int textColor() { return GlassInk.legible(mSurface, mOnSurface, OnGlass.TARGET_BODY_TEXT); }
-            @Override public int selectedTextColor() { return textColor(); }
             @Override public int opacityPercent() { return 0; }
             @Override public boolean blurEnabled() { return false; }
             @Override public int blurRadiusDp() { return 0; }

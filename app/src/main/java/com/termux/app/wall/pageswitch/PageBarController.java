@@ -138,10 +138,6 @@ public final class PageBarController implements PageBarView.Entry {
         if (mLayer != null) mLayer.setClickable(false);
     }
 
-    public void setSlidingListener(@Nullable SlidingListener listener) {
-        mSlidingListener = listener;
-    }
-
     /**
      * Whether this stream goes to the views ahead of the window's own claims (the dock seam's
      * swipe, the surface long-press): one that lands on the pill.

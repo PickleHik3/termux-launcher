@@ -61,7 +61,7 @@ public final class TerminalCommandPalette {
     static final int APP_ROWS_UNFILTERED = 8;
     /** Upper bound on the ranked rows (apps, actions, sessions, contacts) a query shows. */
     static final int SEARCH_ROWS = 20;
-    /** Minimum fuzzy score for an app row, matching the suggestion bar. */
+    /** Minimum fuzzy score for an app row, matching app search. */
 
     /** Display-only grouping key for live sessions; not a registry category. */
     public static final String CATEGORY_SESSIONS = "sessions";

@@ -19,7 +19,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.haptics.Haptics;
 import com.termux.app.notice.AppNotice;
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.data.LauncherConfigSnapshot;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -68,7 +68,7 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
         default boolean dragMayLeaveDrawer() { return true; }
     }
 
-    private final SuggestionBarView dock;
+    private final AppShelf shelf;
     private final AppDrawerDragOverlayView overlay;
     private final Host host;
     @Nullable private LocalState active;
@@ -86,10 +86,10 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
      */
     @Nullable private HomeAppDrop handed;
 
-    public AppDrawerDragController(@NonNull SuggestionBarView dock,
+    public AppDrawerDragController(@NonNull AppShelf shelf,
                                    @NonNull AppDrawerDragOverlayView overlay,
                                    @NonNull Host host) {
-        this.dock = dock;
+        this.shelf = shelf;
         this.overlay = overlay;
         this.host = host;
     }
@@ -101,7 +101,7 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
     @Override public boolean startPickup(@NonNull View source, @NonNull LauncherAppEntry entry) {
         if (!host.isFrozenPickupEligible(entry.appRef.stableId())) return false;
         if (!host.claimPickupDrag(entry.appRef.stableId())) return false;
-        LauncherConfigSnapshot snapshot = dock.getLauncherConfigSnapshot();
+        LauncherConfigSnapshot snapshot = shelf.getLauncherConfigSnapshot();
         PickupArtwork artwork = pickupArtwork(source);
         if (artwork == null) return false;
         int size = artwork.sizePx;
@@ -255,7 +255,7 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
         if (!host.claimPickupDrag(folder.id)) return false;
         PickupArtwork artwork = folderPickupArtwork(source);
         if (artwork == null) return false;
-        LauncherConfigSnapshot snapshot = dock.getLauncherConfigSnapshot();
+        LauncherConfigSnapshot snapshot = shelf.getLauncherConfigSnapshot();
         host.armTerminalDispatchDragLatch();
         Rect bounds = new Rect();
         source.getGlobalVisibleRect(bounds);
@@ -391,8 +391,8 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
                 host.drawerAnchorFor(target.stableId));
         }
         LauncherConfigRepository.MutationResult result = target.kind == AppDrawerItem.Kind.FOLDER
-            ? dock.addDrawerAppToFolder(revision, target.stableId, sourceStableId)
-            : dock.createDrawerFolder(revision, target.app, sourceStableId);
+            ? shelf.addDrawerAppToFolder(revision, target.stableId, sourceStableId)
+            : shelf.createDrawerFolder(revision, target.app, sourceStableId);
         boolean accepted = result == LauncherConfigRepository.MutationResult.APPLIED;
         if (accepted) {
             // Repository listeners update persistence consumers, but the open pickup surface also
@@ -408,7 +408,7 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
 
     private boolean applyFolderMove(@NonNull String folderId, long revision,
                                     @NonNull String anchorStableId) {
-        boolean accepted = dock.moveDrawerFolder(revision, folderId, anchorStableId)
+        boolean accepted = shelf.moveDrawerFolder(revision, folderId, anchorStableId)
             == LauncherConfigRepository.MutationResult.APPLIED;
         if (accepted) host.onAcceptedDrop();
         return accepted;

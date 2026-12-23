@@ -12,7 +12,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.icon.AsyncIconBinder;
 import com.termux.app.chrome.ChromeShade;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -39,31 +39,19 @@ public final class AppDrawerFolderCellView extends AppDrawerAppCellView {
             ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    public void bindFolder(@Nullable SuggestionBarView dock, @NonNull PinnedFolderItem folder,
-                           @Nullable AppDrawerGridMetrics metrics,
-                           @NonNull ClickGate clickGate) {
-        bindFolder(dock, folder, metrics, clickGate, null);
-    }
-
-    public void bindFolder(@Nullable SuggestionBarView dock, @NonNull PinnedFolderItem folder,
+    public void bindFolder(@Nullable AppShelf shelf, @NonNull PinnedFolderItem folder,
                            @Nullable AppDrawerGridMetrics metrics,
                            @NonNull ClickGate clickGate,
                            @Nullable AppDrawerPickupDelegate pickupDelegate) {
-        bindFolder(dock, folder, metrics == null ? 0 : Math.round(metrics.iconPx),
+        bindFolder(shelf, folder, metrics == null ? 0 : Math.round(metrics.iconPx),
             metrics == null ? 0 : Math.round(metrics.rowHeightPx), clickGate, pickupDelegate);
     }
 
-    public void bindFolder(@Nullable SuggestionBarView dock, @NonNull PinnedFolderItem folder,
-                           @Nullable AppDrawerHorizontalGridMetrics metrics,
-                           @NonNull ClickGate clickGate) {
-        bindFolder(dock, folder, metrics, clickGate, null);
-    }
-
-    public void bindFolder(@Nullable SuggestionBarView dock, @NonNull PinnedFolderItem folder,
+    public void bindFolder(@Nullable AppShelf shelf, @NonNull PinnedFolderItem folder,
                            @Nullable AppDrawerHorizontalGridMetrics metrics,
                            @NonNull ClickGate clickGate,
                            @Nullable AppDrawerPickupDelegate pickupDelegate) {
-        bindFolder(dock, folder, metrics == null ? 0 : Math.round(metrics.iconPx),
+        bindFolder(shelf, folder, metrics == null ? 0 : Math.round(metrics.iconPx),
             metrics == null ? 0 : Math.round(metrics.rowHeightPx), clickGate, pickupDelegate);
     }
 
@@ -73,7 +61,7 @@ public final class AppDrawerFolderCellView extends AppDrawerAppCellView {
         return mosaic;
     }
 
-    private void bindFolder(@Nullable SuggestionBarView dock, @NonNull PinnedFolderItem folder,
+    private void bindFolder(@Nullable AppShelf shelf, @NonNull PinnedFolderItem folder,
                             int iconPx, int rowHeightPx, @NonNull ClickGate clickGate,
                             @Nullable AppDrawerPickupDelegate pickupDelegate) {
         unbind();
@@ -94,11 +82,11 @@ public final class AppDrawerFolderCellView extends AppDrawerAppCellView {
             if (member != null && member.appRef != null && member.appRef.packageName != null)
                 memberPackages.add(member.appRef.packageName);
         }
-        setDotPackages(dock, memberPackages);
+        setDotPackages(shelf, memberPackages);
         int shown = 0;
         for (PinnedAppItem member : folder.apps) {
-            if (shown >= 4 || dock == null) break;
-            LauncherAppEntry entry = dock.resolveFolderMemberForDrawer(member);
+            if (shown >= 4 || shelf == null) break;
+            LauncherAppEntry entry = shelf.resolveFolderMemberForDrawer(member);
             if (entry == null) continue;
             ImageView mini = minis[shown];
             if (mini == null) {
@@ -115,8 +103,8 @@ public final class AppDrawerFolderCellView extends AppDrawerAppCellView {
                 padPx + (shown / 2) * (miniPx + gapPx));
             // Grid-size render on purpose: the cache key carries the pixel size, so asking at
             // miniPx would mint a second entry per member; the view downscales the shared one.
-            dock.bindRenderedIcon(mini, entry, iconPx);
-            dock.applyIconColorFilter(mini);
+            shelf.bindRenderedIcon(mini, entry, iconPx);
+            shelf.applyIconColorFilter(mini);
             mini.setVisibility(VISIBLE);
             shown++;
         }
@@ -150,11 +138,11 @@ public final class AppDrawerFolderCellView extends AppDrawerAppCellView {
             countBadge.setVisibility(GONE);
         }
         label.setText(folder.title);
-        label.setTextColor(dock == null ? Color.WHITE : dock.getLauncherTextColor());
+        label.setTextColor(shelf == null ? Color.WHITE : shelf.getLauncherTextColor());
         setContentDescription(folder.title);
         setOnClickListener(view -> {
-            if (!clickGate.suppressCellClick() && dock != null)
-                dock.openFolderFromDrawer(folder.id, this);
+            if (!clickGate.suppressCellClick() && shelf != null)
+                shelf.openFolderFromDrawer(folder.id, this);
         });
         // A folder has no app context menu, so the long press means one thing only: pick the tile
         // up and carry it to a new place in the drawer.

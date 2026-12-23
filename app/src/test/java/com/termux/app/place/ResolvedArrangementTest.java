@@ -84,7 +84,6 @@ public class ResolvedArrangementTest {
                         assertTrue(cell, a.azIndexShown());
                         // Portrait lies the apps down along the bottom; landscape stands a rail.
                         boolean landscape = orientation == PlaceOrientation.LANDSCAPE;
-                        assertEquals(cell, landscape, a.appsRailShown());
                         assertEquals(cell, !landscape, a.appsRowShown());
 
                         // The Docked frame runs down under the pill; Floating has no frame
@@ -126,7 +125,6 @@ public class ResolvedArrangementTest {
         ResolvedArrangement a =
             ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, PageRef.TERMINAL);
         assertTrue(a.appsShown());
-        assertTrue(a.appsRailShown());
         assertFalse(a.appsRowShown());
         assertEquals(Edge.RIGHT, a.appsEdge());
         assertPredicatesArePlaceChromePolicys("column", a);
@@ -137,7 +135,6 @@ public class ResolvedArrangementTest {
         assertEquals(cell, PlaceChromePolicy.appsShown(l), a.appsShown());
         assertEquals(cell, PlaceChromePolicy.appsEdge(l), a.appsEdge());
         assertEquals(cell, PlaceChromePolicy.appsRowShown(l), a.appsRowShown());
-        assertEquals(cell, PlaceChromePolicy.appsRailShown(l), a.appsRailShown());
         assertEquals(cell, PlaceChromePolicy.azRowShown(l), a.azRowShown());
         assertEquals(cell, PlaceChromePolicy.azIndexShown(l), a.azIndexShown());
         assertEquals(cell, PlaceChromePolicy.azBarEdge(l), a.azBarEdge());
