@@ -42,10 +42,10 @@ public final class AppDeckArtRenderer {
     private AppDeckArtRenderer() {
     }
 
-    /** The art for {@code src} at {@code density}, or null when it cannot be drawn. */
+    /** The art for {@code src} at {@code density} on a screen of {@code screenDensity}, or null when it cannot be drawn. */
     @Nullable
     public static AppDeckArt render(@NonNull Resources resources, @Nullable Drawable src,
-                                    float density) {
+                                    float density, float screenDensity) {
         if (src == null || !(density > 0f)) return null;
         try {
             int d = AppDeckGeometry.diameterPx(density);
@@ -60,8 +60,7 @@ public final class AppDeckArtRenderer {
             }
             cutToCircle(canvas, d);
             drawEdgeHighlight(canvas, d, density);
-            return new AppDeckArt(icon, renderReflection(icon, density,
-                resources.getDisplayMetrics().density));
+            return new AppDeckArt(icon, renderReflection(icon, density, screenDensity));
         } catch (RuntimeException | OutOfMemoryError e) {
             return null;
         }

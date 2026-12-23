@@ -53,9 +53,9 @@ public class DeckArtFeedTest {
             return held.get(key(entry, density));
         }
 
-        @Nullable @Override public AppDeckArt art(@NonNull LauncherAppEntry entry, float density) {
+        @Nullable @Override public AppDeckArt art(@NonNull LauncherAppEntry entry, float density, float share) {
             artAt.add(density);
-            AppDeckArt art = newArt(10 * artBytesTimes);
+            AppDeckArt art = newArt(shrinks ? Math.round(10 * share * share) : 10 * artBytesTimes);
             held.put(key(entry, density), art);
             return art;
         }
@@ -73,7 +73,11 @@ public class DeckArtFeedTest {
         }
 
         @Override public int budgetBytes() { return budget; }
-        @Override public int bytesPerApp(float density) { return perApp; }
+        /** Whether art takes less room at a share of its size, as real art does. */
+        boolean shrinks;
+        @Override public int bytesPerApp(float density, float share) {
+            return shrinks ? perApp / 10 * Math.round(10 * share * share) : perApp;
+        }
         @Override public void invalidateAll(float density) { held.clear(); }
         boolean packChanged;
         @Override public boolean iconPackChanged() { boolean was = packChanged; packChanged = false; return was; }
@@ -193,6 +197,46 @@ public class DeckArtFeedTest {
         assertNull("none is kept past its size", feed.art(1));
         assertNull(feed.art(2));
         assertTrue(feed.shadow() == renders.shadows.get(3f));
+    }
+
+    /** More apps than the budget holds at full size: each a little smaller, none left without its shadow and reflection. */
+    @Test
+    public void appsPastTheBudgetShareItAndAllKeepArt() {
+        int perApp = newArt().bytes();
+        FakeRenders renders = new FakeRenders(10 * perApp, perApp);
+        renders.shrinks = true;
+        List<Runnable> work = new ArrayList<>();
+        List<Runnable> main = new ArrayList<>();
+        DeckArtFeed feed = new DeckArtFeed(4f, () -> { }, renders, work::add, main::add);
+        feed.setApps(apps(10));
+        runAll(work);
+        runAll(main);
+        assertEquals("ten fit at full size", 4f, renders.artAt.get(0), 0f);
+        renders.artAt.clear();
+        feed.setApps(apps(15));
+        runAll(work);
+        runAll(main);
+        for (int i = 0; i < 15; i++) assertTrue("app " + i + " has its art", feed.art(i) != null);
+        assertTrue("at " + renders.artAt.get(0), renders.artAt.get(0) < 4f && renders.artAt.get(0) > 3f);
+    }
+
+    /** An app let go on the Dock changes the apps and the size at once: those that stay show their art throughout. */
+    @Test
+    public void aDropKeepsTheArtOfTheAppsThatStay() {
+        int perApp = newArt().bytes();
+        FakeRenders renders = new FakeRenders(10 * perApp, perApp);
+        List<Runnable> work = new ArrayList<>();
+        List<Runnable> main = new ArrayList<>();
+        DeckArtFeed feed = new DeckArtFeed(1f, () -> { }, renders, work::add, main::add);
+        List<ControlBarView.PinnedApp> three = apps(3);
+        feed.setApps(three.subList(1, 3));
+        runAll(work);
+        runAll(main);
+        AppDeckArt first = feed.art(0);
+        feed.setDensity(2f);
+        feed.setApps(three);
+        assertNull("the app let go has none yet", feed.art(0));
+        assertTrue("one moved along keeps its own", feed.art(1) == first);
     }
 
     /** Art stand-ins charged by their length, as the feed charges art by its bitmaps' bytes. */

@@ -47,8 +47,11 @@ final class DeckArtFeed {
         /** Held art for {@code entry} at {@code density}; never renders. Main thread. */
         @Nullable AppDeckArt peek(@NonNull LauncherAppEntry entry, float density);
 
-        /** The art for {@code entry} at {@code density}, rendered when not held. Art thread. */
-        @Nullable AppDeckArt art(@NonNull LauncherAppEntry entry, float density);
+        /**
+         * The art for {@code entry} at {@code density}, rendered when not held. Art thread. {@code share}
+         * is how much of the drawn size that is, so its reflection is as long as the drawn icon's.
+         */
+        @Nullable AppDeckArt art(@NonNull LauncherAppEntry entry, float density, float share);
 
         /** The shared contact shadow at {@code density}. Art thread. */
         @Nullable Bitmap shadow(float density);
@@ -59,8 +62,8 @@ final class DeckArtFeed {
         /** The bytes the feed may hold. */
         int budgetBytes();
 
-        /** What one app's art takes at {@code density}. */
-        int bytesPerApp(float density);
+        /** What one app's art takes at {@code density}, {@code share} of the drawn size. */
+        int bytesPerApp(float density, float share);
 
         /** Drops everything rendered; only art at {@code density} is held from now on. */
         void invalidateAll(float density);
@@ -71,8 +74,17 @@ final class DeckArtFeed {
 
     @Nullable private final Context mContext;
     @NonNull private final Sink mSink;
-    /** The density the art is rendered at: the screen's, times the deck's Icon size. */
+    /** The density the icons are drawn at: the screen's, times the deck's Icon size. */
     private float mDensity;
+    /**
+     * The least share of the drawn size art is rendered at, and the steps down to it. With more apps
+     * than the budget holds at full size every one is rendered a little smaller and drawn up: the
+     * last ones would have no shadow and no reflection beside others that do.
+     */
+    private static final float LEAST_SHARE = 0.5f;
+    private static final float SHARE_STEP = 1f / 16f;
+    /** The density art is held at in the cache: {@link #mDensity}, or its share. */
+    private float mHeldDensity;
     @NonNull private List<ControlBarView.PinnedApp> mApps = java.util.Collections.emptyList();
     @NonNull private final Handler mMain = new Handler(Looper.getMainLooper());
     @NonNull private final Executor mPost;
@@ -81,7 +93,7 @@ final class DeckArtFeed {
     @Nullable private ThreadPoolExecutor mExecutor;
     /** The art held per app, its pixels charged against the art cache's budget. */
     @NonNull private final Held<AppDeckArt> mArt = new Held<>(AppDeckArt::bytes);
-    /** The art at the size before, per app, while the new size's renders: let go as each arrives, all of it at the end. */
+    /** What each app showed before, while its art at a new size renders: let go as each arrives, all of it at the end. */
     @NonNull private AppDeckArt[] mBefore = NONE;
     private static final AppDeckArt[] NONE = new AppDeckArt[0];
     @Nullable private Bitmap mShadow;
@@ -97,6 +109,7 @@ final class DeckArtFeed {
     DeckArtFeed(@NonNull Context context, float density, @NonNull Sink sink) {
         mContext = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         mDensity = density;
+        mHeldDensity = density;
         mSink = sink;
         mPost = mMain::post;
     }
@@ -107,6 +120,7 @@ final class DeckArtFeed {
                 @NonNull Executor post) {
         mContext = null;
         mDensity = density;
+        mHeldDensity = density;
         mSink = sink;
         mRenders = renders;
         mWork = work;
@@ -142,16 +156,46 @@ final class DeckArtFeed {
 
     /** The pinned apps now, in order: held art is taken at once, missing art is rendered off the main thread. */
     void setApps(@NonNull List<ControlBarView.PinnedApp> apps) {
-        mBefore = NONE;
+        // An app that stays shows what it showed, wherever it stands now: a drop changes the apps
+        // and the size at once.
+        AppDeckArt[] before = new AppDeckArt[apps.size()];
+        for (int i = 0; i < before.length; i++) before[i] = shown(apps.get(i).entry);
+        mBefore = before;
         feed(apps);
+    }
+
+    /** The art {@code entry}'s icon shows now, or null. */
+    @Nullable
+    private AppDeckArt shown(@Nullable LauncherAppEntry entry) {
+        if (entry == null) return null;
+        for (int i = 0; i < mApps.size(); i++) {
+            LauncherAppEntry other = mApps.get(i).entry;
+            if (other != null && other.artworkId().equals(entry.artworkId())) return art(i);
+        }
+        return null;
+    }
+
+    /** The share of the drawn size {@code count} apps' art is rendered at: whole while the budget holds them all. */
+    private float share(@NonNull Renders renders, int count) {
+        float share = 1f;
+        while (share > LEAST_SHARE
+            && (long) count * renders.bytesPerApp(mDensity * share, share) > renders.budgetBytes()) share -= SHARE_STEP;
+        return share;
+    }
+
+    /** Drops every render; the cache holds art at {@code density} from now on. */
+    private void invalidate(@NonNull Renders renders, float density) {
+        renders.invalidateAll(density);
+        mHeldDensity = density;
     }
 
     private void feed(@NonNull List<ControlBarView.PinnedApp> apps) {
         mApps = apps;
         final int generation = ++mGeneration;
-        boolean any = false;
-        for (ControlBarView.PinnedApp app : apps) any |= app.entry != null;
-        if (!any) {
+        int count = 0;
+        for (ControlBarView.PinnedApp app : apps) if (app.entry != null) count++;
+        if (count == 0) {
+            mBefore = NONE;
             mArt.reset(apps.size(), 0);
             return;
         }
@@ -160,7 +204,7 @@ final class DeckArtFeed {
         mArt.reset(apps.size(), renders.budgetBytes());
         // A new icon pack keys new renders; what the old one rendered is dropped.
         if (renders.iconPackChanged()) {
-            renders.invalidateAll(mDensity);
+            invalidate(renders, mDensity);
             // Jobs asked under the old pack stop and drop, as for a new size.
             mSize++;
             mBefore = NONE;
@@ -169,7 +213,9 @@ final class DeckArtFeed {
             mBead = null;
             mBeadAsked = false;
         }
-        final float density = mDensity;
+        final float share = share(renders, count);
+        final float density = mDensity * share;
+        if (density != mHeldDensity) invalidate(renders, density);
         // Held art first, all of it charged, so only the room left is rendered: a warm full feed renders nothing.
         for (int i = 0; i < apps.size(); i++) {
             LauncherAppEntry entry = apps.get(i).entry;
@@ -178,7 +224,7 @@ final class DeckArtFeed {
             if (held != null) mArt.put(i, held);
         }
         long room = mArt.budget() - mArt.bytes();
-        long left = room / Math.max(1, renders.bytesPerApp(density));
+        long left = room / Math.max(1, renders.bytesPerApp(density, share));
         final LauncherAppEntry[] missing = new LauncherAppEntry[apps.size()];
         boolean render = false;
         for (int i = 0; i < apps.size() && left > 0; i++) {
@@ -198,7 +244,7 @@ final class DeckArtFeed {
                 if (missing[i] == null) continue;
                 // A newer set of apps or a new size: what is left here is not drawn any more.
                 if (generation != mGeneration) return;
-                AppDeckArt art = renders.art(missing[i], density);
+                AppDeckArt art = renders.art(missing[i], density, share);
                 if (art == null) continue;
                 final int index = i;
                 mPost.execute(() -> {
@@ -236,7 +282,8 @@ final class DeckArtFeed {
         if (!(density > 0f) || density == mDensity) return;
         mDensity = density;
         mSize++;
-        if (mRenders != null) mRenders.invalidateAll(density);
+        if (mRenders != null) invalidate(mRenders, density);
+        else mHeldDensity = density;
         mShadowAsked = false;
         mBead = null;
         boolean bead = mBeadAsked;
@@ -253,7 +300,7 @@ final class DeckArtFeed {
         if (mApps.isEmpty()) return;
         setApps(java.util.Collections.emptyList());
         mSize++;
-        if (mRenders != null) mRenders.invalidateAll(mDensity);
+        if (mRenders != null) invalidate(mRenders, mDensity);
         mShadow = null;
         mShadowAsked = false;
         mBead = null;
@@ -324,8 +371,8 @@ final class DeckArtFeed {
                 return cache.peek(entry, density);
             }
 
-            @Nullable @Override public AppDeckArt art(@NonNull LauncherAppEntry entry, float density) {
-                return cache.art(entry, density);
+            @Nullable @Override public AppDeckArt art(@NonNull LauncherAppEntry entry, float density, float share) {
+                return cache.art(entry, density, screenDensity(share));
             }
 
             @Nullable @Override public Bitmap shadow(float density) {
@@ -340,8 +387,12 @@ final class DeckArtFeed {
                 return cache.budgetBytes();
             }
 
-            @Override public int bytesPerApp(float density) {
-                return AppDeckArtCache.bytesPerApp(density, context.getResources().getDisplayMetrics().density);
+            @Override public int bytesPerApp(float density, float share) {
+                return AppDeckArtCache.bytesPerApp(density, screenDensity(share));
+            }
+
+            private float screenDensity(float share) {
+                return context.getResources().getDisplayMetrics().density * share;
             }
 
             @Override public void invalidateAll(float density) {

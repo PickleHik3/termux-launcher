@@ -103,19 +103,20 @@ public final class AppDeckArtCache {
     }
 
     /**
-     * The art for {@code entry}, from cache or rendered now: call it on the icon thread. Null when
+     * The art for {@code entry} at {@code density} on a screen of {@code screenDensity}, from cache or
+     * rendered now: call it on the icon thread. Null when
      * the artwork cannot be drawn. A stand-in for artwork still loading is rendered and returned
      * but not kept, as in {@link DockIconCache#icon}.
      */
     @Nullable
-    public AppDeckArt art(@NonNull LauncherAppEntry entry, float density) {
+    public AppDeckArt art(@NonNull LauncherAppEntry entry, float density, float screenDensity) {
         int startEpoch = epoch;
         String identity = source.iconPackIdentity();
         String key = renderKey(entry, AppDeckGeometry.diameterPx(density), identity);
         AppDeckArt held = cache.get(key);
         if (held != null) return held;
         LauncherIconStore.Artwork artwork = source.rawArtworkDetailed(entry);
-        AppDeckArt built = AppDeckArtRenderer.render(resources, artwork.drawable, density);
+        AppDeckArt built = AppDeckArtRenderer.render(resources, artwork.drawable, density, screenDensity);
         if (built != null && !artwork.provisional && startEpoch == epoch && densityLive(density)
             && identity.equals(source.iconPackIdentity())) {
             cache.put(key, built);
