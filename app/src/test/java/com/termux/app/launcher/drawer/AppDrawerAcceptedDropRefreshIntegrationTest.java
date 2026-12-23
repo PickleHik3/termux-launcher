@@ -1,6 +1,7 @@
 package com.termux.app.launcher.drawer;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -93,6 +94,35 @@ public class AppDrawerAcceptedDropRefreshIntegrationTest {
         fixture.idleAndLayout();
         assertTrue("an icon chosen for the app everywhere",
             fixture.shelf.cellLookRevision() != pinIcon);
+    }
+
+    /** An app carried out of a folder and let go nowhere: the popup it left behind closes for real. */
+    @Test public void aFolderAppLetGoNowhereClosesThePopupItLeft() {
+        Fixture fixture = new Fixture(AppDrawerViewType.VERTICAL);
+        assertTrue(fixture.drag.applyDropMutation(fixture.source.appRef.stableId(),
+            fixture.repository.loadSnapshot().revision, AppDrawerItem.app(fixture.target)));
+        fixture.idleAndLayout();
+        String folderId = fixture.repository.loadSnapshot().drawerFolders().get(0).id;
+        fixture.shelf.openFolderFromDrawer(folderId, fixture.content);
+        fixture.idleAndLayout();
+        assertTrue(fixture.shelf.isFolderPopupShowing(folderId));
+
+        // Robolectric starts no system drag, so its events are handed over with the state one carries.
+        Object carried = ReflectionHelpers.callConstructor(
+            ReflectionHelpers.loadClass(AppShelf.class.getClassLoader(),
+                AppShelf.class.getName() + "$FolderEntryDragState"),
+            ReflectionHelpers.ClassParameter.from(String.class, folderId),
+            ReflectionHelpers.ClassParameter.from(AppRef.class, fixture.source.appRef));
+        for (int action : new int[] {android.view.DragEvent.ACTION_DRAG_STARTED,
+                android.view.DragEvent.ACTION_DRAG_ENDED}) {
+            android.view.DragEvent event = org.robolectric.shadow.api.Shadow.newInstanceOf(
+                android.view.DragEvent.class);
+            ReflectionHelpers.setField(event, "mAction", action);
+            ReflectionHelpers.setField(event, "mLocalState", carried);
+            fixture.content.dispatchDragEvent(event);
+        }
+
+        assertFalse(fixture.shelf.isFolderPopupShowing(folderId));
     }
 
     private static final class Fixture {
