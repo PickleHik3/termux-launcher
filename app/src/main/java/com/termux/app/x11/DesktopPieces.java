@@ -48,11 +48,4 @@ final class DesktopPieces {
         List<String> out = missing(wanted, exists);
         return out.isEmpty() || out.contains(wanted[0]) ? Collections.emptyList() : out;
     }
-
-    /** The command that installs {@code packages} on either package manager; null for none. */
-    @Nullable
-    static String installCommand(@NonNull List<String> packages) {
-        if (packages.isEmpty()) return null;
-        return "pkg install -y x11-repo && pkg install -y " + String.join(" ", packages);
-    }
 }

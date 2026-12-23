@@ -428,7 +428,8 @@
     <string name="settings_linux_display_wayland_entry">Fenster\nWayland Display</string>
     <string name="settings_linux_display_hint">Fenster gibt jeder Linux-App ein eigenes Fenster. Das ist neu, und manche Apps laufen vielleicht noch nicht.</string>
     <string name="linux_desktop_pieces_title">Desktop fertig einrichten</string>
-    <string name="linux_desktop_pieces_sub">Installiere die Teile, die diesem Desktop fehlen.</string>
+    <string name="linux_app_pieces_title">Linux-Apps fertig einrichten</string>
+    <string name="linux_app_pieces_sub">Zum Installieren tippen.</string>
     <string name="linux_xwayland_missing_title">X11-Apps brauchen noch ein Teil</string>
     <string name="linux_xwayland_missing_sub">Führe die Einrichtung der Linux-Apps aus, um diese App unter Wayland Display zu öffnen.</string>
     <string name="linux_xwayland_missing_tap_sub">Tippe zum Installieren, damit diese App unter Wayland Display öffnet.</string>

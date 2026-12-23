@@ -432,7 +432,8 @@
     <string name="settings_linux_display_wayland_entry">Окна\nWayland Display</string>
     <string name="settings_linux_display_hint">В режиме «Окна» у каждого приложения Linux своё окно. Режим новый, некоторые приложения могут пока не работать.</string>
     <string name="linux_desktop_pieces_title">Завершите настройку рабочего стола</string>
-    <string name="linux_desktop_pieces_sub">Установите компоненты, которых не хватает этому рабочему столу.</string>
+    <string name="linux_app_pieces_title">Завершите настройку приложений Linux</string>
+    <string name="linux_app_pieces_sub">Нажмите, чтобы установить.</string>
     <string name="linux_xwayland_missing_title">Приложениям X11 нужен ещё один компонент</string>
     <string name="linux_xwayland_missing_sub">Запустите настройку приложений Linux, чтобы открыть это приложение в Wayland Display.</string>
     <string name="linux_xwayland_missing_tap_sub">Нажмите, чтобы установить его и открыть это приложение в Wayland Display.</string>

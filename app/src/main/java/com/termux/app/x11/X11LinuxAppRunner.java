@@ -448,7 +448,7 @@ public final class X11LinuxAppRunner {
             Logger.logWarn(LOG_TAG, "No activity to run " + app.id + " from; nothing was started");
             return;
         }
-        noticeDesktopPiecesOnce(app);
+        offerPieces(app, LinuxDisplayBackend.X11);
         // D2: a desktop takes the whole display, so a second one asks first. Two desktops on one
         // display is nothing X or the desktops themselves refuse — it just leaves two panels and
         // two settings daemons fighting over the same screen — so this is the only thing standing
@@ -703,7 +703,7 @@ public final class X11LinuxAppRunner {
      * first attempt already needs the flag.
      */
     private void launch(@NonNull LinuxAppCatalog.LinuxApp app, boolean displayJustStarted) {
-        noticeDesktopPiecesOnce(app);
+        offerPieces(app, LinuxDisplayBackend.X11);
         // A Linux app is a first need for sound: the launcher's server starts if it has not, and
         // the app's task is handed its address like every shell (LauncherSound).
         com.termux.app.sound.LauncherSound sound = com.termux.app.sound.LauncherSound.get(context);
@@ -824,7 +824,7 @@ public final class X11LinuxAppRunner {
         if (backend != LinuxDisplayBackend.WAYLAND) return false;
         // On every open, not only a start: a desktop that is already running (one that outlived
         // the launcher's process, too) is gone to without a launch.
-        noticeDesktopPiecesOnce(app);
+        offerPieces(app, LinuxDisplayBackend.WAYLAND);
         // D2 as on X11 Display: one desktop at a time, and a second one asks first. A tap on the
         // running desktop goes on to the launch below, which shows its window.
         if (app.session && runningSession != null && !runningSession.id.equals(app.id)) {
@@ -1219,35 +1219,19 @@ public final class X11LinuxAppRunner {
         LinuxAppsMissingOffer.offer(context, LinuxDisplayBackend.WAYLAND, title, tapSub, nothing);
     }
 
-    private static final java.util.concurrent.atomic.AtomicBoolean PIECES_NOTICED =
-        new java.util.concurrent.atomic.AtomicBoolean();
-
     /**
-     * One notice per launcher process when a Termux desktop's session opens on a prefix missing
-     * pieces of the whole desktop (an install from before its full list): its tap installs them
-     * on the install screen. The desktop starts as it is meanwhile. The distro desktops bring
-     * their own, and VAJ's repository is not checked for these packages.
+     * {@code app} opens on {@code display}: when the phone lacks pieces it would use, a notice offers
+     * them, once for each ({@link LinuxAppPiecesOffer}). It opens as it is meanwhile. Not when this
+     * open already offers the same install for a piece it cannot do without: no Xwayland
+     * ({@link #noticeXwaylandOnce}) or no graphics add-on ({@link #noticeMesaOnce}).
      */
-    private void noticeDesktopPiecesOnce(@NonNull LinuxAppCatalog.LinuxApp app) {
-        DesktopCatalogue.Desktop desktop = PIECES_NOTICED.get() ? null
-            : piecesDesktop(app, com.termux.app.AppEdition.of(context.getPackageName()));
-        if (desktop == null) return;
-        EXECUTOR.execute(() -> {
-            java.io.File prefix = new java.io.File(
-                com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR_PATH);
-            String command = DesktopPieces.installCommand(DesktopPieces.missingFromInstalledDesktop(
-                desktop.packages(), file -> new java.io.File(prefix, file).exists()));
-            if (command == null || !PIECES_NOTICED.compareAndSet(false, true)) return;
-            handler.post(() -> com.termux.app.notice.AppNotice.shell(context,
-                context.getString(com.termux.R.string.linux_desktop_pieces_title),
-                context.getString(com.termux.R.string.linux_desktop_pieces_sub), null, true,
-                () -> com.termux.app.fragments.settings.termux.InstallRunFragment.run(context,
-                    com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.MISSING, command)
-                        // Its own key: a running Install what's missing would otherwise swallow it.
-                        .named("", "desktop-pieces")),
-                // Long enough to read the offer and reach for it; INFO's hold was gone first.
-                com.termux.app.notice.AppNoticeItem.Hold.UNDO.ms));
-        });
+    private void offerPieces(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull LinuxDisplayBackend display) {
+        boolean wayland = display == LinuxDisplayBackend.WAYLAND;
+        LinuxAppPiecesOffer.onOpen(context, app, display, configuredWindowManager(), facts ->
+            wayland && !isWaylandDesktop(app) && WaylandAppRunner.xwaylandBinary() == null
+                || wayland && !app.session && !inContainer(app) && facts.adreno
+                    && facts.graphicsAddOn != com.termux.app.wayland.MesaWaylandOverlay.State.USE
+                    && appGraphics(app).profile == X11GpuProbe.Profile.TURNIP_ZINK);
     }
 
     /**

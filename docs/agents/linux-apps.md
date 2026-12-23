@@ -135,6 +135,11 @@ A display change on the Linux apps page (or Trmx's Workspace group) asks, throug
 piece only it uses (`DisplaySwitchPolicy`: Xwayland and the graphics add-on; openbox under X11); the
 row says the same until nothing is missing. Phones that never ran set-up or chose a display get neither.
 
+What a phone that never ran set-up lacks is offered when a Linux app opens (`LinuxAppPiecesOffer`):
+one notice for the packages this open would use and a desktop's own missing pieces, each told once
+(`launcher_install_pieces_told`), its tap installing all of them. A missing Xwayland or graphics
+add-on has a notice of its own (`X11LinuxAppRunner`), once per launcher process, and this one is quiet then.
+
 ## Buffers the host lends (ADR 0059)
 
 A Vulkan app (and GL on Zink) under the tlstore `mesa-wayland-egl` add-on (26.3.1+tl.4) asks the

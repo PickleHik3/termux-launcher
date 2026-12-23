@@ -361,6 +361,9 @@ to get this after an update. On Android 11 or older, or with **X11 Display**, th
 and your pick stays. If you switch **Display server** and the new display needs more pieces, you are
 offered **Set up Linux apps**, and its row says so until they are installed.
 
+If you installed a desktop or an app yourself with `pkg`, there may be pieces it uses that nothing
+brought in, such as text-field typing. When you open it, a notice offers them once, and a tap installs them.
+
 It works for Vulkan and OpenGL apps on **Adreno driver** and for OpenGL apps on **Phone's
 OpenGL** and **Phone's OpenGL, compatible**, while the window rests on
 the screen; a window you are moving or resizing is copied until it settles. Apps on **Software**
