@@ -288,6 +288,40 @@ public class ControlBarFullScreenTest {
         assertTrue(handleShown());
     }
 
+    /** They came back a keyboard handle too tall, their last row under the Dock, until the pass after. */
+    @Test public void leavingFullScreenGivesTheWorkspacesTheirHeightInOnePass() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 0);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { layout.setFullScreen(full); }
+            @Override public boolean surfaceOpen() { return false; }
+            @Override public boolean reducedMotion() { return true; }
+        });
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        assertTrue(bar.keyboardHandleShown());
+        int height = workspaces.getHeight();
+
+        enterFullScreen();
+        layout.sync();
+        lay(host);
+        assertTrue(workspaces.getHeight() > height);
+        fullScreen = false;
+        bar.onFrontChanged();
+        lay(host);
+        assertEquals(height, workspaces.getHeight());
+    }
+
     /**
      * The palette in the bar's glass (control bar refinement, wave 3): the bar's bounds grow over
      * the palette's height and the panes keep their size; they follow the bar's room once it
@@ -778,6 +812,45 @@ public class ControlBarFullScreenTest {
         assertEquals(800 - 126, host.getWidth());
         assertEquals("no second room for the buttons", host.getWidth() - bar.view().getLeft(),
             ((android.view.ViewGroup.MarginLayoutParams) bar.topBarView().getLayoutParams()).rightMargin);
+    }
+
+    /** Sideways it stopped at the rail and left Android's own icons on the bare wallpaper. */
+    @Config(qualifiers = "land")
+    @Test public void aDockedTopBarSpansTheScreenAndTheRailStartsUnderIt() {
+        RelativeLayout host = new RelativeLayout(activity);
+        android.widget.FrameLayout window = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        window.addView(host);
+        window.addView(layer);
+        activity.setContentView(window);
+        bar.attachTopBar(layer);
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP,
+            false, false));
+        bar.onFrontChanged();
+        View stack = new View(activity);
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+            @NonNull @Override public ControlBarLayout.Stack stack() {
+                return new ControlBarLayout.Stack() {
+                    @Override public boolean docked() { return true; }
+                };
+            }
+        });
+        host.addView(bar.view(), layout.firstParams());
+        View decor = activity.getWindow().getDecorView();
+        lay(decor, 800, 360);
+        layout.sync();
+        lay(decor, 800, 360);
+        assertTrue("a rail in landscape", bar.form().isRail());
+        View top = bar.topBarView();
+        assertTrue(top.getHeight() > 0);
+        assertEquals(0, top.getLeft());
+        assertEquals(800, top.getRight());
+        int[] at = new int[2];
+        top.getLocationInWindow(at);
+        int bottom = at[1] + top.getHeight();
+        bar.view().getLocationInWindow(at);
+        assertTrue("the rail's top " + at[1] + " is under " + bottom, at[1] > bottom);
     }
 
     private class LayoutHost implements ControlBarLayout.Host {

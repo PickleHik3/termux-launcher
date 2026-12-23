@@ -1197,6 +1197,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         return mHost.staysWhenTerminalEmpty();
     }
 
+    /** The service took or released the wake lock, or another pane asked for it. */
+    public void onWakeLockChanged() {
+        mHost.onWakeLockChanged();
+    }
+
     public void removeFinishedSession(TerminalSession finishedSession) {
         // Return pressed with finished session - remove it.
         TermuxService service = mHost.service();

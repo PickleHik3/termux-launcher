@@ -1857,8 +1857,33 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         long id = fullScreen ? mStack.focusedPaneId() : current == null ? TilingStack.NO_PANE : current.id();
         if (id == TilingStack.NO_PANE || !mStack.setFullScreen(id, fullScreen)) return false;
         if (mView.isResizingGap()) endDragOnChange();
+        if (fullScreen) {
+            mFullScreenFromWidth = plainRoom() ? mView.getWidth() : 0;
+            mFullScreenFromHeight = mView.getHeight();
+        } else if (plainRoom() && mView.getWidth() == mFullScreenFromWidth
+            && mFullScreenFromHeight < mView.getHeight()) {
+            // The Dock comes back in the pass this asks for, and takes the height it gave up.
+            onRoomChanging();
+            mRoomAheadPx = mFullScreenFromHeight - mView.getHeight();
+            focusChanged();
+            // Behind that pass, which ends this itself where the view's size changed; a Dock that
+            // did not come after all gives the height back.
+            mView.post(() -> {
+                if (mRoomAheadPx != 0) onRoomChanged();
+            });
+            return true;
+        }
         focusChanged();
         return true;
+    }
+
+    /** The view's size when a pane last went full screen; the width is 0 where it says nothing. */
+    private int mFullScreenFromWidth;
+    private int mFullScreenFromHeight;
+
+    /** Whether only the Dock decides the room's height: no keyboard and no search takes a share. */
+    private boolean plainRoom() {
+        return mView.getWidth() > 0 && !keyboardTakesRoom() && mSearchGrowthPx == 0;
     }
 
     /**
@@ -5478,9 +5503,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** The pane showing {@code shell}, shown or parked, or {@link TilingStack#NO_PANE}. */
     private long paneOfShell(@NonNull TerminalSession shell) {
-        if (shell.mHandle == null) return TilingStack.NO_PANE;
+        return shell.mHandle == null ? TilingStack.NO_PANE : paneOfHandle(shell.mHandle);
+    }
+
+    /** The pane showing the shell {@code handle} names, shown or parked, or {@link TilingStack#NO_PANE}. */
+    public long paneOfHandle(@NonNull String handle) {
         for (Map.Entry<Long, String> entry : mShells.entrySet()) {
-            if (shell.mHandle.equals(entry.getValue())) return entry.getKey();
+            if (handle.equals(entry.getValue())) return entry.getKey();
         }
         return TilingStack.NO_PANE;
     }

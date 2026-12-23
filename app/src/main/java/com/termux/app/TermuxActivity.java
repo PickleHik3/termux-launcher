@@ -34620,6 +34620,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 info != null && !info.idle ? info.processName : null, shell.getCwd(),
                 TermuxConstants.TERMUX_HOME_DIR_PATH);
         }
+        @Override public boolean wakeLockHeld() { return mTermuxService != null && mTermuxService.holdsWakeLock(); }
+        @Override public long wakeLockPane() {
+            String handle = mTermuxService == null ? null : mTermuxService.wakeLockPane();
+            return handle == null ? com.termux.app.tiling.TilingStack.NO_PANE : mDesktop.paneOfHandle(handle);
+        }
         @Override public void openEditMode() {
             TermuxActivity.this.openEditMode(com.termux.app.editmode.EditModeDoor.AT_REST);
         }
@@ -39574,6 +39579,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             TermuxActivity.this.finishActivityIfNotFinishing();
         }
 
+        @Override public void onWakeLockChanged() {
+            if (mStackOverview != null) mStackOverview.onWakeLockChanged();
+        }
         @Override public boolean staysWhenTerminalEmpty() {
             return com.termux.app.wall.WallRow.lastShellClosedShowsHome(homePagesShown(),
                 isDefaultHomeApp());

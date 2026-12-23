@@ -202,6 +202,9 @@ final class StackOverviewView extends FrameLayout {
 
     // The header's glyphs for the places not placed, and the one a finger is carrying.
     @NonNull private final LinearLayout mGlyphs;
+    /** The wake lock's sign beside the title, for one that no pane on the rows holds. */
+    private ImageView mAwake;
+    private long mAwakePane = TilingStack.NO_PANE;
     /** The Edit pill, which the trash stands in for while a card is held. */
     @Nullable private View mEdit;
     /** Where a held card is let go to close it; shown only while one is held. */
@@ -366,6 +369,17 @@ final class StackOverviewView extends FrameLayout {
         header.setGravity(Gravity.CENTER_VERTICAL);
         int pad = res(R.dimen.overview_stack_row_padding);
         header.setPadding(mGutter + pad, mGutter, mGutter, pad);
+        // The wake lock, when no pane on the rows holds it: its pane closed, or the notification took it.
+        // Before the title, as each row's glyph is, so that the title alone gives way in a narrow header.
+        mAwake = new ImageView(context);
+        mAwake.setImageResource(R.drawable.ic_ms_local_cafe);
+        mAwake.setColorFilter(mLook.onSurfaceVariant);
+        mAwake.setContentDescription(context.getString(R.string.overview_stack_awake));
+        mAwake.setVisibility(GONE);
+        int cup = Math.round(resF(R.dimen.overview_label_text) * 1.2f);
+        LinearLayout.LayoutParams cupParams = new LinearLayout.LayoutParams(cup, cup);
+        cupParams.setMarginEnd(res(R.dimen.overview_glyph_gap));
+        header.addView(mAwake, cupParams);
         TextView title = new TextView(context);
         title.setText(R.string.overview_title);
         title.setAllCaps(true);
@@ -374,8 +388,11 @@ final class StackOverviewView extends FrameLayout {
         title.setTextColor(mLook.onSurfaceVariant);
         title.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text));
         title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        titleParams.setMarginEnd(res(R.dimen.overview_glyph_gap));
+        header.addView(title, titleParams);
         // The places not placed yet, beside Edit: each glyph is dragged to a row, or tapped.
         header.addView(mGlyphs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             res(R.dimen.overview_stack_edit_height)));
@@ -397,6 +414,32 @@ final class StackOverviewView extends FrameLayout {
         cancelDrag();
         mModel = model;
         rebuild();
+    }
+
+    /** The wake lock is {@code held}, asked for by pane {@code pane}: that pane's card shows it, else the header. */
+    void setWakeLock(boolean held, long pane) {
+        mAwakePane = held ? pane : TilingStack.NO_PANE;
+        boolean onCard = false;
+        for (int r = 0; r < mRows.size(); r++) {
+            RowViews views = mRows.get(r);
+            String label = rowLabel(getContext(), mModel.rows().get(r));
+            for (int c = 0; c < views.faces.size(); c++) {
+                onCard |= showAwake(views.faces.get(c), views.cards.get(c), views.models.get(c), label);
+            }
+        }
+        mAwake.setVisibility(held && !onCard ? VISIBLE : GONE);
+    }
+
+    /** Dresses one card, and what a screen reader says of it, for the wake lock; whether its pane holds it. */
+    private boolean showAwake(@NonNull WindowCard tile, @Nullable View item,
+                              @NonNull StackOverviewModel.Card card, @NonNull String rowLabel) {
+        boolean awake = mAwakePane != TilingStack.NO_PANE && card.holds(mAwakePane);
+        tile.setAwake(awake ? mAwakePane : TilingStack.NO_PANE);
+        if (item == null) return awake;
+        Context context = getContext();
+        String label = context.getString(R.string.overview_stack_card, cardName(context, card), rowLabel);
+        item.setContentDescription(awake ? label + ", " + context.getString(R.string.overview_stack_awake) : label);
+        return awake;
     }
 
     /** The saved Workspaces arrived (#431), or changed. */
@@ -873,7 +916,6 @@ final class StackOverviewView extends FrameLayout {
         if (into != null) {
             item.setClickable(true);
             item.setFocusable(true);
-            item.setContentDescription(context.getString(R.string.overview_stack_card, name, rowLabel));
             item.setOnClickListener(v -> mListener.onCard(card.paneId));
             if (card.window == null) {
                 // The hold is the touch's own (no long-click), so TalkBack never starts a drag.
@@ -933,6 +975,7 @@ final class StackOverviewView extends FrameLayout {
         }
         item.addView(tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             res(R.dimen.overview_stack_picture_height)));
+        showAwake(tile, into == null ? null : item, card, rowLabel);
         if (into != null) {
             into.cards.add(item);
             into.faces.add(tile);

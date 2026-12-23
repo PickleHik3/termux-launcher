@@ -185,6 +185,41 @@ public class HostedFloatTest {
         assertTrue("back with the widget, the same shell", holdsShell(mSlot.paneFrame, shell));
     }
 
+    /** Floated, a pane kept its cursor while the keys went to the next terminal in the window. */
+    @Test
+    public void thePaneTypedInKeepsTheKeysInItsNewFrame() {
+        TerminalSession typedIn = terminal();
+        TerminalPaneController.Window window =
+            mController.openHostedFloat(typedIn, HostedOwner.workspacePane(1));
+        mController.attachHostedFloat(window, mSlot);
+        TerminalSession other = terminal();
+        FrameLayout beside = new FrameLayout(mCell.getContext());
+        beside.setFocusable(true);
+        mGrid.addView(beside, new FrameLayout.LayoutParams(SCREEN_WIDTH, CELL_HEIGHT));
+        mController.attachHostedFloat(mController.openHostedFloat(other, HostedOwner.workspacePane(2)),
+            new Slot(beside, beside));
+        idle();
+        mController.focusSession(typedIn);
+        assertTrue(mController.getViewForSession(typedIn).isFocused());
+
+        FrameLayout floated = new FrameLayout(mCell.getContext());
+        mGrid.addView(floated, new FrameLayout.LayoutParams(SCREEN_WIDTH, CELL_HEIGHT));
+        mCell.removeView(mSlot.paneFrame);
+        assertFalse(mController.getViewForSession(typedIn).isFocused());
+        mController.attachHostedFloat(window, new Slot(floated, floated));
+        idle();
+        assertTrue(mController.getViewForSession(typedIn).isFocused());
+
+        android.widget.EditText field = new android.widget.EditText(mCell.getContext());
+        mGrid.addView(field, new FrameLayout.LayoutParams(SCREEN_WIDTH, CELL_HEIGHT));
+        field.requestFocus();
+        mGrid.removeView(floated);
+        mCell.addView(mSlot.paneFrame);
+        mController.attachHostedFloat(window, mSlot);
+        idle();
+        assertTrue("a name being typed is not cut short", field.isFocused());
+    }
+
     @Test
     public void aTapFocusesItAndATapBesideOrThePageTurningGivesFocusBack() {
         TerminalSession shell = terminal();
