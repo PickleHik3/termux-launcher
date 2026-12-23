@@ -91,6 +91,9 @@ Approved items go on:
 - `project-docs/developer-checks.md`, for one that needs the developer's hand (feel, a thumb
   mid-gesture that adb cannot reproduce, a lock screen, taste).
 
+A doubt no check can settle now (a setup nobody here runs) goes, on the same yes, to
+`project-docs/possible-bugs.md`; read it when a report comes in.
+
 Frame timing and Perfetto traces of scripted gestures are agent work: `scripts/perf-frametime.sh`
 and the `device-checker` play the swipes with `adb shell input`, and a Perfetto trace is recorded
 over adb while they run (the launcher's `Wall.*` and `LiveBackdrop.*` sections name the steps).
