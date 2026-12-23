@@ -13,10 +13,13 @@ public final class WallCornerMask {
 
     private WallCornerMask() {}
 
-    /** Whether {@code style} can paint the wall: it has the wallpaper's picture or a wall colour. */
+    /**
+     * Whether {@code style} can paint the wall: it has the wallpaper's picture, or a wall that is
+     * one opaque colour. Over a wallpaper that cannot be read the colour is only the wall's tint.
+     */
     public static boolean canPaint(@Nullable PaneSurfaceStyle style) {
         return style != null
-            && (style.wallBehindFrame() != null || Color.alpha(style.wallBehindColor()) > 0);
+            && (style.wallBehindFrame() != null || Color.alpha(style.wallBehindColor()) == 255);
     }
 
     /** {@link #feed} for the corners of a Workspace's window, which stand on the Workspace's own ground. */

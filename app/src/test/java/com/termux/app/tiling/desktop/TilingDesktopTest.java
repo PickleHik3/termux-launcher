@@ -8441,4 +8441,27 @@ public class TilingDesktopTest {
             assertEquals("the outline clips again", cornerDp == 0, window.getClipToOutline());
         }
     }
+
+    /** A gap drag shows the window at a size of its own: its corner mask stands at that size's corners. */
+    @Test public void aWindowsCornerMaskFollowsAGapDragsBox() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        View mask = new View(activity);
+        window.setLayerCornerMask(mask);
+        idle();
+        int width = window.getWidth();
+        int height = window.getHeight();
+        for (int grown : new int[] {60, -60}) {
+            window.setDragBox(0f, 0f, width + grown, height);
+            assertEquals(width + grown, mask.getWidth());
+            assertEquals(height, mask.getHeight());
+        }
+        window.setContentShift(30f, 0f);
+        assertEquals("the mask is the frame's, not its content", 0f, mask.getTranslationX(), 0f);
+        window.setContentShift(0f, 0f);
+        window.clearDragBox();
+        assertEquals("back at the frame's own size", width, mask.getWidth());
+    }
 }

@@ -5099,12 +5099,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * The mask paints the corners the frame has now. Square (a bare window), there are none: a
+         * The mask paints the corners the frame shows now, a gap drag's box as the frame's own: its
+         * edges move with the box, nothing is laid out. Square (a bare window), there are none: a
          * mask of radius 0 would be a whole glass slab, so it hides and the outline clips again.
          */
         private void syncLayerMask() {
             View mask = mLayerMask;
-            float radius = radiusPx();
+            float radius = haloCornerPx();
+            if (mask != null) {
+                mask.setRight(Math.round(shownWidth()));
+                mask.setBottom(Math.round(shownHeight()));
+            }
             if (mask instanceof com.termux.app.terminal.PaneGlassBackdropView && radius > 0f)
                 ((com.termux.app.terminal.PaneGlassBackdropView) mask).setCornerMaskRadius(radius);
             if (mask != null) mask.setVisibility(radius > 0f ? VISIBLE : INVISIBLE);
@@ -5120,7 +5125,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mLayerMask == null) {
                 canvas.drawRect(0, 0, shownWidth(), shownHeight(), paint);
             } else {
-                float r = radiusPx();
+                float r = haloCornerPx();
                 canvas.drawRoundRect(0, 0, shownWidth(), shownHeight(), r, r, paint);
             }
         }
@@ -5382,7 +5387,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
         }
 
-        /** The corner the halo follows: the drag box's while a gap drags, else the frame's. */
+        /** The corner the halo and a layer's mask follow: the drag box's while a gap drags, else the frame's. */
         float haloCornerPx() {
             return mDragWidth >= 0f
                 ? PaneLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(mDragWidth), Math.round(mDragHeight))
@@ -5474,6 +5479,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                         MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
                 }
                 mask.layout(0, 0, w, h);
+                if (hasDragBox()) syncLayerMask();
             }
         }
 
@@ -5746,7 +5752,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Clips {@code canvas} to the frame's rounded rect; returns the count to restore to. */
         private int clipToCorners(@NonNull Canvas canvas) {
             int saved = canvas.save();
-            float r = radiusPx();
+            float r = haloCornerPx();
             float w = shownWidth();
             float h = shownHeight();
             if (mCornerClip == null) mCornerClip = new android.graphics.Path();
@@ -6267,6 +6273,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mRim.setAlpha(0);
             mDragRim.setBounds(0, 0, Math.round(width), Math.round(height));
             mDragRim.setCornerRadius(dragRadius);
+            if (mLayerMask != null) syncLayerMask();
             invalidateOutline();
             invalidate();
             haloMoved();
@@ -6283,6 +6290,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void setContentShift(float dx, float dy) {
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
+                // The corner mask is the frame's, not what it holds.
+                if (child == mLayerMask) continue;
                 if (child.getTranslationX() != dx) child.setTranslationX(dx);
                 if (child.getTranslationY() != dy) child.setTranslationY(dy);
             }
@@ -6304,6 +6313,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (glass != null) glass.setBounds(0, 0, getWidth(), getHeight());
             com.termux.app.chrome.GlassCorner.apply(glass, radiusPx());
             mRim.setAlpha(255);
+            if (mLayerMask != null) syncLayerMask();
             invalidateOutline();
             invalidate();
             haloMoved();
