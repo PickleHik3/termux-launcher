@@ -575,28 +575,32 @@ final class DockButtonDrawer {
         }
     }
 
+    /** One of the Dock's page dots and the air between two, in dp, and the share of the ink of a page not in front. */
+    private static final float PAGE_DOT_WIDTH_DP = 18f;
+    private static final float PAGE_DOT_HEIGHT_DP = 3f;
+    private static final float PAGE_DOT_GAP_DP = 4f;
+    private static final float PAGE_DOT_INK = 0.28f;
+
     /**
-     * The Dock's page dots, as the app deck's page rail draws its segments: {@code pages} of them
-     * centred on {@code centreX}, their bottom just above {@code bottom}, the one at {@code position}
-     * (in pages) lit; {@code alpha} fades the whole of them.
+     * The Dock's page dots: {@code pages} short lines centred on {@code centreX}, their bottom just
+     * above {@code bottom}, the one at {@code position} (in pages) lit, as the pinned
+     * apps' page line is; {@code alpha} fades the whole of them.
      */
     void drawPageDots(@NonNull Canvas canvas, float centreX, float bottom, int pages, float position,
                       float alpha) {
         if (pages <= 1 || alpha <= 0f) return;
-        float w = dp(AppDeckLayout.RAIL_SEGMENT_WIDTH_DP);
-        float h = dp(AppDeckLayout.RAIL_SEGMENT_HEIGHT_DP);
-        float step = w + dp(AppDeckLayout.RAIL_GAP_DP);
-        float left = centreX - (pages * step - dp(AppDeckLayout.RAIL_GAP_DP)) / 2f;
+        float w = dp(PAGE_DOT_WIDTH_DP);
+        float h = dp(PAGE_DOT_HEIGHT_DP);
+        float step = w + dp(PAGE_DOT_GAP_DP);
+        float left = centreX - (pages * step - dp(PAGE_DOT_GAP_DP)) / 2f;
         float top = bottom - h - dp(AppDeckLayout.INSET_DP) / 2f;
-        mPlatePaint.setColor(ColorUtils.setAlphaComponent(mKit.ink,
-            Math.round(255f * AppDeckLayout.RAIL_INACTIVE_INK * alpha)));
+        mPlatePaint.setColor(ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PAGE_DOT_INK * alpha)));
         for (int i = 0; i < pages; i++) {
             mPlate.set(left + i * step, top, left + i * step + w, top + h);
             canvas.drawRoundRect(mPlate, h / 2f, h / 2f, mPlatePaint);
         }
         float active = left + Math.max(0f, Math.min(pages - 1, position)) * step;
-        mPlatePaint.setColor(ColorUtils.setAlphaComponent(mKit.ink,
-            Math.round(255f * AppDeckLayout.RAIL_ACTIVE_INK * alpha)));
+        mPlatePaint.setColor(ColorUtils.setAlphaComponent(mKit.pageLight(), Math.round(255f * alpha)));
         mPlate.set(active, top, active + w, top + h);
         canvas.drawRoundRect(mPlate, h / 2f, h / 2f, mPlatePaint);
     }

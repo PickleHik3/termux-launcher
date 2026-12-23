@@ -11,7 +11,7 @@ build from the same steps exports the same symbols as the CI one), so 32-bit pho
 The four were rebuilt locally on 2026-11-21 with the workflow's exact steps and NDK r29
 (29.0.14206865) for the chunked clipboard-picture change to 0004, and again the same way on
 2026-12-09 for 0005 (the frame tick at rest) and on 2026-12-23 for 0006 (drawing only what
-changed), with the pin unchanged.
+changed) and 0007 (flushing only the drawn lines), with the pin unchanged.
 
 - upstream: <https://github.com/termux/termux-x11> (GPLv3, the licence this app already ships under)
 - upstream commit: `9df8b767645aa0d0a2f2576767449df55b41962f` (2026-09-04)
@@ -224,6 +224,14 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
   each swap is left out: it made ANGLE drop the rest of the buffer. Upstream clears and redraws the
   whole surface for every cursor move. On a nightly merge: whatever upstream adds to the picture must also enter the
   damage or `LorieView`, or it is left stale on screen. Native only, like 0005.
+- **`ci/x11-patch/0007-flush-only-the-drawn-lines.patch`** keeps the root buffer locked from frame
+  to frame and cleans only the damaged lines from the CPU's caches (`LorieBuffer_flush`), where
+  upstream unlocks and locks the whole buffer. It falls back to that where the buffer is not a
+  dma-buf (emulators), on other processors than 64-bit ARM, and after the GPU wrote to the root
+  (`rootGpuWritten`), until a frame starts with no copy left in the renderer's queue. On a nightly
+  merge: a new GPU write to the root must set that flag and go through that queue, or hold the flag
+  itself until its fence fires.
+  Native only, like 0005.
 
 ## `loader/`
 

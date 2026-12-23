@@ -53,5 +53,8 @@ that reports it wrongly. **Room around the camera** sets how much space is kept.
 - **Full screen** on a pane's card (or leader+`F`) hides the Dock for that pane, leaving a small
   handle to bring it back.
 - **Maximised** (leader+`Shift+F`) fills the window with one pane and keeps the Dock.
+- **Full screen** on the Global card's **Shape** tab hides Android's status and navigation bars. The top bar
+  takes the status bar's place beside the camera; with nothing in the top row, the panes run up to
+  the top of the screen. Text always starts below the camera.
 
 See [Workspaces, windows and panes](Panes_Windows_And_Sessions.md#maximised-and-full-screen).

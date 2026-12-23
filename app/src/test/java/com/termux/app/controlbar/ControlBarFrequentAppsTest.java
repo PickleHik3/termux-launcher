@@ -139,7 +139,7 @@ public class ControlBarFrequentAppsTest {
     @Test public void itsPictureForTheListRendersNoStandingIconAnew() {
         DockLayout tall = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
             Collections.singletonList(DockItem.block(DockBlock.FREQUENT_APPS, 0, DockLayout.UNITS).withHeight(2))).withLines(2)));
-        bar.setAppRows(false);
+        bar.setAppIconLook(200, AppDeckLayout.GAP_AUTO);
         bar.setDockLayouts(DockLayouts.linked(tall, tall));
         com.termux.app.controlbar.dock.editor.DockEditorStage stage = bar.editorStage();
         stage.setBoard(true);

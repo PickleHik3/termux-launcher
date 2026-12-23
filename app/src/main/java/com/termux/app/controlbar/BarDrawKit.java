@@ -7,6 +7,7 @@ import android.graphics.Typeface;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
 
 /**
  * What the control bar's drawers share: the density, the two paints and scratch objects (allocated
@@ -44,6 +45,22 @@ final class BarDrawKit {
         this.density = density;
         capsule = new CapsuleGlass(density);
         card = new DockCard(density);
+    }
+
+    /** {@link #pageLight} and what it was worked out from. */
+    private int mPageLight;
+    private int mPageLightAccent;
+    private boolean mPageLightDark;
+
+    /** The page in front's light ({@link PageLight}), worked out again only as the accent or the ink's side changes. */
+    int pageLight() {
+        boolean dark = ColorUtils.calculateLuminance(ink) > 0.5d;
+        if (mPageLight == 0 || mPageLightAccent != accent || mPageLightDark != dark) {
+            mPageLightAccent = accent;
+            mPageLightDark = dark;
+            mPageLight = PageLight.of(accent, dark);
+        }
+        return mPageLight;
     }
 
     float dp(float value) {

@@ -12001,7 +12001,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mCameraBox = cameraBox;
         if (boxMoved) syncPanesForScreenTop();
         // The top bar rises past the camera where it can (TopBarCamera); it compares first.
-        if (mControlBar != null) mControlBar.setTopBarCameraBox(cameraBox);
+        if (mControlBar != null) mControlBar.setTopBarCameraBox(cameraBox, screenTopCornerPx());
+        // The panes run up to the screen's top there, or to that bar, clear of the same box.
+        syncPanesFullScreenTop();
         // The Floating bar's gap from the screen's edge follows Full screen and the screen's
         // corners (applyStatusBarStyle); restyle once when either changed under it.
         boolean fullScreen = mProperties != null && mProperties.isUsingFullScreen();
@@ -16381,8 +16383,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Nullable @Override public View appearanceRows() {
                         return mEditMode.dockAppearanceRows();
                     }
-                    @Nullable @Override public View appsRows(int lines) {
-                        return mEditMode.dockAppsRows(lines);
+                    @Nullable @Override public View appsRows() {
+                        return mEditMode.dockAppsRows();
                     }
                     @Override public void addWeatherPlace(@NonNull Context context,
                             @NonNull android.widget.LinearLayout column, @NonNull android.widget.LinearLayout group) {
@@ -17008,16 +17010,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override public int largestAppIconSize() {
                 return mControlBar == null ? 100 : mControlBar.largestAppIconSize();
-            }
-
-            @Override public boolean appRows() {
-                return mPreferences == null || mPreferences.isTrmxBarAppRows();
-            }
-
-            @Override public void setAppRows(boolean rows) {
-                if (mPreferences == null) return;
-                mPreferences.setTrmxBarAppRows(rows);
-                applyBarDeck();
             }
 
             @Override public int appGap() {
@@ -36556,7 +36548,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mGroundStrip != null) mGroundStrip.setBareCurve(bend, rect);
             }
         });
-        mControlBar.setTopBarCameraBox(mCameraBox);
+        mControlBar.setTopBarCameraBox(mCameraBox, screenTopCornerPx());
+        syncPanesFullScreenTop();
         mControlBar.setTopHeldListener(this::applyHomeTopInset);
         applyBarReadingDetail();
         applyBarStatusPlace();
@@ -36658,7 +36651,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DRAWER_TOOL.equals(key)
                 || key.startsWith("terl_bar_tools_"))) {
                 mArrangementAutosaveHandler.post(() -> {
@@ -36668,7 +36660,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_HINTS.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAMES.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES.equals(key)
@@ -37093,7 +37084,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setAppsPerPage(mPreferences.getTrmxBarAppsPerPage());
         mControlBar.setAppIconLook(mPreferences.getTrmxBarAppIconSize(), mPreferences.getTrmxBarAppGap());
-        mControlBar.setAppRows(mPreferences.isTrmxBarAppRows());
         mControlBar.setHints(mPreferences.isTrmxDockHints());
         mControlBar.setNames(mPreferences.isTrmxDockNames());
         dropHintTip();
@@ -37123,6 +37113,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyBarStatusPlace() {
         if (mControlBar == null) return;
         applyHomeTopInset();
+    }
+
+    /** Tells the Workspaces whether Full screen is on, where the camera stands and how round the screen is. */
+    private void syncPanesFullScreenTop() {
+        if (mTilingDesktop == null) return;
+        mTilingDesktop.setFullScreenTop(mProperties != null && mProperties.isUsingFullScreen(), mCameraBox,
+            screenTopCornerPx());
+    }
+
+    /** The larger of the screen's top corner radii, px; 0 for square or unknown. */
+    private float screenTopCornerPx() {
+        return Math.max(mDisplayCornerRadiiPx[0], mDisplayCornerRadiiPx[1]);
     }
 
     /** Home's own top inset (PageTopInsets.homeTopInsetPx), as the arrangement last read it. */

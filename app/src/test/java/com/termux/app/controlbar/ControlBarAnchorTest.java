@@ -82,6 +82,21 @@ public class ControlBarAnchorTest {
         assertEquals(8, view.deckGeometry().gapDp);
     }
 
+    /** Reflection and Outline switched off reach the top row's apps too: its icons take the room they leave. */
+    @Test public void theTopSpotsDeckFollowsReflectionAndOutline() {
+        com.termux.app.controlbar.dock.DockLayout bare = com.termux.app.controlbar.dock.DockLayout.of(
+            java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(
+                com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false, java.util.Collections.singletonList(
+                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS,
+                        0, com.termux.app.controlbar.dock.DockLayout.UNITS)))))
+            .withLook(com.termux.app.controlbar.dock.PinnedLook.of(false, false));
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayouts.linked(bare, bare));
+
+        AppDeckLayout.Geometry top = bar.topBar().deckGeometry();
+        assertEquals(false, top.reflection);
+        assertEquals(false, top.container);
+    }
+
     @Test public void aScreenReadersClickOnTheDockAfterTheTopRowWasTouchedOpensFromTheDock() {
         View top = bar.topBarView();
         long t = android.os.SystemClock.uptimeMillis();

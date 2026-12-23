@@ -169,50 +169,45 @@ final class FrequentDeck {
     }
 
     /**
-     * Places the item from {@code from} to {@code to}, wearing the size, the spacing and the rows of
-     * {@code apps} (the Apps item).
+     * Stands the item from {@code from} to {@code to}, wearing the size, the spacing and the look of
+     * {@code apps} (the Apps item). Its icons follow with {@link #fill}, once the bar is placed.
      */
     void place(@NonNull AppDeckLayout.Geometry apps, float from, float to, float top, float bottom, float tool,
-               float gap, float scale, int lines) {
+               float gap, int lines) {
         geometry.iconScale = apps.iconScale;
         geometry.gapDp = apps.gapDp;
-        geometry.multiRow = apps.multiRow;
         geometry.oneLine = apps.oneLine;
-        geometry.railHeld = false;
+        geometry.container = apps.container;
+        geometry.reflection = apps.reflection;
+        // It shows as many as fit, so its icons are sized for a full page.
+        geometry.fullPage = true;
         mPlaced[0] = from;
         mPlaced[1] = to;
         mPlaced[2] = top;
         mPlaced[3] = bottom;
         mPlaced[4] = tool;
         mPlaced[5] = gap;
-        mPlaced[6] = scale;
         mLines = lines;
-        placeAgain();
+        placeHolding(1);
         mDeck = true;
     }
 
-    /** The span, the band, the tool, the gap and the scale the deck was last placed with. */
-    @NonNull private final float[] mPlaced = new float[7];
+    /** The span, the band, the tool and the gap the deck was last placed with. */
+    @NonNull private final float[] mPlaced = new float[6];
     private int mLines;
 
-    /**
-     * The Apps item beside it marks its pages: the icons keep the line that leaves the marks their
-     * band. Whether they moved; false on the one-line top row, which has no marks.
-     */
-    boolean leaveRail() {
-        if (!mDeck || geometry.oneLine || geometry.railHeld) return false;
-        geometry.railHeld = true;
-        placeAgain();
-        return true;
+    /** Shows as many apps as fit at Icon size {@code scale}: the pinned apps' as drawn, beside them. */
+    void fill(float scale) {
+        geometry.iconScale = scale;
+        // How many fit does not follow from how many there are: the first placing only counts.
+        placeHolding(1);
+        show(geometry.perPage);
+        placeHolding(mShown.size());
     }
 
-    private void placeAgain() {
-        float from = mPlaced[0], to = mPlaced[1], top = mPlaced[2], bottom = mPlaced[3];
-        float tool = mPlaced[4], gap = mPlaced[5], scale = mPlaced[6];
-        // How many fit does not follow from how many there are: the first placing only counts.
-        geometry.place(from, to, top, bottom, tool, gap, 0, 0, 1, mKit.density, 0, scale, mLines);
-        show(geometry.perPage);
-        geometry.place(from, to, top, bottom, tool, gap, 0, 0, mShown.size(), mKit.density, 0, scale, mLines);
+    private void placeHolding(int apps) {
+        geometry.place(mPlaced[0], mPlaced[1], mPlaced[2], mPlaced[3], mPlaced[4], mPlaced[5], 0, 0, apps,
+            mKit.density, 0, mLines);
     }
 
     /** While {@code held}, placing the deck again renders no icon anew ({@link DeckArtFeed#holdDensity}). */

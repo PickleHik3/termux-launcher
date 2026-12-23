@@ -1947,6 +1947,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         setStatusInDock(home == null || homeStatus);
         // The top spot draws the top row as the Dock draws any row.
         if (mTopBar != null) mTopBar.setFrequentKind(mDockKind);
+        mFeed.topPinnedLook.set(front == null ? PinnedLook.DEFAULT : front.look());
         mFeed.topButtonRows.set(DockButtonRows.of(com.termux.app.controlbar.dock.StatusItems.topAsDock(front),
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME)));
         if (mTopBar != null) mTopBar.syncFrequentKind();
@@ -2664,6 +2665,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (kind != mDockKind || keyTargetMoved(mKeyFront, front)) mView.cancelButtonPress();
         boolean frontKindChanged = kind != mDockKind;
         mDockKind = kind;
+        // Home shows no handle: it keeps what it wore.
+        if (frontKindChanged && kind != DockLayoutKind.HOME) dressHandle();
         if (frontKindChanged && mStageFrontListener != null && isStaged()) mStageFrontListener.run();
         mKeyFront = front;
         syncKeyTarget();
@@ -3032,6 +3035,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         restyle(true);
     }
 
+    /**
+     * Full screen's handle wears the look's glass, but a plain pill over a Linux window or a desktop:
+     * glass that shows what is beneath it would keep the window off its own layer, and the launcher
+     * would draw it again for every frame (ADR 0058).
+     */
+    private void dressHandle() {
+        View pill = mHandle.pill();
+        if (mDockKind == DockLayoutKind.LINUX_APPS) {
+            mHost.keyboardHandle().letGlassGo(pill);
+            mHandle.setPillPlain();
+        } else if (pill.getWidth() > 0 && pill.getHeight() > 0) {
+            mHandle.setPillGlass(mHost.glass(pill.getHeight() / 2f, pill));
+        } else {
+            // Not laid out yet: its first layout cuts the glass, and it shows in ink until then.
+            mHandle.undressPill(mHost.ink());
+        }
+    }
+
     private void restyle(boolean lookChanged) {
         float radius = mHost.cornerRadiusPx();
         mView.setCornerRadiusPx(radius);
@@ -3044,10 +3065,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         dressDockGlass(radius);
         mView.foldRow().dressPills(mHost::glass, true);
-        View pill = mHandle.pill();
-        if (pill.getWidth() > 0 && pill.getHeight() > 0) {
-            mHandle.setPillGlass(mHost.glass(pill.getHeight() / 2f, pill));
-        }
+        dressHandle();
         mKeyboardPeek.setInks(mHost.ink(), mHost.accent());
         if (mKeyboardPeek.getWidth() > 0 && mKeyboardPeek.getHeight() > 0) {
             // Only a card that can show wears glass; a hidden one keeps no entry.
@@ -3613,7 +3631,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             place = TitleLine.underRow(bar.getLeft(), bar.getRight(),
                 Math.round(bar.getBottom() + bar.getTranslationY()), mTitleLineHeightPx, bar.shownCornerPx());
         } else {
-            place = titleLineAloneAtTop(layer, density);
+            place = titleLineAloneAtTop(layer, density, false);
             if (place == null) return;
         }
         line.setPlace(place);
@@ -3669,9 +3687,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (listener != null) listener.onTitleLine(band, place.cornerPx, false);
     }
 
-    /** The line in the top row's place, the row holding nothing; null before the window's insets are known. */
+    /**
+     * The line in the top row's place, the row holding nothing; null before the window's insets are
+     * known. {@code forRow} says a row will stand there: it meets the camera as the top bar does.
+     */
     @Nullable
-    private TitleLine.Place titleLineAloneAtTop(@NonNull View layer, float density) {
+    private TitleLine.Place titleLineAloneAtTop(@NonNull View layer, float density, boolean forRow) {
         android.view.WindowInsets insets = layer.getRootWindowInsets();
         if (insets == null || layer.getWidth() <= 0) return null;
         int status = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, layer)
@@ -3679,8 +3700,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
             && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
         layer.getLocationInWindow(mTitleLineLayerAt);
+        cutout = forRow ? TopBarCamera.cutoutUnderPx(workspaceRowRises(layer.getWidth(), status, density), cutout)
+            : TitleLine.cutoutOverPx(mTopBarCameraBox, mTopBarDocked, layer.getWidth(), mTopBarSidePx,
+                mTitleLineHeightPx, cutout, mScreenCornerPx, density);
         return TitleLine.aloneAtTop(mTopBarDocked, layer.getWidth(), mTopBarSidePx, status, cutout,
             mTitleLineLayerAt[1], mTitleLineHeightPx, mHost.cornerRadiusPx(), density);
+    }
+
+    /** Whether a Workspace's top row will rise past the camera, by the rule the bar in front follows ({@link TopSpot}). */
+    private boolean workspaceRowRises(int layerWidth, int statusPx, float density) {
+        int top = StatusPlacement.topBarTopPx(statusPx, 0, density);
+        return TopBarCamera.answer(mTopBarCameraBox, mTopBarDocked, mTopBarSidePx, layerWidth - mTopBarSidePx, top,
+            top + StatusPlacement.topBarHeightPx(mWorkspaceTopDp, density),
+            com.termux.app.chrome.CameraHoleGeometry.minSidePx(mHost.cornerRadiusPx(), density)).rises;
     }
 
     /**
@@ -3690,7 +3722,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     @Nullable
     private TitleLine.Place workspaceLineAhead(@NonNull ControlBarView bar, @NonNull View layer, float density) {
-        TitleLine.Place alone = titleLineAloneAtTop(layer, density);
+        TitleLine.Place alone = titleLineAloneAtTop(layer, density, mWorkspaceTopHeld);
         if (alone == null || !mWorkspaceTopHeld) return alone;
         int row = StatusPlacement.topBarHeightPx(mWorkspaceTopDp, density);
         boolean stands = bar.getVisibility() == View.VISIBLE && bar.getWidth() > 0;
@@ -3821,11 +3853,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.appIconLook.set(new DockFeed.AppIconLook(sizePercent / 100f, gapDp));
     }
 
-    /** Rows of apps: a taller Apps item shows a row of apps a line, or one row of bigger icons. */
-    public void setAppRows(boolean rows) {
-        mView.setAppRows(rows);
-    }
-
     /** Swipe on the Dock to move: a swipe on the Dock or its top row moves the screen ({@link #setSwipeFollows} sets how). */
     public void setSwipeNavigates(boolean on) {
         mFeed.swipeNavigates.set(on);
@@ -3925,15 +3952,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable private Runnable mTopHeldListener;
     /** The camera's keep-out box in window px while Full screen hides Android's bars; null else. */
     @Nullable private int[] mTopBarCameraBox;
+    private float mScreenCornerPx;
 
     /**
      * The camera's keep-out box, window px, while Full screen hides Android's bars (null otherwise):
-     * the Floating top bar rises to the screen's top past it where it can ({@link TopBarCamera}).
+     * the Floating top bar, or with none a lone window's title line, rises to the screen's top past
+     * it where it can ({@link TopBarCamera}). {@code screenCornerPx} is the screen's top corner radius.
      */
-    public void setTopBarCameraBox(@Nullable int[] box) {
+    public void setTopBarCameraBox(@Nullable int[] box, float screenCornerPx) {
+        mScreenCornerPx = Math.max(0f, screenCornerPx);
         mTopBarCameraBox = box == null ? null : box.clone();
         TopSpot spot = mTopBar == null ? null : mTopBar.topSpot();
         if (spot != null) spot.setCameraBox(mTopBarCameraBox);
+        placeTitleLine();
     }
 
     /** Whether the top bar stands at the screen's top past the camera rather than under it. */
@@ -4002,11 +4033,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The largest Icon size, in percent, the deck's rows hold on this screen; 100 before it was placed. */
     public int largestAppIconSize() {
-        // The least of the decks shown: the Dock's, and the top spot's when the pins stand there.
-        float largest = Float.MAX_VALUE;
+        // The most of the decks shown, the Dock's and the top spot's: each holds the size to its own.
+        float largest = 0f;
         if (mView.deckShown()) largest = mView.largestAppIconScale();
-        if (mTopBar != null && mTopBar.deckShown()) largest = Math.min(largest, mTopBar.largestAppIconScale());
-        if (largest == Float.MAX_VALUE) largest = mView.largestAppIconScale();
+        if (mTopBar != null && mTopBar.deckShown()) largest = Math.max(largest, mTopBar.largestAppIconScale());
+        if (largest <= 0f) largest = mView.largestAppIconScale();
         return (int) Math.floor(largest * 100f + 1e-3f);
     }
 

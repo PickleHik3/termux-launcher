@@ -750,4 +750,40 @@ public class TilingTabStripLookTest {
         strip.drawnTabBox(i, box);
         return bitmap.getPixel(Math.round(box.left) + 3, Math.round(strip.barBox().top) + 2);
     }
+
+    @Test public void aTabLandsWhereItsShapeStoodPastACameraAtTheBarsStart() {
+        TilingTabStrip strip = laidOut(600);
+        strip.setCameraGap(0f, 80f);
+        strip.set(tabsOf(1, 2), 1, false);
+        strip.prepare();
+        assertTrue(strip.setLanding(0, 1, 3, 0, 9));
+        android.graphics.RectF shape = new android.graphics.RectF();
+        assertTrue(strip.tabShape(shape));
+        strip.set(tabsOf(9, 1, 2), 9, false);
+        strip.prepare();
+        android.graphics.RectF committed = new android.graphics.RectF();
+        strip.drawnTabBox(0, committed);
+        assertEquals("past the camera", 80f, committed.left, 0.5f);
+        assertEquals(committed.left, shape.left, 0.5f);
+        assertEquals(committed.right, shape.right, 0.5f);
+    }
+
+    @Test public void aCameraAtTheBarsEndMovesThePillOffIt() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabs("vim"), 1, false);
+        assertTrue(strip.pillBox().right > 520f);
+        strip.setCameraGap(520f, TopClear.END);
+        assertTrue("before the camera", strip.pillBox().right <= 520f);
+    }
+
+    @Test public void aLongNameEndsBeforeTheCamera() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabs("a very long name of a program that runs in this pane"), 1, false);
+        String whole = strip.barName();
+        assertTrue(strip.setCameraGap(250f, 350f));
+        String cut = strip.barName();
+        assertTrue("shorter beside the camera: " + cut, cut != null && cut.length() < whole.length());
+        assertTrue(strip.setCameraGap(0f, 0f));
+        assertEquals(whole, strip.barName());
+    }
 }

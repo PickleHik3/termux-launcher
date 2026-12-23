@@ -94,6 +94,7 @@ public class DockFeedTest {
         Map<DockFeed.Slot<?>, Object> values = new IdentityHashMap<>();
         values.put(feed.readingDetails, new ReadingDetails());
         values.put(feed.dockWeather, DockWeather.NONE);
+        values.put(feed.topPinnedLook, com.termux.app.controlbar.dock.PinnedLook.of(false, false));
         values.put(feed.topButtonRows, DockButtonRows.of(null, ControlBarPlacement.Place.HOME));
         values.put(feed.inks, new DockFeed.Inks(0xFF000000, 0xFF00FF00));
         values.put(feed.tint, 0x22000000);

@@ -124,8 +124,6 @@
     <string name="edit_mode_dock_icon_spacing_less">Moins d’espace entre les icônes</string>
     <string name="edit_mode_dock_icon_spacing_more">Plus d’espace entre les icônes</string>
     <string name="edit_mode_dock_icon_spacing_auto">Auto</string>
-    <string name="edit_mode_dock_app_rows">Rangées d’applis</string>
-    <string name="edit_mode_dock_app_rows_hint">Demande un bloc Applis d’au moins 2 rangées</string>
     <string name="edit_mode_rail_side">Côté du Dock en paysage</string>
     <string name="edit_mode_rail_left">Gauche</string>
     <string name="edit_mode_rail_right">Droite</string>

@@ -87,7 +87,9 @@ on every Workspace.
 _Avoid_: Home float, floating pane
 
 **Full screen**:
-A pane's state that hides the bar for that pane, leaving a handle.
+A pane's state that hides the bar for that pane, leaving a handle; its ground runs to the screen's
+edges, its text clear of the camera. Also the setting that hides Android's bars: the top bar then
+stands beside the camera, and with none the panes start at the screen's top.
 
 **Home**:
 The top of the **Workspace** stack, above Workspace 1. The home press goes up to it, and sideways on

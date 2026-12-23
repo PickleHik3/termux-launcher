@@ -395,6 +395,44 @@ final class TilingTabStrip {
         return true;
     }
 
+    /** The camera across the bar in Full screen, from and to across the frame, px; equal for none. */
+    private float mGapFrom;
+    private float mGapTo;
+    /** Where the bar's parts stand across the frame as laid out: its card's sides, less a camera at an end. */
+    private float mRowStart;
+    private float mRowEnd;
+    /** {@link #clearSpan}'s answer. */
+    @NonNull private final float[] mSpan = new float[2];
+
+    /**
+     * The camera stands across the bar from {@code from} to {@code to} (equal for none): a lone
+     * name ends before it, and a tab under it shows its name on its wider side. At an end of the
+     * bar (from 0, or to {@link TopClear#END}) the name, the tabs and the pill keep to the rest of
+     * it. True when it moved.
+     */
+    boolean setCameraGap(float from, float to) {
+        if (from == mGapFrom && to == mGapTo) return false;
+        mGapFrom = from;
+        mGapTo = to;
+        mLaidWidth = -1;
+        return true;
+    }
+
+    /**
+     * What of a tab from {@code l} to {@code r} is clear of the camera, into {@link #mSpan}: the
+     * wider side of it, or all of it where neither side holds an icon. The row's 0 stands at {@code rowAt} across the frame.
+     */
+    private void clearSpan(float l, float r, float rowAt) {
+        mSpan[0] = l;
+        mSpan[1] = r;
+        float from = mGapFrom - rowAt;
+        float to = mGapTo - rowAt;
+        if (to <= from || to <= l || from >= r) return;
+        if (Math.max(from - l, r - to) < ICON_DP * mDensity) return;
+        if (from - l >= r - to) mSpan[1] = from;
+        else mSpan[0] = to;
+    }
+
     /** See {@link #setTopOffset}. */
     float topOffset() {
         return mAtBottom ? 0f : mTopOffset;
@@ -787,13 +825,20 @@ final class TilingTabStrip {
         mBar = TitleBar.bar(width, height, heightPx(), mAtBottom, mTopOffset);
         layOutSeam();
         // A title line's card may stand in from the frame's sides (Floating): its parts stand in it.
-        float end = Math.max(mSpanLeft, width - mSpanRight);
+        // A camera at an end of the bar takes that end from them.
+        boolean camera = mGapTo > mGapFrom;
+        float start = camera && mGapFrom <= 0f ? Math.max(mSpanLeft, mGapTo) : mSpanLeft;
+        float end = Math.max(start, width - mSpanRight);
+        if (camera && mGapFrom > 0f && mGapTo >= width) end = Math.max(start, Math.min(end, mGapFrom));
+        mRowStart = start;
+        mRowEnd = end;
         mPill = TitleBar.pill(end, mBar, mCornerPx, mDensity);
         mPillTouch = TitleBar.pillTouch(end, mBar, mPill, mDensity);
         int n = mTabs.size();
         if (n <= 1) {
-            mLead = mSpanLeft + TitleBar.leadPx(mBar.height(), mCornerPx, ICON_DP * mDensity, mDensity);
+            mLead = start + TitleBar.leadPx(mBar.height(), mCornerPx, ICON_DP * mDensity, mDensity);
             mRoom = TitleBar.roomPx(mLead, mPillTouch, mDensity);
+            if (camera && mGapTo > mLead) mRoom = Math.max(0f, Math.min(mRoom, mGapFrom - mLead));
             mReserve = 0f;
             mFit = null;
             layOutName();
@@ -803,8 +848,8 @@ final class TilingTabStrip {
         mName = null;
         // A group's tabs run the bar's whole width, flush with the pane's sides; the pill sits
         // inside the last tab, which keeps its room.
-        mLead = mSpanLeft;
-        mRoom = end - mSpanLeft;
+        mLead = start;
+        mRoom = end - start;
         mReserve = TitleBar.pillReservePx(end, mPillTouch, mDensity);
         TabStripLayout.Tabs fit = TabStripLayout.tabs(mRoom, n, mShownIndex, mDensity, mFontScale, mReserve);
         mFit = fit;
@@ -814,7 +859,7 @@ final class TilingTabStrip {
         }
         int[] slots = new int[n];
         for (int i = 0; i < n; i++) slots[i] = i;
-        fitLabels(fit, n, slots, mReserve, mTexts, mTextWidths);
+        fitLabels(fit, n, slots, mReserve, mLead, mTexts, mTextWidths);
         mScroll = mScrollToShown ? scrollFor(fit, mShownIndex, n, mRoom, mLead, mScroll)
             : TabStripLayout.clampScroll(fit, mRoom, mScroll);
         mScrollToShown = false;
@@ -824,10 +869,11 @@ final class TilingTabStrip {
     /**
      * Each of this bar's tabs' label for its place in {@code fit} ({@code slots}: the tab's index in
      * a row of {@code count}, -1 for none), into {@code texts} and {@code widths}; the last tab keeps
-     * {@code reserve} for the pill.
+     * {@code reserve} for the pill, and one under the camera its clear side ({@code rowAt}: the
+     * row's 0 across the frame).
      */
     private void fitLabels(@NonNull TabStripLayout.Tabs fit, int count, @NonNull int[] slots, float reserve,
-                           @NonNull String[] texts, @NonNull float[] widths) {
+                           float rowAt, @NonNull String[] texts, @NonNull float[] widths) {
         int n = mTabs.size();
         List<String> names = new ArrayList<>(n);
         for (Tab tab : mTabs) names.add(tab.name);
@@ -838,8 +884,9 @@ final class TilingTabStrip {
             int j = slots[i];
             String text = null;
             if (j >= 0 && fit.expanded[j]) {
-                float labelRoom = fit.widths[j] - (j == count - 1 ? reserve : 0f) - 2f * LABEL_PAD_DP * mDensity
-                    - icon - gap;
+                float r = fit.lefts[j] + fit.widths[j] - (j == count - 1 ? reserve : 0f);
+                clearSpan(fit.lefts[j], r, rowAt);
+                float labelRoom = mSpan[1] - mSpan[0] - 2f * LABEL_PAD_DP * mDensity - icon - gap;
                 text = labelRoom <= 0f ? null : TabLabels.fit(mTabs.get(i).name, keeps[i], labelRoom, mMeasure);
                 if (text != null && text.isEmpty()) text = null;
             }
@@ -1018,17 +1065,18 @@ final class TilingTabStrip {
         if (r < mScroll || l > mScroll + mRoom) return;
         boolean lit = i == mShownIndex;
         drawTabAt(canvas, i, l, r, top, bottom, radius, dy, lit, lit || dx != 0f || dy != 0f, mTexts[i],
-            mTextWidths[i], i == mTabs.size() - 1 ? mReserve : 0f);
+            mTextWidths[i], i == mTabs.size() - 1 ? mReserve : 0f, mLead - mScroll);
     }
 
     /**
      * Tab {@code i}'s look between {@code l} and {@code r}, moved down by {@code dy}: its lit ground
      * when {@code ground}, its glyph and {@code text} ({@code textWidth} wide), centred before
-     * {@code reserve} (the last tab's room for the pill).
+     * {@code reserve} (the last tab's room for the pill) and clear of the camera ({@code rowAt}: the
+     * row's 0 across the frame).
      */
     private void drawTabAt(@NonNull Canvas canvas, int i, float l, float r, float top, float bottom, float radius,
                            float dy, boolean lit, boolean ground, @Nullable String text, float textWidth,
-                           float reserve) {
+                           float reserve, float rowAt) {
         if (ground) {
             mFill.setColor(restingGlass(mFocused, mAccent, mInk));
             canvas.drawRoundRect(l, top + dy, r, bottom + dy, radius, radius, mFill);
@@ -1039,7 +1087,8 @@ final class TilingTabStrip {
         float content = (icon == null ? 0f : size)
             + (text == null ? 0f : textWidth + (icon == null ? 0f : gap));
         // The last tab's content is centred before the pill's room.
-        float x = (l + r - reserve) / 2f - content / 2f;
+        clearSpan(l, r - reserve, rowAt);
+        float x = (mSpan[0] + mSpan[1]) / 2f - content / 2f;
         float cy = (top + bottom) / 2f + dy;
         if (icon != null) {
             int s = Math.round(size);
@@ -1167,14 +1216,14 @@ final class TilingTabStrip {
             mLandSlotOf[i] = j < count ? j : -1;
             k++;
         }
-        // A group's tabs run the bar's whole width, as layOut lays a group out.
-        float room = mLaidWidth;
-        float reserve = TitleBar.pillReservePx(mLaidWidth, mPillTouch, mDensity);
+        // A group's tabs run the row's whole width, as layOut lays a group out.
+        float room = mRowEnd - mRowStart;
+        float reserve = TitleBar.pillReservePx(mRowEnd, mPillTouch, mDensity);
         TabStripLayout.Tabs fit = TabStripLayout.tabs(room, count, mLandSelected, mDensity, mFontScale, reserve);
         mLandScroll = reorder && mFit != null ? TabStripLayout.clampScroll(fit, room, mScroll)
-            : scrollFor(fit, mLandSelected, count, room, 0f, 0f);
+            : scrollFor(fit, mLandSelected, count, room, mRowStart, 0f);
         mLandReserve = reserve;
-        fitLabels(fit, count, mLandSlotOf, reserve, mLandTexts, mLandTextWidths);
+        fitLabels(fit, count, mLandSlotOf, reserve, mRowStart, mLandTexts, mLandTextWidths);
         mLandFit = fit;
     }
 
@@ -1185,11 +1234,11 @@ final class TilingTabStrip {
         float top = mBar.top;
         float bottom = mBar.bottom;
         float radius = TitleBar.litRadiusPx(mCornerPx, bottom - top);
-        float room = mLaidWidth;
+        float room = mRowEnd - mRowStart;
         float from = mLandScroll;
         canvas.save();
-        canvas.clipRect(0f, top, room, bottom);
-        canvas.translate(-from, 0f);
+        canvas.clipRect(mRowStart, top, mRowEnd, bottom);
+        canvas.translate(mRowStart - from, 0f);
         for (int i = 0; i < mTabs.size() && i < mLandSlotOf.length; i++) {
             int j = mLandSlotOf[i];
             if (j < 0) continue;
@@ -1198,7 +1247,7 @@ final class TilingTabStrip {
             if (r < from || l > from + room) continue;
             boolean lit = j == mLandSelected;
             drawTabAt(canvas, i, l, r, top, bottom, radius, 0f, lit, lit, mLandTexts[i], mLandTextWidths[i],
-                j == mLandCount - 1 ? mLandReserve : 0f);
+                j == mLandCount - 1 ? mLandReserve : 0f, mRowStart - from);
         }
         canvas.restore();
     }
@@ -1212,8 +1261,8 @@ final class TilingTabStrip {
         TabStripLayout.Tabs fit = mLandFit;
         if (fit == null) return false;
         int last = mLandIndex + mLandSpan - 1;
-        float l = Math.max(0f, fit.lefts[mLandIndex] - mLandScroll);
-        float r = Math.min(mLaidWidth, fit.lefts[last] + fit.widths[last] - mLandScroll);
+        float l = Math.max(mRowStart, mRowStart + fit.lefts[mLandIndex] - mLandScroll);
+        float r = Math.min(mRowEnd, mRowStart + fit.lefts[last] + fit.widths[last] - mLandScroll);
         if (r <= l) return false;
         out.set(l, mBar.top, r, mBar.bottom);
         return true;
@@ -1228,7 +1277,8 @@ final class TilingTabStrip {
                 out.setEmpty();
                 return;
             }
-            out.set(fit.lefts[j] - mLandScroll, mBar.top, fit.lefts[j] + fit.widths[j] - mLandScroll, mBar.bottom);
+            float l = mRowStart + fit.lefts[j] - mLandScroll;
+            out.set(l, mBar.top, l + fit.widths[j], mBar.bottom);
             return;
         }
         ensureLaidOut();

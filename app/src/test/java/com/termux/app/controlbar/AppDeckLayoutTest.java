@@ -12,26 +12,6 @@ public class AppDeckLayoutTest {
     private static final float EPS = 1e-3f;
 
     @Test
-    public void wholeFortyEightDpTargetsFitWhenCompactWinsNoMore() {
-        assertEquals(48f, AppDeckLayout.targetDp(246f), EPS);
-        assertEquals(5, AppDeckLayout.perPage(246f));
-    }
-
-    @Test
-    public void fortyFourDpTargetsWhenThatWinsOneMoreIcon() {
-        // 274 dp: five at 48, six at 44.
-        assertEquals(44f, AppDeckLayout.targetDp(274f), EPS);
-        assertEquals(6, AppDeckLayout.perPage(274f));
-    }
-
-    @Test
-    public void targetsNeverShrinkBelowFortyFourToForceACount() {
-        // 43 dp holds no target at all; nothing is squeezed in.
-        assertEquals(0, AppDeckLayout.perPage(43f));
-        assertEquals(1, AppDeckLayout.perPage(44f));
-    }
-
-    @Test
     public void pinnedAppsFlowOntoPages() {
         assertEquals(1, AppDeckLayout.pageCount(0, 5));
         assertEquals(1, AppDeckLayout.pageCount(5, 5));
@@ -54,22 +34,22 @@ public class AppDeckLayoutTest {
         assertEquals("five cells share the deck's 246 dp inside", 246f / 5f, g.targetPx, EPS);
         assertEquals(5, g.perPage);
         assertEquals(3, g.pages);
-        // The icons sit centred above the rail's 17 dp band, and the rail in it.
-        assertEquals(50f + (64f - 17f) / 2f, g.iconCentreY, EPS);
-        assertEquals(114f - 8.5f, g.railCentreY, EPS);
+        assertEquals("the icons stand in the middle", 82f, g.iconCentreY, EPS);
         // The cells spread from the deck's inner edge, the icons evenly apart.
         assertEquals(6f + 4f, g.firstSlotLeft, EPS);
     }
 
+    /** The pages are marked on the deck's own bottom border, between its corners, a page an even stretch. */
     @Test
-    public void theRailIsCentredUnderTheIconsAndItsActiveSegmentTravelsWithTheSwipe() {
+    public void thePageLineRunsAlongTheBottomBorderAndItsLitStretchTravelsWithTheSwipe() {
         AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
         g.place(6f, 354f, 48f, 116f, 40f, 6f, 2, 6, 2f);
         assertEquals(3, g.pages);
-        float width = (3 * 18f + 2 * 4f) * 2f;
-        assertEquals(width, g.railWidth(2f), EPS);
-        assertEquals((g.deckLeft + g.deckRight) / 2f, g.railLeft(2f) + width / 2f, EPS);
-        assertEquals(g.railLeft(2f) + 0.5f * 22f * 2f, g.activeSegmentLeft(0.5f, 2f), EPS);
+        g.followCorner(26f, 4f, 2f);
+        assertEquals(g.deckBottom - AppDeckLayout.BORDER_DP * 2f / 2f, g.pageLineY, EPS);
+        assertEquals("clear of the corner", g.plateLeft + g.radiusPx, g.pageLineLeft(), EPS);
+        assertEquals("to the other corner", g.deckRight - g.radiusPx, g.litLeft(2f) + g.pageStretch(), EPS);
+        assertEquals(g.pageLineLeft() + 0.5f * g.pageStretch(), g.litLeft(0.5f), EPS);
     }
 
     @Test
@@ -97,16 +77,16 @@ public class AppDeckLayoutTest {
     @Test
     public void aTallerDeckHoldsMoreRowsOfIcons() {
         AppDeckLayout.Geometry one = new AppDeckLayout.Geometry();
-        one.place(0f, 240f, 0f, 68f, 40f, 6f, 0, 0, 12, 1f, 0, 1f, 1);
+        one.place(0f, 240f, 0f, 68f, 40f, 6f, 0, 0, 12, 1f, 0, 1);
         AppDeckLayout.Geometry two = new AppDeckLayout.Geometry();
-        two.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 12, 1f, 0, 1.6f, 2);
+        two.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 12, 1f, 0, 2);
         assertEquals(1, one.rows);
         assertEquals(2, two.rows);
-        assertEquals("the icons keep their size", 1f, two.scale, EPS);
+        assertEquals("the icons keep their size", one.iconDensity, two.iconDensity, EPS);
         assertEquals(one.perRow, two.perRow);
         assertEquals(2 * one.perPage, two.perPage);
         assertEquals(one.targetPx, two.targetPx, EPS);
-        assertTrue(two.rowPx >= AppDeckLayout.ROW_LEAST_DP);
+        assertTrue(two.rowPx >= AppDeckLayout.ICON_DP + AppDeckLayout.ROW_AIR_DP);
         // The second row starts under the first slot, one row down.
         assertEquals(two.slotLeft(0), two.slotLeft(two.perRow), EPS);
         assertEquals(two.rowPx, two.slotCentreY(two.perRow) - two.slotCentreY(0), EPS);
@@ -117,60 +97,39 @@ public class AppDeckLayoutTest {
         assertEquals(0f, two.slotRatioAt(two.deckRight + 50f), EPS);
     }
 
-    /**
-     * With rows of apps off, a taller deck holds one row that grows with the band: bigger icons
-     * and targets, at the spacing set, growing on as the band's scale does.
-     */
+    /** The Icon size decides the rows: two of them while they stand in the lines, then one of bigger icons. */
     @Test
-    public void aTallerDeckWithRowsOffGrowsOneRow() {
-        AppDeckLayout.Geometry one = new AppDeckLayout.Geometry();
-        one.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 0, 12, 1f, 0, 1f, 1);
-        AppDeckLayout.Geometry two = new AppDeckLayout.Geometry();
-        two.multiRow = false;
-        two.gapDp = 8;
-        two.place(0f, 400f, 0f, 112f, 40f, 6f, 0, 0, 12, 1f, 0, 1.6f, 2);
-        assertEquals(1, two.rows);
-        assertEquals(1.6f, two.scale, EPS);
-        int d = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(two.iconDensity(1f));
-        assertTrue("the icons look at least 140% of a one-line row's",
-            d >= 1.4f * com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(one.iconDensity(1f)));
-        assertEquals("the spacing grows with the band", 8f * 1.6f, iconLeft(two, 1) - (iconLeft(two, 0) + d), EPS);
-        assertEquals(two.slotCentreY(0), two.slotCentreY(two.perRow - 1), EPS);
+    public void iconsTooBigForTwoRowsStandInOne() {
+        // Two 44 dp lines: 84 dp inside, 42 a row, so an icon of 39 dp with its air.
+        AppDeckLayout.Geometry two = tall(38f / 34f);
+        assertEquals(2, two.rows);
+        AppDeckLayout.Geometry one = tall(40f / 34f);
+        assertEquals(1, one.rows);
+        assertEquals((one.deckTop + one.deckBottom) / 2f, one.slotCentreY(0), EPS);
+        AppDeckLayout.Geometry most = tall(AppDeckLayout.MOST_ICON_SCALE);
+        assertEquals("twice today's, past anything one line holds", 68f, most.iconDensity * 34f, 0.01f);
+    }
+
+    /** A deck two 44 dp lines tall, 400 dp wide, of twelve apps with neither reflection. */
+    private static AppDeckLayout.Geometry tall(float iconScale) {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.iconScale = iconScale;
+        g.reflection = false;
+        g.place(0f, 400f, 0f, 88f, 40f, 6f, 0, 0, 12, 1f, 0, 2);
+        return g;
     }
 
     /** Apps that fit one row of a tall deck stand in one row in its middle; the rows in use share the height. */
     @Test
     public void aTallDeckWithFewAppsUsesOnlyTheRowsItNeeds() {
         AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
-        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 3, 1f, 0, 1f, 2);
+        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 3, 1f, 0, 2);
         assertEquals(2, g.rows);
         assertEquals(1, g.rowsShown);
         assertEquals((g.deckTop + g.deckBottom) / 2f, g.slotCentreY(0), EPS);
-        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, g.perRow + 1, 1f, 0, 1f, 2);
+        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, g.perRow + 1, 1f, 0, 2);
         assertEquals(2, g.rowsShown);
         assertEquals(1, g.pages);
-    }
-
-    /** Two lines a little short for two full icons above the rail shrink them, never past the least scale. */
-    @Test
-    public void rowsShrinkTheirIconsOnlyAsFarAsTheyMust() {
-        AppDeckLayout.Geometry roomy = new AppDeckLayout.Geometry();
-        roomy.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 12, 1f, 0, 1f, 2);
-        assertEquals(1f, roomy.scale, EPS);
-        AppDeckLayout.Geometry tight = new AppDeckLayout.Geometry();
-        tight.place(0f, 240f, 0f, 84f, 40f, 6f, 0, 0, 12, 1f, 0, 1f, 2);
-        assertEquals(2, tight.rows);
-        assertTrue(tight.scale < 1f && tight.scale >= AppDeckLayout.ROW_LEAST_SCALE);
-    }
-
-    /** An item too short for two rows keeps one. */
-    @Test
-    public void rowsNeverShrinkATarget() {
-        assertEquals(1, AppDeckLayout.rowsFor(2, 64f));
-        assertEquals("two lines of 44 dp", 2, AppDeckLayout.rowsFor(2, 80f));
-        assertEquals(2, AppDeckLayout.rowsFor(3, 80f));
-        assertEquals(3, AppDeckLayout.rowsFor(3, 128f));
-        assertEquals(1, AppDeckLayout.rowsFor(0, 128f));
     }
 
     /**
@@ -180,7 +139,7 @@ public class AppDeckLayoutTest {
     @Test
     public void aPinPartedAtARowsEndMovesToTheNextRowsStart() {
         AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
-        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 40, 1f, 0, 1f, 2);
+        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 40, 1f, 0, 2);
         int perRow = g.perRow;
         assertEquals(-(perRow - 1) * g.targetPx, g.shiftAcross(perRow - 1, 1), EPS);
         assertEquals(g.rowPx, g.shiftDown(perRow - 1, 1), EPS);
@@ -191,32 +150,6 @@ public class AppDeckLayoutTest {
         assertEquals(0f, g.shiftAcross(3, 0), EPS);
     }
 
-    /** Beside a deck that marks its pages, one page keeps the marks' band: both stand on one line. */
-    @Test
-    public void oneHeldPageStandsOnThePagedDecksLine() {
-        AppDeckLayout.Geometry paged = new AppDeckLayout.Geometry();
-        paged.place(0f, 240f, 0f, 68f, 40f, 6f, 0, 0, 12, 1f, 0, 1f, 1);
-        assertTrue(paged.pages > 1);
-        AppDeckLayout.Geometry one = new AppDeckLayout.Geometry();
-        one.railHeld = true;
-        one.place(0f, 120f, 0f, 68f, 40f, 6f, 0, 0, 2, 1f, 0, 1f, 1);
-        assertEquals(1, one.pages);
-        assertEquals(paged.iconCentreY, one.iconCentreY, EPS);
-        assertEquals(paged.slotCentreY(0), one.slotCentreY(0), EPS);
-    }
-
-    /** One page has no page marks to stand above: its icons sit in the middle of the item. */
-    @Test
-    public void onePageOfAppsStandsInTheMiddle() {
-        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
-        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 4, 1f);
-        assertEquals(1, g.pages);
-        assertEquals((g.deckTop + g.deckBottom) / 2f, g.iconCentreY, EPS);
-        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 40, 1f);
-        assertTrue(g.pages > 1);
-        assertEquals(AppDeckLayout.RAIL_BAND_DP / 2f, (g.deckTop + g.deckBottom) / 2f - g.iconCentreY, EPS);
-    }
-
     /** Nothing pinned, nothing most used and no cell before the apps: the deck is empty and draws nothing. */
     @Test
     public void aDeckWithNothingInItIsEmpty() {
@@ -225,20 +158,18 @@ public class AppDeckLayoutTest {
         assertTrue(g.isEmpty());
         g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 1, 1f);
         assertFalse(g.isEmpty());
-        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 1, 0, 1f, 0);
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 1, 0, 0);
         assertFalse("the drawer's cell before the apps", g.isEmpty());
     }
 
     @Test
-    public void theToolsPillGlyphsStandOnTheCapsulesCentreNotTheIconLine() {
+    public void theToolsPillGlyphsStandOnTheCapsulesCentre() {
         for (float density : new float[] {1f, 2.625f, 3.5f}) {
             AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
             float row = 68f * density;
             g.place(0f, 400f * density, 0f, row, 40f * density, 6f * density, 2, 40, density);
             float capsuleCentre = (g.deckTop + g.deckBottom) / 2f;
             assertEquals(capsuleCentre, g.pillCentreY(), EPS);
-            // The icons' line sits above the rail band; the pill's glyphs must not follow it.
-            assertEquals(AppDeckLayout.RAIL_BAND_DP * density / 2f, capsuleCentre - g.iconCentreY, EPS);
             // A glyph cell centred on the pill: left and right of the capsule are equal around the cells.
             float cells = 2 * 40f * density;
             assertEquals(g.pillRight - g.pillLeft, cells + 2f * AppDeckLayout.PILL_PAD_DP * density, EPS);
@@ -367,14 +298,125 @@ public class AppDeckLayoutTest {
         assertEquals(5, deck(12, 5, 1f, 20).perPage);
     }
 
+    /** The largest icon on {@code g}, in dp. */
+    private static float largest(AppDeckLayout.Geometry g) {
+        return g.largestIconScale * AppDeckLayout.ICON_DP;
+    }
+
+    /** {@link #deck} of four apps with the container and the reflection as given. */
+    private static AppDeckLayout.Geometry dressed(boolean container, boolean reflection, float iconScale) {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.container = container;
+        g.reflection = reflection;
+        g.iconScale = iconScale;
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 0, 4, 1f, 0);
+        return g;
+    }
+
+    /** The row is 64 dp inside: what is switched off leaves its room to the icon. */
     @Test
-    public void biggerIconsGrowTheDrawingAndStopAtWhatTheRowHolds() {
-        AppDeckLayout.Geometry g = deck(4, 0, 1.1f, AppDeckLayout.GAP_AUTO);
-        assertEquals(1.1f, g.iconDensity(1f), EPS);
-        // The row keeps the rail's band and its air: 64 - 17 - 2 x 3 leaves 41 dp for an icon.
-        assertEquals(41f / 34f, g.largestIconScale, EPS);
-        AppDeckLayout.Geometry big = deck(4, 0, 2f, AppDeckLayout.GAP_AUTO);
-        assertEquals(41, com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(big.iconDensity(1f)));
+    public void theLargestIconTakesTheRoomOfWhatIsSwitchedOff() {
+        assertEquals(64f - 3f - 13f, largest(dressed(true, true, 1f)), EPS);
+        assertEquals(64f - 2f * 3f, largest(dressed(true, false, 1f)), EPS);
+        assertEquals(64f - 1.5f - 13f, largest(dressed(false, true, 1f)), EPS);
+        assertEquals(64f - 2f * 1.5f, largest(dressed(false, false, 1f)), EPS);
+    }
+
+    /** The largest icon with a reflection stands above the middle, its reflection's room under it; today's stays in it. */
+    @Test
+    public void aReflectionLiftsOnlyAnIconThatNeedsItsRoom() {
+        AppDeckLayout.Geometry most = dressed(true, true, 2f);
+        float radius = most.iconDensity * 34f / 2f;
+        assertEquals(most.deckTop + 3f, most.iconCentreY - radius, 0.01f);
+        assertEquals(most.deckBottom - 13f, most.iconCentreY + radius, 0.01f);
+        assertEquals(34f, dressed(true, true, 1f).iconCentreY, EPS);
+    }
+
+    /** A phone's Dock, 376 dp across, with no reflection: the icons that share its width at their largest. */
+    private static AppDeckLayout.Geometry phone(int apps, int gapDp) {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.reflection = false;
+        g.iconScale = AppDeckLayout.MOST_ICON_SCALE;
+        g.gapDp = gapDp;
+        g.place(0f, 376f, 0f, 68f, 40f, 6f, 0, 0, apps, 1f, 0);
+        return g;
+    }
+
+    @Test
+    public void theLargestIconsShareTheScreensWidthBeforeAnAppLeavesThePage() {
+        assertEquals("five have room for the row's whole height", 58f, largest(phone(5, AppDeckLayout.GAP_AUTO)), EPS);
+        AppDeckLayout.Geometry six = phone(6, AppDeckLayout.GAP_AUTO);
+        assertEquals("a sixth takes a little from each", 368f / 6f - 6f, largest(six), EPS);
+        assertEquals(1, six.pages);
+        AppDeckLayout.Geometry eight = phone(8, AppDeckLayout.GAP_AUTO);
+        assertEquals("eight would shrink too far: six a page", largest(six), largest(eight), EPS);
+        assertEquals(6, eight.perPage);
+        assertEquals(2, eight.pages);
+        // A set gap is kept, and what it saves goes to the icons.
+        AppDeckLayout.Geometry packed = phone(6, 4);
+        assertEquals((376f - 2f * 7f + 4f) / 6f - 4f, largest(packed), EPS);
+        assertEquals(1, packed.pages);
+    }
+
+    /** Fewer apps a page grow the icons: the stepper still counts back up to what the page held. */
+    @Test
+    public void appsPerPageStepsBackUpAtTheLargestSize() {
+        for (int widthDp = 200; widthDp <= 460; widthDp++) {
+            AppDeckLayout.Geometry auto = largestOf(widthDp, 14, 0, AppDeckLayout.GAP_AUTO, 0);
+            int fewer = AppDeckLayout.stepPerPage(0, -1, auto.capacity);
+            AppDeckLayout.Geometry stepped = largestOf(widthDp, 14, fewer, AppDeckLayout.GAP_AUTO, 0);
+            assertEquals(widthDp + " dp", fewer, stepped.perPage);
+            assertEquals(widthDp + " dp", auto.capacity, AppDeckLayout.stepPerPage(fewer, 1, stepped.capacity));
+        }
+    }
+
+    /** An icon shrinks only for an app that then has its place: at a set gap its margins grow as it shrinks. */
+    @Test
+    public void anIconGivesUpNoSizeForAnAppThatStillDoesNotFit() {
+        AppDeckLayout.Geometry two = largestOf(169, 3, 0, 16, 0);
+        assertEquals(2, two.perPage);
+        assertEquals(largest(largestOf(169, 2, 0, 16, 0)), largest(two), EPS);
+    }
+
+    /** An app carried over a row its icons fill: they make the room they will have once it is let go. */
+    @Test
+    public void aCarriedAppFindsItsPlaceAmongTheLargestIcons() {
+        AppDeckLayout.Geometry five = largestOf(376, 5, 0, AppDeckLayout.GAP_AUTO, 1);
+        five.spread(6);
+        assertEquals(6, five.cells);
+        assertEquals(largest(largestOf(376, 6, 0, AppDeckLayout.GAP_AUTO, 0)), largest(five), EPS);
+    }
+
+    private static AppDeckLayout.Geometry largestOf(int widthDp, int apps, int wanted, int gapDp, int arriving) {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.reflection = gapDp == 16;
+        g.iconScale = AppDeckLayout.MOST_ICON_SCALE;
+        g.gapDp = gapDp;
+        g.arriving = arriving;
+        g.place(0f, widthDp, 0f, gapDp == 16 ? 65f : 68f, 40f, 6f, 0, 0, apps, 1f, wanted);
+        return g;
+    }
+
+    /** The search matches come and go as you type: their largest icon is a full page's, one match or many. */
+    @Test
+    public void aFullPagesSizeDoesNotFollowTheCount() {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.reflection = false;
+        g.fullPage = true;
+        g.place(0f, 376f, 0f, 68f, 40f, 6f, 0, 0, 1, 1f, 0);
+        assertEquals(largest(phone(8, AppDeckLayout.GAP_AUTO)), largest(g), EPS);
+    }
+
+    /** A row too short for today's icon, or too narrow for one with its gap, keeps today's icon. */
+    @Test
+    public void noRowTakesTodaysIconAway() {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.place(0f, 400f, 0f, 38f, 40f, 6f, 0, 0, 4, 1f, 0);
+        assertEquals(34f, largest(g), EPS);
+        assertEquals((g.deckTop + g.deckBottom) / 2f, g.iconCentreY, EPS);
+        g.place(0f, 60f, 0f, 68f, 40f, 6f, 0, 0, 4, 1f, 0);
+        assertEquals("one app in a narrow item, at its size", 1, g.perPage);
+        assertTrue(largest(g) >= 34f);
     }
 
     @Test
@@ -385,20 +427,9 @@ public class AppDeckLayoutTest {
     }
 
     @Test
-    public void aSetGapGrowsWithTheBandAsTheIconsDo() {
-        // A band 1.5 times the one-line row grows the icons, the margins and the gap alike.
-        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
-        g.gapDp = 8;
-        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 0, 3, 1f, 0, 1.5f);
-        assertEquals(1.5f, g.scale, EPS);
-        int d = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(g.iconDensity(1f));
-        assertEquals(12f, iconLeft(g, 1) - (iconLeft(g, 0) + d), EPS);
-    }
-
-    @Test
     public void biggerIconsInAutoTakeWiderTargets() {
-        // 400 dp less 8 dp of padding: eight 48 dp targets at 100%, seven 55.2 dp ones at 115%.
+        // 400 dp less 8 dp of padding: eight 44 dp targets at 100%, seven of a 45 dp icon and its 6 dp gap.
         assertEquals(8, deck(12, 0, 1f, AppDeckLayout.GAP_AUTO).perPage);
-        assertEquals(7, deck(12, 0, 1.15f, AppDeckLayout.GAP_AUTO).perPage);
+        assertEquals(7, deck(12, 0, 45f / 34f, AppDeckLayout.GAP_AUTO).perPage);
     }
 }

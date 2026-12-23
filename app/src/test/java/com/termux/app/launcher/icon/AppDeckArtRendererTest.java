@@ -44,13 +44,13 @@ public class AppDeckArtRendererTest {
     private AppDeckArt renderAdaptive() {
         Drawable foreground = new InsetDrawable(new ColorDrawable(FOREGROUND), 0.4f);
         AdaptiveIconDrawable icon = new AdaptiveIconDrawable(new ColorDrawable(BACKGROUND), foreground);
-        return AppDeckArtRenderer.render(resources, icon, DENSITY);
+        return AppDeckArtRenderer.render(resources, icon, DENSITY, DENSITY);
     }
 
     private AppDeckArt renderLegacy() {
         Bitmap square = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
         new Canvas(square).drawColor(FOREGROUND);
-        return AppDeckArtRenderer.render(resources, new BitmapDrawable(resources, square), DENSITY);
+        return AppDeckArtRenderer.render(resources, new BitmapDrawable(resources, square), DENSITY, DENSITY);
     }
 
     @Test
