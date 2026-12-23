@@ -637,6 +637,20 @@ public class WidgetAddReplaceUndoTest {
         }
     }
 
+    /** Taking the page's first widget off trims the blank page, and Home's last page would not go. */
+    @Test public void aRemovedPageGoesThoughOnlyABlankOneIsLeft() {
+        Fixture f = new Fixture();
+        int blank = f.repository.pageIdAt(0);
+        assertTrue(f.repository.addPage() >= 0);
+        f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 1);
+        f.putBuiltin(new WidgetCellRect(0, 2, 2, 4), 1);
+
+        assertTrue(f.controller.removePage(f.repository.pageIdAt(1)));
+
+        assertEquals(java.util.Collections.singletonList(blank), f.repository.pageIds());
+        assertTrue("it is no page added by hand", f.repository.freshPages().isEmpty());
+    }
+
     /** The first widget change came while the page was away; Undo brought it back, and its widget left it. */
     @Test public void revertPutsAWidgetBackOnAPageThatWasAwayAtTheFirstChange() {
         Fixture f = new Fixture();

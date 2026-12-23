@@ -2488,20 +2488,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         dismissFolderPopup();
         int viewingId = repository.pageIdAt(currentPage);
         int viewingWas = currentPage;
-        for (LauncherWidgetRecord record : repository.recordsOnPage(page)) {
-            if (widgets.removeWidget(record.appWidgetId)
-                    == LauncherWidgetHostController.AddResult.REMOVE_FAILED) {
-                // Stop where the store refused. What did go has been trimmed with its removals;
-                // the page stays with what is left on it.
-                pane.showNotice(messageFor(LauncherWidgetHostController.AddResult.STORAGE_FAILURE));
-                render();
-                return false;
-            }
-        }
-        // A page emptied by those removals went with its last widget, and the trim that took it
-        // is done; a page added by hand is still there and goes now.
-        int now = repository.indexOfPage(pageId);
-        if (now >= 0 && !repository.removePage(now)) {
+        int left = blankPageLeftBy(page);
+        int leftId = left < 0 ? -1 : repository.pageIdAt(left);
+        // Each removal below trims, and with that page gone this one would be Home's last.
+        if (left >= 0 && !setFresh(left, true)) return false;
+        boolean removed = removeWithItems(pageId);
+        if (left >= 0) setFresh(repository.indexOfPage(leftId), false);
+        if (!removed) {
             pane.showNotice(messageFor(LauncherWidgetHostController.AddResult.STORAGE_FAILURE));
             render();
             return false;
@@ -2512,6 +2505,41 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         clampCurrentPage();
         render();
         return true;
+    }
+
+    /** Page {@code pageId} goes, its items first; false when the store refused, with what is left on it. */
+    private boolean removeWithItems(int pageId) {
+        LauncherWidgetRepository repository = widgets.repository();
+        for (LauncherWidgetRecord record : repository.recordsOnPage(repository.indexOfPage(pageId))) {
+            // Stop where the store refused. What did go has been trimmed with its removals;
+            // the page stays with what is left on it.
+            if (widgets.removeWidget(record.appWidgetId)
+                    == LauncherWidgetHostController.AddResult.REMOVE_FAILED) return false;
+        }
+        // A page emptied by those removals went with its last widget, and the trim that took it
+        // is done; a page added by hand is still there and goes now.
+        int now = repository.indexOfPage(pageId);
+        return now < 0 || repository.removePage(now);
+    }
+
+    /** The page Home is left with once {@code page} goes, when the others are all blank and none was added by hand; or -1. */
+    private int blankPageLeftBy(int page) {
+        LauncherWidgetRepository repository = widgets.repository();
+        int left = -1;
+        for (int other = 0; other < repository.pageCount(); other++) {
+            if (other == page) continue;
+            if (repository.freshPages().contains(other) || !repository.recordsOnPage(other).isEmpty()) return -1;
+            if (left < 0) left = other;
+        }
+        return left;
+    }
+
+    /** Has trims leave blank page {@code page} standing, as one added by hand, or no more; false when nothing was saved. */
+    private boolean setFresh(int page, boolean fresh) {
+        LauncherWidgetRepository repository = widgets.repository();
+        java.util.Set<Integer> pages = new java.util.LinkedHashSet<>(repository.freshPages());
+        if (page < 0 || !(fresh ? pages.add(page) : pages.remove(page))) return false;
+        return repository.setPages(repository.pageCount(), pages);
     }
 
     /** What page {@code pageId} holds, as it stands (the pages view keeps it before a removal). */
