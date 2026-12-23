@@ -129,6 +129,7 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DOCK_FORM), bar,
             "dock.style", R.string.dock_things_form));
         list.add(new Control(EditSession.Setting.BAR_RAIL, bar, "bar.rail_side", R.string.edit_mode_rail_side));
+        list.add(new Control(EditSession.Setting.BAR_RAIL_SIZE, bar, "bar.rail_size", R.string.edit_mode_rail_size));
         list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));
         list.add(new Control(EditSession.Setting.BAR_ICON_SIZE, bar, "bar.app_icon_size", R.string.edit_mode_icon_size));
         list.add(new Control(EditSession.Setting.BAR_GAP, bar, "bar.app_gap", R.string.edit_mode_dock_icon_spacing));

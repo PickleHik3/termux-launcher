@@ -988,6 +988,22 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         return side == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_RAIL_SIDE : side;
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_RAIL_SIZE}. */
+    public int getTrmxBarRailSize() {
+        return clampedInt(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_RAIL_SIZE,
+            TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_BAR_RAIL_SIZE,
+            TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_RAIL_SIZE);
+    }
+
+    /** Writes {@link #getTrmxBarRailSize}. */
+    public void setTrmxBarRailSize(int percent) {
+        SharedPreferenceUtils.setInt(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_BAR_RAIL_SIZE,
+                Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_RAIL_SIZE, percent)), false);
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_READING}. */
     public boolean isTrmxBarReadingShown() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,

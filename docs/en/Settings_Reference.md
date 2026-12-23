@@ -20,6 +20,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Extra keys row | `terl.extra_keys` | false, true | false | The old extra-keys strip. It never shows: its keys are Dock buttons, arranged in the Dock editor. |
 | Drawer item | `terl.drawer_tool` | false, true | false | Shows the drawer's button in Home's bottom row. |
 | Dock side in landscape | `bar.rail_side` | right, left | right | Which side of the screen the Dock stands on when the phone is turned sideways. |
+| Dock size in landscape | `bar.rail_size` | 60 to 150 | 100 | How big the Dock and its icons are when the phone is turned sideways, in percent; smaller leaves more room for your windows. |
 | Status shown | `bar.reading` | false, true | true | Shows status where it last stood, or hides it. Status says where. |
 | Reading shown | `bar.reading_kind` | cpu, ram, battery, weather, media | battery | Which reading stands at the end of the bar's top row. |
 | Indicators | `bar.reading_detail` | glyphs, values | glyphs | Shows the processor, memory and battery as glyphs, or with their percentage beside them. |

@@ -35,10 +35,18 @@ spacing** opens the same card. **Form**, on the same card, docks the keyboard al
 bottom or lets it float; the split keyboard of 1.x is gone. See [Keyboard](Keyboard.md).
 
 ## Landscape
-<!-- asked: how do i put the dock on the left in landscape | in landscape my dock is on the wrong side | landscape dock side -->
+<!-- asked: how do i put the dock on the left in landscape | in landscape my dock is on the wrong side | landscape dock side | the dock is too big in landscape | smaller dock icons when my phone is sideways -->
 
-In landscape the Dock is a rail down one side of the screen: the right by default, or the left with
-**Dock side in landscape** on the Dock card in edit mode.
+In landscape the Dock is a rail down one side of the screen. Edit mode's Dock card has two rows for it:
+
+- **Dock side in landscape**: the right by default, or the left.
+- **Dock size in landscape**: how big the Dock and its icons are. Smaller makes the Dock thinner
+  too, and your windows take the room. The Dock keeps its own size upright.
+
+On a screen wide enough for two windows side by side, only Home's Dock moves to the side; the
+Workspaces keep theirs along the bottom.
+
+The Dock's size upright is the Apps item's **Icon size** ([Dock](Dock.md)).
 
 ## The camera cutout
 <!-- asked: how do i fix the camera cutout on my phone | the camera cutout is covering my windows | camera cutout custom -->

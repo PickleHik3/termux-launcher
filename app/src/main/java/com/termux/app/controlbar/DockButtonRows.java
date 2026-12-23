@@ -168,6 +168,22 @@ public final class DockButtonRows {
     }
 
     /**
+     * How wide the side Dock stands on the screen while {@code typing}, dp: its columns and its
+     * padding at {@code scale} ({@link RailSize}); at full size, {@link #layoutDp}.
+     */
+    public float railDp(boolean typing, float scale) {
+        if (placement(typing) == DockPlacement.Case.EMPTY) return 0f;
+        float columns = 0f;
+        for (int i = 0; i < gridRows(typing).size(); i++) columns += railColumnDp(typing, i, scale);
+        return 2 * ControlBarPlacement.PAD_DP * scale + columns;
+    }
+
+    /** How wide {@link #gridRows}' row {@code index} stands as a column of the side Dock at {@code scale}, dp on the screen. */
+    float railColumnDp(boolean typing, int index, float scale) {
+        return RailSize.columnDp(gridRowDp(typing, index), RailSize.onlyApps(gridRows(typing).get(index)), scale);
+    }
+
+    /**
      * Whether the board stands its top row apart, over the Dock's own rows with
      * {@link #TOP_APART_DP} between them, as the top bar stands apart from the Dock in use: the
      * board's first row is the layout's top row.

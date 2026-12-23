@@ -42,6 +42,7 @@ import com.termux.app.look.TrmxProperty;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.look.TrmxSurface;
 import com.termux.app.terminal.TerminalSampleTile;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -5635,6 +5636,16 @@ public final class EditModeController {
                 })));
         }
         labelled(context, appearanceExtras, R.string.edit_mode_rail_side, rail);
+        // No number, as the apps' Icon size has none: past its own size it would read over 100%.
+        RowViews railSize = addSliderRow(context, appearanceExtras, EditSession.Setting.BAR_RAIL_SIZE, null, null,
+            TERMUX_APP.MIN_TRMX_BAR_RAIL_SIZE, TERMUX_APP.MAX_TRMX_BAR_RAIL_SIZE,
+            TERMUX_APP.STEP_TRMX_BAR_RAIL_SIZE, R.string.edit_mode_percent,
+            R.string.edit_mode_rail_size, () -> {
+                EditSession.Bar dock = barSettings();
+                return dock == null ? TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_RAIL_SIZE : dock.railSize();
+            });
+        railSize.value.setVisibility(View.GONE);
+        mRows.add(railSize);
         mDockAppearanceRows = appearanceExtras;
 
         LinearLayout appsRows = tabGroup(context);

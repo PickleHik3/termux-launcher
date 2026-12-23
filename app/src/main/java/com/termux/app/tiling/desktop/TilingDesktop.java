@@ -1609,7 +1609,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (terminals && displays) return metrics;
         // A window of one tile fills the screen: it reaches past the room to the bare room.
         return metrics.withBare(mRoom.left - mBareRoom.left, mRoom.top - mBareRoom.top,
-            mBareRoom.right - mRoom.right, TilingDesktopView.EDGE_DP * mDensity,
+            mBareRoom.right - mRoom.right, edgePx(),
             terminals == displays ? null : id -> showsDisplay(id) ? displays : terminals);
     }
 
@@ -6165,6 +6165,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private int mRoomAheadPx;
 
     /**
+     * The air round the room, in whole px as the room is laid out: at half a px the room rounds one
+     * way and a bare window's reach back over it the other, and the window stood a px off the screen.
+     */
+    private int edgePx() {
+        return Math.round(TilingDesktopView.EDGE_DP * mDensity);
+    }
+
+    /**
      * The Workspaces' viewport: the view less Android's bars where it reaches under them, less
      * the air around the panes, as tall as it is with the keyboard down. {@link #mRoom} keeps the
      * room as it is now, in the view's coordinates.
@@ -6187,7 +6195,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             int below = Math.max(0, screenHeight - (at[1] + height));
             bottom = Math.max(0, insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom - below);
         }
-        float edge = TilingDesktopView.EDGE_DP * mDensity;
+        float edge = edgePx();
         // Under the Workspace's own top status bar while it stands: the band already holds its gap.
         float roomTop = top + edge;
         if (mFullScreenTop && mTopBarBandPx <= 0) {
@@ -6203,7 +6211,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mView.getLocationInWindow(inWindow);
             roomTop = Math.max(roomTop, mTopBarBandPx - inWindow[1]);
             airEnd = Math.max(airEnd, mTopBarBandPx - inWindow[1]
-                - com.termux.app.controlbar.StatusPlacement.TOP_GAP_DP * mDensity);
+                - Math.round(com.termux.app.controlbar.StatusPlacement.TOP_GAP_DP * mDensity));
         }
         mRoom.set(edge, roomTop, Math.max(edge, width - edge), Math.max(roomTop, height - bottom - edge));
         float bareTop = Math.min(top, roomTop);

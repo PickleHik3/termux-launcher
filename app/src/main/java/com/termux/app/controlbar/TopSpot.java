@@ -51,11 +51,13 @@ final class TopSpot {
     @NonNull private final java.util.function.IntConsumer mInset;
     /** Whether Global's Form is Docked: the spot then runs from the screen's top, square there. */
     private boolean mDocked;
-    /** Whether a bare window's title line is joined under the spot: square at its bottom too. */
-    private boolean mLineBelow;
+    /** Whether a bare window's title line is joined under the spot's left and its right end: square there. */
+    private boolean mLineBelowLeft;
+    private boolean mLineBelowRight;
 
-    void setLineBelow(boolean below) {
-        mLineBelow = below;
+    void setLineBelow(boolean left, boolean right) {
+        mLineBelowLeft = left;
+        mLineBelowRight = right;
     }
 
     /** Takes the camera's gap across the spot, its own x (equal for none): the view lays its cells round it. */
@@ -144,10 +146,14 @@ final class TopSpot {
                 : new CardGlass(glass, mCardGapToPx, width);
         } else {
             // Docked: the glass is laid past the top, where the outline's square corners clip it;
-            // with a title line joined under it, past the bottom as well.
+            // with a title line joined under all of it, past the bottom as well. A line that ends
+            // beside a rail leaves part of the bottom edge bare: the glass is laid past the joined
+            // side instead, so the edge keeps its rim.
             int extra = Math.round(corner) + 1;
-            worn = glass == null || (!mDocked && !mLineBelow) ? glass
-                : new FlushGlass(glass, 0, mDocked ? extra : 0, 0, mLineBelow ? extra : 0);
+            boolean whole = mLineBelowLeft && mLineBelowRight;
+            worn = glass == null || (!mDocked && !mLineBelowLeft && !mLineBelowRight) ? glass
+                : new FlushGlass(glass, mLineBelowLeft && !whole ? extra : 0, mDocked ? extra : 0,
+                    mLineBelowRight && !whole ? extra : 0, whole ? extra : 0);
         }
         mView.setBackground(worn);
         mWornFromPx = cards ? (mCardBefore ? 0 : mCardGapToPx) : -1;

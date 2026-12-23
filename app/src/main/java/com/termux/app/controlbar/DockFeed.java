@@ -124,7 +124,7 @@ final class DockFeed {
     // falls between two slots.
     final Slot<ReadingDetails> readingDetails = slot(ControlBarView::setReadingDetails);
     final Slot<DockWeather> dockWeather = slot(ControlBarView::setDockWeather);
-    /** The layout in front's Reflection and Outline, for apps in its top row; the Dock's own go with its rows. */
+    /** The layout in front's Reflection and Background, for apps in its top row; the Dock's own go with its rows. */
     final Slot<com.termux.app.controlbar.dock.PinnedLook> topPinnedLook = slot((view, look) -> {
         if (view.topSpot() != null && look != null) view.setPinnedLook(look);
     });

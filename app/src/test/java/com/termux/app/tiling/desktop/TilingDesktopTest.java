@@ -509,6 +509,28 @@ public class TilingDesktopTest {
     }
 
     /**
+     * At 450 dpi the 8 dp air round the room is 22.5 px: the room stood 23 px in and its bare window
+     * 22 back, so the window hung a px past the Workspaces' bottom and the wallpaper showed in a
+     * dark line over the Dock.
+     */
+    @Test public void aBareWindowFillsTheScreenWhereTheAirIsHalfAPixel() {
+        activity.getResources().getDisplayMetrics().density = 450f / 160f;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int[] room = new int[2];
+        int[] window = new int[2];
+        desktop.view().getLocationOnScreen(room);
+        View pane = frame(desktop, desktop.stack().focusedPaneId());
+        pane.getLocationOnScreen(window);
+        assertEquals("its left", room[0], window[0]);
+        assertEquals("its top", room[1], window[1]);
+        assertEquals("its right", room[0] + desktop.view().getWidth(), window[0] + pane.getWidth());
+        assertEquals("its bottom", room[1] + desktop.view().getHeight(), window[1] + pane.getHeight());
+    }
+
+    /**
      * 12-17: folded, a bare window's pane reaches down under the capsules, its grid kept above
      * them (the prompt never stands under them), and its band there shows a scrolled-back
      * transcript's lines below the screen, as the one under the top row shows those above it.

@@ -1008,6 +1008,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.foldRow();
     }
 
+    /** The air between the bar and the folded tabs' pills, px. */
+    int foldGapPx() {
+        return mView.foldGapPx();
+    }
+
     /** What the folded tabs' pills take above the bar, px: 0 when none float. */
     public int foldRowPx() {
         return mView.foldRowPx();
@@ -1235,6 +1240,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // Not placed (or giving way): the view rides with the bar, hidden.
             if (row.getTranslationY() != mView.getTranslationY()) row.setTranslationY(mView.getTranslationY());
             return;
+        }
+        if (row instanceof com.termux.app.AzScrubRowView) {
+            ((com.termux.app.AzScrubRowView) row).setLetterScale(
+                RailSize.letterScale(mView.drawnScale()), mView.drawnScale());
         }
         int w = Math.round(item.width());
         int h = Math.round(item.height());
@@ -1737,24 +1746,57 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
+     * How thick the layout in front stands in {@code form} while {@code typing}, dp: {@link #layoutDp},
+     * or as wide as the side Dock is at its size ({@link RailSize}).
+     */
+    public float thicknessDp(@NonNull ControlBarForm form, boolean typing) {
+        return form.isRail() ? mView.railDp(typing) : mView.layoutDp(typing);
+    }
+
+    /** The side Dock's size, 1 for full ({@link RailSize}). */
+    private float mRailScale = 1f;
+
+    /**
+     * Draws the side Dock at {@code percent} of its size ({@code bar.rail_size}); the caller lays it
+     * out ({@link ControlBarLayout#sync}).
+     */
+    public void setRailSize(int percent) {
+        float scale = RailSize.scale(percent);
+        if (scale == mRailScale) return;
+        mRailScale = scale;
+        mView.setRailScale(scale);
+    }
+
+    /**
      * How thick a Workspace's Dock stands while {@code typing}, dp, whichever place is in front: the
      * Terminal layout's own thickness on its grid ({@link DockButtonRows#layoutDp}). A start on Home
      * lays the Workspaces out against it before any has been in front.
      */
     float workspaceLayoutDp(boolean typing) {
-        return restLayoutDp(DockLayoutKind.TERMINAL, typing);
+        return restRows(DockLayoutKind.TERMINAL).layoutDp(typing);
+    }
+
+    /** {@link #workspaceLayoutDp}, beside the Workspaces in landscape: the side Dock's width at its size. */
+    float workspaceRailDp(boolean typing) {
+        return restRows(DockLayoutKind.TERMINAL).railDp(typing, mRailScale);
     }
 
     /** How thick Home's Dock stands while {@code typing}, dp, whichever place is in front: Home's pages end on it. */
     float homeLayoutDp(boolean typing) {
-        return restLayoutDp(DockLayoutKind.HOME, typing);
+        return restRows(DockLayoutKind.HOME).layoutDp(typing);
+    }
+
+    /** {@link #homeLayoutDp}, beside Home's pages in landscape: the side Dock's width at its size. */
+    float homeRailDp(boolean typing) {
+        return restRows(DockLayoutKind.HOME).railDp(typing, mRailScale);
     }
 
     /** {@code kind}'s layout as {@link #syncButtonRows} would give it to the view, measured without it. */
-    private float restLayoutDp(@NonNull DockLayoutKind kind, boolean typing) {
+    @NonNull
+    private DockButtonRows restRows(@NonNull DockLayoutKind kind) {
         DockLayout layout = dockLayout(kind);
         return DockButtonRows.of(layout == null ? null : layout.atRest(),
-            ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME)).layoutDp(typing);
+            ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME));
     }
 
     /** Whether a Workspace's Dock in {@code form} has the keyboard's handle under it, Home in front or not. */
@@ -2460,7 +2502,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         cancelRaise();
         float height = mView.getHeight() > 0 ? mView.getHeight()
             : ControlBarPlacement.thicknessDp(mView.form(), place(), false, mView.statusInDock(),
-                mView.layoutDp(mView.typing()))
+                thicknessDp(mView.form(), mView.typing()))
                 * mView.getResources().getDisplayMetrics().density;
         boolean reduced = mFullScreenHost != null && mFullScreenHost.reducedMotion();
         // A rail is a column at a side: it comes in place, there is no height to rise from.
@@ -3598,6 +3640,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             place = titleLineAloneAtTop(layer, density, false);
             if (place == null) return;
         }
+        int rowLeft = place.left;
+        int rowRight = place.right;
+        place = TitleLine.besideDock(place, mLineLeftClearPx, mLineRightClearPx, layer.getWidth());
         line.setPlace(place);
         line.setInk(bar.inkColour());
         if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
@@ -3628,7 +3673,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean shown = !mTitleLineContents.isEmpty() && mTitleLineShare > 0f && !mTitleLineAtBottom
             && mDockKind != DockLayoutKind.HOME;
         line.show(shown);
-        bar.setLineBelow(shown && place.joined && bar.getVisibility() == View.VISIBLE);
+        boolean below = shown && place.joined && bar.getVisibility() == View.VISIBLE;
+        bar.setLineBelow(below && place.left == rowLeft, below && place.right == rowRight);
         // Home's own row is not where a Workspace's line stands: the band told last stays the
         // Workspaces', so the one their row gives on the way back is told whenever it differs. Before
         // any was in front it is worked out for the row they will have, or a lone pane is laid out
@@ -3637,6 +3683,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (mTitleLineSeen) return;
             place = workspaceLineAhead(bar, layer, density);
             if (place == null) return;
+            place = TitleLine.besideDock(place, mWorkspaceLineLeftClearPx, mWorkspaceLineRightClearPx,
+                layer.getWidth());
         } else if (mDockKind != null) {
             mTitleLineSeen = true;
         }
@@ -3859,6 +3907,28 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         params.leftMargin = mTopBarSidePx + left;
         params.rightMargin = mTopBarSidePx + right;
         bar.setLayoutParams(params);
+    }
+
+    /** How far in from each side of its layer a title line under the top row ends: a rail's room there. */
+    private int mLineLeftClearPx;
+    private int mLineRightClearPx;
+    /** The same as a Workspace's own rail will have it, while Home is in front. */
+    private int mWorkspaceLineLeftClearPx;
+    private int mWorkspaceLineRightClearPx;
+
+    /**
+     * A title line ends beside the rail in front ({@code leftPx}, {@code rightPx}: its room on that
+     * side, 0 elsewhere), and beside a Workspace's ({@code workspaceLeftPx}, {@code workspaceRightPx}).
+     * Compares first.
+     */
+    void setTitleLineBeside(int leftPx, int rightPx, int workspaceLeftPx, int workspaceRightPx) {
+        if (leftPx == mLineLeftClearPx && rightPx == mLineRightClearPx
+            && workspaceLeftPx == mWorkspaceLineLeftClearPx && workspaceRightPx == mWorkspaceLineRightClearPx) return;
+        mLineLeftClearPx = leftPx;
+        mLineRightClearPx = rightPx;
+        mWorkspaceLineLeftClearPx = workspaceLeftPx;
+        mWorkspaceLineRightClearPx = workspaceRightPx;
+        placeTitleLine();
     }
 
     /** {@link #mTopBarLeftClearPx} and the right one as a Workspace's own rail will have them. */

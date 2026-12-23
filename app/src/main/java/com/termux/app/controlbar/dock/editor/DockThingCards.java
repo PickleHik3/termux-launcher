@@ -354,7 +354,7 @@ final class DockThingCards {
     }
 
     /**
-     * The Pinned apps' Reflection and Outline switches, kept for the layout edited
+     * The Pinned apps' Reflection and Background switches, kept for the layout edited
      * ({@link com.termux.app.controlbar.dock.PinnedLook}). Each change reads the look as it stands,
      * so flipping one keeps the other's last change.
      */
@@ -363,7 +363,7 @@ final class DockThingCards {
         com.termux.app.controlbar.dock.PinnedLook look = controller.pinnedLook();
         switchRow(context, group, R.string.dock_apps_reflection, look.reflection(), (button, checked) ->
             controller.setPinnedLook(controller.pinnedLook().withReflection(checked)));
-        switchRow(context, group, R.string.dock_apps_outline, look.outline(), (button, checked) ->
+        switchRow(context, group, R.string.dock_apps_background, look.outline(), (button, checked) ->
             controller.setPinnedLook(controller.pinnedLook().withOutline(checked)));
     }
 
