@@ -6129,6 +6129,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPaneController.cancelPaneGlassTouch();
             return;
         }
+        // The panes reach under the Dock and a floating keyboard: a finger there presses those.
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN
+                && ((mControlBar != null && mControlBar.isUnder(ev.getRawX(), ev.getRawY()))
+                    || viewContainsScreenPoint(findViewById(R.id.inapp_keyboard_container), ev))) {
+            mPaneController.cancelPaneGlassTouch();
+            return;
+        }
         mPaneController.dispatchPaneGlassTouch(ev, isReducedMotionEnabled());
     }
 

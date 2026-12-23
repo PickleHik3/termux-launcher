@@ -1827,6 +1827,7 @@ public class TerminalPaneController {
     public static final float PANE_PRESS_SLACK_DP = 4f;
 
     private final Map<FrameLayout, DockPlankController> mPanePlanks = new HashMap<>();
+    @NonNull private final android.graphics.Rect mPaneInSight = new android.graphics.Rect();
     @Nullable private DockPlankController mPressedPlank;
     private float mPlankLeft;
     private float mPlankTop;
@@ -1931,8 +1932,11 @@ public class TerminalPaneController {
         FrameLayout hit = null;
         int[] location = new int[2];
         for (FrameLayout frame : mPaneFrames.values()) {
-            if (frame.getVisibility() != View.VISIBLE || frame.getWindowToken() == null
-                || frame.getWidth() <= 0 || frame.getHeight() <= 0) continue;
+            // The places above and below the one in front stand laid out past its edges, under the
+            // Dock and the keyboard: a pane there is not under the finger.
+            if (!frame.isShown() || frame.getWindowToken() == null
+                || frame.getWidth() <= 0 || frame.getHeight() <= 0
+                || !frame.getGlobalVisibleRect(mPaneInSight)) continue;
             frame.getLocationOnScreen(location);
             if (rawX < location[0] || rawX > location[0] + frame.getWidth()
                 || rawY < location[1] || rawY > location[1] + frame.getHeight()) continue;

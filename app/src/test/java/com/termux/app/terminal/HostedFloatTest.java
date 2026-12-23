@@ -14,6 +14,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
@@ -514,6 +515,44 @@ public class HostedFloatTest {
         for (int i = 0; i < group.getChildCount(); i++)
             if (holdsShell(group.getChildAt(i), shell)) return true;
         return false;
+    }
+
+    /**
+     * Pong 12-23: the next Workspace waits laid out past the edge of the one in front, under the
+     * Dock, and every press on the Dock tipped its terminal.
+     */
+    @Test
+    public void aPressTipsOnlyAPaneThatShowsUnderTheFinger() {
+        mController.setSurfaceStyle(new PaneRimBorderTest.Style(false));
+        mController.attachHostedFloat(mController.openHostedFloat(terminal(),
+            HostedOwner.workspacePane(1)), mSlot);
+        idle();
+        View pane = mSlot.paneFrame.findViewById(R.id.terminal_pane_glass);
+        while (!(pane instanceof PaneContentFrame)) pane = (View) pane.getParent();
+        int[] at = new int[2];
+
+        mCell.setTranslationY(-CELL_TOP);
+        pane.getLocationOnScreen(at);
+        press(at[0] + 10f, at[1] + 10f);
+        assertTrue("in sight it tips", pane.getRotationY() != 0f);
+        mController.cancelPaneGlassTouch();
+        idleFor(1500);
+
+        mCell.setTranslationY(SCREEN_HEIGHT);
+        pane.getLocationOnScreen(at);
+        press(at[0] + 10f, at[1] + 10f);
+        assertEquals("past the page's edge it does not", 0f, pane.getRotationY(), 0f);
+    }
+
+    private void press(float x, float y) {
+        MotionEvent down = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, x, y, 0);
+        mController.dispatchPaneGlassTouch(down, false);
+        down.recycle();
+        idleFor(200);
+    }
+
+    private static void idleFor(long ms) {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms));
     }
 
     private static void idle() {

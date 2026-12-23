@@ -3297,6 +3297,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.deckTakes();
     }
 
+    /** Whether a finger at ({@code rawX}, {@code rawY}) on screen is on the Dock as it is drawn now. */
+    public boolean isUnder(float rawX, float rawY) {
+        return mView.isUnder(rawX, rawY);
+    }
+
     /** Whether ({@code rawX}, {@code rawY}) on screen is over the App deck while it takes drops. */
     public boolean isOverDeck(float rawX, float rawY) {
         return mView.overDeck(rawX, rawY);

@@ -76,6 +76,18 @@ public class ControlBarFoldViewTest {
         assertTrue("below the icons (" + iconBottom + ")", g.railCentreY - h / 2f >= iconBottom);
     }
 
+    /** A Dock drawn shorter than its bounds: a finger on the empty part is on what shows there. */
+    @Test public void aFingerIsOnTheDockOnlyWhereItIsDrawn() {
+        android.app.Activity activity =
+            org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        activity.setContentView(view);
+        lay(view.morphBoundsPx() + 200);
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        assertFalse(view.isUnder(at[0] + 50f, at[1] + 190f));
+        assertTrue(view.isUnder(at[0] + 50f, at[1] + 210f));
+    }
+
     /** A Dock drawn shorter than its bounds (changing rows) keeps its glass's rim on what is drawn. */
     @Test public void theGlassRimFollowsTheOutlineInsideTheBounds() {
         class Glass extends android.graphics.drawable.ColorDrawable implements com.termux.app.chrome.GlassTop.Topped {
