@@ -430,8 +430,8 @@
     <string name="settings_linux_display_wayland_entry">Janelas\nWayland Display</string>
     <string name="settings_linux_display_hint">Janelas dá a cada app Linux a própria janela. É novo e alguns apps podem não funcionar ainda.</string>
     <string name="linux_desktop_pieces_title">Termine de configurar o desktop</string>
-    <string name="linux_app_pieces_title">Termine de configurar os apps Linux</string>
-    <string name="linux_app_pieces_sub">Toque para instalar o resto.</string>
+    <string name="linux_app_pieces_title">Complete os apps Linux</string>
+    <string name="linux_app_pieces_sub">Toque para instalar.</string>
     <string name="linux_xwayland_missing_title">Os apps X11 precisam de mais uma parte</string>
     <string name="linux_xwayland_missing_sub">Abra a configuração de apps Linux para usar este app no Wayland Display.</string>
     <string name="linux_xwayland_missing_tap_sub">Toque para instalar e abrir este app no Wayland Display.</string>

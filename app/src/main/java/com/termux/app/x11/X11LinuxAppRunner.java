@@ -1221,15 +1221,21 @@ public final class X11LinuxAppRunner {
 
     /**
      * {@code app} opens on {@code display}: when the phone lacks pieces it would use, a notice offers
-     * them, once for each ({@link LinuxAppPiecesOffer}). It opens as it is meanwhile. Not when this
-     * open already offers the same install for a piece it cannot do without: no Xwayland
-     * ({@link #noticeXwaylandOnce}) or no graphics add-on ({@link #noticeMesaOnce}).
+     * them, once for each ({@link LinuxAppPiecesOffer}). It opens as it is meanwhile. Not on an open
+     * that already shows a notice for a piece the app cannot do without: no Xwayland
+     * ({@link #noticeXwaylandOnce}, and a desktop's on every open) or no graphics add-on
+     * ({@link #noticeMesaOnce}). Main thread.
      */
     private void offerPieces(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull LinuxDisplayBackend display) {
         boolean wayland = display == LinuxDisplayBackend.WAYLAND;
+        // Read before this open's launch marks them told.
+        boolean xwaylandTells = wayland && !isWaylandDesktop(app) && (app.session || !XWAYLAND_NOTICED.get());
+        boolean graphicsTells = wayland && !app.session && !inContainer(app);
+        java.util.Set<com.termux.app.wayland.MesaWaylandOverlay.State> graphicsTold =
+            new java.util.HashSet<>(MESA_NOTICED);
         LinuxAppPiecesOffer.onOpen(context, app, display, configuredWindowManager(), facts ->
-            wayland && !isWaylandDesktop(app) && WaylandAppRunner.xwaylandBinary() == null
-                || wayland && !app.session && !inContainer(app) && facts.adreno
+            xwaylandTells && WaylandAppRunner.xwaylandBinary() == null
+                || graphicsTells && facts.adreno && !graphicsTold.contains(facts.graphicsAddOn)
                     && facts.graphicsAddOn != com.termux.app.wayland.MesaWaylandOverlay.State.USE
                     && appGraphics(app).profile == X11GpuProbe.Profile.TURNIP_ZINK);
     }

@@ -91,13 +91,13 @@ final class LinuxAppPiecesOffer {
         List<String> ownMissing = DesktopPieces.missingFromInstalledDesktop(own,
             file -> new File(prefix, file).exists());
 
+        boolean distro = app.container.kind == ProotDistro.Container.Kind.DISTRO;
         List<String> used = used(LinuxAppsNeeds.wanted(facts.edition, display, facts.adreno), display,
-            app.session, app.container.kind == ProotDistro.Container.Kind.DISTRO, windowManager,
+            app.session, distro, windowManager,
             LauncherSound.get(context).status() != LauncherSound.Status.OFF);
-        Collections.addAll(used, own);
-        LinuxAppsNeeds.Missing all = shared.with(ownMissing);
-        List<String> missing = new ArrayList<>(used);
-        missing.retainAll(all.packages);
+        for (String name : own) if (!used.contains(name)) used.add(name);
+        List<String> missing = new ArrayList<>();
+        for (String name : used) if (shared.packages.contains(name) || ownMissing.contains(name)) missing.add(name);
 
         SharedPreferences store = GuiAppsSetupGuide.preferences(context);
         Set<String> told = new HashSet<>(store.getStringSet(KEY_TOLD, Collections.emptySet()));
@@ -108,10 +108,14 @@ final class LinuxAppPiecesOffer {
         if (!tell) return;
 
         Logger.logInfo(LOG_TAG, "Opening " + app.id + " without " + missing);
-        InstallJob job = InstallJob.of(InstallJob.Kind.MISSING, LinuxAppsNeeds.command(all, facts.edition))
-            // Its own key: a running Install what's missing would otherwise swallow the desktop's.
-            .named("", ownMissing.isEmpty() ? "" : "desktop-pieces")
-            .checkedBy(() -> LinuxAppsNeeds.missing(LinuxAppsNeedsProbe.facts(context, display)).packages.isEmpty());
+        // The sound add-on is left out: the server gets it by itself (SoundAddOn), unless it was removed.
+        String command = LinuxAppsNeeds.command(
+            new LinuxAppsNeeds.Missing(missing, shared.graphicsAddOn && !distro, false), facts.edition);
+        InstallJob job = InstallJob.of(InstallJob.Kind.MISSING, command)
+            // Its own key: a running Install what's missing would otherwise swallow it.
+            .named("", "app-pieces")
+            .checkedBy(() -> Collections.disjoint(missing,
+                LinuxAppsNeeds.missing(LinuxAppsNeedsProbe.facts(context, display)).packages));
         new Handler(Looper.getMainLooper()).post(() -> AppNotice.shell(context,
             context.getString(app.session ? R.string.linux_desktop_pieces_title : R.string.linux_app_pieces_title),
             context.getString(R.string.linux_app_pieces_sub),

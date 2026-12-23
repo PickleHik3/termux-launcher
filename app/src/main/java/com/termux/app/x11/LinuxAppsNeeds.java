@@ -79,14 +79,6 @@ public final class LinuxAppsNeeds {
             this.soundAddOn = soundAddOn;
         }
 
-        /** This and {@code more} packages besides (a desktop's own), each once. */
-        @NonNull
-        Missing with(@NonNull Collection<String> more) {
-            java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>(packages);
-            all.addAll(more);
-            return new Missing(new ArrayList<>(all), graphicsAddOn, soundAddOn);
-        }
-
         public boolean isEmpty() {
             return packages.isEmpty() && !graphicsAddOn && !soundAddOn;
         }
