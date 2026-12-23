@@ -1467,12 +1467,28 @@ public class TerminalPaneController {
             container = new HostedFloatContainer(w);
             mHostedContainers.put(w, container);
         }
+        boolean moves = container.slot() != slot || !container.isInSlot();
         container.enter(slot);
         // Drawn outside the pane host: the motion overlay has to stand over it, and doRender, which
         // attaches it for the panes of this host, is never entered for a hosted pane.
         placeMotionOverlay();
         TerminalView view = mPaneViews.get(w.active.session);
         if (view != null) view.onScreenUpdated();
+        if (moves && view != null && mFocus.isFocused(targetOf(w))) keepKeysOf(view);
+    }
+
+    /**
+     * The focused pane's view changed frames (floated, tiled again). Android took the keys from it
+     * as it left and gave them to the next view it found, a pane out of sight, while the focus never
+     * moved: they come back, unless a text field or a display holds them.
+     */
+    private void keepKeysOf(@NonNull TerminalView view) {
+        // Out of the window it cannot be seen who holds them, and it would take them as it came in.
+        if (!view.isAttachedToWindow()) return;
+        View holder = view.getRootView().findFocus();
+        if (holder != null && !(holder instanceof TerminalView)
+            && (holder.onCheckIsTextEditor() || holder instanceof android.view.SurfaceView)) return;
+        if (mHost.shouldTerminalTakeFocus()) PaneKeys.handTo(view, true);
     }
 
     /**
