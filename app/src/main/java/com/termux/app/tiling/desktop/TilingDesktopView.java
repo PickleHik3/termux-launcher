@@ -4871,8 +4871,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /** Whether this pane wears a bare window's look now (a split's motion may hold it). */
-        @Override public boolean bare() {
+        boolean bare() {
             return mBare;
+        }
+
+        /** The viewport, which lies over the bare room while a window of the page is bare. */
+        @Override @Nullable public View bareRoom() {
+            android.view.ViewParent strip = mBare ? getParent() : null;
+            android.view.ViewParent viewport = strip == null ? null : strip.getParent();
+            return viewport instanceof View ? (View) viewport : null;
         }
 
         /** Where a title line stands over this bare pane; null when framed or none stands. */

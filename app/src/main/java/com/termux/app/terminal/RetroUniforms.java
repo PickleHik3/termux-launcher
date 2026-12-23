@@ -167,6 +167,15 @@ public final class RetroUniforms {
         return gapPx > 0.5f && gapPx <= insetPx + airPx;
     }
 
+    /**
+     * {@link #runsPast} for the bottom edge, where the ground goes on to whatever stands below: the
+     * gesture bar, or the launcher's keyboard while it is up. Only the Dock's row ({@code dockBelow})
+     * meets the pane there.
+     */
+    static boolean runsPastBottom(float gapPx, int insetPx, float airPx, boolean dockBelow) {
+        return dockBelow ? runsPast(gapPx, insetPx, airPx) : gapPx > 0.5f;
+    }
+
     /** The edges the pane's ground goes on past ({@link #runsPast}), after {@link #place}. */
     @NonNull
     public RetroUniforms open(boolean left, boolean top, boolean right, boolean bottom) {

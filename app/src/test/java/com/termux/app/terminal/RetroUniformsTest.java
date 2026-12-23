@@ -129,5 +129,7 @@ public class RetroUniformsTest {
         assertTrue("a sliver clear of the gesture bar", RetroUniforms.runsPast(68f, 63, 21f));
         assertFalse("the Dock stands there", RetroUniforms.runsPast(400f, 136, 21f));
         assertFalse("the window's own edge", RetroUniforms.runsPast(0f, 0, 21f));
+        assertTrue("the keyboard, a little below", RetroUniforms.runsPastBottom(480f, 63, 21f, false));
+        assertFalse("the Dock's row", RetroUniforms.runsPastBottom(480f, 63, 21f, true));
     }
 }

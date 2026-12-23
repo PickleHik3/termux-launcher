@@ -42,9 +42,10 @@ public final class RetroEffectBinder {
             return false;
         }
 
-        /** Whether the pane is a bare window's: edge to edge, with no card round it. */
-        default boolean bare() {
-            return false;
+        /** The room a bare window's pane fills, edge to edge with no card round it; null for a card. */
+        @Nullable
+        default View bareRoom() {
+            return null;
         }
 
         /** The effect was read again, before a frame or at a change: what follows the bend is told. */
@@ -98,6 +99,7 @@ public final class RetroEffectBinder {
     /** What they were read from, so a frame where nothing moved reads nothing. */
     @Nullable private android.view.WindowInsets mEdgeInsets;
     @NonNull private final float[] mGaps = new float[4];
+    private boolean mDockBelow;
     /** The pane has moved within {@link #SETTLE_MS}: it wears {@link RetroUniforms#moving}. */
     private boolean mMoving;
     /** How long a pane stands still before its lines are laid on their exact rows again. */
@@ -421,11 +423,12 @@ public final class RetroEffectBinder {
 
     /**
      * Reads which edges of a bare pane its ground goes on past ({@link RetroUniforms#runsPast}).
-     * They are read where the pane is laid out, not where a slide or Edit mode's miniature has it
-     * now, and to the bottom it is laid out to, so nothing pops while it or the keyboard moves.
+     * Its sides are those of the room it fills at rest, whichever window of its page it is; places
+     * are as laid out, not where a slide or Edit mode's miniature has them now.
      */
     private void readOpenEdges(@NonNull View root) {
-        android.view.WindowInsets insets = !mShape.bare() || Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+        View room = mShape.bareRoom();
+        android.view.WindowInsets insets = room == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R
             ? null : mView.getRootWindowInsets();
         if (insets == null) {
             mOpenLeft = mOpenTop = mOpenRight = mOpenBottom = false;
@@ -433,30 +436,38 @@ public final class RetroEffectBinder {
             return;
         }
         float left = 0f;
+        for (View v = room; v != null && v != root; v = parentOf(v)) left += v.getLeft();
         float top = 0f;
-        for (View v = mView; v != root; v = (View) v.getParent()) {
-            left += v.getLeft();
-            top += v.getTop();
-        }
-        float right = root.getWidth() - left - mCard[2];
-        float bottom = root.getHeight() - top - mCard[4];
-        left += mCard[0];
+        for (View v = mView; v != null && v != root; v = parentOf(v)) top += v.getTop();
+        float right = root.getWidth() - left - room.getWidth();
+        float bottom = root.getHeight() - top - mCard[3];
         top += mCard[1];
+        View dock = root.findViewById(R.id.control_bar);
+        // The Dock's row lies along the bottom; a rail stands down a side.
+        boolean dockBelow = dock != null && dock.getVisibility() == View.VISIBLE
+            && dock.getWidth() > root.getWidth() / 2;
         if (insets == mEdgeInsets && left == mGaps[0] && top == mGaps[1] && right == mGaps[2]
-            && bottom == mGaps[3])
+            && bottom == mGaps[3] && dockBelow == mDockBelow)
             return;
         mEdgeInsets = insets;
         mGaps[0] = left;
         mGaps[1] = top;
         mGaps[2] = right;
         mGaps[3] = bottom;
+        mDockBelow = dockBelow;
         android.graphics.Insets edge = insets.getInsets(android.view.WindowInsets.Type.systemBars()
             | android.view.WindowInsets.Type.displayCutout());
         float air = AIR_DP * mView.getResources().getDisplayMetrics().density;
         mOpenLeft = RetroUniforms.runsPast(left, edge.left, air);
         mOpenTop = RetroUniforms.runsPast(top, edge.top, air);
         mOpenRight = RetroUniforms.runsPast(right, edge.right, air);
-        mOpenBottom = RetroUniforms.runsPast(bottom, edge.bottom, air);
+        mOpenBottom = RetroUniforms.runsPastBottom(bottom, edge.bottom, air, dockBelow);
+    }
+
+    @Nullable
+    private static View parentOf(@NonNull View view) {
+        ViewParent parent = view.getParent();
+        return parent instanceof View ? (View) parent : null;
     }
 
     /** {@code view}'s scale and every ancestor's, multiplied. */

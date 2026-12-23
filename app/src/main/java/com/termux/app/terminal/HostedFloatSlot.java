@@ -22,9 +22,10 @@ public interface HostedFloatSlot {
     /** The radius the widget's card is cut to; the terminal keeps its text clear of it. */
     float cornerRadiusPx();
 
-    /** Whether the terminal stands edge to edge with no card round it (a bare window's pane). */
-    default boolean bare() {
-        return false;
+    /** The room the terminal fills edge to edge with no card round it (a bare window's pane); null in a card. */
+    @Nullable
+    default View bareRoom() {
+        return null;
     }
 
     /**

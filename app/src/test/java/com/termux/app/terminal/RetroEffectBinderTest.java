@@ -98,28 +98,44 @@ public class RetroEffectBinderTest {
         assertEquals(3, binder.mWraps);
     }
 
-    /** Only a bare pane's ground goes on past it: a split's pane is its own card at the same edge. */
+    /**
+     * Only a bare pane's ground goes on past it, whichever window of its page it is; a split's pane
+     * is its own card at the same edge.
+     */
     @Test
     public void onlyABarePaneIsOpenAtTheWindowsEdge() {
-        boolean[] bare = {false};
+        FrameLayout room = new FrameLayout(activity);
+        FrameLayout strip = new FrameLayout(activity);
+        root.removeView(pane);
+        root.addView(room);
+        room.addView(strip);
+        strip.addView(pane);
+        View[] bareRoom = {null};
         RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
             @Override public float card(@NonNull View view, @NonNull float[] rect) {
                 return whole.card(view, rect);
             }
 
-            @Override public boolean bare() {
-                return bare[0];
+            @Override public View bareRoom() {
+                return bareRoom[0];
             }
         });
-        pane.layout(8, 0, 208, 300);
+        room.layout(8, 0, 208, 300);
+        strip.layout(0, 0, 200, 300);
+        pane.layout(0, 0, 200, 300);
         binder.setStyle(PaneRetroStyle.STARFIELD);
         assertEquals("a card 8 dp in", 0f, binder.mOnScreen.openLeft, 0f);
 
-        bare[0] = true;
+        bareRoom[0] = room;
         binder.refresh();
         assertEquals("a bare pane there", 1f, binder.mOnScreen.openLeft, 0f);
 
-        pane.setTranslationX(600f);
+        pane.layout(210, 0, 410, 300);
+        strip.setTranslationX(-210f);
+        binder.refresh();
+        assertEquals("the second window, in front", 1f, binder.mOnScreen.openLeft, 0f);
+
+        room.setTranslationX(600f);
         binder.refresh();
         assertEquals("and as it slides", 1f, binder.mOnScreen.openLeft, 0f);
     }

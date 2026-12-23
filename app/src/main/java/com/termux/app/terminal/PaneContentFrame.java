@@ -83,8 +83,8 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      * begins ({@link #setTravelBottomInsetPx}).
      */
     private int mTravelBottomInsetPx;
-    /** Whether this is a bare window's pane ({@link #setBare}). */
-    private boolean mBare;
+    /** The room this pane fills as a bare window's, null for a card ({@link #setBareRoom}). */
+    @Nullable private View mBareRoom;
     /** The clip a square frame, which does not clip to its outline, takes the inset through. */
     private final Rect mTravelClipRect = new Rect();
 
@@ -110,8 +110,8 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             }
 
             @Override
-            public boolean bare() {
-                return mBare;
+            public View bareRoom() {
+                return mBareRoom;
             }
 
             @Override
@@ -449,10 +449,10 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         requestLayout();
     }
 
-    /** Whether the pane has no card round it: its ground goes on past it where nothing stands. */
-    public void setBare(boolean bare) {
-        if (mBare == bare) return;
-        mBare = bare;
+    /** The room the pane fills with no card round it, its ground going on past it; null for a card. */
+    public void setBareRoom(@Nullable View room) {
+        if (mBareRoom == room) return;
+        mBareRoom = room;
         mRetroEffect.refresh();
     }
 
