@@ -1960,10 +1960,10 @@ public final class EditModeController {
         // Look: the filmstrip and its ask, Custom's rows while it is worn, then Depth and Shine.
         LinearLayout lookTab = tabGroup(context);
         View film = buildFilmstrip(context);
-        LinearLayout.LayoutParams filmParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        filmParams.topMargin = dp(CARD_FIRST_CONTROL_GAP_DP);
-        lookTab.addView(film, filmParams);
+        // The air over the tiles is inside their box, as much as under their names.
+        film.setPadding(0, dp(8), 0, dp(4));
+        lookTab.addView(film, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
         mAsk = buildAsk(context);
         lookTab.addView(mAsk);
         setVisible(mAsk, false);
