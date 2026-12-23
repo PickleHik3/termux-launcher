@@ -93,6 +93,10 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
   (`settings put global angle_gl_driver_selection_pkgs com.termux` and `..._values angle`; on
   `omen`, as `emu` has no Vulkan and the app then dies at start). A stale pixel after a pointer
   moved or a window closed is that code's bug.
+- An emulator cannot show what a Wayland frame costs. Its graphics driver copies the whole buffer from
+  the host at each lock: on `emu` (2026-12-23) one counter changing in a corner of XFCE kept the host
+  at 90 % of a core, 97 % of it in the driver's pipe `read`, the same before and after the separate
+  rectangles. Time the copy alone on a build machine, and whole frames on a phone.
 - A window on its view is locked whole and drawn where the buffer it got back is behind
   (`wayland-host/src/buffer_age.rs`): the platform's partial lock copies the rest of the frame every
   time (5.4 ms for a caret in a 1038x1798 window on pong, 0.33 ms this way). A phone whose buffers
