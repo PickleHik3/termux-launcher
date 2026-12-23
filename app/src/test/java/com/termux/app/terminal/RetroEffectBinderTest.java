@@ -334,7 +334,18 @@ public class RetroEffectBinderTest {
         pane.setTranslationY(0f);
         veil.setShare(1f);
         binder.refresh();
-        assertEquals("one picture for the whole way in", rest + 1, binder.mWraps);
+        assertEquals("the picture it waited in is the one it comes in with", rest, binder.mWraps);
+        settle();
+        assertEquals("its exact rows once it stands", rest + 1, binder.mWraps);
+
+        pane.setTranslationY(40f);
+        binder.refresh();
+        assertEquals("one as it sets off", rest + 2, binder.mWraps);
+        pane.setTranslationY(below + 50f);
+        veil.setShare(0f);
+        binder.refresh();
+        settle();
+        assertEquals("and none for landing out of sight", rest + 2, binder.mWraps);
     }
 
     /** A touch tips a pane and shrinks it by a hair, over fifty frames; its picture is not made for each. */

@@ -290,7 +290,7 @@ public class PaneRimBorderTest {
     }
 
     /** A glass style whose shared rim is {@link #GLASS_RIM}, Docked or Floating. */
-    private static final class Style implements PaneSurfaceStyle {
+    static final class Style implements PaneSurfaceStyle {
         private final boolean mOpeningLine;
         private final boolean mDocked;
         /** How many times the shared rim was asked for. */
