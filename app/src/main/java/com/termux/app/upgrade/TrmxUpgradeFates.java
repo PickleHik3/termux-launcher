@@ -144,6 +144,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.TRMX_EXTRA_KEYS.id, Fate.CARRY);
         m.put(SettingDeclarations.TRMX_DRAWER_TOOL.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_RAIL_SIDE.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_RAIL_SIZE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_READING.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_READING_KIND.id, Fate.CARRY);
         // The Dock card's own behaviour (#492, #493, #501) is Trmx's, kept as bar.* always is.

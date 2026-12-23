@@ -1619,6 +1619,13 @@ public final class TermuxPreferenceConstants {
          */
         public static final String KEY_TRMX_BAR_RAIL_SIDE = "terl_bar_rail_side";
 
+        /** How big the side Dock stands in landscape, in percent of its own size: everything on it, and its width. */
+        public static final String KEY_TRMX_BAR_RAIL_SIZE = "terl_bar_rail_size";
+        public static final int MIN_TRMX_BAR_RAIL_SIZE = 60;
+        public static final int MAX_TRMX_BAR_RAIL_SIZE = 150;
+        public static final int STEP_TRMX_BAR_RAIL_SIZE = 5;
+        public static final int DEFAULT_VALUE_TRMX_BAR_RAIL_SIZE = 100;
+
         /**
          * The edge Home's A–Z letters once stood along ({@code home.az_edge}, retired: the A-Z item
          * of Home's Dock layout says where the letters stand). Read once by {@code AzEdgeMigration}

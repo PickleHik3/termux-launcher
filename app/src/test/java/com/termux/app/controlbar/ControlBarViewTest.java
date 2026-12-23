@@ -725,6 +725,52 @@ public class ControlBarViewTest {
             FoldTabRow.heightPx(40f * density), FoldTabRow.GAP_DP * density)), home.bottom, 0f);
     }
 
+    /** Turned upright, the Dock is as it was: the side Dock's size is only the side Dock's. */
+    @Test public void theSideDocksSizeReachesItsCellsAndNoRow() {
+        view.setPinnedApps(Collections.singletonList(
+            new ControlBarView.PinnedApp(new android.graphics.drawable.ColorDrawable(0xFF336699), "App", "app")));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(1, 0)));
+        android.graphics.Rect full = new android.graphics.Rect();
+        layAs(ControlBarForm.RAIL, Math.round(view.railDp(false)), 388);
+        assertTrue(view.pinnedCell(0, full));
+        int width = Math.round(view.railDp(false));
+
+        view.setRailScale(0.6f);
+        layAs(ControlBarForm.RAIL, Math.round(view.railDp(false)), 388);
+        android.graphics.Rect small = new android.graphics.Rect();
+        assertTrue(view.pinnedCell(0, small));
+        assertEquals("its apps", full.width() * 0.6f, small.width(), 1f);
+        assertTrue("its width", view.railDp(false) <= width * 0.6f + 0.5f);
+
+        layAs(ControlBarForm.TWO_ROWS, 388, Math.round(view.layoutDp(false)));
+        android.graphics.Rect row = new android.graphics.Rect();
+        assertTrue(view.pinnedCell(0, row));
+        view.setRailScale(1f);
+        layAs(ControlBarForm.TWO_ROWS, 388, Math.round(view.layoutDp(false)));
+        android.graphics.Rect untouched = new android.graphics.Rect();
+        assertTrue(view.pinnedCell(0, untouched));
+        assertEquals(untouched, row);
+        assertEquals(1f, view.drawnScale(), 0f);
+    }
+
+    /** On a wide screen Home stands beside a rail and its Workspaces over a row, whose tabs' room is asked for ahead. */
+    @Test public void theFoldedTabsRoomIsTheAskedFormsWhateverIsInFront() {
+        view.setRailScale(0.6f);
+        view.setForm(ControlBarForm.ONE_ROW);
+        com.termux.app.tiling.KeyboardFold.Reserve row = view.foldReserve(false, false);
+        com.termux.app.tiling.KeyboardFold.Reserve column = view.foldReserve(true, false);
+        view.setForm(ControlBarForm.RAIL);
+        assertEquals(row, view.foldReserve(false, false));
+        assertEquals(column, view.foldReserve(true, false));
+    }
+
+    private void layAs(@NonNull ControlBarForm form, int width, int height) {
+        view.setForm(form);
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, width, height);
+    }
+
     @Test public void aFoldedRailKeepsItsZonesAndSearchTakesItsTap() {
         ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
             new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1)

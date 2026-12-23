@@ -204,6 +204,7 @@ public abstract class SweepBase {
         String azEdge = EditSession.Home.AZ_OFF;
         boolean barReading = true;
         String rail = EditSession.Bar.RAIL_RIGHT;
+        int railSize = 100;
         String barReadings = "cpu,ram,battery,weather,media";
         String detail = EditSession.Bar.DETAIL_GLYPHS;
         int appsPerPage = 0;
@@ -331,6 +332,8 @@ public abstract class SweepBase {
                 @Override public void setReading(boolean on) { barReading = on; }
                 @NonNull @Override public String railSide() { return rail; }
                 @Override public void setRailSide(@NonNull String side) { rail = side; }
+                @Override public int railSize() { return railSize; }
+                @Override public void setRailSize(int percent) { railSize = percent; }
                 @NonNull @Override public List<String> toolOptions(@NonNull String place) {
                     return Collections.emptyList();
                 }
@@ -477,6 +480,7 @@ public abstract class SweepBase {
             m.put("home.azEdge", azEdge);
             m.put("bar.reading", String.valueOf(barReading));
             m.put("bar.rail", rail);
+            m.put("bar.railSize", String.valueOf(railSize));
             m.put("bar.readings", barReadings);
             m.put("bar.detail", detail);
             m.put("bar.appsPerPage", String.valueOf(appsPerPage));

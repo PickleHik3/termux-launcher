@@ -872,7 +872,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
     };
 
-    /** The Pinned apps item's Reflection and Outline switches of the layout in front. */
+    /** The Pinned apps item's Reflection and Background switches of the layout in front. */
     @NonNull private com.termux.app.controlbar.dock.PinnedLook mPinnedLook =
         com.termux.app.controlbar.dock.PinnedLook.DEFAULT;
 
@@ -1063,14 +1063,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 if (mTopSpot != null) {
                     // The top spot wears Global's Corners, half its height at most; Docked, its
                     // top runs square behind Android's status bar.
-                    if (mFlush == ControlBarPlacement.FlushEdge.NONE && !mLineBelow) {
+                    if (mFlush == ControlBarPlacement.FlushEdge.NONE && !mLineBelowLeft && !mLineBelowRight) {
                         outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), topCornerPx());
                     } else {
                         float[] radii = mOutlineRadii;
                         java.util.Arrays.fill(radii, topCornerPx());
                         mFlush.squareIn(radii);
-                        // A bare window's title line is joined under it: the two meet square.
-                        if (mLineBelow) ControlBarPlacement.FlushEdge.BOTTOM.squareIn(radii);
+                        // A bare window's title line is joined under it: the two meet square, on
+                        // each side the line runs to (it ends beside a rail).
+                        if (mLineBelowRight) radii[4] = radii[5] = 0f;
+                        if (mLineBelowLeft) radii[6] = radii[7] = 0f;
                         mOutlinePath.reset();
                         mOutlinePath.addRoundRect(0, 0, view.getWidth(), view.getHeight(), radii,
                             android.graphics.Path.Direction.CW);
@@ -1211,6 +1213,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mRows = rows;
         resolvePaneIcons();
         mKit.form = placedForm(mForm);
+        scaleKit();
         if (placeChanged) retargetMorph(true);
         place();
         invalidate();
@@ -1364,6 +1367,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         mForm = form;
         mKit.form = placed;
+        scaleKit();
         retargetMorph(true);
         place();
         invalidate();
@@ -1374,6 +1378,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull
     FoldTabRowView foldRow() {
         return mFoldRow;
+    }
+
+    /** The air between the bar and the pills' row or column, px. */
+    int foldGapPx() {
+        return Math.round(dp(FoldTabRow.GAP_DP));
     }
 
     /** What the pills take above a row or beside a rail (the column and its gap), px: 0 when none float (Home, no folded tabs). */
@@ -1420,14 +1429,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /**
      * The capsules' room a folded Workspace keeps under the bar's form now ({@link FoldTabRow#reserve}):
-     * the row's room, or the column's on the rail's side.
+     * the row's room, or the column's on the rail's side. Asked ahead for a form that is not in front
+     * (Home beside a wide screen's rail, its Workspaces over a row), so it takes that form's size.
      */
     @NonNull
     com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean rail, boolean railOnLeft) {
-        float gap = dp(FoldTabRow.GAP_DP);
+        float density = mKit.screenDensity * (rail ? mRailScale : 1f);
+        float gap = FoldTabRow.GAP_DP * density;
         return FoldTabRow.reserve(rail, railOnLeft,
-            Math.round(FoldTabRow.roomPx(FoldTabRow.heightPx(dp(TOOL_DP)), gap)),
-            Math.round(FoldTabRow.columnRoomPx(dp(FoldTabRow.COLUMN_DP), gap)));
+            Math.round(FoldTabRow.roomPx(FoldTabRow.heightPx(TOOL_DP * density), gap)),
+            Math.round(FoldTabRow.columnRoomPx(FoldTabRow.COLUMN_DP * density, gap)));
     }
 
     /**
@@ -2202,6 +2213,39 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mButtonRows.layoutDp(typing);
     }
 
+    /** How wide the layout stands as the side Dock at its size, dp; 0 when empty ({@link DockButtonRows#railDp}). */
+    float railDp(boolean typing) {
+        return mButtonRows.railDp(typing, mRailScale);
+    }
+
+    /** The side Dock's size, 1 for full ({@link RailSize}); a row keeps its own. */
+    private float mRailScale = 1f;
+
+    /** Draws the side Dock at {@code scale} from now on. Compares first; the caller lays it out at its new width. */
+    void setRailScale(float scale) {
+        if (scale == mRailScale) return;
+        mRailScale = scale;
+        // Held as big as the side Dock draws them, so turning the phone reads none again.
+        mButtonArt.setDensity(mKit.screenDensity * Math.max(1f, scale));
+        if (!mKit.form.isRail()) return;
+        scaleKit();
+        place();
+        invalidate();
+        syncFoldRow();
+    }
+
+    /** What the bar draws at now, of its full size: the side Dock's size on a rail. */
+    float drawnScale() {
+        return mKit.density / mKit.screenDensity;
+    }
+
+    /** The bar's form or the side Dock's size changed: everything it draws follows. */
+    private void scaleKit() {
+        if (!mKit.setScale(mTopSpot == null && mKit.form.isRail() ? mRailScale : 1f)) return;
+        mKit.text.setTextSize(mKit.sp(BarType.LABEL_SP));
+        mNavGlyph.setDensity(mKit.density);
+    }
+
     /** How the layout in front is placed in the keyboard state shown. */
     @NonNull
     DockPlacement.Case placement() {
@@ -2970,7 +3014,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean typing = placedTyping();
         List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
         float cardPad = dp(ControlBarPlacement.PAD_DP);
-        float side = dp(SIDE_PAD_DP);
+        // A smaller Dock is thinner, not shorter: its ends keep their air, clear of the card's corners.
+        float side = Math.max(dp(SIDE_PAD_DP), SIDE_PAD_DP * mKit.screenDensity);
         float top = side;
         float bottom = height - side;
         float gap = dp(DockButtonRows.CELL_GAP_DP);
@@ -2980,7 +3025,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
         for (int i = 0; i < grid.size(); i++) {
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
-            float right = Math.min(width - cardPad, x + dp(mButtonRows.gridRowDp(typing, i)));
+            float right = Math.min(width - cardPad,
+                x + mButtonRows.railColumnDp(typing, i, mRailScale) * mKit.screenDensity);
             float centre = (x + right) / 2f;
             float tool = Math.min(dp(TOOL_DP), right - x);
             if (i == givesWay) {
@@ -3025,7 +3071,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     default:
                         placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1);
                         if (StatusItemCells.holds(item.block())) {
-                            mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
+                            mStatusItems.sizeLast(item.block(), mKit.density, item.height());
                         }
                         break;
                 }
@@ -5418,8 +5464,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mTopInsetPx;
     }
 
-    /** Whether a bare window's title line is joined under the top spot (spec bare-single-window 2026-12-16). */
-    private boolean mLineBelow;
+    /** Whether a bare window's title line is joined under the top spot's left and right ends (spec bare-single-window 2026-12-16). */
+    private boolean mLineBelowLeft;
+    private boolean mLineBelowRight;
     /** Whether a bare window's title line stands on the Dock's top. */
     private boolean mLineAbove;
 
@@ -5456,15 +5503,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /**
-     * A title line is joined under the top spot, or no longer: its bottom corners go square, and
-     * its glass runs on past its bottom edge where the outline cuts it. Compares first.
+     * A title line is joined under the top spot's {@code left} and {@code right} ends, or no longer:
+     * its bottom corner there goes square, the outline cutting its glass ({@link TopSpot#dressGlass}).
+     * Compares first.
      */
-    void setLineBelow(boolean below) {
-        if (below == mLineBelow) return;
-        mLineBelow = below;
+    void setLineBelow(boolean left, boolean right) {
+        if (left == mLineBelowLeft && right == mLineBelowRight) return;
+        mLineBelowLeft = left;
+        mLineBelowRight = right;
         invalidateOutline();
         if (mTopSpot != null) {
-            mTopSpot.setLineBelow(below);
+            mTopSpot.setLineBelow(left, right);
             mTopSpot.dressGlass();
         }
     }

@@ -174,7 +174,7 @@
     <string name="dock_frequent_menu">Меню приложения</string>
     <string name="dock_frequent_hidden_notice">%s: скрыто из частых</string>
     <string name="dock_apps_reflection">Отражение</string>
-    <string name="dock_apps_outline">Контур</string>
+    <string name="dock_apps_background">Фон</string>
     <string name="dock_editor_wider">Сделать шире</string>
     <string name="dock_editor_narrower">Сделать уже</string>
     <string name="dock_editor_taller">Сделать выше</string>

@@ -209,6 +209,30 @@ public final class AzScrubRowView extends AppCompatTextView {
         invalidate();
     }
 
+    /** The letters' size of their own, 1 for full: the side Dock's ({@code RailSize}). */
+    private float mLetterScale = 1f;
+    /** How far the wave carries them, 1 for full: the columns beside them stand closer on a smaller side Dock. */
+    private float mLiftScale = 1f;
+
+    /**
+     * Draws the letters at {@code size} of their size, lifted {@code lift} as far under a finger.
+     * Redraws only: it is told while the Dock is laid out.
+     */
+    public void setLetterScale(float size, float lift) {
+        if (size == mLetterScale && lift == mLiftScale) return;
+        mLetterScale = size;
+        mLiftScale = lift;
+        invalidate();
+    }
+
+    private float liftPx() {
+        return dp(ScrubWave.LIFT_DP) * mLiftScale;
+    }
+
+    private float letterSizePx() {
+        return getTextSize() * mLetterScale;
+    }
+
     @NonNull
     public Edge barEdge() {
         return barEdge;
@@ -378,12 +402,12 @@ public final class AzScrubRowView extends AppCompatTextView {
         int focusColor = resolveFocusLetterColor();
         refreshHalos(baseColor, focusColor);
         letterPaint.setColor(baseColor);
-        float baseTextSize = getTextSize();
+        float baseTextSize = letterSizePx();
         letterPaint.setTextSize(baseTextSize);
         float trackLength = letterTrackLengthPx();
         float slot = letterSlotSizePx();
         float anchorAlong = activeTouchAlong < 0f ? (trackLength * 0.5f) : activeTouchAlong;
-        float waveAmplitude = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK ? 0f : (dp(ScrubWave.LIFT_DP) * waveStrength);
+        float waveAmplitude = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK ? 0f : (liftPx() * waveStrength);
         int activeIndex = resolveActiveIndex(anchorAlong);
         boolean hasInlineFocus = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK
             && waveStrength > 0.01f
@@ -483,7 +507,7 @@ public final class AzScrubRowView extends AppCompatTextView {
 
     /** The fold for the track as it stands, kept while track, glyphs and text size stay the same. */
     private com.termux.app.launcher.az.AzFold.Plan foldPlan(float trackLength) {
-        float readPitch = getTextSize() * com.termux.app.launcher.az.AzFold.PITCH_EM;
+        float readPitch = letterSizePx() * com.termux.app.launcher.az.AzFold.PITCH_EM;
         if (foldPlanCache == null || foldPlanTrack != trackLength || foldPlanPitch != readPitch
             || foldPlanCount != visibleLetters.length) {
             foldPlanCache = com.termux.app.launcher.az.AzFold.plan(trackLength, visibleLetters.length, 1, readPitch);
@@ -789,12 +813,12 @@ public final class AzScrubRowView extends AppCompatTextView {
         float envelope = ScrubWave.envelope(distance);
         float waveLift = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK
             ? 0f
-            : ScrubWave.lift(envelope) * (dp(ScrubWave.LIFT_DP) * waveStrength);
+            : ScrubWave.lift(envelope) * (liftPx() * waveStrength);
         if (activeFocus && interactionMode != InteractionMode.INLINE_EMPHASIS_TRACK) {
             waveLift *= ScrubWave.FOCUS_LIFT_GAIN;
             waveLift = Math.max(waveLift, dp(6));
         }
-        float baseTextSize = getTextSize();
+        float baseTextSize = letterSizePx();
         float scale = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK
             ? (activeFocus ? 1.14f : 1f)
             : (1f + (0.34f * envelope * waveStrength));

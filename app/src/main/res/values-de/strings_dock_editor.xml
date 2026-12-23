@@ -170,7 +170,7 @@
     <string name="dock_frequent_menu">App-Menü</string>
     <string name="dock_frequent_hidden_notice">%s aus den häufigen Apps ausgeblendet</string>
     <string name="dock_apps_reflection">Spiegelung</string>
-    <string name="dock_apps_outline">Kontur</string>
+    <string name="dock_apps_background">Hintergrund</string>
     <string name="dock_editor_wider">Breiter machen</string>
     <string name="dock_editor_narrower">Schmaler machen</string>
     <string name="dock_editor_taller">Höher machen</string>

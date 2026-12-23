@@ -1794,7 +1794,7 @@ public final class DockEdit {
         return finish(layouts, kind, layouts.of(kind).withSteady(steady), null);
     }
 
-    /** The Pinned apps item's Reflection and Outline switches of {@code kind}'s layout. */
+    /** The Pinned apps item's Reflection and Background switches of {@code kind}'s layout. */
     @NonNull
     public static Result setPinnedLook(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
                                        @NonNull com.termux.app.controlbar.dock.PinnedLook look) {
