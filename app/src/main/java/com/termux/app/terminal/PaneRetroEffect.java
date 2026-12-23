@@ -307,9 +307,9 @@ public final class PaneRetroEffect {
         }
     }
 
-    /** The uniforms {@link RetroVeil#AGSL} declares, the same for a pane and for the veil over it. */
+    /** The uniforms {@link RetroVeil#AGSL} declares. */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    public static void writeScreen(@NonNull RuntimeShader shader, @NonNull PaneRetroStyle style,
+    private static void writeScreen(@NonNull RuntimeShader shader, @NonNull PaneRetroStyle style,
                                    float periodPx, float amount) {
         float[] tint = style.tint();
         shader.setFloatUniform("uPeriod", periodPx);

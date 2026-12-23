@@ -2,6 +2,8 @@ package com.termux.app.terminal;
 
 import static org.junit.Assert.assertNotNull;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.LinearGradient;
 import android.graphics.RuntimeShader;
 import android.graphics.Shader;
@@ -40,9 +42,12 @@ public class PaneRetroEffectAgslInstrumentationTest {
     public void theScreensLayerCompilesAndTakesItsUniforms() {
         for (String source : new String[] {RetroVeil.VEIL_AGSL, RetroVeil.BEHIND_AGSL}) {
             RuntimeShader shader = new RuntimeShader(source);
-            PaneRetroEffect.writeScreen(shader, PaneRetroStyle.CRT_GREEN, 5f, 1f);
+            shader.setInputBuffer("uTile", new BitmapShader(Bitmap.createBitmap(
+                RetroVeil.tile(PaneRetroStyle.CRT_GREEN, 5, 1f, false), 5, 5, Bitmap.Config.ARGB_8888),
+                Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
             shader.setFloatUniform("uShare", 0.5f);
             if (!source.equals(RetroVeil.BEHIND_AGSL)) continue;
+            shader.setFloatUniform("uScreenTint", 1f, 0.5f, 0.2f, 0.5f);
             shader.setInputShader("uWallpaper", new LinearGradient(0f, 0f, 1f, 0f, 0xFF808080,
                 0xFF808080, Shader.TileMode.CLAMP));
             shader.setFloatUniform("uAim", 1f, 1f, 0f, 0f);

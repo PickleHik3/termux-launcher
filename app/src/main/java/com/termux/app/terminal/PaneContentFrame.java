@@ -55,8 +55,10 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      * shape in its own draw rather than through its outline ({@link PaneTiltClip}).
      */
     private boolean mTiltLayered;
-    /** Whether {@link #mTiltLayered} put the layer on, so only this frame takes it off. */
-    private boolean mOwnsTiltLayer;
+    /** Whether the frame is in its own layer because its effect's picture is carried ({@link #setCarried}). */
+    private boolean mCarried;
+    /** Whether this frame put its layer on ({@link #syncLayer}), so only it takes it off. */
+    private boolean mOwnsLayer;
     /** The outline as a path, for the clip the frame draws itself while tipped. */
     private final Path mTiltClipPath = new Path();
     /** Width of the border drawn on this frame's foreground, 0 while it wears none. */
@@ -115,6 +117,21 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             }
 
             @Override
+            public void wear(@NonNull View view, @Nullable android.graphics.RenderEffect effect) {
+                setPictureEffect(effect);
+            }
+
+            @Override
+            public boolean carries() {
+                return true;
+            }
+
+            @Override
+            public void carry(boolean on, @NonNull float[] scale) {
+                setCarried(on, scale);
+            }
+
+            @Override
             public void onRefreshed() {
                 tellGlass();
             }
@@ -132,14 +149,16 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
     public interface GlassListener {
         /**
          * The picture is bent by {@code bend} over {@code rect}, in this frame's own px and reused,
-         * and the glass is multiplied by {@code tint} (RGB, white for nothing).
+         * and the glass under it is multiplied by {@code tint}, the ground round it by
+         * {@code groundTint} (RGB, white for nothing).
          */
-        void onGlass(float bend, @NonNull float[] rect, int tint);
+        void onGlass(float bend, @NonNull float[] rect, int tint, int groundTint);
     }
 
     @androidx.annotation.Nullable private GlassListener mGlassListener;
     private float mToldBend;
     private int mToldTint;
+    private int mToldGroundTint;
     private final float[] mToldRect = new float[4];
 
     /** Who hears it from now on, told at once; null for nobody. */
@@ -155,12 +174,14 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         if (listener == null) return;
         float bend = retroBend(mBendRect);
         int tint = mRetroEffect.glassTint();
-        if (bend == mToldBend && tint == mToldTint
+        int groundTint = mRetroEffect.groundTint();
+        if (bend == mToldBend && tint == mToldTint && groundTint == mToldGroundTint
             && java.util.Arrays.equals(mBendRect, mToldRect)) return;
         mToldBend = bend;
         mToldTint = tint;
+        mToldGroundTint = groundTint;
         System.arraycopy(mBendRect, 0, mToldRect, 0, 4);
-        listener.onGlass(bend, mToldRect, tint);
+        listener.onGlass(bend, mToldRect, tint, groundTint);
     }
 
     /** Scratch for {@link #retroBend} and the points mapped through it. */
@@ -668,18 +689,92 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             return;
         boolean changed = layered != mTiltLayered;
         mTiltLayered = layered;
-        if (layered && getLayerType() == LAYER_TYPE_NONE) {
-            setLayerType(LAYER_TYPE_HARDWARE, null);
-            mOwnsTiltLayer = true;
-        } else if (!layered && mOwnsTiltLayer) {
-            setLayerType(LAYER_TYPE_NONE, null);
-            mOwnsTiltLayer = false;
-        }
+        syncLayer();
         boolean byOutline = PaneTiltClip.clipsByOutline(mClipToShape, layered);
         if (getClipToOutline() != byOutline)
             setClipToOutline(byOutline);
         if (changed)
             invalidate();
+    }
+
+    /** The frame's own layer, while it is tipped or its picture is carried. */
+    private void syncLayer() {
+        boolean layered = mTiltLayered || mCarried;
+        if (layered && getLayerType() == LAYER_TYPE_NONE) {
+            setLayerType(LAYER_TYPE_HARDWARE, mCarryPaint);
+            mOwnsLayer = true;
+        } else if (!layered && mOwnsLayer) {
+            setLayerType(LAYER_TYPE_NONE, null);
+            mOwnsLayer = false;
+        }
+    }
+
+    /**
+     * The content, recorded into a node of its own that carries the terminal effect; null with no
+     * effect. The effect is on this node and not on the frame, so that the frame's own layer
+     * ({@link #setCarried}) holds what the effect puts out: it is worked out inside that layer,
+     * whole, and a move only draws the layer somewhere else.
+     */
+    @Nullable private android.graphics.RenderNode mPicture;
+
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.S)
+    private void setPictureEffect(@Nullable android.graphics.RenderEffect effect) {
+        if (effect == null) {
+            if (mPicture == null) return;
+            mPicture.discardDisplayList();
+            mPicture = null;
+        } else {
+            if (mPicture == null) mPicture = new android.graphics.RenderNode("PanePicture");
+            mPicture.setRenderEffect(effect);
+        }
+        // With nothing of its own to draw the frame would skip draw(), where the node is recorded.
+        setWillNotDraw(false);
+        invalidate();
+    }
+
+    @Override
+    public void draw(@NonNull Canvas canvas) {
+        android.graphics.RenderNode picture = mPicture;
+        // A software canvas has no render effects: a capture gets the plain picture, as ever.
+        if (picture == null || !canvas.isHardwareAccelerated()
+            || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+            super.draw(canvas);
+            return;
+        }
+        picture.setPosition(0, 0, getWidth(), getHeight());
+        android.graphics.RecordingCanvas into = picture.beginRecording();
+        try {
+            super.draw(into);
+        } finally {
+            picture.endRecording();
+        }
+        canvas.drawRenderNode(picture);
+    }
+
+    /** Multiplies the carried layer ({@link #setCarried}); no filter while it is white. */
+    @NonNull private final Paint mCarryPaint = new Paint();
+    @NonNull private final float[] mCarryScale = {1f, 1f, 1f};
+
+    /**
+     * Holds the frame, effect and all, as one layer while the pane moves, multiplied by
+     * {@code scale}, RGB. A layer the size of the pane, for as long as the move lasts.
+     */
+    @androidx.annotation.VisibleForTesting
+    void setCarried(boolean on, @NonNull float[] scale) {
+        boolean scaled = on && !java.util.Arrays.equals(scale, mCarryScale);
+        if (on == mCarried && !scaled) return;
+        mCarried = on;
+        if (on) System.arraycopy(scale, 0, mCarryScale, 0, 3);
+        else java.util.Arrays.fill(mCarryScale, 1f);
+        boolean white = mCarryScale[0] == 1f && mCarryScale[1] == 1f && mCarryScale[2] == 1f;
+        mCarryPaint.setColorFilter(white ? null : new android.graphics.ColorMatrixColorFilter(
+            new float[] {
+                mCarryScale[0], 0f, 0f, 0f, 0f,
+                0f, mCarryScale[1], 0f, 0f, 0f,
+                0f, 0f, mCarryScale[2], 0f, 0f,
+                0f, 0f, 0f, 1f, 0f}));
+        syncLayer();
+        if (mOwnsLayer) setLayerPaint(mCarryPaint);
     }
 
     /** Whether the frame is in its tipped layer, clipping itself; for tests. */

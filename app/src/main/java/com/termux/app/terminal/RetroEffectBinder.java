@@ -2,6 +2,7 @@ package com.termux.app.terminal;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.RenderEffect;
 import android.os.Build;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -10,6 +11,7 @@ import android.view.ViewParent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 
 import com.termux.R;
 import com.termux.app.chrome.RetroVeilView;
@@ -47,6 +49,25 @@ public final class RetroEffectBinder {
         default View bareRoom() {
             return null;
         }
+
+        /** Draws the view's content through {@code effect} from the next frame on; null for plain. */
+        @RequiresApi(Build.VERSION_CODES.S)
+        default void wear(@NonNull View view, @Nullable RenderEffect effect) {
+            view.setRenderEffect(effect);
+        }
+
+        /** Whether {@link #carry} does anything: the view can hold its picture as a layer. */
+        default boolean carries() {
+            return false;
+        }
+
+        /**
+         * Holds the view's finished picture, effect and all, as one layer while it moves
+         * ({@code on}), multiplied by {@code scale} (RGB, white for nothing). A render effect is
+         * worked out again whenever another part of its view shows, so without this a pane sliding
+         * on or off the screen runs its whole program every frame.
+         */
+        default void carry(boolean on, @NonNull float[] scale) {}
 
         /** The effect was read again, before a frame or at a change: what follows the bend is told. */
         default void onRefreshed() {}
@@ -103,6 +124,9 @@ public final class RetroEffectBinder {
     @Nullable private View mDock;
     /** The pane has moved within {@link #SETTLE_MS}: it wears {@link RetroUniforms#moving}. */
     private boolean mMoving;
+    /** The moving pane's picture is the one drawn for a whole veil, scaled to the share of it. */
+    private boolean mCarried;
+    @NonNull private final float[] mCarryScale = {1f, 1f, 1f};
     /** How long a pane stands still before its lines are laid on their exact rows again. */
     private static final long SETTLE_MS = 80L;
     @NonNull private final Runnable mSettle = () -> {
@@ -211,9 +235,21 @@ public final class RetroEffectBinder {
         return mUndrawn ? 0f : styleBend();
     }
 
-    /** What the glass under the picture is multiplied by, RGB ({@link RetroVeil#glassTint}). */
+    /**
+     * What the glass under the picture is multiplied by, RGB ({@link RetroVeil#glassTint}): with
+     * the lines the picture does not lay itself while it is carried.
+     */
     int glassTint() {
-        return mUndrawn || !mApplied ? 0xFFFFFFFF : RetroVeil.glassTint(mStyle, mSeenVeil);
+        return tint(mCarried ? mAmount : 0f);
+    }
+
+    /** What the ground round the picture is multiplied by (a title bar's), which wears no lines on Home. */
+    int groundTint() {
+        return tint(0f);
+    }
+
+    private int tint(float linesAmount) {
+        return mUndrawn || !mApplied ? 0xFFFFFFFF : RetroVeil.glassTint(mStyle, mSeenVeil, linesAmount);
     }
 
     private float styleBend() {
@@ -385,7 +421,8 @@ public final class RetroEffectBinder {
             .tuning(mAmount, styleBend())
             .open(mOpenLeft, mOpenTop, mOpenRight, mOpenBottom)
             .picture(mShape.lightGround(), mStyle.wearsVeil() ? mDim : 0f, tube && mComposite);
-        if (mMoving) mScratch.moving(share);
+        if (mMoving) mScratch.moving(carry(share));
+        else setDown();
         long now = SystemClock.uptimeMillis();
         if (mFlicker > 0f && tube)
             mScratch.ambient(mFlicker, PaneAmbient.clockSeconds(now - mAmbientOrigin));
@@ -415,11 +452,37 @@ public final class RetroEffectBinder {
             if (stars && mStars == null) mStars = new StarfieldEffect();
             // Null when the shader failed to compile: the view goes back to plain, and stays so
             // without retrying every frame, since the uniforms are recorded as on screen.
-            android.graphics.RenderEffect effect = stars
+            RenderEffect effect = stars
                 ? mStars.effectFor(mSkyOnScreen, mOnScreen) : mEffect.effectFor(mStyle, mOnScreen);
             mUndrawn = effect == null;
-            mView.setRenderEffect(effect);
+            mShape.wear(mView, effect);
         }
+    }
+
+    /**
+     * The pane is on the move under {@code share} of the veil: its picture is held in a layer, and
+     * once there is a veil to speak of it is the picture for a whole one, scaled down on the layer
+     * as the veil comes and goes, so the program runs once for the whole move. The share to draw
+     * it for: a Float still on Home keeps its own lines until the veil starts.
+     */
+    private float carry(float share) {
+        // A look this phone could not draw leaves the picture plain: nothing to hold or to dim.
+        boolean plain = mUndrawn && mApplied && mOnScreenStyle == mStyle;
+        if (plain || !mShape.carries() || !mStyle.wearsVeil()) {
+            setDown();
+            return share;
+        }
+        if (RetroUniforms.movingShare(share) > 0f) mCarried = true;
+        if (mCarried) RetroVeil.carryScale(mStyle, mAmount, share, mCarryScale);
+        else java.util.Arrays.fill(mCarryScale, 1f);
+        mShape.carry(true, mCarryScale);
+        return mCarried ? 1f : 0f;
+    }
+
+    /** The pane stands still: no layer, and its lines on their rows. */
+    private void setDown() {
+        mCarried = false;
+        if (mShape.carries()) mShape.carry(false, mCarryScale);
     }
 
     /**
@@ -490,10 +553,11 @@ public final class RetroEffectBinder {
         mEvent.clear();
         mView.removeCallbacks(mSettle);
         mMoving = false;
+        setDown();
         mSeenX = Float.NaN;
         if (!mApplied) return;
         mApplied = false;
         mOnScreenStyle = PaneRetroStyle.NONE;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) mView.setRenderEffect(null);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) mShape.wear(mView, null);
     }
 }
