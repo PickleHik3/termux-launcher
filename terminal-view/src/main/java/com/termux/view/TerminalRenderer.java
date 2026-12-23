@@ -3145,15 +3145,17 @@ public final class TerminalRenderer {
     public final void renderFindOverlay(TerminalEmulator emulator, Canvas canvas, int topRow,
                                         TerminalFindOverlay overlay, float horizontalOffset,
                                         int extraRows) {
-        if (emulator == null || overlay == null || overlay.isEmpty()) return;
+        if (emulator == null || overlay == null || !overlay.showsOn(emulator)) return;
         final int endRow = Math.min(topRow + emulator.mRows + extraRows, emulator.mRows);
         final int columns = emulator.mColumns;
         // Same origin as the screen render's first row, so a highlight lands on its own cells.
         final float firstRowTop = mFontLineSpacingAndAscent;
+        final int cursorRow = overlay.rowNow(emulator, overlay.cursorRow);
+        final int anchorRow = overlay.rowNow(emulator, overlay.anchorRow);
 
         if (overlay.selectionMode != TerminalFindOverlay.SELECTION_NONE && overlay.cursorVisible) {
-            int first = Math.min(overlay.anchorRow, overlay.cursorRow);
-            int last = Math.max(overlay.anchorRow, overlay.cursorRow);
+            int first = Math.min(anchorRow, cursorRow);
+            int last = Math.max(anchorRow, cursorRow);
             for (int row = Math.max(topRow, first); row <= Math.min(endRow - 1, last); row++) {
                 int start;
                 int end;
@@ -3168,12 +3170,12 @@ public final class TerminalRenderer {
                         break;
                     default:
                         // Charwise runs from the anchor to the cursor, whole rows in between.
-                        boolean forward = overlay.cursorRow > overlay.anchorRow
-                            || (overlay.cursorRow == overlay.anchorRow
+                        boolean forward = cursorRow > anchorRow
+                            || (cursorRow == anchorRow
                             && overlay.cursorColumn >= overlay.anchorColumn);
-                        int startRow = forward ? overlay.anchorRow : overlay.cursorRow;
+                        int startRow = forward ? anchorRow : cursorRow;
                         int startCol = forward ? overlay.anchorColumn : overlay.cursorColumn;
-                        int endRowSel = forward ? overlay.cursorRow : overlay.anchorRow;
+                        int endRowSel = forward ? cursorRow : anchorRow;
                         int endCol = forward ? overlay.cursorColumn : overlay.anchorColumn;
                         start = row == startRow ? startCol : 0;
                         end = row == endRowSel ? endCol : columns - 1;
@@ -3186,14 +3188,15 @@ public final class TerminalRenderer {
 
         for (int i = 0; i < overlay.spans.size(); i++) {
             TerminalFindOverlay.Span span = overlay.spans.get(i);
-            if (span.row < topRow || span.row >= endRow) continue;
-            drawOverlayRect(canvas, span.row, topRow, firstRowTop, span.startColumn, span.endColumn,
+            int spanRow = overlay.rowNow(emulator, span.row);
+            if (spanRow < topRow || spanRow >= endRow) continue;
+            drawOverlayRect(canvas, spanRow, topRow, firstRowTop, span.startColumn, span.endColumn,
                 horizontalOffset, i == overlay.currentSpan ? overlay.currentMatchColor
                     : overlay.matchColor);
         }
 
-        if (overlay.cursorVisible && overlay.cursorRow >= topRow && overlay.cursorRow < endRow) {
-            drawOverlayRect(canvas, overlay.cursorRow, topRow, firstRowTop, overlay.cursorColumn,
+        if (overlay.cursorVisible && cursorRow >= topRow && cursorRow < endRow) {
+            drawOverlayRect(canvas, cursorRow, topRow, firstRowTop, overlay.cursorColumn,
                 overlay.cursorColumn, horizontalOffset, overlay.cursorColor);
         }
     }

@@ -9,8 +9,8 @@ import androidx.annotation.Nullable;
  * and modes stay on {@link TerminalEmulator}. Main thread only.
  *
  * <p>Rows are external: {@code -historyRows()} is the oldest readable row, {@code 0} the top of the
- * screen and {@code screenRows() - 1} its bottom. A row's absolute index,
- * {@code firstRowIndex() + historyRows() + externalRow}, names it for as long as it is readable.
+ * screen and {@code screenRows() - 1} its bottom. A row's absolute index
+ * ({@link #rowIndex}) names it for as long as it is readable.
  */
 public interface TerminalContent {
 
@@ -23,6 +23,11 @@ public interface TerminalContent {
 
     /** The absolute index of the oldest readable row; it only grows as rows scroll off. */
     long firstRowIndex();
+
+    /** The absolute index of {@code externalRow}. */
+    default long rowIndex(int externalRow) {
+        return firstRowIndex() + historyRows() + externalRow;
+    }
 
     /** Rows that left the top of the screen since the last call. */
     int takeScrolledRows();

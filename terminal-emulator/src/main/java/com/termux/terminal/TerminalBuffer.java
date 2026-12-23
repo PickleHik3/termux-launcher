@@ -25,6 +25,8 @@ public final class TerminalBuffer implements TerminalContent {
     /** The emulator's scroll count, shared with its other buffer; null for a buffer on its own. */
     @Nullable
     private ScrollCount mScrolls;
+    /** Whether this is the alternate screen, whose scrolls are counted apart. */
+    private boolean mAlternate;
 
     TerminalRow[] mLines;
 
@@ -82,8 +84,9 @@ public final class TerminalBuffer implements TerminalContent {
         return mClient;
     }
 
-    void setScrollCount(@Nullable ScrollCount scrolls) {
+    void setScrollCount(@Nullable ScrollCount scrolls, boolean alternate) {
         mScrolls = scrolls;
+        mAlternate = alternate;
     }
 
     // --- TerminalContent: the Java core serves readers straight from this buffer ---------------
@@ -105,7 +108,9 @@ public final class TerminalBuffer implements TerminalContent {
 
     @Override
     public long firstRowIndex() {
-        return (mScrolls == null ? 0 : mScrolls.total) - mActiveTranscriptRows;
+        if (mScrolls == null) return -mActiveTranscriptRows;
+        return (mAlternate ? mScrolls.alternate : mScrolls.total - mScrolls.alternate)
+            - mActiveTranscriptRows;
     }
 
     @Override

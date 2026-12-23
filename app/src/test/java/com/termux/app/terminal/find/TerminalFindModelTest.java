@@ -11,7 +11,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 public class TerminalFindModelTest {
@@ -455,7 +454,7 @@ public class TerminalFindModelTest {
         return rowsFrom(7 - rows.size(), rows.toArray(new String[0]));
     }
 
-    private static Supplier<List<TerminalFindModel.Line>> read(List<TerminalFindModel.Line> rows) {
+    private static TerminalFindModel.Rows read(List<TerminalFindModel.Line> rows) {
         return () -> rows;
     }
 

@@ -950,8 +950,8 @@ public final class TerminalEmulator {
         mSession = session;
         mScreen = mMainBuffer = new TerminalBuffer(client, columns, getTerminalTranscriptRows(transcriptRows), rows);
         mAltBuffer = new TerminalBuffer(client, columns, rows, rows);
-        mMainBuffer.setScrollCount(mScrolls);
-        mAltBuffer.setScrollCount(mScrolls);
+        mMainBuffer.setScrollCount(mScrolls, false);
+        mAltBuffer.setScrollCount(mScrolls, true);
         mClient = client;
         mBoldWithBright = boldWithBright;
         mRows = rows;
@@ -5245,7 +5245,8 @@ public final class TerminalEmulator {
     }
 
     private void scrollDownOneLine() {
-        mScrolls.add(1);
+        if (isAlternateBufferActive()) mScrolls.addAlternate(1);
+        else mScrolls.add(1);
         long currentStyle = getStyle();
         if (mLeftMargin != 0 || mRightMargin != mColumns) {
             // Horizontal margin: Do not put anything into scroll history, just non-margin part of screen up.

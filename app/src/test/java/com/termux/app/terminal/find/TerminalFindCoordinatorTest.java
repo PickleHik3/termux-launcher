@@ -1,0 +1,203 @@
+package com.termux.app.terminal.find;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.view.KeyEvent;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.terminal.TerminalModeHintCard;
+import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
+import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalOutput;
+import com.termux.view.TerminalFindOverlay;
+import com.termux.view.TerminalView;
+import com.termux.view.TerminalViewClient;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.util.TreeSet;
+
+/** What a search lights in a pane whose command is still printing. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = Application.class)
+public class TerminalFindCoordinatorTest {
+
+    private static final int ROWS = 10;
+
+    private final Host mHost = new Host();
+    private final TerminalFindCoordinator mFind = new TerminalFindCoordinator(mHost, () -> null);
+    private TerminalView mView;
+    private TerminalEmulator mEmulator;
+
+    @Before
+    public void setUp() {
+        mView = new TerminalView(RuntimeEnvironment.getApplication(), null);
+        mView.setTerminalViewClient((TerminalViewClient) Proxy.newProxyInstance(
+            TerminalViewClient.class.getClassLoader(), new Class<?>[] { TerminalViewClient.class },
+            (proxy, method, args) -> defaultFor(method.getReturnType())));
+        mView.setTextSize(24);
+        mView.layout(0, 0, 1080, 1600);
+        mEmulator = new TerminalEmulator(new TerminalOutput() {
+            @Override public void write(byte[] data, int offset, int count) { }
+            @Override public void titleChanged(String oldTitle, String newTitle) { }
+            @Override public void onCopyTextToClipboard(String text) { }
+            @Override public void onPasteTextFromClipboard() { }
+            @Override public void onBell() { }
+            @Override public void onColorsChanged() { }
+        }, false, 40, ROWS, 10, 20, 100, null);
+        mView.mEmulator = mEmulator;
+    }
+
+    @Test
+    public void theLitMatchStaysOnItsTextAndInViewWhileOutputScrolls() {
+        ticks(1, 40);
+        search("tick");
+        mFind.handleKeyDown(KeyEvent.KEYCODE_DPAD_UP, down(KeyEvent.KEYCODE_DPAD_UP));
+        mFind.handleKeyDown(KeyEvent.KEYCODE_DPAD_UP, down(KeyEvent.KEYCODE_DPAD_UP));
+        assertEquals("tick 38", litText());
+
+        ticks(41, 70);
+        assertEquals("tick 38", litText());
+
+        // Walking on goes from the match that is lit, and the view follows it.
+        mFind.handleKeyDown(KeyEvent.KEYCODE_DPAD_UP, down(KeyEvent.KEYCODE_DPAD_UP));
+        assertEquals("tick 37", litText());
+    }
+
+    @Test
+    public void aChangedSearchFindsWhatWasPrintedSinceAndNotBefore() {
+        ticks(1, 40);
+        search("tick");
+        String before = counter();
+        ticks(41, 160);
+        assertEquals("printing alone changes nothing", before, counter());
+
+        mFind.handleCodePoint(' ', false);
+        assertEquals("tick 160", litText());
+        // The history holds 90 rows above the 10 on screen; the rows that fell off it are gone.
+        assertEquals("100/100", counter());
+        mFind.handleKeyDown(KeyEvent.KEYCODE_DPAD_DOWN, down(KeyEvent.KEYCODE_DPAD_DOWN));
+        assertEquals("tick 61", litText());
+    }
+
+    @Test
+    public void aCopyTakesTheTextThatIsLit() {
+        ticks(1, 40);
+        search("tick 35");
+        mFind.handleCodePoint('\n', false);
+        ticks(41, 60);
+        assertEquals("tick 35", litText());
+        mFind.handleCodePoint('y', false);
+        assertEquals("tick 35", mHost.copied);
+    }
+
+    @Test
+    public void aFullScreenProgramIsNotLitAndLeavesTheMatchOnItsText() {
+        ticks(1, 40);
+        search("tick 35");
+        enter("\u001b[?1049h");
+        ticks(500, 540);
+        assertTrue("nothing lit over the program", litRows().isEmpty());
+        enter("\u001b[?1049l");
+        assertEquals("tick 35", litText());
+    }
+
+    @Test
+    public void withNothingFoundTheViewFollowsTheOutput() {
+        ticks(1, 40);
+        search("nowhere");
+        ticks(41, 60);
+        assertEquals(0, mView.getTopRow());
+    }
+
+    private void search(String query) {
+        assertTrue(mFind.begin(mView));
+        for (int i = 0; i < query.length(); i++) mFind.handleCodePoint(query.charAt(i), false);
+    }
+
+    private void ticks(int from, int to) {
+        for (int i = from; i <= to; i++) enter("\r\ntick " + i);
+    }
+
+    private void enter(String text) {
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        mEmulator.append(bytes, bytes.length);
+        mView.onScreenUpdated();
+    }
+
+    /** The text of the one row the current match is painted over. */
+    private String litText() {
+        TreeSet<Integer> rows = litRows();
+        assertEquals("rows lit as the current match: " + rows, 1, rows.size());
+        int row = rows.first();
+        return mEmulator.getContent().text(0, row, 39, row).trim();
+    }
+
+    /** Draws the view, and reads off which rows the current match's colour fell on. */
+    private TreeSet<Integer> litRows() {
+        int color = new TerminalFindOverlay().currentMatchColor;
+        TreeSet<Integer> rows = new TreeSet<>();
+        int spacing = mView.mRenderer.getFontLineSpacing();
+        int first = mView.mRenderer.getFontLineSpacingAndAscent();
+        mView.draw(new Canvas(Bitmap.createBitmap(1080, 1600, Bitmap.Config.ARGB_8888)) {
+            @Override public void drawRect(float l, float t, float r, float b, @NonNull Paint paint) {
+                if (paint.getColor() == color)
+                    rows.add(mView.getTopRow() + Math.round((t - first) / spacing));
+            }
+        });
+        return rows;
+    }
+
+    private String counter() {
+        String[] shown = mHost.mBar.getChildAt(0).getContentDescription().toString().split(" ");
+        return shown[shown.length - 1];
+    }
+
+    private static KeyEvent down(int keyCode) {
+        return new KeyEvent(KeyEvent.ACTION_DOWN, keyCode);
+    }
+
+    private static Object defaultFor(Class<?> type) {
+        if (type == boolean.class) return false;
+        if (type == int.class) return 0;
+        if (type == float.class) return 0f;
+        if (type == long.class) return 0L;
+        return null;
+    }
+
+    private static final class Host implements TerminalFindCoordinator.Host {
+        private final FrameLayout mBar = new FrameLayout(RuntimeEnvironment.getApplication());
+        @Nullable String copied;
+
+        @Override public ViewGroup findBarHost() { return mBar; }
+        @Override public TerminalView terminalView() { return null; }
+        @NonNull @Override public Drawable barBackground() { return new ColorDrawable(0); }
+        @NonNull @Override public int[] barColors() { return new int[] {0, 0, 0}; }
+        @Override public boolean ensureTypingKeyboard() { return true; }
+        @Override public void installFindInterceptor(
+            @Nullable TerminalKeyEventHandler.KeyValueInterceptor interceptor) { }
+        @Override public void showFallbackSearch() { }
+        @Override public void copyToClipboard(@NonNull String text) { copied = text; }
+        @Override public void onYanked(@NonNull String text) { }
+        @Override public void showModeHint(@Nullable TerminalModeHintCard.Mode mode) { }
+        @Override public boolean isReducedMotionEnabled() { return true; }
+    }
+}

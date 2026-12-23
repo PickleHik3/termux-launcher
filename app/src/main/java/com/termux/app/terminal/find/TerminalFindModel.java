@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Supplier;
 
 /**
  * Everything a find session decides, with no Android and no views in it.
@@ -66,9 +65,32 @@ public final class TerminalFindModel {
         }
     }
 
+    /** The terminal's rows, as the search reads them. */
+    public interface Rows {
+        /** Every row there is, oldest first. This is the slow one: a long history takes a while. */
+        @NonNull List<Line> read();
+
+        /** What changed since the last read, in that read's numbering; null when that is not known. */
+        @Nullable default Newer newer() { return null; }
+    }
+
+    /** What a terminal printed since its rows were read. */
+    public static final class Newer {
+        /** The oldest row still in the history. */
+        final int oldest;
+        /** The rows that may have changed since, and those printed after them. */
+        @NonNull final List<Line> lines;
+
+        public Newer(int oldest, @NonNull List<Line> lines) {
+            this.oldest = oldest;
+            this.lines = lines;
+        }
+    }
+
     @NonNull private final List<Line> lines = new ArrayList<>();
-    /** Where {@link #lines} come from until something needs them; null once they are read. */
-    @Nullable private Supplier<List<Line>> unread;
+    @NonNull private Rows source;
+    /** Whether {@link #lines} hold what {@link #source} had; until something needs them they do not. */
+    private boolean read;
     @NonNull private final StringBuilder query = new StringBuilder();
     @NonNull private final List<Match> matches = new ArrayList<>();
     /** The query {@link #matches} answers, in lower case; empty before the first. */
@@ -89,17 +111,16 @@ public final class TerminalFindModel {
      *             the copy mode: reading a long history takes long, and until then the terminal
      *             still changes size to make room for the keyboard.
      */
-    public TerminalFindModel(@NonNull Supplier<List<Line>> rows) {
-        unread = rows;
+    public TerminalFindModel(@NonNull Rows rows) {
+        source = rows;
     }
 
     /** The rows to search, read when they are first needed; the cursor starts on the last. */
     @NonNull
     private List<Line> lines() {
-        Supplier<List<Line>> rows = unread;
-        if (rows != null) {
-            unread = null;
-            lines.addAll(rows.get());
+        if (!read) {
+            read = true;
+            lines.addAll(source.read());
             cursorRow = lastRow();
         }
         return lines;
@@ -109,12 +130,10 @@ public final class TerminalFindModel {
      * The terminal took another size, which moved its rows: {@code rows} reads where they lie now.
      * The query, the match it stands on, the cursor and the selection stay on the text they were on.
      */
-    public void rowsMoved(@NonNull Supplier<List<Line>> rows) {
-        if (unread != null) {
-            unread = rows;
-            return;
-        }
-        List<Line> snapshot = rows.get();
+    public void rowsMoved(@NonNull Rows rows) {
+        source = rows;
+        if (!read) return;
+        List<Line> snapshot = rows.read();
         if (snapshot.isEmpty()) return;
         Match was = currentMatch();
         String before = text();
@@ -124,7 +143,7 @@ public final class TerminalFindModel {
         lines.clear();
         lines.addAll(snapshot);
         searched = "";
-        research();
+        search();
         String after = text();
         int dropped = dropped(before, after);
         int[] place = placeAt(follow(before, match, after, dropped));
@@ -472,13 +491,42 @@ public final class TerminalFindModel {
 
     // --------------------------------------------------------------------------------- searching
 
+    /** The query changed: looks for it in the rows as they are now, those printed since included. */
     private void research() {
-        String needle = query.toString().toLowerCase(Locale.ROOT);
-        // One more letter can only match in rows the query matched without it, when those are all
-        // known; anything else is looked for in every row.
-        boolean narrows = !searched.isEmpty() && needle.startsWith(searched)
-            && matches.size() < MAX_MATCHES;
-        List<Line> rows = narrows ? matchedLines() : needle.isEmpty() ? lines : lines();
+        Newer newer = read && query.length() > 0 ? source.newer() : null;
+        if (newer == null || newer.lines.isEmpty()) {
+            search();
+            return;
+        }
+        int from = newer.lines.get(0).row;
+        lines.removeIf(line -> line.row < newer.oldest || line.row >= from);
+        lines.addAll(newer.lines);
+        if (!narrows()) {
+            search(lines);
+            return;
+        }
+        List<Line> rows = matchedLines(newer.oldest, from);
+        rows.addAll(newer.lines);
+        search(rows);
+    }
+
+    private void search() {
+        search(narrows() ? matchedLines(firstRow(), lastRow() + 1) : query.length() == 0 ? lines : lines());
+    }
+
+    /**
+     * One more letter can only match in rows the query matched without it, when those are all known;
+     * anything else is looked for in every row.
+     */
+    private boolean narrows() {
+        return !searched.isEmpty() && needle().startsWith(searched) && matches.size() < MAX_MATCHES;
+    }
+
+    @NonNull
+    private String needle() { return query.toString().toLowerCase(Locale.ROOT); }
+
+    private void search(@NonNull List<Line> rows) {
+        String needle = needle();
         searched = needle;
         matches.clear();
         current = -1;
@@ -500,12 +548,13 @@ public final class TerminalFindModel {
         current = matches.size() - 1;
     }
 
-    /** The rows that hold a match, oldest first. */
+    /** The rows from {@code from} up to {@code to} that hold a match, oldest first. */
     @NonNull
-    private List<Line> matchedLines() {
+    private List<Line> matchedLines(int from, int to) {
         List<Line> rows = new ArrayList<>();
         for (Match match : matches)
-            if (rows.isEmpty() || rows.get(rows.size() - 1).row != match.row)
+            if (match.row >= from && match.row < to
+                && (rows.isEmpty() || rows.get(rows.size() - 1).row != match.row))
                 rows.add(lines.get(match.row - firstRow()));
         return rows;
     }
