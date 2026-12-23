@@ -98,4 +98,25 @@ public class ControlBarFoldViewTest {
         lay(rest);
         assertEquals("laid out at its height", 0, glass.top);
     }
+
+    /** Docked's line over the row is the palette's: a Dock losing a row stands above its room too, with no palette in it. */
+    @Test public void aDockLosingARowHoldsNoPalette() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setContentView(view);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, null, new ArrayList<>(), -1)));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
+        view.setButtonRows(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayoutDefaults.terminal()
+            .withRows(new ArrayList<>())));
+        assertTrue("still drawn taller than its rows", view.morphing() && view.paletteDrawnPx() > 0f);
+        assertFalse(view.paletteInGlass());
+
+        view.setPaletteHeightPx(200f);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
+        assertTrue("open", view.paletteInGlass());
+        view.setPaletteHeightPx(0f);
+        assertTrue("on its way out", view.paletteInGlass());
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
+        assertFalse("gone", view.paletteInGlass());
+    }
 }
