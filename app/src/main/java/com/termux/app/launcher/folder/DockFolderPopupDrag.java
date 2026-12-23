@@ -1,4 +1,4 @@
-package com.termux.app;
+package com.termux.app.launcher.folder;
 
 import android.graphics.drawable.Drawable;
 import android.view.HapticFeedbackConstants;
@@ -11,9 +11,6 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.app.haptics.Haptics;
-import com.termux.app.launcher.folder.DockFolderDeck;
-import com.termux.app.launcher.folder.FolderDragOrder;
-import com.termux.app.launcher.folder.LauncherFolderPopupController;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.widget.HomeFolderPolicy;
@@ -28,7 +25,7 @@ import java.util.List;
  * on as a drag on the deck ({@link DockFolderDeck#liftOut}), the finger's stream still coming
  * through the popup's window, which stays up unseen until the finger lifts.
  */
-final class DockFolderPopupDrag {
+public final class DockFolderPopupDrag {
 
     /** How long the other apps take to slide to their new slots, as Home's folder (160 ms). */
     static final long SLIDE_MS = 160L;
@@ -61,7 +58,7 @@ final class DockFolderPopupDrag {
     private float lastRawY;
     private final int[] at = new int[2];
 
-    DockFolderPopupDrag(@NonNull DockFolderDeck deck, @NonNull String folderId,
+    public DockFolderPopupDrag(@NonNull DockFolderDeck deck, @NonNull String folderId,
                         @NonNull RecyclerView grid, @NonNull List<LauncherAppEntry> entries,
                         int columns, @NonNull View panel,
                         @NonNull LauncherFolderPopupController popup, boolean reducedMotion) {
@@ -76,7 +73,7 @@ final class DockFolderPopupDrag {
     }
 
     /** Whether {@code icon}'s finger belongs to this drag now. */
-    boolean holds(@NonNull View icon) {
+    public boolean holds(@NonNull View icon) {
         return held == icon;
     }
 
@@ -85,7 +82,7 @@ final class DockFolderPopupDrag {
      * ({@code rawX}, {@code rawY}): the icon comes up and follows it. False when it is not in the
      * grid.
      */
-    boolean begin(@NonNull View icon, @NonNull LauncherAppEntry entry, float rawX, float rawY) {
+    public boolean begin(@NonNull View icon, @NonNull LauncherAppEntry entry, float rawX, float rawY) {
         View cell = grid.findContainingItemView(icon);
         int position = cell == null ? RecyclerView.NO_POSITION : grid.getChildAdapterPosition(cell);
         if (cell == null || position == RecyclerView.NO_POSITION) return false;
@@ -114,7 +111,7 @@ final class DockFolderPopupDrag {
     }
 
     /** The held icon's finger: it moves the icon, or the carry on the deck once it is out. */
-    void onTouch(@NonNull MotionEvent event) {
+    public void onTouch(@NonNull MotionEvent event) {
         int action = event.getActionMasked();
         float rawX = event.getRawX();
         float rawY = event.getRawY();
@@ -227,7 +224,7 @@ final class DockFolderPopupDrag {
      * The popup went while an app was held: a carry on the deck ends as cancelled (the app stays in
      * the folder), and a drag inside it leaves the order as it was.
      */
-    void abandon() {
+    public void abandon() {
         if (held == null) return;
         if (out) deck.drop(lastRawX, lastRawY, true);
         settle();

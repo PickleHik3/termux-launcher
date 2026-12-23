@@ -22,7 +22,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.TermuxActivity;
 import com.termux.app.dock.TestDockLayouts;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
@@ -97,7 +97,7 @@ public class AppDrawerWarmUpTest {
         host.viewRoot = root;
         host.dockLayout = TestDockLayouts.capsule(
             activity.getResources().getDisplayMetrics().density, 16);
-        host.suggestionBar = new SuggestionBarView(activity, null);
+        host.appShelf = new AppShelf(new android.view.View(activity));
         controller = new AppDrawerController(host);
     }
 

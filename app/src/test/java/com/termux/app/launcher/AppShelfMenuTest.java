@@ -1,4 +1,4 @@
-package com.termux.app;
+package com.termux.app.launcher;
 
 import android.app.Activity;
 import android.app.Application;
@@ -8,6 +8,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.PopupWindow;
 
 import com.termux.app.launcher.model.AppRef;
@@ -38,41 +39,37 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
- * The app drawer's long-press has to be the dock's long-press, not a lookalike. Two things are
- * pinned here.
+ * The App menu. First its shape: the drawer's menu is the one every surface opens, plus Hide, and it
+ * finds for itself whether the app is on the Dock, so a pinned app is never offered "Pin" again.
  *
- * <p>First, shape: the drawer binds with {@code pinnedIndex = -1} because a grid cell has no dock
- * slot, and the menu builder is expected to recover the real index itself. If it ever stopped doing
- * that, a pinned app long-pressed in the drawer would silently offer "Pin" a second time.
- *
- * <p>Second, placement: every dock menu opens upward and is then clamped into the visible frame,
- * which is correct precisely because a dock icon lives at the bottom of the screen. A first-row
- * drawer cell has nothing above it, and the clamp alone would park the menu on top of the icon that
- * opened it. The flip has to fire for the top anchor and stay out of the way for the bottom one —
- * the dock's coordinates must not move by a pixel.
+ * <p>Second, placement: a menu opens upward and is then clamped into the visible frame. An app in the
+ * drawer's first row has nothing above it, and the clamp alone would park the menu on top of the icon
+ * that opened it, so there it flips below; an icon low on the screen keeps the upward menu.
  */
 @RunWith(RobolectricTestRunner.class)
 // A real phone geometry: the placement question only exists on a screen tall enough for a menu to
 // have room above a bottom anchor and none above a top one.
 @Config(sdk = {Build.VERSION_CODES.P}, qualifiers = "w411dp-h891dp-xxhdpi", application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
-public class SuggestionBarDrawerPopupTest {
+public class AppShelfMenuTest {
 
     private static final String PACKAGE = "com.example.drawerapp";
     private static final String ACTIVITY = "com.example.drawerapp.Main";
 
     private ActivityController<Activity> controller;
     private Activity activity;
-    private SuggestionBarView row;
+    private FrameLayout host;
+    private AppShelf shelf;
 
     @Before
     public void setUp() {
         controller = Robolectric.buildActivity(Activity.class).setup();
         activity = controller.get();
-        row = new SuggestionBarView(activity, null);
-        // The dock hands the row its icon; a row handed no size draws none (#135).
-        row.setDockIconSizePx(Math.round(24f * row.getResources().getDisplayMetrics().density));
-        activity.setContentView(row, new ViewGroup.LayoutParams(720, 160));
+        host = new FrameLayout(activity);
+        activity.setContentView(host, new ViewGroup.LayoutParams(720, 160));
+        shelf = new AppShelf(host);
+        shelf.setIconSizePx(dp(24));
+        shelf.attach();
         idle();
     }
 
@@ -84,42 +81,35 @@ public class SuggestionBarDrawerPopupTest {
     // -------------------------------------------------------------------- menu shape
 
     @Test
-    public void anUnpinnedDrawerCell_buildsTheSameMenuAsTheDock() {
+    public void anUnpinnedAppsMenu_offersPinWhereverItIsOpened() {
         LauncherAppEntry entry = entry();
         setPinnedItems(Collections.emptyList());
 
-        List<String> fromDrawer = menuRowsFor(anchor -> row.bindDrawerAppContextLongPress(anchor, entry));
-        List<String> fromDock = menuRowsFor(anchor -> bindDockLongPress(anchor, entry, -1));
+        List<String> fromDrawer = drawerMenu(entry);
+        List<String> fromHome = homeMenu(entry);
 
-        // The drawer adds Hide (drawer-only, any app); every other row matches the dock's.
+        // The drawer adds Hide (drawer-only, any app); every other row is the shared menu's.
         assertTrue("expected Hide in the drawer, got " + fromDrawer, fromDrawer.contains("Hide"));
-        assertFalse("Hide is the drawer's alone, got " + fromDock, fromDock.contains("Hide"));
-        List<String> drawerWithoutHide = new java.util.ArrayList<>(fromDrawer);
-        drawerWithoutHide.remove("Hide");
-        assertEquals(fromDock, drawerWithoutHide);
-        assertTrue("expected the unpinned shape, got " + fromDrawer, fromDrawer.contains("Pin"));
-        assertTrue("expected the unpinned shape, got " + fromDrawer,
-            fromDrawer.contains("Change icon"));
+        assertFalse("Hide is the drawer's alone, got " + fromHome, fromHome.contains("Hide"));
+        for (List<String> menu : java.util.Arrays.asList(fromDrawer, fromHome)) {
+            assertTrue("expected the unpinned shape, got " + menu, menu.contains("Pin"));
+            assertFalse("expected the unpinned shape, got " + menu, menu.contains("Unpin"));
+            assertTrue("expected the unpinned shape, got " + menu, menu.contains("Change icon"));
+        }
     }
 
     @Test
-    public void aPinnedAppLongPressedInTheDrawer_getsTheDockSlotShape() {
+    public void aPinnedAppsMenu_offersUnpinInTheDrawerToo() {
         LauncherAppEntry entry = entry();
-        // The drawer never knows a dock index; the menu builder has to find it from the app ref.
+        // The drawer never says the app is pinned; the menu has to find it from the app itself.
         setPinnedItems(Collections.singletonList(new PinnedAppItem(entry.appRef)));
 
-        List<String> fromDrawer = menuRowsFor(anchor -> row.bindDrawerAppContextLongPress(anchor, entry));
-        List<String> fromDock = menuRowsFor(anchor -> bindDockLongPress(anchor, entry, 0));
+        List<String> fromDrawer = drawerMenu(entry);
 
-        // The drawer adds Hide (drawer-only, any app); every other row matches the dock's.
         assertTrue("expected Hide in the drawer, got " + fromDrawer, fromDrawer.contains("Hide"));
-        assertFalse("Hide is the drawer's alone, got " + fromDock, fromDock.contains("Hide"));
-        List<String> drawerWithoutHide = new java.util.ArrayList<>(fromDrawer);
-        drawerWithoutHide.remove("Hide");
-        assertEquals(fromDock, drawerWithoutHide);
         assertTrue("expected the pinned shape, got " + fromDrawer, fromDrawer.contains("Unpin"));
-        assertTrue("expected the pinned shape, got " + fromDrawer,
-            fromDrawer.contains("Change icon"));
+        assertFalse("expected the pinned shape, got " + fromDrawer, fromDrawer.contains("Pin"));
+        assertTrue("expected the pinned shape, got " + fromDrawer, fromDrawer.contains("Change icon"));
     }
 
     // -------------------------------------------------------------------- placement
@@ -141,7 +131,7 @@ public class SuggestionBarDrawerPopupTest {
     }
 
     @Test
-    public void aBottomAnchor_keepsTheDocksUpwardPlacement() {
+    public void aBottomAnchor_keepsTheUpwardPlacement() {
         int popupHeight = 420;
         Rect frame = visibleFrame();
         int anchorTop = frame.bottom - FixedAnchor.SIZE;
@@ -152,12 +142,12 @@ public class SuggestionBarDrawerPopupTest {
 
         int gap = dp(4);
         assertEquals(anchorTop - popupHeight - gap, popup.y);
-        assertTrue("the dock's menu still opens upward", popup.y < anchorTop);
+        assertTrue("the menu still opens upward", popup.y < anchorTop);
     }
 
     @Test
     public void anAnchorWithExactlyEnoughRoomAbove_doesNotFlip() {
-        // The boundary case that decides whether the flip can ever fire for a dock icon: the menu
+        // The boundary case that decides whether the flip can ever fire for a low icon: the menu
         // fits above by exactly the gap, so the guard must not trigger.
         int popupHeight = 420;
         Rect frame = visibleFrame();
@@ -173,49 +163,44 @@ public class SuggestionBarDrawerPopupTest {
 
     // -------------------------------------------------------------------- helpers
 
-    private interface Binder {
-        void bind(View anchor);
+    private List<String> drawerMenu(LauncherAppEntry entry) {
+        return menuRowsFor(anchor -> {
+            shelf.bindDrawerAppContextLongPress(anchor, entry, null, null);
+            assertTrue("the long press was not consumed", anchor.performLongClick());
+        });
     }
 
-    /** Binds via {@code binder}, long-presses, and reads back the menu rows the popup was built from. */
-    private List<String> menuRowsFor(Binder binder) {
+    private List<String> homeMenu(LauncherAppEntry entry) {
+        return menuRowsFor(anchor -> shelf.showHomeAppContextPopup(anchor, entry, () -> { }));
+    }
+
+    /** Opens a menu on a fresh anchor and reads back the rows the popup was built from. */
+    private List<String> menuRowsFor(java.util.function.Consumer<View> open) {
         View anchor = new View(activity);
-        row.addView(anchor, new ViewGroup.LayoutParams(120, 120));
+        host.addView(anchor, new FrameLayout.LayoutParams(120, 120));
         idle();
-        binder.bind(anchor);
-        assertTrue("the long press was not consumed", anchor.performLongClick());
+        open.accept(anchor);
         idle();
 
         List<String> labels = new ArrayList<>();
-        AnchoredMenu menu = ReflectionHelpers.getField(row, "appContextMenu");
+        AnchoredMenu menu = ReflectionHelpers.getField(shelf, "appContextMenu");
         for (MenuRow menuRow : menu.rows()) {
             labels.add(String.valueOf(menuRow.rowView.getText()));
         }
-        ReflectionHelpers.callInstanceMethod(row, "dismissAppContextPopup");
+        ReflectionHelpers.callInstanceMethod(shelf, "dismissAppContextPopup");
         idle();
-        row.removeView(anchor);
+        host.removeView(anchor);
         return labels;
     }
 
-    private void bindDockLongPress(View anchor, LauncherAppEntry entry, int pinnedIndex) {
-        ReflectionHelpers.callInstanceMethod(row, "bindAppContextLongPress",
-            ReflectionHelpers.ClassParameter.from(View.class, anchor),
-            ReflectionHelpers.ClassParameter.from(LauncherAppEntry.class, entry),
-            ReflectionHelpers.ClassParameter.from(int.class, pinnedIndex),
-            ReflectionHelpers.ClassParameter.from(
-                com.termux.app.launcher.model.PinnedFolderItem.class, null),
-            ReflectionHelpers.ClassParameter.from(AppRef.class, null),
-            ReflectionHelpers.ClassParameter.from(boolean.class, false));
-    }
-
     private void showAt(PopupWindow popup, View anchor) {
-        new AnchoredMenu(row, ReflectionHelpers.getField(row, "menuTheme"))
+        new AnchoredMenu(host, shelf.menuTheme())
             .placeAtAnchor(popup, anchor, false);
     }
 
     private Rect visibleFrame() {
         Rect frame = new Rect();
-        row.getWindowVisibleDisplayFrame(frame);
+        host.getWindowVisibleDisplayFrame(frame);
         if (frame.isEmpty()) {
             frame.set(0, 0,
                 activity.getResources().getDisplayMetrics().widthPixels,
@@ -233,7 +218,7 @@ public class SuggestionBarDrawerPopupTest {
     }
 
     private void setPinnedItems(List<PinnedItem> items) {
-        ReflectionHelpers.setField(row, "pinnedItems", new ArrayList<>(items));
+        ReflectionHelpers.setField(shelf, "pinnedItems", new ArrayList<>(items));
     }
 
     private LauncherAppEntry entry() {

@@ -1,4 +1,4 @@
-package com.termux.app;
+package com.termux.app.launcher.icon;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -9,6 +9,7 @@ import android.os.Build;
 
 import com.termux.app.chrome.ChromeInk;
 import com.termux.app.chrome.ChromeShade;
+import com.termux.app.launcher.icon.FocusOutlineRenderer;
 
 import org.junit.After;
 import org.junit.Test;

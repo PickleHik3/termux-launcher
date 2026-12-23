@@ -12,7 +12,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.DockShelfView;
-import com.termux.app.SuggestionBarView;
 import com.termux.app.chrome.ChromeSpec;
 import com.termux.app.chrome.GlassBackdropCache;
 import com.termux.app.chrome.OnGlass;
@@ -462,27 +461,5 @@ final class DockSurface {
         outline.follow(glass);
         glass.setClipToOutline(outline.clipsCorners());
         glass.invalidateOutline();
-    }
-
-    // ------------------------------------------------------------------ Tiles ink
-
-    @NonNull private final Rect mDockTilesInkRect = new Rect();
-    @NonNull private final int[] mDockTilesInkLocation = new int[2];
-    /** The root's screen position, read by the tiles' ink measure. */
-    @NonNull private final int[] mDockInkRootScratch = new int[2];
-
-    /**
-     * The apps row's Drawer tile and Command palette tile glyphs on the dock's face as measured
-     * under the row, as the extra keys' labels are: a dark theme over a light wallpaper gets dark
-     * glyphs. The row retints only when the ink moved.
-     */
-    void syncDockTilesInk(float dockOpacity) {
-        SuggestionBarView row = mHost.dockRow();
-        if (row == null || row.getWidth() <= 0 || row.getHeight() <= 0 || !row.isShown()) return;
-        mHost.chrome().glass().noteDockGlassUnder(GlassBackdropCache.Band.DOCK, dockOpacity);
-        com.termux.app.chrome.GlassAnchor.layoutRectOnScreen(row, mDockTilesInkRect,
-            mDockTilesInkLocation, mDockInkRootScratch);
-        row.setTileFace(mHost.chrome().ink().faceUnder(GlassBackdropCache.Band.DOCK,
-            mDockTilesInkRect), mHost.chrome().ink().target(OnGlass.TARGET_LARGE_TEXT));
     }
 }

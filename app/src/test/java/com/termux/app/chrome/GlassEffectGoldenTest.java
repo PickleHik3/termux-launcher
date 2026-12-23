@@ -66,13 +66,6 @@ public class GlassEffectGoldenTest {
         host.lens = false;
         effects.buildDock(12f, 20f, 1800f, 1060f, 2000f, 48f);
         note("the key let go");
-        // A finger on the dock lights its glass where it rests, and the light goes when it lifts.
-        effects.touch(300f, 1900f, 0.8f);
-        effects.buildDock(12f, 20f, 1800f, 1060f, 2000f, 48f);
-        note("touched");
-        effects.clearTouch();
-        effects.buildDock(12f, 20f, 1800f, 1060f, 2000f, 48f);
-        note("let go");
         GlassProgramGoldenTest.assertGolden("glass-effect-dock.txt", mOut.toString());
     }
 

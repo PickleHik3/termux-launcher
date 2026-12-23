@@ -47,7 +47,6 @@ public class GlassEffectsTest {
         GlassEffects effects = new GlassEffects(host);
         assertNull(effects.buildDockAndRemember(0f, 0f, 0f, 100f, 50f, 8f));
         assertFalse(effects.paramsValid());
-        org.junit.Assert.assertFalse(effects.refracts());
         assertEquals(0, host.surfaceGlassWrites);
     }
 

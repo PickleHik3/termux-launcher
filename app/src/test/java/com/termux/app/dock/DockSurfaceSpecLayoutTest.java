@@ -51,7 +51,6 @@ public class DockSurfaceSpecLayoutTest {
                 || skipped.contains(field.getName())) continue;
             assertEquals(what + " " + field.getName(), field.get(expected), field.get(actual));
         }
-        assertEquals(what, expected.appsRowViewBandPx(), actual.appsRowViewBandPx());
         assertEquals(what, expected.appsRowPaddingBesideTicksPx(), actual.appsRowPaddingBesideTicksPx());
         assertEquals(what, expected.combinedHeight(),
             actual.combinedHeight());
@@ -107,7 +106,6 @@ public class DockSurfaceSpecLayoutTest {
     public void aStrayTaskbarDrawsTheTray() {
         assertSame(DockSurfaceSpec.GLASS_TRAY, DockSurfaceSpec.forStyle(DockStyle.TASKBAR));
     }
-
 
     @Test
     public void theTrayKeepsEqualAirAboveAndBelowTheIcons() {

@@ -53,47 +53,6 @@ public class DockDropPolicyTest {
 
     // ---- what a release over an icon makes
 
-    @Test
-    public void anArmedRestOnAnAppMakesAFolderAnyOtherReleaseGoesBeside() {
-        assertEquals(DockDropPolicy.Outcome.MAKE_FOLDER,
-            DockDropPolicy.outcome(false, true, false, false, true, true));
-        assertEquals(DockDropPolicy.Outcome.INSERT,
-            DockDropPolicy.outcome(false, true, false, false, true, false));
-        assertTrue(DockDropPolicy.onIcon(0.28f));
-        assertFalse(DockDropPolicy.onIcon(0.27f));
-    }
-
-    @Test
-    public void anArmedRestOnAFolderJoinsItWhileItHasRoom() {
-        assertEquals(DockDropPolicy.Outcome.ADD_TO_FOLDER,
-            DockDropPolicy.outcome(false, false, true, false, true, true));
-        assertEquals(DockDropPolicy.Outcome.FOLDER_FULL,
-            DockDropPolicy.outcome(false, false, true, false, false, true));
-        assertEquals(DockDropPolicy.Outcome.ALREADY_THERE,
-            DockDropPolicy.outcome(false, false, true, true, true, true));
-    }
-
-    @Test
-    public void aFolderThatIsNotArmedTakesNothing() {
-        assertEquals(DockDropPolicy.Outcome.INSERT,
-            DockDropPolicy.outcome(false, false, true, false, true, false));
-    }
-
-    /** The row never holds an app twice: one already pinned stays where it is. */
-    @Test
-    public void anAppAlreadyInTheRowIsRefused() {
-        assertEquals(DockDropPolicy.Outcome.ALREADY_THERE,
-            DockDropPolicy.outcome(true, true, false, false, true, true));
-        assertEquals(DockDropPolicy.Outcome.ALREADY_THERE,
-            DockDropPolicy.outcome(true, false, false, false, true, false));
-    }
-
-    @Test
-    public void overEmptySlotsItGoesIn() {
-        assertEquals(DockDropPolicy.Outcome.INSERT,
-            DockDropPolicy.outcome(false, false, false, false, true, false));
-    }
-
     // ---- the ends of the row
 
     @Test
@@ -157,30 +116,6 @@ public class DockDropPolicyTest {
 
     private static final float COMMIT_PX = 120f;
     private static final float DENSITY = 2f;
-
-    @Test
-    public void aSecondFingerSwipedLeftTurnsForwardAndRightBack() {
-        assertEquals(1, DockDropPolicy.secondFingerTurn(-300f, 10f, 0f, COMMIT_PX, DENSITY, 1, 3));
-        assertEquals(-1, DockDropPolicy.secondFingerTurn(300f, 10f, 0f, COMMIT_PX, DENSITY, 1, 3));
-    }
-
-    @Test
-    public void aShortOrVerticalSwipeTurnsNothing() {
-        assertEquals(0, DockDropPolicy.secondFingerTurn(-40f, 0f, 0f, COMMIT_PX, DENSITY, 1, 3));
-        assertEquals(0, DockDropPolicy.secondFingerTurn(-300f, 400f, 0f, COMMIT_PX, DENSITY, 1, 3));
-    }
-
-    @Test
-    public void aFlingTurnsOnAShortTravel() {
-        assertEquals(1, DockDropPolicy.secondFingerTurn(-80f, 0f, -3000f, COMMIT_PX, DENSITY, 0, 2));
-    }
-
-    @Test
-    public void itDoesNotWrapPastEitherEndOrTurnOnePage() {
-        assertEquals(0, DockDropPolicy.secondFingerTurn(300f, 0f, 0f, COMMIT_PX, DENSITY, 0, 3));
-        assertEquals(0, DockDropPolicy.secondFingerTurn(-300f, 0f, 0f, COMMIT_PX, DENSITY, 2, 3));
-        assertEquals(0, DockDropPolicy.secondFingerTurn(-300f, 0f, 0f, COMMIT_PX, DENSITY, 0, 1));
-    }
 
     /** A carried icon is always somewhere: over the row for a drop, or Home's; never neither. */
     @Test

@@ -199,13 +199,6 @@ public class ItemRulesTest {
         // Home
         assertTrue(HomeFolderPolicy.merge(new FolderApp(a, "A"), new FolderApp(b, "B"), "F") != null);
         assertNull(HomeFolderPolicy.merge(new FolderApp(a, "A"), new FolderApp(a, "A"), "F"));
-        // the dock
-        assertTrue(DeckPins.canMerge(new PinnedAppItem(b), new PinnedAppItem(a)));
-        assertFalse(DeckPins.canMerge(new PinnedAppItem(a), new PinnedAppItem(a)));
-        PinnedFolderItem holding = new PinnedFolderItem("f", "F");
-        holding.apps.add(new PinnedAppItem(a));
-        assertFalse(DeckPins.canMerge(holding, new PinnedAppItem(a)));
-        assertTrue(DeckPins.canMerge(holding, new PinnedAppItem(b)));
         // the model: the same answers
         ItemSnapshot s = snapshot();
         assertMerge(ItemRules.MergeKind.CREATE_FOLDER, ItemRules.canMerge(s, HOME_APP, DOCK_APP, CAPS));
@@ -214,11 +207,10 @@ public class ItemRulesTest {
 
     /**
      * The developer's decision (2026-12-02): a new folder's order is the target first, the app
-     * dropped onto it second, on Home ({@code HomeFolderPolicy.merge}), on the dock
-     * ({@code DeckPins.merge}) and in the model ({@code ItemRules.mergedOrder}).
+     * dropped onto it second, on Home ({@code HomeFolderPolicy.merge}) and in the model ({@code ItemRules.mergedOrder}).
      */
     @Test
-    public void mergeOrderIsTargetFirstOnHomeTheDockAndTheModel() {
+    public void mergeOrderIsTargetFirstOnHomeAndTheModel() {
         AppRef dropped = ref("dropped");
         AppRef target = ref("target");
 
@@ -226,13 +218,6 @@ public class ItemRulesTest {
             new FolderApp(target, "T"), "F").apps;
         assertEquals(target.stableId(), home.get(0).stableId());
         assertEquals(dropped.stableId(), home.get(1).stableId());
-
-        List<PinnedItem> stored = new ArrayList<>();
-        stored.add(new PinnedAppItem(target));
-        assertEquals(LauncherFolderMutator.AppendResult.APPLIED,
-            DeckPins.merge(stored, target.stableId(), new PinnedAppItem(dropped), "new", "F"));
-        PinnedFolderItem dock = (PinnedFolderItem) stored.get(0);
-        assertEquals(target.stableId(), dock.apps.get(0).appRef.stableId());
 
         assertEquals(Arrays.asList("target", "dropped"), ItemRules.mergedOrder("dropped", "target"));
     }

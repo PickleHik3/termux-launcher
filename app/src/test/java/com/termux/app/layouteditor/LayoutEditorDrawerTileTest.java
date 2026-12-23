@@ -80,10 +80,10 @@ public class LayoutEditorDrawerTileTest {
         PlaceLayoutStore normal = places.forVariant(LayoutVariant.NORMAL);
         LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL, PORTRAIT);
         plan.setDrawerTile(true);
-        normal.setDrawerTilePosition(DrawerTilePolicy.Position.MIDDLE);
+        places.layoutPreferences().edit().putString("layout.home.drawer_tile_position", "middle").commit();
         plan.setDrawerTile(false);
         plan.setDrawerTile(true);
-        assertEquals(DrawerTilePolicy.Position.MIDDLE, normal.drawerTilePosition());
+        assertEquals(DrawerTilePolicy.Position.MIDDLE, normal.drawerTilePlace().anchor);
     }
 
     @Test

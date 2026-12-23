@@ -5,8 +5,7 @@ import androidx.annotation.NonNull;
 /**
  * The one-way claim machine behind the app drawer's pull-down gesture.
  *
- * <p>Pure: no {@code View}, no {@code Context}, no touch objects. The dock's touch pipeline
- * ({@code SuggestionBarView.dispatchTouchEvent}) feeds it the down point captured at
+ * <p>Pure: no {@code View}, no {@code Context}, no touch objects. The surface under the finger feeds it the down point captured at
  * {@code ACTION_DOWN}, the current move point, the platform touch slop and an
  * {@link Eligibility} snapshot; it answers which gesture owns the stream.
  *
@@ -146,17 +145,6 @@ public final class AppDrawerGestureArbiter {
     /** @return true when the drag currently belongs to the drawer. */
     public boolean isDrawerDrag() {
         return mClaim == Claim.DRAWER_DRAG;
-    }
-
-    /**
-     * Latches {@link Claim#CHILD_OWNED} for the cases a child has already taken — a shown context
-     * menu, a started notification swipe, a started pinned-icon drag. Honours the one-way latch,
-     * so a child cannot steal a stream the drawer is already dragging.
-     */
-    @NonNull
-    public Claim claimChild() {
-        if (mClaim == Claim.PENDING) mClaim = Claim.CHILD_OWNED;
-        return mClaim;
     }
 
     /**

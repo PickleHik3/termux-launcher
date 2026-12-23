@@ -9,7 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.chrome.ChromeRenderer;
 import com.termux.app.chrome.SurfaceDirtyLedger;
 import com.termux.app.place.Element;
@@ -190,7 +190,7 @@ final class DockDress {
     /** The pinned slots a page of the row holds: the preference, or the width rule when unset. */
     int dockSlotCount(@NonNull DisplayMetrics metrics) {
         int count = !mHost.hasPreferences() ? 0 : mHost.preferences().getAppLauncherButtonCount();
-        return count > 0 ? count : mHost.calculateSuggestionBarMaxButtons(metrics);
+        return count > 0 ? count : mHost.dockSlotsThatFit(metrics);
     }
 
     /**
@@ -260,8 +260,6 @@ final class DockDress {
             case ALREADY_WORN:
                 return;
             case SYNC_DRAWER_TILE:
-                // One dress on both, but a Home layout keeps its own Drawer tile's place.
-                mHost.syncDrawerTile();
                 return;
             case CANCEL_EASE_AND_RESTYLE:
             default:
@@ -312,8 +310,6 @@ final class DockDress {
         if (!mHost.hasPreferences() || mHost.chrome() == null) return;
         Trace.beginSection("Dock.restyle");
         try {
-            // The Drawer tile comes and goes with the page's toggle.
-            mHost.syncDrawerTile();
             // The glass is re-cut even where the geometry did not move: its features are the
             // spec's.
             mHost.chrome().ledger().markDirty(SurfaceDirtyLedger.Backdrop.ACCESSORY);
@@ -326,23 +322,6 @@ final class DockDress {
         } finally {
             Trace.endSection();
         }
-    }
-
-    /**
-     * The store pinned to the layout the committed page's dock is dressed by, where its Drawer
-     * tile is kept: Home's layout on Home, the Terminal's (normal or minimal) on a window.
-     */
-    @Nullable
-    PlaceLayoutStore committedDockStore() {
-        return dockStoreOf(mHost.lastWallPage());
-    }
-
-    /** The store pinned to the layout {@code page}'s dock is dressed by. */
-    @Nullable
-    PlaceLayoutStore dockStoreOf(@NonNull com.termux.app.page.PageKind page) {
-        PlaceLayoutStore store = mHost.placeLayoutStore();
-        // A layout's dock is its own: each page wears its kind's layout (ADR 0020 §1).
-        return store == null ? null : store.forVariant(mHost.layoutOf(page));
     }
 
     /** How long a style switch takes to grow or shrink the slab by the field. */
@@ -484,20 +463,6 @@ final class DockDress {
     private int mAppliedAzRowChinPaddingPx = Integer.MIN_VALUE;
     private int mAppliedAzRowCrownPaddingPx = Integer.MIN_VALUE;
 
-    /**
-     * What the dock shows changed (Dock rows tells this before the views move). The readers that
-     * depend on the pinned apps' row being on screen hear it here rather than reading the views.
-     */
-    void onDockRowsChanged(@NonNull com.termux.app.dock.DockRows.Shown shown) {
-        SuggestionBarView bar = mHost.dockRow();
-        // A drag on the pinned apps ends while its source is still attached and visible. The
-        // letters' row is deliberately not part of this decision.
-        if (!shown.apps && bar != null) bar.cancelActiveDockDrag();
-        // Back on the dock, the row's ticks say again whether anything shows in their band.
-        if (shown.pageBand == com.termux.app.dock.DockRows.PageBand.TICKS && bar != null)
-            bar.publishPageTicks();
-    }
-
     /** True when this layout moved the dock. Package-visible for the arrangement tests. */
     boolean applyDockLayout(@NonNull DockLayout layout) {
         return applyDockLayout(layout, null);
@@ -512,10 +477,6 @@ final class DockDress {
                                     @Nullable PlaceLayout arrangement) {
         // The rows' heights, and the design the shown rows wear, through Dock rows.
         boolean moved = mHost.dockRows().applyLayout(layout);
-        // The Drawer tile follows whichever half's rows are shown: a pass that lays out the other
-        // half's rows than the tile was laid out for, by whatever path the rows swapped (a
-        // crossing's stand, its landing, a slide cut short), lays the tile out for them.
-        if (mHost.drawerTileRowsPage() != mHost.stackDressPage()) mHost.syncDrawerTile();
         // The dock's chin is the dock's row's; a bar standing elsewhere carries the one its own
         // host was sized for, and must not have it taken away because the dock has no row. The
         // pull tab's letters on the bottom edge are such a bar: they keep their own chin.
@@ -534,14 +495,13 @@ final class DockDress {
         moved |= mHost.updateViewBottomMargin(appsRow(SideRowViews.Part.ROW), 0);
         moved |= applyDockRowHorizontalInsets(layout);
         moved |= mHost.syncPromptLineField(layout);
-        // The row is told its sizes here and nowhere else: its band, the icon one slot draws and
-        // the rail's, in one hand-over.
         DockLayout applied = mAppliedAppsLayout;
         DockLayout appsLayout = mHost.dockRows().dressFor(Element.APPS, layout);
-        if (mHost.dockRow() != null) {
+        AppShelf shelf = mHost.appShelf();
+        if (shelf != null) {
             moved |= applied == null || appsLayout.appsRowBandHintPx != applied.appsRowBandHintPx
                 || appsLayout.slotIconPx != applied.slotIconPx;
-            mHost.dockRow().setDockLayout(appsLayout);
+            shelf.setIconSizePx(appsLayout.slotIconPx);
         }
         mAppliedAppsLayout = appsLayout;
         mAppliedDockLayout = layout;

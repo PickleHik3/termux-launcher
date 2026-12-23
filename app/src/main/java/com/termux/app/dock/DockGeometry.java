@@ -61,7 +61,7 @@ public final class DockGeometry {
         /**
          * Its Dock design, and the Search field its layout turns on. The Drawer tile is not a fact
          * of the dock's measurements: it takes one of the row's slots, which share the row's width
-         * as they would without it, so the rows draw it ({@code SuggestionBarView#setDrawerTile}).
+         * as they would without it, so the row draws it.
          */
         @NonNull public final DockStyle design;
         public final boolean searchField;

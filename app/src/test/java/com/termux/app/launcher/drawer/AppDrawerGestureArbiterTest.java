@@ -74,17 +74,11 @@ public class AppDrawerGestureArbiterTest {
         drawer.begin(300f, 900f, eligible());
         assertEquals(Claim.DRAWER_DRAG, drawer.evaluate(300f, 1000f, SLOP));
         assertEquals(Claim.DRAWER_DRAG, drawer.evaluate(900f, 1000f, SLOP));
-        assertEquals(Claim.DRAWER_DRAG, drawer.claimChild());
 
         AppDrawerGestureArbiter page = new AppDrawerGestureArbiter();
         page.begin(300f, 900f, eligible());
         assertEquals(Claim.PAGE_SWIPE, page.evaluate(500f, 900f, SLOP));
         assertEquals(Claim.PAGE_SWIPE, page.evaluate(500f, 1600f, SLOP));
-
-        AppDrawerGestureArbiter child = new AppDrawerGestureArbiter();
-        child.begin(300f, 900f, eligible());
-        assertEquals(Claim.CHILD_OWNED, child.claimChild());
-        assertEquals(Claim.CHILD_OWNED, child.evaluate(300f, 1600f, SLOP));
     }
 
     @Test

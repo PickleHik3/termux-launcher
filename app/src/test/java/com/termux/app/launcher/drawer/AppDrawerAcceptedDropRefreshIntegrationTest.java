@@ -15,7 +15,7 @@ import android.widget.FrameLayout;
 
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.data.LauncherConfigSnapshot;
 import com.termux.app.launcher.model.AppRef;
@@ -64,7 +64,7 @@ public class AppDrawerAcceptedDropRefreshIntegrationTest {
     /** An open drawer keeps its drawn icons through a pin or a folder; only a new icon redraws them. */
     @Test public void pinsAndFoldersKeepTheDrawnIconsAndANewIconRedrawsThem() {
         Fixture fixture = new Fixture(AppDrawerViewType.VERTICAL);
-        int drawn = fixture.dock.cellLookRevision();
+        int drawn = fixture.shelf.cellLookRevision();
 
         LauncherConfigSnapshot before = fixture.repository.loadSnapshot();
         fixture.content.onDragStateChanged(true);
@@ -72,12 +72,12 @@ public class AppDrawerAcceptedDropRefreshIntegrationTest {
             before.revision, AppDrawerItem.app(fixture.target)));
         fixture.content.onDragStateChanged(false);
         fixture.idleAndLayout();
-        assertEquals("a folder made", drawn, fixture.dock.cellLookRevision());
+        assertEquals("a folder made", drawn, fixture.shelf.cellLookRevision());
 
-        ReflectionHelpers.callInstanceMethod(fixture.dock, "pinEntryToTopLevel",
+        ReflectionHelpers.callInstanceMethod(fixture.shelf, "pinEntryToTopLevel",
             ReflectionHelpers.ClassParameter.from(LauncherAppEntry.class, fixture.target));
         fixture.idleAndLayout();
-        assertEquals("an app pinned", drawn, fixture.dock.cellLookRevision());
+        assertEquals("an app pinned", drawn, fixture.shelf.cellLookRevision());
 
         com.termux.app.launcher.model.PinnedIconOverride pack =
             new com.termux.app.launcher.model.PinnedIconOverride(
@@ -86,18 +86,18 @@ public class AppDrawerAcceptedDropRefreshIntegrationTest {
         fixture.repository.savePinnedItems(Arrays.asList(
             new com.termux.app.launcher.model.PinnedAppItem(fixture.target.appRef, pack)));
         fixture.idleAndLayout();
-        int pinIcon = fixture.dock.cellLookRevision();
+        int pinIcon = fixture.shelf.cellLookRevision();
         assertTrue("an icon chosen for a pin", pinIcon != drawn);
 
         fixture.repository.saveAppIconOverride(fixture.source.appRef, pack);
         fixture.idleAndLayout();
         assertTrue("an icon chosen for the app everywhere",
-            fixture.dock.cellLookRevision() != pinIcon);
+            fixture.shelf.cellLookRevision() != pinIcon);
     }
 
     private static final class Fixture {
         final Activity activity;
-        final SuggestionBarView dock;
+        final AppShelf shelf;
         final AppDrawerContentView content;
         final LauncherConfigRepository repository;
         final AppDrawerDragController drag;
@@ -107,12 +107,15 @@ public class AppDrawerAcceptedDropRefreshIntegrationTest {
         Fixture(AppDrawerViewType type) {
             activity = Robolectric.buildActivity(Activity.class).setup().get();
             repository = new LauncherConfigRepository(new Store());
-            // A config already there, as on a phone: its first read writes nothing the dock hears.
+            // A config already there, as on a phone: its first read writes nothing the shelf hears.
             repository.loadSnapshot();
-            dock = new SuggestionBarView(activity, null);
-            dock.setConfigRepository(repository);
+            FrameLayout root = new FrameLayout(activity);
+            activity.setContentView(root);
+            shelf = new AppShelf(root);
+            shelf.setConfigRepository(repository);
+            shelf.attach();
             List<LauncherAppEntry> apps = Arrays.asList(source, target);
-            ReflectionHelpers.setField(dock, "allApps", apps);
+            ReflectionHelpers.setField(shelf, "allApps", apps);
 
             AppDrawerSearchController search = new AppDrawerSearchController();
             search.setHost(new AppDrawerSearchController.Host() {
@@ -120,7 +123,7 @@ public class AppDrawerAcceptedDropRefreshIntegrationTest {
                 @Override public void onSearchCommitRequested() { }
                 @Override public void onSearchDismissRequested() { }
             });
-            content = new AppDrawerContentView(activity, dock);
+            content = new AppDrawerContentView(activity, shelf);
             content.setInteractive(true);
             content.setViewType(type);
             float density = activity.getResources().getDisplayMetrics().density;
@@ -130,12 +133,8 @@ public class AppDrawerAcceptedDropRefreshIntegrationTest {
             content.bind(null, search);
             search.setCatalogue(apps);
 
-            FrameLayout root = new FrameLayout(activity);
-            dock.setVisibility(View.GONE);
-            root.addView(dock, new FrameLayout.LayoutParams(1, 1));
             root.addView(content, new FrameLayout.LayoutParams(720, 1280));
-            activity.setContentView(root);
-            drag = new AppDrawerDragController(dock,
+            drag = new AppDrawerDragController(shelf,
                 new AppDrawerDragOverlayView(activity), content);
             idleAndLayout();
         }

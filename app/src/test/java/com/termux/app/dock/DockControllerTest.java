@@ -17,7 +17,7 @@ import org.robolectric.RuntimeEnvironment;
 
 import com.termux.R;
 import com.termux.app.AzScrubRowView;
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.chrome.ChromeSpec;
 import com.termux.app.chrome.TestChromeRenderers;
 import com.termux.app.chrome.ChromeRenderer;
@@ -136,14 +136,6 @@ public class DockControllerTest {
         mHost.drawerEngaged = true;
         mDock.feedDockPlank(touch(MotionEvent.ACTION_MOVE, 200f, 40f));
         assertFalse("the drawer's drag owns the views now", plankTouchInside());
-    }
-
-    @Test
-    public void belowApi33APressLightsNothingAndBuildsNoFade() {
-        plankAtOrigin();
-        mDock.feedDockTouchLight(touch(MotionEvent.ACTION_DOWN, 200f, 50f));
-        assertFalse(ReflectionHelpers.<Boolean>getField(mDock, "mDockTouchLightDown"));
-        assertNull(ReflectionHelpers.getField(mDock, "mDockTouchFade"));
     }
 
     // ------------------------------------------------------------------ Layout and dress
@@ -439,21 +431,12 @@ public class DockControllerTest {
             return findViewById(id);
         }
 
-        @NonNull @Override public Context context() { return RuntimeEnvironment.getApplication(); }
-        @NonNull @Override public View decorView() { return new View(context()); }
         @Override public float density() { return 2.625f; }
         @Override public float dpToPx(float dp) { return dp * density(); }
         @Override public int withAlphaComponent(int color, int alpha) {
             return (Math.max(0, Math.min(255, alpha)) << 24) | (color & 0x00FFFFFF);
         }
-        @Override public boolean viewContainsScreenPoint(@Nullable View view, float x, float y) {
-            if (view == null || !view.isShown()) return false;
-            int[] at = new int[2];
-            view.getLocationOnScreen(at);
-            return x >= at[0] && x < at[0] + view.getWidth()
-                && y >= at[1] && y < at[1] + view.getHeight();
-        }
-        @Nullable @Override public SuggestionBarView dockRow() { return null; }
+        @Nullable @Override public AppShelf appShelf() { return null; }
         @Nullable @Override public PromptLineFieldView promptFieldInRowBand() { return null; }
         @Override public boolean hasPreferences() { return prefs; }
         @Override public boolean isReducedMotionEnabled() { return reducedMotion; }
@@ -468,14 +451,14 @@ public class DockControllerTest {
         @Override public int stackLookPage() { return 7; }
         @Override public boolean stackStandsDownOnFrame() { return false; }
         @NonNull @Override public DisplayMetrics displayMetrics() {
-            return context().getResources().getDisplayMetrics();
+            return RuntimeEnvironment.getApplication().getResources().getDisplayMetrics();
         }
         @NonNull @Override public PlaceOrientation currentPlaceOrientation() {
             return PlaceOrientation.PORTRAIT;
         }
         @Override public int cutoutInsetLeft() { return 0; }
         @Override public int cutoutInsetRight() { return 0; }
-        @Override public int calculateSuggestionBarMaxButtons(@NonNull DisplayMetrics metrics) {
+        @Override public int dockSlotsThatFit(@NonNull DisplayMetrics metrics) {
             return 5;
         }
         @Override public int homeMarginDp() { return 16; }
@@ -496,9 +479,6 @@ public class DockControllerTest {
         @NonNull @Override public PageRef arrangedPageOf(@NonNull PageKind page) {
             return page == PageKind.TERMINAL ? PageRef.TERMINAL : PageRef.HOME;
         }
-        @NonNull @Override public LayoutVariant layoutOf(@NonNull PageKind page) {
-            return LayoutVariant.HOME;
-        }
         @Override public int arrangementRevision() { return 0; }
         @NonNull @Override public IconSize drawnIconSize(@NonNull PlaceLayoutStore store) {
             return IconSize.XL;
@@ -512,7 +492,6 @@ public class DockControllerTest {
         @Override public boolean promptFieldWanted() { return fieldWanted; }
         @Override public float promptFieldReveal() { return 0f; }
         @Override public float appliedPromptFieldReveal() { return 0f; }
-        @Nullable @Override public PageKind drawerTileRowsPage() { return lastPage; }
         @Override public boolean isStatusBarCompact() { return false; }
         @NonNull @Override public PlaceLayout.Edge statusBarEdge() { return Edge.TOP; }
         @Override public int halfRedressCount() { return 0; }
@@ -540,20 +519,12 @@ public class DockControllerTest {
         @Override public boolean frameStandsDown() { return false; }
         @Nullable @Override public ChromeRenderer chrome() { return chrome; }
         @Override public boolean glassParamsValid() { return true; }
-        @Override public boolean dockGlassRefracts() { return false; }
-        @Override public void lightDockGlass(float x, float y, float intensity) { }
-        @Override public void unlightDockGlass() { }
-        @Override public boolean keyLensActive() { return false; }
-        @Override public float glassOriginLeft() { return 0f; }
-        @Override public float glassOriginTop() { return 0f; }
-        @Override public boolean isGlassTouchLightAllowed() { return true; }
         @Override public int resolveDockAccentColor() { return 0xFF3366CC; }
         @NonNull @Override public SeamCrossing seam() { return seam; }
         @Nullable @Override public PageKind dockDesignTravelledTo() { return travelledTo; }
         @Override public void setDockDesignTravelledTo(@Nullable PageKind page) {
             travelledTo = page;
         }
-        @Override public void syncDrawerTile() { }
         @Override public boolean updateAppLauncherBarHeight() {
             barHeightPasses++;
             return false;

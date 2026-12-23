@@ -1,4 +1,4 @@
-package com.termux.app;
+package com.termux.app.launcher.folder;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.app.launcher.folder.DockFolderDeck;
+import com.termux.app.launcher.folder.DockFolderPopupDrag;
 import com.termux.app.launcher.folder.LauncherFolderPopupController;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;

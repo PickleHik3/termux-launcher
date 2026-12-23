@@ -8,13 +8,13 @@ import android.widget.ImageView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.dock.DockLayout;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * An {@link AppDrawerController.Host} with no activity behind it: a context, the preferences a
- * test hands it, no views and no dock. What the controller asked of it is counted in fields.
+ * test hands it, no views and no shelf. What the controller asked of it is counted in fields.
  */
 final class FakeAppDrawerHost implements AppDrawerController.Host {
 
@@ -24,7 +24,7 @@ final class FakeAppDrawerHost implements AppDrawerController.Host {
     @Nullable View viewRoot;
     /** Handed out by {@link #dockLayout()}; null keeps the "no plane, no dock" assertion. */
     @Nullable DockLayout dockLayout;
-    @Nullable SuggestionBarView suggestionBar;
+    @Nullable AppShelf appShelf;
     @Nullable Boolean interceptorActive;
     int flushes;
 
@@ -49,10 +49,6 @@ final class FakeAppDrawerHost implements AppDrawerController.Host {
         return sheetsBandPx;
     }
 
-    @Override public int restingPage() {
-        return TermuxAppSharedPreferences.terminalPageId();
-    }
-
     @Nullable @Override public TermuxAppSharedPreferences preferences() {
         return preferences;
     }
@@ -62,8 +58,8 @@ final class FakeAppDrawerHost implements AppDrawerController.Host {
         throw new AssertionError("no plane, no dock geometry to capture");
     }
 
-    @Nullable @Override public SuggestionBarView suggestionBar() {
-        return suggestionBar;
+    @Nullable @Override public AppShelf appShelf() {
+        return appShelf;
     }
 
     @Override public boolean applyWallpaperFrost(@NonNull ImageView frost) {

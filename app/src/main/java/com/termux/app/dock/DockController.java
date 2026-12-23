@@ -22,7 +22,7 @@ import com.termux.app.DockPlankController;
 import com.termux.app.DockShelfView;
 import com.termux.app.DockSurfaceHostLayout;
 import com.termux.R;
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.chrome.ChromeRenderer;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.LayoutVariant;
@@ -62,20 +62,14 @@ public final class DockController {
         @Nullable <T extends View> T findViewById(int id);
         /** The window's view of {@code id}, found once per tree; null while it has none. */
         @Nullable <T extends View> T hotView(int id);
-        /** The activity, as the Context the dock's touch light is made with. */
-        @NonNull Context context();
-        /** The window's decor view, which the touch light's fade steps on. */
-        @NonNull View decorView();
         /** The display's density. */
         float density();
         /** {@code dp} in px at the display's density. */
         float dpToPx(float dp);
         /** {@code color} with its alpha replaced by {@code alpha} (0..255, clamped). */
         int withAlphaComponent(int color, int alpha);
-        /** Whether {@code view} is shown and holds the screen point {@code x}, {@code y}. */
-        boolean viewContainsScreenPoint(@Nullable View view, float x, float y);
         /** The dock's pinned row; null before it is inflated. */
-        @Nullable SuggestionBarView dockRow();
+        @Nullable AppShelf appShelf();
         /** The Search field when it stands shown in the row's band under the icons; else null. */
         @Nullable PromptLineFieldView promptFieldInRowBand();
 
@@ -122,7 +116,7 @@ public final class DockController {
         int cutoutInsetLeft();
         int cutoutInsetRight();
         /** The pinned slots the width rule fits where the preference is unset. */
-        int calculateSuggestionBarMaxButtons(@NonNull DisplayMetrics metrics);
+        int dockSlotsThatFit(@NonNull DisplayMetrics metrics);
         /** The Home grid's margin, dp, the dock's side insets follow. */
         int homeMarginDp();
         /** Whether the pinned-apps row is the band next to the canvas, as the last walk found. */
@@ -139,8 +133,6 @@ public final class DockController {
         @NonNull ResolvedArrangement arrangementOf(@NonNull PageKind page);
         /** The page {@code page} stands for in the arrangement (Home's page now, or the Terminal). */
         @NonNull PageRef arrangedPageOf(@NonNull PageKind page);
-        /** The layout {@code page} wears. */
-        @NonNull LayoutVariant layoutOf(@NonNull PageKind page);
         /** The arrangement store's revision. */
         int arrangementRevision();
         /** The icon size as it draws, capped by what the pinned apps fit at. */
@@ -158,7 +150,6 @@ public final class DockController {
         /** The field's share as last laid out. */
         float appliedPromptFieldReveal();
         /** The page whose half's rows the Drawer tile was last laid out for; null before one. */
-        @Nullable PageKind drawerTileRowsPage();
         /** Whether the status bar is compact, and the edge it stands on. */
         boolean isStatusBarCompact();
         @NonNull PlaceLayout.Edge statusBarEdge();
@@ -223,19 +214,6 @@ public final class DockController {
         @Nullable ChromeRenderer chrome();
         /** Whether the glass effects' parameters are valid. */
         boolean glassParamsValid();
-        /** Whether the dock's glass refracts now. */
-        boolean dockGlassRefracts();
-        /** Lights the dock's glass at a point in its effect's coordinates ({@code GlassEffects#touch}). */
-        void lightDockGlass(float x, float y, float intensity);
-        /** Puts the dock's touch light out ({@code GlassEffects#clearTouch}). */
-        void unlightDockGlass();
-        /** Whether a key's lens holds the dock's glass now. */
-        boolean keyLensActive();
-        /** The glass origin's offset, so the dock host's coordinates map to the effect's. */
-        float glassOriginLeft();
-        float glassOriginTop();
-        /** Whether any glass touch light may run (the Fancier look on, no lazy mode or saver). */
-        boolean isGlassTouchLightAllowed();
         /** The accent the dock's specular and rim glow are tinted with. */
         int resolveDockAccentColor();
 
@@ -250,7 +228,6 @@ public final class DockController {
         // -------------------------------------------------------------- callbacks into the activity
 
         /** The dock row's Drawer, palette and Float tiles laid out for the rows shown. */
-        void syncDrawerTile();
         /** The apps bar's height pass; whether anything moved. */
         boolean updateAppLauncherBarHeight();
         /** The dock and geometry pass; whether the dock moved. */
@@ -440,27 +417,6 @@ public final class DockController {
             heightPx, pieces, layout);
     }
 
-    /** A look-only crossing begins: the tiles' glyphs drift between the inks of the two pages' faces. */
-    public void beginTilesInkBlend(int faceFrom, int faceTo, double target) {
-        SuggestionBarView row = mHost.dockRow();
-        if (row != null) row.beginTileInkBlend(faceFrom, faceTo, target);
-    }
-
-    public void tilesInkBlend(float share) {
-        SuggestionBarView row = mHost.dockRow();
-        if (row != null) row.setTileInkBlend(share);
-    }
-
-    public void endTilesInkBlend() {
-        SuggestionBarView row = mHost.dockRow();
-        if (row != null) row.endTileInkBlend();
-    }
-
-    /** The row's own tiles' glyphs on the dock's face at {@code dockOpacity}. */
-    public void syncDockTilesInk(float dockOpacity) {
-        mSurface.syncDockTilesInk(dockOpacity);
-    }
-
     // ------------------------------------------------------------------ Layout and dress
     //
     // The activity's one entry to DockDress: Dock geometry's snapshot and halves, the applied
@@ -560,18 +516,6 @@ public final class DockController {
         return mDress.promptFieldEaseValue();
     }
 
-    /** The store pinned to the layout the committed page's dock is dressed by. */
-    @Nullable
-    public PlaceLayoutStore committedDockStore() {
-        return mDress.committedDockStore();
-    }
-
-    /** The store pinned to the layout {@code page}'s dock is dressed by. */
-    @Nullable
-    public PlaceLayoutStore dockStoreOf(@NonNull PageKind page) {
-        return mDress.dockStoreOf(page);
-    }
-
     /** Dock geometry's answer for the arrangement on screen, worked out now. */
     @NonNull
     public DockLayout getDockLayout() {
@@ -604,11 +548,6 @@ public final class DockController {
     /** True when this layout, measured in {@code arrangement}, moved the dock. */
     public boolean applyDockLayout(@NonNull DockLayout layout, @Nullable PlaceLayout arrangement) {
         return mDress.applyDockLayout(layout, arrangement);
-    }
-
-    /** What the dock shows changed (Dock rows' listener). */
-    public void onDockRowsChanged(@NonNull DockRows.Shown shown) {
-        mDress.onDockRowsChanged(shown);
     }
 
     /**
@@ -760,94 +699,6 @@ public final class DockController {
         return false;
     }
 
-    /** The dock icons' touch light; built on the first press that may light, see {@link #dockTouchFade}. */
-    @Nullable private com.termux.app.chrome.DockTouchFade mDockTouchFade;
-    /** The finger now down landed on a dock icon and lit it. */
-    private boolean mDockTouchLightDown;
-
-    /**
-     * Observes (never consumes) a press on a dock icon to light the glass under it
-     * ({@link com.termux.app.chrome.DockTouchFade}): on at once on the down, nothing on a move,
-     * a stepped fall on the lift. The click, the long-press and the drag are the icon's as before.
-     */
-    public void feedDockTouchLight(@NonNull MotionEvent ev) {
-        switch (ev.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN: {
-                mDockTouchLightDown = false;
-                float[] at = dockTouchLightPoint(ev.getRawX(), ev.getRawY());
-                if (at == null) return;
-                mDockTouchLightDown = true;
-                dockTouchFade().down(at[0], at[1]);
-                return;
-            }
-            case MotionEvent.ACTION_MOVE:
-                // The drawer's open drag starts on the dock and takes the gesture: let go as on a lift.
-                if (mDockTouchLightDown && mHost.isAppDrawerEngaged()) {
-                    mDockTouchLightDown = false;
-                    dockTouchFade().up();
-                }
-                return;
-            case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
-                if (!mDockTouchLightDown) return;
-                mDockTouchLightDown = false;
-                dockTouchFade().up();
-                return;
-            default:
-                break;
-        }
-    }
-
-    /**
-     * Where a press at this screen point lights the dock's glass, in the dock backdrop's effect
-     * coordinates (the key lens's mapping), or null when it is not on a dock icon over that
-     * backdrop: below API 33, with no refracting backdrop up, while a key's lens holds the glass,
-     * on the keys, or with the row off the dock (a rail or an off-dock plank has glass of its own).
-     */
-    @Nullable
-    private float[] dockTouchLightPoint(float rawX, float rawY) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !mHost.glassParamsValid()
-            || !mHost.dockGlassRefracts() || mHost.keyLensActive() || mHost.isAppDrawerEngaged()) return null;
-        SuggestionBarView bar = mHost.dockRow();
-        View container = mHost.hotView(R.id.accessory_stack_container);
-        View surfaceHost = mHost.hotView(R.id.accessory_surface_host);
-        View backdrop = mHost.hotView(R.id.accessory_blur_backdrop);
-        if (bar == null || container == null || surfaceHost == null || backdrop == null
-            || backdrop.getVisibility() != View.VISIBLE
-            || !mHost.viewContainsScreenPoint(surfaceHost, rawX, rawY)
-            || isOnDockPlankKeySurface(rawX, rawY)) return null;
-        boolean onDock = false;
-        for (android.view.ViewParent p = bar.getParent(); p != null; p = p.getParent()) {
-            if (p == container) {
-                onDock = true;
-                break;
-            }
-        }
-        if (!onDock || !bar.isIconAt(rawX, rawY)) return null;
-        int[] hostLoc = new int[2];
-        surfaceHost.getLocationOnScreen(hostLoc);
-        return new float[] {rawX - hostLoc[0] + mHost.glassOriginLeft(), rawY - hostLoc[1] + mHost.glassOriginTop()};
-    }
-
-    /**
-     * The fade, writing the light into the dock's program and rebuilding its effect once per step,
-     * as the key lens does; gated as every glass touch light is ({@link #isGlassTouchLightAllowed}).
-     */
-    @NonNull
-    private com.termux.app.chrome.DockTouchFade dockTouchFade() {
-        if (mDockTouchFade != null) return mDockTouchFade;
-        mDockTouchFade = new com.termux.app.chrome.DockTouchFade(mHost.context(), mHost.decorView(),
-            new com.termux.app.chrome.DockTouchFade.Sink() {
-                @Override public void light(float x, float y, float intensity) {
-                    mHost.lightDockGlass(x, y, intensity);
-                }
-
-                @Override public void clear() {
-                    mHost.unlightDockGlass();
-                }
-            }, mHost::isGlassTouchLightAllowed);
-        return mDockTouchFade;
-    }
 
     /** Lazily wires the reactive glass-plank controller to the inflated dock views. */
     public void setupDockPlankFx() {

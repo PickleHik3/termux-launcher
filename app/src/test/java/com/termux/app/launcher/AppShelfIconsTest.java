@@ -1,4 +1,4 @@
-package com.termux.app;
+package com.termux.app.launcher;
 
 import android.app.Application;
 import android.content.Context;
@@ -25,23 +25,23 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * Wiring only: the byte budgeting, eviction and normalization live in
- * {@link com.termux.app.launcher.icon.DockIconCacheTest}. What matters here is that the dock owns
- * one {@link DockIconCache}, hands the drawer the same instances, and drops it when its artwork
- * assumptions change.
+ * {@link com.termux.app.launcher.icon.DockIconCacheTest}. What matters here is that the shelf owns
+ * one {@link DockIconCache}, hands every surface the same instances, and drops them when the artwork
+ * changes.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {Build.VERSION_CODES.P}, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
-public class SuggestionBarIconCacheTest {
+public class AppShelfIconsTest {
 
-    private SuggestionBarView suggestionBarView;
+    private AppShelf shelf;
     private DockIconCache iconCache;
 
     @Before
     public void setUp() {
         Context context = RuntimeEnvironment.getApplication().getApplicationContext();
-        suggestionBarView = new SuggestionBarView(context, null);
-        iconCache = ReflectionHelpers.getField(suggestionBarView, "iconCache");
+        shelf = new AppShelf(new android.view.View(context));
+        iconCache = ReflectionHelpers.getField(shelf, "iconCache");
     }
 
     private static LauncherAppEntry entry(String id) {
@@ -50,39 +50,30 @@ public class SuggestionBarIconCacheTest {
     }
 
     @Test
-    public void theDrawerAndTheDockShareOneRenderedIcon() {
+    public void everySurfaceSharesOneRenderedIcon() {
         LauncherAppEntry app = entry("a");
 
-        Drawable rendered = suggestionBarView.getRenderedIcon(app, 48);
+        Drawable rendered = shelf.getRenderedIcon(app, 48);
 
-        assertSame(rendered, suggestionBarView.getRenderedIcon(app, 48));
+        assertSame(rendered, shelf.getRenderedIcon(app, 48));
         assertTrue(iconCache.sizeBytes() > 0);
     }
 
     @Test
     public void theExposedBudget_isTheLiveCacheBudget() {
-        assertEquals(iconCache.budgetBytes(), suggestionBarView.getRenderedIconCacheBudgetBytes());
+        assertEquals(iconCache.budgetBytes(), shelf.getRenderedIconCacheBudgetBytes());
         assertTrue(iconCache.budgetBytes() >= 8 * 1024 * 1024);
         assertTrue(iconCache.budgetBytes() <= 32 * 1024 * 1024);
     }
 
     @Test
-    public void clearAppCache_evictsRenderedIconBitmaps() {
-        suggestionBarView.getRenderedIcon(entry("a"), 48);
+    public void newArtwork_evictsRenderedIconBitmaps() {
+        shelf.getRenderedIcon(entry("a"), 48);
         assertTrue(iconCache.sizeBytes() > 0);
 
-        suggestionBarView.clearAppCache();
+        ReflectionHelpers.callInstanceMethod(shelf, "invalidateIconArtwork");
 
         assertEquals(0, iconCache.sizeBytes());
     }
 
-    @Test
-    public void persistedPinnedIconMutation_evictsRenderedIconBitmaps() {
-        suggestionBarView.getRenderedIcon(entry("a"), 48);
-        assertTrue(iconCache.sizeBytes() > 0);
-
-        ReflectionHelpers.callInstanceMethod(suggestionBarView, "persistPinsAndReload");
-
-        assertEquals(0, iconCache.sizeBytes());
-    }
 }

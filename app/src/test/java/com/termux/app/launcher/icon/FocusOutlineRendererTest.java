@@ -1,8 +1,7 @@
-package com.termux.app;
+package com.termux.app.launcher.icon;
 
 import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.graphics.Rect;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -15,34 +14,7 @@ import android.app.Application;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, manifest = Config.NONE, application = Application.class)
-public class SuggestionBarIconBoundsTest {
-
-    @Test
-    public void visibleAlphaBounds_ignoreTransparentCustomIconPadding() {
-        Bitmap bitmap = Bitmap.createBitmap(12, 10, Bitmap.Config.ARGB_8888);
-        for (int y = 3; y < 8; y++) {
-            for (int x = 2; x < 9; x++) {
-                bitmap.setPixel(x, y, Color.WHITE);
-            }
-        }
-
-        assertEquals(new Rect(2, 3, 9, 8), SuggestionBarView.findVisibleAlphaBounds(bitmap));
-        bitmap.recycle();
-    }
-
-    @Test
-    public void visibleAlphaBounds_ignoreLowAlphaShadow() {
-        Bitmap bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
-        bitmap.setPixel(1, 1, 0x20000000);
-        for (int y = 3; y < 7; y++) {
-            for (int x = 4; x < 8; x++) {
-                bitmap.setPixel(x, y, Color.WHITE);
-            }
-        }
-
-        assertEquals(new Rect(4, 3, 8, 7), SuggestionBarView.findVisibleAlphaBounds(bitmap));
-        bitmap.recycle();
-    }
+public class FocusOutlineRendererTest {
 
     @Test
     public void focusOutlineMask_followsArtworkInsteadOfBoundingCircle() {
@@ -53,7 +25,7 @@ public class SuggestionBarIconBoundsTest {
             }
         }
 
-        Bitmap outline = SuggestionBarView.buildFocusOutlineMask(source, 1, 1);
+        Bitmap outline = FocusOutlineRenderer.buildFocusOutlineMask(source, 1, 1, 2);
         // Source starts at (4,4) in the padded output. The one-pixel gap and source stay clear.
         assertEquals(0, Color.alpha(outline.getPixel(5, 5)));
         assertEquals(0, Color.alpha(outline.getPixel(3, 5)));
@@ -77,7 +49,7 @@ public class SuggestionBarIconBoundsTest {
                 for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
                     if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) source.setPixel(x, y, color);
             }
-            Bitmap outline = SuggestionBarView.buildFocusOutlineMask(source, gap, stroke);
+            Bitmap outline = FocusOutlineRenderer.buildFocusOutlineMask(source, gap, stroke, pad);
             for (int y = 0; y < outline.getHeight(); y++) for (int x = 0; x < outline.getWidth(); x++) {
                 int nearest = Integer.MAX_VALUE;
                 for (int sy = 0; sy < size; sy++) for (int sx = 0; sx < size; sx++) {

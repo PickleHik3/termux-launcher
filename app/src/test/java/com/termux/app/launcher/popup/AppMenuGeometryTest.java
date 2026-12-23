@@ -278,7 +278,6 @@ public class AppMenuGeometryTest {
 
     private static final class FixedTheme implements AnchoredMenuTheme {
         @Override public int textColor() { return 0xFFFFFFFF; }
-        @Override public int selectedTextColor() { return 0xFFFFFFFF; }
         @Override public int opacityPercent() { return 100; }
         @Override public boolean blurEnabled() { return false; }
         @Override public int blurRadiusDp() { return 0; }

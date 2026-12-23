@@ -278,67 +278,6 @@ public class DockRowsSeamTest {
         assertTrue(views.row(Element.APPS));
     }
 
-    // ---- the listener ----
-
-    @Test
-    public void theListenerFiresOncePerChange() {
-        Snapshot.Builder device = device(half(HOME, DockStyle.GLASS_TRAY),
-            half(WINDOW, DockStyle.GLASS_TRAY));
-        FakeViews views = new FakeViews();
-        DockRows rows = new DockRows(views);
-        Subscriber subscriber = new Subscriber(views);
-        rows.addListener(subscriber);
-
-        rows.applyLayout(rest(device, PageRef.TERMINAL));
-        assertEquals("the first design is a change", 1, subscriber.calls);
-        rows.apply(chrome(WINDOW, false), false);
-        assertEquals("the first rows are a change", 2, subscriber.calls);
-
-        // The same answer again, as every chrome pass at rest hands it: no announcement, though
-        // the views are written again (other code shares some of them, e.g. the letters' slot).
-        int writes = views.log.size();
-        rows.applyLayout(rest(device, PageRef.TERMINAL));
-        rows.apply(chrome(WINDOW, false), false);
-        rows.apply(chrome(WINDOW, false), false);
-        assertEquals(2, subscriber.calls);
-        assertTrue("the views are written every pass", views.log.size() > writes);
-
-        // The keyboard rising changes nothing a row shows.
-        rows.apply(chrome(WINDOW, true), false);
-        assertEquals(2, subscriber.calls);
-
-        // The pinned apps leave: one announcement.
-        rows.apply(chrome(WINDOW_BARE, false), false);
-        assertEquals(3, subscriber.calls);
-        assertFalse(subscriber.seen.get(2).rowOnScreen(Element.APPS));
-
-        // Bands go under the keyboard: one more, and only one, however often it is said.
-        rows.setUnderKeyboardBands(true);
-        rows.setUnderKeyboardBands(true);
-        assertEquals(4, subscriber.calls);
-        assertTrue(rows.underKeyboardBandsShown());
-        assertTrue(views.underKeyboard);
-
-        rows.removeListener(subscriber);
-        rows.apply(chrome(WINDOW, false), false);
-        assertEquals("a removed subscriber hears nothing", 4, subscriber.calls);
-    }
-
-    @Test
-    public void subscribersAreToldBeforeTheViewsMove() {
-        // A drag on the pinned apps is cancelled while its source is still on screen.
-        FakeViews views = new FakeViews();
-        DockRows rows = new DockRows(views);
-        rows.apply(chrome(WINDOW, false), false);
-        Subscriber subscriber = new Subscriber(views);
-        rows.addListener(subscriber);
-        rows.apply(chrome(WINDOW_BARE, false), false);
-        assertEquals(1, subscriber.calls);
-        assertTrue("the row was still shown when its subscribers heard it leave",
-            subscriber.appsPagerWhenTold.get(0));
-        assertFalse("and is gone once the pass is done", views.row(Element.APPS));
-    }
-
     @Test
     public void heightsAreWrittenFromTheAppliedLayoutAndReportWhetherTheyMoved() {
         Snapshot.Builder device = device(half(HOME, DockStyle.GLASS_TRAY),

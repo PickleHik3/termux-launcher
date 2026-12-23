@@ -1179,19 +1179,19 @@ public class PlaceLayoutStoreTest {
         // Home's dock is every page's (ADR 0023 §1): the Taskbar the Terminal wore is gone.
         assertEquals(DockStyle.GLASS_TRAY, normal.dockStyle());
         assertFalse(normal.drawerTile());
-        assertEquals(DrawerTilePolicy.Position.END, normal.drawerTilePosition());
+        assertEquals(DrawerTilePolicy.Position.END, normal.drawerTilePlace().anchor);
         assertFalse("the field is not the tile's", normal.searchField());
 
         PlaceLayoutStore minimal = store.forVariant(LayoutVariant.MINIMAL);
         assertEquals(DockStyle.GLASS_TRAY, minimal.dockStyle());
-        assertEquals(DrawerTilePolicy.Position.END, minimal.drawerTilePosition());
+        assertEquals(DrawerTilePolicy.Position.END, minimal.drawerTilePlace().anchor);
 
         PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
         assertEquals("a retired design reads as the tray", DockStyle.GLASS_TRAY,
             home.dockStyle());
         assertFalse(home.drawerTile());
         assertEquals("its stored place is kept for when it is turned on",
-            DrawerTilePolicy.Position.END, home.drawerTilePosition());
+            DrawerTilePolicy.Position.END, home.drawerTilePlace().anchor);
     }
 
     @Test
@@ -1243,14 +1243,13 @@ public class PlaceLayoutStoreTest {
     @Test
     public void theDrawerTilesPositionIsEachLayoutsOwn() {
         PlaceLayoutStore store = store();
-        assertEquals(DrawerTilePolicy.Position.START, store.drawerTilePosition());
-        store.setDrawerTilePosition(DrawerTilePolicy.Position.END);
-        assertEquals("end", prefs.getString("layout.home.drawer_tile_position", null));
-        assertEquals(DrawerTilePolicy.Position.END, store().drawerTilePosition());
+        assertEquals(DrawerTilePolicy.Position.START, store.drawerTilePlace().anchor);
+        prefs.edit().putString("layout.home.drawer_tile_position", "end").commit();
+        assertEquals(DrawerTilePolicy.Position.END, store().drawerTilePlace().anchor);
         assertEquals("one place for every layout (ADR 0023 §1)", DrawerTilePolicy.Position.END,
-            store.forVariant(LayoutVariant.HOME).drawerTilePosition());
+            store.forVariant(LayoutVariant.HOME).drawerTilePlace().anchor);
         prefs.edit().putString("layout.home.drawer_tile_position", "sideways").commit();
-        assertEquals(DrawerTilePolicy.Position.START, store.drawerTilePosition());
+        assertEquals(DrawerTilePolicy.Position.START, store.drawerTilePlace().anchor);
     }
 
     @Test
@@ -1263,17 +1262,12 @@ public class PlaceLayoutStoreTest {
         assertEquals("an anchor stored before columns reads as it",
             DrawerTilePolicy.Place.of(DrawerTilePolicy.Position.END), store.drawerTilePlace());
 
-        home.setDrawerTileColumn(4);
+        prefs.edit().putString("layout.home.drawer_tile_position", "4").commit();
         assertEquals(DrawerTilePolicy.Place.at(4), home.drawerTilePlace());
         assertEquals(DrawerTilePolicy.Place.at(4),
             store().forVariant(LayoutVariant.HOME).drawerTilePlace());
         assertEquals("the Terminal reads Home's", DrawerTilePolicy.Place.at(4),
             store.drawerTilePlace());
-
-        store.setDrawerTileColumn(2);
-        assertEquals("2", prefs.getString("layout.home.drawer_tile_position", null));
-        assertEquals(DrawerTilePolicy.Place.at(2), store().drawerTilePlace());
-        assertEquals(DrawerTilePolicy.Place.at(2), home.drawerTilePlace());
     }
 
     @Test
@@ -1367,7 +1361,7 @@ public class PlaceLayoutStoreTest {
         assertEquals("the Taskbar is the Tray with the tile", DockStyle.GLASS_TRAY,
             store.dockStyle());
         assertEquals(DockStyle.GLASS_TRAY, store.forVariant(LayoutVariant.HOME).dockStyle());
-        assertEquals(DrawerTilePolicy.Position.MIDDLE, store.drawerTilePosition());
+        assertEquals(DrawerTilePolicy.Position.MIDDLE, store.drawerTilePlace().anchor);
         assertFalse(store.searchField());
     }
 

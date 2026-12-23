@@ -32,20 +32,6 @@ public final class DockDropPolicy {
     static final float FOLDER_BAND_START = 0.28f;
     static final float FOLDER_BAND_END = 0.72f;
 
-    /** What a release of an app carried in from outside the row does. */
-    public enum Outcome {
-        /** It goes into the row at the slot under the finger. */
-        INSERT,
-        /** Over the middle of an app icon: the two become a folder in that slot. */
-        MAKE_FOLDER,
-        /** Over a folder: the app joins it. */
-        ADD_TO_FOLDER,
-        /** The app is already in the row (or already in that folder): nothing changes. */
-        ALREADY_THERE,
-        /** The folder under it has no room left: nothing changes. */
-        FOLDER_FULL
-    }
-
     private DockDropPolicy() {}
 
     /**
@@ -54,28 +40,6 @@ public final class DockDropPolicy {
      */
     public static boolean onIcon(float dropXRatio) {
         return dropXRatio >= FOLDER_BAND_START && dropXRatio <= FOLDER_BAND_END;
-    }
-
-    /**
-     * What a release does with an app carried in from outside the row, over a slot holding an app
-     * ({@code overApp}), a folder ({@code overFolder}) or nothing. A rest on an icon that
-     * {@link DockReorderPolicy} armed ({@code merge}) makes a folder of an app and joins a folder;
-     * a release anywhere else goes in beside.
-     *
-     * @param alreadyDocked  the app is a pin of the row's own already (not inside a folder)
-     * @param folderHasIt    the folder under the finger holds the app already
-     * @param folderHasRoom  the folder under the finger can take one more app
-     * @param merge          the rest on the icon or folder under the finger armed it
-     */
-    @NonNull
-    public static Outcome outcome(boolean alreadyDocked, boolean overApp, boolean overFolder,
-                                  boolean folderHasIt, boolean folderHasRoom, boolean merge) {
-        if (merge && overFolder) {
-            if (folderHasIt) return Outcome.ALREADY_THERE;
-            return folderHasRoom ? Outcome.ADD_TO_FOLDER : Outcome.FOLDER_FULL;
-        }
-        if (alreadyDocked) return Outcome.ALREADY_THERE;
-        return merge && overApp ? Outcome.MAKE_FOLDER : Outcome.INSERT;
     }
 
     /**
@@ -123,21 +87,6 @@ public final class DockDropPolicy {
         if (x <= bandPx) return page > 0 ? -1 : 0;
         if (x >= width - bandPx) return page < pageCount - 1 ? 1 : 0;
         return 0;
-    }
-
-    /**
-     * The page a second finger's swipe turns to while an icon is carried: the plain swipe's rule
-     * ({@code DockPagingModel.commitPageDelta}, +1 forward when the finger moved left), but 0 when
-     * it would go before the first page or past the last (a carried icon does not wrap round, as in
-     * {@link #edgeDirection}) and on a single page.
-     */
-    public static int secondFingerTurn(float dx, float dy, float vx, float commitDistancePx,
-                                       float density, int page, int pageCount) {
-        if (pageCount <= 1) return 0;
-        int delta = com.termux.app.launcher.paging.DockPagingModel.commitPageDelta(dx, dy, vx,
-            commitDistancePx, density);
-        int target = page + delta;
-        return target < 0 || target >= pageCount ? 0 : delta;
     }
 
     /**

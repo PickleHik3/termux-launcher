@@ -159,7 +159,8 @@ public final class DockReorderPolicy {
     }
 
     /** The shown gap, an insertion position in L; -1 for none. */
-    public int gap() {
+    @androidx.annotation.VisibleForTesting
+    int gap() {
         return gap;
     }
 
@@ -176,7 +177,8 @@ public final class DockReorderPolicy {
     }
 
     /** Whether item {@code item} is parted off the end of the page. */
-    public boolean pushed(int item) {
+    @androidx.annotation.VisibleForTesting
+    boolean pushed(int item) {
         return item != source && shownSlot(item) >= perPage;
     }
 

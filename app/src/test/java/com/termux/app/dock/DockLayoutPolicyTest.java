@@ -190,7 +190,6 @@ public class DockLayoutPolicyTest {
         // And the ticks stand inside that air rather than beside it: the strip's band and the
         // row's own view are the band between them, and the row keeps nothing on that side.
         assertEquals(stripShown ? 25 : 0, l.appsRowStripBandPx);
-        assertEquals(l.appsRowBandPx, l.appsRowViewBandPx() + l.appsRowStripBandPx);
         assertEquals(stripShown ? 0 : airPx, l.appsRowPaddingBesideTicksPx());
     }
 
@@ -213,7 +212,6 @@ public class DockLayoutPolicyTest {
         assertEquals(expectedIconPx + (2 * airPx), l.appsRowBandPx);
         assertEquals(0, l.appsRowStripBandPx);
         assertEquals(0, l.indicatorBandHeightPx);
-        assertEquals(l.appsRowBandPx, l.appsRowViewBandPx());
     }
 
     @Test

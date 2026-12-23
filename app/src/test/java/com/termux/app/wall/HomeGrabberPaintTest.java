@@ -26,14 +26,13 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /**
- * What is painted over the wallpaper above Home's dock, in system light and night over a pale and
- * a dark wallpaper (the emulator's two gradients). With one dock page the strip paints nothing and
- * Home's grabber is the mark there; with two the strip's capsules are, and the grabber steps
- * aside. Each is checked at the colour it is painted in, alpha included, on that ground.
+ * What Home's grabber paints over the wallpaper above the Dock, in system light and night over a
+ * pale and a dark wallpaper (the emulator's two gradients), checked at the colour it is painted in,
+ * alpha included, on that ground.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
-public class DockPageMarkPaintTest {
+public class HomeGrabberPaintTest {
 
     private static final int PALE = 0xFFD9E1EB;
     private static final int DARK = 0xFF21141F;
@@ -50,14 +49,11 @@ public class DockPageMarkPaintTest {
     }
 
     @Test
-    public void onePageThePaintedGrabberReadsOnTheWallpaper() {
+    public void thePaintedGrabberReadsOnTheWallpaper() {
         for (boolean night : new boolean[] {false, true}) {
             Context context = themed(night);
             for (int ground : new int[] {PALE, DARK}) {
                 String where = (night ? "night" : "light") + (ground == PALE ? " pale" : " dark");
-                PageTickStripView strip = new PageTickStripView(context);
-                strip.setPages(1, 0f);
-                assertEquals(where + ": one page, no capsule", 0, strip.airMarkThicknessPx());
                 BorderGrabber grabber = new BorderGrabber(new View(context));
                 grabber.setHomeGround(ground);
                 double rest = drawn(grabber.homePaintColor(0f, 1f), ground);
@@ -65,27 +61,6 @@ public class DockPageMarkPaintTest {
                 assertTrue(where + " grabber at rest " + rest, rest >= OnGlass.TARGET_LARGE_TEXT);
                 assertTrue(where + " pressed " + pressed + " over rest " + rest,
                     pressed >= rest);
-            }
-        }
-    }
-
-    @Test
-    public void twoPagesThePaintedCapsulesReadOnTheWallpaper() {
-        for (boolean night : new boolean[] {false, true}) {
-            Context context = themed(night);
-            int accent = BorderGrabber.accent(context);
-            for (int ground : new int[] {PALE, DARK}) {
-                String where = (night ? "night" : "light") + (ground == PALE ? " pale" : " dark");
-                PageTickStripView strip = new PageTickStripView(context);
-                strip.setGlassInk(ground, WallpaperInk.bareInk(ground, HomeLabelInk.DARK_INK,
-                    HomeLabelInk.PALE_INK));
-                strip.setAccentColor(accent);
-                strip.setPages(2, 0f);
-                double active = drawn(strip.tickColorAt(0), ground);
-                double resting = drawn(strip.tickColorAt(1), ground);
-                assertTrue(where + " active " + active, active >= PageMarkInk.CURRENT);
-                assertTrue(where + " resting " + resting, resting >= PageMarkInk.OTHER_FLOOR);
-                assertTrue(where + " active over resting", active > resting);
             }
         }
     }

@@ -36,9 +36,6 @@ import com.termux.app.place.PlaceLayout.Edge;
  */
 public final class NotificationSwipePolicy {
 
-    /** Which way a quick-reply swipe travels; always towards the middle of the screen. */
-    public enum Swipe { UP, DOWN, LEFT, RIGHT }
-
     /** Travel along the swipe, as a multiple of touch slop, before it arms. Today's number. */
     public static final float SLOP_FACTOR = 1.8f;
     /** How far the swipe must dominate the axis it is not on. Today's number. */
@@ -50,85 +47,6 @@ public final class NotificationSwipePolicy {
 
     private NotificationSwipePolicy() {}
 
-    /** Which way the swipe runs from the edge the pinned apps row stands on. */
-    @NonNull
-    public static Swipe swipeFor(@NonNull Edge appsEdge) {
-        switch (appsEdge) {
-            case TOP: return Swipe.DOWN;
-            case LEFT: return Swipe.RIGHT;
-            case RIGHT: return Swipe.LEFT;
-            case BOTTOM:
-            default: return Swipe.UP;
-        }
-    }
-
-    /**
-     * Whether the drawer's pull on this edge runs the same way the quick reply does. It does on
-     * every edge but the bottom, where the drawer is pulled off the dock rather than towards the
-     * middle — which is why the bottom needs none of the sharing below.
-     */
-    public static boolean contested(@NonNull Edge appsEdge) {
-        return sameDirection(AppDrawerPullGeometry.pullFor(appsEdge), swipeFor(appsEdge));
-    }
-
-    /**
-     * Whether a quick reply on this edge commits as soon as it arms, rather than on release. It
-     * does wherever nothing else wants the axis, which is the bottom dock.
-     */
-    public static boolean commitsOnMove(@NonNull Edge appsEdge) {
-        return !contested(appsEdge);
-    }
-
-    /** Signed travel towards the middle of the screen; negative for a drag back towards the edge. */
-    public static float travelPx(@NonNull Edge appsEdge, float dx, float dy) {
-        switch (swipeFor(appsEdge)) {
-            case UP: return -dy;
-            case DOWN: return dy;
-            case RIGHT: return dx;
-            case LEFT:
-            default: return -dx;
-        }
-    }
-
-    /** How far the drag has strayed off the swipe's own axis. */
-    public static float acrossPx(@NonNull Edge appsEdge, float dx, float dy) {
-        Swipe swipe = swipeFor(appsEdge);
-        return Math.abs(swipe == Swipe.UP || swipe == Swipe.DOWN ? dx : dy);
-    }
-
-    /**
-     * Whether a drag from a badged icon has become a quick-reply swipe: far enough along the axis
-     * that points at the middle of the screen, and clearly dominated by it. A drag back towards the
-     * bar's own edge can never arm, which is what leaves the page swipe and the drawer alone.
-     */
-    public static boolean armed(@NonNull Edge appsEdge, float dx, float dy, float slopPx) {
-        float along = travelPx(appsEdge, dx, dy);
-        return along >= Math.max(0f, slopPx) * SLOP_FACTOR
-            && along > acrossPx(appsEdge, dx, dy) * DOMINANCE;
-    }
-
-    /**
-     * Whether a badged icon still owns the toward-centre axis for this drag. Deliberately weaker
-     * than {@link #armed}: the drawer's own claim comes at a shorter travel than the reply's, so the
-     * reply has to hold the axis from the first move that leans towards the middle or it would
-     * never get the chance to arm at all. Anything leaning along the bar falls straight through to
-     * the page swipe.
-     */
-    public static boolean holdsAxis(@NonNull Edge appsEdge, float dx, float dy) {
-        float along = travelPx(appsEdge, dx, dy);
-        return along > 0f && along >= acrossPx(appsEdge, dx, dy);
-    }
-
-    /**
-     * Whether the finger has travelled past the reply's window and the drawer should take the rest
-     * of the stream. {@code travelSpanPx} is the span the drawer's open travel is a fraction of —
-     * {@link AppDrawerPullGeometry#travelSpanPx}.
-     */
-    public static boolean handsOff(@NonNull Edge appsEdge, float dx, float dy, float travelSpanPx) {
-        if (!contested(appsEdge)) return false;
-        return travelPx(appsEdge, dx, dy) > Math.max(0f, travelSpanPx) * HANDOFF_TRAVEL_FRACTION;
-    }
-
     /** The same question asked by a host that knows only the pull it was given, not the edge. */
     public static boolean handsOffAlongPull(@NonNull Pull pull, float dx, float dy,
                                             float travelSpanPx) {
@@ -136,29 +54,4 @@ public final class NotificationSwipePolicy {
             > Math.max(0f, travelSpanPx) * HANDOFF_TRAVEL_FRACTION;
     }
 
-    /**
-     * Whether a release ends a quick reply that was armed but never committed: a short flick's
-     * worth of travel towards the middle, finished inside the long-press timeout. A finger that
-     * lingers past the timeout has stopped flicking and is left alone.
-     */
-    public static boolean commitsOnRelease(@NonNull Edge appsEdge, float dx, float dy,
-                                           float flickPx, long elapsedMs, long longPressTimeoutMs) {
-        if (elapsedMs > longPressTimeoutMs) return false;
-        return travelPx(appsEdge, dx, dy) >= Math.max(0f, flickPx);
-    }
-
-    /** {@link #FLICK_DP} in this density's pixels. */
-    public static float flickPx(float density) {
-        return FLICK_DP * Math.max(0f, density);
-    }
-
-    private static boolean sameDirection(@NonNull Pull pull, @NonNull Swipe swipe) {
-        switch (pull) {
-            case DOWN: return swipe == Swipe.DOWN;
-            case LEFT: return swipe == Swipe.LEFT;
-            case RIGHT: return swipe == Swipe.RIGHT;
-            case NONE:
-            default: return false;
-        }
-    }
 }

@@ -253,11 +253,11 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     boolean overlaysConsumeCodePoint(int codePoint, boolean ctrlDown);
 
-    // --- Suggestion bar ---
+    // --- App search typed after its prefix ---
 
-    boolean shouldProcessSuggestionBarKeyEvent(int keyCode);
+    boolean typedSearchTakesKey(int keyCode);
 
-    boolean shouldProcessSuggestionBarCodePoint(int codePoint, boolean ctrlDown);
+    boolean typedSearchTakesCodePoint(int codePoint, boolean ctrlDown);
 
     // --- Host identity ---
 

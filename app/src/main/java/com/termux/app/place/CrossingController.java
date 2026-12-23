@@ -277,7 +277,6 @@ public final class CrossingController {
         void restyleDockSurface();
 
         /** The Drawer tile laid in the dock's rows. */
-        void syncDrawerTile();
 
         /** The dock's translation the wall's travel owns, px. */
         float dockTravelTranslationPx();
@@ -982,9 +981,6 @@ public final class CrossingController {
                 // through the pass below (applyPlaceSizes).
                 if (seam.restyle()) mHost.restyleStackForDress(seam.restyleShape());
                 mHost.syncPlaceLayout();
-                // The rows it now stands carry their own half's Drawer tile, laid in while none
-                // of them shows.
-                mHost.syncDrawerTile();
                 // The slab's Dock design goes with the stack's dress, on the frame it changes
                 // halves while none of it shows — a slide in's first — so the dock rises as it
                 // rests and the settle has nothing to re-dress

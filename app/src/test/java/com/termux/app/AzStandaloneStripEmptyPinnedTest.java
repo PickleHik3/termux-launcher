@@ -21,6 +21,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import com.termux.R;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.az.AzFloatingStripPolicy;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherConfigRepository;
@@ -66,9 +67,7 @@ import java.util.concurrent.TimeUnit;
  * <p>The rail is on a side edge, so {@code PlaceChromePolicy.azRidesAppsRow} is false and
  * {@code AzPreviewTargetPolicy.resolve} sends the matches to the {@code FLOATING_STRIP}
  * ({@code AzEngine.syncAzStandaloneStrip}) rather than into the apps row. Nothing
- * along that path had a test: no case anywhere in {@code app/src/test} drives
- * {@code handleAzGestureScrub} on a standalone index, and every case that drives the scrub at all
- * ({@code SuggestionBarPageCommitTest}) seeds pinned items first and puts the row on the bottom.
+ * along that path had a test.
  *
  * <p>So this is the whole route, in one arrangement, at the reported size: the catalogue is
  * loaded, the letters are wired, a real {@code ACTION_DOWN} goes through the real window onto a
@@ -160,12 +159,12 @@ public class AzStandaloneStripEmptyPinnedTest {
      */
     @Test
     public void aFingerOnALetterWithAnEmptyRailShowsTheMatches() {
-        SuggestionBarView bar = standaloneIndex(0);
+        AppShelf shelf = standaloneIndex(0);
         AzScrubRowView letters = wireTheScrub();
 
         touchLetter(letters, FIRST_LETTER);
 
-        assertMatchesAreOnScreen(bar, FIRST_LETTER);
+        assertMatchesAreOnScreen(shelf, FIRST_LETTER);
     }
 
     /**
@@ -174,12 +173,12 @@ public class AzStandaloneStripEmptyPinnedTest {
      */
     @Test
     public void aFingerOnALetterWithTheAppsPutAwayShowsTheMatches() {
-        SuggestionBarView bar = standaloneIndex(0, appsHiddenLettersBottom());
+        AppShelf shelf = standaloneIndex(0, appsHiddenLettersBottom());
         AzScrubRowView letters = wireTheScrub();
 
         touchLetter(letters, FIRST_LETTER);
 
-        assertMatchesAreOnScreen(bar, FIRST_LETTER);
+        assertMatchesAreOnScreen(shelf, FIRST_LETTER);
     }
 
     /**
@@ -188,22 +187,16 @@ public class AzStandaloneStripEmptyPinnedTest {
      *
      * <p>The floating strip lives only while the finger is down: the release runs
      * {@code AzEngine.resetAzGestureState}, which calls {@code clearAzStandaloneStrip}
-     * (:8039) unconditionally and {@code clearDrag()} on every FX layer. The apps-row path does the
-     * opposite — the matches stay in the row after the lift until the row's own preview timeout
-     * puts them away, which is what {@code SuggestionBarPageCommitTest}'s eight-second idle in
-     * {@code aSecondScrubOfTheSameLetterFiltersTheRowAgain} is waiting for.
-     *
-     * <p>So on the reviewed arrangement a tap leaves nothing behind by design, while on a bottom
-     * apps row the same tap leaves matches standing for seconds. An {@code adb}-driven review that
-     * taps and then screenshots sees "no visible app choices" on one and choices on the other,
-     * with no code path having failed. Recorded here, not fixed (decision D5).
+     * (:8039) unconditionally and {@code clearDrag()} on every FX layer. So a
+     * tap leaves nothing behind by design, and an {@code adb}-driven review that taps and then
+     * screenshots sees "no visible app choices" with no code path having failed.
      */
     @Test
     public void theStripIsGoneTheMomentTheFingerLifts() {
-        SuggestionBarView bar = standaloneIndex(0);
+        AppShelf shelf = standaloneIndex(0);
         AzScrubRowView letters = wireTheScrub();
         touchLetter(letters, FIRST_LETTER);
-        assertMatchesAreOnScreen(bar, FIRST_LETTER);
+        assertMatchesAreOnScreen(shelf, FIRST_LETTER);
 
         liftFinger(letters, FIRST_LETTER);
 
@@ -213,35 +206,8 @@ public class AzStandaloneStripEmptyPinnedTest {
             View.GONE, screen.findViewById(R.id.apps_bar_az_label_overlay).getVisibility());
     }
 
-    /**
-     * The one thing in item 02 that is confirmed rather than reported: "is the apps row shown?"
-     * has two answers on this arrangement, and they disagree.
-     *
-     * <p>{@code PlaceChromePolicy.appsShown} is {@code EdgeStackPolicy.isShown} and nothing else,
-     * so it is true whenever the slot is not hidden — that is what the Layout miniature draws, and
-     * what {@code AzPreviewTargetPolicy} reads. {@code TermuxActivity.isDockRailShown} (:9376–9380)
-     * also demands {@code hasPinnedItems()}, and {@code syncPinnedAppsHost} (:9452–9469) keeps the
-     * rail's host away on the same condition. With nothing pinned the miniature therefore draws a
-     * rail the place does not stand — which is exactly the mismatch the review reported — and the
-     * app drawer's only pull on this arrangement ({@code mDockRailDrawerPullListener}, :9387) rides
-     * a host that is not there. Recorded, not fixed (decision D5).
-     */
-    @Test
-    public void anEmptyRailIsShownToThePolicyAndNotToTheScreen() {
-        standaloneIndex(0);
-
-        assertTrue("the miniature's answer: the rail is configured",
-            PlaceChromePolicy.appsShown(railLeftLettersBottom()));
-        assertTrue("and it is a rail, not a row",
-            PlaceChromePolicy.appsRailShown(railLeftLettersBottom()));
-        assertFalse("the screen's answer: nothing stands there",
-            (Boolean) ReflectionHelpers.callInstanceMethod(screen, "isDockRailShown"));
-        assertEquals("so the rail's host — and the drawer pull on it — is away",
-            View.GONE, screen.findViewById(R.id.place_apps_bar_host).getVisibility());
-    }
-
     /** The three links between a held letter and matches a thumb can see. */
-    private void assertMatchesAreOnScreen(SuggestionBarView bar, char letter) {
+    private void assertMatchesAreOnScreen(AppShelf shelf, char letter) {
         List<LauncherAppEntry> matches = screen.azEngine().azMatches().visible();
         assertFalse("the letter '" + letter + "' produced no candidates at all", matches.isEmpty());
         for (LauncherAppEntry entry : matches)
@@ -264,32 +230,27 @@ public class AzStandaloneStripEmptyPinnedTest {
 
     /**
      * The screen with the reported arrangement applied and {@code pinned} apps on the rail. Built
-     * the way {@code SuggestionBarPageCommitTest} builds its dock: the real
+     * from the real
      * {@code activity_termux.xml}, the real store, the real edge stacks, stood inside a window so
      * everything the views post actually runs.
      */
-    private SuggestionBarView standaloneIndex(int pinned) {
+    private AppShelf standaloneIndex(int pinned) {
         return standaloneIndex(pinned, railLeftLettersBottom());
     }
 
-    private SuggestionBarView standaloneIndex(int pinned, PlaceLayout arrangement) {
+    private AppShelf standaloneIndex(int pinned, PlaceLayout arrangement) {
         screen = Robolectric.buildActivity(TermuxActivity.class).get();
         screen.setContentView(R.layout.activity_termux);
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(screen, false);
         assertNotNull(preferences);
         ReflectionHelpers.setField(screen, "mPreferences", preferences);
 
-        SuggestionBarView bar = new SuggestionBarView(screen, null);
-        // The dock hands the row its icon; a row handed no size draws none (#135).
-        bar.setDockIconSizePx(Math.round(24f * bar.getResources().getDisplayMetrics().density));
-        ViewGroup plank = screen.findViewById(R.id.apps_bar_plank_layer);
-        plank.addView(bar, new ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        ReflectionHelpers.setField(screen, "mSuggestionBarView", bar);
+        AppShelf shelf = new AppShelf(screen.findViewById(android.R.id.content));
+        ReflectionHelpers.setField(screen, "mAppShelf", shelf);
 
-        bar.setAppDataProvider(loadedCatalogue());
-        bar.reloadAllApps();
-        List<LauncherAppEntry> catalogue = ReflectionHelpers.getField(bar, "allApps");
+        shelf.setAppDataProvider(loadedCatalogue());
+        shelf.reloadAllApps();
+        List<LauncherAppEntry> catalogue = ReflectionHelpers.getField(shelf, "allApps");
         assertNotNull(catalogue);
         assertTrue("the catalogue reached the row", catalogue.size() >= 2 * APPS_PER_LETTER);
 
@@ -297,10 +258,7 @@ public class AzStandaloneStripEmptyPinnedTest {
         for (int i = 0; i < pinned && i < catalogue.size(); i++)
             items.add(new PinnedAppItem(catalogue.get(i).appRef));
         LauncherConfigRepository.getInstance(screen).savePinnedItems(items);
-        ReflectionHelpers.setField(bar, "pinnedItems", items);
-        bar.setMaxButtonCount(3);
-        assertEquals("the rail must hold exactly what the case asked for",
-            pinned > 0, bar.hasPinnedItems());
+        ReflectionHelpers.setField(shelf, "pinnedItems", items);
 
         PlaceLayout layout = arrangement;
         PlaceLayoutStore store = ReflectionHelpers.callInstanceMethod(screen, "placeLayoutStore");
@@ -312,7 +270,6 @@ public class AzStandaloneStripEmptyPinnedTest {
         assertFalse("the arrangement must not let the index ride the row",
             PlaceChromePolicy.azRidesAppsRow(layout));
         screen.applyEdgeStacks(layout);
-        screen.syncPinnedAppsHost(layout);
         screen.applyDockLayout(screen.dockLayoutFor(layout));
         showBand(R.id.apps_bar_az_row);
         showBand(R.id.apps_bar_viewpager);
@@ -325,18 +282,15 @@ public class AzStandaloneStripEmptyPinnedTest {
         window.addView(screen.getWindow().getDecorView(),
             new FrameLayout.LayoutParams(SCREEN_WIDTH, SCREEN_HEIGHT));
         layoutWindow();
-        bar.reload();
         idle();
-        return bar;
+        return shelf;
     }
 
     /** The letters view, wired to the screen's own scrub callback the way onCreate wires it. */
     private AzScrubRowView wireTheScrub() {
-        ReflectionHelpers.callInstanceMethod(screen, "setSuggestionBarView");
+        ReflectionHelpers.callInstanceMethod(screen, "setUpAppShelf");
         ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
         ReflectionHelpers.callInstanceMethod(screen, "syncAzScrubLettersAndTint");
-        screen.mSuggestionBarView.setMaxButtonCount(3);
-        screen.mSuggestionBarView.reload();
         layoutWindow();
         idle();
         AzScrubRowView letters = ReflectionHelpers.getField(screen, "mAzScrubRowView");

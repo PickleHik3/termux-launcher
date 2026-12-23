@@ -1,8 +1,7 @@
-package com.termux.app;
+package com.termux.app.launcher;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -40,13 +39,13 @@ import org.robolectric.util.ReflectionHelpers;
 
 /**
  * #458 (Trmx decisions 2026-11-28): Reply on a notification in the held-icon card types in the card
- * itself. Pressed through the real card: the reply field has the focus in the card's own window,
- * the launcher took the system keyboard's hold first, and the notification stack never opened.
+ * itself. Pressed through the real card: the reply field has the focus in the card's own window and
+ * the launcher took the system keyboard's hold first.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w411dp-h891dp")
 @ConscryptMode(ConscryptMode.Mode.OFF)
-public class SuggestionBarHeldReplyTest {
+public class AppShelfHeldReplyTest {
 
     private static final String PACKAGE = "com.example.chat";
 
@@ -56,27 +55,22 @@ public class SuggestionBarHeldReplyTest {
     }
 
     @Test
-    public void replyInTheHeldCardTypesInTheCardAndTheStackStaysClosed() {
+    public void replyInTheHeldCardTypesInTheCard() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout root = new FrameLayout(activity);
         activity.setContentView(root);
-        SuggestionBarView bar = new SuggestionBarView(activity, null);
-        root.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 200));
+        AppShelf shelf = new AppShelf(root);
+        shelf.attach();
         View anchor = new View(activity);
         root.addView(anchor, new FrameLayout.LayoutParams(80, 80));
         idle();
         int[] imeRequests = new int[1];
-        bar.setNotificationPopupInteractionListener(new SuggestionBarView.NotificationPopupInteractionListener() {
-            @Override public void onNotificationPopupShown() { }
-            @Override public void onNotificationPopupDismissed() { }
-            @Override public void onSystemImeRequested() { imeRequests[0]++; }
-        });
-        bar.setNotificationDotsEverywhere(true);
+        shelf.setSystemImeRequest(() -> imeRequests[0]++);
         LauncherNotificationBadgeStore.onNotificationPosted(chat(activity), null);
 
-        bar.showAppMenuFor(anchor, new LauncherAppEntry(new AppRef(PACKAGE, "Main"), "Chat", null));
+        shelf.showAppMenuFor(anchor, new LauncherAppEntry(new AppRef(PACKAGE, "Main"), "Chat", null));
         idle();
-        AnchoredMenu menu = ReflectionHelpers.getField(bar, "appContextMenu");
+        AnchoredMenu menu = ReflectionHelpers.getField(shelf, "appContextMenu");
         PopupWindow card = menu.window();
         assertNotNull("the held-icon card is up", card);
         Button reply = findButton(card.getContentView(), "Reply");
@@ -91,8 +85,6 @@ public class SuggestionBarHeldReplyTest {
         assertTrue("the card's window takes the keyboard", card.isFocusable());
         assertEquals(PopupWindow.INPUT_METHOD_NEEDED, card.getInputMethodMode());
         assertTrue("the system keyboard's hold was taken first", imeRequests[0] >= 1);
-        assertNull("no hop to the notification stack",
-            ReflectionHelpers.getField(bar, "notificationPopupWindow"));
         assertTrue("the card is still the one up", card.isShowing());
     }
 

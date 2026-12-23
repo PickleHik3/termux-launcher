@@ -23,30 +23,7 @@ import static org.junit.Assert.assertNotNull;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {Build.VERSION_CODES.P}, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
-public class TermuxActivitySuggestionBarTest {
-
-    @Test
-    public void applySuggestionBarPreferences_appliesHostMaxButtons() {
-        TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
-        activity.setContentView(R.layout.activity_termux);
-        TermuxAppSharedPreferences preferences = ReflectionHelpers.callConstructor(
-            TermuxAppSharedPreferences.class,
-            ReflectionHelpers.ClassParameter.from(Context.class, activity)
-        );
-        assertNotNull(preferences);
-        ReflectionHelpers.setField(activity, "mPreferences", preferences);
-        SuggestionBarView suggestionBarView = new SuggestionBarView(activity, null);
-        activity.mSuggestionBarView = suggestionBarView;
-
-        ReflectionHelpers.callInstanceMethod(activity, "applySuggestionBarPreferences");
-
-        int appliedMax = ReflectionHelpers.getField(suggestionBarView, "maxButtonCount");
-        DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
-        int configuredMax = preferences.getAppLauncherButtonCount();
-        int expectedMax = configuredMax > 0 ? configuredMax : TermuxActivity.calculateSuggestionBarMaxButtons(metrics);
-
-        assertEquals(expectedMax, appliedMax);
-    }
+public class TermuxActivityIconPackTest {
 
     @Test
     public void refreshLauncherIconsIfPreferencesChanged_reconcilesPersistedPackChange() {
@@ -58,9 +35,9 @@ public class TermuxActivitySuggestionBarTest {
         );
         assertNotNull(preferences);
         ReflectionHelpers.setField(activity, "mPreferences", preferences);
-        activity.mSuggestionBarView = new SuggestionBarView(activity, null);
+        activity.mAppShelf = new com.termux.app.launcher.AppShelf(activity.findViewById(android.R.id.content));
 
-        ReflectionHelpers.callInstanceMethod(activity, "applySuggestionBarPreferences");
+        ReflectionHelpers.callInstanceMethod(activity, "applyAppShelfPreferences");
         int initialSignature = ReflectionHelpers.getField(activity, "mLastLauncherIconPreferencesSignature");
 
         preferences.setAppLauncherIconPackPackage("com.example.changed.iconpack");

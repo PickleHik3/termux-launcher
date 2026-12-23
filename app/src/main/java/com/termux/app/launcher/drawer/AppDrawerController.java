@@ -25,7 +25,7 @@ import com.google.android.material.color.MaterialColors;
 
 import com.termux.R;
 import com.termux.app.Spring;
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.dock.DockLayout;
 import com.termux.app.fragments.settings.termux.CategorySortNow;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
@@ -74,7 +74,7 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
  *
  * <h2>Public API</h2>
  *
- * <p>Step 6 ({@code SuggestionBarView} arbitration) drives the opening drag through:
+ * <p>Step 6 ({@code AppShelf} arbitration) drives the opening drag through:
  *
  * <ul>
  *   <li>{@link #beginDrag(float, AppDrawerGestureArbiter.Pull, AppDrawerPullGeometry.Seed)} — the
@@ -89,10 +89,6 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
  *
  * <p>and reads state through {@link #isOpen()} / {@link #isEngaged()}. {@link #close(boolean)}
  * (back press, palette summon) and {@link #closeImmediate()} (lifecycle, HOME) put it away.
- * {@link #setDockChoreographyTarget} registers the dock's own choreography sink — Step 6 implements
- * {@link AppDrawerDockChoreographyTarget#setDrawerTransitionProgress(float)} on
- * {@code SuggestionBarView} to stagger the pinned icons out; until then the controller no-ops
- * safely with no target set.
  */
 public final class AppDrawerController implements Choreographer.FrameCallback,
     AppDrawerPlaneView.Callbacks, AppDrawerContentView.Callbacks,
@@ -113,14 +109,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
          */
         int sheetsBandPx();
 
-        /** The half of the wall the drawer opens over: Home's or the Terminal's look. */
-        int restingPage();
-
         /** The one dock-geometry snapshot the seed rect, radius and inset all come off. */
         @NonNull DockLayout dockLayout();
 
         /** The launcher row the grid borrows icons, tint and launch ladder from; null before built. */
-        @Nullable SuggestionBarView suggestionBar();
+        @Nullable AppShelf appShelf();
 
         /**
          * The plane has settled open, or has finished closing and been torn down.
@@ -343,17 +336,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     }
 
     /**
-     * The dock's half of the choreography. Implemented by {@code SuggestionBarView} in Step 6: the
-     * controller owns the plane and the bands, the dock owns its own children (the pinned-icon
-     * stagger), and this is the only line between them.
-     */
-    public interface AppDrawerDockChoreographyTarget {
-
-        /** @param progress 0 = dock, 1 = full drawer */
-        void setDrawerTransitionProgress(float progress);
-    }
-
-    /**
      * Critically damped ({@code 2·√420 ≈ 41}), settling in about 260ms — the same arrival the top
      * status bar's collapse uses, and stiff enough that a committed drawer is there before the
      * finger has left the glass. Safe only because {@link Spring} substeps.
@@ -454,7 +436,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     @Nullable private FrameLayout mGlass;
     @Nullable private AppDrawerPlaneView mPlane;
     @Nullable private AppDrawerContentView mContent;
-    @Nullable private AppDrawerDockChoreographyTarget mDockTarget;
     /**
      * Registered on the host while the drawer is engaged. The system-IME fallback relayouts the
      * content root under an open plane, which moves the window bar and therefore the open rect; the
@@ -589,10 +570,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     /** True while a finger's drag owns the plane ({@link #beginDrag} took it). */
     public boolean isDragging() {
         return mDragging;
-    }
-
-    public void setDockChoreographyTarget(@Nullable AppDrawerDockChoreographyTarget target) {
-        mDockTarget = target;
     }
 
     // ------------------------------------------------------------------ gesture
@@ -1623,7 +1600,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      */
     private void buildContent(@NonNull AppDrawerPlaneView plane) {
         AppDrawerContentView content = new AppDrawerContentView(mHost.context(),
-            mHost.suggestionBar());
+            mHost.appShelf());
         content.setCallbacks(this);
         content.setTypingHook(mHost::onSystemImeRequested);
         content.setSwitchGlassSource(mHost::drawerSwitchGlass);
@@ -1700,7 +1677,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (preferences == null) return false;
         // The grid borrows its icons, tint and launch ladder from the dock; before that exists
         // there is nothing to warm.
-        if (mHost.suggestionBar() == null) return false;
+        if (mHost.appShelf() == null) return false;
         View host = mHost.findView(R.id.app_drawer_host);
         if (host == null) return false;
         if (host.getWidth() <= 0 || host.getHeight() <= 0) return deferWarmUp(host);
@@ -1781,16 +1758,16 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // Before anything is read: a keyboard still moving lands first (Host#settleKeyboardMotion).
         mHost.settleKeyboardMotion();
         FrameLayout host = mHostLayout;
-        View dock = seedView(seed);
+        View shelf = seedView(seed);
         // The landing asked for a layout it has not had: lay out the root the host and the dock
         // share (they sit in different layers), so the bounds read below are the landing's, not
         // the moving stack's.
-        layOutIfRequested(commonRoot(host, dock));
-        if (host == null || dock == null || host.getWidth() <= 0 || host.getHeight() <= 0
-            || dock.getWidth() <= 0 || dock.getHeight() <= 0) return false;
+        layOutIfRequested(commonRoot(host, shelf));
+        if (host == null || shelf == null || host.getWidth() <= 0 || host.getHeight() <= 0
+            || shelf.getWidth() <= 0 || shelf.getHeight() <= 0) return false;
 
         host.getLocationOnScreen(mHostLocation);
-        Frame dockRect = frameOf(dock);
+        Frame dockRect = frameOf(shelf);
         if (dockRect == null) return false;
         mDockRect = dockRect;
         mPullDockRect = dockRect;
@@ -1804,7 +1781,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // The seed's short side, which is the dock row's height and the rail column's width: a
         // capsule is rounded by the band it is, whichever way the band lies.
         mSeedRadiusPx = mRoundedStyle
-            ? dockLayout.capsuleCornerRadiusPx(Math.min(dock.getWidth(), dock.getHeight())) : 0f;
+            ? dockLayout.capsuleCornerRadiusPx(Math.min(shelf.getWidth(), shelf.getHeight())) : 0f;
         mOpenRadiusPx = resolveOpenRadiusPx();
 
         mOpenRect = resolveOpenRect();
@@ -1816,7 +1793,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mLiftPx = AppDrawerPullGeometry.liftPxFor(pull, dp(DOCK_LIFT_DP));
         mSlopPx = ViewConfiguration.get(mHost.context()).getScaledTouchSlop();
 
-        mAccessorySurface = isControlBarSeed(dock) ? null : dock;
+        mAccessorySurface = isControlBarSeed(shelf) ? null : shelf;
         mAppsPager = mHost.findView(R.id.apps_bar_viewpager);
         mAzRow = mHost.findView(R.id.apps_bar_az_row);
         mIndicatorBand = mHost.findView(R.id.apps_bar_indicator_band);
@@ -2029,12 +2006,12 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             default: break;
         }
         if (view != null && view.getWidth() > 0 && view.getHeight() > 0) return view;
-        View dock = mHost.findView(R.id.accessory_surface_host);
-        if (dock != null && dock.getWidth() > 0 && dock.getHeight() > 0) return dock;
+        View shelf = mHost.findView(R.id.accessory_surface_host);
+        if (shelf != null && shelf.getWidth() > 0 && shelf.getHeight() > 0) return shelf;
         // The sheet grows from the control bar, which it leaves where it is
         // ({@link #isControlBarSeed}).
         View bar = mHost.findView(R.id.control_bar);
-        return bar != null && bar.getWidth() > 0 && bar.getHeight() > 0 ? bar : dock;
+        return bar != null && bar.getWidth() > 0 && bar.getHeight() > 0 ? bar : shelf;
     }
 
     /** Whether the seed is Trmx's control bar: its rect only, never faded or lifted as v1's dock is. */
@@ -2169,10 +2146,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     /** The seed view where its layout puts it, less the lift; null when it is not showing. */
     @Nullable
     private Frame restingDockRect() {
-        View dock = mAccessorySurface;
-        if (dock == null || dock.getVisibility() != View.VISIBLE || dock.getWidth() <= 0
-            || dock.getHeight() <= 0) return null;
-        return restingFrameOf(dock);
+        View shelf = mAccessorySurface;
+        if (shelf == null || shelf.getVisibility() != View.VISIBLE || shelf.getWidth() <= 0
+            || shelf.getHeight() <= 0) return null;
+        return restingFrameOf(shelf);
     }
 
     /**
@@ -2271,7 +2248,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerContentView content = mContent;
         Frame contentRect = resolveContentBaseRect(mOpenRect);
         if (content == null || contentRect == null) return;
-        content.setDock(mHost.suggestionBar());
+        content.setShelf(mHost.appShelf());
         plane.setContentInsets(contentRect);
         mContentRect = contentRect;
         // Which keyboard the search will ask for is decided here, once per open, so a switch flipped
@@ -2460,8 +2437,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private void applyCategoryMetrics(@NonNull AppDrawerContentView content, @NonNull Frame rect,
                                       float labelHeightPx, @NonNull AppDrawerLayoutConfig config,
                                       boolean heightOnly) {
-        SuggestionBarView dock = mHost.suggestionBar();
-        int budget = dock == null ? 6 * 1024 * 1024 : dock.getRenderedIconCacheBudgetBytes();
+        AppShelf shelf = mHost.appShelf();
+        int budget = shelf == null ? 6 * 1024 * 1024 : shelf.getRenderedIconCacheBudgetBytes();
         // Sized for the keyboard-down card, never for the space the keyboard leaves: the
         // category cards keep their shape and size and scroll inside the shortened card.
         content.setCategoryMetrics(AppDrawerCategoryGridMetrics.resolve(rect.width(),
@@ -2849,8 +2826,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         applyStatusBand(p);
         mHost.setHomeContentAlpha(AppDrawerHomeCoverPolicy.homeAlpha(p));
 
-        AppDrawerDockChoreographyTarget target = mDockTarget;
-        if (target != null) target.setDrawerTransitionProgress(p);
         // Not the settled-scene capture's p = 1: that is a picture of the open drawer, not a frame.
         if (!mCapturingSettledScene) mHost.onDrawerSheetFraction(handoff, p);
     }
@@ -3158,8 +3133,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             applyBand(mStatusBarView, 0f, 0f, 1f);
             applyAlpha(mStatusInsetStripView, 1f);
             mHost.setHomeContentAlpha(1f);
-            AppDrawerDockChoreographyTarget target = mDockTarget;
-            if (target != null) target.setDrawerTransitionProgress(0f);
             mHost.onDrawerSheetFraction(0f, 0f);
             if (mHostLayout != null) {
                 mHostLayout.setAlpha(1f);

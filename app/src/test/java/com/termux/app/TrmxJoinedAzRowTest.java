@@ -22,6 +22,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import com.termux.R;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.page.PageKind;
@@ -101,10 +102,9 @@ public class TrmxJoinedAzRowTest {
             ((com.termux.app.place.ResolvedArrangement)
                 ReflectionHelpers.callInstanceMethod(screen, "arrangement")).azIndexShown());
 
-        ReflectionHelpers.callInstanceMethod(screen, "setSuggestionBarView");
+        ReflectionHelpers.callInstanceMethod(screen, "setUpAppShelf");
         ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
         ReflectionHelpers.callInstanceMethod(screen, "syncAzScrubLettersAndTint");
-        screen.mSuggestionBarView.reload();
         layoutWindow();
         idle();
 
@@ -138,10 +138,9 @@ public class TrmxJoinedAzRowTest {
     @Test
     public void theJoinedRowFansTheLettersAppsOnScreen() {
         AzScrubRowView joined = homeWithTheJoinedRow();
-        ReflectionHelpers.callInstanceMethod(screen, "setSuggestionBarView");
+        ReflectionHelpers.callInstanceMethod(screen, "setUpAppShelf");
         ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
         ReflectionHelpers.callInstanceMethod(screen, "syncAzScrubLettersAndTint");
-        screen.mSuggestionBarView.reload();
         layoutWindow();
         idle();
 
@@ -203,14 +202,10 @@ public class TrmxJoinedAzRowTest {
             .commit();
         ReflectionHelpers.setField(screen, "mPreferences", preferences);
 
-        SuggestionBarView bar = new SuggestionBarView(screen, null);
-        bar.setDockIconSizePx(24);
-        ViewGroup plank = screen.findViewById(R.id.apps_bar_plank_layer);
-        plank.addView(bar, new ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        ReflectionHelpers.setField(screen, "mSuggestionBarView", bar);
-        bar.setAppDataProvider(loadedCatalogue());
-        bar.reloadAllApps();
+        AppShelf shelf = new AppShelf(screen.findViewById(android.R.id.content));
+        ReflectionHelpers.setField(screen, "mAppShelf", shelf);
+        shelf.setAppDataProvider(loadedCatalogue());
+        shelf.reloadAllApps();
 
         PlaceLayout layout = indexHidden();
         PlaceLayoutStore store = ReflectionHelpers.callInstanceMethod(screen, "placeLayoutStore");
@@ -219,7 +214,6 @@ public class TrmxJoinedAzRowTest {
                 for (Element element : Element.values())
                     store.setSlot(orientation, element, layout.slot(element));
         screen.applyEdgeStacks(layout);
-        screen.syncPinnedAppsHost(layout);
         screen.applyDockLayout(screen.dockLayoutFor(layout));
 
         AzScrubRowView joined = new AzScrubRowView(screen);

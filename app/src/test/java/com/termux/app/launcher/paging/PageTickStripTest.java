@@ -14,16 +14,6 @@ public class PageTickStripTest {
     private static final float DENSITY = 2.75f;
 
     @Test
-    public void capsulesOverTheWallpaperTakeItsGround() {
-        // Above the slab: the bare wallpaper.
-        assertTrue(PageTickStrip.standsOnWallpaper(true, true));
-        // In the slab's own air: the dock surface.
-        assertFalse(PageTickStrip.standsOnWallpaper(true, false));
-        // Off the dock the host's surface stands, whatever the dock's style.
-        assertFalse(PageTickStrip.standsOnWallpaper(false, true));
-    }
-
-    @Test
     public void theTickNearestThePageIsTheLongOne() {
         float[] lengths = PageTickStrip.lengthsPx(3, 1f, DENSITY);
         assertEquals(3, lengths.length);
@@ -109,14 +99,6 @@ public class PageTickStripTest {
             PageTickStrip.ticksLeadRow(Edge.RIGHT, true));
         assertFalse("under a row lying along the top", PageTickStrip.ticksLeadRow(Edge.TOP, true));
         assertFalse("right of a left-hand rail", PageTickStrip.ticksLeadRow(Edge.LEFT, true));
-    }
-
-    @Test
-    public void theStripRunsTheWayItsRowDoes() {
-        assertTrue(PageTickStrip.verticalOn(Edge.LEFT));
-        assertTrue(PageTickStrip.verticalOn(Edge.RIGHT));
-        assertFalse(PageTickStrip.verticalOn(Edge.TOP));
-        assertFalse(PageTickStrip.verticalOn(Edge.BOTTOM));
     }
 
     @Test

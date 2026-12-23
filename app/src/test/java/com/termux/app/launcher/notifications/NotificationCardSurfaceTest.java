@@ -71,27 +71,12 @@ public class NotificationCardSurfaceTest {
     // ------------------------------------------------------------------ building
 
     @Test
-    public void buildContent_headerCountsOnlyWhenThereIsMoreThanOneCard() {
-        NotificationCardSurface.Content single = surface.buildContent(
-            "Signal", new ColorDrawable(0xFF00FF00),
-            Collections.singletonList(notification("Ann", "hi", null, true)));
-        assertEquals("Signal", header(single).getText().toString());
-
-        NotificationCardSurface.Content two = surface.buildContent("Signal", null,
-            Arrays.asList(notification("Ann", "hi", null, true),
+    public void card_showsTitleAndText() {
+        LinearLayout content = cards(Arrays.asList(notification("Ann", "see you at six", null, true),
                 notification("Bob", "yo", null, true)));
-        assertEquals("Signal · 2", header(two).getText().toString());
-    }
-
-    @Test
-    public void buildContent_showsTitleAndTextAndDividesTheStack() {
-        NotificationCardSurface.Content content = surface.buildContent("Signal", null,
-            Arrays.asList(notification("Ann", "see you at six", null, true),
-                notification("Bob", "yo", null, true)));
-        // header + card + divider + card
-        assertEquals(4, content.shell.getChildCount());
+        assertEquals(2, content.getChildCount());
         List<String> texts = new ArrayList<>();
-        collectText(content.shell, texts);
+        collectText(content, texts);
         assertTrue(texts.contains("Ann"));
         assertTrue(texts.contains("see you at six"));
         assertTrue(texts.contains("Bob"));
@@ -99,34 +84,14 @@ public class NotificationCardSurfaceTest {
     }
 
     @Test
-    public void buildContent_onlyClearableCardsOfferDismissAndSwipe() {
-        NotificationCardSurface.Content clearable = surface.buildContent("Signal", null,
-            Collections.singletonList(notification("Ann", "hi", null, true)));
-        assertTrue(buttonTitles(clearable.shell).contains("Dismiss"));
+    public void card_onlyClearableCardsOfferDismissAndSwipe() {
+        LinearLayout clearable = cards(Collections.singletonList(notification("Ann", "hi", null, true)));
+        assertTrue(buttonTitles(clearable).contains("Dismiss"));
 
-        NotificationCardSurface.Content ongoing = surface.buildContent("Signal", null,
-            Collections.singletonList(notification("Ann", "hi", null, false)));
-        assertFalse(buttonTitles(ongoing.shell).contains("Dismiss"));
+        LinearLayout ongoing = cards(Collections.singletonList(notification("Ann", "hi", null, false)));
+        assertFalse(buttonTitles(ongoing).contains("Dismiss"));
         // Swipe disabled: the frame refuses the stream outright so the card's own content keeps it.
-        assertFalse(swipeFrame(ongoing.shell, 0).onTouchEvent(down(0f, 0f)));
-    }
-
-    @Test
-    public void buildContent_replyTargetIsTheFirstFreeFormActionOfEachCard() {
-        StatusBarNotification withReply = notification("Ann", "hi",
-            new Notification.Action[]{
-                action("Mark read", null),
-                action("Reply", freeform("reply_key")),
-                action("Reply later", freeform("second_key"))
-            }, true);
-        NotificationCardSurface.Content content = surface.buildContent("Signal", null,
-            Arrays.asList(notification("Bob", "yo", null, true), withReply));
-        assertEquals(1, content.replyTargets.size());
-        NotificationCardSurface.ReplyTarget target = content.replyTargets.get(0);
-        assertEquals("Reply", target.action.title.toString());
-        assertEquals("reply_key", target.freeform.getResultKey());
-        assertEquals("Ann", target.recipient.toString());
-        assertSame(withReply, target.sbn);
+        assertFalse(swipeFrame(ongoing, 0).onTouchEvent(down(0f, 0f)));
     }
 
     // ------------------------------------------------------------------ dismiss
@@ -134,9 +99,8 @@ public class NotificationCardSurfaceTest {
     @Test
     public void dismissCard_cancelsTheSystemNotificationAndHidesTheCard() {
         StatusBarNotification sbn = notification("Ann", "hi", null, true);
-        NotificationCardSurface.Content content = surface.buildContent("Signal", null,
-            Collections.singletonList(sbn));
-        View card = swipeFrame(content.shell, 0).getChildAt(0);
+        LinearLayout content = cards(Collections.singletonList(sbn));
+        View card = swipeFrame(content, 0).getChildAt(0);
 
         surface.dismissCard(card, sbn);
 
@@ -161,9 +125,8 @@ public class NotificationCardSurfaceTest {
     @Test
     public void dismissButton_clearsTheCard() {
         StatusBarNotification sbn = notification("Ann", "hi", null, true);
-        NotificationCardSurface.Content content = surface.buildContent("Signal", null,
-            Collections.singletonList(sbn));
-        button(content.shell, "Dismiss").performClick();
+        LinearLayout content = cards(Collections.singletonList(sbn));
+        button(content, "Dismiss").performClick();
         assertEquals(Collections.singletonList(sbn.getKey()), host.cancelled);
     }
 
@@ -218,45 +181,6 @@ public class NotificationCardSurfaceTest {
 
     // ------------------------------------------------------------------ badges
 
-    @Test
-    public void badge_showsOnlyForACellWhosePackageHasAnActiveNotification() {
-        Set<String> active = new HashSet<>(Arrays.asList("com.signal", "com.mail"));
-        assertTrue(NotificationBadgeFrame.hasActiveBadge(true,
-            Collections.singleton("com.signal"), active));
-        assertFalse(NotificationBadgeFrame.hasActiveBadge(true,
-            Collections.singleton("com.other"), active));
-        // A folder cell stands for several packages: one badged app is enough.
-        assertTrue(NotificationBadgeFrame.hasActiveBadge(true,
-            new HashSet<>(Arrays.asList("com.other", "com.mail")), active));
-        // Badges off, an empty cell, or nothing active at all: no dot.
-        assertFalse(NotificationBadgeFrame.hasActiveBadge(false,
-            Collections.singleton("com.signal"), active));
-        assertFalse(NotificationBadgeFrame.hasActiveBadge(true,
-            Collections.emptySet(), active));
-        assertFalse(NotificationBadgeFrame.hasActiveBadge(true,
-            Collections.singleton("com.signal"), Collections.emptySet()));
-    }
-
-    @Test
-    public void badgeFrame_readsTheHostsLiveStateRatherThanASnapshot() {
-        RecordingBadgeStyle style = new RecordingBadgeStyle();
-        NotificationBadgeFrame frame = new NotificationBadgeFrame(context, style);
-        frame.setBadgePackages(Collections.singleton("com.signal"));
-        frame.measure(View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
-        frame.layout(0, 0, 120, 120);
-
-        frame.draw(new android.graphics.Canvas(
-            android.graphics.Bitmap.createBitmap(120, 120, android.graphics.Bitmap.Config.ARGB_8888)));
-        assertTrue(style.fillReads > 0);
-
-        style.active = Collections.emptySet();
-        style.fillReads = 0;
-        frame.draw(new android.graphics.Canvas(
-            android.graphics.Bitmap.createBitmap(120, 120, android.graphics.Bitmap.Config.ARGB_8888)));
-        assertEquals(0, style.fillReads);
-    }
-
     // ------------------------------------------------------------------ free-form selection
 
     @Test
@@ -288,35 +212,31 @@ public class NotificationCardSurfaceTest {
 
     @Test
     public void tappingReply_replacesTheActionRowWithAComposerTheHostThenOwns() {
-        NotificationCardSurface.Content content = surface.buildContent("Signal", null,
-            Collections.singletonList(notification("Ann", "hi",
+        LinearLayout content = cards(Collections.singletonList(notification("Ann", "hi",
                 new Notification.Action[]{action("Reply", freeform("reply_key"))}, true)));
-        button(content.shell, "Reply").performClick();
+        button(content, "Reply").performClick();
 
         assertNotNull(listener.composer);
         assertEquals(1, listener.composerOpenCount);
         assertEquals("Reply to Ann", listener.composer.getHint().toString());
-        // The composer took the action row's place inside the same host.
-        assertSame(listener.composer.getParent().getParent(),
-            content.replyTargets.get(0).actionHost);
+        assertFalse("the composer took the action row's place",
+            buttonTitles(content).contains("Reply"));
     }
 
     @Test
     public void composer_hintFallsBackToTheRemoteInputLabelWithoutARecipient() {
-        NotificationCardSurface.Content content = surface.buildContent("Signal", null,
-            Collections.singletonList(notification(null, "hi",
+        LinearLayout content = cards(Collections.singletonList(notification(null, "hi",
                 new Notification.Action[]{action("Reply", freeform("reply_key", "Message"))}, true)));
-        surface.beginReply(content.replyTargets.get(0));
+        button(content, "Reply").performClick();
         assertEquals("Message", listener.composer.getHint().toString());
     }
 
     @Test
     public void composer_sendStaysDisabledUntilThereIsSomethingToSend() {
-        NotificationCardSurface.Content content = surface.buildContent("Signal", null,
-            Collections.singletonList(notification("Ann", "hi",
+        LinearLayout content = cards(Collections.singletonList(notification("Ann", "hi",
                 new Notification.Action[]{action("Reply", freeform("reply_key"))}, true)));
-        surface.beginReply(content.replyTargets.get(0));
-        Button send = button(content.shell, "Send");
+        button(content, "Reply").performClick();
+        Button send = button(content, "Send");
         assertFalse(send.isEnabled());
         listener.composer.setText("   ");
         assertFalse(send.isEnabled());
@@ -328,10 +248,9 @@ public class NotificationCardSurfaceTest {
 
     @Test
     public void composer_touchAsksTheHostForTheImeAgain() {
-        NotificationCardSurface.Content content = surface.buildContent("Signal", null,
-            Collections.singletonList(notification("Ann", "hi",
+        LinearLayout content = cards(Collections.singletonList(notification("Ann", "hi",
                 new Notification.Action[]{action("Reply", freeform("reply_key"))}, true)));
-        surface.beginReply(content.replyTargets.get(0));
+        button(content, "Reply").performClick();
         assertEquals(0, listener.imeRequests);
         listener.composer.dispatchTouchEvent(down(0f, 0f));
         assertEquals(1, listener.imeRequests);
@@ -371,12 +290,11 @@ public class NotificationCardSurfaceTest {
 
     @Test
     public void composerSend_sendsTheTypedReply() {
-        NotificationCardSurface.Content content = surface.buildContent("Signal", null,
-            Collections.singletonList(notification("Ann", "hi",
+        LinearLayout content = cards(Collections.singletonList(notification("Ann", "hi",
                 new Notification.Action[]{action("Reply", freeform("reply_key"))}, true)));
-        surface.beginReply(content.replyTargets.get(0));
+        button(content, "Reply").performClick();
         listener.composer.setText("later");
-        button(content.shell, "Send").performClick();
+        button(content, "Send").performClick();
         assertEquals(Collections.singletonList("later"), listener.repliesSent);
     }
 
@@ -386,9 +304,8 @@ public class NotificationCardSurfaceTest {
     public void plainAction_firesItsIntentWithoutClosingThePopup() {
         StatusBarNotification sbn = notification("Ann", "hi",
             new Notification.Action[]{action("Mark read", null)}, true);
-        NotificationCardSurface.Content content = surface.buildContent("Signal", null,
-            Collections.singletonList(sbn));
-        button(content.shell, "Mark read").performClick();
+        LinearLayout content = cards(Collections.singletonList(sbn));
+        button(content, "Mark read").performClick();
         assertEquals(1, listener.actionsInvoked);
         assertEquals(0, listener.popupDismissRequests);
         assertNotNull(lastBroadcast());
@@ -399,10 +316,9 @@ public class NotificationCardSurfaceTest {
         StatusBarNotification sbn = notification("Ann", "hi", null, true);
         sbn.getNotification().contentIntent = pendingIntent();
         sbn.getNotification().flags |= Notification.FLAG_AUTO_CANCEL;
-        NotificationCardSurface.Content content = surface.buildContent("Signal", null,
-            Collections.singletonList(sbn));
+        LinearLayout content = cards(Collections.singletonList(sbn));
 
-        View card = swipeFrame(content.shell, 0).getChildAt(0);
+        View card = swipeFrame(content, 0).getChildAt(0);
         ((ViewGroup) card).getChildAt(0).performClick();
 
         assertEquals(1, listener.contentIntents);
@@ -415,9 +331,8 @@ public class NotificationCardSurfaceTest {
     public void tappingTheBody_leavesANonAutoCancelNotificationAlone() {
         StatusBarNotification sbn = notification("Ann", "hi", null, true);
         sbn.getNotification().contentIntent = pendingIntent();
-        NotificationCardSurface.Content content = surface.buildContent("Signal", null,
-            Collections.singletonList(sbn));
-        ((ViewGroup) swipeFrame(content.shell, 0).getChildAt(0)).getChildAt(0).performClick();
+        LinearLayout content = cards(Collections.singletonList(sbn));
+        ((ViewGroup) swipeFrame(content, 0).getChildAt(0)).getChildAt(0).performClick();
         assertTrue(host.cancelled.isEmpty());
         assertEquals(1, listener.popupDismissRequests);
     }
@@ -425,47 +340,6 @@ public class NotificationCardSurfaceTest {
     // ------------------------------------------------------------------ highlight
 
     // ------------------------------------------------------------------ rules
-
-    @Test
-    public void autoOpenReply_appliesToTheNewestReplyCapableCard() {
-        assertFalse(NotificationCardSurface.shouldAutoOpenReply(0));
-        assertTrue(NotificationCardSurface.shouldAutoOpenReply(1));
-        assertTrue(NotificationCardSurface.shouldAutoOpenReply(5));
-    }
-
-    @Test
-    public void keyChange_neverThrowsAwayAHalfTypedReply() {
-        assertTrue(NotificationCardSurface.shouldDismissOnKeyChange(true, false));
-        assertFalse(NotificationCardSurface.shouldDismissOnKeyChange(true, true));
-        assertFalse(NotificationCardSurface.shouldDismissOnKeyChange(false, false));
-        assertFalse(NotificationCardSurface.shouldDismissOnKeyChange(false, true));
-    }
-
-    @Test
-    public void adaptiveWidth_growsForActionsAndStaysWithinTheMenuBounds() {
-        assertEquals(500, NotificationCardSurface.adaptiveWidth(500, 320, 240, 900));
-        assertEquals(680, NotificationCardSurface.adaptiveWidth(500, 680, 240, 900));
-        assertEquals(900, NotificationCardSurface.adaptiveWidth(500, 1100, 240, 900));
-        assertEquals(240, NotificationCardSurface.adaptiveWidth(100, 100, 240, 900));
-    }
-
-    @Test
-    public void preferredWidth_isHalfTheScreenForOneQuietCardAndWiderForAStack() {
-        int screenWidth = context.getResources().getDisplayMetrics().widthPixels;
-        int single = surface.preferredWidth(
-            Collections.singletonList(notification("Ann", "hi", null, false)));
-        assertEquals(screenWidth / 2, single);
-
-        int stack = surface.preferredWidth(Arrays.asList(
-            notification("Ann", "hi", null, false), notification("Bob", "yo", null, false)));
-        assertTrue(stack > single);
-
-        // A single conversation with a reply action gets a wider composer.
-        int replyable = surface.preferredWidth(Collections.singletonList(
-            notification("Ann", "hi",
-                new Notification.Action[]{action("Reply", freeform("reply_key"))}, false)));
-        assertTrue(replyable > single);
-    }
 
     // ------------------------------------------------------------------ fixtures
 
@@ -544,8 +418,12 @@ public class NotificationCardSurfaceTest {
         return MotionEvent.obtain(0L, 32L, MotionEvent.ACTION_UP, x, y, 0);
     }
 
-    private static TextView header(NotificationCardSurface.Content content) {
-        return (TextView) content.shell.getChildAt(0);
+    /** The cards of {@code notifications} one under another, as the App menu lists them. */
+    private LinearLayout cards(List<StatusBarNotification> notifications) {
+        LinearLayout shell = new LinearLayout(context);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        for (StatusBarNotification sbn : notifications) surface.addCard(shell, sbn);
+        return shell;
     }
 
     private static SwipeDismissFrame swipeFrame(LinearLayout shell, int index) {
@@ -623,19 +501,12 @@ public class NotificationCardSurfaceTest {
         @Override public int dp(int value) {
             return Math.round(value * context.getResources().getDisplayMetrics().density);
         }
-        @Override public float density() {
-            return context.getResources().getDisplayMetrics().density;
-        }
         @Override public int textColor() { return 0xFFFFFFFF; }
         @Override public int subtleTextColor() { return 0xFFAAAAAA; }
         @Override public int panelColor() { return 0xFF202020; }
         @Override public int outlineColor() { return 0xFF404040; }
-        @Override public int highlightAccentColor() { return 0xFF8080FF; }
         @Override public int sendButtonTextColor() { return 0xFF000000; }
         @Override public int sendButtonBackgroundColor() { return 0xFFC0C0FF; }
-        @Override public void post(@androidx.annotation.NonNull Runnable action) {
-            pending.add(action);
-        }
         @Override public void postDelayed(@androidx.annotation.NonNull Runnable action,
                                           long delayMs) {
             pending.add(action);
@@ -689,19 +560,5 @@ public class NotificationCardSurfaceTest {
         @Override public void onPopupDismissRequested() {
             popupDismissRequests++;
         }
-    }
-
-    private static final class RecordingBadgeStyle implements NotificationBadgeFrame.Style {
-        Set<String> active = new HashSet<>(Collections.singletonList("com.signal"));
-        int fillReads;
-
-        @Override public boolean badgesEnabled() { return true; }
-        @androidx.annotation.NonNull @Override public Set<String> activeBadgePackages() {
-            return active;
-        }
-        @Override public int badgeFillColor() { fillReads++; return 0xFFFF0000; }
-        @Override public int badgeStrokeColor() { return 0xFF000000; }
-        @Override public int iconSizePx() { return 48; }
-        @Override public float density() { return 3f; }
     }
 }

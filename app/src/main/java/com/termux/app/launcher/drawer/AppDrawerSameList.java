@@ -3,7 +3,7 @@ package com.termux.app.launcher.drawer;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
 import java.util.List;
@@ -65,9 +65,9 @@ final class AppDrawerSameList {
 
     /**
      * What a cell takes from the Dock when it binds, as one number to compare: the Dock's
-     * {@link SuggestionBarView#cellLookRevision()}, or -1 with no Dock.
+     * {@link AppShelf#cellLookRevision()}, or -1 with no Dock.
      */
-    static int lookOf(@Nullable SuggestionBarView dock) {
-        return dock == null ? -1 : dock.cellLookRevision();
+    static int lookOf(@Nullable AppShelf shelf) {
+        return shelf == null ? -1 : shelf.cellLookRevision();
     }
 }

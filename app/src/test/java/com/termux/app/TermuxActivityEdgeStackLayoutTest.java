@@ -370,105 +370,13 @@ public class TermuxActivityEdgeStackLayoutTest {
 
     // ------------------------------------------------------ the air around a row standing alone
 
-    /** A bar holding enough to stand anywhere, where the activity's own setup would have put it. */
-    private static SuggestionBarView lendBar(TermuxActivity activity) {
-        SuggestionBarView bar = new SuggestionBarView(activity, null);
-        // The dock hands the row its icon; a row handed no size draws none (#135).
-        bar.setDockIconSizePx(Math.round(24f * bar.getResources().getDisplayMetrics().density));
-        List<PinnedItem> pinned = new ArrayList<>();
-        for (int i = 0; i < 6; i++)
-            pinned.add(new PinnedAppItem(new AppRef("com.example.app" + i, "Main")));
-        ReflectionHelpers.setField(bar, "pinnedItems", pinned);
-        ViewGroup plank = activity.findViewById(R.id.apps_bar_plank_layer);
-        plank.addView(bar, new ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        ReflectionHelpers.setField(activity, "mSuggestionBarView", bar);
-        return bar;
-    }
-
-    /** The screen with a preference store attached, so the rows have their real heights. */
-    private TermuxActivity dressed() {
-        TermuxActivity activity = inflate();
-        TermuxAppSharedPreferences preferences =
-            TermuxAppSharedPreferences.build(activity, false);
-        assertNotNull(preferences);
-        ReflectionHelpers.setField(activity, "mPreferences", preferences);
-        lendBar(activity);
-        return activity;
-    }
-
     /** Stands the row on {@code edge} the way one whole layout pass would. */
     private static void standRow(TermuxActivity activity, PlaceLayout layout) {
         activity.applyEdgeStacks(layout);
-        activity.syncPinnedAppsHost(layout);
         activity.syncOffDockPlank(layout);
         // The ticks are INVISIBLE rather than gone on one page: the row claims the same band
         // whether or not it happens to be paging.
         activity.findViewById(R.id.place_apps_bar_indicator).setVisibility(View.INVISIBLE);
-    }
-
-    @Test
-    public void aLoneRowOnItsPlankIsTheIconTheTicksAndTheAir() {
-        // The complaint: the plank kept a bar's margin outside its sheet AND the dock's own row
-        // padding inside it, so a row of one icon claimed the better part of an inch.
-        TermuxActivity activity = dressed();
-        standRow(activity, layoutWith(Element.APPS, Edge.TOP));
-        laidOutColumn(activity, 1080, 1370);
-
-        float density = activity.getResources().getDisplayMetrics().density;
-        // Updated with a reason: a lone row that carries ticks matches their band on the other
-        // side too. The 4dp sliver there set the icons against the rim and read bottom-heavy.
-        int airPx = DockLayoutPolicy.rowAirPx(true, true, density);
-        int stripPx = DockLayoutPolicy.stripBandPx(true, density);
-        assertEquals(stripPx, airPx);
-        assertEquals(stripPx, DockLayoutPolicy.rowTickSideAirPx(true, true, density));
-        assertTrue(airPx > DockLayoutPolicy.loneRowAirPx(density));
-        View plank = activity.findViewById(R.id.place_off_dock_plank_host);
-        View scroll = activity.findViewById(R.id.place_apps_bar_scroll);
-        View ticks = activity.findViewById(R.id.place_apps_bar_indicator);
-
-        assertEquals("the air is inside the sheet now, not around it", 0, plank.getPaddingTop());
-        assertEquals(0, plank.getPaddingBottom());
-        // The row is the band next to the canvas up here, so the ticks take the canvas side, which
-        // on the top edge is under the icons. The row keeps the strip's band over them and nothing here.
-        assertEquals(airPx, scroll.getPaddingTop());
-        assertEquals(0, scroll.getPaddingBottom());
-        assertEquals("the ticks claim their band", stripPx, ticks.getHeight());
-
-        int iconPx = scroll.getHeight() - airPx;
-        assertTrue("there is an icon in there: " + iconPx, iconPx > 0);
-        assertEquals("the plank is the icon, the air over it and the ticks' band",
-            iconPx + airPx + stripPx, plank.getHeight());
-    }
-
-    @Test
-    public void aPlankSharedWithTheIndexKeepsTheAirItAlwaysHad() {
-        TermuxActivity activity = dressed();
-        standRow(activity, layoutWith(Element.APPS, Element.AZ, Edge.TOP));
-        laidOutColumn(activity, 1080, 1370);
-
-        float density = activity.getResources().getDisplayMetrics().density;
-        int marginPx = Math.round(density * DockLayoutPolicy.DOCK_RAIL_EDGE_MARGIN_DP);
-        View plank = activity.findViewById(R.id.place_off_dock_plank_host);
-        View scroll = activity.findViewById(R.id.place_apps_bar_scroll);
-        assertEquals("two bars on one sheet keep the margin every bar off the dock keeps",
-            marginPx, plank.getPaddingTop());
-        assertEquals(marginPx, plank.getPaddingBottom());
-        assertTrue("and the row keeps the dock's own padding inside it",
-            scroll.getPaddingTop() > DockLayoutPolicy.loneRowAirPx(density));
-    }
-
-    @Test
-    public void aRailKeepsTheSameAirTurnedOnItsSide() {
-        TermuxActivity activity = dressed();
-        standRow(activity, layoutWith(Element.APPS, Edge.LEFT));
-        int airPx = DockLayoutPolicy.loneRowAirPx(
-            activity.getResources().getDisplayMetrics().density);
-        View scroll = activity.findViewById(R.id.place_apps_bar_scroll);
-        assertEquals(airPx, scroll.getPaddingLeft());
-        assertEquals(airPx, scroll.getPaddingRight());
-        assertEquals(airPx, scroll.getPaddingTop());
-        assertEquals(airPx, scroll.getPaddingBottom());
     }
 
     // ------------------------------------------------------------------ the seams on the plank

@@ -1,4 +1,4 @@
-package com.termux.app;
+package com.termux.app.launcher;
 
 import android.app.Activity;
 import android.app.Application;
@@ -55,7 +55,7 @@ import static org.junit.Assert.assertTrue;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {Build.VERSION_CODES.P}, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
-public class SuggestionBarDrawerLaunchTest {
+public class AppShelfLaunchTest {
 
     private static final String PACKAGE = "com.example.drawerapp";
     private static final String ACTIVITY = "com.example.drawerapp.Main";
@@ -63,17 +63,19 @@ public class SuggestionBarDrawerLaunchTest {
     private Application application;
     private ActivityController<Activity> controller;
     private Activity activity;
-    private SuggestionBarView row;
+    private AppShelf shelf;
 
     @Before
     public void setUp() {
         application = RuntimeEnvironment.getApplication();
-        // The row has to be attached to a window: the touch-launch delay goes through
+        // The host has to be attached to a window: the touch-launch delay goes through
         // View.postDelayed, which parks the runnable in a detached view's run queue forever.
         controller = Robolectric.buildActivity(Activity.class).setup();
         activity = controller.get();
-        row = new SuggestionBarView(activity, null);
-        activity.setContentView(row, new ViewGroup.LayoutParams(720, 160));
+        View host = new View(activity);
+        activity.setContentView(host, new ViewGroup.LayoutParams(720, 160));
+        shelf = new AppShelf(host);
+        shelf.attach();
         idle(0);
     }
 
@@ -87,10 +89,10 @@ public class SuggestionBarDrawerLaunchTest {
         View cell = cell();
         LauncherAppEntry entry = entry(false, -1);
 
-        assertTrue(row.launchEntryFromDrawer(cell, entry));
+        assertTrue(shelf.launchEntryFromDrawer(cell, entry));
 
         // launchEntryFromTouch defers the launch by the press-animation window; launchEntry does not.
-        assertNull("the launch must be deferred like the dock's", nextStartedActivity());
+        assertNull("the launch must wait for the press animation", nextStartedActivity());
         idle(200);
 
         Intent started = nextStartedActivity();
@@ -100,26 +102,13 @@ public class SuggestionBarDrawerLaunchTest {
     }
 
     @Test
-    public void aDrawerCell_neverBecomesTheDocksLaunchAnimationTarget() {
-        View cell = cell();
-
-        row.launchEntryFromDrawer(cell, entry(false, -1));
-        idle(200);
-
-        Map<String, ?> byComponent = ReflectionHelpers.getField(row, "launchTargetViews");
-        Map<String, ?> byPackage = ReflectionHelpers.getField(row, "launchTargetViewsByPackage");
-        assertTrue("a drawer cell must not claim the dock's launch target slot", byComponent.isEmpty());
-        assertTrue("a drawer cell must not claim the dock's launch target slot", byPackage.isEmpty());
-    }
-
-    @Test
     public void aClonedProfileEntry_takesTheProfileBranch() {
         View cell = cell();
         // clonedProfile with userId < 0: the profile launcher refuses immediately, and the ordinary
         // ladder must never pick the launch up behind it.
         LauncherAppEntry cloned = entry(true, -1);
 
-        row.launchEntryFromDrawer(cell, cloned);
+        shelf.launchEntryFromDrawer(cell, cloned);
         idle(200);
 
         assertNull("a clone entry must not fall through to the package-manager ladder",
@@ -129,7 +118,7 @@ public class SuggestionBarDrawerLaunchTest {
         // The same component without the clone flag does launch, so the refusal above is the branch
         // and not a broken fixture.
         LauncherAppEntry ordinary = entry(false, -1);
-        row.launchEntryFromDrawer(cell, ordinary);
+        shelf.launchEntryFromDrawer(cell, ordinary);
         idle(200);
         assertNotNull(nextStartedActivity());
         assertEquals(1, launchCount(ordinary));
@@ -137,7 +126,7 @@ public class SuggestionBarDrawerLaunchTest {
 
     @Test
     public void aNullEntry_isRefusedRatherThanLaunched() {
-        assertFalse(row.launchEntryFromDrawer(cell(), null));
+        assertFalse(shelf.launchEntryFromDrawer(cell(), null));
         idle(200);
         assertNull(nextStartedActivity());
     }
@@ -147,7 +136,7 @@ public class SuggestionBarDrawerLaunchTest {
         Settings.Global.putFloat(application.getContentResolver(),
             Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
 
-        row.launchEntryFromDrawer(cell(), entry(false, -1));
+        shelf.launchEntryFromDrawer(cell(), entry(false, -1));
 
         assertNotNull("with animations disabled there is nothing to wait for", nextStartedActivity());
     }
@@ -167,7 +156,7 @@ public class SuggestionBarDrawerLaunchTest {
     }
 
     private int launchCount(LauncherAppEntry entry) {
-        LauncherUsageStatsStore store = ReflectionHelpers.getField(row, "usageStatsStore");
+        LauncherUsageStatsStore store = ReflectionHelpers.getField(shelf, "usageStatsStore");
         if (store == null) return 0;
         Map<String, ?> usage = ReflectionHelpers.getField(store, "usageByStableId");
         Object stat = usage.get(entry.appRef.stableId());

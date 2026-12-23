@@ -1,4 +1,4 @@
-package com.termux.app;
+package com.termux.app.launcher.icon;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -17,10 +17,12 @@ import android.provider.Settings;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.annotation.Nullable;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.ReducedMotion;
 import com.termux.app.chrome.ChromeInk;
 import com.termux.app.chrome.ChromeShade;
 import com.termux.app.chrome.OnGlass;
@@ -65,7 +67,7 @@ public final class FocusOutlineRenderer {
      * ring findable without looking for it.</p>
      */
     @androidx.annotation.VisibleForTesting
-    static float haloAlpha(@ColorInt int accent) {
+    public static float haloAlpha(@ColorInt int accent) {
         int opaqueAccent = OnGlass.opaque(accent);
         ChromeInk.Polarity polarity = ChromeShade.polarity();
         int glass = ChromeShade.nominalGlass();
@@ -82,14 +84,14 @@ public final class FocusOutlineRenderer {
         return sHaloAlpha;
     }
 
-    static final class Visual {
-        @NonNull final Bitmap crispMask;
-        @NonNull final Bitmap haloMask;
-        final int sourceWidth;
-        final int sourceHeight;
-        final int outerPadding;
+    public static final class Visual {
+        @NonNull public final Bitmap crispMask;
+        @NonNull public final Bitmap haloMask;
+        public final int sourceWidth;
+        public final int sourceHeight;
+        public final int outerPadding;
 
-        Visual(@NonNull Bitmap crispMask, @NonNull Bitmap haloMask,
+        public Visual(@NonNull Bitmap crispMask, @NonNull Bitmap haloMask,
                int sourceWidth, int sourceHeight, int outerPadding) {
             this.crispMask = crispMask;
             this.haloMask = haloMask;
@@ -99,77 +101,9 @@ public final class FocusOutlineRenderer {
         }
     }
 
-    static final class RenderPaints {
-        final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        final Paint crisp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    }
-
-    /** Drawable adapter used by ImageView foreground focus; drawing still goes through {@link #draw}. */
-    static final class OutlineDrawable extends Drawable {
-        @NonNull private final Visual visual;
-        @ColorInt private final int accent;
-        @NonNull private final RenderPaints paints = new RenderPaints();
-        @NonNull private final RectF target = new RectF();
-        private float focusAlpha = 1f;
-        private float focusScale = 1f;
-        private int drawableAlpha = 255;
-
-        OutlineDrawable(@NonNull Visual visual, @ColorInt int accent) {
-            this.visual = visual;
-            this.accent = accent;
-        }
-
-        void setFocusAlpha(float alpha) {
-            focusAlpha = clamp01(alpha);
-            invalidateSelf();
-        }
-
-        float getFocusAlpha() {
-            return focusAlpha;
-        }
-
-        void setFocusScale(float scale) {
-            focusScale = Math.max(0f, scale);
-            invalidateSelf();
-        }
-
-        float getFocusScale() {
-            return focusScale;
-        }
-
-        @Override
-        public void draw(@NonNull Canvas canvas) {
-            Rect bounds = getBounds();
-            if (bounds.isEmpty() || visual.sourceWidth <= 0 || visual.sourceHeight <= 0) return;
-            float xScale = bounds.width() / (float) visual.sourceWidth;
-            float yScale = bounds.height() / (float) visual.sourceHeight;
-            float padX = visual.outerPadding * xScale;
-            float padY = visual.outerPadding * yScale;
-            target.set(
-                bounds.left - padX,
-                bounds.top - padY,
-                bounds.right + padX,
-                bounds.bottom + padY
-            );
-            FocusOutlineRenderer.draw(canvas, visual, target, accent,
-                focusAlpha * (drawableAlpha / 255f), focusScale, paints);
-        }
-
-        @Override
-        public void setAlpha(int alpha) {
-            drawableAlpha = Math.max(0, Math.min(255, alpha));
-            invalidateSelf();
-        }
-
-        @Override
-        public void setColorFilter(ColorFilter colorFilter) {
-            // The shared renderer owns tinting so both focus entry points stay pixel-identical.
-        }
-
-        @Override
-        public int getOpacity() {
-            return PixelFormat.TRANSLUCENT;
-        }
+    public static final class RenderPaints {
+        public final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        public final Paint crisp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     }
 
     private FocusOutlineRenderer() {}
@@ -181,7 +115,7 @@ public final class FocusOutlineRenderer {
     }
 
     @NonNull
-    static Visual buildVisual(@NonNull Bitmap cleanArtwork, float density) {
+    public static Visual buildVisual(@NonNull Bitmap cleanArtwork, float density) {
         int stroke = Math.max(1, Math.round(Math.max(0f, density) * STROKE_WIDTH_DP));
         int halo = Math.max(1, Math.round(Math.max(0f, density) * HALO_RADIUS_DP));
         int outerPadding = stroke + halo;
@@ -222,7 +156,7 @@ public final class FocusOutlineRenderer {
         haloMask.setPixels(haloPixels, 0, haloWidth, 0, 0, haloWidth, haloHeight);
     }
 
-    static void draw(@NonNull Canvas canvas, @NonNull Visual visual, @NonNull RectF target,
+    public static void draw(@NonNull Canvas canvas, @NonNull Visual visual, @NonNull RectF target,
                      @ColorInt int accent, float alpha, float scale,
                      @NonNull RenderPaints paints) {
         float boundedAlpha = clamp01(alpha);
@@ -242,18 +176,6 @@ public final class FocusOutlineRenderer {
         canvas.restoreToCount(save);
         paints.halo.setColorFilter(null);
         paints.crisp.setColorFilter(null);
-    }
-
-    /**
-     * How far {@link #drawRoundRectFallback} paints beyond the rect it is given: half the stroke,
-     * which straddles the path, plus the whole of the blurred halo outside it.
-     *
-     * <p>For callers that have to keep the ring on the screen. The first-boot run glows controls
-     * that sit flush against the edge of the display, where the halo alone is what crossed it.
-     */
-    public static float fallbackOuterReachPx(float density) {
-        return (Math.max(1f, density * STROKE_WIDTH_DP) / 2f)
-            + Math.max(1f, density * HALO_RADIUS_DP);
     }
 
     /**
@@ -289,15 +211,9 @@ public final class FocusOutlineRenderer {
         canvas.restoreToCount(save);
     }
 
-    /** Builds the crisp exterior contour; retained separately for small geometry unit tests. */
+    @VisibleForTesting
     @NonNull
-    static Bitmap buildFocusOutlineMask(@NonNull Bitmap source, int gap, int stroke) {
-        int outer = Math.max(0, gap) + Math.max(1, stroke);
-        return buildFocusOutlineMask(source, gap, stroke, outer);
-    }
-
-    @NonNull
-    private static Bitmap buildFocusOutlineMask(@NonNull Bitmap source, int gap, int stroke,
+    static Bitmap buildFocusOutlineMask(@NonNull Bitmap source, int gap, int stroke,
                                                 int outerPadding) {
         int safeGap = Math.max(0, gap);
         int safeStroke = Math.max(1, stroke);
@@ -363,7 +279,7 @@ public final class FocusOutlineRenderer {
     }
 
     /** Cancellation-safe incoming scale: revive smoothly, touch 1.04, then settle at 1.0. */
-    static float incomingScale(float startScale, float progress) {
+    public static float incomingScale(float startScale, float progress) {
         float boundedProgress = clamp01(progress);
         if (startScale >= 1.039f) {
             return startScale + ((1f - startScale) * boundedProgress);

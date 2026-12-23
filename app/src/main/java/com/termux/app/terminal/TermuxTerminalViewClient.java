@@ -22,7 +22,7 @@ import com.termux.app.notice.AppNotice;
 import com.termux.app.notice.AppNoticeItem;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.R;
-import com.termux.app.SuggestionBarCallback;
+import com.termux.app.TypedSearchListener;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.interact.MessageDialogUtils;
 import com.termux.shared.interact.ShareUtils;
@@ -122,7 +122,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         thread.setDaemon(true);
         return thread;
     });
-    private SuggestionBarCallback mSuggestionBarCallback;
+    private TypedSearchListener mTypedSearchListener;
     private final View.OnFocusChangeListener mTerminalFocusChangeListener;
     private final Handler mKeyChordHandler = new Handler(Looper.getMainLooper());
     private final Runnable mKeyChordTimeout = this::cancelPendingKeyChord;
@@ -144,8 +144,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         mInAppKeyboardController = controller;
     }
 
-    public void setSuggestionBarCallback(SuggestionBarCallback callback) {
-        mSuggestionBarCallback = callback;
+    public void setTypedSearchListener(TypedSearchListener callback) {
+        mTypedSearchListener = callback;
     }
 
     /**
@@ -432,16 +432,16 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // while one is up the stroke belongs to it and not to the shell behind it.
         if (mHost.overlaysConsumeKeyDown(keyCode, e))
             return true;
-        if (mSuggestionBarCallback != null && mHost.shouldProcessSuggestionBarKeyEvent(keyCode)) {
+        if (mTypedSearchListener != null && mHost.typedSearchTakesKey(keyCode)) {
             if (keyCode == KeyEvent.KEYCODE_DEL) {
                 // TerminalView invokes the client before writing the backspace; refresh from the
                 // emulator on the next main-loop turn so deleting '%' removes focus immediately.
                 TerminalView terminalView = mHost.focusedView();
                 if (terminalView != null)
                     terminalView.post(() ->
-                        mSuggestionBarCallback.reloadSuggestionBar(true, false));
+                        mTypedSearchListener.onTypedKey(true, false));
             } else {
-                mSuggestionBarCallback.reloadSuggestionBar(false, keyCode == KeyEvent.KEYCODE_ENTER);
+                mTypedSearchListener.onTypedKey(false, keyCode == KeyEvent.KEYCODE_ENTER);
             }
         }
         if (handleVirtualKeys(keyCode, e, true))
@@ -1111,10 +1111,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 }
             }
         }
-        if (mSuggestionBarCallback != null && mHost.shouldProcessSuggestionBarCodePoint(codePoint, ctrlDown)) {
+        if (mTypedSearchListener != null && mHost.typedSearchTakesCodePoint(codePoint, ctrlDown)) {
             char[] chars = Character.toChars(codePoint);
             if (chars.length == 1) {
-                mSuggestionBarCallback.reloadSuggestionBar(chars[0]);
+                mTypedSearchListener.onTypedChar(chars[0]);
             }
         }
         return false;
