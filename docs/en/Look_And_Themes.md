@@ -117,7 +117,7 @@ A terminal or Linux app alone in its window fills the screen with no border or t
 it both, turn on, on the Workspace card:
 
 - **Frame a single terminal**, on the **Shape** tab, for terminals;
-- **Frame a single Display**, on the **Display** tab, for Linux apps and the X11 Display.
+- **Frame a single Display**, on the same tab, for Linux apps and the X11 Display.
 
 A Linux app in the Display place always has them.
 
