@@ -1139,6 +1139,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         // window shows it: whole, where the window puts it, so its surface comes up.
         frame.setTranslationX(0f);
         frame.setVisibility(View.VISIBLE);
+        frame.joinWindow();
         return frame;
     }
 
