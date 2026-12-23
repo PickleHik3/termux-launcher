@@ -179,6 +179,8 @@ public final class ChromeGlassHost {
             // Every Trmx glass wears the dock's physical glass on its Live picture (ADR 0033), as
             // Home's widget cards do: the bar, the sheets, the keyboard and the palette alike. Its
             // bend pass is counted with its effect layer (TrmxGlassWear.routeChrome).
+            // The Dock and the keyboard may stand under a Linux window, on its colour.
+            if (worn.wearer == Wearer.DOCK || worn.wearer == Wearer.DOCKED_KEYBOARD) spec = spec.withGround(true);
             return TrmxGlassWear.overLive(glass, spec, density, live, true);
         }
         // Over the stored frame the glass draws the ground beneath it, as its Live picture records

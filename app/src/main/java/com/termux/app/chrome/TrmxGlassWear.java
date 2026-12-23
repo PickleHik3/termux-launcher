@@ -565,7 +565,9 @@ public final class TrmxGlassWear {
      * picture is drawn through the physical glass program as the dock's backdrop is
      * ({@link GlassRefraction}, the rim and the bent edge from the shader) and the material lays
      * no rim of its own: one rim. Without it, or where the program cannot run, the picture is
-     * plain and the material draws the rim, as v1's panels wear their Live picture.
+     * plain and the material draws the rim, as v1's panels wear their Live picture. A spec that
+     * draws the ground ({@link GlassStack.Spec#drawsGround}) lays the colour of a Linux window's
+     * keyboard over the picture ({@link BelowOverPicture}); the rest of the ground is in it.
      */
     @NonNull
     public static Drawable overLive(@NonNull GlassSurfaceFactory glass, @NonNull GlassStack.Spec spec,
@@ -583,8 +585,42 @@ public final class TrmxGlassWear {
         }
         Drawable material = GlassStack.build(glass, liveMaterialSpec(spec, program != null),
             density, null);
-        LayerDrawable layers = new LayerDrawable(new Drawable[] {shown, material});
+        LayerDrawable layers;
+        if (spec.drawsGround()) {
+            GroundUnderGlass below = GroundUnderGlass.belowOnly("live");
+            GroundUnderGlass.bind(below, live.surface());
+            layers = new BelowOverPicture(shown, below, material);
+        } else {
+            layers = new LayerDrawable(new Drawable[] {shown, material});
+        }
         return new OutlinedGlass(layers, spec.cornerRadiusPx);
+    }
+
+    /**
+     * A Live glass with the colour of a Linux window's keyboard between its picture and its
+     * material, as {@link GlassStack#build} lays it over a stored frame; the picture is not drawn
+     * where that colour covers it whole ({@link GroundUnderGlass#hidesFrame}).
+     */
+    static final class BelowOverPicture extends LayerDrawable {
+        @NonNull private final GroundUnderGlass mBelow;
+        @NonNull private final Drawable mMaterial;
+
+        BelowOverPicture(@NonNull Drawable picture, @NonNull GroundUnderGlass below,
+                         @NonNull Drawable material) {
+            super(new Drawable[] {picture, below, material});
+            mBelow = below;
+            mMaterial = material;
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            if (!mBelow.hidesFrame()) {
+                super.draw(canvas);
+                return;
+            }
+            mBelow.draw(canvas);
+            mMaterial.draw(canvas);
+        }
     }
 
     /**

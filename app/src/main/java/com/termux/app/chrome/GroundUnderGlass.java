@@ -46,6 +46,8 @@ public final class GroundUnderGlass extends Drawable {
     @NonNull private final String mTag;
     @Nullable private GroundStripView mStrip;
     private boolean mCarried;
+    /** {@link #belowOnly}. */
+    private boolean mBelowOnly;
     /** Base chrome in the Floating style: it lays no Workspace tint ({@link #setChrome}). */
     private boolean mChrome;
     private int mAlpha = 255;
@@ -81,6 +83,17 @@ public final class GroundUnderGlass extends Drawable {
     public GroundUnderGlass(@NonNull String tag) {
         mFixedHost = null;
         mTag = tag;
+    }
+
+    /**
+     * The layer over a Live picture, which holds the strip already: only the colour of a Linux
+     * window's keyboard ({@link GroundStripView#setBelow}), as a glass on a stored frame lays it.
+     */
+    @NonNull
+    static GroundUnderGlass belowOnly(@NonNull String tag) {
+        GroundUnderGlass ground = new GroundUnderGlass(tag);
+        ground.mBelowOnly = true;
+        return ground;
     }
 
     /** The view this ground is drawn in, or null while it is not on one. */
@@ -221,7 +234,8 @@ public final class GroundUnderGlass extends Drawable {
         if (strip == null || host == null) return;
         Rect bounds = getBounds();
         if (bounds.isEmpty()) return;
-        strip.drawUnder(canvas, host, bounds.left, bounds.top, bounds.right, bounds.bottom,
+        if (mBelowOnly) strip.drawBelowOn(canvas, host, bounds, mAlpha);
+        else strip.drawUnder(canvas, host, bounds.left, bounds.top, bounds.right, bounds.bottom,
             mAlpha, mChrome, mOwnBlurDp, mBendingFrameBlurDp);
         strip.edgeBelow(canvas, host, mAlpha);
     }

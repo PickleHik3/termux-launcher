@@ -701,7 +701,31 @@ public class WorkspaceGroundTest {
         assertEquals("over the window", 0xFFFF0000, drawnBy(picture));
     }
 
-    private static int drawnBy(SharedFrameDrawable picture) {
+    /** Its picture is frosted, which turned a pale colour white under the Dock as the keyboard left. */
+    @Test
+    public void aLiveGlassUnderTheWindowWearsTheColourItselfNotItsFrostedPicture() {
+        Attached screen = new Attached();
+        screen.strip.setId(com.termux.R.id.ground_strip);
+        LoneWindow window = new LoneWindow(screen, 90);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackHoles(window);
+        screen.strip.setStackBare(true);
+        screen.strip.setBelow(0xFFEEEEEE, 0x66000000, 1f, 1f, 0xFFEEEEEE);
+        View card = screen.add(10, 95, 80, 40);
+        GroundUnderGlass below = GroundUnderGlass.belowOnly("live");
+        GroundUnderGlass.bind(below, card);
+        android.graphics.drawable.Drawable glass = new TrmxGlassWear.BelowOverPicture(
+            new android.graphics.drawable.ColorDrawable(0xFFFFFFFF), below,
+            new android.graphics.drawable.ColorDrawable(0));
+        glass.setBounds(0, 0, 80, 40);
+
+        assertEquals(0xFFEEEEEE, drawnBy(glass));
+        window.bottom = 150;
+        screen.strip.followHoles();
+        assertEquals("over the window its picture", 0xFFFFFFFF, drawnBy(glass));
+    }
+
+    private static int drawnBy(android.graphics.drawable.Drawable picture) {
         Bitmap drawn = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888);
         picture.draw(new Canvas(drawn));
         return drawn.getPixel(40, 20);

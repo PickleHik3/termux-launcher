@@ -602,6 +602,16 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         }
     }
 
+    /**
+     * {@link #setBelow}'s colour alone over {@code glass}, for one whose Live picture holds the
+     * strip already: that picture is frosted, which turns a pale colour white.
+     */
+    void drawBelowOn(@NonNull Canvas canvas, @NonNull View glass, @NonNull Rect bounds, int alpha) {
+        if (!belowInSight()) return;
+        glass.getLocationOnScreen(mGlassAt);
+        drawBelow(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom, mGlassAt, alpha, mGlassPaint);
+    }
+
     private int belowAlpha() {
         return Math.round(255f * mBelowShare * mStackBare * Math.max(0f, Math.min(1f, mStackShare)));
     }
