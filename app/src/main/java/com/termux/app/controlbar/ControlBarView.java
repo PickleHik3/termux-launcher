@@ -1213,6 +1213,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mRows = rows;
         resolvePaneIcons();
         mKit.form = placedForm(mForm);
+        scaleKit();
         if (placeChanged) retargetMorph(true);
         place();
         invalidate();
@@ -1366,6 +1367,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         mForm = form;
         mKit.form = placed;
+        scaleKit();
         retargetMorph(true);
         place();
         invalidate();
@@ -1376,6 +1378,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull
     FoldTabRowView foldRow() {
         return mFoldRow;
+    }
+
+    /** The air between the bar and the pills' row or column, px. */
+    int foldGapPx() {
+        return Math.round(dp(FoldTabRow.GAP_DP));
     }
 
     /** What the pills take above a row or beside a rail (the column and its gap), px: 0 when none float (Home, no folded tabs). */
@@ -2204,6 +2211,39 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mButtonRows.layoutDp(typing);
     }
 
+    /** How wide the layout stands as the side Dock at its size, dp; 0 when empty ({@link DockButtonRows#railDp}). */
+    float railDp(boolean typing) {
+        return mButtonRows.railDp(typing, mRailScale);
+    }
+
+    /** The side Dock's size, 1 for full ({@link RailSize}); a row keeps its own. */
+    private float mRailScale = 1f;
+
+    /** Draws the side Dock at {@code scale} from now on. Compares first; the caller lays it out at its new width. */
+    void setRailScale(float scale) {
+        if (scale == mRailScale) return;
+        mRailScale = scale;
+        // Held as big as the side Dock draws them, so turning the phone reads none again.
+        mButtonArt.setDensity(mKit.screenDensity * Math.max(1f, scale));
+        if (!mKit.form.isRail()) return;
+        scaleKit();
+        place();
+        invalidate();
+        syncFoldRow();
+    }
+
+    /** What the bar draws at now, of its full size: the side Dock's size on a rail. */
+    float drawnScale() {
+        return mKit.density / mKit.screenDensity;
+    }
+
+    /** The bar's form or the side Dock's size changed: everything it draws follows. */
+    private void scaleKit() {
+        if (!mKit.setScale(mTopSpot == null && mKit.form.isRail() ? mRailScale : 1f)) return;
+        mKit.text.setTextSize(mKit.sp(BarType.LABEL_SP));
+        mNavGlyph.setDensity(mKit.density);
+    }
+
     /** How the layout in front is placed in the keyboard state shown. */
     @NonNull
     DockPlacement.Case placement() {
@@ -2972,7 +3012,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean typing = placedTyping();
         List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
         float cardPad = dp(ControlBarPlacement.PAD_DP);
-        float side = dp(SIDE_PAD_DP);
+        // A smaller Dock is thinner, not shorter: its ends keep their air, clear of the card's corners.
+        float side = Math.max(dp(SIDE_PAD_DP), SIDE_PAD_DP * mKit.screenDensity);
         float top = side;
         float bottom = height - side;
         float gap = dp(DockButtonRows.CELL_GAP_DP);
@@ -2982,7 +3023,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
         for (int i = 0; i < grid.size(); i++) {
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
-            float right = Math.min(width - cardPad, x + dp(mButtonRows.gridRowDp(typing, i)));
+            float right = Math.min(width - cardPad,
+                x + mButtonRows.railColumnDp(typing, i, mRailScale) * mKit.screenDensity);
             float centre = (x + right) / 2f;
             float tool = Math.min(dp(TOOL_DP), right - x);
             if (i == givesWay) {
@@ -3027,7 +3069,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     default:
                         placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1);
                         if (StatusItemCells.holds(item.block())) {
-                            mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
+                            mStatusItems.sizeLast(item.block(), mKit.density, item.height());
                         }
                         break;
                 }

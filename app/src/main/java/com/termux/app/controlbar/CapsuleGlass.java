@@ -18,7 +18,7 @@ import androidx.core.graphics.ColorUtils;
  * per band depth, not per frame; its strength is the paint's alpha. Allocates nothing per draw.
  */
 final class CapsuleGlass {
-    private final float mDensity;
+    private float mDensity;
     @NonNull private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Paint mBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Paint mSheen = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -29,8 +29,12 @@ final class CapsuleGlass {
     private boolean mSheenOn = true;
 
     CapsuleGlass(float density) {
-        mDensity = density;
         mBorder.setStyle(Paint.Style.STROKE);
+        setDensity(density);
+    }
+
+    void setDensity(float density) {
+        mDensity = density;
         mBorder.setStrokeWidth(CapsuleLook.BORDER_DP * density);
     }
 

@@ -208,6 +208,20 @@ public final class AzScrubRowView extends AppCompatTextView {
         invalidate();
     }
 
+    /** The letters' size of their own, 1 for full: the side Dock's ({@code RailSize}). */
+    private float mLetterScale = 1f;
+
+    /** Draws the letters at {@code scale} of their size. Redraws only: it is told while the Dock is laid out. */
+    public void setLetterScale(float scale) {
+        if (scale == mLetterScale) return;
+        mLetterScale = scale;
+        invalidate();
+    }
+
+    private float letterSizePx() {
+        return getTextSize() * mLetterScale;
+    }
+
     @NonNull
     public Edge barEdge() {
         return barEdge;
@@ -377,7 +391,7 @@ public final class AzScrubRowView extends AppCompatTextView {
         int focusColor = resolveFocusLetterColor();
         refreshHalos(baseColor, focusColor);
         letterPaint.setColor(baseColor);
-        float baseTextSize = getTextSize();
+        float baseTextSize = letterSizePx();
         letterPaint.setTextSize(baseTextSize);
         float trackLength = letterTrackLengthPx();
         float slot = letterSlotSizePx();
@@ -482,7 +496,7 @@ public final class AzScrubRowView extends AppCompatTextView {
 
     /** The fold for the track as it stands, kept while track, glyphs and text size stay the same. */
     private com.termux.app.launcher.az.AzFold.Plan foldPlan(float trackLength) {
-        float readPitch = getTextSize() * com.termux.app.launcher.az.AzFold.PITCH_EM;
+        float readPitch = letterSizePx() * com.termux.app.launcher.az.AzFold.PITCH_EM;
         if (foldPlanCache == null || foldPlanTrack != trackLength || foldPlanPitch != readPitch
             || foldPlanCount != visibleLetters.length) {
             foldPlanCache = com.termux.app.launcher.az.AzFold.plan(trackLength, visibleLetters.length, 1, readPitch);
@@ -789,7 +803,7 @@ public final class AzScrubRowView extends AppCompatTextView {
             waveLift *= ScrubWave.FOCUS_LIFT_GAIN;
             waveLift = Math.max(waveLift, dp(6));
         }
-        float baseTextSize = getTextSize();
+        float baseTextSize = letterSizePx();
         float scale = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK
             ? (activeFocus ? 1.14f : 1f)
             : (1f + (0.34f * envelope * waveStrength));

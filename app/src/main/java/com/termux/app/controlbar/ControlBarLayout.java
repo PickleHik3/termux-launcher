@@ -580,7 +580,7 @@ public final class ControlBarLayout {
     private void syncFoldColumnAnchor(@NonNull View row, @NonNull RelativeLayout.LayoutParams params) {
         boolean onLeft = mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         int bar = mBar.view().getId();
-        int gap = px(FoldTabRow.GAP_DP);
+        int gap = mBar.foldGapPx();
         int[] rules = params.getRules();
         if (rules[RelativeLayout.ALIGN_TOP] == bar && rules[RelativeLayout.ALIGN_BOTTOM] == bar
             && rules[RelativeLayout.LEFT_OF] == (onLeft ? 0 : bar)
@@ -847,7 +847,7 @@ public final class ControlBarLayout {
         // Home's, so it is Home's rail they stand beside, with a Workspace in front too.
         boolean beside = besideHomePages();
         int inset = !beside ? 0 : railInsetPx(mBar.homeInFront() ? thicknessPx(form)
-            : px(mBar.homeLayoutDp(mBar.typing())));
+            : px(mBar.homeRailDp(mBar.typing())));
         boolean left = beside && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         // Full screen is a Workspace's: Home's pages keep what the bar keeps.
         mLauncher.pagesBesideBar(left ? inset : 0, left ? 0 : inset);
@@ -1143,9 +1143,10 @@ public final class ControlBarLayout {
      */
     public int pageTopInsetPx(int reservedStackPx, boolean keyboardUp) {
         if (!mBar.homeInFront()) {
+            boolean typing = typingFor(keyboardUp);
             return ControlBarPlacement.topInsetPx(mLauncher.keptBottomPx(), drawnOf(reservedStackPx,
                 mLauncher.stack().restingEmptyTopPx(keyboardUp)), marginPx(),
-                px(mBar.homeLayoutDp(typingFor(keyboardUp))));
+                px(formFor(keyboardUp, false).isRail() ? mBar.homeRailDp(typing) : mBar.homeLayoutDp(typing)));
         }
         ControlBarForm form = formFor(keyboardUp);
         boolean typing = typingFor(keyboardUp);
@@ -1309,13 +1310,13 @@ public final class ControlBarLayout {
         mBar.setTopBarBeside(onLeft ? railRoom : 0, rail && !onLeft ? railRoom : 0);
         int lineRoom = rail && !mFullScreen ? topLayerGapPx(onLeft) + edge + thickness : 0;
         int lineAhead = !mBar.homeInFront() ? lineRoom : !workspaceForm().isRail() ? 0
-            : topLayerGapPx(railLeft()) + railInsetPx(px(mBar.workspaceLayoutDp(mBar.typing())));
+            : topLayerGapPx(railLeft()) + railInsetPx(px(mBar.workspaceRailDp(mBar.typing())));
         mBar.setTitleLineBeside(onLeft ? lineRoom : 0, onLeft ? 0 : lineRoom,
             railLeft() ? lineAhead : 0, railLeft() ? 0 : lineAhead);
         if (mBar.homeInFront()) {
             // Where a Workspace's will end: its rail has its own width, or a wide screen's is a row.
             int beside = !workspaceForm().isRail() || mBar.workspaceTopIsSheet() ? 0
-                : topLayerGapPx(railLeft()) + railInsetPx(px(mBar.workspaceLayoutDp(mBar.typing()))) + side;
+                : topLayerGapPx(railLeft()) + railInsetPx(px(mBar.workspaceRailDp(mBar.typing()))) + side;
             mBar.setWorkspaceTopBarBeside(railLeft() ? beside : 0, railLeft() ? 0 : beside);
         }
         int[] rules = params.getRules();
@@ -1407,7 +1408,7 @@ public final class ControlBarLayout {
         int above = standOnStack ? 0 : room != null ? room.getId() : bar;
         // Beside a rail they stand clear of a Workspace's own width, not of the bar's bounds: those
         // are Home's while Home is in front, and a wider rail there resized every pane on the trip.
-        int beside = !rail || over ? 0 : railInsetPx(ahead ? px(mBar.workspaceLayoutDp(mBar.typing()))
+        int beside = !rail || over ? 0 : railInsetPx(ahead ? px(mBar.workspaceRailDp(mBar.typing()))
             : thicknessPx(form));
         syncFoldReserve(rail, onLeft);
         int bottom = ControlBarPlacement.workspacesBottomPx(standOnStack,
@@ -1570,11 +1571,11 @@ public final class ControlBarLayout {
 
     /**
      * {@link #thicknessPx(ControlBarForm)} with a keyboard up or down ({@code typing}): the Dock
-     * layout's rows shown in that state count ({@link ControlBar#layoutDp}).
+     * layout's rows shown in that state count ({@link ControlBar#thicknessDp}).
      */
     private int thicknessPx(@NonNull ControlBarForm form, boolean typing) {
         ControlBarPlacement.Place place = mBar.place();
-        float layout = mBar.layoutDp(typing);
+        float layout = mBar.thicknessDp(form, typing);
         // A row's room is the morph's (one owner with the outline the bar draws); a rail's its width.
         ControlBarMorph.State state = ControlBarMorph.State.of(form, place, false);
         if (state != null) return px(ControlBarMorph.roomDp(state, place, mBar.azRowAsked(typing),

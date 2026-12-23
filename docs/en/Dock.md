@@ -6,7 +6,8 @@ keyboard when the keyboard is up. Everything that used to be the status bar, the
 the A–Z index and the extra-keys row is now an item in it, placed where you want it. This page
 covers what it holds, how it moves you around, and how to arrange it.
 
-In landscape the Dock is a rail down one side of the screen. On phones with three-button navigation
+In landscape the Dock is a rail down one side of the screen, at a side and size
+[of your choice](Layout_And_Full_Screen.md#landscape). On phones with three-button navigation
 it sits above Android's buttons.
 
 ## Three layouts

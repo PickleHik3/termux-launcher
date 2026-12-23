@@ -17374,6 +17374,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
             }
 
+            @Override public int railSize() {
+                return mPreferences == null ? 100 : mPreferences.getTrmxBarRailSize();
+            }
+
+            @Override public void setRailSize(int percent) {
+                if (mPreferences != null) mPreferences.setTrmxBarRailSize(percent);
+            }
+
             @NonNull @Override public java.util.List<String> toolOptions(@NonNull String place) {
                 com.termux.app.controlbar.ControlBarToolOrder.Place which =
                     com.termux.app.controlbar.ControlBarToolOrder.Place.ofId(place);
@@ -37085,6 +37093,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (v1DockBackdrop != null) releaseV1DockGlass(v1DockBackdrop);
         View bar = mControlBar.view();
         bar.setId(R.id.control_bar);
+        // Before its first layout, so a start in landscape does not widen or narrow it.
+        if (mPreferences != null) mControlBar.setRailSize(mPreferences.getTrmxBarRailSize());
         mControlBarLayout = new com.termux.app.controlbar.ControlBarLayout(mControlBar, host,
             bottomStack, mTilingDesktop.view(), new ControlBarLayoutHost());
         // Between Home and Workspace 1 the panes and their tint end behind the Dock wherever it is drawn.
@@ -37354,9 +37364,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             // The one Margin (#499) is the bar's air too.
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_GAP.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE.equals(key)) {
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE.equals(key)) {
                 mArrangementAutosaveHandler.post(() -> {
                     if (mControlBarLayout == null || mControlBar == null) return;
+                    applyBarDeck();
                     mControlBarLayout.sync();
                     mControlBar.restyle();
                     // The pages end above the bar: they read its top again.
@@ -37365,6 +37377,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             // Any of the bar's settings written from outside shows on the open Dock card.
             if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL.equals(key)
                 || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)
@@ -37584,7 +37597,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mControlBar == null ? com.termux.app.controlbar.ControlBarPlacement.Place.HOME
                     : mControlBar.place(), false,
                 mControlBar == null || mControlBar.statusInDock(),
-                mControlBar == null ? Float.NaN : mControlBar.layoutDp(keyboardUp)) * density));
+                mControlBar == null ? Float.NaN : mControlBar.thicknessDp(form, keyboardUp)) * density));
     }
 
     /** The control bar's margin in dp: the one Margin ({@code windows.gap}, #499), inside its range. */
@@ -37805,6 +37818,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setAppsPerPage(mPreferences.getTrmxBarAppsPerPage());
         mControlBar.setAppIconLook(mPreferences.getTrmxBarAppIconSize(), mPreferences.getTrmxBarAppGap());
+        mControlBar.setRailSize(mPreferences.getTrmxBarRailSize());
         mControlBar.setHints(mPreferences.isTrmxDockHints());
         mControlBar.setNames(mPreferences.isTrmxDockNames());
         dropHintTip();
