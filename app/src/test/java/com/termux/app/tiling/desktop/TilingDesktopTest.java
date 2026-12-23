@@ -4284,6 +4284,46 @@ public class TilingDesktopTest {
         assertEquals(Place.workspace(2), desktop.stack().current());
     }
 
+    /** A search ends once its shell is not in front ({@code TermuxActivity#endFindOutOfSight}). */
+    @Test public void aShellIsInFrontInItsOwnWindowOnly() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TerminalSession first = desktop.paneShell(desktop.frontFocusedPaneId());
+        assertTrue(desktop.shellInFront(first));
+        desktop.split();
+        idle();
+        assertTrue("beside the pane with the keys", desktop.shellInFront(first));
+
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        TerminalSession other = desktop.paneShell(desktop.frontFocusedPaneId());
+        assertFalse("another window", desktop.shellInFront(first));
+        assertTrue(desktop.shellInFront(other));
+
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        assertTrue("a Float over the window", desktop.shellInFront(other));
+        desktop.goTo(Place.home(0));
+        idle();
+        assertFalse("Home", desktop.shellInFront(first));
+        assertFalse("Home", desktop.shellInFront(other));
+    }
+
+    @Test public void aShellUnderAnotherPanesFoldIsNotInFront() {
+        TilingDesktop desktop = twoRows();
+        TerminalSession second = desktop.paneShell(2);
+        assertTrue(desktop.shellInFront(second));
+        desktop.focusPane(1);
+        idle();
+        assertTrue("side by side both show", desktop.shellInFront(second));
+        desktop.setPaneLook(foldingLook());
+        idle();
+        assertFalse("folded", desktop.frontFoldTabs().isEmpty());
+        assertFalse(desktop.shellInFront(second));
+        assertTrue(desktop.shellInFront(desktop.paneShell(1)));
+    }
+
     @Test public void goToShellGoesToItsOwnPaneNotTheLastWorkspace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

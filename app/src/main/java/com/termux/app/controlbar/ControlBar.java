@@ -856,7 +856,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The pills hide with the Dock under the drawer's sheet, and under the palette above it. */
     private void syncPillsHidden() {
-        mPills.setHidden(mUnderSheet || mPaletteShown || mView.paletteOpen());
+        mPills.setHidden(mUnderSheet || mPaletteShown || mSearchShown || mView.paletteOpen());
     }
 
     /** Whether the command palette is open ({@link #setPaletteShown}). */
@@ -885,11 +885,53 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mPaletteShown == shown) return;
         boolean wasAside = steppedAside();
         mPaletteShown = shown;
-        mComingBack = !shown && wasAside;
-        syncPillsHidden();
         mFeed.litTools.refresh();
-        boolean aside = mPaletteShown && !mView.form().isRail();
-        Runnable whole = aside ? null : () -> {
+        stepAside(wasAside, back);
+    }
+
+    /** Scrollback search is open: its strip stands in the Dock's place ({@link #setSearchShown}). */
+    private boolean mSearchShown;
+    /** Faded out for a search: gone to touches too, since the panes grow into its place. */
+    private boolean mHiddenForSearch;
+
+    /**
+     * Scrollback search opened, or ended. A Dock in a row steps aside for its strip as it does for
+     * the palette ({@link #setPaletteShown}), and takes no touch meanwhile; a rail keeps its side.
+     */
+    public void setSearchShown(boolean shown, @Nullable Runnable back) {
+        if (mSearchShown == shown) return;
+        boolean wasAside = steppedAside();
+        mSearchShown = shown;
+        stepAside(wasAside, back);
+        // Full screen's handle stands where the strip does.
+        showForState();
+    }
+
+    /** Hears of each front change while a search is open: its pane may have left. */
+    @Nullable private Runnable mSearchFront;
+
+    public void setSearchFrontListener(@Nullable Runnable listener) {
+        mSearchFront = listener;
+    }
+
+    /** Whether something stands in a row Dock's place now. */
+    private boolean asideAsked() {
+        return (mPaletteShown || mSearchShown) && !mView.form().isRail();
+    }
+
+    private void stepAside(boolean wasAside, @Nullable Runnable back) {
+        boolean aside = asideAsked();
+        mComingBack = !aside && wasAside;
+        syncPillsHidden();
+        if (mHiddenForSearch && !(aside && mSearchShown)) {
+            mHiddenForSearch = false;
+            showForState();
+        }
+        Runnable whole = aside ? () -> {
+            if (!mSearchShown || !asideAsked() || mHiddenForSearch) return;
+            mHiddenForSearch = true;
+            showForState();
+        } : () -> {
             mComingBack = false;
             if (back != null) back.run();
         };
@@ -911,12 +953,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * Whether the Dock stepped aside for the palette: a row with the palette open, or fading back
+     * Whether the Dock stepped aside for the palette or a search: a row with one open, or fading back
      * in after it shut. It is still laid out, so the palette reads its place; what stood on it reads
      * it as gone until it stands whole.
      */
     public boolean steppedAside() {
-        return (mPaletteShown || mComingBack) && !mView.form().isRail();
+        return asideAsked() || mComingBack && !mView.form().isRail();
     }
 
     private static void fadeAside(@NonNull View view, float alpha, @Nullable Runnable then) {
@@ -1115,7 +1157,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The bar's shape (#427); the activity lays the bar out for it. */
     public void setForm(@NonNull ControlBarForm form) {
         boolean rail = mView.form().isRail();
+        boolean wasAside = steppedAside();
         mView.setForm(form);
+        // A search stays open as the screen turns: a rail comes back, a row steps aside again.
+        if (mSearchShown && rail != form.isRail()) stepAside(wasAside, null);
         // An item's room, and so the form it wears and the sources that form reads, turns with the rail.
         if (rail != form.isRail()) syncStatusItems();
         syncAzRow();
@@ -1151,7 +1196,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void setAzRow(@Nullable View row) {
         if (mAzRow != null && mAzRow != row) mAzRow.setAlpha(azRestingAlpha(mAzRow));
         mAzRow = row;
-        if (row != null) row.setAlpha(mPaletteShown && !mView.form().isRail() ? 0f : azRestingAlpha(row));
+        if (row != null) row.setAlpha(asideAsked() ? 0f : azRestingAlpha(row));
         mView.setAzPlacedListener(row == null ? null : this::syncAzRowPosition);
         mView.setAzLetters(row instanceof com.termux.app.AzScrubRowView
             ? ((com.termux.app.AzScrubRowView) row)::shownLetters : null);
@@ -1162,7 +1207,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private int azRowVisibility() {
         if (!azRowAsked() || mView.azItem().isEmpty()) return View.GONE;
         return mView.getVisibility() == View.VISIBLE ? View.VISIBLE
-            : mUnderSheet && mView.getVisibility() == View.INVISIBLE ? View.INVISIBLE : View.GONE;
+            : (mUnderSheet || mHiddenForSearch) && mView.getVisibility() == View.INVISIBLE ? View.INVISIBLE : View.GONE;
     }
 
     /**
@@ -2488,7 +2533,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private void showForState() {
         int visibility = mFull.barShown() || mRaised
-            ? (mUnderSheet ? View.INVISIBLE : View.VISIBLE) : View.GONE;
+            ? (mUnderSheet || mHiddenForSearch ? View.INVISIBLE : View.VISIBLE) : View.GONE;
         if (mView.getVisibility() != visibility) {
             mView.setVisibility(visibility);
             if (mShownChanged != null) mShownChanged.run();
@@ -2504,7 +2549,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             mHost.keyboardHandle().shownChanged();
         }
         syncPeek();
-        int fullHandle = mFull.handleShown() && !mRaised ? View.VISIBLE : View.GONE;
+        int fullHandle = mFull.handleShown() && !mRaised && !mSearchShown ? View.VISIBLE : View.GONE;
         if (mHandle.getVisibility() != fullHandle) {
             // Dressed before it first shows: the scheme's ink now, the look's glass once it has a size.
             if (fullHandle == View.VISIBLE) mHandle.setPillInk(mHost.ink());
@@ -2543,6 +2588,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The place in front, its panes or Home's page may have changed: the rows are read again. */
     @Override
     public void onFrontChanged() {
+        if (mSearchShown && mSearchFront != null) mSearchFront.run();
         boolean wasFull = mFull.fullScreen();
         boolean wasNavigating = mNavigatingSeen;
         setFullScreen(mDesktop.frontFullScreen());
@@ -3304,7 +3350,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     private void syncStatusOnScreen() {
         boolean dockShown = mView.getVisibility() == View.VISIBLE;
-        mFeed.topShown.set(TopStatusBar.shown(mFrontTopHeld, dockShown));
+        // Aside for a search the Dock is only out of the way: the top bar stays.
+        mFeed.topShown.set(TopStatusBar.shown(mFrontTopHeld, dockShown
+            || mHiddenForSearch && !mUnderSheet && mView.getVisibility() == View.INVISIBLE));
         // The readings sample only while a bar that holds one stands.
         boolean onScreen = (mDockReadings && dockShown)
             || (mTopReadings && mTopBar != null && mTopBar.getVisibility() == View.VISIBLE);

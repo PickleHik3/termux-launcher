@@ -187,6 +187,70 @@ public class ControlBarRideViewTest {
         }
     }
 
+    /** Scrollback search's strip stands in the Dock's place, and the panes grow down to it. */
+    @Test public void theSearchStripTakesTheDocksPlaceAndGivesItBack() {
+        View workspaces = new View(host.getContext());
+        host.addView(workspaces, 0, new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        layout = layoutOver(workspaces);
+        bar.view().setLayoutParams(layout.firstParams());
+        View strip = new View(host.getContext());
+        RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0);
+        params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(strip, params);
+        keyboardUp = true;
+        drawStack(1f);
+        int before = workspaces.getBottom();
+
+        bar.setSearchShown(true, null);
+        layout.setSearch(strip, 40, 10);
+        for (float reveal : new float[] {1f, 0f, 1f}) {
+            keyboardUp = reveal == 1f;
+            drawStack(reveal);
+            float keysTop = keyboardUp ? H - KEYBOARD : H - BAND;
+            assertEquals("at " + reveal, keysTop - 10, strip.getBottom() + strip.getTranslationY(), 0.5f);
+            assertEquals(40, strip.getHeight());
+            assertEquals(10, strip.getLeft());
+            assertEquals(W - 10, strip.getRight());
+            assertEquals("the panes end on it", strip.getTop(), workspaces.getBottom());
+        }
+        assertTrue("room gained", workspaces.getBottom() > before);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(400));
+        assertEquals("the Dock takes no touch over the panes", View.INVISIBLE, bar.view().getVisibility());
+
+        // Over a full-screen pane the Dock is away: its bounds stay where they were last laid out.
+        bar.view().setVisibility(View.GONE);
+        for (float reveal : new float[] {0f, 1f, 0f}) {
+            keyboardUp = reveal == 1f;
+            drawStack(reveal);
+            assertEquals("no Dock to go by, at " + reveal, (keyboardUp ? H - KEYBOARD : H - BAND) - 10,
+                strip.getBottom() + strip.getTranslationY(), 0.5f);
+        }
+        bar.view().setVisibility(View.INVISIBLE);
+        keyboardUp = true;
+        drawStack(1f);
+
+        bar.setSearchShown(false, null);
+        layout.setSearch(null, 0, 0);
+        settle();
+        assertEquals(before, workspaces.getBottom());
+        assertEquals(View.VISIBLE, bar.view().getVisibility());
+
+        // Home came in front first, and holds the panes as they were left.
+        bar.setSearchShown(true, null);
+        layout.setSearch(strip, 40, 10);
+        settle();
+        assertTrue(workspaces.getBottom() > before);
+        homeFront = true;
+        bar.onFrontChanged();
+        layout.sync();
+        bar.setSearchShown(false, null);
+        layout.setSearch(null, 0, 0);
+        settle();
+        assertEquals("the panes come back as they stood", before, workspaces.getBottom());
+    }
+
     /** With no Dock the panes leave behind the keyboard, and end where the navigation cuts it. */
     @Test public void withNoDockWhatSlidesAwayReachesPastTheKeyboardsCorners() {
         kept = 24;

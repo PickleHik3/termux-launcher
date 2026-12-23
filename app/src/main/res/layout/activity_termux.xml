@@ -1261,8 +1261,9 @@
             android:clipToPadding="false"
             android:visibility="gone" />
 
-        <!-- Scrollback find strip: one text line above the dock, so the transcript it searches
-             stays on screen with its matches lit. Filled by TerminalFindCoordinator. -->
+        <!-- Scrollback find strip: one text line in the Dock's place, so the transcript it searches
+             stays on screen with its matches lit. Filled by TerminalFindCoordinator, placed by
+             ControlBarLayout. -->
         <FrameLayout
             android:id="@+id/terminal_find_bar_host"
             android:layout_width="match_parent"

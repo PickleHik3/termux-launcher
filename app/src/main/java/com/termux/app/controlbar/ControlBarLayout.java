@@ -267,6 +267,7 @@ public final class ControlBarLayout {
             mRelaid = false;
             rideAgain();
         });
+        mRelaidListener = relaid;
         bar.view().addOnLayoutChangeListener(relaid);
         stack.addOnLayoutChangeListener(relaid);
         // Home's A–Z joining the bar (or leaving it) changes its thickness: laid out again.
@@ -352,6 +353,7 @@ public final class ControlBarLayout {
         mFullScreen = fullScreen;
         // At once, in the pass that asked: the handle and the Workspaces' room change together.
         syncWorkspaces(mBar.form());
+        syncSearch(mBar.form());
         syncHandle();
         syncKeyboardPeek();
     }
@@ -543,7 +545,7 @@ public final class ControlBarLayout {
         // As wide as the Dock: a Floating card's width, a Docked Dock's pinned apps' least inset.
         int side = FoldTabRow.sidePx(mLauncher.stack().docked(), marginPx(),
             px(com.termux.app.dock.DockLayoutPolicy.DOCKED_MIN_SIDE_INSET_DP));
-        int bottom = settledBottomPx(marginPx()) + thicknessPx(form) + px(FoldTabRow.GAP_DP);
+        int bottom = settledBottomPx(marginPx()) + rowRoomPx(form) + px(FoldTabRow.GAP_DP);
         int[] rules = params.getRules();
         if (params.bottomMargin == bottom && params.leftMargin == side && params.rightMargin == side
             && params.topMargin == 0
@@ -590,6 +592,93 @@ public final class ControlBarLayout {
         params.topMargin = 0;
         params.bottomMargin = 0;
         row.setLayoutParams(params);
+    }
+
+    // ---- scrollback search's strip, in the Dock's place ------------------------------------------
+
+    /** The strip while a search is open, else null. */
+    @Nullable private View mSearch;
+    /** Asks for a ride once the pass that laid its view out has landed. */
+    private final View.OnLayoutChangeListener mRelaidListener;
+    private int mSearchHeightPx;
+    /** Its air on the sides and below it, px: the palette's card's ({@code SheetSideGap}). */
+    private int mSearchGapPx;
+
+    /**
+     * Scrollback search's strip stands where a row's Dock stood, on the keys, {@code heightPx} tall
+     * and {@code gapPx} clear of what is beside and under it, and the panes end above it; beside a
+     * rail it runs from the screen's other side to the rail. Null when the search ends.
+     */
+    public void setSearch(@Nullable View strip, int heightPx, int gapPx) {
+        if (strip == null && mSearch != null && workspacesHeld()) giveSearchRoomBack();
+        if (mSearch != null) mSearch.removeOnLayoutChangeListener(mRelaidListener);
+        if (strip != null) strip.addOnLayoutChangeListener(mRelaidListener);
+        mSearch = strip;
+        mSearchHeightPx = Math.max(0, heightPx);
+        mSearchGapPx = Math.max(0, gapPx);
+        sync();
+        // The ride follows in the frame that lays them out.
+        mRelaid = true;
+        mHost.requestLayout();
+    }
+
+    /**
+     * The search ended with Home already in front, which holds the Workspaces as they were left:
+     * they get the Dock's room back now, so coming back to them resizes nothing.
+     */
+    private void giveSearchRoomBack() {
+        View held = mWorkspaces;
+        View room = mRoom;
+        if (held == null || !(held.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) held.getLayoutParams();
+        if (params.getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0) {
+            params.bottomMargin = Math.max(0, params.bottomMargin - searchRoomPx());
+            held.setLayoutParams(params);
+        } else if (room != null && mWorkspaceRoomPx > 0) {
+            room.getLayoutParams().height = mWorkspaceRoomPx;
+            room.requestLayout();
+        }
+    }
+
+    /** The Dock's room above the Workspaces' foot as last laid out for one, search or not, px. */
+    private int mWorkspaceRoomPx;
+
+    /** What a row's Dock, or the strip in its place, takes above the bar's bottom, px. */
+    private int rowRoomPx(@NonNull ControlBarForm form) {
+        return mSearch == null ? thicknessPx(form)
+            : Math.max(0, mSearchHeightPx + mSearchGapPx - marginPx());
+    }
+
+    /** What the strip takes of Workspaces that stand on the stack: a full-screen pane has no air of its own. */
+    private int searchRoomPx() {
+        if (mSearch == null) return 0;
+        return mSearchHeightPx + mSearchGapPx * (mFullScreen ? 2 : 1);
+    }
+
+    private void syncSearch(@NonNull ControlBarForm form) {
+        View strip = mSearch;
+        if (strip == null || !(strip.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) strip.getLayoutParams();
+        boolean beside = form.isRail() && !mFullScreen;
+        boolean onLeft = beside && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
+        int bar = mBar.view().getId();
+        int leftOf = beside && !onLeft ? bar : 0;
+        int rightOf = onLeft ? bar : 0;
+        // The folded tabs' column stands between the rail and the strip.
+        int left = mSearchGapPx + (onLeft ? besideRailPx() : 0);
+        int right = mSearchGapPx + (beside && !onLeft ? besideRailPx() : 0);
+        int bottom = settledBottomPx(mSearchGapPx);
+        int[] rules = params.getRules();
+        if (rules[RelativeLayout.LEFT_OF] == leftOf && rules[RelativeLayout.RIGHT_OF] == rightOf
+            && params.height == mSearchHeightPx && params.bottomMargin == bottom
+            && params.leftMargin == left && params.rightMargin == right) return;
+        rule(params, RelativeLayout.LEFT_OF, leftOf);
+        rule(params, RelativeLayout.RIGHT_OF, rightOf);
+        params.height = mSearchHeightPx;
+        params.bottomMargin = bottom;
+        params.leftMargin = left;
+        params.rightMargin = right;
+        strip.setLayoutParams(params);
     }
 
     /** Asks for {@link #sync} after this frame, once. */
@@ -698,6 +787,7 @@ public final class ControlBarLayout {
         if (moved) bar.setLayoutParams(params);
         syncRoomAnchor(form);
         syncFoldRowAnchor();
+        syncSearch(form);
         mBar.setFlush(flushEdge(form));
         // A Home/Workspace switch moves the peek card under the bar without a ride.
         syncFoot(mFootBarBottomAbovePx, mFootDrawnStackPx);
@@ -717,6 +807,7 @@ public final class ControlBarLayout {
         if (!form.ridesKeyboard()) {
             mRideTyPx = 0f;
             mBar.ride(0f);
+            rideSearch(0f);
             mBar.fold(foldAt(restTranslationPx()));
         }
         // Held, the stack draws no frame to ride on: the bar stands at the rest it was laid out for.
@@ -746,6 +837,7 @@ public final class ControlBarLayout {
             mRideTyPx = 0f;
             mDrawnBottomAbovePx = Float.NaN;
             mBar.ride(0f);
+            rideSearch(translationPx);
             syncFoot(settledBottomPx(marginPx()),
                 ControlBarPlacement.drawnStackPx(stackDrawnPx(true), restTranslationPx()));
             // Nothing to ride: the fold stands at the keyboard's rest.
@@ -781,6 +873,7 @@ public final class ControlBarLayout {
         mRideTyPx = ControlBarPlacement.rideTyPx(hostBottom() - bar.getBottom(),
             floorPx(), drawnStack, drawn, gap);
         mBar.ride(mRideTyPx);
+        rideSearch(drawn);
         ridePeek(translationPx);
         // The same frame's keyboard share folds Home's top row: one number for both.
         mBar.fold(foldAt(drawn));
@@ -795,6 +888,19 @@ public final class ControlBarLayout {
             mLauncher.barRode();
         }
         tellDockCover();
+    }
+
+    /**
+     * The strip in the Dock's place stands on the stack drawn {@code drawn} px down, by its own
+     * bounds: over a full-screen pane the Dock is away and its bounds are old.
+     */
+    private void rideSearch(float drawn) {
+        View strip = mSearch;
+        if (strip == null) return;
+        float ty = !mBar.form().ridesKeyboard() || strip.getHeight() <= 0 ? 0f
+            : ControlBarPlacement.rideTyPx(hostBottom() - strip.getBottom(), floorPx(),
+                stackDrawnPx(false), drawn, mSearchGapPx);
+        if (strip.getTranslationY() != ty) strip.setTranslationY(ty);
     }
 
     /** Hears from where the Dock covers its whole width in the Workspaces' view. */
@@ -837,6 +943,11 @@ public final class ControlBarLayout {
             above = Math.max(kept + mLauncher.stack().keyboardGapPx(), keyboardTop - mBar.cornerRadiusPx());
         } else {
             above = drawnOutlineTopAbovePx() - mBar.outlineCornerPx();
+        }
+        // The strip in a row Dock's place is lower than the Dock was: its middle, past its corners.
+        if (mSearch != null && !mBar.form().isRail()) {
+            float foot = Float.isNaN(mDrawnBottomAbovePx) ? settledBottomPx(marginPx()) : mDrawnBottomAbovePx;
+            above = foot - marginPx() + mSearchGapPx + mSearchHeightPx / 2f;
         }
         float cover = hostBottom() - above - workspaces.getTop();
         if (Float.compare(cover, mToldDockCoverPx) == 0) return;
@@ -915,7 +1026,7 @@ public final class ControlBarLayout {
 
     /** The bar, the stack or the host was laid out again: the bar rides the stack's last frame from there. */
     private void rideAgain() {
-        if (mBar.view().getHeight() <= 0) return;
+        if (mBar.view().getHeight() <= 0 && mSearch == null) return;
         ride(mStackTranslationPx);
     }
 
@@ -1193,7 +1304,8 @@ public final class ControlBarLayout {
         int rightOf = onLeft && !over ? bar : 0;
         syncFoldReserve(onLeft);
         int bottom = ControlBarPlacement.workspacesBottomPx(standOnStack,
-            standOnStack ? stoodOnPx() : 0, mEditLiftPx);
+            standOnStack ? stoodOnPx() + searchRoomPx() : 0,
+            mEditLiftPx);
         // The folded tabs' row or column is not the Workspaces' edge: a folded Workspace's focused
         // pane ends short of it (KeyboardFold.Reserve), one that does not fold keeps the whole room.
         int leftMargin = 0;
@@ -1257,9 +1369,10 @@ public final class ControlBarLayout {
         // The palette in the bar's glass floats over the panes: opening it, typing in it and
         // the keyboard going down under it resize nothing. The room follows once it shuts.
         if (mBar.paletteOpen() && mRestRoomPx > 0) return;
-        int height = form.isRail() ? 0 : thicknessPx(form);
-        mRestRoomPx = height;
+        mRestRoomPx = form.isRail() ? 0 : thicknessPx(form);
+        int height = form.isRail() ? 0 : rowRoomPx(form);
         if (workspacesHeld()) return;
+        mWorkspaceRoomPx = mRestRoomPx;
         int side = marginPx();
         // A launcher keyboard on its way down counts at the rest it is going to, as the stack's
         // own stand does (stoodOnPx): the Workspaces take the room it gives back as it starts to

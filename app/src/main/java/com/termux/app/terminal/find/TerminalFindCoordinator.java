@@ -1,7 +1,6 @@
 package com.termux.app.terminal.find;
 
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -16,6 +15,7 @@ import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 import com.termux.terminal.ClipboardCleanup;
 import com.termux.terminal.TerminalContent;
 import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalFindOverlay;
 import com.termux.view.TerminalView;
 
@@ -23,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Runs scrollback search as a strip above the dock with the matches lit in the transcript itself.
+ * Runs scrollback search as a strip in the Dock's place with the matches lit in the transcript itself.
  *
  * <p>Search used to open on the sheet plane: a full-screen blurred backdrop with a list of snippets
  * on it, which took the transcript away from the reader at the exact moment they were trying to
@@ -44,14 +44,23 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
     private static final long EXIT_DURATION_MS = 100L;
 
     public interface Host {
-        /** Full-width container above the dock the strip is added to, or null before layout. */
+        /** The container the strip is added to, or null before layout. */
         @Nullable ViewGroup findBarHost();
 
         /** The pane being searched, or null when there is none. */
         @Nullable TerminalView terminalView();
 
-        /** Glass background for the strip, from the same builder as the other dock surfaces. */
-        @NonNull Drawable barBackground();
+        /**
+         * The strip opens, {@code heightPx} tall: the Dock steps aside for it, and {@code strip}
+         * stands in its place wearing the glass of the launcher's own search.
+         */
+        void placeBar(@NonNull ViewGroup strip, int heightPx);
+
+        /** The search ended: the Dock comes back. The strip may still be fading out. */
+        void giveBackDock();
+
+        /** The strip is gone: its glass is let go. */
+        void releaseBar(@NonNull ViewGroup strip);
 
         /** Query, dim and caret colours, in that order. */
         @NonNull int[] barColors();
@@ -119,6 +128,9 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
             return true;
         }
         pane = terminalView;
+        // The keys go through the pane; one that was just floated has lost the focus.
+        if (!terminalView.isFocused()) terminalView.requestFocus();
+        terminalView.addOnLayoutChangeListener(paneRoom);
         showBar(container, terminalView);
         host.installFindInterceptor(controller);
         return controller.begin(rowsOf(terminalView.mEmulator), this);
@@ -257,7 +269,10 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
         host.showModeHint(null);
         host.installFindInterceptor(null);
         TerminalView terminalView = pane;
-        if (terminalView != null) terminalView.setFindOverlay(null);
+        if (terminalView != null) {
+            terminalView.setFindOverlay(null);
+            terminalView.removeOnLayoutChangeListener(paneRoom);
+        }
         boolean clipboardCleanupEnabled = terminalView != null && terminalView.mEmulator != null
             && terminalView.mEmulator.isClipboardCleanupEnabled();
         pane = null;
@@ -298,6 +313,25 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
         }
     }
 
+    /** The shell being searched, or null while no search is open. */
+    @Nullable
+    public TerminalSession session() {
+        return pane == null ? null : pane.getCurrentSession();
+    }
+
+    /**
+     * A turn of the screen can leave a small pane without height for one pass, and Android takes
+     * the focus from it: with its height back it takes the keys again, unless another pane has them.
+     */
+    private final View.OnLayoutChangeListener paneRoom =
+        (view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (oldBottom > oldTop || bottom <= top) return;
+            view.post(() -> {
+                if (pane == view && !(view.getRootView().findFocus() instanceof TerminalView))
+                    view.requestFocus();
+            });
+        };
+
     private void showBar(@NonNull ViewGroup container, @NonNull TerminalView terminalView) {
         TerminalFindBarView view = bar;
         if (view == null) {
@@ -310,19 +344,19 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
         Typeface typeface = terminalView.getTerminalTypeface();
         view.setTerminalTextAppearance(typeface, terminalView.getTerminalTextSizePixels());
         view.bind("", "", "", "", true);
-        container.setBackground(host.barBackground());
+        view.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         container.addView(view, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.CENTER_VERTICAL));
         container.setVisibility(View.VISIBLE);
+        host.placeBar(container, view.getMeasuredHeight());
         if (host.isReducedMotionEnabled()) {
             container.setAlpha(1f);
-            container.setTranslationY(0f);
             return;
         }
+        // It fades in as the Dock fades out, in one place: it does not slide.
         container.setAlpha(0f);
-        container.setTranslationY(container.getResources().getDisplayMetrics().density * 10f);
-        container.animate().alpha(1f).translationY(0f).setDuration(ENTER_DURATION_MS).start();
+        container.animate().alpha(1f).setDuration(ENTER_DURATION_MS).start();
     }
 
     private void hideBar() {
@@ -335,8 +369,9 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
             container.removeView(view);
             container.setVisibility(View.GONE);
             container.setAlpha(1f);
-            container.setTranslationY(0f);
+            host.releaseBar(container);
         };
+        host.giveBackDock();
         if (instantHide || host.isReducedMotionEnabled()) {
             container.animate().cancel();
             detach.run();

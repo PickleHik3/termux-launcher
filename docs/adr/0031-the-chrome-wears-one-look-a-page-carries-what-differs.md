@@ -97,7 +97,8 @@ that drops every stored look value; the per-kind and per-page keys are deleted w
   grain even under a Look with none (Prism; the developer, 2026-12-18, replacing "Grain stays the
   Look's"). An own Blur set on the bar, the keyboard or the windows is worn as set, and an
   opaque surface needs no picture. Flat elements with no picture of their own that stand over text
-  (the rename chip, the scrollback find strip) are fills of at least 85%.
+  (the rename chip) are fills of at least 85%; the scrollback find strip, in the Dock's place, wears
+  the palette's glass.
 - **Workspace wallpaper dim (2026-12-12).** The Wallpaper dim belongs to the Workspaces and is set on
   the Workspace's card. It darkens the wallpaper around and between a Workspace's windows; a window
   is a hole in it, so a pane looks the same at any tint (what is behind a pane is the panes' Opacity's
