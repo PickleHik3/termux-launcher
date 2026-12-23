@@ -5267,11 +5267,12 @@ public final class TerminalView extends View {
         if (mEmulator == null || mRenderer == null) {
             return 0f;
         }
+        float lift = findLiftRows() * (float) mRenderer.mFontLineSpacing;
         // A held grid stays at the top of its pane while the pane changes size under it.
-        if (mHeldGridSlackPx >= 0) return Math.max(0, mTextTopInsetPx) + mHeldGridSlackPx;
+        if (mHeldGridSlackPx >= 0) return Math.max(0, mTextTopInsetPx) + mHeldGridSlackPx - lift;
         int contentHeight = mEmulator.mRows * mRenderer.mFontLineSpacing
             + mRenderer.mFontLineSpacingAndAscent;
-        return verticalContentOffsetPx(gridHeightPx(getHeight()), mTextTopInsetPx, contentHeight);
+        return verticalContentOffsetPx(gridHeightPx(getHeight()), mTextTopInsetPx, contentHeight) - lift;
     }
 
     /**
@@ -5310,6 +5311,7 @@ public final class TerminalView extends View {
      */
     public void setFindOverlay(@Nullable TerminalFindOverlay overlay) {
         mFindOverlay = overlay;
+        if (overlay == null) mFindLiftRows = 0;
         invalidate();
     }
 
@@ -5327,22 +5329,37 @@ public final class TerminalView extends View {
     public boolean revealBufferRow(int row, int marginRows) {
         if (mEmulator == null) return false;
         int lowest = -mEmulator.getContent().historyRows();
-        // A very short view shows fewer rows than the four a session has at least.
-        int shown = mRenderer == null || getHeight() <= 0 ? mEmulator.mRows
-            : Math.max(1, Math.min(mEmulator.mRows, (gridHeightPx(getHeight()) - mTextTopInsetPx
-                - mRenderer.mFontLineSpacingAndAscent) / mRenderer.mFontLineSpacing));
+        int shown = rowsInSight();
         int margin = Math.max(0, Math.min(marginRows, Math.max(0, (shown - 1) / 2)));
-        int target = mTopRow;
-        if (row < mTopRow + margin) target = row - margin;
-        else if (row > mTopRow + shown - 1 - margin)
+        int lift = findLiftRows();
+        int first = mTopRow + lift;
+        int target = first;
+        if (row < first + margin) target = row - margin;
+        else if (row > first + shown - 1 - margin)
             target = row - shown + 1 + margin;
-        target = Math.max(lowest, Math.min(0, target));
-        if (target == mTopRow) return false;
-        mTopRow = target;
+        target = Math.max(lowest, Math.min(mEmulator.mRows - shown, target));
+        if (target == first) return false;
+        // Past the live screen's top there is nothing to scroll: the grid is drawn higher instead.
+        mFindLiftRows = Math.max(0, target);
+        mTopRow = Math.min(0, target);
         clearScrollOffset();
         notifyCursorTrailSnap();
         invalidate();
         return true;
+    }
+
+    /** Rows of the live screen a search has moved out over the top of a view too short to show them all. */
+    private int mFindLiftRows;
+
+    private int findLiftRows() {
+        return mFindLiftRows == 0 ? 0 : Math.min(mFindLiftRows, mEmulator.mRows - rowsInSight());
+    }
+
+    /** The rows that fit in this view: a very short one shows fewer than the four a session has at least. */
+    private int rowsInSight() {
+        if (mRenderer == null || getHeight() <= 0) return mEmulator.mRows;
+        return Math.max(1, Math.min(mEmulator.mRows, (gridHeightPx(getHeight()) - mTextTopInsetPx
+            - mRenderer.mFontLineSpacingAndAscent) / mRenderer.mFontLineSpacing));
     }
 
     public boolean jumpToBufferRow(int row) {
