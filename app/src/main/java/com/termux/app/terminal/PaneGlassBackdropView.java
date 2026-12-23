@@ -164,6 +164,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private float mCornerMaskRadiusPx;
     /** Painted in the arcs over the frame, or alone when there is none: a corner is never left open. */
     private int mCornerMaskFallbackColor = android.graphics.Color.TRANSPARENT;
+    /** {@link #setCornerMaskOnGround}: the ground round the page, drawn into the arcs; null for none. */
+    @Nullable private com.termux.app.chrome.GroundUnderGlass mCornerMaskGround;
     @Nullable private android.graphics.Path mCornerMaskPath;
     private int mCornerMaskWidth;
     private int mCornerMaskHeight;
@@ -1095,6 +1097,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         mSlabAim.attach();
+        if (mCornerMaskGround != null) mCornerMaskGround.attach();
         if (mVeilSource == null) return;
         mVeilSource.paneGlassPark(this, false);
         // Asked again only when its rect or the generation moved; else the kept answer stands.
@@ -1105,6 +1108,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         mSlabAim.detach();
+        if (mCornerMaskGround != null) mCornerMaskGround.detach();
         // The pane stops counting but keeps its answer for its return (onAttachedToWindow).
         if (mVeilSource != null) mVeilSource.paneGlassPark(this, true);
         // A slab that comes back starts from rest, never from the pose it left with.
@@ -1117,6 +1121,17 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     public void setCornerMaskFallbackColor(int color) {
         if (mCornerMaskFallbackColor == color) return;
         mCornerMaskFallbackColor = color;
+        invalidate();
+    }
+
+    /**
+     * The arcs stand on a Workspace, round one of its windows: they wear the ground as the
+     * wallpaper beside them does, the Workspace's tint included and moving with a slide, in place
+     * of the flat colour, which still stands where there is no such ground.
+     */
+    public void setCornerMaskOnGround() {
+        if (mCornerMaskGround != null) return;
+        mCornerMaskGround = new com.termux.app.chrome.GroundUnderGlass(this, "window-corners");
         invalidate();
     }
 
@@ -1352,7 +1367,10 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         // tint nor the grain: those belong to a pane's own slab, and the page has none. It takes
         // the wall's own colour over the frame - the dim the root wears - or alone.
         if (mCornerMaskRadiusPx > 0f) {
-            if (android.graphics.Color.alpha(mCornerMaskFallbackColor) > 0) {
+            if (mCornerMaskGround != null && mCornerMaskGround.inSight()) {
+                mCornerMaskGround.setBounds(0, 0, width, height);
+                mCornerMaskGround.draw(canvas);
+            } else if (android.graphics.Color.alpha(mCornerMaskFallbackColor) > 0) {
                 mTintPaint.setColor(mCornerMaskFallbackColor);
                 canvas.drawRect(0f, 0f, width, height, mTintPaint);
             }

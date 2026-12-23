@@ -8416,4 +8416,52 @@ public class TilingDesktopTest {
         assertEquals("the slide went with its Workspace", slid, view.panScroll(2), 0f);
         assertTrue("and left the number it stood at", Float.isNaN(view.panScroll(1)));
     }
+
+    /** The corner mask over a surface's window: a whole slab at radius 0, so square corners put it away. */
+    @Test public void aWindowsCornerMaskIsDrawnOnlyWhileItsCornersAreRound() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        int[] drawn = {0};
+        window.setLayerCornerMask(new View(activity) {
+            @Override protected void onDraw(@NonNull android.graphics.Canvas canvas) { drawn[0]++; }
+        });
+        idle();
+        for (int cornerDp : new int[] {4, 0, 9}) {
+            view(desktop).setLook((PaneLook.Source) java.lang.reflect.Proxy.newProxyInstance(
+                PaneLook.Source.class.getClassLoader(), new Class<?>[] {PaneLook.Source.class},
+                (proxy, method, args) -> method.getName().equals("cornerDp") ? cornerDp
+                    : method.invoke(PaneLook.DEFAULT, args)));
+            idle();
+            drawn[0] = 0;
+            window.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(
+                window.getWidth(), window.getHeight(), android.graphics.Bitmap.Config.ARGB_8888)));
+            assertEquals("corners of " + cornerDp, cornerDp > 0, drawn[0] > 0);
+            assertEquals("the outline clips again", cornerDp == 0, window.getClipToOutline());
+        }
+    }
+
+    /** A gap drag shows the window at a size of its own: its corner mask stands at that size's corners. */
+    @Test public void aWindowsCornerMaskFollowsAGapDragsBox() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        View mask = new View(activity);
+        window.setLayerCornerMask(mask);
+        idle();
+        int width = window.getWidth();
+        int height = window.getHeight();
+        for (int grown : new int[] {60, -60}) {
+            window.setDragBox(0f, 0f, width + grown, height);
+            assertEquals(width + grown, mask.getWidth());
+            assertEquals(height, mask.getHeight());
+        }
+        window.setContentShift(30f, 0f);
+        assertEquals("the mask is the frame's, not its content", 0f, mask.getTranslationX(), 0f);
+        window.setContentShift(0f, 0f);
+        window.clearDragBox();
+        assertEquals("back at the frame's own size", width, mask.getWidth());
+    }
 }

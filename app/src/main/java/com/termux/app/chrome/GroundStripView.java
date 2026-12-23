@@ -710,7 +710,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
                            float right, float bottom, int alpha, boolean chrome, int ownBlurDp,
                            int bendingFrameBlurDp) {
         int count = mBands.count();
-        if (getVisibility() != View.VISIBLE || (count == 0 && !tintInSight())) return Float.NaN;
+        if (!groundInSight()) return Float.NaN;
         glass.getLocationOnScreen(mGlassAt);
         float glassLeftInWall = mGlassAt[0] + left - wallLeftOnScreen();
         float width = right - left;
@@ -748,6 +748,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /** The ground at {@code wallX} in the wall's px, as {@link #drawUnder} draws it there. */
     public int groundAtWallX(float wallX) {
         return GlassGround.faded(GlassGround.groundAt(mBands, wallX), pageAlpha());
+    }
+
+    /** Whether the strip is showing and has a ground for a glass to draw ({@link #drawUnder}). */
+    boolean groundInSight() {
+        return getVisibility() == View.VISIBLE && (mBands.count() > 0 || tintInSight());
     }
 
     /** How many bands the strip holds now: 1 at rest, more while a seam is in view. */
