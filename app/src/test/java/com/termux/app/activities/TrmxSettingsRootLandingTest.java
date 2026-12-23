@@ -134,12 +134,19 @@ public class TrmxSettingsRootLandingTest {
 
         EditText field = page.getView().findViewById(R.id.settings_search_input);
         field.setText("dock");
-        com.termux.app.setup.progress.SetupProgress.get(activity).check();
         idle(activity);
         assertFalse(row.isVisible());
         SettingsSearchPreference search = page.findPreference("settings_search");
         search.clearQuery();
         assertTrue(row.isVisible());
+
+        // Sent away during a search: it does not come back with the page's own rows.
+        search.setQuery("dock");
+        com.termux.app.setup.progress.SetupProgress progress =
+            com.termux.app.setup.progress.SetupProgress.get(activity);
+        progress.dismiss(progress.needsUser());
+        search.clearQuery();
+        assertFalse(row.isVisible());
     }
 
     @Test

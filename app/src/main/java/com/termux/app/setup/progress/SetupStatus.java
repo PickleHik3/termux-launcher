@@ -107,6 +107,14 @@ public final class SetupStatus {
         return all;
     }
 
+    /** Whether it is something being set up that stopped: not a test, a removal, or what tries again by itself. */
+    boolean isStoppedSetup() {
+        if (kind != Kind.ATTENTION) return false;
+        if (about != About.INSTALL) return true;
+        return job != null && (job.kind == InstallJob.Kind.LINUX_APPS || job.kind == InstallJob.Kind.MISSING
+            || job.kind == InstallJob.Kind.DESKTOP_INSTALL || job.kind == InstallJob.Kind.FIRST_SETUP);
+    }
+
     /** Told once by its key, unlike work, which is one thing however many jobs it takes. */
     private boolean news() {
         return kind == Kind.ATTENTION || kind == Kind.READY;

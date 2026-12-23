@@ -94,4 +94,15 @@ public class SetupStatusTest {
         install(InstallRun.State.STOPPED, 1L);
         assertNull(shown());
     }
+
+    @Test public void aFailedTestOrRemovalIsNoSetupToFinish() {
+        install(InstallRun.State.FAILED, 1L);
+        parts.job = InstallJob.of(InstallJob.Kind.LINUX_APPS, "x");
+        assertEquals(true, shown().isStoppedSetup());
+        for (InstallJob.Kind kind : new InstallJob.Kind[] {InstallJob.Kind.GRAPHICS_TEST,
+            InstallJob.Kind.GRAPHICS, InstallJob.Kind.DESKTOP_REMOVE}) {
+            parts.job = InstallJob.of(kind, "x");
+            assertEquals(kind.name(), false, shown().isStoppedSetup());
+        }
+    }
 }

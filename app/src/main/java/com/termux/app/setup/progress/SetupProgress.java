@@ -133,11 +133,11 @@ public final class SetupProgress {
         return all.isEmpty() ? null : all.get(0);
     }
 
-    /** The first that only the user can go on with and has not sent away, or null. */
+    /** The first set-up that stopped, which only the user can go on with and has not sent away, or null. */
     @Nullable
     public SetupStatus needsUser() {
         for (SetupStatus status : allOutstanding())
-            if (status.kind == SetupStatus.Kind.ATTENTION && !dismissed.holds(status)) return status;
+            if (status.isStoppedSetup() && !dismissed.holds(status)) return status;
         return null;
     }
 

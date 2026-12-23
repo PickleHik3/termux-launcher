@@ -38,6 +38,8 @@ final class FinishSettingUpRow {
     @NonNull private final java.util.function.Consumer<Boolean> mShow;
     /** Which look is the latest; an older one's answer is dropped. */
     private int mLook;
+    /** The install that had ended when the kept answer was looked up; one that worked since outdates it. */
+    private static long sLookedAfter;
     private final Runnable mChanged = this::refresh;
 
     /** The row itself, for the page to add under its search field. */
@@ -89,10 +91,13 @@ final class FinishSettingUpRow {
         if (context == null) return;
         say();
         int look = ++mLook;
+        InstallRun run = InstallRun.get(context);
+        long after = run.state().ended() ? run.startedAtMs() : 0;
         com.termux.app.setup.MesaFirstSetup.CardState graphics = com.termux.app.setup.MesaSetupRun.cardState(context);
         boolean graphicsComing = graphics == com.termux.app.setup.MesaFirstSetup.CardState.INSTALLING
             || graphics == com.termux.app.setup.MesaFirstSetup.CardState.WAITING;
         LinuxAppPartsLeft.look(context, graphicsComing, () -> {
+            sLookedAfter = after;
             if (look == mLook && mPage.isAdded()) say();
         });
     }
@@ -103,7 +108,9 @@ final class FinishSettingUpRow {
         com.termux.app.setup.progress.SetupStatus stopped = com.termux.app.setup.progress.SetupProgress.get(context).needsUser();
         // An install of the missing pieces that failed: what is still missing says more than that.
         boolean ofPieces = stopped != null && stopped.job != null && stopped.job.kind == InstallJob.Kind.MISSING;
-        LinuxAppPartsLeft parts = (stopped != null && !ofPieces) || installing(context) ? null
+        InstallRun run = InstallRun.get(context);
+        boolean outdated = run.state() == InstallRun.State.DONE && run.startedAtMs() != sLookedAfter;
+        LinuxAppPartsLeft parts = (stopped != null && !ofPieces) || installing(run) || outdated ? null
             : LinuxAppPartsLeft.last(context);
         if (parts != null) {
             mRow.setSummary(parts.text(context));
@@ -114,7 +121,7 @@ final class FinishSettingUpRow {
         } else if (stopped != null) {
             mRow.setSummary(com.termux.app.setup.progress.SetupProgress.text(context, stopped));
             mRow.setOnPreferenceClickListener(tapped -> {
-                com.termux.app.setup.progress.SetupProgress.open(mPage.requireActivity(), stopped);
+                resume(mPage.requireActivity(), stopped);
                 return true;
             });
         }
@@ -122,10 +129,26 @@ final class FinishSettingUpRow {
     }
 
     /** An install that may be bringing the parts runs or waits. */
-    private static boolean installing(@NonNull Context context) {
-        InstallRun run = InstallRun.get(context);
+    private static boolean installing(@NonNull InstallRun run) {
         return run.holdsKind(InstallJob.Kind.MISSING) || run.holdsKind(InstallJob.Kind.LINUX_APPS)
             || run.holdsKind(InstallJob.Kind.DESKTOP_INSTALL);
+    }
+
+    /** The set-up that stopped: go on with it, or hear no more of it. */
+    private void resume(@NonNull Context context, @NonNull com.termux.app.setup.progress.SetupStatus stopped) {
+        if (stopped.about == com.termux.app.setup.progress.SetupStatus.About.TERMINAL) {
+            // Nothing works without it, so there is nothing to decline.
+            com.termux.app.setup.progress.SetupProgress.open(context, stopped);
+            return;
+        }
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.finish_setup_title)
+            .setMessage(com.termux.app.setup.progress.SetupProgress.text(context, stopped))
+            .setNegativeButton(R.string.finish_setup_hide,
+                (dialog, which) -> com.termux.app.setup.progress.SetupProgress.get(context).dismiss(stopped))
+            .setPositiveButton(R.string.setup_cards_continue,
+                (dialog, which) -> com.termux.app.setup.progress.SetupProgress.open(context, stopped))
+            .show();
     }
 
     /** What would be installed, before anything downloads; {@code failed} is the last try, if it stopped. */

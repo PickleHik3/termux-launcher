@@ -72,13 +72,7 @@ public final class LinuxAppPartsLeft {
         Context app = context.getApplicationContext();
         Thread thread = new Thread(() -> {
             try {
-                List<String> parts = find(app, graphicsComing);
-                SharedPreferences store = GuiAppsSetupGuide.preferences(app);
-                Set<String> hidden = hidden(store);
-                // A hidden part that was installed since is news when it goes away again.
-                hidden.retainAll(parts);
-                store.edit().putString(KEY_LEFT, String.join(" ", parts))
-                    .putStringSet(KEY_HIDDEN, hidden).apply();
+                find(app, graphicsComing);
             } catch (RuntimeException e) {
                 // The last answer stands.
                 Logger.logWarn(LOG_TAG, "Could not look for what Linux apps lack: " + e);
@@ -94,19 +88,21 @@ public final class LinuxAppPartsLeft {
         return new HashSet<>(store.getStringSet(KEY_HIDDEN, Collections.emptySet()));
     }
 
+    /** Keeps what is left now; the last answer stands when the package database cannot be read. */
     @WorkerThread
-    @NonNull
-    private static List<String> find(@NonNull Context context, boolean graphicsComing) {
+    private static void find(@NonNull Context context, boolean graphicsComing) {
         AppEdition edition = AppEdition.of(context.getPackageName());
         SharedPreferences store = GuiAppsSetupGuide.preferences(context);
         boolean finished = !GuiAppsSetup.routesFor(edition).isEmpty() && GuiAppsSetupGuide.finished(store, edition);
         Set<String> told = new HashSet<>(store.getStringSet(LinuxAppPiecesOffer.KEY_TOLD, Collections.emptySet()));
-        if (!finished && told.isEmpty()) return Collections.emptyList();
+        if (!finished && told.isEmpty()) {
+            store.edit().remove(KEY_LEFT).apply();
+            return;
+        }
 
         LinuxDisplayBackend display = LinuxDisplayBackend.current(context);
         LinuxAppsNeeds.Facts facts = LinuxAppsNeedsProbe.facts(context, display);
-        // No package database that can be read: nothing is known to be missing.
-        if (facts.installed.isEmpty()) return Collections.emptyList();
+        if (facts.installed.isEmpty()) return;
         LinuxAppsNeeds.Missing shared = LinuxAppsNeeds.missing(facts);
         List<String> wanted = LinuxAppsNeeds.wanted(edition, display, facts.adreno);
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context);
@@ -134,7 +130,21 @@ public final class LinuxAppPartsLeft {
             addOn = false;
         }
         if (addOn) left.add(facts.graphicsAddOn == MesaWaylandOverlay.State.MISMATCH ? ADD_ON_OUTDATED : ADD_ON_MISSING);
-        return left;
+        store.edit().putString(KEY_LEFT, String.join(" ", left)).putStringSet(KEY_HIDDEN, stillHidden(hidden(store),
+            facts.installed, facts.graphicsAddOn == MesaWaylandOverlay.State.USE)).apply();
+    }
+
+    /**
+     * What stays hidden: all but what is there now, whose going away again is news. A part that is
+     * only not needed at the moment (another display, Sound off) stays hidden. Pure.
+     */
+    @NonNull
+    static Set<String> stillHidden(@NonNull Set<String> hidden, @NonNull Collection<String> installed,
+                                   boolean addOnWorks) {
+        Set<String> still = new HashSet<>(hidden);
+        still.removeAll(new HashSet<>(installed));
+        if (addOnWorks) still.removeAll(Arrays.asList(ADD_ON_MISSING, ADD_ON_OUTDATED));
+        return still;
     }
 
     /**
