@@ -30,4 +30,6 @@
     <string name="dock_key_insert">Einfg</string>
     <string name="dock_said_navigation_on">Navigation an</string>
     <string name="dock_said_navigation_off">Navigation aus</string>
+    <string name="dock_swipe_hint_up">Wischen nach oben auf dem Dock tut das auch</string>
+    <string name="dock_swipe_hint_down">Wischen nach unten auf dem Dock tut das auch</string>
 </resources>

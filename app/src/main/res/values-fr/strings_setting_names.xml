@@ -15,7 +15,7 @@
     <string name="setting_dock_hints_name">Infobulles des boutons</string>
     <string name="setting_dock_hints_line">Maintenez un bouton du Dock pour voir ce qu’il fait. Désactivez pour maintenir la touche elle-même, comme dans Termux.</string>
     <string name="setting_dock_swipe_name">Balayer le Dock pour naviguer</string>
-    <string name="setting_dock_swipe_line">Balayez n’importe où sur le Dock, sauf sur vos applis, pour passer au panneau, à la fenêtre ou au Workspace suivant.</string>
+    <string name="setting_dock_swipe_line">Balayez le Dock ou la barre de titre d’une fenêtre pour passer à la fenêtre ou au Workspace suivant.</string>
     <string name="setting_dock_swipe_direction_name">Sens du balayage</string>
     <string name="setting_dock_swipe_direction_line">Si un balayage sur le Dock déplace l’écran avec le doigt, comme les pages d’accueil, ou va dans le sens du balayage.</string>
     <string name="setting_workspaces_place_line">Si les Workspaces se placent sous les pages d’accueil, ou à côté d’elles sur une seule rangée.</string>

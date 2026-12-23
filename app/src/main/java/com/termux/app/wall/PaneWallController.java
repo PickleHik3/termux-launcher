@@ -1000,6 +1000,18 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         };
     }
 
+    /** Home's pages under a drag from the Dock or its top row; {@code home} is the page grid, once there is one. */
+    @NonNull
+    public PagesDrag homePagesDrag(
+            @NonNull java.util.function.Supplier<com.termux.app.launcher.widget.WidgetPaneController> home) {
+        return new HomePagesDrag(this, mWall, home);
+    }
+
+    /** Home's last page stands in front, at once: Home is about to come in from the Workspaces beside it. */
+    void showLastHomePage() {
+        goToHomePageAt(Math.max(1, innerCount(PageKind.HOME)) - 1, false);
+    }
+
     /** The Home pages or windows the wall's view of {@code kind} holds; Home's come from its seam. */
     private int innerCount(@NonNull PageKind kind) {
         return kind == PageKind.HOME ? mHome.count() : mTerminal.count();

@@ -5,9 +5,9 @@
     <string name="fl_around_section_workspace">Workspace</string>
     <string name="fl_around_section_search">Поиск</string>
     <string name="fl_around_nav_title">Перемещение</string>
-    <string name="fl_around_nav_line">Проведите по Dock, чтобы сделать шаг в эту сторону</string>
-    <string name="fl_around_nav_1">В Workspace проведите по Dock вбок, чтобы переходить между окнами и панелями, вверх или вниз — между Workspace.</string>
-    <string name="fl_around_nav_2">На главном экране проводите рядом с закреплёнными приложениями: свайп по самому приложению не перемещает.</string>
+    <string name="fl_around_nav_line">Проведите по Dock — экран движется за пальцем</string>
+    <string name="fl_around_nav_1">В Workspace проведите по Dock вбок, чтобы переходить между окнами, вверх или вниз — между Workspace.</string>
+    <string name="fl_around_nav_2">Можно проводить и по приложениям. Если их страниц несколько, свайп по ним вбок листает страницы.</string>
     <string name="fl_around_keyboard_title">Клавиатура</string>
     <string name="fl_around_keyboard_line">Как открыть и убрать</string>
     <string name="fl_around_keyboard_1">Убрать: нажмите ручку на верхнем краю клавиатуры.</string>
@@ -45,8 +45,8 @@
     <string name="fl_around_panes_split_2">Закрыть: клавиша Trmx, затем W.</string>
     <string name="fl_around_panes_minimise_1">На главном экране нажмите пилюлю плавающей панели, затем минус. Чтобы вернуть её, нажмите пилюлю над Dock.</string>
     <string name="fl_around_panes_stack_1">Сложить: отпустите панель в середине другой.</string>
-    <string name="fl_around_panes_stack_2">Разобрать: вытащите вкладку из группы.</string>
-    <string name="fl_around_panes_move_1">Переместить: перетащите пилюлю на другую панель.</string>
+    <string name="fl_around_panes_stack_2">Разобрать: задержите палец на вкладке и вытащите её из группы.</string>
+    <string name="fl_around_panes_move_1">Переместить: задержите палец на пилюле и перетащите её на другую панель.</string>
     <string name="fl_around_panes_move_2">Размер: перетащите промежуток между двумя панелями.</string>
     <string name="fl_around_palette_title">Палитра команд</string>
     <string name="fl_around_palette_line">Единый поиск: приложения, действия, открытые окна</string>

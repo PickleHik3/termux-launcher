@@ -122,6 +122,21 @@ public final class FirstRunTips {
         refresh();
     }
 
+    /** How many taps a swipe would have done before the swipe is named. */
+    static final int TAPS_BEFORE_SWIPE = 3;
+    private int mSwipeableTaps;
+
+    /**
+     * A tap on a Workspace's number did what a swipe on the Dock does. Whether to say so now: after a few
+     * such taps, once, and never to someone who has swiped ({@link #onGesture} with {@link Tip#DOCK_SWIPE}).
+     */
+    public boolean onSwipeableTap() {
+        if (TipsDone.parse(mStore.read()).has(Tip.DOCK_SWIPE) || ++mSwipeableTaps < TAPS_BEFORE_SWIPE) return false;
+        mSwipeableTaps = 0;
+        onGesture(Tip.DOCK_SWIPE);
+        return true;
+    }
+
     /** The × on the card: the hint on screen is gone for good. */
     public void dismiss() {
         Tip tip = mShown;

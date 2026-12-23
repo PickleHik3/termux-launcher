@@ -15,7 +15,7 @@
     <string name="setting_dock_hints_name">Ayudas de los botones</string>
     <string name="setting_dock_hints_line">Mantén pulsado un botón del Dock para ver qué hace. Desactívalo para mantener pulsada la propia tecla, como en Termux.</string>
     <string name="setting_dock_swipe_name">Deslizar en el Dock para moverte</string>
-    <string name="setting_dock_swipe_line">Desliza en cualquier parte del Dock, menos en tus apps, para ir al siguiente panel, ventana o Workspace.</string>
+    <string name="setting_dock_swipe_line">Desliza en el Dock o en la barra de título de una ventana para ir a la siguiente ventana o Workspace.</string>
     <string name="setting_dock_swipe_direction_name">Dirección al deslizar</string>
     <string name="setting_dock_swipe_direction_line">Si al deslizar en el Dock la pantalla sigue tu dedo, como las páginas de Inicio, o va hacia donde deslizas.</string>
     <string name="setting_workspaces_place_line">Si los Workspaces están debajo de las páginas de Inicio o a su lado, en una sola fila.</string>

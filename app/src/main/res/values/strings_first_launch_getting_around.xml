@@ -7,9 +7,9 @@
     <string name="fl_around_section_search">Search</string>
 
     <string name="fl_around_nav_title">Navigation</string>
-    <string name="fl_around_nav_line">Swipe the Dock to move one step that way</string>
-    <string name="fl_around_nav_1">On a Workspace, swipe the Dock sideways to go through its windows and panes, and up or down to go through Workspaces.</string>
-    <string name="fl_around_nav_2">On Home, swipe beside your pinned apps: a swipe on an app does not move you.</string>
+    <string name="fl_around_nav_line">Swipe the Dock and the screen moves with your finger</string>
+    <string name="fl_around_nav_1">On a Workspace, swipe the Dock sideways to go through its windows, and up or down to go through Workspaces.</string>
+    <string name="fl_around_nav_2">Swiping over your apps works too. With more than one page of apps, a sideways swipe on them turns the page.</string>
 
     <string name="fl_around_keyboard_title">Keyboard</string>
     <string name="fl_around_keyboard_line">Bring it up and put it away</string>
@@ -53,8 +53,8 @@
     <string name="fl_around_panes_split_2">Close: the Trmx key, then W.</string>
     <string name="fl_around_panes_minimise_1">On Home, tap a floating pane\'s pill, then the minus. Tap its pill above the Dock to bring it back.</string>
     <string name="fl_around_panes_stack_1">Stack: drop a pane on the middle of another.</string>
-    <string name="fl_around_panes_stack_2">Unstack: drag its tab out of the group.</string>
-    <string name="fl_around_panes_move_1">Move: drag the pill onto another pane.</string>
+    <string name="fl_around_panes_stack_2">Unstack: press its tab, then drag it out of the group.</string>
+    <string name="fl_around_panes_move_1">Move: press the pill, then drag it onto another pane.</string>
     <string name="fl_around_panes_move_2">Resize: drag the gap between two panes.</string>
 
     <string name="fl_around_palette_title">Command palette</string>

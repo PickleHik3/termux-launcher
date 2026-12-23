@@ -395,6 +395,15 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         endCarry(drop);
     }
 
+    /** The carried pane settled by itself in an empty place: the cursor holds nothing, and no click is owed. */
+    void carrySettled() {
+        if (!mCarrying) return;
+        mCarrying = false;
+        mClickCarry = false;
+        mDesk.fillScene(mScene);
+        refreshShape();
+    }
+
     /** The cursor's carry ends: dropped at the cursor, or put back. */
     private void endCarry(boolean drop) {
         mCarrying = false;

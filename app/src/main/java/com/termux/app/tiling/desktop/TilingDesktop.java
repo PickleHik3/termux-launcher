@@ -20,6 +20,7 @@ import com.termux.app.terminal.TerminalFocus;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.terminal.WorkspaceRestore;
+import com.termux.app.tiling.ScreenDrag;
 import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.Windows;
 import com.termux.app.tiling.PushPreview;
@@ -517,6 +518,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         noteLastWorkspace();
         if (hasHome) syncHomePages();
         mView = new TilingDesktopView(context, this, hasHome);
+        mScreenDrag = new DesktopScreenDrag(new ScreenDragDesk(), mView, mDensity);
         mPictures = new PanePictures(context, mView, mView::frameOf, mView::isMoving,
             () -> pictureOrdinal(mStack.current()));
         int background = TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND];
@@ -3650,6 +3652,126 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mWindows.put(workspace, Windows.unpush(state, page.mEdges.get(zone.column)));
         render();
         scheduleSave();
+    }
+
+    // ---- a drag from outside the panes -------------------------------------------------------------
+
+    /** The screen under a finger on the Dock, its top row or a title bar. */
+    @NonNull
+    public ScreenDrag screenDrag() {
+        return mScreenDrag;
+    }
+
+    @NonNull private java.util.function.Supplier<com.termux.app.wall.PagesDrag> mHomePages = () -> null;
+
+    /** Home's pages under a drag from outside them, once there are any; null for none. */
+    public void setHomePages(@NonNull java.util.function.Supplier<com.termux.app.wall.PagesDrag> pages) {
+        mHomePages = pages;
+    }
+
+    private boolean mTitleBarSwipes;
+
+    /** Whether a swipe on a title bar moves the screen, a drag there picking up only after a rest. */
+    public void setTitleBarSwipes(boolean on) {
+        mTitleBarSwipes = on;
+    }
+
+    @Nullable
+    @Override
+    public ScreenDrag titleBarDrag() {
+        return mTitleBarSwipes && !mDestroyed ? mScreenDrag : null;
+    }
+
+    /** Who shows how a {@link #screenDrag} goes, beside the screen itself. */
+    public void setScreenDragWatcher(@Nullable ScreenDrag.Watcher watcher) {
+        mScreenDrag.setWatcher(watcher);
+    }
+
+    @NonNull private final DesktopScreenDrag mScreenDrag;
+
+    private final class ScreenDragDesk implements DesktopScreenDrag.Desk {
+        @Override public boolean free() {
+            return !mDestroyed && !mView.isCarrying() && !mView.isResizingGap();
+        }
+
+        @Override public int level() {
+            return currentLevel();
+        }
+
+        @NonNull @Override public StackAxis axis() {
+            return mAxis;
+        }
+
+        @Override public boolean canStepPlace(int step) {
+            return TilingDesktop.this.canStepPlace(step);
+        }
+
+        @Override public long paneBeside(int step) {
+            return TilingDesktop.this.paneBeside(step);
+        }
+
+        @Nullable @Override public com.termux.app.wall.PagesDrag homePages() {
+            return mHomePages.get();
+        }
+
+        @Override public void placeDragBegan(int step) {
+            // Under the finger renders build views and nothing is decided, as in a navigation pan.
+            mPanning = true;
+            int level = currentLevel() + step;
+            if (canStepPlace(step) && level > 0 && !mHeldLevels.contains(level)) expectLanding(level);
+        }
+
+        @Override public void landPlace(int step, float velocityPx) {
+            mPanning = false;
+            mView.armPlaceSettle(currentLevel(), step, velocityPx);
+            try {
+                stepPlace(step);
+            } finally {
+                mView.disarmPlaceSettle();
+            }
+        }
+
+        @Override public void placeDragBack(float velocityPx) {
+            mPanning = false;
+            if (mView.placeDragging()) {
+                boolean slides = StackMotion.kindFor(mHost.reducedMotion()) != StackMotion.Kind.FADE;
+                mView.armPlaceSettle(currentLevel(), 0, velocityPx);
+                try {
+                    mView.moveTo(currentLevel(), slides);
+                } finally {
+                    mView.disarmPlaceSettle();
+                }
+            }
+            // At rest already, what the drag built is decided now; else the settle's end does it.
+            if (!inGesture()) render();
+        }
+
+        @Override public boolean landWindow(int step) {
+            long to = TilingDesktop.this.paneBeside(step);
+            if (to == Windows.EDGE) {
+                return stepPlaceAsked(mAxis.stepOf(step < 0 ? Windows.LEFT : Windows.RIGHT, currentLevel()));
+            }
+            return to != Windows.NONE && focusPane(to);
+        }
+    }
+
+    /**
+     * The pane a sideways drag of the screen brings in: folded, the next tab's; else the one focused
+     * last in the window {@code step} from the tile in front (with a Float focused, the tile before it).
+     * {@link Windows#NONE} for none, {@link Windows#EDGE} where the row goes on to another place.
+     */
+    private long paneBeside(int step) {
+        TilingWorkspace workspace = mDestroyed || !isWorkspaceInFront() ? null : mStack.workspace(currentLevel());
+        Windows.State state = workspace == null ? null : mWindows.get(workspace);
+        if (state == null || step == 0) return Windows.NONE;
+        long tab = KeyboardFold.stepTab(frontFoldTabs(), step);
+        if (tab != KeyboardFold.NO_TAB) return tab;
+        long from = mStack.focusedPaneId();
+        if (state.windowOf(from) < 0) {
+            Long last = mLastFocusedTile.get(currentLevel());
+            from = last == null ? Windows.NONE : last;
+        }
+        return Windows.windowStep(state, from, step, mAxis, currentLevel());
     }
 
     // ---- moves -----------------------------------------------------------------------------------

@@ -153,6 +153,9 @@ final class DockFeed {
     final Slot<Boolean> names = slot(ControlBarView::setNames);
     final Slot<Boolean> overviewTap = slot(ControlBarView::setOverviewTapEnabled);
     final Slot<Boolean> quickReplyEnabled = slot(ControlBarView::setQuickReplyEnabled);
+    /** A swipe on the Dock, or on its top row, moves the screen; and whether the screen goes with the finger. */
+    final Slot<Boolean> swipeNavigates = slot(ControlBarView::setSwipeNavigates);
+    final Slot<Boolean> swipeFollows = slot(ControlBarView::setSwipeFollows);
     final Slot<DockButtonLook.State[]> modifierLooks = slot((view, looks) -> {
         for (int i = 0; i < looks.length; i++) view.setModifierLook(i, looks[i]);
     });

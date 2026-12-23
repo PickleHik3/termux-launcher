@@ -74,16 +74,21 @@ to turn pages.
   its like stay on until you tap them again, and an arrow repeats until you lift.
 - **Settings → Gestures → Button hints** turns the cards off. Holding a key then holds the key itself,
   as in Termux.
-- A button that switches something is lit while it is on, and says what it did just above itself.
+- A button that switches something is lit while it is on, and says what it did at the top of the screen.
 - **Settings → Keyboard & input → Button names** shows a small name under each icon.
 
 ## Moving with the Dock
 <!-- asked: how do I swipe on the dock to move windows | swiping the dock does not change panes | dock swipe gestures -->
 
-- **Swipe on the Dock** (anywhere but the pinned apps) to move to the next pane, window or
-  Workspace. **Settings → Gestures** holds **Swipe on the Dock to move** and **Swipe direction**
-  (**Natural**, the default, or **Directional**). A key with a second action keeps its
-  swipe up for that.
+- **Swipe on the Dock** and the screen moves with your finger: up or down to the next Workspace,
+  sideways to the next window. Let go past the tick to land there, or slide back to stay. A quick
+  flick lands too.
+- **On your apps** it works the same, with two exceptions: with more than one page of apps a sideways
+  swipe turns the page, and a swipe up on an app with a notification dot opens Quick reply. A key
+  with a second action keeps its swipe up for that.
+- **The top row**, if your Dock has one, takes the same swipes: pull down from it to go back up to Home.
+- **Settings → Gestures** holds **Swipe on the Dock to move** and **Swipe direction** (**Natural**, the
+  default, or **Directional**, which moves one pane the way you swipe).
 - **The four-arrow button**: a flick moves to the next pane that way, a tap enters navigation mode.
 - **Overview**: tap the Workspace number, or put the **Overview** button on your Dock; see
   [Overview](Panes_Windows_And_Sessions.md#overview).

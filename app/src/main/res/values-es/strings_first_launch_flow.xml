@@ -71,7 +71,7 @@
     <string name="setup_progress_waits_terminal">%1$s espera a la terminal</string>
 
     <string name="flow_scene_play">Reproducir</string>
-    <string name="flow_scene_home_line">Desliza en una parte vacía del Dock, y luego hacia un lado para la ventana siguiente.</string>
+    <string name="flow_scene_home_line">Desliza en el Dock, y luego hacia un lado para la ventana siguiente.</string>
     <string name="flow_scene_room_title">Espacio para trabajar</string>
     <string name="flow_scene_room_line">Ten varias terminales una junto a otra. La que tiene borde recibe lo que escribes.</string>
     <string name="flow_scene_linux_title">Un poco más de Linux</string>
