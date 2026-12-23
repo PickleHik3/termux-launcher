@@ -453,6 +453,19 @@ public class ControlBarFullScreenTest {
         assertTrue(handleShown());
         assertEquals("the handle's foot stands on Android's gesture", host.getHeight() - 84,
             handle.getBottom() + handle.getTranslationY(), 0.5f);
+
+        // Left and entered again: laid out at the same place, with nothing drawn or laid out to say so.
+        fullScreen = false;
+        bar.onFrontChanged();
+        layout.setFullScreen(false);
+        lay(host);
+        layout.ride(0f);
+        fullScreen = true;
+        bar.onFrontChanged();
+        layout.setFullScreen(true);
+        lay(host);
+        assertEquals("and the second time", host.getHeight() - 84,
+            handle.getBottom() + handle.getTranslationY(), 0.5f);
     }
 
     /** emulator 12-23: the keyboard put away in full screen left the handle where the keyboard had held it. */

@@ -367,6 +367,8 @@ public final class ControlBarLayout {
         syncSearch(mBar.form());
         syncHandle();
         syncKeyboardPeek();
+        // The floor changed under the handle: laid out where it stood last time, no layout says so.
+        rideAgain();
     }
 
     /**
