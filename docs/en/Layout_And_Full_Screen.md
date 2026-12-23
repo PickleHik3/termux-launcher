@@ -31,14 +31,14 @@ own on the Workspace card. A small pane rounds its corners less, so its content 
 <!-- asked: how do i make the keyboard shorter | the keyboard covers too much of my screen | keyboard height -->
 
 Its height is on edit mode's Keyboard card; **Settings → Keyboard & input → Height and key
-spacing** opens the same card. The launcher keyboard has one form, docked along the bottom; the
-floating and split keyboards of 1.x are gone. See [Keyboard](Keyboard.md).
+spacing** opens the same card. **Form**, on the same card, docks the keyboard along the
+bottom or lets it float; the split keyboard of 1.x is gone. See [Keyboard](Keyboard.md).
 
 ## Landscape
 <!-- asked: how do i put the dock on the left in landscape | in landscape my dock is on the wrong side | landscape dock side -->
 
-In landscape the Dock is a rail down one side of the screen (the right by default; the
-`bar.rail_side` setting in the [Settings reference](Settings_Reference.md) moves it left).
+In landscape the Dock is a rail down one side of the screen: the right by default, or the left with
+**Dock side in landscape** on the Dock card in edit mode.
 
 ## The camera cutout
 <!-- asked: how do i fix the camera cutout on my phone | the camera cutout is covering my windows | camera cutout custom -->

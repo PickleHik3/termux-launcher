@@ -53,8 +53,8 @@ Why glass works this way: [ADR 0033](../adr/0033-glass-is-a-physical-material.md
 <!-- asked: how do I give the dock its own blur | my dock keeps following the global look | set dock blur only -->
 
 The Dock, the keyboard and windows may each hold their own **Opacity** and **Blur** instead of
-following Global; set them on that thing's card in edit mode. A hollow ring by the row means it
-follows Global, a filled dot that the value is its own; tap the dot for **Follow Global**. Sheets,
+following Global; set them on that thing's card in edit mode. A link by the row means it follows
+Global, a broken link that the value is its own; tap the broken link for **Follow Global**. Sheets,
 menus and Home widgets always wear the Look.
 
 **Wallpaper tint**, on the Workspace card, shades the wallpaper between and around windows only.
@@ -99,7 +99,7 @@ Fonts are on [Terminal fonts](Terminal_Fonts.md).
 <!-- asked: terminal effects make the text blurry | make the scanlines weaker | make the CRT screen flat | where did the CRT effect go -->
 
 On the Workspace card's **Look** tab, under the panes' own glass (**Opacity**, **Blur**,
-**Border colour**, **Wallpaper tint** and **Dim other windows**). Each effect is shown on a small
+**Border colour**, **Wallpaper tint** and **Dim other panes**). Each effect is shown on a small
 terminal; tap one to use it.
 
 - **Screen effect**: **None**, **CRT**, **CRT (green)**, **CRT (amber)**, **CRT (Material colours)**,

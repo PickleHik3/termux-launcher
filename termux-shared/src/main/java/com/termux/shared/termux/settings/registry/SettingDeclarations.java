@@ -974,7 +974,7 @@ public final class SettingDeclarations {
         TERMUX_APP.KEY_TRMX_WINDOWS_UNFOCUSED_DIM, TERMUX_APP.MIN_TRMX_WINDOWS_UNFOCUSED_DIM,
         TERMUX_APP.MAX_TRMX_WINDOWS_UNFOCUSED_DIM, 5,
         TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_UNFOCUSED_DIM, SettingRefresh.RESTYLE)
-        .described("Dim other windows", "How much the windows you are not typing in are darkened, in percent.")
+        .described("Dim other panes", "How much the panes you are not typing in are darkened, in percent.")
         .saidAs("dim the windows I'm not typing in").notOffered();
 
     /** A Linux window's opacity in percent (#423); an app may have its own. */

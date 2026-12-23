@@ -109,13 +109,13 @@ final class CardExpectations {
         ws.put("Blur", new String[] {"look.own.WINDOWS.BLUR"});
         ws.put("Border colour", keyed("rim_colour"));
         ws.put("Corner radius", keyed("window_corners"));
-        ws.put("Padding", keyed("tile_gap"));
+        ws.put("Gap between panes", keyed("tile_gap"));
         ws.put("Title bar position", keyed("title_bar"));
         ws.put("Workspaces", keyed("workspaces_place"));
         ws.put("Fold windows into tabs", keyed("fold_tabs"));
         ws.put("Frame a single terminal", keyed("frame_single_pane"));
         ws.put("Frame a single Display", keyed("frame_single_display"));
-        ws.put("Dim other windows", keyed("unfocused_dim"));
+        ws.put("Dim other panes", keyed("unfocused_dim"));
         ws.put("Terminal font size", keyed("font_size"));
         // The Display tab (2026-12-12): the Display's own scale.
         ws.put("Display scaling", keyed("display_scale"));

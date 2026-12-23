@@ -27,7 +27,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
-/** The Display Input page's "Keyboard behavior" row reads and writes both orientations. */
+/** The Display Input page's "Keyboard behaviour" row reads and writes both orientations. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)

@@ -486,7 +486,7 @@ public class EditModeLooksCardsTest {
         controller.openCard(Card.WINDOWS);
         idle();
         tab(R.string.edit_mode_tab_shape);
-        assertNotNull("the Workspace card's Shape tab has the panes' own Padding row", labelled(layer, "Padding"));
+        assertNotNull("the Workspace card's Shape tab has the panes' own Gap row", labelled(layer, "Gap between panes"));
     }
 
     /** The Workspace card is in the Global card's sections: Look, Shape, then Terminal and Display. */

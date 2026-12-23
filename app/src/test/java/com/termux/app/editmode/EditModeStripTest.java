@@ -467,8 +467,8 @@ public class EditModeStripTest {
     @Test public void aRowWithNoRegistryIdOffersNothing() {
         controller.open(Card.WINDOWS);
         idle();
-        TextView padding = labelled(layer, "Padding");
-        assertNotNull("the Workspace card has the windows' own Padding row", padding);
+        TextView padding = labelled(layer, "Gap between panes");
+        assertNotNull("the Workspace card has the windows' own Gap row", padding);
         TextView terminal = find(layer, label(com.termux.R.string.edit_mode_tab_text));
         assertNotNull(terminal);
         terminal.performClick();

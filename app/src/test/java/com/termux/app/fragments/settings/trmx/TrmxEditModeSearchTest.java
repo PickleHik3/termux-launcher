@@ -116,7 +116,7 @@ public class TrmxEditModeSearchTest {
         assertEquals(EditModeController.Card.HOME, EditModeDoor.cardOf(columns.card));
         assertTrue(columns.breadcrumb, columns.breadcrumb.endsWith("Home is off"));
         // The other cards carry no note.
-        assertTrue(editModeHit("padding", "Padding").breadcrumb, !editModeHit("padding", "Padding").breadcrumb.contains("Home is off"));
+        assertTrue(editModeHit("gap between", "Gap between panes").breadcrumb, !editModeHit("gap between", "Gap between panes").breadcrumb.contains("Home is off"));
     }
 
     @Test
