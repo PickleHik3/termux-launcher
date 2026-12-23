@@ -1700,6 +1700,43 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         return true;
     }
 
+    /** How long a closed drawer keeps its glass dressed, after a press that may pull or a close. */
+    private static final long GLASS_READY_MS = 4000L;
+
+    private final com.termux.app.window.IdleSteps mReadySteps = new com.termux.app.window.IdleSteps();
+    private final Runnable mDropReadyGlass = () -> {
+        AppDrawerContentView content = mContent;
+        if (content != null) content.keepGlassReady(false);
+    };
+
+    /**
+     * The finger is down where a pull may begin. What the pull would do on its first frame that
+     * does not depend on where it goes, the categories and the glass, is done now, while the finger
+     * has yet to move, a step at a time as the thread stands idle; {@link #prepareContent} finds it
+     * done. A press that turns out to be something else costs that idle time and nothing on screen.
+     */
+    public void readyForPull() {
+        if (mEngaged || mOpen) return;
+        AppDrawerContentView content = mContent;
+        if (content == null) {
+            warmUp();
+            return;
+        }
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(mHost.context());
+        mReadySteps.start(
+            () -> content.readyCategories(provider),
+            () -> {
+                if (mEngaged || mOpen || content != mContent) return;
+                content.keepGlassReady(true);
+                dropReadyGlassLater(content);
+            });
+    }
+
+    private void dropReadyGlassLater(@NonNull View content) {
+        content.removeCallbacks(mDropReadyGlass);
+        content.postDelayed(mDropReadyGlass, GLASS_READY_MS);
+    }
+
     /** One retry, when the host has been inflated but not yet laid out. */
     private boolean deferWarmUp(@NonNull View host) {
         if (mWarmDeferred) return false;
@@ -2232,6 +2269,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // right presentation once and nothing writes back the value just read.
         content.restoreSection(storedSection(preferences));
         content.setViewType(mLayoutConfig.viewType);
+        mReadySteps.cancel();
+        content.removeCallbacks(mDropReadyGlass);
         content.setDrawerOpenForGlass(true);
         applyContentMetrics(content, contentRect, false);
         content.bind(LauncherAppDataProvider.getInstance(mHost.context()), mSearch);
@@ -3043,6 +3082,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
                 // the straight rest line and the highlight releases every attached child to 1/1.
                 content.resetDrawerFx();
                 content.setDrawerOpenForGlass(false);
+                dropReadyGlassLater(content);
                 content.setVisibility(View.INVISIBLE);
             } else {
                 // The query lives on the controller and outlives any view: a drawer closed before

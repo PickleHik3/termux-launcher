@@ -2118,10 +2118,30 @@ public final class AppDrawerContentView extends FrameLayout
         mProvider = provider;
         mSearch = search;
         search.setResultsListener(this);
-        onAppCatalogChanged();
+        // One pass over the results per open: the catalogue's own push stays silent, and the pass
+        // below shows what it brought.
+        mBinding = true;
+        try {
+            onAppCatalogChanged();
+        } finally {
+            mBinding = false;
+        }
         // Rebinding leaves the query alone but never the scroll: the grid is shown from its top
         // every time it opens, whatever the last session left behind.
         applyResults(search.results(), true);
+        if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
+    }
+
+    /** {@link #bind} is pushing the catalogue and will apply the results itself. */
+    private boolean mBinding;
+
+    /**
+     * The open's slow half that does not depend on the pull: the categories sorted for the apps
+     * and the history as they are now. {@link #bind} then finds them sorted.
+     */
+    void readyCategories(@NonNull LauncherAppDataProvider provider) {
+        if (hasQuery() || !provider.hasLoadedApps()) return;
+        classifyCatalogue(AppDrawerSectionIndex.sortByLabel(provider.getAllApps()), false);
     }
 
     /**
@@ -2177,7 +2197,7 @@ public final class AppDrawerContentView extends FrameLayout
         if (!loaded) return;
         List<LauncherAppEntry> catalogue = AppDrawerSectionIndex.sortByLabel(provider.getAllApps());
         search.setCatalogue(catalogue);
-        if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
+        if (!mBinding && categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
     }
 
     /** Empties the query and puts the grid back to the top. For a drawer that has closed. */
@@ -2426,7 +2446,7 @@ public final class AppDrawerContentView extends FrameLayout
     @Override
     public void onSearchResultsChanged(@NonNull List<LauncherAppEntry> results,
                                        boolean queryChanged) {
-        applyResults(results, queryChanged);
+        if (!mBinding) applyResults(results, queryChanged);
     }
 
     @Override
@@ -4262,11 +4282,32 @@ public final class AppDrawerContentView extends FrameLayout
         mSwitchGlassSource = source;
     }
 
-    /** The drawer opened or closed: the glass is built for an open drawer and dropped after. */
+    /**
+     * The drawer opened or closed: the glass is Live only while it is open. The slabs and their
+     * stored frame outlast a close until {@link #keepGlassReady} lets them go, so the frame a
+     * drawer lands on, and one opened again at once, does not pay for them.
+     */
     public void setDrawerOpenForGlass(boolean open) {
+        if (mDrawerOpenForGlass == open) {
+            applySwitchGlass();
+            return;
+        }
         mDrawerOpenForGlass = open;
-        applySwitchGlass();
+        mGlassReady = mGlassReady || mSearchGlass != null;
+        if (!applySwitchGlass()) syncSearchGlassLive();
     }
+
+    /**
+     * Whether a closed drawer holds its glass dressed: ahead of a pull that may come, and for a
+     * moment after a close. Dressed that way it stands on the stored frame and takes no Live slot.
+     */
+    public void keepGlassReady(boolean ready) {
+        if (mGlassReady == ready) return;
+        mGlassReady = ready;
+        if (!mDrawerOpenForGlass) applySwitchGlass();
+    }
+
+    private boolean mGlassReady;
 
     /** The Look, the frame or the scheme may have moved: dress again if what it answers changed. */
     public void refreshSwitchGlass() {
@@ -4277,12 +4318,14 @@ public final class AppDrawerContentView extends FrameLayout
     /**
      * Dresses the glass under the switch (Default type only) and under the search capsule (every
      * type) as the page bar's pill is dressed, or drops it. The slabs and the frame the style
-     * holds exist only while the drawer is open. Compared by the style's key, so a pass with
-     * nothing moved does no work; never per frame.
+     * holds exist only while the drawer is open or ready to ({@link #keepGlassReady}). Compared by
+     * the style's key, so a pass with nothing moved does no work; never per frame.
+     *
+     * @return whether the search capsule's glass was dressed or dropped by this pass
      */
-    private void applySwitchGlass() {
+    private boolean applySwitchGlass() {
         SwitchGlassSource source = mSwitchGlassSource;
-        boolean open = source != null && mDrawerOpenForGlass;
+        boolean open = source != null && (mDrawerOpenForGlass || mGlassReady);
         // In Trmx's capsule the switch stands on the capsule's own glass and wears none of its own.
         boolean switchWanted = open && AppDrawerSectionSwitchGlass.wanted(mViewType, true)
             && !mCapsule;
@@ -4291,24 +4334,25 @@ public final class AppDrawerContentView extends FrameLayout
             mSwitchGlassWanted = false;
             releaseSwitchGlass();
             releaseSearchGlass();
-            return;
+            return true;
         }
         com.termux.app.chrome.DrawerCardGlassStyle look = source.style(true);
         mSwitchGlassWanted = true;
         if (look == null) {
             releaseSwitchGlass();
             releaseSearchGlass();
-            return;
+            return true;
         }
         Object key = look.key();
         if (mSearchGlass != null && key.equals(mSwitchGlassKey)
             && (mSwitchGlass != null) == switchWanted) {
-            return;
+            return false;
         }
         if (switchWanted) dressSwitchGlass(look);
         else releaseSwitchGlass();
         dressSearchGlass(look);
         mSwitchGlassKey = key;
+        return true;
     }
 
     private void dressSwitchGlass(@NonNull com.termux.app.chrome.DrawerCardGlassStyle look) {
@@ -4390,14 +4434,14 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     /**
-     * Asks for Live while the slab is shown and gives the entry back otherwise: the kind is the
+     * Asks for Live while the slab is shown in an open drawer and gives the entry back otherwise: the kind is the
      * glass service's answer, so with Live blur off the slab simply draws the stored frame.
      */
     private void syncSearchGlassLive() {
         com.termux.app.terminal.PaneGlassBackdropView glass = mSearchGlass;
         SearchGlassHost host = mSearchGlassHost;
         if (glass == null) return;
-        if (host != null && glass.getVisibility() == VISIBLE) {
+        if (host != null && mDrawerOpenForGlass && glass.getVisibility() == VISIBLE) {
             glass.setLivePicture(host.wear(glass, host.blurDp(), mSearchGlassRedress));
         } else {
             if (glass.livePicture() != null) glass.setLivePicture(null);

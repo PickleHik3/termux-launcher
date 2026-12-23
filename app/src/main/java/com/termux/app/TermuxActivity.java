@@ -30275,7 +30275,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // positive travel and the release velocity flips with it.
                 @Override public void onHomeDrawerPressed() {
                     if (mPages.isCommitted(com.termux.app.page.PageKind.HOME) && mSheets.canWarmAppDrawer()) {
-                        getAppDrawerController().warmUp();
+                        getAppDrawerController().readyForPull();
                     }
                 }
                 @Override public boolean onHomeDrawerDragBegin(float claimRawY) {
