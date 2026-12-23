@@ -81,6 +81,9 @@ final class DeckArtFeed {
     @Nullable private ThreadPoolExecutor mExecutor;
     /** The art held per app, its pixels charged against the art cache's budget. */
     @NonNull private final Held<AppDeckArt> mArt = new Held<>(AppDeckArt::bytes);
+    /** The art at the size before, per app, while the new size's renders: let go as each arrives, all of it at the end. */
+    @NonNull private AppDeckArt[] mBefore = NONE;
+    private static final AppDeckArt[] NONE = new AppDeckArt[0];
     @Nullable private Bitmap mShadow;
     private boolean mShadowAsked;
     @Nullable private AppDeckBead mBead;
@@ -110,10 +113,14 @@ final class DeckArtFeed {
         mPost = post;
     }
 
-    /** App {@code index}'s art, or null while it renders (or when it has no entry). */
+    /**
+     * App {@code index}'s art, or null while it renders (or when it has no entry). While a new size
+     * renders, its art at the size before: the deck draws it to the new one.
+     */
     @Nullable
     AppDeckArt art(int index) {
-        return mArt.get(index);
+        AppDeckArt art = mArt.get(index);
+        return art == null && index < mBefore.length ? mBefore[index] : art;
     }
 
     @Nullable
@@ -135,6 +142,11 @@ final class DeckArtFeed {
 
     /** The pinned apps now, in order: held art is taken at once, missing art is rendered off the main thread. */
     void setApps(@NonNull List<ControlBarView.PinnedApp> apps) {
+        mBefore = NONE;
+        feed(apps);
+    }
+
+    private void feed(@NonNull List<ControlBarView.PinnedApp> apps) {
         mApps = apps;
         final int generation = ++mGeneration;
         boolean any = false;
@@ -151,6 +163,7 @@ final class DeckArtFeed {
             renders.invalidateAll(mDensity);
             // Jobs asked under the old pack stop and drop, as for a new size.
             mSize++;
+            mBefore = NONE;
             mShadow = null;
             mShadowAsked = false;
             mBead = null;
@@ -176,7 +189,10 @@ final class DeckArtFeed {
             left--;
         }
         askShadow();
-        if (!render) return;
+        if (!render) {
+            mBefore = NONE;
+            return;
+        }
         work().execute(() -> {
             for (int i = 0; i < missing.length; i++) {
                 if (missing[i] == null) continue;
@@ -187,9 +203,16 @@ final class DeckArtFeed {
                 final int index = i;
                 mPost.execute(() -> {
                     if (generation != mGeneration) return;
+                    if (index < mBefore.length) mBefore[index] = null;
                     if (mArt.put(index, art)) mSink.onArtArrived();
                 });
             }
+            mPost.execute(() -> {
+                if (generation != mGeneration || mBefore.length == 0) return;
+                // An app past the budget, or one that could not be drawn, shows its plain icon now.
+                mBefore = NONE;
+                mSink.onArtArrived();
+            });
         });
     }
 
@@ -202,10 +225,11 @@ final class DeckArtFeed {
 
     /**
      * Renders the art at {@code density} from now on ({@link AppDeckLayout.Geometry#iconDensity}):
-     * a tall apps block draws bigger icons. Art at the old size is dropped from the cache, so the
-     * budget holds one size at a time, work asked at the old size stops and publishes nothing, and
-     * the apps last set, the shadow and the bead are asked again. Nothing happens when the density
-     * is unchanged, so a one-line deck holds what it did.
+     * the Icon size or a tall apps block draws other icons. Art at the old size is dropped from the
+     * cache and shows only until the new one's arrives, so the budget holds one size at rest, work
+     * asked at the old size stops and publishes nothing, and the apps last set, the shadow and the
+     * bead are asked again. Nothing happens when the density is unchanged, so a one-line deck holds
+     * what it did.
      */
     void setDensity(float density) {
         if (mDensityHeld) return;
@@ -213,12 +237,14 @@ final class DeckArtFeed {
         mDensity = density;
         mSize++;
         if (mRenders != null) mRenders.invalidateAll(density);
-        mShadow = null;
         mShadowAsked = false;
         mBead = null;
         boolean bead = mBeadAsked;
         mBeadAsked = false;
-        setApps(mApps);
+        AppDeckArt[] before = new AppDeckArt[mApps.size()];
+        for (int i = 0; i < before.length; i++) before[i] = art(i);
+        mBefore = before;
+        feed(mApps);
         if (bead) askBead(mBeadAccent);
     }
 

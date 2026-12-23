@@ -37,6 +37,8 @@ public class DeckArtFeedTest {
         final Map<Float, Bitmap> shadows = new HashMap<>();
         final int budget;
         final int perApp;
+        /** How many times {@link #perApp} the art rendered next takes. */
+        int artBytesTimes = 1;
 
         FakeRenders(int budget, int perApp) {
             this.budget = budget;
@@ -53,7 +55,7 @@ public class DeckArtFeedTest {
 
         @Nullable @Override public AppDeckArt art(@NonNull LauncherAppEntry entry, float density) {
             artAt.add(density);
-            AppDeckArt art = newArt();
+            AppDeckArt art = newArt(10 * artBytesTimes);
             held.put(key(entry, density), art);
             return art;
         }
@@ -79,12 +81,16 @@ public class DeckArtFeedTest {
 
     /** One app's art: two 10x10 bitmaps, 800 bytes. */
     private static AppDeckArt newArt() {
+        return newArt(10);
+    }
+
+    private static AppDeckArt newArt(int height) {
         try {
             java.lang.reflect.Constructor<AppDeckArt> make =
                 AppDeckArt.class.getDeclaredConstructor(Bitmap.class, Bitmap.class);
             make.setAccessible(true);
-            return make.newInstance(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888),
-                Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888));
+            return make.newInstance(Bitmap.createBitmap(10, height, Bitmap.Config.ARGB_8888),
+                Bitmap.createBitmap(10, height, Bitmap.Config.ARGB_8888));
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }
@@ -160,6 +166,33 @@ public class DeckArtFeedTest {
         assertTrue(feed.shadow() == renders.shadows.get(2f));
         assertTrue(feed.bead() != null);
         for (int i = 0; i < 3; i++) assertTrue(feed.art(i) != null);
+    }
+
+    /** Dragging the Icon size: an app keeps its art, at the size before, until its own at the new size is there. */
+    @Test
+    public void aNewSizeKeepsTheArtUntilItsOwnArrivesAndNoLonger() {
+        int perApp = newArt().bytes();
+        FakeRenders renders = new FakeRenders(3 * perApp, perApp);
+        List<Runnable> work = new ArrayList<>();
+        List<Runnable> main = new ArrayList<>();
+        DeckArtFeed feed = new DeckArtFeed(1f, () -> { }, renders, work::add, main::add);
+        feed.setApps(apps(3));
+        runAll(work);
+        runAll(main);
+        AppDeckArt[] first = {feed.art(0), feed.art(1), feed.art(2)};
+        Bitmap shadow = feed.shadow();
+        feed.setDensity(2f);
+        feed.setDensity(3f);
+        for (int i = 0; i < 3; i++) assertTrue("app " + i + " keeps its art", feed.art(i) == first[i]);
+        assertTrue(feed.shadow() == shadow);
+        // Bigger art than the budget holds for every app: the rest let go of theirs.
+        renders.artBytesTimes = 2;
+        runAll(work);
+        runAll(main);
+        assertTrue(feed.art(0) != null && feed.art(0) != first[0]);
+        assertNull("none is kept past its size", feed.art(1));
+        assertNull(feed.art(2));
+        assertTrue(feed.shadow() == renders.shadows.get(3f));
     }
 
     /** Art stand-ins charged by their length, as the feed charges art by its bitmaps' bytes. */

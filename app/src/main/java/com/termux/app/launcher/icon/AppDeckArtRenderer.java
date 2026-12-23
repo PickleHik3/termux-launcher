@@ -113,9 +113,15 @@ public final class AppDeckArtRenderer {
     }
 
     private static void drawLegacy(@NonNull Canvas canvas, @NonNull Drawable icon, int d) {
-        int inset = Math.round(d * LEGACY_INSET);
+        int inset = insetPx(icon, d);
         icon.setBounds(inset, inset, Math.max(inset + 1, d - inset), Math.max(inset + 1, d - inset));
         icon.draw(canvas);
+    }
+
+    /** How far {@code icon} stands in from the edges of its {@code d} px box; none for one made of layers. */
+    public static int insetPx(@NonNull Drawable icon, int d) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && icon instanceof AdaptiveIconDrawable
+            ? 0 : Math.round(d * LEGACY_INSET);
     }
 
     /** Clears everything outside the inscribed circle, antialiased. */

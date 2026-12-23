@@ -411,7 +411,8 @@ final class DeckDrawer {
             drawIcon(canvas, g, source, index, art, ox, oy, d, density);
             return;
         }
-        // The deck is placed at another size for a picture of itself: its art is drawn to that size.
+        // Art of another size (the deck placed for a picture of itself, or a new Icon size still
+        // rendering) is drawn to this one.
         float scale = (float) d / rendered;
         int saved = canvas.save();
         canvas.translate(ox, oy);
@@ -429,7 +430,9 @@ final class DeckDrawer {
             Bitmap shadow = source.shadow();
             if (shadow != null) {
                 float pad = AppDeckArtRenderer.shadowPadPx(density);
-                canvas.drawBitmap(shadow, ox - pad, oy - pad, mBitmap);
+                // To the icon's size: one of the two may still be the size before (DeckArtFeed.art).
+                mRect.set(ox - pad, oy - pad, ox + d + pad, oy + d + pad);
+                canvas.drawBitmap(shadow, null, mRect, mBitmap);
             }
             canvas.drawBitmap(art.icon, ox, oy, mBitmap);
             if (reflections) {
@@ -439,9 +442,11 @@ final class DeckDrawer {
         } else {
             Drawable icon = source.app(index).icon;
             if (icon != null) {
+                // As big as its art will be, so nothing changes size as that arrives.
+                int inset = AppDeckArtRenderer.insetPx(icon, d);
                 int l = Math.round(ox);
                 int t = Math.round(oy);
-                icon.setBounds(l, t, l + d, t + d);
+                icon.setBounds(l + inset, t + inset, l + d - inset, t + d - inset);
                 icon.draw(canvas);
             }
         }
