@@ -613,6 +613,14 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
 
         @Override
+        public void onWindowPicture(long id, int width, int height, int[] argb) {
+            main.post(() -> {
+                PictureListener listener = pictureListener;
+                if (listener != null && windows.get(id) != null) listener.pictureChanged(id, width, height, argb);
+            });
+        }
+
+        @Override
         public void onIdleStopRefused() {}
 
         @Override
@@ -772,6 +780,49 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     public void setEdgeRowListener(@Nullable EdgeRowListener listener) {
         edgeRowListener = listener;
+    }
+
+    /** Where the small picture of the window {@link #followPicture} names goes. */
+    public interface PictureListener {
+        /** Window {@code id} shows {@code argb} now, {@code width} x {@code height} pixels small, row by row. */
+        void pictureChanged(long id, int width, int height, @NonNull int[] argb);
+
+        /** Window {@code id} is gone; another may take its number. */
+        void pictureGone(long id);
+    }
+
+    @Nullable private PictureListener pictureListener;
+
+    public void setPictureListener(@Nullable PictureListener listener) {
+        pictureListener = listener;
+    }
+
+    /** The followed window and whether it is followed as it changes; none once that window is gone. */
+    private long followedId;
+    private boolean followedLive;
+
+    /**
+     * Asks the host for a small picture of window {@code id} (0: of none), and for another after
+     * each change while {@code live}: {@link PictureListener} hears them.
+     */
+    public void followPicture(long id, boolean live) {
+        if (id == followedId && live == followedLive) return;
+        ILinuxWindows s = service;
+        if (s == null) return;
+        followedId = id;
+        followedLive = live;
+        try {
+            s.followPicture(id, live);
+        } catch (RemoteException ignored) {
+        }
+    }
+
+    private void dropPicture(long id) {
+        if (followedId == id) {
+            followedId = 0L;
+            followedLive = false;
+        }
+        if (pictureListener != null) pictureListener.pictureGone(id);
     }
 
     /** The Paste key follows each app's Paste shortcut through {@code shortcuts}; null is Ctrl+V. */
@@ -1240,6 +1291,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         detachViews(w);
         if (w.cursor != null) w.cursor.hide();
         windows.remove(id);
+        dropPicture(id);
         cancelForceClose(id);
         attention.clear((int) id);
         icons.drop(id);
@@ -1284,7 +1336,10 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         idle.clear();
         refresh.stop();
         dropPanes();
-        for (int i = 0; i < windows.size(); i++) detachViews(windows.valueAt(i));
+        for (int i = 0; i < windows.size(); i++) {
+            detachViews(windows.valueAt(i));
+            dropPicture(windows.keyAt(i));
+        }
         windows.clear();
         icons.clear();
         focusedId = 0;

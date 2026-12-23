@@ -187,6 +187,17 @@ public final class ChromeRenderer {
         }
 
         /**
+         * The ground the docked keyboard's own glass shows, blurred at {@code glassBlurDp}: a Linux
+         * window's colour is laid over that glass, never under it. The default is
+         * {@link #chromeGroundUnder} for {@code chrome}, else {@link #groundUnder}.
+         */
+        default int keyboardGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect, int glassBlurDp,
+                                        boolean chrome) {
+            return chrome ? chromeGroundUnder(screenRect, glassBlurDp)
+                : groundUnder(screenRect, glassBlurDp);
+        }
+
+        /**
          * {@link #groundUnder} as the ground strip itself draws it, each Workspace window a hole in
          * the Wallpaper tint: the ground under something that stands inside a window (a pane's
          * floor and veil) or straight on the wallpaper, not on a glass. The default is

@@ -212,6 +212,15 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
         return barGround != null ? barGround : groundUnder(screenRect);
     }
 
+    /** {@link ChromeRenderer.Surfaces#keyboardGroundUnder}; null leaves it at the ground of its other glasses. */
+    Integer keyboardGround;
+
+    @Override
+    public int keyboardGroundUnder(@NonNull android.graphics.Rect screenRect, int glassBlurDp, boolean chrome) {
+        return keyboardGround != null ? keyboardGround
+            : ChromeRenderer.Surfaces.super.keyboardGroundUnder(screenRect, glassBlurDp, chrome);
+    }
+
     @Override
     public boolean barIsChromeHole() {
         return barHole;

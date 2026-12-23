@@ -35,6 +35,7 @@ struct Methods {
     opaque: JStaticMethodID,
     clear_corner: JStaticMethodID,
     edge_rows: JStaticMethodID,
+    picture: JStaticMethodID,
     layer_bytes: JStaticMethodID,
     layer_lost: JStaticMethodID,
     pointer_icon: JStaticMethodID,
@@ -89,6 +90,8 @@ pub trait HostEvents {
     /// The first and the last row of what the window shows are each one solid opaque colour
     /// (`0xFFRRGGBB`) or not (0); told on a change only.
     fn window_edge_rows(&mut self, id: i64, top: u32, bottom: u32);
+    /// A small picture of the followed window, `size` pixels of `0xAARRGGBB`; told when it changed.
+    fn window_picture(&mut self, id: i64, size: (i32, i32), argb: &[i32]);
     /// The window's own layer holds `bytes` of buffers now (0: it has none).
     fn layer_bytes(&mut self, id: i64, bytes: u64);
     /// The window's own layer could not be made or failed: its frames are on its view again.
@@ -122,6 +125,7 @@ impl JavaCallbacks {
             opaque: env.get_static_method_id(&local, "onWindowOpaque", "(JZ)V")?,
             clear_corner: env.get_static_method_id(&local, "onWindowClearCorner", "(JI)V")?,
             edge_rows: env.get_static_method_id(&local, "onWindowEdgeRows", "(JII)V")?,
+            picture: env.get_static_method_id(&local, "onWindowPicture", "(JII[I)V")?,
             layer_bytes: env.get_static_method_id(&local, "onLayerBytes", "(JJ)V")?,
             layer_lost: env.get_static_method_id(&local, "onLayerLost", "(J)V")?,
             pointer_icon: env.get_static_method_id(&local, "onPointerIcon", "(JI)V")?,
@@ -301,6 +305,15 @@ impl HostEvents for AttachedCallbacks {
         let m = self.methods.edge_rows;
         // The colours are 0xFFRRGGBB: Java's int, reinterpreted.
         call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }, jvalue { i: top as i32 }, jvalue { i: bottom as i32 }]));
+    }
+
+    fn window_picture(&mut self, id: i64, size: (i32, i32), argb: &[i32]) {
+        let m = self.methods.picture;
+        call(&mut self.env, &self.class, m, |env| {
+            let pixels = env.new_int_array(argb.len() as i32)?;
+            env.set_int_array_region(&pixels, 0, argb)?;
+            Ok(vec![jvalue { j: id }, jvalue { i: size.0 }, jvalue { i: size.1 }, jvalue { l: pixels.into_raw() }])
+        });
     }
 
     fn layer_bytes(&mut self, id: i64, bytes: u64) {

@@ -1293,7 +1293,7 @@ public final class TermuxInAppKeyboard {
         mKeyboardView.setPalette(next);
         mAppliedPalette = next;
         applyCustomColorScheme();
-        if (mKeyPopup != null) mKeyPopup.refresh();
+        if (mKeyPopup != null) mKeyPopup.refresh(mScreenColours);
     }
 
     /** Configured absolute key opacity, or the theme's current effective one when unset. */
@@ -2057,7 +2057,7 @@ public final class TermuxInAppKeyboard {
         mKeyboardView.setPalette(next);
         mAppliedPalette = next;
         applyCustomColorScheme();
-        if (mKeyPopup != null) mKeyPopup.refresh();
+        if (mKeyPopup != null) mKeyPopup.refresh(mScreenColours);
     }
 
     /** The palettes a crossing blends between ({@link #beginGlassBlend}); null while none runs. */
@@ -2096,6 +2096,42 @@ public final class TermuxInAppKeyboard {
     public void endGlassBlend() {
         mBlendFrom = null;
         mBlendTo = null;
+    }
+
+    /** The colours of the Linux window the keyboard types into ({@link KeyboardColours}); null for its own. */
+    @Nullable private ScreenColours mScreenColours;
+
+    /**
+     * The keys take {@code colours}, read from the window they type into, or their own again (null).
+     * They show with {@link #applyScreenColours}; with {@code fades} the caller steps them there
+     * first ({@link #setGlassBlend}).
+     */
+    public void setScreenColours(@Nullable ScreenColours colours, boolean fades) {
+        if (colours == mScreenColours) return;
+        mScreenColours = colours;
+        if (mDestroyed || mKeyboardView == null) return;
+        mBlendFrom = fades ? mAppliedPalette : null;
+        mBlendTo = fades ? createPalette() : null;
+    }
+
+    /** The keys stand in the colours {@link #setScreenColours} gave them last. */
+    public void applyScreenColours() {
+        endGlassBlend();
+        if (mDestroyed || mKeyboardView == null) return;
+        mKeyboardView.setPaletteColors(recordedPalette());
+        if (mKeyPopup != null) mKeyPopup.refresh(mScreenColours);
+    }
+
+    /**
+     * Whether the user coloured the keyboard themselves (an imported palette, a background or
+     * keys of their own): then no window's colours take their place.
+     */
+    public boolean hasOwnColours() {
+        if (mPreferences == null || mHost.getKeyboardContainer() == null) return false;
+        InAppKeyboardColorScheme scheme = parsedColorScheme(requireContainer().getContext(),
+            mPreferences.getInAppKeyboardColorScheme());
+        return scheme.shouldApplyImportedPalette(mPreferences.getInAppKeyboardTheme())
+            || scheme.resolvedKeyboardBackground() != null || !scheme.resolvedOverrides().isEmpty();
     }
 
     /** The last palette handed to the view, for {@link #setGlassFace} to compare against. */
@@ -2199,9 +2235,11 @@ public final class TermuxInAppKeyboard {
         // distinct set of inputs. "Keyboard.palette.glass.build" in a trace is a miss.
         android.os.Trace.beginSection("Keyboard.palette.glass");
         juloo.keyboard2.Theme.Palette palette;
+        ScreenColours screen = mScreenColours;
         try {
-            InAppKeyboardPaletteFactory.GlassInputs inputs =
-                InAppKeyboardPaletteFactory.glassInputs(context, theme,
+            InAppKeyboardPaletteFactory.GlassInputs inputs = screen != null
+                ? screen.inputs(mKeyOpacity, context.getResources().getDisplayMetrics().density)
+                : InAppKeyboardPaletteFactory.glassInputs(context, theme,
                     glassLook(), glassFaces, mKeyOpacity,
                     glassTone);
             palette = mGlassMemo.get(inputs);
@@ -2236,6 +2274,7 @@ public final class TermuxInAppKeyboard {
         // Not laid into the window yet: the dock's glass, which the keyboard's starts from.
         if (mHost.getKeyboardContainer() == null)
             return InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(fallback);
+        if (mScreenColours != null) return mScreenColours.bed;
         Context context = requireContainer().getContext();
         int base = InAppKeyboardPaletteFactory.resolveGlassBase(context,
             glassLook());
@@ -2334,7 +2373,7 @@ public final class TermuxInAppKeyboard {
         }
         mAppliedPaletteInputs = paletteInputs;
         mKeyboardView.setPalette(recordedPalette());
-        if (mKeyPopup != null) mKeyPopup.refresh();
+        if (mKeyPopup != null) mKeyPopup.refresh(mScreenColours);
         mAppliedPaletteSignature = InAppKeyboardPaletteFactory.signature(
             requireContainer().getContext());
         applyCustomColorScheme();
@@ -2386,7 +2425,7 @@ public final class TermuxInAppKeyboard {
         // Material roles while pinned and imported swatches keep their persisted colors.
         mKeyboardView.setPalette(recordedPalette());
         applyCustomColorScheme();
-        if (mKeyPopup != null) mKeyPopup.refresh();
+        if (mKeyPopup != null) mKeyPopup.refresh(mScreenColours);
         return true;
     }
 

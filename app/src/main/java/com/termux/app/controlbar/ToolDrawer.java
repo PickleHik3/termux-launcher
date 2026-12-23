@@ -169,12 +169,12 @@ final class ToolDrawer {
         }
         for (int i = 0; i < mToolCells.size(); i++) {
             boolean lit = litTools.contains(mToolOrder.get(i));
-            if (lit) drawDisc(canvas, i, ColorUtils.setAlphaComponent(mKit.accent, 51));
+            if (lit) drawDisc(canvas, i, ColorUtils.setAlphaComponent(mKit.litInk(), 51));
             if (i == pressed) {
                 drawDisc(canvas, i, ColorUtils.setAlphaComponent(mKit.ink,
                     Math.round(255f * DockButtonLook.PRESSED_PLATE)));
             }
-            int ink = lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.ink, 220);
+            int ink = lit ? mKit.litInk() : ColorUtils.setAlphaComponent(mKit.ink, 220);
             Layout label = mToolLabels.get(mToolOrder.get(i));
             if (label != null) {
                 RectF cell = mToolCells.get(i);

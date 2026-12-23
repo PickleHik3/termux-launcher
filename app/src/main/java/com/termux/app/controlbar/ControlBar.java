@@ -777,8 +777,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // An item's room follows the screen's width: a rotation or a fold re-reads which sources its form needs.
         mView.setOnConfiguration(this::syncStatusItems);
         mFolderBar = mView;
-        mFeed = new DockFeed(() -> new DockFeed.Inks(mHost.ink(), mHost.accent()),
-            () -> mTintSource.getAsInt(), this::keysHaveTarget, this::litTools, this::modes);
+        mTopInkSource = host::ink;
+        mFeed = new DockFeed(() -> new DockFeed.Inks(mHost.ink(), mTopInkSource.getAsInt(), mHost.accent()),
+            () -> new DockFeed.Tints(mTintSource.getAsInt(), mTopTintSource.getAsInt()),
+            this::keysHaveTarget, this::litTools, this::modes);
         mFeed.add(mView);
         // A Linux app's window mark wears the app's own icon, as its pane's tab does.
         mFeed.paneIcons.set(mDesktop::paneIcon);
@@ -3048,7 +3050,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mTintSource = source;
     }
 
+    /**
+     * The same for the bar's row at the top of the screen, with its ink: what lies under the Dock
+     * alone does not reach it. The Dock's own until set.
+     */
+    public void setTopRowSources(@NonNull java.util.function.IntSupplier ink,
+                                 @NonNull java.util.function.IntSupplier tint) {
+        mTopInkSource = ink;
+        mTopTintSource = tint;
+    }
+
     @NonNull private java.util.function.IntSupplier mTintSource = () -> 0;
+    @NonNull private java.util.function.IntSupplier mTopInkSource;
+    @NonNull private java.util.function.IntSupplier mTopTintSource = () -> mTintSource.getAsInt();
 
     /** A crossing's frame: the ink {@code ink}, blended between the two pages' (ADR 0029 section 8). */
     public void showInk(int ink) {

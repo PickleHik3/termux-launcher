@@ -61,20 +61,32 @@ final class BarDrawKit {
         return true;
     }
 
-    /** {@link #pageLight} and what it was worked out from. */
+    /** {@link #pageLight} and {@link #litInk}, and what they were worked out from. */
     private int mPageLight;
+    private int mLitInk;
     private int mPageLightAccent;
     private boolean mPageLightDark;
 
     /** The page in front's light ({@link PageLight}), worked out again only as the accent or the ink's side changes. */
     int pageLight() {
+        syncLights();
+        return mPageLight;
+    }
+
+    /** The ink of a lit tool or key: the accent, or its light where the accent would not read ({@link PageLight#legible}). */
+    int litInk() {
+        syncLights();
+        return mLitInk;
+    }
+
+    private void syncLights() {
         boolean dark = ColorUtils.calculateLuminance(ink) > 0.5d;
         if (mPageLight == 0 || mPageLightAccent != accent || mPageLightDark != dark) {
             mPageLightAccent = accent;
             mPageLightDark = dark;
             mPageLight = PageLight.of(accent, dark);
+            mLitInk = PageLight.legible(accent, dark);
         }
-        return mPageLight;
     }
 
     float dp(float value) {

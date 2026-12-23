@@ -533,6 +533,41 @@ public class TilingDesktopTest {
         assertEquals("its bottom", room[1] + desktop.view().getHeight(), window[1] + pane.getHeight());
     }
 
+    /** The colour under a lone window starts where it ends: a swipe to the next Workspace took it off screen. */
+    @Test public void aLoneWindowsBottomStaysWhereItRestsWhileItsWorkspaceSlides() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        assertTrue("none on Home", Float.isNaN(desktop.loneBottomOnScreen()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int[] room = new int[2];
+        desktop.view().getLocationOnScreen(room);
+        float rest = room[1] + desktop.view().getHeight();
+        assertEquals(rest, desktop.loneBottomOnScreen(), 1f);
+
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.placeDragBegin(1);
+        view.placeDragTo(-600f, false, true, true);
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+        desktop.windowOutlinesOnScreen(outlines);
+        assertEquals("the window is on its way up", rest - 600f, outlines[3], 2f);
+        assertEquals(rest, desktop.loneBottomOnScreen(), 1f);
+    }
+
+    /** The keyboard's first frame: the wallpaper showed between the cut window and the colour under it. */
+    @Test public void aLoneWindowEndsWhereItsRoomDoesBeforeItIsLaidOutAgain() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        View view = desktop.view();
+        int[] room = new int[2];
+        view.getLocationOnScreen(room);
+        view.setBottom(view.getTop() + 1200);
+        assertTrue("the window is still tall", frame(desktop, desktop.stack().focusedPaneId()).getHeight() > 1200);
+        assertEquals(room[1] + 1200, desktop.loneBottomOnScreen(), 1f);
+    }
+
     /**
      * 12-17: folded, a bare window's pane reaches down under the capsules, its grid kept above
      * them (the prompt never stands under them), and its band there shows a scrolled-back

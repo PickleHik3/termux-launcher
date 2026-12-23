@@ -1,5 +1,6 @@
 package com.termux.app.controlbar;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.theme.SchemeTone;
@@ -26,6 +27,20 @@ public class PageLightTest {
             int light = PageLight.of(accent, true);
             assertTrue(Integer.toHexString(light), SchemeTone.contrastRatio(light, 0xFF2A2F2E) >= 3d);
         }
+    }
+
+    @Test
+    public void aLitToolReadsOnEitherGlassAndKeepsAnAccentThatDoes() {
+        int darkGlass = 0xFF0E3440;
+        int lightGlass = 0xFFDCE3E0;
+        for (int accent : new int[] {0xFF00302A, 0xFF345CA8, 0xFFA0D0C8, 0xFFB8C7FF}) {
+            int onDark = PageLight.legible(accent, true);
+            int onLight = PageLight.legible(accent, false);
+            assertTrue(Integer.toHexString(onDark), SchemeTone.contrastRatio(onDark, darkGlass) >= 3d);
+            assertTrue(Integer.toHexString(onLight), SchemeTone.contrastRatio(onLight, lightGlass) >= 3d);
+        }
+        assertEquals(0xFFA0D0C8, PageLight.legible(0xFFA0D0C8, true));
+        assertEquals(0xFF00302A, PageLight.legible(0xFF00302A, false));
     }
 
     @Test
