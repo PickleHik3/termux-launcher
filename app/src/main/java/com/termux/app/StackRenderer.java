@@ -754,19 +754,6 @@ public final class StackRenderer implements DockPlankController.SlabSink {
         }
         writeLanes();
         writeContent();
-        // DIAG(kb-cut): the keyboard's motion and cut on each crossing frame; revert before merge.
-        if (mHasEnds && com.termux.app.chrome.MotionLog.enabled) {
-            View kb = mViews.view(R.id.inapp_keyboard_container);
-            com.termux.app.chrome.MotionLog.log("kb-cut", "p=" + mEndsProgress + " share="
-                + mEffective.keyboardSharePx + " travel=" + mEffective.dockTravelPx + " kbH="
-                + mGeometry.keyboardHeightPx + " foot=" + mGeometry.keyboardFootPx + " pad="
-                + mGeometry.stackPaddingBottomPx + " below=" + mGeometry.belowKeyboardInColumnPx
-                + " inColumn=" + mGeometry.keyboardInColumn + " clipped="
-                + mFrame.clipped[StackScene.V_KEYBOARD] + " clipBottom="
-                + mFrame.clipBottom[StackScene.V_KEYBOARD] + " containerTy="
-                + mFrame.ty[StackScene.V_CONTAINER] + " kbVis=" + (kb == null ? -1 : kb.getVisibility())
-                + " kbTop=" + mGeometry.keyboardTopPx + " containerH=" + mGeometry.containerHeightPx);
-        }
         // Last, once every layer of this frame is written: what stands on the stack (the control bar)
         // reads where its rows and keyboard are drawn, not where the last frame left them.
         mViews.stackDrawn(container.getTranslationY());
