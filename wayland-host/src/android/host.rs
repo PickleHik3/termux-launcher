@@ -1252,7 +1252,7 @@ impl State {
         let (w, h) = (canvas.0 as usize, canvas.1 as usize);
         let mut rgba = vec![0u8; w * h * 4];
         let scene = std::mem::take(&mut self.scene);
-        compose_into(&scene, &mut self.maps, &mut rgba, w * 4, (0, 0, canvas.0, canvas.1), origin, k);
+        compose_into(&scene, &mut self.maps, &mut rgba, w * 4, &(0, 0, canvas.0, canvas.1).into(), origin, k);
         let (layers, over) = (scene.len(), scene.iter().filter(|l| l.overlay).count());
         self.scene = scene;
         match png::encode_rgba(w as u32, h as u32, &rgba) {
@@ -2809,8 +2809,8 @@ impl State {
             return Ok(Posted::Unchanged);
         }
         let mut complete = true;
-        let result = t.presenter.present(canvas, corner == Some(0.0), changed, |dst, dst_stride, _, area| {
-            complete &= compose_into(&scene, maps, dst, dst_stride, area, origin, k);
+        let result = t.presenter.present(canvas, corner == Some(0.0), changed, |dst, dst_stride, _, areas| {
+            complete = compose_into(&scene, maps, dst, dst_stride, areas, origin, k);
         });
         if matches!(result, Ok(Posted::Busy)) {
             t.tree.owe(changed);
@@ -3456,32 +3456,46 @@ fn layer_rects(l: &Layer, size: (i32, i32), origin: (f64, f64), k: (f64, f64)) -
     (src, compose::place(l.origin, (map.width, map.height), origin, k))
 }
 
-/// Draws the `area` part of `scene`'s RGBA canvas, back to front: the first surface replaces, the
-/// others blend. A surface whose buffer cannot be read is left out, and the answer is false.
+/// Draws the `areas` of `scene`'s RGBA canvas, back to front: the first surface replaces, the
+/// others blend. A surface whose buffer cannot be read is left out, and the answer is false. Each
+/// surface is opened once, and only when it reaches one of the areas: opening a buffer the GPU
+/// drew can cost more than copying what changed in it.
 fn compose_into(
     scene: &[Layer],
     maps: &mut DmabufMaps,
     dst: &mut [u8],
     dst_stride: usize,
-    area: Rect,
+    areas: &Region,
     origin: (f64, f64),
     k: (f64, f64),
 ) -> bool {
-    let Some(dst) = compose::part_of(dst, dst_stride, area) else { return true };
-    let canvas = (area.2, area.3);
-    if !compose::clear(dst, dst_stride, canvas) {
-        return false;
+    // A pixel in two areas would be blended twice.
+    let areas = areas.apart();
+    for &area in areas.rects() {
+        if compose::part_of(dst, dst_stride, area).is_some_and(|dst| !compose::clear(dst, dst_stride, (area.2, area.3))) {
+            return false;
+        }
     }
     let mut complete = true;
     for (n, l) in scene.iter().enumerate() {
         let mode = if n == 0 { compose::Mode::Copy } else { compose::Mode::Over };
+        let place = source::buffer_size(&l.buffer).map(|size| layer_rects(l, size, origin, k).1);
+        if place.is_some_and(|place| !areas.meets(place)) {
+            continue;
+        }
         let read = source::with_pixels(&l.buffer, maps, |ptr, len, desc| {
             let offset = usize::try_from(desc.offset).ok()?;
             let stride = usize::try_from(desc.stride).ok()?;
             let (src_rect, dst_rect) = layer_rects(l, (desc.width, desc.height), origin, k);
             // SAFETY: the pool or dmabuf mapping is `len` readable bytes for this closure.
             let src = unsafe { std::slice::from_raw_parts(ptr, len) };
-            Some(compose::draw(src, offset, stride, src_rect, desc.format, dst, dst_stride, canvas, compose::in_part(dst_rect, area), mode))
+            for &area in areas.rects() {
+                if let Some(dst) = compose::part_of(dst, dst_stride, area) {
+                    let place = compose::in_part(dst_rect, area);
+                    compose::draw(src, offset, stride, src_rect, desc.format, dst, dst_stride, (area.2, area.3), place, mode);
+                }
+            }
+            Some(())
         });
         complete &= matches!(read, Ok(Some(_)));
     }
@@ -3717,7 +3731,7 @@ fn post_buffer(
         let damage = if shown == before { geometry::damage_in_shown(damage, shown) } else { None };
         let (stride, format) = (desc.stride as usize, desc.format);
         let posted = presenter.present((shown.2, shown.3), corner == Some(0.0), damage, |dst, dst_stride, _, copy| {
-            pixels::convert_rect(src, stride, dst, dst_stride, copy, format)
+            copy.rects().iter().for_each(|&r| pixels::convert_rect(src, stride, dst, dst_stride, r, format))
         });
         if let Ok(Posted::Shown(timing)) = &posted {
             stats.frames += 1;

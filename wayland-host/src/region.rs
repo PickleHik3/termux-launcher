@@ -5,8 +5,8 @@
 //! region keeps such changes apart, up to `MAX_RECTS`, and joins the ones that cost no more
 //! together than apart. It never asks for more pixels than the one rectangle around it would.
 //!
-//! The rectangles may overlap: whoever draws them draws the same pixels twice there, never wrong
-//! ones.
+//! The rectangles may overlap: whoever copies them copies the same pixels twice there, never wrong
+//! ones. Whoever blends takes them `apart` first.
 
 use crate::geometry::Rect;
 
@@ -45,6 +45,12 @@ pub fn clip(r: Rect, size: (i32, i32)) -> Rect {
     } else {
         (x0, y0, x1 - x0, y1 - y0)
     }
+}
+
+/// Whether the two share a pixel.
+fn meet(a: Rect, b: Rect) -> bool {
+    let along = |a: i32, al: i32, b: i32, bl: i32| al > 0 && bl > 0 && a < b.saturating_add(bl) && b < a.saturating_add(al);
+    along(a.0, a.2, b.0, b.2) && along(a.1, a.3, b.1, b.3)
 }
 
 fn area(r: Rect) -> i64 {
@@ -144,6 +150,25 @@ impl Region {
         out
     }
 
+    /// Whether any of its rectangles shares a pixel with `r`.
+    pub fn meets(&self, r: Rect) -> bool {
+        self.rects().iter().any(|&k| meet(k, r))
+    }
+
+    /// The same region with rectangles that share no pixel: those that do become one.
+    pub fn apart(&self) -> Region {
+        let mut out = Region::EMPTY;
+        for &r in self.rects() {
+            let mut r = r;
+            while let Some(i) = out.rects().iter().position(|&k| meet(k, r)) {
+                r = union(out.take(i), r);
+            }
+            out.rects[out.len] = r;
+            out.len += 1;
+        }
+        out
+    }
+
     pub fn clip(&self, size: (i32, i32)) -> Region {
         self.map(|r| clip(r, size))
     }
@@ -227,11 +252,18 @@ mod tests {
             let given: Vec<Rect> = (0..1 + below(20)).map(|_| (below(400), below(400), 1 + below(200), 1 + below(200))).collect();
             let region = Region::from_iter(given.iter().copied());
             let around = given.iter().fold(NONE, |b, &r| union(b, r));
-            assert!(region.area() <= area(around), "{given:?} {region:?}");
-            for &(x, y, w, h) in &given {
-                for (px, py) in [(x, y), (x + w - 1, y), (x, y + h - 1), (x + w - 1, y + h - 1), (x + w / 2, y + h / 2)] {
-                    assert!(region.rects().iter().any(|r| px >= r.0 && py >= r.1 && px < r.0 + r.2 && py < r.1 + r.3), "{px},{py} of {given:?} not in {region:?}");
+            let apart = region.apart();
+            for region in [region, apart] {
+                assert!(region.area() <= area(around), "{given:?} {region:?}");
+                for &(x, y, w, h) in &given {
+                    for (px, py) in [(x, y), (x + w - 1, y), (x, y + h - 1), (x + w - 1, y + h - 1), (x + w / 2, y + h / 2)] {
+                        assert!(region.meets((px, py, 1, 1)), "{px},{py} of {given:?} not in {region:?}");
+                    }
                 }
+            }
+            // Blended once each: no pixel is in two of them.
+            for (i, &a) in apart.rects().iter().enumerate() {
+                assert!(!apart.rects()[i + 1..].iter().any(|&b| meet(a, b)), "{apart:?}");
             }
         }
     }

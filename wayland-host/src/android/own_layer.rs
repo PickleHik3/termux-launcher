@@ -248,14 +248,14 @@ impl OwnLayer {
     }
 
     /// Shows a `size` frame on the layer. `fill` gets the whole locked RGBA buffer and its stride
-    /// in bytes, and must write at least the rectangle it is given (it may write more); it is
-    /// called for each rectangle the buffer lacks. `damage` is what changed since the last frame, None for all of it.
+    /// in bytes, and must write at least the rectangles it is given, which the buffer lacks (it may
+    /// write more). `damage` is what changed since the last frame, None for all of it.
     pub fn present(
         &mut self,
         size: (i32, i32),
         opaque: bool,
         damage: Option<Region>,
-        mut fill: impl FnMut(&mut [u8], usize, Rect),
+        fill: impl FnOnce(&mut [u8], usize, &Region),
     ) -> Result<PostTiming, LayerError> {
         let start = Instant::now();
         let n = ndk::surface_ndk().ok_or(LayerError::Alloc)?;
@@ -284,7 +284,7 @@ impl OwnLayer {
             let _span = TraceSection::begin(b"Wl.copy\0");
             // SAFETY: the locked buffer spans stride * height bytes.
             let dst = unsafe { std::slice::from_raw_parts_mut(addr as *mut u8, b.stride * size.1 as usize) };
-            copy.rects().iter().for_each(|&r| fill(dst, b.stride, r));
+            fill(dst, b.stride, &copy);
         }
         let copy_us = copy_start.elapsed().as_micros() as u64;
         let mut acquire: c_int = -1;

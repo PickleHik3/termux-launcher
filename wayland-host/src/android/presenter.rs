@@ -120,7 +120,7 @@ impl Presenter {
         size: (i32, i32),
         opaque: bool,
         damage: Option<Region>,
-        mut fill: impl FnMut(&mut [u8], usize, (usize, usize), Rect),
+        fill: impl FnOnce(&mut [u8], usize, (usize, usize), &Region),
     ) -> Result<Posted, Failed> {
         if self.on_layer {
             if let Some(layer) = self.layer.as_mut() {
