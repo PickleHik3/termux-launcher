@@ -48,7 +48,7 @@ final class MotdScript {
         for (int start = 0; start < data.length(); start += CHUNK) {
             int end = Math.min(start + CHUNK, data.length());
             out.append("printf '\\033_G");
-            if (start == 0) out.append("a=T,f=100,c=30,r=3,C=1,q=2,");
+            if (start == 0) out.append("a=T,f=100,c=16,r=3,C=1,q=2,");
             out.append(end == data.length() ? "m=0;" : "m=1;")
                 .append(data, start, end).append("\\033\\\\'\n");
         }
