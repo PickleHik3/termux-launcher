@@ -214,9 +214,21 @@ public class PagesJournalTest {
         assertEquals(EditJournal.RevertResult.REFUSED, journal.revertAsStep());
         assertEquals("what could go back did", Arrays.asList("a", "b", "c"), pages.home);
         assertEquals(3, pages.workspaces.size());
+        assertTrue("the Workspace that stayed is still a change", journal.changes() > 0);
 
         pages.refuseClose = false;
         assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("x", "y"), pages.workspaces);
+        assertEquals(0, journal.changes());
+
+        // Each Revert's Undo brings back what it took, the move with the first.
+        assertTrue(journal.undo());
+        assertEquals(3, pages.workspaces.size());
+        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
+        assertTrue(journal.undo());
+        assertEquals(Arrays.asList("b", "a", "c"), pages.home);
+        while (journal.canUndo()) assertTrue(journal.undo());
+        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
         assertEquals(Arrays.asList("x", "y"), pages.workspaces);
     }
 

@@ -118,6 +118,12 @@ public final class PagesSheet {
         return mProvider;
     }
 
+    /** What the visit did to the pages, for whoever puts things back on them. */
+    @NonNull
+    public PagesJournal journal() {
+        return mJournal;
+    }
+
     public boolean isOpen() {
         return mView != null;
     }

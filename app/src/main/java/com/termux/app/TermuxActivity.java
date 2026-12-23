@@ -32747,6 +32747,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             (com.termux.app.launcher.widget.WidgetPaneView) view, mWidgetHostController,
             new com.termux.app.launcher.widget.WidgetPaneController.Host() {
                 @Override public boolean reducedMotion() { return isReducedMotionEnabled(); }
+                @Nullable @Override public com.termux.app.overview.PagesJournal visitPages() {
+                    return mPagesSheet == null ? null : mPagesSheet.journal();
+                }
                 // Over the dock the page offers no cell: an app from the drawer let go there is
                 // pinned by the dock's row (dockDrop), never put on the page.
                 @Override public boolean isOverDock(float rawX, float rawY) {
@@ -33030,7 +33033,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home's widgets are one edit mode's first things (registered once; edit mode attaches them while open).
         mEditMode.registerProvider(mWidgetPaneController.thingProvider());
         // The pinch in: the pages view over edit mode (reorder, add, go in, hold), its steps in the journal.
-        final com.termux.app.overview.PagesSheet pagesSheet = new com.termux.app.overview.PagesSheet(this,
+        final com.termux.app.overview.PagesSheet pagesSheet = mPagesSheet = new com.termux.app.overview.PagesSheet(this,
             new PagesHost(), new com.termux.app.overview.PagesSheet.Layer() {
                 @Override public boolean add(@NonNull View view) { return mEditMode.addPagesLayer(view); }
                 @Override public void remove(@NonNull View view) { mEditMode.removePagesLayer(view); }
@@ -36666,6 +36669,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         refreshPageGlyphs();
     }
 
+    /** The pages view over edit mode; null before Home's widgets are set up. */
+    @Nullable private com.termux.app.overview.PagesSheet mPagesSheet;
     @Nullable private com.termux.app.things.PinchWatch mPagesPinch;
 
     /** What the pinch pages view reads and changes: Home's pages through the wall, Workspaces through the desktop. */

@@ -87,7 +87,7 @@ public final class EditJournal {
         @Nullable Domain domain;
         /** The entry recorded just before this one in the same group, or null: it goes back with this. */
         @Nullable Entry partner;
-        /** Part of a Revert: what stands before it is not a change any more. */
+        /** Its domain's part of a Revert: that domain's entries before it are no change any more. */
         boolean revert;
 
         Entry(@NonNull String id, long token, @Nullable Domain domain) {
@@ -115,6 +115,8 @@ public final class EditJournal {
     private boolean mGrouping;
     /** A revert is under way: the bound waits for it, so a kept revert step never evicts a refused domain's step. */
     private boolean mReverting;
+    /** What the Revert under way has recorded. */
+    private final List<Entry> mRevertEntries = new ArrayList<>();
 
     /**
      * Makes the domain known. A domain with the id of one registered before replaces it (a session
@@ -181,7 +183,10 @@ public final class EditJournal {
             entry.partner = mGroupLast;
             mGroupLast = entry;
         }
-        entry.revert = mReverting;
+        if (mReverting) {
+            entry.revert = true;
+            mRevertEntries.add(entry);
+        }
         mEntries.add(entry);
         if (!mReverting) bound();
     }
@@ -247,11 +252,19 @@ public final class EditJournal {
         return size() > 0;
     }
 
-    /** How many steps were made since edit mode opened or, after a Revert, since that. */
+    /**
+     * How many steps stand since edit mode opened or, after a Revert, since that. The steps of a
+     * domain that refused the Revert still stand, so they still count.
+     */
     public int changes() {
         size();
         int count = 0;
-        for (int i = mEntries.size() - 1; i >= 0 && !mEntries.get(i).revert; i--) count++;
+        java.util.Set<String> reverted = new java.util.HashSet<>();
+        for (int i = mEntries.size() - 1; i >= 0; i--) {
+            Entry e = mEntries.get(i);
+            if (e.revert) reverted.add(e.id);
+            else if (!reverted.contains(e.id)) count++;
+        }
         return count;
     }
 
@@ -306,15 +319,69 @@ public final class EditJournal {
         asked.sort(java.util.Comparator.comparing(d -> !DOMAIN_WALLPAPER.equals(d.id())));
         List<Domain> refusing = new ArrayList<>();
         mReverting = true;
+        mRevertEntries.clear();
         try {
-            grouped(() -> {
-                for (Domain d : asked) if (!d.revertAsStep()) refusing.add(d);
-            });
+            grouped(() -> refusing.addAll(putBack(asked, Domain::revertAsStep)));
+            settle(asked, refusing);
         } finally {
             mReverting = false;
+            mRevertEntries.clear();
         }
         bound(refusing);
         return refusing.isEmpty() ? RevertResult.DONE : RevertResult.REFUSED;
+    }
+
+    /**
+     * Asks each domain with {@code back}; those that refused. The pages go before the widgets,
+     * whose layout names pages by position. A page added in the visit goes only once nothing stands
+     * on it: where one refused, the widgets have left it by now, so it is asked again, and then the
+     * widgets, for the pages that stand right only now.
+     */
+    @NonNull
+    private static List<Domain> putBack(@NonNull List<Domain> asked,
+                                        @NonNull java.util.function.Predicate<Domain> back) {
+        Domain pages = null;
+        Domain widgets = null;
+        for (Domain d : asked) {
+            if (DOMAIN_PAGES.equals(d.id())) pages = d;
+            if (DOMAIN_WIDGETS.equals(d.id())) widgets = d;
+        }
+        List<Domain> order = new ArrayList<>(asked);
+        if (pages != null && widgets != null && order.indexOf(pages) > order.indexOf(widgets)) {
+            order.remove(pages);
+            order.add(order.indexOf(widgets), pages);
+        }
+        List<Domain> refusing = new ArrayList<>();
+        for (Domain d : order) if (!back.test(d)) refusing.add(d);
+        if (widgets != null && refusing.contains(pages) && !refusing.contains(widgets)) {
+            if (back.test(pages)) refusing.remove(pages);
+            if (!back.test(widgets)) refusing.add(widgets);
+        }
+        return refusing;
+    }
+
+    /**
+     * What a Revert leaves of the steps before it. A domain that refused still holds its edits, so
+     * what it did put back is a step like any other. One with nothing to put back is as it opened,
+     * its steps having cancelled out: they go, so nothing is left to count.
+     */
+    private void settle(@NonNull List<Domain> asked, @NonNull List<Domain> refusing) {
+        for (Domain d : asked) {
+            boolean recorded = false;
+            for (Entry e : mRevertEntries) {
+                if (e.domain != d) continue;
+                recorded = true;
+                if (refusing.contains(d)) e.revert = false;
+            }
+            if (recorded || refusing.contains(d)) continue;
+            for (int i = mEntries.size() - 1; i >= 0; i--) {
+                Entry e = mEntries.get(i);
+                if (e.domain != d) continue;
+                if (e.revert) break;
+                mEntries.remove(i);
+                d.forget(e.token);
+            }
+        }
     }
 
     /** Every domain with something to put back, the newest step's first. */
@@ -340,28 +407,26 @@ public final class EditJournal {
     public RevertResult revert() {
         List<Domain> asked = changed();
         if (asked.isEmpty()) return RevertResult.NOTHING;
-        boolean refused = false;
-        List<Domain> refusing = new ArrayList<>();
+        List<Domain> refusing;
         mReverting = true;
+        mRevertEntries.clear();
         try {
-            for (Domain d : asked) {
+            refusing = putBack(asked, d -> {
                 List<Entry> before = new ArrayList<>();
                 for (Entry e : mEntries) if (e.domain == d) before.add(e);
-                if (d.revertAll()) {
-                    mEntries.removeAll(before);
-                    mTouched.remove(d);
-                    // The domain lets go of the steps the journal no longer offers.
-                    for (Entry e : before) if (d.hasStep(e.token)) d.forget(e.token);
-                } else {
-                    refused = true;
-                    refusing.add(d);
-                }
-            }
+                if (!d.revertAll()) return false;
+                mEntries.removeAll(before);
+                mTouched.remove(d);
+                // The domain lets go of the steps the journal no longer offers.
+                for (Entry e : before) if (d.hasStep(e.token)) d.forget(e.token);
+                return true;
+            });
         } finally {
             mReverting = false;
+            mRevertEntries.clear();
         }
         bound(refusing);
-        return refused ? RevertResult.REFUSED : RevertResult.DONE;
+        return refusing.isEmpty() ? RevertResult.DONE : RevertResult.REFUSED;
     }
 
     /** Edit mode closed: the history ends. */

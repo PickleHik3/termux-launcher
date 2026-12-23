@@ -67,6 +67,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
          * the action (Trmx's deck can be one row, a rail or hidden).
          */
         default boolean dockTakesItems() { return true; }
+        /** What this edit mode visit did to Home's pages, with their own Undo; null for nothing. */
+        @Nullable default com.termux.app.overview.PagesJournal visitPages() { return null; }
         /** True while the surface holding the widget grid is on screen. */
         boolean isWidgetSurfaceShowing();
         /**
@@ -1494,8 +1496,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         clearDisplacementPreview(false);
         iconLiftSession = true;
         if (editSnapshot == null) {
-            editSnapshot = new EditSnapshot(widgets.repository().records(),
-                widgets.repository().pageCount(), widgets.repository().freshPages());
+            editSnapshot = layoutNow();
         }
         edit = new EditState(record.appWidgetId, 1, 1, 0, 0, false, false);
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
@@ -2924,14 +2925,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private static final class EditSnapshot {
         @NonNull final List<LauncherWidgetRecord> records;
         final int pageCount;
+        /** Those pages by wall id: a page can be moved, taken away or put back under a new one since. */
+        @NonNull final List<Integer> pageIds;
         /** Which of those pages were the user's own empty ones, so the cross puts them back too. */
         @NonNull final java.util.Set<Integer> freshPages;
         /** What a Revert put away: going back to it brings back what the visit had added. */
         boolean beforeRevert;
         EditSnapshot(@NonNull List<LauncherWidgetRecord> records, int pageCount,
-                     @NonNull java.util.Set<Integer> freshPages) {
+                     @NonNull List<Integer> pageIds, @NonNull java.util.Set<Integer> freshPages) {
             this.records = records;
             this.pageCount = pageCount;
+            this.pageIds = pageIds;
             this.freshPages = freshPages;
         }
 
@@ -3032,7 +3036,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     @NonNull private EditSnapshot layoutNow() {
         LauncherWidgetRepository repository = widgets.repository();
-        return new EditSnapshot(repository.records(), repository.pageCount(),
+        return new EditSnapshot(repository.records(), repository.pageCount(), repository.pageIds(),
             repository.freshPages());
     }
 
@@ -3126,8 +3130,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // The first widget of a session is where the discard button's "as it was" comes from;
         // selecting another widget later is the same session and must not move that mark.
         if (editSnapshot == null) {
-            editSnapshot = new EditSnapshot(widgets.repository().records(),
-                widgets.repository().pageCount(), widgets.repository().freshPages());
+            editSnapshot = layoutNow();
         }
         // Only an app widget has a provider to ask; an app icon is 1×1 with no handles.
         AppWidgetProviderInfo info = record.hasPlatformId()
@@ -3348,6 +3351,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         java.util.Set<Integer> waiting = repository.releasing();
         List<LauncherWidgetRecord> batch = new ArrayList<>();
+        if (snapshot == editSnapshot) snapshot = openingOnPagesNow(snapshot);
         int pages = snapshot.pageCount;
         for (LauncherWidgetRecord was : snapshot.records) {
             LauncherWidgetRecord now = repository.get(was.appWidgetId);
@@ -3390,6 +3394,56 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         clampCurrentPage();
         render();
         return restored;
+    }
+
+    /**
+     * {@code opening} laid on Home's pages as they stand, for a Revert. A page is known by its id:
+     * the visit may have moved it, or put it back under a new one. A page the visit added is not
+     * part of the opening layout, even where a widget was first touched after it came: one that
+     * still stands keeps its place, empty, for the pages' own Undo to take away with its name and
+     * Look, and one already taken away is not made again.
+     */
+    @NonNull
+    private EditSnapshot openingOnPagesNow(@NonNull EditSnapshot opening) {
+        com.termux.app.overview.PagesJournal visit = host.visitPages();
+        if (visit == null) return opening;
+        LauncherWidgetRepository repository = widgets.repository();
+        java.util.Set<Integer> added = new java.util.TreeSet<>();
+        for (int page = 0; page < repository.pageCount(); page++) {
+            if (visit.takesBack(repository.pageIdAt(page))) added.add(page);
+        }
+        List<Integer> order = new ArrayList<>();
+        List<Integer> standing = new ArrayList<>();
+        for (int id : opening.pageIds) {
+            if (visit.addedInVisit(id)) continue;
+            int now = visit.homePageNow(id);
+            order.add(now);
+            if (repository.indexOfPage(now) >= 0) standing.add(now);
+        }
+        // Pages the visit moved stand in their opening order again; one its widgets left empty has
+        // gone meanwhile, and comes back between the same neighbours.
+        standing.sort(java.util.Comparator.comparingInt(repository::indexOfPage));
+        java.util.Map<Integer, Integer> places = new java.util.HashMap<>();
+        int next = 0;
+        int stood = 0;
+        for (int id : order) {
+            while (added.contains(next)) next++;
+            places.put(repository.indexOfPage(id) >= 0 ? standing.get(stood++) : id, next++);
+        }
+        List<LauncherWidgetRecord> records = new ArrayList<>();
+        for (LauncherWidgetRecord was : opening.records) {
+            Integer place = was.page < 0 || was.page >= opening.pageIds.size() ? null
+                : places.get(visit.homePageNow(opening.pageIds.get(was.page)));
+            if (place != null) records.add(was.withPage(place));
+        }
+        java.util.Set<Integer> fresh = new java.util.HashSet<>(added);
+        for (int page : opening.freshPages) {
+            Integer place = page < 0 || page >= opening.pageIds.size() ? null
+                : places.get(visit.homePageNow(opening.pageIds.get(page)));
+            if (place != null) fresh.add(place);
+        }
+        int count = added.isEmpty() ? next : Math.max(next, java.util.Collections.max(added) + 1);
+        return new EditSnapshot(records, Math.max(1, count), opening.pageIds, fresh);
     }
 
     /** Whether two records of one widget differ in what its card changes: its Opacity and its own settings. */

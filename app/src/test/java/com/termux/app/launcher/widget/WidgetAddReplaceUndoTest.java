@@ -17,6 +17,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 
 import com.termux.app.journal.EditJournal;
+import com.termux.app.overview.PagesJournal;
 import com.termux.app.things.AddItem;
 import com.termux.app.things.AddTarget;
 import com.termux.app.things.ThingIds;
@@ -190,6 +191,98 @@ public class WidgetAddReplaceUndoTest {
 
         assertTrue(f.platform.deleted.contains(platform));
         assertEquals(0, f.repository.records().size());
+    }
+
+    @Test public void comingBackToTheAppKeepsWhatARevertHolds() {
+        Fixture f = new Fixture();
+        f.renderAndLayout();
+        f.open();
+        f.target().place(configured(), null);
+        int platform = f.platform.lastConfigureId;
+        f.configureResult(platform, Activity.RESULT_OK);
+        f.journal.revertAsStep();
+
+        f.widgets.onStop();
+        f.widgets.onStart();
+
+        assertFalse(f.platform.deleted.contains(platform));
+        assertTrue(f.journal.undo());
+        assertNotNull("Undo still brings it back", f.repository.get(platform));
+    }
+
+    /** A page added in the visit, a widget put on it, another page: Revert takes all three, Undo each. */
+    @Test public void revertTakesAnAddedPageWithTheWidgetPutOnIt() {
+        Fixture f = new Fixture();
+        int home = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        f.renderAndLayout();
+        f.open();
+        f.pages.attach(f.journal);
+        f.addPage("Work");
+        f.controller.setCurrentPage(1);
+        int onWork = ThingIds.widgetId(f.target().place(builtin(), null), 0);
+        assertEquals(1, f.repository.get(onWork).page);
+        f.addPage("Play");
+        assertEquals("[null, Work, Play]", f.pageNames());
+
+        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
+        assertEquals("[null]", f.pageNames());
+        assertEquals(1, f.repository.records().size());
+        assertEquals(0, f.journal.changes());
+
+        assertTrue(f.journal.undo());
+        assertEquals("one Undo brings the pages back as they were named", "[null, Work, Play]", f.pageNames());
+        assertEquals(1, f.repository.get(onWork).page);
+        assertEquals(3, f.journal.changes());
+
+        while (f.journal.canUndo()) assertTrue(f.journal.undo());
+        assertEquals("no blank page is left over", "[null]", f.pageNames());
+        assertEquals(1, f.repository.records().size());
+        assertNotNull(f.repository.get(home));
+    }
+
+    /** The first widget change comes after the pages were swapped: Revert still finds each widget's own page. */
+    @Test public void revertPutsWidgetsOnTheirOwnPagesAfterAPageMoved() {
+        Fixture f = new Fixture();
+        int one = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        assertTrue(f.repository.addPage() >= 0);
+        int two = f.putBuiltin(new WidgetCellRect(1, 1, 3, 3), 1);
+        f.names.put(f.repository.pageIdAt(1), "Two");
+        f.renderAndLayout();
+        f.open();
+        f.pages.attach(f.journal);
+        assertTrue(f.repository.movePage(0, 1));
+        f.pages.movedHomePage(0, 1);
+        assertEquals("[Two, null]", f.pageNames());
+        assertNotNull(f.target().place(builtin(), null));
+
+        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
+
+        assertEquals("[null, Two]", f.pageNames());
+        assertEquals(0, f.repository.get(one).page);
+        assertEquals(1, f.repository.get(two).page);
+        assertEquals(2, f.repository.records().size());
+        assertTrue(f.journal.undo());
+        assertEquals("[Two, null]", f.pageNames());
+        assertEquals(1, f.repository.get(one).page);
+        assertEquals(0, f.repository.get(two).page);
+        assertEquals(3, f.repository.records().size());
+    }
+
+    @Test public void leavingWithoutKeepingTakesAnAddedPageWithTheWidgetPutOnIt() {
+        Fixture f = new Fixture();
+        f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        f.renderAndLayout();
+        f.open();
+        f.pages.attach(f.journal);
+        f.addPage("Work");
+        f.controller.setCurrentPage(1);
+        assertNotNull(f.target().place(builtin(), null));
+        f.addPage("Play");
+
+        assertEquals(EditJournal.RevertResult.DONE, f.journal.revert());
+
+        assertEquals("[null]", f.pageNames());
+        assertEquals(1, f.repository.records().size());
     }
 
     @Test public void pageWriteFailureKeepsUndoAndRevertHistory() {
@@ -370,6 +463,9 @@ public class WidgetAddReplaceUndoTest {
         WidgetPaneView pane;
         final WidgetPaneController controller;
         final EditJournal journal = new EditJournal();
+        /** Home's pages by wall id, for the ones with a name. */
+        final java.util.Map<Integer, String> names = new java.util.HashMap<>();
+        final PagesJournal pages = new PagesJournal(new HomePages());
 
         Fixture() {
             activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
@@ -386,6 +482,7 @@ public class WidgetAddReplaceUndoTest {
             activity.setContentView(pane);
             return new WidgetPaneController(pane, widgets, new WidgetPaneController.Host() {
                 @Override public boolean reducedMotion() { return true; }
+                @Override public PagesJournal visitPages() { return pages; }
                 @Override public boolean isWidgetSurfaceShowing() { return true; }
                 @Override public void captureWidgetSurfaceOrigin() { }
                 @Override public void restoreWidgetSurfaceOrigin() { }
@@ -394,6 +491,53 @@ public class WidgetAddReplaceUndoTest {
                     remove.run();
                 }
             });
+        }
+
+        void addPage(String name) {
+            int at = repository.addFreshPage();
+            names.put(repository.pageIdAt(at), name);
+            pages.addedHomePage(at);
+        }
+
+        String pageNames() {
+            java.util.List<String> out = new java.util.ArrayList<>();
+            for (int id : repository.pageIds()) out.add(names.get(id));
+            return out.toString();
+        }
+
+        /** Home's pages as the launcher gives them to the pages' history; it has no Workspace. */
+        private final class HomePages implements PagesJournal.Ops {
+            @Override public int homePageCount() { return repository.pageCount(); }
+            @Override public int homePageId(int index) { return repository.pageIdAt(index); }
+            @Override public int homePageIndex(int id) { return repository.indexOfPage(id); }
+            @Override public boolean moveHomePage(int from, int to) { return repository.movePage(from, to); }
+            @Override public int addHomePage(int at) {
+                int index = repository.addFreshPage();
+                if (at < index) repository.movePage(index, at);
+                return Math.min(at, index);
+            }
+            @Override public boolean removeEmptyHomePage(int index) {
+                return repository.recordsOnPage(index).isEmpty() && removeHomePage(index);
+            }
+            @Override public boolean removeHomePage(int index) {
+                return controller.removePage(repository.pageIdAt(index));
+            }
+            @Override public Object keepHomePage(int index) {
+                return new String[] {names.get(repository.pageIdAt(index))};
+            }
+            @Override public int putBackHomePage(@NonNull Object kept, int at) {
+                int id = repository.pageIdAt(addHomePage(at));
+                names.put(id, ((String[]) kept)[0]);
+                return id;
+            }
+            @Override public int workspaceCount() { return 0; }
+            @Override public long workspaceKey(int number) { return 0; }
+            @Override public int workspaceNumber(long key) { return 0; }
+            @Override public boolean moveWorkspace(int from, int to) { return false; }
+            @Override public int addWorkspace() { return 0; }
+            @Override public long freshPane(int number) { return 0; }
+            @Override public long newestPaneId() { return 0; }
+            @Override public boolean removeFreshWorkspace(int number, long paneId) { return false; }
         }
 
         @NonNull AddTarget target() {

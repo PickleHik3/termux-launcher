@@ -25,6 +25,8 @@ public class EditJournalTest {
         boolean refuseUndo;
         boolean revertKeepsStep;
         boolean refuseRevert;
+        /** Nothing differs from how it opened, whatever its steps were. */
+        boolean asOpened;
         /** Its revert leaves its own step list as it was (as EditSession's local stack does). */
         boolean revertKeepsHistory;
 
@@ -53,7 +55,7 @@ public class EditJournalTest {
         @Override public boolean revertAsStep() {
             log.add("revert " + id);
             if (refuseRevert) return false;
-            step();
+            if (!asOpened) step();
             return true;
         }
         @Override public boolean revertAll() {
@@ -218,6 +220,27 @@ public class EditJournalTest {
 
         assertEquals("[revert dock, revert looks]", log.toString());
         assertEquals(3, journal.size());
+        assertEquals("what the Dock still holds is a change to keep or drop", 1, journal.changes());
+        dock.refuseRevert = false;
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(0, journal.changes());
+    }
+
+    @Test
+    public void theRevertButtonDropsStepsThatCancelledOut() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", true, journal, log);
+        looks.step();
+        dock.step();
+        dock.step();
+        dock.asOpened = true;
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(0, journal.changes());
+        assertTrue("the Dock let its steps go", dock.steps.isEmpty());
+
+        assertTrue(journal.undo());
+        assertEquals("only the look's step is back", 1, journal.changes());
     }
 
     @Test
