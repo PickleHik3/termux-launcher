@@ -7,8 +7,6 @@ import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
 import android.view.KeyEvent;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -204,6 +202,27 @@ public class TerminalFindCoordinatorTest {
     }
 
     @Test
+    public void aPaneWithoutHeightForAMomentKeepsTheKeys() {
+        android.app.Activity activity =
+            org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        FrameLayout room = new FrameLayout(activity);
+        activity.setContentView(room);
+        android.view.View other = new android.view.View(activity);
+        other.setFocusableInTouchMode(true);
+        room.addView(other);
+        mView.setFocusableInTouchMode(true);
+        room.addView(mView);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        mView.requestFocus();
+        search("tick");
+        mView.layout(0, 0, 1080, 0);
+        other.requestFocus();
+        mView.layout(0, 0, 1080, 82);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue(mView.isFocused());
+    }
+
+    @Test
     public void withNothingFoundTheViewFollowsTheOutput() {
         ticks(1, 40);
         search("nowhere");
@@ -272,7 +291,9 @@ public class TerminalFindCoordinatorTest {
 
         @Override public ViewGroup findBarHost() { return mBar; }
         @Override public TerminalView terminalView() { return null; }
-        @NonNull @Override public Drawable barBackground() { return new ColorDrawable(0); }
+        @Override public void placeBar(@NonNull ViewGroup strip, int heightPx) { }
+        @Override public void giveBackDock() { }
+        @Override public void releaseBar(@NonNull ViewGroup strip) { }
         @NonNull @Override public int[] barColors() { return new int[] {0, 0, 0}; }
         @Override public boolean ensureTypingKeyboard() { return true; }
         @Override public void installFindInterceptor(

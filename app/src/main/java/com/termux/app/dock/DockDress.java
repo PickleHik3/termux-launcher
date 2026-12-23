@@ -594,10 +594,7 @@ final class DockDress {
         int appsContentInset = appsLayout.appsRowSideInsetPx();
         // The icon one slot draws is DockLayout#slotIconPx, which applyDockLayout hands the row.
 
-        // The find strip is dock furniture: it spans exactly the dock's own width, whichever style
-        // is set, so it reads as the bar's top edge rather than as a floating panel.
-        boolean moved = updateViewHorizontalMargins(R.id.terminal_find_bar_host, surfaceInset);
-        moved |= updateViewHorizontalMargins(appsRow(SideRowViews.Part.ROW), appsContentInset);
+        boolean moved = updateViewHorizontalMargins(appsRow(SideRowViews.Part.ROW), appsContentInset);
         moved |= updateViewHorizontalMargins(R.id.apps_bar_indicator_band, contentInset);
         moved |= updateViewHorizontalMargins(SideRowViews.id(Element.AZ, SideRowViews.Part.ROW),
             azContentInset);

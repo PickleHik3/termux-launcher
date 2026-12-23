@@ -286,12 +286,10 @@ public class DockControllerTest {
     }
 
     @Test
-    public void theCapsuleInsetsItsRowsByTheirOwnInsetsAndTheFindStripByTheSurfaces() {
-        View find = marginedView(R.id.terminal_find_bar_host);
+    public void theCapsuleInsetsItsRowsByTheirOwnInsets() {
         View az = marginedView(R.id.apps_bar_az_row);
         DockLayout capsule = TestDockLayouts.capsule(2.625f, 26);
         mDock.applyDockLayout(capsule);
-        assertEquals("the find strip spans the dock's own width", 26, sideMargin(find));
         assertEquals(capsule.capsuleContentInsetPx, sideMargin(az));
 
         DockLayout docked = TestDockLayouts.defaultStyle(2.625f, 0);

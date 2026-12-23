@@ -5327,11 +5327,15 @@ public final class TerminalView extends View {
     public boolean revealBufferRow(int row, int marginRows) {
         if (mEmulator == null) return false;
         int lowest = -mEmulator.getContent().historyRows();
-        int margin = Math.max(0, Math.min(marginRows, Math.max(0, (mEmulator.mRows - 1) / 2)));
+        // A very short view shows fewer rows than the four a session has at least.
+        int shown = mRenderer == null || getHeight() <= 0 ? mEmulator.mRows
+            : Math.max(1, Math.min(mEmulator.mRows, (gridHeightPx(getHeight()) - mTextTopInsetPx
+                - mRenderer.mFontLineSpacingAndAscent) / mRenderer.mFontLineSpacing));
+        int margin = Math.max(0, Math.min(marginRows, Math.max(0, (shown - 1) / 2)));
         int target = mTopRow;
         if (row < mTopRow + margin) target = row - margin;
-        else if (row > mTopRow + mEmulator.mRows - 1 - margin)
-            target = row - mEmulator.mRows + 1 + margin;
+        else if (row > mTopRow + shown - 1 - margin)
+            target = row - shown + 1 + margin;
         target = Math.max(lowest, Math.min(0, target));
         if (target == mTopRow) return false;
         mTopRow = target;

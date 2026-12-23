@@ -21603,7 +21603,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Each page's room, from its own rest (PageRoom): the wall's cells end that far above
      * its bottom, whichever page is in front and whatever a crossing is doing, so a crossing
      * resizes no page. What draws on every page stands on the front page's rest instead (the flat
-     * body surface, a side stack's end, the find strip and the A-Z labels), as a layout value
+     * body surface, a side stack's end and the A-Z labels), as a layout value
      * written at rest; what draws for the Terminal alone, its frame line, takes the Terminal's.
      * Nothing here runs while a crossing does: both ends' rests are known before it begins, and
      * the landing's pass finds them written.
@@ -21644,16 +21644,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (stackTopInsetPx != mAppliedStackTopInsetPx) {
             mAppliedStackTopInsetPx = stackTopInsetPx;
-            for (int id : new int[] {R.id.terminal_find_bar_host, R.id.apps_bar_az_label_overlay}) {
-                View view = findViewById(id);
-                if (view == null
-                    || !(view.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) continue;
+            View view = findViewById(R.id.apps_bar_az_label_overlay);
+            if (view != null && view.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
                 ViewGroup.MarginLayoutParams params =
                     (ViewGroup.MarginLayoutParams) view.getLayoutParams();
-                if (params.bottomMargin == stackTopInsetPx) continue;
-                params.bottomMargin = stackTopInsetPx;
-                view.setLayoutParams(params);
-                moved = true;
+                if (params.bottomMargin != stackTopInsetPx) {
+                    params.bottomMargin = stackTopInsetPx;
+                    view.setLayoutParams(params);
+                    moved = true;
+                }
             }
         }
         return moved;
@@ -24402,6 +24401,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mFindCoordinator != null && mFindCoordinator.handleCodePoint(codePoint, ctrlDown);
     }
 
+    /**
+     * The Dock stood on the keys as their sheet and squared their top: they take their own glass
+     * and corners as it steps aside, and give them back once it stands whole again.
+     */
+    private void redressKeysBesideDock() {
+        if (mControlBar != null && isInAppKeyboardShown())
+            applyInAppKeyboardSurfaceState(buildChromeSpec());
+    }
+
     /** Activity half of the find strip: where it hangs, what it is drawn in, and its keyboard. */
     private final class TerminalFindHost
             implements com.termux.app.terminal.find.TerminalFindCoordinator.Host {
@@ -24418,18 +24426,38 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return getTerminalView();
         }
 
-        @NonNull
         @Override
-        public Drawable barBackground() {
-            // The keybind hint slab's surface, but a good deal thinner. That slab is read instead of
-            // what is behind it; this strip is read alongside the transcript it is searching, and the
-            // row of matches directly above it has to stay legible through the glass.
-            if (mPreferences == null) return new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT);
-            // The bar's tint, as the worn Look dresses the control bar, as a fill: the
-            // strip stands over the transcript's last line, and a flat element over text is a
-            // fill (TrmxGlass.Worn#elementFillPercent).
-            com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.DOCK);
-            return trmxTintSurface(worn, worn.elementFillPercent(), 0f);
+        public void placeBar(@NonNull ViewGroup strip, int heightPx) {
+            com.termux.app.look.TrmxGlass.Worn worn =
+                trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
+            float radius = Math.min(heightPx / 2f, new ControlBarHost().cornerRadiusPx());
+            Drawable glass = trmxGlass(com.termux.app.look.Wearer.SHEET, radius, strip);
+            strip.setBackground(glass != null ? glass
+                : trmxTintSurface(worn, worn.elementFillPercent(), radius));
+            stepDockAside(true);
+            if (mControlBarLayout != null && mPreferences != null)
+                mControlBarLayout.setSearch(strip, heightPx, Math.round(dpToPx(
+                    com.termux.app.controlbar.ControlBarPlacement.marginDp(mPreferences))));
+        }
+
+        @Override
+        public void giveBackDock() {
+            stepDockAside(false);
+            if (mControlBarLayout != null) mControlBarLayout.setSearch(null, 0, 0);
+        }
+
+        @Override
+        public void releaseBar(@NonNull ViewGroup strip) {
+            strip.setBackground(null);
+            trmxGlassWear().letGo(strip);
+        }
+
+        /** As the palette has it ({@code PalettePlaceHost#paletteShown}). */
+        private void stepDockAside(boolean shown) {
+            if (mControlBar == null) return;
+            boolean aside = mControlBar.steppedAside();
+            mControlBar.setSearchShown(shown, aside ? TermuxActivity.this::redressKeysBesideDock : null);
+            if (!aside && mControlBar.steppedAside()) redressKeysBesideDock();
         }
 
         @NonNull
@@ -38169,14 +38197,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void paletteShown(boolean shown) {
             if (mControlBar == null) return;
             boolean aside = mControlBar.steppedAside();
-            // The Dock stood on the keys as their sheet and squared their top: they take their own
-            // glass and corners as it steps aside, and give them back once it stands whole again.
-            Runnable redress = () -> {
-                if (mControlBar != null && isInAppKeyboardShown())
-                    applyInAppKeyboardSurfaceState(buildChromeSpec());
-            };
-            mControlBar.setPaletteShown(shown, aside ? redress : null);
-            if (!aside && mControlBar.steppedAside()) redress.run();
+            mControlBar.setPaletteShown(shown, aside ? TermuxActivity.this::redressKeysBesideDock : null);
+            if (!aside && mControlBar.steppedAside()) redressKeysBesideDock();
         }
 
         @Override public void lowerKeyboard() {
