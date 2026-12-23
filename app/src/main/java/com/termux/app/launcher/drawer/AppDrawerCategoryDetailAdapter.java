@@ -7,7 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
 import java.util.ArrayList;
@@ -18,7 +18,7 @@ import java.util.List;
 public final class AppDrawerCategoryDetailAdapter
     extends RecyclerView.Adapter<AppDrawerCategoryDetailAdapter.Holder> {
 
-    @Nullable private SuggestionBarView dock;
+    @Nullable private AppShelf shelf;
     @NonNull private List<LauncherAppEntry> entries = new ArrayList<>();
     @Nullable private AppDrawerCategoryGridMetrics metrics;
     @NonNull private AppDrawerAppCellView.ClickGate clickGate = AppDrawerAppCellView.ALLOW_CLICKS;
@@ -27,14 +27,14 @@ public final class AppDrawerCategoryDetailAdapter
     /** The Dock's {@code cellLookRevision} the cells were last bound at. */
     private int boundLook = Integer.MIN_VALUE;
 
-    public AppDrawerCategoryDetailAdapter(@Nullable SuggestionBarView dock) {
-        this.dock = dock;
+    public AppDrawerCategoryDetailAdapter(@Nullable AppShelf shelf) {
+        this.shelf = shelf;
         setHasStableIds(true);
     }
     /** The same Dock with the same look, as every open hands it over, rebinds nothing. */
-    public void setDock(@Nullable SuggestionBarView dock) {
-        if (this.dock == dock && boundLook == AppDrawerSameList.lookOf(dock)) return;
-        this.dock = dock;
+    public void setShelf(@Nullable AppShelf shelf) {
+        if (this.shelf == shelf && boundLook == AppDrawerSameList.lookOf(shelf)) return;
+        this.shelf = shelf;
         rebindAll();
     }
     public void setMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
@@ -43,7 +43,7 @@ public final class AppDrawerCategoryDetailAdapter
         rebindAll();
     }
     private void rebindAll() {
-        boundLook = AppDrawerSameList.lookOf(dock);
+        boundLook = AppDrawerSameList.lookOf(shelf);
         notifyDataSetChanged();
     }
     public void setClickGate(@NonNull AppDrawerAppCellView.ClickGate clickGate) {
@@ -60,7 +60,7 @@ public final class AppDrawerCategoryDetailAdapter
     }
     /** Cells already showing these apps with the Dock's look stay bound. */
     public void submit(@NonNull List<LauncherAppEntry> entries) {
-        boolean repeat = boundLook == AppDrawerSameList.lookOf(dock)
+        boolean repeat = boundLook == AppDrawerSameList.lookOf(shelf)
             && AppDrawerSameList.entries(this.entries, entries);
         this.entries = new ArrayList<>(entries);
         if (!repeat) rebindAll();
@@ -78,7 +78,7 @@ public final class AppDrawerCategoryDetailAdapter
         AppDrawerCategoryGridMetrics current = metrics;
         if (current == null) { holder.cell.unbind(); return; }
         LauncherAppEntry entry = entries.get(position);
-        holder.cell.bind(dock, entry, current.detailIconPx,
+        holder.cell.bind(shelf, entry, current.detailIconPx,
             Math.max(1, Math.round(current.expandedRowHeightPx)), clickGate, pickupDelegate, categoryChoiceListener);
     }
     @Override public void onViewRecycled(@NonNull Holder holder) {

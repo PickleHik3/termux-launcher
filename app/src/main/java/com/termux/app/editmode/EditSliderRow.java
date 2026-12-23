@@ -2,7 +2,6 @@ package com.termux.app.editmode;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -23,8 +22,8 @@ import com.termux.app.look.TrmxBlurStops;
 /**
  * The slider row every Opacity and Blur of edit mode is: the label and its value on one line, the
  * slider under them, and, for a value that may follow Global, the marker that ends the slider's
- * line (a filled dot while the row holds its own value, which a tap puts back to following; a
- * ring while it follows). A Blur row moves in Blur's eight stops, a tick at each. Built here for
+ * line (a broken link while the row holds its own value, which a tap joins again; a link while it
+ * follows). A Blur row moves in Blur's eight stops, a tick at each. Built here for
  * edit mode's own cards and a widget's card alike, so neither draws its own.
  *
  * <p>The row only draws and words; what a change writes is the caller's.
@@ -32,7 +31,7 @@ import com.termux.app.look.TrmxBlurStops;
 public final class EditSliderRow {
 
     /** The marker's dot, dp. */
-    private static final int MARKER_DP = 12;
+    private static final int MARKER_DP = 20;
 
     /** The whole row, to add to a card. */
     @NonNull public final FrameLayout view;
@@ -95,7 +94,7 @@ public final class EditSliderRow {
         View marker = null;
         if (follows) {
             target = new FrameLayout(context);
-            marker = new View(context);
+            marker = new android.widget.ImageView(context);
             target.addView(marker, new FrameLayout.LayoutParams(EditRows.dp(context, MARKER_DP),
                 EditRows.dp(context, MARKER_DP), Gravity.CENTER));
             target.setBackgroundResource(EditModeController.selectableBorderless(context));
@@ -167,8 +166,8 @@ public final class EditSliderRow {
     }
 
     /**
-     * Shows the marker as own (a filled dot a tap clears) or following (a ring); nothing for a
-     * row without one.
+     * Shows the marker as own (a broken link a tap joins again) or following Global (a link);
+     * nothing for a row without one.
      */
     public void showOwn(@NonNull Context context, boolean own) {
         showMarker(context, marker, markerTarget, own);
@@ -178,13 +177,12 @@ public final class EditSliderRow {
     static void showMarker(@NonNull Context context, @Nullable View marker,
                            @Nullable View markerTarget, boolean own) {
         if (marker == null || markerTarget == null) return;
-        int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8);
-        GradientDrawable dot = new GradientDrawable();
-        dot.setShape(GradientDrawable.OVAL);
-        // A filled dot on an own value (a tap follows Global); a hollow ring while following.
-        if (own) dot.setColor(accent);
-        else dot.setStroke(EditRows.dp(context, 2), accent);
-        marker.setBackground(dot);
+        android.widget.ImageView glyph = (android.widget.ImageView) marker;
+        // A value of its own stands out; one that follows is quiet.
+        glyph.setImageResource(own ? R.drawable.ic_ms_link_off : R.drawable.ic_ms_link);
+        glyph.setImageTintList(ColorStateList.valueOf(MaterialColors.getColor(context, own
+            ? androidx.appcompat.R.attr.colorPrimary : com.google.android.material.R.attr.colorOnSurfaceVariant,
+            0xFF8AB4F8)));
         markerTarget.setClickable(own);
         String says = context.getString(own ? R.string.edit_mode_follow_global
             : R.string.edit_mode_follows_global);

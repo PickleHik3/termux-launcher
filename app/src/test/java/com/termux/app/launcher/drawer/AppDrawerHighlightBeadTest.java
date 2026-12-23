@@ -68,7 +68,7 @@ public class AppDrawerHighlightBeadTest {
         cell.setLayoutParams(new LinearLayout.LayoutParams(w, h));
         LauncherAppEntry entry = new LauncherAppEntry(new AppRef("pkg." + name, "Main"), name,
             new ColorDrawable(Color.rgb(60, 140, 220)));
-        cell.bind(null, entry, metrics, AppDrawerAppCellView.ALLOW_CLICKS);
+        cell.bind(null, entry, metrics, AppDrawerAppCellView.ALLOW_CLICKS, null);
         cell.setKeyboardHighlight(highlight);
         layout(cell, w, h);
         return cell;

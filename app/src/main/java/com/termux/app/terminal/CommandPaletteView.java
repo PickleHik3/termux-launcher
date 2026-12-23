@@ -33,7 +33,7 @@ import androidx.customview.widget.ExploreByTouchHelper;
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.chrome.GlassTokens;
-import com.termux.app.FocusOutlineRenderer;
+import com.termux.app.launcher.icon.FocusOutlineRenderer;
 import com.termux.app.launcher.widget.builtin.GlanceReading;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory;
 

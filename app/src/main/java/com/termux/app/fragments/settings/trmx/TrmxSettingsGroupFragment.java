@@ -301,6 +301,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
                 com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
             if (prefs != null) {
                 prefs.setTrmxTipsDone(null);
+                prefs.setTrmxDockCuesShown(null);
                 Toast.makeText(context, R.string.tips_settings_done, Toast.LENGTH_SHORT).show();
             }
             return true;

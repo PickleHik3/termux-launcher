@@ -34,7 +34,20 @@ can be held the row, reached by sliding onto the card, holds it (a modifier stay
 for any other it is Edit Dock. Slid along the Dock instead, the held button lifts and the others part
 for it (ADR 0051, 2026-12-22). With the setting off a hold is the key's own, as in Termux. The Dock's
 own hold (Overview) is gone. Code: `DockHintCard`, `DockHintText`, `DockItemMove`.
+A button whose effect shows only later, or that is easily taken for another, has pictures under the words
+(#551): On | Off, Split | New window, Float | Pop out, Maximise | Full screen, with its own one outlined,
+or one picture alone. They are sample panes, play once and stand on their last pose; Play again, or a tap
+on them, plays them once more. They show what the button would do now (`SplitOutcome`, `PaneOutcome`);
+where it would put the pane back, or do nothing, the words say so and there is no picture. Code:
+`DockPreview`, `DockScene`.
 _Avoid_: tooltip, hint card (the first Home's)
+
+**Dock cue** (#551, `trmx_dock_cues_shown`):
+The short moving picture a mode's button plays in place of its icon the first time the mode is turned on
+(Fit panes, Auto tile, Navigation, Trackpad) or off (Fit panes and Auto tile), however it was turned.
+Once each, and not for a pane carried by its tab; Settings > System > Tips brings them back. With animations off none plays and none counts as
+seen. It draws the same scenes as the hint's pictures. Code: `DockCues`, `DockCue`, `DockModes`.
+_Avoid_: animated icon (the icon at rest is still)
 
 **Button names** (decided 2026-12-22, setting `dock.button_names`):
 A small name under each of the Dock's icon buttons; on for a new install, off for one from before it.

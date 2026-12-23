@@ -12,6 +12,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.annotation.LooperMode;
 
 import static org.junit.Assert.assertEquals;
@@ -383,6 +384,23 @@ public class AzScrubRowViewTest {
         // The glass is inside the column's own width.
         assertTrue(first.glassBoundsRaw.left >= 0f);
         assertTrue(first.glassBoundsRaw.right <= 58f);
+    }
+
+    /** The apps open level with the held letter on either side, though it is lifted off the bar. */
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-420dpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // the letters' real widths are what the bar cuts
+    public void aHeldLettersCentreIsFoundOnEitherSide() {
+        for (Edge edge : new Edge[] {Edge.LEFT, Edge.RIGHT}) {
+            AzScrubRowView column = layoutColumn(edge, 76, 1375);
+            column.setInteractionMode(AzScrubRowView.InteractionMode.WAVE_TRACK);
+            char[] letter = {0};
+            column.setScrubCallback(recordLetter(letter));
+            column.onTouchEvent(MotionEvent.obtain(0, 10, MotionEvent.ACTION_DOWN, 38f, 459f, 0));
+            android.graphics.PointF centre = new android.graphics.PointF();
+            assertTrue(edge.name(), column.getLetterCentreOnScreen(letter[0], centre));
+            assertEquals(edge.name(), 459f, centre.y, 1375f / 26f);
+        }
     }
 
     /** A bottom bar is the canonical frame, so it hands the activity its raw touch point as-is. */

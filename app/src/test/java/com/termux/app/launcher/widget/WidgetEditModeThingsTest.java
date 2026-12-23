@@ -333,6 +333,7 @@ public class WidgetEditModeThingsTest {
                 looksSteps.clear();
                 return true;
             }
+            @Override public boolean revertAsStep() { return true; }
             @Override public boolean revertAll() { return true; }
             @Override public void forget(long token) { looksSteps.remove(Long.valueOf(token)); }
             @Override public boolean survivesRebuild() { return true; }
@@ -607,6 +608,24 @@ public class WidgetEditModeThingsTest {
             second.repository.get(1).cell);
     }
 
+    @Test public void undoAfterTheRevertButtonBringsTheMovesBack() {
+        Fixture f = new Fixture();
+        f.put(1, new WidgetCellRect(0, 0, 1, 1));
+        f.renderAndLayout();
+        EditJournal journal = f.open();
+        f.select(1);
+        f.moveTo(1, new WidgetCellRect(0, 0, 1, 1), new WidgetCellRect(1, 0, 2, 1));
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(new WidgetCellRect(0, 0, 1, 1), f.repository.get(1).cell);
+        assertEquals(0, journal.changes());
+
+        assertTrue(journal.undo());
+        assertEquals(new WidgetCellRect(1, 0, 2, 1), f.repository.get(1).cell);
+        assertTrue(journal.undo());
+        assertEquals("then the move itself", new WidgetCellRect(0, 0, 1, 1), f.repository.get(1).cell);
+    }
+
     @Test public void revertLeavesNoStepAndNothingToUndo() {
         Fixture f = new Fixture();
         f.put(1, new WidgetCellRect(0, 0, 1, 1));
@@ -698,6 +717,10 @@ public class WidgetEditModeThingsTest {
             if (steps.isEmpty()) return false;
             steps.removeLast();
             undos[0]++;
+            return true;
+        }
+
+        @Override public boolean revertAsStep() {
             return true;
         }
 

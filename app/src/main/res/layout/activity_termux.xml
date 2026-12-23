@@ -679,8 +679,7 @@
                     android:clipToPadding="false"
                     android:visibility="gone">
 
-                    <!-- The one SuggestionBarView is lent to this, turned on its side for a left or
-                         right edge. A ScrollView because a rail that pages still has to give way
+                    <!-- The pinned apps' column on a left or right edge. A ScrollView because a rail that pages still has to give way
                          when a font scale or a short canvas leaves a page taller than the column. -->
                     <com.termux.app.launcher.drawer.DockRailScrollView
                         android:id="@+id/place_apps_bar_scroll"

@@ -33,6 +33,7 @@ public class PagesJournalTest {
         final java.util.Map<String, String> looks = new java.util.HashMap<>();
         final java.util.Map<String, Integer> contents = new java.util.HashMap<>();
         int nextId = 100;
+        char nextWorkspace = 'z';
         boolean refuse;
         boolean refuseClose;
         boolean locked;
@@ -65,11 +66,23 @@ public class PagesJournalTest {
             ids.add(index, nextId++);
             return index;
         }
+        @Override public int homePageContents(int index) { return contents.getOrDefault(home.get(index), 0); }
         @Override public boolean removeEmptyHomePage(int index) {
-            if (contents.getOrDefault(home.get(index), 0) > 0) return false;
+            if (home.size() == 1 || contents.getOrDefault(home.get(index), 0) > 0) return false;
             home.remove(index);
             ids.remove(index);
             return true;
+        }
+        @Override public boolean removeHomePage(int index) {
+            // Home always has a page.
+            if (home.size() == 1) return false;
+            contents.remove(home.remove(index));
+            ids.remove(index);
+            return true;
+        }
+        @Override public int addWorkspace() {
+            workspaces.add(String.valueOf(nextWorkspace++));
+            return workspaces.size();
         }
         @Override public long newestPaneId() { return 0; }
         @Override public long freshPane(int number) { return workspaceKey(number); }
@@ -146,6 +159,80 @@ public class PagesJournalTest {
         assertEquals(0, journal.size());
         assertFalse("Revert is no step of its own", journal.canUndo());
         assertEquals(EditJournal.RevertResult.NOTHING, journal.revert());
+    }
+
+    @Test public void undoAfterTheRevertButtonMakesEveryPageStepAgain() {
+        pages.contents.put("b", 2);
+        open();
+        int at = pages.addHomePage(3);
+        domain.addedHomePage(at);
+        pages.moveHomePage(at, 0);
+        domain.movedHomePage(at, 0);
+        pages.removeHomePage(2, domain);
+        int number = pages.addWorkspace();
+        domain.addedWorkspace(number);
+        pages.moveWorkspace(number, 1);
+        domain.movedWorkspace(number, 1);
+        assertEquals(Arrays.asList("new", "a", "c"), pages.home);
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
+        assertEquals("what b held is back with it", 2, (int) pages.contents.get("b"));
+        assertEquals(Arrays.asList("x", "y"), pages.workspaces);
+        assertEquals(0, journal.changes());
+
+        assertTrue(journal.undo());
+        assertEquals(Arrays.asList("new", "a", "c"), pages.home);
+        assertEquals("a new Workspace stands where it was moved to", 3, pages.workspaces.size());
+        assertEquals(Arrays.asList("x", "y"), pages.workspaces.subList(1, 3));
+
+        // The steps before the Revert still know their pages, made again under new names.
+        while (journal.canUndo()) assertTrue(journal.undo());
+        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
+        assertEquals(2, (int) pages.contents.get("b"));
+        assertEquals(Arrays.asList("x", "y"), pages.workspaces);
+    }
+
+    @Test public void leavingAfterTheRevertButtonTakesOnlyWhatCameAfterIt() {
+        open();
+        pages.moveHomePage(0, 2);
+        domain.movedHomePage(0, 2);
+        journal.revertAsStep();
+        pages.moveHomePage(2, 0);
+        domain.movedHomePage(2, 0);
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
+        assertFalse(journal.canUndo());
+    }
+
+    @Test public void aWorkspaceThatStaysOpenLeavesTheRevertRefused() {
+        open();
+        int number = pages.addWorkspace();
+        domain.addedWorkspace(number);
+        pages.moveHomePage(0, 1);
+        domain.movedHomePage(0, 1);
+        pages.refuseClose = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revertAsStep());
+        assertEquals("what could go back did", Arrays.asList("a", "b", "c"), pages.home);
+        assertEquals(3, pages.workspaces.size());
+        assertTrue("the Workspace that stayed is still a change", journal.changes() > 0);
+
+        pages.refuseClose = false;
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("x", "y"), pages.workspaces);
+        assertEquals(0, journal.changes());
+
+        // Each Revert's Undo brings back what it took, the move with the first.
+        assertTrue(journal.undo());
+        assertEquals(3, pages.workspaces.size());
+        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
+        assertTrue(journal.undo());
+        assertEquals(Arrays.asList("b", "a", "c"), pages.home);
+        while (journal.canUndo()) assertTrue(journal.undo());
+        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
+        assertEquals(Arrays.asList("x", "y"), pages.workspaces);
     }
 
     @Test public void aRemovedEmptyPageComesBackAtItsPlaceOnUndo() {
@@ -331,6 +418,92 @@ public class PagesJournalTest {
         assertEquals(Arrays.asList("a", "b", "c"), pages.home);
     }
 
+    /** Home "a", "b": "b" is removed, a page added, and "a" then goes for good, which leaves the added one alone. */
+    private void leaveTheAddedPageAlone() {
+        pages.removeHomePage(2);
+        open();
+        pages.removeHomePage(1, domain);
+        domain.addedHomePage(pages.addHomePage(1));
+        pages.removeHomePage(0);
+        assertEquals(Arrays.asList("new"), pages.home);
+    }
+
+    @Test public void revertLeavesNoBlankAddedPageBesideTheOneItPutsBack() {
+        leaveTheAddedPageAlone();
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("b"), pages.home);
+        assertEquals(0, journal.changes());
+
+        assertTrue(journal.undo());
+        assertEquals("the Revert's Undo adds the page again", Arrays.asList("new"), pages.home);
+    }
+
+    @Test public void discardLeavesNoBlankAddedPageBesideTheOneItPutsBack() {
+        leaveTheAddedPageAlone();
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+        assertEquals(Arrays.asList("b"), pages.home);
+    }
+
+    @Test public void undoLeavesNoBlankAddedPageBesideTheOneItPutsBack() {
+        leaveTheAddedPageAlone();
+
+        assertTrue(journal.undo());
+        assertEquals("Home keeps a page", Arrays.asList("new"), pages.home);
+        assertTrue(journal.undo());
+        assertEquals(Arrays.asList("b"), pages.home);
+        assertFalse(journal.canUndo());
+    }
+
+    /** The Revert after an Undo that left the added page alone: its Undo, and Discard after that, do not double "b". */
+    @Test public void undoOfTheRevertBringsTheBlankPageBackForTheOneThatGoesAgain() {
+        leaveTheAddedPageAlone();
+        assertTrue(journal.undo());
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("b"), pages.home);
+
+        assertTrue(journal.undo());
+        assertEquals("Home is as it was before the Revert", Arrays.asList("new"), pages.home);
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+        assertEquals(Arrays.asList("b"), pages.home);
+    }
+
+    @Test public void theBlankPageLeftAloneStillGoesAfterARebuild() {
+        leaveTheAddedPageAlone();
+        assertTrue(journal.undo());
+
+        String carried = journal.save();
+        domain.park();
+        domain.attach(null);
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore(carried);
+        PagesJournal again = new PagesJournal(pages);
+        again.attach(rebuilt);
+
+        assertTrue(rebuilt.undo());
+        assertEquals(Arrays.asList("b"), pages.home);
+    }
+
+    @Test public void theBlankPageLeftAloneGoesThoughOtherPagesCameAfterIt() {
+        leaveTheAddedPageAlone();
+        assertTrue(journal.undo());
+        domain.addedHomePage(pages.addHomePage(1));
+        pages.home.set(1, "newer");
+        pages.removeHomePage(1, domain);
+
+        assertTrue(journal.undo());
+        assertEquals("it stood beside that page", Arrays.asList("new", "newer"), pages.home);
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("b"), pages.home);
+
+        assertTrue(journal.undo());
+        assertEquals(Arrays.asList("new", "newer"), pages.home);
+        while (journal.canUndo()) assertTrue(journal.undo());
+        assertEquals(Arrays.asList("b"), pages.home);
+    }
+
     @Test public void undoAddedWorkspaceCloseRefused() {
         open();
         pages.workspaces.add("z");
@@ -377,6 +550,7 @@ public class PagesJournalTest {
             undone.add("widget " + steps.remove(steps.size() - 1));
             return true;
         }
+        @Override public boolean revertAsStep() { return true; }
         @Override public boolean revertAll() { return true; }
         @Override public void forget(long token) { steps.remove(token); }
         @Override public boolean survivesRebuild() { return true; }

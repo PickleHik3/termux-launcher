@@ -45,7 +45,6 @@ public class ControlBarFullScreenTest {
     private boolean surface;
     private List<TilingPane> frontPanes = Collections.emptyList();
     private Place front = Place.workspace(1);
-    private int nextPanes;
     private final java.util.List<Boolean> changes = new java.util.ArrayList<>();
     private ControlBar bar;
     @Nullable private Drawable glass;
@@ -419,6 +418,102 @@ public class ControlBarFullScreenTest {
     }
 
     /**
+     * pong 12-23: the bar leaves the keyboard's peek card behind as it hides, and the handle was
+     * carried down with it, off the bottom of the screen.
+     */
+    @Test public void inFullScreenTheHandleIsDrawnClearOfAndroidsGesture() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 48);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        LayoutHost gestures = new LayoutHost() {
+            @Override public int keptBottomPx() { return 0; }
+            @Override public int gestureBottomPx() { return 84; }
+        };
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, gestures);
+        host.addView(bar.view(), layout.firstParams());
+        View handle = bar.handleView();
+        host.addView(handle, layout.handleParams());
+        bar.onFrontChanged();
+        assertTrue(bar.keyboardHandleShown());
+        for (int i = 0; i < 2; i++) { layout.sync(); lay(host); }
+        layout.ride(0f);
+
+        fullScreen = true;
+        bar.onFrontChanged();
+        layout.setFullScreen(true);
+        lay(host);
+        layout.ride(0f);
+        assertTrue(handleShown());
+        assertEquals("the handle's foot stands on Android's gesture", host.getHeight() - 84,
+            handle.getBottom() + handle.getTranslationY(), 0.5f);
+
+        // Left and entered again: laid out at the same place, with nothing drawn or laid out to say so.
+        fullScreen = false;
+        bar.onFrontChanged();
+        layout.setFullScreen(false);
+        lay(host);
+        layout.ride(0f);
+        fullScreen = true;
+        bar.onFrontChanged();
+        layout.setFullScreen(true);
+        lay(host);
+        assertEquals("and the second time", host.getHeight() - 84,
+            handle.getBottom() + handle.getTranslationY(), 0.5f);
+    }
+
+    /** emulator 12-23: the keyboard put away in full screen left the handle where the keyboard had held it. */
+    @Test public void theHandleComesDownWithTheKeyboardInFullScreen() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 700);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        KeyboardHost keyboard = new KeyboardHost(600);
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+        host.addView(bar.view(), layout.firstParams());
+        View handle = bar.handleView();
+        host.addView(handle, layout.handleParams());
+        keyboard.downLaidOutPx = 600;
+        layout.sync();
+        lay(host);
+        host.getViewTreeObserver().dispatchOnGlobalLayout();
+        fullScreen = true;
+        bar.onFrontChanged();
+        layout.setFullScreen(true);
+        layout.ride(600f);
+        lay(host);
+        host.getViewTreeObserver().dispatchOnGlobalLayout();
+        float down = handle.getBottom() + handle.getTranslationY();
+
+        keyboard.shown = true;
+        keyboard.downLaidOutPx = 0;
+        layout.sync();
+        layout.ride(0f);
+        lay(host);
+        host.getViewTreeObserver().dispatchOnGlobalLayout();
+        assertEquals("over the keyboard", down - 600, handle.getBottom() + handle.getTranslationY(), 0.5f);
+
+        // The last frame of the fall is drawn, and the pass after it lays the handle out down there.
+        keyboard.shown = false;
+        keyboard.downLaidOutPx = 600;
+        layout.ride(600f);
+        layout.sync();
+        lay(host);
+        host.getViewTreeObserver().dispatchOnGlobalLayout();
+        assertEquals("back at the foot", down, handle.getBottom() + handle.getTranslationY(), 0.5f);
+    }
+
+    /**
      * 12-16: a trip to Home and back resized every pane (office: 46 rows on a Workspace, 44 after
      * Home, whose Dock is taller). The Workspaces keep the room a Workspace's Dock leaves them
      * while Home is in front; Home's pages end on Home's own.
@@ -600,32 +695,6 @@ public class ControlBarFullScreenTest {
         }
     }
 
-    /** Minimal gives a Workspace of one pane another Dock: known on Home, not found out on the way in. */
-    @Test public void onHomeTheNextWorkspacesPanesDecideItsDockAhead() {
-        com.termux.app.controlbar.dock.DockLayouts set = com.termux.app.controlbar.dock.DockLayoutDefaults
-            .shipped(true, false, false);
-        com.termux.app.controlbar.dock.DockLayoutKind kind = com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL;
-        List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>(set.of(kind).rows());
-        rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true,
-            Collections.singletonList(com.termux.app.controlbar.dock.DockItem.block(
-                com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 6))));
-        bar.setDockLayouts(set.with(kind, new com.termux.app.controlbar.dock.DockLayout(rows)));
-        bar.setMinimal(true);
-        front = Place.home(0);
-        nextPanes = 1;
-        bar.onFrontChanged();
-        float alone = bar.workspaceLayoutDp(false);
-        nextPanes = 2;
-        bar.onFrontChanged();
-        float two = bar.workspaceLayoutDp(false);
-        assertTrue(alone != two);
-        front = Place.workspace(1);
-        TilingPane pane = com.termux.app.tiling.TilingStack.firstStart(0, "/home").workspace(1).panes().get(0);
-        frontPanes = java.util.Arrays.asList(pane, pane);
-        bar.onFrontChanged();
-        assertEquals("as the first visit finds it", bar.layoutDp(false), two, 0f);
-    }
-
     /**
      * pong 12-23: a lone terminal lost two rows in the middle of the first slide, when the title
      * line's place under a Workspace's row was first known.
@@ -691,6 +760,45 @@ public class ControlBarFullScreenTest {
         assertFalse(bar.homeInFront());
         assertTrue("Home's Dock is not a Workspace's", bar.view().getHeight() != homeBar);
         assertEquals("the Workspaces stood at their own size from the start", height, workspaces.getHeight());
+    }
+
+    /** Going Home leaves full screen before the bar's rows say Home; nothing rides again after. */
+    @Test public void homesDockStandsOnItsOwnFloorAfterAFullScreenWorkspace() {
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 48);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        host.addView(bar.handleView(), layout.handleParams());
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { layout.setFullScreen(full); }
+            @Override public boolean reducedMotion() { return true; }
+            @Override public boolean surfaceOpen() { return false; }
+        });
+        front = Place.home(0);
+        bar.onFrontChanged();
+        for (int i = 0; i < 2; i++) { layout.sync(); lay(host); }
+        layout.ride(0f);
+        float before = bar.view().getBottom() + bar.view().getTranslationY();
+
+        front = Place.workspace(1);
+        fullScreen = true;
+        bar.onFrontChanged();
+        lay(host);
+        front = Place.home(0);
+        fullScreen = false;
+        bar.onFrontChanged();
+        assertTrue(bar.homeInFront());
+        assertEquals("Home's Dock is drawn where it stood", before,
+            bar.view().getBottom() + bar.view().getTranslationY(), 0.5f);
     }
 
     /**
@@ -1117,7 +1225,6 @@ public class ControlBarFullScreenTest {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
         @NonNull @Override public Place front() { return front; }
         @NonNull @Override public List<TilingPane> frontPanes() { return frontPanes; }
-        @Override public int nextWorkspacePanes() { return nextPanes; }
         @Nullable @Override public TilingPane frontMainPane() { return null; }
         @Override public long frontFocusedPaneId() { return -1; }
         @Override public boolean focusPane(long paneId) { return true; }

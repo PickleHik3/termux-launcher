@@ -133,6 +133,12 @@ terminal and others only on Home), and each answer was wrong for someone.
   On the live Dock a held button (its hint up) slid along the Dock lifts the same way; up is still the
   hint card's, or Search's letters. Each such move offers Undo. With Button hints off a hold is the
   key's own and nothing lifts. On a rail and in the top bar buttons are moved in Edit Dock alone.
+- **A mode's button shows what it changed (2026-12-24, #551).** Fit panes and Auto tile are lit while on,
+  as the tools are, and have an icon of their own while off. What a mode changes shows only at the next
+  gesture, so the first time it changes the button plays it once as a small scene, then never again. The
+  hint has the same scenes to replay. Both are drawn from what the Dock's feed says is on, so a shortcut
+  or a menu counts as the button does and a refused action shows nothing. The other pane and window
+  buttons have no cue: the panes' own movement is the answer. Keys and modifiers have neither.
 - **Edit Dock is one page (2026-12-22).** The Dock stands at the bottom of the page, where it is in
   use, and the sheet over it lists what can be added, a widget drawn as it looks on the Dock. A drag
   picks an item up at once: the page has nothing to swipe, so the hold guarded against nothing.

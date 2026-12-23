@@ -35,8 +35,6 @@ public final class MenuSpec {
     public final boolean animateEntry;
     /** Highlightable rows, in top-to-bottom order; empty for bespoke content. */
     @NonNull public final List<MenuRow> rows;
-    /** Run when the window is dismissed, whatever dismissed it. */
-    @Nullable public final Runnable onDismiss;
 
     private MenuSpec(@NonNull Builder builder) {
         this.content = builder.content;
@@ -48,7 +46,6 @@ public final class MenuSpec {
         this.animateEntry = builder.animateEntry;
         this.rows = builder.rows.isEmpty()
             ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(builder.rows));
-        this.onDismiss = builder.onDismiss;
     }
 
     @NonNull
@@ -65,7 +62,6 @@ public final class MenuSpec {
         private boolean showVerticalScrollbar = true;
         private boolean animateEntry = true;
         @NonNull private List<MenuRow> rows = Collections.emptyList();
-        @Nullable private Runnable onDismiss;
 
         private Builder(@NonNull View content, int tintBase) {
             this.content = content;
@@ -78,7 +74,6 @@ public final class MenuSpec {
         @NonNull public Builder verticalScrollbar(boolean v) { this.showVerticalScrollbar = v; return this; }
         @NonNull public Builder animateEntry(boolean v) { this.animateEntry = v; return this; }
         @NonNull public Builder rows(@NonNull List<MenuRow> v) { this.rows = v; return this; }
-        @NonNull public Builder onDismiss(@Nullable Runnable v) { this.onDismiss = v; return this; }
 
         @NonNull public MenuSpec build() { return new MenuSpec(this); }
     }

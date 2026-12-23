@@ -1901,6 +1901,13 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TRMX_TIPS_DONE = "terl_tips_done";
 
         /**
+         * The Dock buttons' cues already shown (Fit panes, Auto tile, navigation, the trackpad: what
+         * the button changed, played on it once), as cue names separated by commas. Tips in Settings
+         * clears it.
+         */
+        public static final String KEY_TRMX_DOCK_CUES_SHOWN = "trmx_dock_cues_shown";
+
+        /**
          * The Low-memory preset switch of Settings → App behavior. On means the preset is applied
          * and {@link #KEY_LOW_MEMORY_PRESET_SNAPSHOT} holds what it replaced.
          */

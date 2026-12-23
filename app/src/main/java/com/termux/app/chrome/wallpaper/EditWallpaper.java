@@ -122,6 +122,13 @@ public final class EditWallpaper implements ThingProvider {
     public interface DoneParticipant {
         /** Done was pressed: its write, or null when there is nothing to write. Main thread, before the commit job is posted. */
         @MainThread @Nullable DoneWrite doneWrite();
+
+        /**
+         * The Revert button: what this provider held when edit mode opened comes back, as one step
+         * recorded like any other; nothing when it holds that already.
+         */
+        @MainThread default void putOpeningBack() {
+        }
     }
 
     /** What a Done or Back left on Home. */
@@ -247,6 +254,13 @@ public final class EditWallpaper implements ThingProvider {
 
         /** The try that showed {@code photo} is gone (undone, reverted or dropped). */
         void gone(@NonNull File photo);
+
+        /**
+         * The Revert button: the scene the visit opened with plays again, as one step recorded like
+         * any other; nothing when it plays already.
+         */
+        default void putOpeningBack() {
+        }
     }
 
     /** A picture made on the wallpaper's worker (a crop's cut), written to {@code out}; true when written. */
@@ -322,6 +336,8 @@ public final class EditWallpaper implements ThingProvider {
     @NonNull private volatile VisitToken mVisitToken = new VisitToken(mInstance);
     /** Sequence numbers of the photo picks asked for and not answered yet (main thread). */
     private final List<Long> mPicksInFlight = new java.util.ArrayList<>();
+    /** Reverts waiting for the worker: until they land, the steps are not the engine's chain (main thread). */
+    private int mPuttingBack;
     /** The last request number handed out, to picks and to recorded motion steps alike (main thread). */
     private long mRequestSeq;
     /** The number of the newest recorded motion step: a pick in flight above it is the newer choice (main thread). */
@@ -330,6 +346,8 @@ public final class EditWallpaper implements ThingProvider {
     @Nullable private PhotoTries mPhotoTries;
     /** The tried photos {@link #mPhotoTries} was told of, oldest first (main thread). */
     private final List<File> mTold = new ArrayList<>();
+    /** The engine's candidates as the last worker step told of them, oldest first (main thread). */
+    @NonNull private List<File> mChain = Collections.emptyList();
     /** The Lock choices tried in this visit, oldest first (main thread): Done sets the newest, after Home. */
     private final List<WallpaperSlots.Choice> mLockTries = new ArrayList<>();
     /** A journal is attached (main thread). */
@@ -374,6 +392,7 @@ public final class EditWallpaper implements ThingProvider {
         mEnv = env;
         mRefresh = refresh;
         mSteps.setPhotoRevert(this::revertPhotos);
+        mSteps.setOpeningBack(this::putOpeningBack);
         sNewest = this;
     }
 
@@ -449,8 +468,10 @@ public final class EditWallpaper implements ThingProvider {
         mVisit++;
         mUndoing = false;
         mPicksInFlight.clear();
+        mPuttingBack = 0;
         mMotionSeq = mRequestSeq;
         mTold.clear();
+        mChain = Collections.emptyList();
         mVisitToken = new VisitToken(mInstance);
         mSteps.attach(journal);
         if (parked != null) {
@@ -469,7 +490,9 @@ public final class EditWallpaper implements ThingProvider {
      */
     @MainThread
     @Override public void park() {
-        sParked = mOpen ? new Parked(mVisitToken, new ArrayList<>(mLockTries)) : null;
+        // Lock tries a Revert put away are not carried: the rebuilt window could only try them again.
+        sParked = mOpen ? new Parked(mVisitToken, newestLock() == null
+            ? Collections.<WallpaperSlots.Choice>emptyList() : new ArrayList<>(mLockTries)) : null;
     }
 
     /**
@@ -499,7 +522,8 @@ public final class EditWallpaper implements ThingProvider {
         mEnv.onWorker(() -> {
             Object owner = mEngine.owner();
             if (owner == null || owner == token) return;
-            if (owner == adopt) {
+            // A visit whose Revert put the committed picture back has nothing to carry on with.
+            if (owner == adopt && mEngine.candidate() != null) {
                 mEngine.setOwner(token);
                 final List<File> chain = mEngine.shownChain();
                 final File now = mEngine.candidate();
@@ -630,14 +654,18 @@ public final class EditWallpaper implements ThingProvider {
         mSteps.attach(null);
         mSteps.clear();
         mTold.clear();
+        mChain = Collections.emptyList();
         mEngine.clearListener(mListener);
     }
 
     // ---------------------------------------------------------------- the Lock tries
 
-    /** A Lock choice tried: one step, whose Undo takes it back off the visit's tries. */
+    /**
+     * A Lock choice tried, or none again (null, Revert's): one step, whose Undo takes it back off
+     * the visit's tries.
+     */
     @MainThread
-    private void recordLock(@NonNull final WallpaperSlots.Choice lock) {
+    private void recordLock(@Nullable final WallpaperSlots.Choice lock) {
         mLockTries.add(lock);
         mSteps.record(WallpaperSteps.Kind.OTHER, () -> {
             int at = mLockTries.lastIndexOf(lock);
@@ -659,8 +687,8 @@ public final class EditWallpaper implements ThingProvider {
     }
 
     /** A Lock photo's own copy is no longer held: it goes with the next prune. */
-    private void unpinLock(@NonNull WallpaperSlots.Choice lock) {
-        final File copy = lock.photoFile;
+    private void unpinLock(@Nullable WallpaperSlots.Choice lock) {
+        final File copy = lock == null ? null : lock.photoFile;
         if (copy == null || !copy.getName().startsWith(LOCK)) return;
         mEnv.onWorker(() -> {
             sPinned.remove(copy.getAbsolutePath());
@@ -920,6 +948,7 @@ public final class EditWallpaper implements ThingProvider {
     private long beginPick() {
         final long pick = ++mRequestSeq;
         mPicksInFlight.add(pick);
+        mSteps.onItsWay();
         return pick;
     }
 
@@ -1054,8 +1083,14 @@ public final class EditWallpaper implements ThingProvider {
         mSteps.record(WallpaperSteps.Kind.MOTION, back);
     }
 
-    /** Makes the photo steps the engine's {@code chain}, as a worker step left it (main thread). */
+    /**
+     * Makes the photo steps the engine's {@code chain}, as a worker step left it (main thread). One
+     * from before a Revert that is still on its way is passed over: the Revert's step is recorded
+     * already, and its own landing brings the whole chain.
+     */
     private void syncSteps(@NonNull List<File> chain) {
+        if (mPuttingBack > 0) return;
+        mChain = chain;
         mSteps.syncPhotos(chain, photo -> () -> undoPhoto(photo));
         syncTold(chain);
     }
@@ -1069,7 +1104,10 @@ public final class EditWallpaper implements ThingProvider {
             mTold.remove(told);
             tries.gone(told);
         }
-        for (File photo : chain) {
+        // A photo that landed under a Revert is not what shows: it is told when Undo reaches it.
+        int from = 0;
+        for (int i = 0; i < chain.size(); i++) if (PendingWallpaper.isBefore(chain.get(i))) from = i + 1;
+        for (File photo : chain.subList(from, chain.size())) {
             if (mTold.contains(photo)) continue;
             mTold.add(photo);
             tries.tried(photo);
@@ -1087,7 +1125,8 @@ public final class EditWallpaper implements ThingProvider {
         mUndoing = true;
         final int visit = mVisit;
         mEnv.onWorker(() -> {
-            boolean ok = photo.equals(mEngine.candidate()) && mEngine.undo();
+            List<File> shown = mEngine.shownChain();
+            boolean ok = !shown.isEmpty() && photo.equals(shown.get(shown.size() - 1)) && mEngine.undo();
             if (!ok) Logger.logError(LOG_TAG, "Undoing the tried photo failed");
             List<File> chain = mEngine.shownChain();
             File now = mEngine.candidate();
@@ -1106,7 +1145,43 @@ public final class EditWallpaper implements ThingProvider {
     }
 
     /**
-     * Revert's photo part: the committed picture goes back whatever steps are left. Should it not
+     * The Revert button: the picture, the lock screen, the scene and Depth effects the visit opened
+     * with come back, a step for each that had changed. The tried copies stay, for Undo.
+     */
+    @MainThread
+    private void putOpeningBack() {
+        boolean tried = !mChain.isEmpty() && !PendingWallpaper.isBefore(mChain.get(mChain.size() - 1));
+        if (tried || !mPicksInFlight.isEmpty()) {
+            final File before = PendingWallpaper.before();
+            // Recorded now, inside the Revert's one step; it goes again should the worker fail.
+            mSteps.recordPhoto(before, () -> undoPhoto(before));
+            mPuttingBack++;
+            final int visit = mVisit;
+            mEnv.onWorker(() -> {
+                String error = accepts(visit) ? mEngine.show(before, null) : "closed";
+                if (error != null) Logger.logError(LOG_TAG, "Putting the wallpaper back failed: " + error);
+                List<File> chain = mEngine.shownChain();
+                File now = mEngine.candidate();
+                mEnv.onMain(() -> {
+                    if (error == null) {
+                        mRefresh.wallpaperChanged();
+                        watchShown(now);
+                    }
+                    if (visit != mVisit) return;
+                    mPuttingBack--;
+                    syncSteps(chain);
+                    changed();
+                });
+            });
+        }
+        if (newestLock() != null) recordLock(null);
+        PhotoTries tries = mPhotoTries;
+        if (tries != null) tries.putOpeningBack();
+        for (DoneParticipant participant : mParticipants) participant.putOpeningBack();
+    }
+
+    /**
+     * Leaving without keeping, its photo part: the committed picture goes back whatever steps are left. Should it not
      * go back, the steps of the candidates still on screen come back, so Undo and Revert can try
      * again; a preview that landed while Revert waited goes too.
      */

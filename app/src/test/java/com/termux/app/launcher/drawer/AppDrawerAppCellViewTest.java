@@ -49,8 +49,9 @@ public class AppDrawerAppCellViewTest {
             400f, 200f, 1f, 11f, 4, 2);
         AppDrawerAppCellView first = cell();
         AppDrawerAppCellView second = cell();
-        first.bind(null, entry, vertical, AppDrawerAppCellView.ALLOW_CLICKS);
-        second.bind(null, entry, horizontal, AppDrawerAppCellView.ALLOW_CLICKS);
+        first.bind(null, entry, vertical, AppDrawerAppCellView.ALLOW_CLICKS, null);
+        second.bind(null, entry, Math.round(horizontal.iconPx),
+            Math.round(horizontal.rowHeightPx), AppDrawerAppCellView.ALLOW_CLICKS, null);
         assertEquals(first.label.getText(), second.label.getText());
         assertSame(entry.icon, first.icon.getDrawable());
         assertSame(entry.icon, second.icon.getDrawable());
@@ -63,7 +64,7 @@ public class AppDrawerAppCellViewTest {
         int[] checks = {0};
         AppDrawerAppCellView cell = cell();
         cell.bind(null, entry("Beta"), AppDrawerGridMetrics.resolve(400f, 1f, 11f),
-            () -> { checks[0]++; return true; });
+            () -> { checks[0]++; return true; }, null);
         assertTrue(cell.performClick());
         assertEquals(1, checks[0]);
     }
@@ -71,7 +72,7 @@ public class AppDrawerAppCellViewTest {
     @Test public void unbindClearsDrawableListenersAndTransientAppearance() {
         AppDrawerAppCellView cell = cell();
         cell.bind(null, entry("Gamma"), AppDrawerGridMetrics.resolve(400f, 1f, 11f),
-            AppDrawerAppCellView.ALLOW_CLICKS);
+            AppDrawerAppCellView.ALLOW_CLICKS, null);
         cell.setOnLongClickListener(v -> true);
         cell.setLongClickable(true);
         cell.setAlpha(0.28f);
@@ -90,7 +91,7 @@ public class AppDrawerAppCellViewTest {
         int[] gateChecks = {0};
         AppDrawerAppCellView cell = cell();
         LauncherAppEntry entry = entry("Category");
-        cell.bind(null, entry, 37, 91, () -> { gateChecks[0]++; return true; });
+        cell.bind(null, entry, 37, 91, () -> { gateChecks[0]++; return true; }, null);
         assertSame(entry.icon, cell.icon.getDrawable());
         assertEquals("Category", cell.label.getText().toString());
         assertEquals(37, cell.icon.getLayoutParams().width);
@@ -114,10 +115,12 @@ public class AppDrawerAppCellViewTest {
         AppDrawerAppCellView pages = cell();
         AppDrawerAppCellView category = cell();
         vertical.bind(null, entry("Obsidian Music"), AppDrawerGridMetrics.resolve(400f, 1f, 11f, 4),
-            AppDrawerAppCellView.ALLOW_CLICKS);
-        pages.bind(null, entry("Obsidian Music"), AppDrawerHorizontalGridMetrics.resolve(
-            400f, 200f, 1f, 11f, 4, 2), AppDrawerAppCellView.ALLOW_CLICKS);
-        category.bind(null, entry("Banana Native"), 37, 91, AppDrawerAppCellView.ALLOW_CLICKS);
+            AppDrawerAppCellView.ALLOW_CLICKS, null);
+        AppDrawerHorizontalGridMetrics horizontal = AppDrawerHorizontalGridMetrics.resolve(
+            400f, 200f, 1f, 11f, 4, 2);
+        pages.bind(null, entry("Obsidian Music"), Math.round(horizontal.iconPx),
+            Math.round(horizontal.rowHeightPx), AppDrawerAppCellView.ALLOW_CLICKS, null);
+        category.bind(null, entry("Banana Native"), 37, 91, AppDrawerAppCellView.ALLOW_CLICKS, null);
         for (AppDrawerAppCellView cell : new AppDrawerAppCellView[] {vertical, pages, category}) {
             assertEquals(inset, cell.label.getPaddingLeft());
             assertEquals(inset, cell.label.getPaddingRight());
@@ -131,7 +134,7 @@ public class AppDrawerAppCellViewTest {
     @Test public void aCellDrawsItsEditOutlineEvenWithoutABackground() {
         AppDrawerAppCellView cell = cell();
         cell.bind(null, entry("Gamma"), AppDrawerGridMetrics.resolve(400f, 1f, 11f),
-            AppDrawerAppCellView.ALLOW_CLICKS);
+            AppDrawerAppCellView.ALLOW_CLICKS, null);
         cell.measure(android.view.View.MeasureSpec.makeMeasureSpec(100,
             android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(
             100, android.view.View.MeasureSpec.EXACTLY));

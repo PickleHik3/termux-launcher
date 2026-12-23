@@ -66,7 +66,7 @@ public final class TerminalActionDispatcher {
     /** Upper bound on how long a caller thread waits for the main thread. */
     private static final long MAIN_THREAD_TIMEOUT_MS = 5_000L;
 
-    /** Minimum fuzzy score for {@code app.launch}, matching the suggestion bar. */
+    /** Minimum fuzzy score for {@code app.launch}, matching app search. */
     private static final int APP_MATCH_TOLERANCE = 70;
 
     /**
@@ -1103,7 +1103,7 @@ public final class TerminalActionDispatcher {
                     if (!LauncherAppLauncher.launchEntry(host.context(), app)) {
                         return error(500, "execution_failed", "Could not launch " + app.label);
                     }
-                    // Same bookkeeping the suggestion bar does, so a launch from a
+                    // Same bookkeeping the Dock does, so a launch from a
                     // binding or the palette also shapes the usage ranking.
                     LauncherUsageStatsStore.getInstance(host.context())
                         .recordLaunch(app.appRef.stableId());

@@ -114,7 +114,7 @@ public class WindowSourceRulesTest {
         // the terminal reads launcher.properties from settings; the Dock layouts' adapter
         // (settings) reads the store in controlbar/dock, which reaches the terminal. Cut either way
         // and the entry goes
-        "controlbar -> dock -> terminal -> settings -> controlbar"
+        "controlbar -> editmode -> surfaces -> dock -> terminal -> settings -> controlbar"
     );
 
     /** Files outside the activity's package that name TermuxActivity. */
@@ -171,8 +171,6 @@ public class WindowSourceRulesTest {
         "app/DockPlankController.java:1",
         // local first-layout wait: moves onto the first-layout helper
         "app/DockShelfView.java:1",
-        // own frame tick or fling step: moves into the pipeline table or the helper
-        "app/SuggestionBarView.java:1",
         // shared chrome or gate: becomes a pipeline step or Hold (ADR 0028 s3)
         "app/AzEngine.java:1",
         "app/TermuxActivity.java:1",
@@ -226,8 +224,6 @@ public class WindowSourceRulesTest {
     static final List<String> Z_WRITES = Arrays.asList(
         // Z doubles as draw order: the A-Z row is being rebuilt
         "app/AzScrubRowView.java:2",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/SuggestionBarView.java:2",
         // elevation for a shadow or lift: classify when its layer moves
         "app/fragments/settings/termux/GraphicsAccelerationFragment.java:1",
         // lift shadow of a widget carried off Edit Dock's list (it draws over the rest by child order)
@@ -290,7 +286,7 @@ public class WindowSourceRulesTest {
     /** Files that reach the decor or the content view while adding views, with the count of sites. */
     static final List<String> DECOR_OR_CONTENT_ADDS = Arrays.asList(
         // decor and content view: moves into the layer hosts
-        "app/TermuxActivity.java:61",
+        "app/TermuxActivity.java:60",
         // reads the decor to find the keys under a gesture; its debug recorder now wraps the window root
         "app/chrome/scene/SceneController.java:1",
         // decor and content view: moves into the layer hosts
@@ -532,75 +528,6 @@ public class WindowSourceRulesTest {
                 .matcher(xml);
             if (!tag.find() || !"com.termux.app.chrome.BarGlassView".equals(tag.group(1)))
                 problems.add(glass + " is not a BarGlassView");
-        }
-        assertNone(problems);
-    }
-
-    @Test
-    public void theAppsRowWritesNoParentClipFocusOrLiftTarget() throws IOException {
-        List<String> problems = new ArrayList<>();
-        String row = new String(Files.readAllBytes(root().resolve("app/SuggestionBarView.java")),
-            java.nio.charset.StandardCharsets.UTF_8);
-        for (String write : new String[]{"parentGroup.setClip", "grandParentGroup.setClip",
-            "azFocusedView.set", "azFocusedView.animate", "target.setScaleX", "target.setAlpha",
-            "ObjectAnimator.ofFloat(target", "LIFT_SOURCE_SHADE", "slot.setAlpha"}) {
-            if (row.contains(write)) problems.add("SuggestionBarView still writes: " + write);
-        }
-        Path layout = root().resolve("../../../../main/res/layout/activity_termux.xml").normalize();
-        String xml = new String(Files.readAllBytes(layout), java.nio.charset.StandardCharsets.UTF_8);
-        for (String id : new String[]{"apps_bar_viewpager", "place_apps_bar_host"}) {
-            java.util.regex.Matcher tag = java.util.regex.Pattern
-                .compile("<([\\w.]+)[^>]*?@\\+id/" + id + "\"([^>]*)>", java.util.regex.Pattern.DOTALL)
-                .matcher(xml);
-            if (!tag.find()) {
-                problems.add(id + " is not declared");
-                continue;
-            }
-            String attrs = tag.group(0);
-            if (!attrs.contains("android:clipChildren=\"false\""))
-                problems.add(id + " does not declare clipChildren false");
-            if (!attrs.contains("android:clipToPadding=\"false\""))
-                problems.add(id + " does not declare clipToPadding false");
-        }
-        assertNone(problems);
-    }
-
-    @Test
-    public void theAppsRowHasNoCrossingMorph() throws IOException {
-        List<String> problems = new ArrayList<>();
-        for (String file : new String[]{"app/SuggestionBarView.java", "app/place/Crossing.java",
-            "app/place/CrossingViews.java"}) {
-            String text = new String(Files.readAllBytes(root().resolve(file)),
-                java.nio.charset.StandardCharsets.UTF_8);
-            for (String word : new String[]{"DockMorph", "beginDockMorph", "dockMorphFrame",
-                "endDockMorph", "slotMorph"}) {
-                if (text.contains(word)) problems.add(file + " still mentions " + word);
-            }
-        }
-        assertNone(problems);
-    }
-
-    @Test
-    public void theAppsRowHasNoStableBoundsWait() throws IOException {
-        String file = "app/SuggestionBarView.java";
-        String text = new String(Files.readAllBytes(root().resolve(file)),
-            java.nio.charset.StandardCharsets.UTF_8);
-        List<String> problems = new ArrayList<>();
-        for (String word : new String[]{"suppressDrawUntilStableLayout", "hasStableRenderBounds",
-            "renderLostWhileUnstable", "getParent().getHeight", "host.getHeight"}) {
-            if (text.contains(word)) problems.add(file + " still mentions " + word);
-        }
-        assertNone(problems);
-    }
-
-    @Test
-    public void theAppsRowWritesNoTickStrip() throws IOException {
-        String file = "app/SuggestionBarView.java";
-        String text = new String(Files.readAllBytes(root().resolve(file)),
-            java.nio.charset.StandardCharsets.UTF_8);
-        List<String> problems = new ArrayList<>();
-        if (text.contains("PageTickStripView")) {
-            problems.add(file + " still mentions PageTickStripView");
         }
         assertNone(problems);
     }

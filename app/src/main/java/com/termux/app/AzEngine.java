@@ -12,10 +12,12 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.az.AzBarFrame;
 import com.termux.app.launcher.az.AzFloatingStripPolicy;
 import com.termux.app.launcher.az.AzPinnedRow;
 import com.termux.app.launcher.az.AzScrubGesture;
+import com.termux.app.launcher.icon.FocusOutlineRenderer;
 import com.termux.app.place.PlaceLayout;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -55,17 +57,14 @@ public final class AzEngine {
         /** The screen edge the letters are docked against; the fan opens away from it. */
         @NonNull PlaceLayout.Edge barEdge();
 
-        /** The suggestion bar: the app data the fan draws on and the focus the scrub hands it. */
-        @Nullable SuggestionBarView suggestionBar();
+        /** The apps the fan draws on, and what opens one of them. */
+        @Nullable AppShelf appShelf();
 
         @Nullable LauncherAzGestureFxView underlay();
 
         @Nullable LauncherAzGestureFxView overlay();
 
         @Nullable LauncherAzGestureFxView labelOverlay();
-
-        /** The suggestion bar is not being touched any more. */
-        void suggestionBarInteractionEnded();
 
         /** A double tap on the letters locks the screen, by the method the user chose. */
         void lockScreenFromAzDoubleTap();
@@ -80,20 +79,32 @@ public final class AzEngine {
         @Nullable default AzPinnedRow pinnedRow() { return null; }
     }
 
+    /** What the finger is on over the fan: the app and its icon on screen, and the edge it is held at. */
+    private static final class Focus {
+        @Nullable final com.termux.app.launcher.model.LauncherAppEntry entry;
+        @Nullable final RectF iconBounds;
+        @NonNull final AzScrubGesture.Edge edge;
+
+        Focus(@Nullable com.termux.app.launcher.model.LauncherAppEntry entry,
+              @Nullable RectF iconBounds, @NonNull AzScrubGesture.Edge edge) {
+            this.entry = entry;
+            this.iconBounds = iconBounds;
+            this.edge = edge;
+        }
+    }
+
     @NonNull private final Activity mActivity;
     @NonNull private final Host mHost;
     private final Handler mAzGestureHandler = new Handler(Looper.getMainLooper());
     /**
      * The scrub's decision machine. It owns every mode, threshold and timer the gesture is judged
      * by; this engine owns everything those decisions are applied to: the letter row, the
-     * suggestion bar, the three effect layers and the {@code Choreographer} loop below.
+     * apps, the three effect layers and the {@code Choreographer} loop below.
      */
     private final AzScrubGesture mAzGesture = new AzScrubGesture(SystemClock::uptimeMillis);
     @Nullable private Choreographer.FrameCallback mAzEdgePagingFrameCallback;
-    @Nullable private SuggestionBarView.AzDragFocusResult mAzCurrentFocusResult;
     @Nullable private Runnable mAzOverflowRefreshRunnable;
     private final RectF mAzRowRawBounds = new RectF();
-    private final RectF mAppsRowRawBounds = new RectF();
     private final RectF mAzFocusLetterRawBounds = new RectF();
     private final int[] mAzViewLocation = new int[2];
     /**
@@ -172,8 +183,8 @@ public final class AzEngine {
         return mHost.row();
     }
 
-    @Nullable private SuggestionBarView bar() {
-        return mHost.suggestionBar();
+    @Nullable private AppShelf shelf() {
+        return mHost.appShelf();
     }
 
     @Nullable private LauncherAzGestureFxView underlay() {
@@ -198,13 +209,12 @@ public final class AzEngine {
         long eventTimeMs,
         @NonNull AzScrubRowView.GesturePhase phase
     ) {
-        if (!mHost.indexEnabled() || bar() == null || row() == null) {
+        if (!mHost.indexEnabled() || shelf() == null || row() == null) {
             return;
         }
 
         if (phase == AzScrubRowView.GesturePhase.DOWN) takeAzFanTarget();
         populateAzRowRawBounds();
-        populateRawBounds(bar(), mAppsRowRawBounds);
         // The icon track: the Pinned apps row the letters ride, or the floating strip where they
         // stand alone. The strip's band is anchored to the letters, so it does not move as pages change
         // and the gesture can be judged against the rectangle the last sample drew.
@@ -239,8 +249,6 @@ public final class AzEngine {
             decision.mode != AzScrubGesture.Mode.AZ_TRACKING);
 
         if (decision.pinnedSymbolReset) {
-            bar().clearAzFocusedEntry();
-            bar().clearAzPreview();
             // The star asks for the pins: they come back to the row at once.
             clearAzPinnedRow();
             resetAzGestureState(false);
@@ -269,9 +277,6 @@ public final class AzEngine {
                     : Character.valueOf(decision.lockedInlineLetter);
             row().setLockedInlineLetter(inlineLetter);
         }
-        if (decision.clearFocusedEntry) {
-            bar().clearAzFocusedEntry();
-        }
         if (decision.persistPreview) {
             if (mAzPinnedRow != null) {
                 syncAzPinnedRow(decision.previewLetter, true);
@@ -282,7 +287,7 @@ public final class AzEngine {
         }
         updateAzOverflowAffordance();
 
-        SuggestionBarView.AzDragFocusResult focusResult = null;
+        Focus focusResult = null;
         if (decision.requestFocusResolve) {
             focusResult = mAzPinnedRow != null
                 ? resolveAzPinnedRowFocus(rawX, rawY)
@@ -292,18 +297,17 @@ public final class AzEngine {
             labelOverlay().setFloatingStripFocusedSlot(
                 focusResult == null ? -1 : azMatches().focusedSlot());
         }
-        mAzCurrentFocusResult = focusResult;
         updateAzOverlayState(focusResult, decision.overlayLetter);
         updateAzEdgePagingLoop(focusResult);
 
         if (decision.releasing) {
             boolean launched = false;
             if (decision.mode == AzScrubGesture.Mode.ICON_TRACKING_LOCKED
-                && focusResult != null && focusResult.hasFocusEntry() && !mHost.launchesHeld()) {
+                && focusResult != null && focusResult.entry != null && !mHost.launchesHeld()) {
                 if (labelOverlay() != null) {
                     labelOverlay().dismissFocusedAppPreviewForLaunch();
                 }
-                launched = bar().launchAzStripEntry(focusResult.entry);
+                launched = shelf().launchAzStripEntry(focusResult.entry);
             }
             if (launched) {
                 clearAzPinnedRow();
@@ -394,7 +398,7 @@ public final class AzEngine {
 
     /** What the finger at a screen point is on over the Pinned apps row filled with the letter's apps. */
     @NonNull
-    private SuggestionBarView.AzDragFocusResult resolveAzPinnedRowFocus(float screenX, float screenY) {
+    private Focus resolveAzPinnedRowFocus(float screenX, float screenY) {
         AzPinnedRow row = mAzPinnedRow;
         List<com.termux.app.launcher.model.LauncherAppEntry> visible = azMatches().visible();
         RectF icon = new RectF();
@@ -405,16 +409,12 @@ public final class AzEngine {
         boolean paged = azMatches().pageCount() > 1;
         int edge = AzFloatingStripPolicy.edgeAt(mAzPinnedRowRawBounds.left, mAzPinnedRowRawBounds.right,
             screenX, paged, mActivity.getResources().getDisplayMetrics().density);
-        int barEdge = edge == AzFloatingStripPolicy.EDGE_LEFT ? SuggestionBarView.AZ_EDGE_LEFT
-            : edge == AzFloatingStripPolicy.EDGE_RIGHT ? SuggestionBarView.AZ_EDGE_RIGHT
-            : SuggestionBarView.AZ_EDGE_NONE;
-        return new SuggestionBarView.AzDragFocusResult(entry, entry == null ? null : icon, null, null,
-            null, barEdge, paged, paged);
+        return new Focus(entry, entry == null ? null : icon, toAzEdge(edge));
     }
 
     /**
      * Re-lays the standalone index's floating strip for what the letter matches now, hands the
-     * rectangle to the view that draws it and to the suggestion bar that hit-tests it, and returns
+     * rectangle to the view that draws it and to the hit test, and returns
      * it so the next touch sample can use it as the gesture's icon track.
      *
      * @param refreshMatches false to re-lay the strip the letter already matched, without filtering
@@ -423,7 +423,7 @@ public final class AzEngine {
     @Nullable
     private AzFloatingStripPolicy.Strip syncAzStandaloneStrip(char letter, boolean refreshMatches) {
         LauncherAzGestureFxView host = labelOverlay();
-        if (bar() == null || row() == null || host == null
+        if (shelf() == null || row() == null || host == null
             || row().getWidth() <= 0 || row().getHeight() <= 0) {
             return null;
         }
@@ -452,16 +452,11 @@ public final class AzEngine {
         // The band follows the letter the thumb is holding, so the matches appear next to the
         // finger rather than in the middle of the bar. Only re-read here, when the letter or the
         // page changes — never per touch sample.
-        float anchorX = (bar.left + bar.right) * 0.5f;
-        float anchorY = (bar.top + bar.bottom) * 0.5f;
-        RectF letterGlass = new RectF();
-        row().getLetterFocusBoundsOnScreen(normalized, letterGlass);
-        if (!letterGlass.isEmpty()) {
-            anchorX = letterGlass.centerX();
-            anchorY = letterGlass.centerY();
-        }
+        android.graphics.PointF anchor = new android.graphics.PointF(
+            (bar.left + bar.right) * 0.5f, (bar.top + bar.bottom) * 0.5f);
+        row().getLetterCentreOnScreen(normalized, anchor);
         AzFloatingStripPolicy.Strip strip = entries.isEmpty() ? null : AzFloatingStripPolicy.layout(
-            mHost.barEdge(), bar, canvas, anchorX, anchorY, entries.size(), density);
+            mHost.barEdge(), bar, canvas, anchor.x, anchor.y, entries.size(), density);
         if (strip == null) {
             clearAzStandaloneStrip();
             return null;
@@ -485,7 +480,7 @@ public final class AzEngine {
                 .artworkFor(mActivity, entry);
             Drawable icon = artwork != null ? artwork : mActivity.getPackageManager().getDefaultActivityIcon();
             mAzStripIcons.add(icon);
-            mAzStripVisuals.add(bar().resolveFocusOutlineVisual(icon, stripIconSizePx));
+            mAzStripVisuals.add(shelf().resolveFocusOutlineVisual(icon, stripIconSizePx));
         }
         host.setBarFrame(frame);
         host.setFloatingStrip(strip, mAzStripIcons, mAzStripVisuals);
@@ -508,8 +503,8 @@ public final class AzEngine {
 
                     @NonNull
                     @Override public List<com.termux.app.launcher.model.LauncherAppEntry> ranked(char letter) {
-                        return bar() == null ? new ArrayList<>()
-                            : bar().rankedAzCandidates(letter);
+                        return shelf() == null ? new ArrayList<>()
+                            : shelf().rankedAzCandidates(letter);
                     }
                 });
         }
@@ -517,27 +512,23 @@ public final class AzEngine {
     }
     /** Renders the first page of the letter's matches ahead of the finger letting go. */
     private void warmAzLetter(char letter) {
-        if (bar() == null || letter == AzScrubRowView.PINNED_APPS_SYMBOL) return;
+        if (shelf() == null || letter == AzScrubRowView.PINNED_APPS_SYMBOL) return;
         float density = mActivity.getResources().getDisplayMetrics().density;
         List<com.termux.app.launcher.model.LauncherAppEntry> page = azMatches().warm(letter,
             azMatches().slots() > 1 ? azMatches().slots() : AzFloatingStripPolicy.MAX_SLOTS);
         if (!page.isEmpty()) {
-            bar().prefetchRenderedIcons(page,
+            shelf().prefetchRenderedIcons(page,
                 Math.round(AzFloatingStripPolicy.ICON_SIZE_DP * density));
         }
     }
     /** What the finger at a screen point is on over the floating fan, in the row's own vocabulary. */
     @NonNull
-    private SuggestionBarView.AzDragFocusResult resolveAzStripFocus(float screenX, float screenY) {
+    private Focus resolveAzStripFocus(float screenX, float screenY) {
         com.termux.app.launcher.az.AzStripMatches.Pick pick = azMatches().pick(screenX, screenY,
             mActivity.getResources().getDisplayMetrics().density);
-        int edge = pick.edge == AzFloatingStripPolicy.EDGE_LEFT ? SuggestionBarView.AZ_EDGE_LEFT
-            : pick.edge == AzFloatingStripPolicy.EDGE_RIGHT ? SuggestionBarView.AZ_EDGE_RIGHT
-            : SuggestionBarView.AZ_EDGE_NONE;
         RectF bounds = pick.entry == null ? null
             : new RectF(pick.iconLeft, pick.iconTop, pick.iconRight, pick.iconBottom);
-        return new SuggestionBarView.AzDragFocusResult(pick.entry, bounds, null, null, null, edge,
-            pick.paged, pick.paged);
+        return new Focus(pick.entry, bounds, toAzEdge(pick.edge));
     }
     private void clearAzStandaloneStrip() {
         mAzStrip = null;
@@ -546,7 +537,7 @@ public final class AzEngine {
         mAzStripRawBounds.setEmpty();
         mAzStripIcons.clear();
         mAzStripVisuals.clear();
-        if (bar() != null) {
+        if (shelf() != null) {
             azMatches().clear();
         }
         if (labelOverlay() != null) {
@@ -633,11 +624,11 @@ public final class AzEngine {
     }
     @NonNull
     private static AzScrubGesture.Edge toAzEdge(int edge) {
-        if (edge == SuggestionBarView.AZ_EDGE_LEFT) return AzScrubGesture.Edge.LEFT;
-        if (edge == SuggestionBarView.AZ_EDGE_RIGHT) return AzScrubGesture.Edge.RIGHT;
+        if (edge == AzFloatingStripPolicy.EDGE_LEFT) return AzScrubGesture.Edge.LEFT;
+        if (edge == AzFloatingStripPolicy.EDGE_RIGHT) return AzScrubGesture.Edge.RIGHT;
         return AzScrubGesture.Edge.NONE;
     }
-    private void updateAzOverlayState(@Nullable SuggestionBarView.AzDragFocusResult focusResult, char activeLetter) {
+    private void updateAzOverlayState(@Nullable Focus focusResult, char activeLetter) {
         if (!mHost.indexEnabled()) {
             return;
         }
@@ -645,7 +636,6 @@ public final class AzEngine {
             return;
         }
         populateAzRowRawBounds();
-        populateRawBounds(bar(), mAppsRowRawBounds);
         applyAzFxRowBounds();
         LauncherAzGestureFxView.InteractionMode interactionMode =
             mAzGesture.mode() == AzScrubGesture.Mode.ICON_TRACKING_LOCKED
@@ -670,15 +660,6 @@ public final class AzEngine {
         } else {
             focusBounds = focusResult == null ? null : focusResult.iconBounds;
         }
-        if (overlay() != null) {
-            overlay().setFocusedIconOutline(
-                focusResult == null ? null : focusResult.iconOutlineVisual,
-                focusResult == null ? null : focusResult.iconOutlineBounds
-            );
-        }
-        // The matches' own pages are the row's ticks, drawn by the strip that rides with the row.
-        if (bar() != null) bar().publishPageTicks();
-
         applyAzFxDrag(
             mAzGesture.isActive(),
             azGestureScreenX(),
@@ -715,15 +696,11 @@ public final class AzEngine {
             resetAzOverflowAffordanceState();
             return;
         }
-        if ((underlay() == null && overlay() == null) || bar() == null) {
+        if ((underlay() == null && overlay() == null) || shelf() == null) {
             return;
         }
         populateAzRowRawBounds();
-        populateRawBounds(bar(), mAppsRowRawBounds);
         applyAzFxRowBounds();
-        // The page ticks are the row's own strip now, on whichever edge it stands; nothing here
-        // draws them. What is left is where the FX layers position themselves.
-        if (bar() != null) bar().publishPageTicks();
     }
     /**
      * The row every FX layer positions itself against. Standing alone, the strip is that row for
@@ -734,11 +711,9 @@ public final class AzEngine {
         // The strip always floats away from the bar; the Pinned apps row may stand past the letters.
         boolean outward = mAzPinnedRow != null && mAzPinnedRowOutward;
         if (underlay() != null) {
-            underlay().setRowBounds(mAppsRowRawBounds);
             underlay().setPreviewTrackOutward(outward);
         }
         if (overlay() != null) {
-            overlay().setRowBounds(mAppsRowRawBounds);
             overlay().setPreviewTrackOutward(outward);
         }
         if (labelOverlay() != null) {
@@ -748,7 +723,6 @@ public final class AzEngine {
         }
     }
     public void resetAzOverflowAffordanceState() {
-        mHost.suggestionBarInteractionEnded();
         if (underlay() != null) {
             underlay().clearDrag();
             underlay().setVisibility(View.GONE);
@@ -794,13 +768,13 @@ public final class AzEngine {
             labelOverlay().setFocusedAppPreviewIcon(icon);
         }
     }
-    private void updateAzEdgePagingLoop(@Nullable SuggestionBarView.AzDragFocusResult focusResult) {
-        if (!mHost.indexEnabled() || focusResult == null || bar() == null) {
+    private void updateAzEdgePagingLoop(@Nullable Focus focusResult) {
+        if (!mHost.indexEnabled() || focusResult == null || shelf() == null) {
             stopAzEdgePagingLoop();
             return;
         }
         AzScrubGesture.EdgeIntake intake =
-            mAzGesture.onEdgeFocus(toAzEdge(focusResult.edge), mAzEdgePagingFrameCallback != null);
+            mAzGesture.onEdgeFocus(focusResult.edge, mAzEdgePagingFrameCallback != null);
         switch (intake.action) {
             case STOP:
                 stopAzEdgePagingLoop();
@@ -818,14 +792,13 @@ public final class AzEngine {
         cancelAzEdgePagingFrameCallback();
         applyAzFxEdgeDwellProgress(intake.dwellProgress, azGestureScreenX(), azGestureScreenY());
         mAzEdgePagingFrameCallback = frameTimeNanos -> {
-                if (!mAzGesture.isActive() || bar() == null) {
+                if (!mAzGesture.isActive() || shelf() == null) {
                     stopAzEdgePagingLoop();
                     return;
                 }
-                SuggestionBarView.AzDragFocusResult fresh = resolveAzFocusAtLastPoint();
-                AzScrubGesture.EdgeFrame frame = mAzGesture.onEdgeFrame(toAzEdge(fresh.edge));
+                Focus fresh = resolveAzFocusAtLastPoint();
+                AzScrubGesture.EdgeFrame frame = mAzGesture.onEdgeFrame(fresh.edge);
                 if (frame.action == AzScrubGesture.FrameAction.REFOCUS) {
-                    mAzCurrentFocusResult = fresh;
                     updateAzOverlayState(fresh, mAzGesture.lockedLetter());
                     updateAzEdgePagingLoop(fresh);
                     return;
@@ -845,9 +818,8 @@ public final class AzEngine {
                 mAzEdgePagingFrameCallback = null;
                 applyAzFxEdgeDwellProgress(0f, azGestureScreenX(), azGestureScreenY());
                 mAzGestureHandler.postDelayed(() -> {
-                    if (!mAzGesture.isActive() || bar() == null) return;
-                    SuggestionBarView.AzDragFocusResult afterSwitch = resolveAzFocusAtLastPoint();
-                    mAzCurrentFocusResult = afterSwitch;
+                    if (!mAzGesture.isActive() || shelf() == null) return;
+                    Focus afterSwitch = resolveAzFocusAtLastPoint();
                     updateAzOverlayState(afterSwitch, mAzGesture.lockedLetter());
                     updateAzEdgePagingLoop(afterSwitch);
                 }, AzScrubGesture.EDGE_PAGE_REPEAT_INTERVAL_MS);
@@ -859,13 +831,13 @@ public final class AzEngine {
      * edge-paging loop re-resolves without a fresh touch sample, so it asks through here.
      */
     @NonNull
-    private SuggestionBarView.AzDragFocusResult resolveAzFocusAtLastPoint() {
+    private Focus resolveAzFocusAtLastPoint() {
         // Both surfaces are hit-tested on the screen; the gesture remembers its last point in the
         // canonical frame, so it comes back through the transform first.
         if (mAzPinnedRow != null) {
             return resolveAzPinnedRowFocus(azGestureScreenX(), azGestureScreenY());
         }
-        SuggestionBarView.AzDragFocusResult result = resolveAzStripFocus(
+        Focus result = resolveAzStripFocus(
             azGestureScreenX(), azGestureScreenY());
         if (labelOverlay() != null) {
             labelOverlay().setFloatingStripFocusedSlot(azMatches().focusedSlot());
@@ -932,7 +904,6 @@ public final class AzEngine {
         stopAzEdgePagingLoop();
         cancelAzOverflowRefresh();
         mAzGesture.reset();
-        mAzCurrentFocusResult = null;
         // The strip's artwork is only borrowed from the icon store for the length of a scrub.
         clearAzStandaloneStrip();
         // A scrub cut short gives the row its pins back; a lift leaves them to the keep's timer.
@@ -947,9 +918,6 @@ public final class AzEngine {
             // The row owns the letter tick again; nothing is holding it now.
             row().setLetterHapticTicksSuspended(false);
         }
-        if (bar() != null) {
-            bar().clearAzFocusedEntry();
-        }
         if (underlay() != null) {
             underlay().clearDrag();
         }
@@ -958,9 +926,6 @@ public final class AzEngine {
         }
         if (labelOverlay() != null) {
             labelOverlay().clearDrag();
-        }
-        if (clearPreview && bar() != null) {
-            bar().clearAzPreviewIfShowing();
         }
     }
     /**
@@ -998,11 +963,11 @@ public final class AzEngine {
     }
     /** TalkBack activated the strip on a letter: its first app opens. */
     public void openFirstAppOf(char letter) {
-        if (bar() == null) return;
+        if (shelf() == null) return;
         com.termux.app.launcher.az.AzStripMatches matches = azMatches();
         if (!matches.preview(letter, AzFloatingStripPolicy.MAX_SLOTS)) return;
         List<com.termux.app.launcher.model.LauncherAppEntry> first = matches.visible();
-        if (!first.isEmpty()) bar().launchAzStripEntry(first.get(0));
+        if (!first.isEmpty()) shelf().launchAzStripEntry(first.get(0));
         matches.clear();
     }
 }

@@ -75,6 +75,18 @@ public final class EditCardTabs {
         return build(context, labels, groups, selected, listener, EditSurfaceLook.stageLook(context));
     }
 
+    /** A card's tab row whose owner shows and hides the pages itself: no groups. */
+    @NonNull
+    static EditCardTabs buildAlone(@NonNull Context context, @NonNull int[] labels, @NonNull Listener listener) {
+        CharSequence[] words = new CharSequence[labels.length];
+        View[] groups = new View[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            words[i] = context.getString(labels[i]);
+            groups[i] = new LinearLayout(context);
+        }
+        return build(context, words, groups, 0, listener);
+    }
+
     /**
      * Builds the row for {@code labels}, one group each in {@code groups}, with {@code selected}
      * standing; the row is not added to any parent ({@link #row()}).
@@ -147,6 +159,18 @@ public final class EditCardTabs {
     /** How many tabs the row has. */
     public int count() {
         return mChips.length;
+    }
+
+    /** The tab whose rows hold {@code view}, or -1. */
+    int holding(@NonNull View view) {
+        for (int i = 0; i < mGroups.length; i++) if (EditModeController.isUnder(view, mGroups[i])) return i;
+        return -1;
+    }
+
+    /** The tab that reads {@code words}, or -1. */
+    int named(@NonNull String words) {
+        for (int i = 0; i < mChips.length; i++) if (words.contentEquals(mChips[i].getText())) return i;
+        return -1;
     }
 
     /** Shows tab {@code index} without telling the listener (a restore). */

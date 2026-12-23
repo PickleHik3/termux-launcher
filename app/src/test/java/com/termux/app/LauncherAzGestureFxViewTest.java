@@ -16,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.app.launcher.az.AzFloatingStripPolicy;
 import com.termux.app.launcher.az.AzScrubGesture;
+import com.termux.app.launcher.icon.FocusOutlineRenderer;
 import com.termux.app.place.PlaceLayout.Edge;
 
 import org.junit.Test;

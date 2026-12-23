@@ -46,7 +46,6 @@ public class HomeFolderPopupDragTest {
 
     private static final AnchoredMenuTheme THEME = new AnchoredMenuTheme() {
         @Override public int textColor() { return 0xFFFFFFFF; }
-        @Override public int selectedTextColor() { return 0xFFFFFFFF; }
         @Override public int opacityPercent() { return 85; }
         @Override public boolean blurEnabled() { return false; }
         @Override public int blurRadiusDp() { return 0; }

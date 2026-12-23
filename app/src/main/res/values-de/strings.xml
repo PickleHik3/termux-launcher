@@ -2994,10 +2994,10 @@
     <string name="help_topic_appearance_title">Bearbeitungsmodus</string>
     <string name="help_topic_appearance_summary">Der Bearbeitungsmodus ändert das Aussehen des Launchers direkt auf dem Bildschirm.</string>
     <string name="help_topic_appearance_action">Halte eine leere Stelle auf Home, tippe auf „Bearbeiten“ und dann auf das, was du ändern willst.</string>
-    <string name="help_topic_appearance_step1">Tippe unter „Global“ auf Minimal, Klar, Mattiert, Getönt, Deckend, Prisma oder Eigener.</string>
+    <string name="help_topic_appearance_step1">Tippe unter „Global“ auf Klar, Mattiert, Getönt, Deckend, Prisma oder Eigener.</string>
     <string name="help_topic_appearance_step2">Deckkraft, Unschärfe und Tönung stehen unter jedem Look.</string>
     <string name="help_topic_appearance_back">„Rückgängig“ nimmt eine Änderung zurück, „Verwerfen“ alle, und „Fertig“ behält sie.</string>
-    <string name="help_topic_appearance_aliases">bearbeitungsmodus, bearbeiten, darstellung, look, minimal, klar, mattiert, getönt, deckend, prisma, eigener, glas, unschärfe, farben, editor, anpassen</string>
+    <string name="help_topic_appearance_aliases">bearbeitungsmodus, bearbeiten, darstellung, look, klar, mattiert, getönt, deckend, prisma, eigener, glas, unschärfe, farben, editor, anpassen</string>
     <string name="help_topic_themes_title">Farben, Schriften und Hintergrundbild</string>
     <string name="help_topic_themes_summary">Gestalte Farben, Hintergrundbild und Schriften des Launchers nach deinem Geschmack.</string>
     <string name="help_topic_themes_action">Farben, Hintergrundbild und Symbole findest du im Bearbeitungsmodus; Terminal-Schriften unter Einstellungen, Workspace, Terminal-Schriften.</string>
@@ -3136,7 +3136,7 @@
     <string name="help_term_keyboard_swipe_title">Tastaturgriff</string>
     <string name="help_term_keyboard_swipe_definition">Tippe auf den Griff oben an der Tastatur oder ziehe ihn, um sie wegzuräumen; ziehe den hervorschauenden Rand hoch, um sie zurückzuholen.</string>
     <string name="help_term_look_title">Look</string>
-    <string name="help_term_look_definition">Wie das Glas wirkt: Minimal, Klar, Mattiert, Getönt, Deckend, Prisma oder dein Eigener.</string>
+    <string name="help_term_look_definition">Wie das Glas wirkt: Klar, Mattiert, Getönt, Deckend, Prisma oder dein Eigener.</string>
     <string name="help_term_style_title">Angedockt oder schwebend</string>
     <string name="help_term_style_definition">Angedockt reicht das Dock bis an die Seiten und den unteren Rand; schwebend wird es zu einer Karte mit Luft rundherum.</string>
     <string name="help_term_dictation_title">Diktat</string>

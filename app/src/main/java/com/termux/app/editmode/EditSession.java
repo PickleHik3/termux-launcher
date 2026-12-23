@@ -338,7 +338,7 @@ public final class EditSession {
         String TITLE_BAR = "title_bar";
         /** Whether a terminal alone in its window keeps its frame: "on" or "off" (choice, {@code windows.frame_single_pane}). */
         String FRAME_SINGLE_PANE = "frame_single_pane";
-        /** The Display tab: {@link #FRAME_SINGLE_PANE} for a Linux app or the X11 Display ({@code windows.frame_single_display}). */
+        /** {@link #FRAME_SINGLE_PANE} for a Linux app or the X11 Display ({@code windows.frame_single_display}). */
         String FRAME_SINGLE_DISPLAY = "frame_single_display";
         /** Where the Workspaces stand against Home: "below" or "beside" (choice, {@code workspaces.place}). */
         String WORKSPACES_PLACE = "workspaces_place";
@@ -610,9 +610,9 @@ public final class EditSession {
                 || kind == Kind.BAR_RAIL_SIZE;
         }
 
-        /** The setting as text, for {@link EditSession#save()}. */
+        /** The setting as text, for {@link EditSession#save()} and a search hit's door. */
         @NonNull
-        private String encode() {
+        String encode() {
             return kind.name() + (surface == null ? "" : ":" + surface.name())
                 + (property == null ? "" : ":" + property.name()) + (key == null ? "" : ":" + key);
         }
@@ -1135,6 +1135,11 @@ public final class EditSession {
         @Override public boolean undoLast() {
             if (!canUndo()) return false;
             undo();
+            return true;
+        }
+
+        @Override public boolean revertAsStep() {
+            revert();
             return true;
         }
 

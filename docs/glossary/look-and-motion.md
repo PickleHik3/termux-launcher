@@ -177,7 +177,7 @@ _Avoid_: layer (on its own), overlay, promoted surface (in copy)
 A look value a surface holds for itself in place of **Global**'s: the Opacity or the Blur of the
 Dock, the keyboard or a window. A surface without one **follows** Global. Nothing set on Global
 clears it. Only the Dock, the keyboard and windows may hold one; the sheets and the Home widgets
-always wear the Look. It is cleared by Follow Global on its **own-value dot**, by picking any Look
+always wear the Look. It is cleared by Follow Global on its **own-value link**, by picking any Look
 after the launcher asks, or by `follow` in **terl.conf**.
 _Avoid_: cell (the look grid's earlier word), override, detached value
 _ADR 0031: a value is read for the element, then **Global**, then the shipped default (`LookGrid.resolve`). Keys may still carry `@kind:`, parsed only so the appearance reset can delete them._

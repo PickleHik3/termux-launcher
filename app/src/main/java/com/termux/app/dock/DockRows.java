@@ -191,10 +191,6 @@ public final class DockRows {
             PageBand.GONE, null);
     }
 
-    public void addListener(@NonNull Listener listener) {
-        if (!mListeners.contains(listener)) mListeners.add(listener);
-    }
-
     public void removeListener(@NonNull Listener listener) {
         mListeners.remove(listener);
     }

@@ -132,20 +132,6 @@ public final class LayerPopupWindow extends PopupWindow {
     }
 
     /**
-     * Dims what is beneath the card by {@code amount} (0..1), as a popup window's dim behind did;
-     * 0 for none. Drawn once as the layer frame's background.
-     */
-    public void setDimBehind(float amount) {
-        float clamped = Math.max(0f, Math.min(1f, amount));
-        int alpha = Math.round(255f * clamped);
-        int dim = Color.argb(alpha, 0, 0, 0);
-        mFrame.setBackground(alpha == 0 ? null : new ColorDrawable(dim));
-        // The glass inside is dimmed as what is beneath it: its picture never holds the frame's dim.
-        View content = getContentView();
-        if (content instanceof PopupGlass.Slab) ((PopupGlass.Slab) content).setVeil(alpha == 0 ? 0 : dim);
-    }
-
-    /**
      * Runs {@code relayout} whenever the system keyboard comes, goes or changes height while the
      * popup shows ({@link LayerPopups#onImeMoved}): the popup places itself against the frame the
      * keyboard leaves. Null for none.

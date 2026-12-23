@@ -2,6 +2,10 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
@@ -21,6 +25,8 @@ import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.tiling.PaneKind;
+import com.termux.app.tiling.PaneOutcome;
+import com.termux.app.tiling.SplitOutcome;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -154,10 +160,59 @@ public class DockHintTouchTest {
         assertEquals(Collections.emptyList(), heard);
     }
 
+    /** The card gives up its pictures past {@link DockHintCard#room}, so the button stays in sight. */
+    @Test public void aCardAsTallAsItsRoomClearsTheButtonAndATallerOneDoesNot() {
+        Rect screen = new Rect(0, 0, 400, 500);
+        Rect cell = new Rect(20, 300, 60, 340);
+        int room = DockHintCard.room(cell, screen, 12, 10, false);
+        assertFalse(covers(cell, DockHintCard.place(200, room, cell, screen, 12, 10, false), room));
+        assertTrue(covers(cell, DockHintCard.place(200, room + 1, cell, screen, 12, 10, false), room + 1));
+    }
+
+    private static boolean covers(Rect cell, int[] at, int height) {
+        return Rect.intersects(cell, new Rect(at[0], at[1], at[0] + 200, at[1] + height));
+    }
+
     /** A cap's arrow is a glyph of the key font: the hint says it in words. */
     @Test public void aHintNamesAnArrowInWords() {
         assertEquals("Left arrow", view.nameOf(DockAct.key("left")).toString());
         assertEquals("Ctrl+Left arrow", view.nameOf(DockAct.key("ctrl+left")).toString());
+    }
+
+    private DockHintText fitHint() {
+        DockAct fit = DockAct.action("pane.fit");
+        return DockHintText.of(view.getContext(), DockButton.of(fit), "Fit panes", null, true,
+            DockPreview.of(fit, DockModes.NONE, way -> SplitOutcome.BESIDE, command -> PaneOutcome.DOES, true));
+    }
+
+    @Test public void aCardWithNoRoomForItsPicturesShowsItsWordsAlone() {
+        DockHintCard card = new DockHintCard(view, hint -> { });
+        assertTrue(card.show(fitHint(), new Rect(20, 700, 60, 740), false));
+        assertNotNull(card.pictures());
+        // Little of the screen is free over the button or under it.
+        assertTrue(card.show(fitHint(), new Rect(20, 160, 60, 640), false));
+        assertNull(card.pictures());
+    }
+
+    @Test public void theCardsPicturesPlayAgainAndRunNothing() {
+        List<DockHintText> chosen = new ArrayList<>();
+        DockHintCard card = new DockHintCard(view, chosen::add);
+        card.show(fitHint(), new Rect(20, 700, 60, 740), false);
+        DockPreviewView pictures = card.pictures();
+        ShadowLooper.idleMainLooper();
+        int[] at = new int[2];
+        pictures.getLocationOnScreen(at);
+        card.move(20f, 720f);
+        card.lift();
+        pictures.stand();
+
+        card.move(at[0] + pictures.getWidth() / 2f, at[1] + 10f);
+        card.lift();
+
+        assertTrue("lifted on the pictures, they play", pictures.playing());
+        assertTrue("and the card stays for them", card.isShowing());
+        assertEquals("its row was not chosen", Collections.emptyList(), chosen);
+        assertEquals("nor was the button pressed", Collections.emptyList(), heard);
     }
 
     @Test public void theCardStandsClearOfItsButton() {

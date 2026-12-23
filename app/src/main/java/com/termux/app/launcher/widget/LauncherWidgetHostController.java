@@ -245,13 +245,22 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         release(replaced.appWidgetId);
     }
 
+    /** The IDs an open edit mode visit may still bring back: coming back to the app keeps them too. */
+    @NonNull private Set<Integer> heldForUndo = java.util.Collections.emptySet();
+
     /**
      * Gives back every host ID a save took off Home and left on the repository's releasing set
      * (an Undo that took a platform widget off, for one). Each leaves the set once Android has it;
      * one Android refuses stays for the next reconciliation.
      */
     public void releasePending() {
-        for (int id : repository.releasing()) release(id);
+        releasePending(java.util.Collections.emptySet());
+    }
+
+    /** As {@link #releasePending()}, but the IDs in {@code held} go on waiting: Undo may bring them back. */
+    void releasePending(@NonNull java.util.Set<Integer> held) {
+        heldForUndo = new HashSet<>(held);
+        for (int id : repository.releasing()) if (!held.contains(id)) release(id);
     }
 
     private void release(int appWidgetId) {
@@ -843,6 +852,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         }
         // IDs a save already took off Home: given back again, one the host no longer holds is done.
         for (int id : repository.releasing()) {
+            if (heldForUndo.contains(id)) continue;
             if (owned.contains(id)) release(id);
             else repository.completeRelease(id);
         }

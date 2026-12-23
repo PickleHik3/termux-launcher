@@ -241,7 +241,7 @@ public class ControlBarDeckCarryTest {
     @Test public void theIconsPartAroundTheGapOnceTheFingerSettles() {
         float y = rawY(deck().iconCentreY);
         hoverApp(rawX(slotX(1, 0.75f)), y);
-        idle(com.termux.app.dock.DockReorderPolicy.PART_HOVER_MS + 400L);
+        idle(com.termux.app.launcher.items.carry.DockReorderPolicy.PART_HOVER_MS + 400L);
         assertEquals(0f, view.deckShift(1), 1e-3f);
         assertEquals(deck().targetPx, view.deckShift(2), 1e-3f);
         view.deckTarget().leave();
@@ -347,7 +347,7 @@ public class ControlBarDeckCarryTest {
         assertTrue(hoverApp(rawX(slotX(1, 0.6f)), y));
         assertEquals(4, deck().cells);
         assertTrue(deck().targetPx < spread);
-        idle(com.termux.app.dock.DockReorderPolicy.PART_HOVER_MS + 400L);
+        idle(com.termux.app.launcher.items.carry.DockReorderPolicy.PART_HOVER_MS + 400L);
         // The finger is at the start of the third of four cells now: the last icon parts into the new one.
         assertEquals(deck().targetPx, view.deckShift(2), 1e-3f);
         assertTrue(deck().slotLeft(3) + deck().targetPx <= deck().deckRight + 1e-3f);

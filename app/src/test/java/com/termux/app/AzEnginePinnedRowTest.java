@@ -22,6 +22,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.az.AzPinnedRow;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -68,7 +69,7 @@ public class AzEnginePinnedRowTest {
     private Activity activity;
     private FrameLayout window;
     private AzScrubRowView letters;
-    private SuggestionBarView bar;
+    private AppShelf shelf;
     private LauncherAzGestureFxView labelOverlay;
     private FakeRow row;
     private AzEngine engine;
@@ -83,10 +84,9 @@ public class AzEnginePinnedRowTest {
         window = new FrameLayout(activity);
         activity.setContentView(window);
 
-        bar = new SuggestionBarView(activity, null);
-        bar.setAppDataProvider(provider);
-        bar.reloadAllApps();
-        window.addView(bar, new FrameLayout.LayoutParams(1, 1));
+        shelf = new AppShelf(window);
+        shelf.setAppDataProvider(provider);
+        shelf.reloadAllApps();
 
         labelOverlay = new LauncherAzGestureFxView(activity);
         window.addView(labelOverlay, new FrameLayout.LayoutParams(WIDTH, HEIGHT));
@@ -95,7 +95,7 @@ public class AzEnginePinnedRowTest {
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(WIDTH, LETTERS_HEIGHT);
         at.topMargin = HEIGHT - LETTERS_HEIGHT;
         window.addView(letters, at);
-        letters.setVisibleLetters(bar.getAvailableAzLetters());
+        letters.setVisibleLetters(shelf.getAvailableAzLetters());
 
         row = new FakeRow();
         engine = new AzEngine(activity, new FakeHost());
@@ -234,11 +234,10 @@ public class AzEnginePinnedRowTest {
         @Override public float rowSlideX() { return 0f; }
         @Override public float rowSlideY() { return 0f; }
         @NonNull @Override public PlaceLayout.Edge barEdge() { return PlaceLayout.Edge.BOTTOM; }
-        @Nullable @Override public SuggestionBarView suggestionBar() { return bar; }
+        @Nullable @Override public AppShelf appShelf() { return shelf; }
         @Nullable @Override public LauncherAzGestureFxView underlay() { return null; }
         @Nullable @Override public LauncherAzGestureFxView overlay() { return null; }
         @Nullable @Override public LauncherAzGestureFxView labelOverlay() { return labelOverlay; }
-        @Override public void suggestionBarInteractionEnded() {}
         @Override public void lockScreenFromAzDoubleTap() {}
         @Nullable @Override public AzPinnedRow pinnedRow() { return row; }
     }

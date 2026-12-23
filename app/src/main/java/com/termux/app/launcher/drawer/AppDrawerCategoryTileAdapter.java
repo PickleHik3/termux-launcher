@@ -7,7 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.drawer.AppDrawerTransitionGeometry.Frame;
 
 import java.util.ArrayList;
@@ -16,7 +16,7 @@ import java.util.List;
 /** Stable fixed-order category tile holders with explicit attached-icon release/rebind. */
 public final class AppDrawerCategoryTileAdapter
     extends RecyclerView.Adapter<AppDrawerCategoryTileAdapter.Holder> {
-    @Nullable private SuggestionBarView dock;
+    @Nullable private AppShelf shelf;
     @NonNull private List<AppDrawerCategoryBucket> buckets = new ArrayList<>();
     @Nullable private AppDrawerCategoryGridMetrics metrics;
     @Nullable private AppDrawerCategoryTileView.ExpansionListener expansionListener;
@@ -28,15 +28,15 @@ public final class AppDrawerCategoryTileAdapter
     private int boundLook = Integer.MIN_VALUE;
     @NonNull private AppDrawerAppCellView.ClickGate clickGate = AppDrawerAppCellView.ALLOW_CLICKS;
 
-    public AppDrawerCategoryTileAdapter(@Nullable SuggestionBarView dock) {
-        this.dock = dock;
+    public AppDrawerCategoryTileAdapter(@Nullable AppShelf shelf) {
+        this.shelf = shelf;
         setHasStableIds(true);
     }
 
     /** The same Dock with the same look, as every open hands it over, rebinds nothing. */
-    public void setDock(@Nullable SuggestionBarView dock) {
-        if (this.dock == dock && boundLook == AppDrawerSameList.lookOf(dock)) return;
-        this.dock = dock;
+    public void setShelf(@Nullable AppShelf shelf) {
+        if (this.shelf == shelf && boundLook == AppDrawerSameList.lookOf(shelf)) return;
+        this.shelf = shelf;
         rebindAll();
     }
     public void setMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
@@ -46,7 +46,7 @@ public final class AppDrawerCategoryTileAdapter
     }
     private void rebindAll() {
         previewsReleased = false;
-        boundLook = AppDrawerSameList.lookOf(dock);
+        boundLook = AppDrawerSameList.lookOf(shelf);
         notifyDataSetChanged();
     }
     @Nullable AppDrawerCategoryGridMetrics getMetrics() { return metrics; }
@@ -71,7 +71,7 @@ public final class AppDrawerCategoryTileAdapter
     }
     /** True when the tiles show {@code next} as they would bind it now. */
     boolean shows(@NonNull List<AppDrawerCategoryBucket> next) {
-        return !previewsReleased && boundLook == AppDrawerSameList.lookOf(dock)
+        return !previewsReleased && boundLook == AppDrawerSameList.lookOf(shelf)
             && AppDrawerSameList.buckets(buckets, next);
     }
     @NonNull public List<AppDrawerCategoryBucket> buckets() { return buckets; }
@@ -113,7 +113,7 @@ public final class AppDrawerCategoryTileAdapter
             holder.tile.unbind();
             return;
         }
-        holder.tile.bind(dock, buckets.get(position), current, listener, clickGate, categoryChoiceListener,
+        holder.tile.bind(shelf, buckets.get(position), current, listener, clickGate, categoryChoiceListener,
             pickupDelegate);
     }
 
@@ -132,7 +132,7 @@ public final class AppDrawerCategoryTileAdapter
 
     public void rebindAttachedPreviews() {
         previewsReleased = false;
-        boundLook = AppDrawerSameList.lookOf(dock);
+        boundLook = AppDrawerSameList.lookOf(shelf);
         notifyItemRangeChanged(0, getItemCount());
     }
 

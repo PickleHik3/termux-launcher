@@ -491,11 +491,11 @@ class FakeTerminalHost implements TerminalHost {
 
     // --- Suggestion bar ---
 
-    @Override public boolean shouldProcessSuggestionBarKeyEvent(int keyCode) {
+    @Override public boolean typedSearchTakesKey(int keyCode) {
         return false;
     }
 
-    @Override public boolean shouldProcessSuggestionBarCodePoint(int codePoint, boolean ctrlDown) {
+    @Override public boolean typedSearchTakesCodePoint(int codePoint, boolean ctrlDown) {
         return false;
     }
 

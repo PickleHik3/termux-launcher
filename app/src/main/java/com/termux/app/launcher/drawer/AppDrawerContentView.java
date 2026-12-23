@@ -39,7 +39,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.termux.BuildConfig;
 import com.termux.app.AnimationSpeed;
 import com.termux.app.Spring;
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherCategoryAssignmentSource;
 import com.termux.app.launcher.data.LauncherCategoryListStore;
@@ -269,7 +269,7 @@ public final class AppDrawerContentView extends FrameLayout
     private final float mColumnWidthPx;
     private final float[] mPlaneOffset = new float[2];
 
-    @Nullable private SuggestionBarView mDock;
+    @Nullable private AppShelf mShelf;
     @Nullable private AppDrawerDragController mDragController;
     @Nullable private Callbacks mCallbacks;
     /** The corner tab a still hold on a corner of the pane drops; see {@link AppDrawerCornerTab}. */
@@ -495,12 +495,12 @@ public final class AppDrawerContentView extends FrameLayout
      * @param dock the launcher row the cells borrow their icons, tint, launch ladder and context
      *     menu from; null builds a grid that renders labels only, which is what the unit tests use
      */
-    public AppDrawerContentView(@NonNull Context context, @Nullable SuggestionBarView dock) {
+    public AppDrawerContentView(@NonNull Context context, @Nullable AppShelf shelf) {
         super(context);
-        mDock = dock;
-        if (dock != null) {
-            dock.setDrawerConfigChangedListener(this::onDockConfigChanged);
-            dock.setCategoryChoiceHandler(this::showCategoryOverrideDialog);
+        mShelf = shelf;
+        if (shelf != null) {
+            shelf.setDrawerConfigChangedListener(this::onDockConfigChanged);
+            shelf.setCategoryChoiceHandler(this::showCategoryOverrideDialog);
         }
         mDensity = context.getResources().getDisplayMetrics().density;
         mTouchSlopPx = ViewConfiguration.get(context).getScaledTouchSlop();
@@ -527,8 +527,8 @@ public final class AppDrawerContentView extends FrameLayout
         mCategoryClassifier = new AppDrawerCategoryClassifier(AppDrawerCuratedCategoryMap.shipped(context.getResources()),
             mCategoryAssignments, mCategoryList::current);
         mCategoryEditing = new AppDrawerCategoryEditing(context, new AppDrawerCategoryEditing.Host() {
-            @Nullable @Override public SuggestionBarView dock() {
-                return mDock;
+            @Nullable @Override public AppShelf shelf() {
+                return mShelf;
             }
 
             @NonNull @Override public List<LauncherAppEntry> catalogue() {
@@ -615,7 +615,7 @@ public final class AppDrawerContentView extends FrameLayout
         addView(mClearButton, new LayoutParams(clearSize, clearSize,
             Gravity.BOTTOM | Gravity.RIGHT));
 
-        mAdapter = new AppDrawerAppsAdapter(dock);
+        mAdapter = new AppDrawerAppsAdapter(shelf);
         mLayoutManager = new GridLayoutManager(context, AppDrawerGridMetrics.MIN_COLUMNS) {
             @Override
             public void onLayoutCompleted(RecyclerView.State state) {
@@ -707,7 +707,7 @@ public final class AppDrawerContentView extends FrameLayout
         gridParams.rightMargin = Math.round(mColumnWidthPx);
         addView(mGrid, gridParams);
 
-        mHorizontalAdapter = new AppDrawerHorizontalPageAdapter(dock);
+        mHorizontalAdapter = new AppDrawerHorizontalPageAdapter(shelf);
         mHorizontalPager = new AppDrawerHorizontalPagerView(context);
         mPageIndicator = new AppDrawerPageIndicatorView(context);
         mHorizontalPager.setAdapter(mHorizontalAdapter);
@@ -741,7 +741,7 @@ public final class AppDrawerContentView extends FrameLayout
         mHorizontalPager.setVisibility(GONE);
         addView(mHorizontalPager, pagerParams);
 
-        mCategoryView = new AppDrawerCategoryView(context, dock);
+        mCategoryView = new AppDrawerCategoryView(context, shelf);
         mCategoryView.setFrameRequestListener(this::requestFrames);
         mCategoryView.setPopupDismissCallback(this::dismissContextPopups);
         mCategoryView.setHeaderHoldListener(mCategoryEditing::hold);
@@ -796,7 +796,7 @@ public final class AppDrawerContentView extends FrameLayout
         addView(mPageIndicator, indicatorParams);
 
         mColumn = new AppDrawerRopeColumnView(context);
-        mColumn.setDock(dock);
+        mColumn.setShelf(shelf);
         mColumn.setCallbacks(this);
         // Added after the grid so the letters paint over it — which they do transiently, because the
         // rope's lean carries them out of their own strip while the column is fading in.
@@ -971,8 +971,8 @@ public final class AppDrawerContentView extends FrameLayout
      */
     /** The launcher text colour at an alpha, for the search chrome; white before a dock exists. */
     private int resultsChromeColor(int alpha) {
-        SuggestionBarView dock = mDock;
-        int base = dock == null ? Color.WHITE : dock.getLauncherTextColor();
+        AppShelf shelf = mShelf;
+        int base = shelf == null ? Color.WHITE : shelf.getLauncherTextColor();
         return ColorUtils.setAlphaComponent(base, alpha);
     }
 
@@ -1002,26 +1002,26 @@ public final class AppDrawerContentView extends FrameLayout
         mNoResults.setText(text);
     }
 
-    public void setDock(@Nullable SuggestionBarView dock) {
-        if (mDock != null && mDock != dock) {
-            mDock.setDrawerConfigChangedListener(null);
-            mDock.setCategoryChoiceHandler(null);
+    public void setShelf(@Nullable AppShelf shelf) {
+        if (mShelf != null && mShelf != shelf) {
+            mShelf.setDrawerConfigChangedListener(null);
+            mShelf.setCategoryChoiceHandler(null);
         }
-        mDock = dock;
-        if (dock != null) {
-            dock.setDrawerConfigChangedListener(this::onDockConfigChanged);
-            dock.setCategoryChoiceHandler(this::showCategoryOverrideDialog);
+        mShelf = shelf;
+        if (shelf != null) {
+            shelf.setDrawerConfigChangedListener(this::onDockConfigChanged);
+            shelf.setCategoryChoiceHandler(this::showCategoryOverrideDialog);
         }
         mResultsLabel.setTextColor(resultsChromeColor(0x73));
         bindNoResultsText();
-        mAdapter.setDock(dock);
-        mHorizontalAdapter.setDock(dock);
-        mCategoryView.setDock(dock);
+        mAdapter.setShelf(shelf);
+        mHorizontalAdapter.setShelf(shelf);
+        mCategoryView.setShelf(shelf);
         // The column borrows the dock's text colour and its row-haptics preference, so it has to be
         // told about a dock that arrived after the content was built.
-        mColumn.setDock(dock);
-        if (dock != null && mDragController == null) {
-            mDragController = new AppDrawerDragController(dock, mDragOverlay, this);
+        mColumn.setShelf(shelf);
+        if (shelf != null && mDragController == null) {
+            mDragController = new AppDrawerDragController(shelf, mDragOverlay, this);
             mAdapter.setDragController(mDragController, this::suppressCellClick);
             mCategoryView.getDetailAdapter().setPickupDelegate(mDragController);
             mCategoryView.getTileAdapter().setPickupDelegate(mDragController);
@@ -2396,11 +2396,11 @@ public final class AppDrawerContentView extends FrameLayout
      */
     public boolean launchHighlightedResult() {
         AppDrawerSearchController search = mSearch;
-        SuggestionBarView dock = mDock;
+        AppShelf shelf = mShelf;
         LauncherAppEntry target = search == null ? null : search.commitTarget();
-        if (dock == null || target == null) return false;
+        if (shelf == null || target == null) return false;
         int index = search.highlightedIndex();
-        return dock.launchEntryFromDrawer(cellViewAt(Math.max(0, index)), target);
+        return shelf.launchEntryFromDrawer(cellViewAt(Math.max(0, index)), target);
     }
 
     @Nullable
@@ -2602,12 +2602,12 @@ public final class AppDrawerContentView extends FrameLayout
 
     @NonNull
     private List<AppDrawerItem> mixedItems() {
-        SuggestionBarView dock = mDock;
+        AppShelf shelf = mShelf;
         boolean pages = defaultPagesActive();
-        if (dock == null || hasQuery()
+        if (shelf == null || hasQuery()
             || (!pages && presentedType() == AppDrawerViewType.CATEGORIES))
             return AppDrawerItemComposer.appsOnly(mVisibleResults);
-        return AppDrawerItemComposer.compose(mVisibleResults, dock.getLauncherConfigSnapshot(),
+        return AppDrawerItemComposer.compose(mVisibleResults, shelf.getLauncherConfigSnapshot(),
             true, pages ? AppDrawerViewType.VERTICAL : presentedType());
     }
 
@@ -2651,8 +2651,8 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     private void dismissContextPopups() {
-        SuggestionBarView dock = mDock;
-        if (dock != null) dock.dismissContextPopups();
+        AppShelf shelf = mShelf;
+        if (shelf != null) shelf.dismissContextPopups();
     }
 
     /** Live-layout apply cancels all B-6 state before changing managers or adapters. */
@@ -2672,7 +2672,7 @@ public final class AppDrawerContentView extends FrameLayout
     /**
      * Cancels a pending long press on every live cell.
      *
-     * <p>The dock's own {@code cancelPendingContextLongPresses()} walks {@code SuggestionBarView}'s
+     * <p>The dock's own {@code cancelPendingContextLongPresses()} walks {@code AppShelf}'s
      * children, and drawer cells are not among them — they live in the plane. Without this, a close
      * drag that begins while a finger is resting on a cell leaves the long press armed, and the menu
      * opens over a drawer that is already on its way out.
@@ -3591,10 +3591,14 @@ public final class AppDrawerContentView extends FrameLayout
      * folder holds it, so removal is the whole move.
      */
     private boolean handleFolderEntryDragEvent(@NonNull DragEvent event) {
-        SuggestionBarView dock = mDock;
-        if (dock == null || !dock.isFolderEntryDrag(event)) return false;
+        AppShelf shelf = mShelf;
+        if (shelf == null || !shelf.isFolderEntryDrag(event)) return false;
+        if (event.getAction() == DragEvent.ACTION_DRAG_ENDED) {
+            shelf.endFolderEntryDrag();
+            return true;
+        }
         if (event.getAction() != DragEvent.ACTION_DROP) return true;
-        if (!dock.dropFolderEntryOnDrawer(event)) return false;
+        if (!shelf.dropFolderEntryOnDrawer(event)) return false;
         post(this::onDockConfigChanged);
         return true;
     }

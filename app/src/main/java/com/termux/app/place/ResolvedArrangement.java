@@ -39,7 +39,6 @@ public final class ResolvedArrangement {
     private final boolean mAppsShown;
     @NonNull private final Edge mAppsEdge;
     private final boolean mAppsRowShown;
-    private final boolean mAppsRailShown;
     private final boolean mAzRowShown;
     private final boolean mAzIndexShown;
     private final boolean mAzTabShown;
@@ -62,7 +61,6 @@ public final class ResolvedArrangement {
         mAppsShown = PlaceChromePolicy.appsShown(layout);
         mAppsEdge = PlaceChromePolicy.appsEdge(layout);
         mAppsRowShown = PlaceChromePolicy.appsRowShown(layout);
-        mAppsRailShown = PlaceChromePolicy.appsRailShown(layout);
         mAzRowShown = PlaceChromePolicy.azRowShown(layout);
         mAzIndexShown = PlaceChromePolicy.azIndexShown(layout);
         mAzTabShown = PlaceChromePolicy.azTabShown(layout);
@@ -279,10 +277,6 @@ public final class ResolvedArrangement {
 
     public boolean appsRowShown() {
         return mAppsRowShown;
-    }
-
-    public boolean appsRailShown() {
-        return mAppsRailShown;
     }
 
     public boolean azTabShown() {

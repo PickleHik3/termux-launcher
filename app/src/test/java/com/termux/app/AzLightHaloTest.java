@@ -147,65 +147,6 @@ public class AzLightHaloTest {
         assertEquals(195, Color.alpha(rope.restingHaloColor()));
     }
 
-    // ------------------------------------------------------------------ the page ticks
-
-    /**
-     * Both ticks, through the view. The tick under the page you are on tells you something, so it
-     * is held to the large-text floor; a tick at rest only says there is another page there, so it
-     * is held to the decoration floor — and it keeps its muted look by asking for it as an alpha
-     * that is raised only where 40% of a tick cannot clear 2.0 on that band.
-     */
-    @Test
-    public void bothTicksClearTheirOwnFloorOnEveryBand() {
-        for (int band : new int[] {AZ_GLASS, BAR_GLASS, PALE_GLASS}) {
-            int settled = OnGlass.resolveBare(band,
-                SchemeTone.tone(band) > 50d ? LIGHT_INK : NIGHT_INK, OnGlass.TARGET_LARGE_TEXT).ink;
-            PageTickStripView strip =
-                new PageTickStripView(RuntimeEnvironment.getApplication());
-            strip.setAccentColor(LIGHT_INK);
-            strip.setGlassInk(band, settled);
-            strip.setPages(3, 1f);
-
-            double active = OnGlass.ratio(GlassInk.effective(strip.tickColorAt(1), band), band);
-            double resting = OnGlass.ratio(GlassInk.effective(strip.tickColorAt(0), band), band);
-            assertTrue(hex(band) + ": the page being shown, " + active,
-                active >= OnGlass.TARGET_LARGE_TEXT - 0.001d);
-            assertTrue(hex(band) + ": and the ones at rest, " + resting,
-                resting >= OnGlass.TARGET_DECORATION - 0.001d);
-            assertTrue(hex(band) + ": the active tick still out-reads the resting one",
-                active > resting);
-            assertEquals(hex(band) + ": and every tick is on the chrome's own side",
-                GlassInk.isPaleSide(settled, band),
-                GlassInk.isPaleSide(GlassInk.effective(strip.tickColorAt(1), band), band));
-        }
-    }
-
-    /** A capsule at rest still clears the decoration floor. */
-    @Test
-    public void aCapsuleAtRestStillReads() {
-        PageTickStripView strip = new PageTickStripView(RuntimeEnvironment.getApplication());
-        strip.setAccentColor(LIGHT_INK);
-        strip.setGlassInk(AZ_GLASS,
-            OnGlass.resolveBare(AZ_GLASS, NIGHT_INK, OnGlass.TARGET_LARGE_TEXT).ink);
-        strip.setPages(3, 0f);
-        double sleeping = OnGlass.ratio(
-            GlassInk.effective(strip.tickColorAt(2), AZ_GLASS), AZ_GLASS);
-        assertTrue("a resting capsule is still visible: " + sleeping,
-            sleeping >= OnGlass.TARGET_DECORATION - 0.001d);
-    }
-
-    /** Unmeasured, the resting capsule is the neutral ink at half and the current one the accent. */
-    @Test
-    public void anUnmeasuredStripFadesTheAccentAsItAlwaysDid() {
-        PageTickStripView strip = new PageTickStripView(RuntimeEnvironment.getApplication());
-        strip.setAccentColor(LIGHT_INK);
-        strip.setPages(3, 1f);
-        assertEquals(255, Color.alpha(strip.tickColorAt(1)));
-        assertEquals(Math.round(255f * PageTickStrip.INACTIVE_ALPHA),
-            Color.alpha(strip.tickColorAt(0)));
-        assertEquals(LIGHT_INK & 0x00FFFFFF, strip.tickColorAt(1) & 0x00FFFFFF);
-    }
-
     // ------------------------------------------------------------------ the floors stay gone
 
     /**

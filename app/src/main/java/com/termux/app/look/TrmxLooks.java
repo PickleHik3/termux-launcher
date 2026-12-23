@@ -5,7 +5,6 @@ import androidx.annotation.NonNull;
 import com.termux.shared.termux.settings.preferences.FrostStops;
 import com.termux.shared.termux.settings.preferences.GlassMaterial;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -34,12 +33,8 @@ public final class TrmxLooks {
      * edges over no Opacity and no Blur (the developer, 2026-12-13).
      */
     public static final String PRISM = "prism";
-    /**
-     * Minimal: Solid's plain windows, with less around the terminal. While it is worn a Workspace's
-     * Dock is drawn as {@code MinimalDock} says and a lone pane wears neither frame nor title. Not
-     * {@link #CLEAR}, whose stored id came first.
-     */
-    public static final String MINIMAL = "quiet";
+    /** Minimal's id, retired 2026-12-23: opaque as Solid is, so a store still holding it reads as Solid. */
+    public static final String RETIRED_MINIMAL = "quiet";
     /**
      * Liquid's id, retired 2026-12-09: Clear took its values, so a store still holding it reads
      * as Clear (the first Look, {@link StoredTrmxLookStore#look()}).
@@ -79,23 +74,11 @@ public final class TrmxLooks {
         // Solid is opaque: a plain window that samples nothing and blurs nothing (2026-12-11).
         new TrmxLookSource.Look(SOLID, 100, 0, 0, 30, 0),
         new TrmxLookSource.Look(PRISM, PRISM_OPACITY, TrmxBlurStops.blurDpOf(PRISM_BLUR_STOP),
-            GlassMaterial.bendForDepth(PRISM_DEPTH), PRISM_SHINE, 0, PRISM_FLOOR_SHARE, PRISM_EDGE_WIDTH),
-        new TrmxLookSource.Look(MINIMAL, 100, 0, 0, 0, 0)));
+            GlassMaterial.bendForDepth(PRISM_DEPTH), PRISM_SHINE, 0, PRISM_FLOOR_SHARE, PRISM_EDGE_WIDTH)));
 
     /** Whether {@code lookId} covers the wallpaper, so it needs no picture of it. */
     public static boolean isOpaque(@NonNull String lookId) {
-        return SOLID.equals(lookId) || MINIMAL.equals(lookId);
-    }
-
-    /**
-     * {@code lookIds} as a page lists them: Minimal first. The stored list keeps Clear first, as
-     * the Look a gone one reads as and Custom starts from.
-     */
-    @NonNull
-    public static List<String> listed(@NonNull List<String> lookIds) {
-        List<String> listed = new ArrayList<>(lookIds);
-        if (listed.remove(MINIMAL)) listed.add(0, MINIMAL);
-        return listed;
+        return SOLID.equals(lookId);
     }
 
     private static final TrmxLookSource SHIPPED = () -> SHIPPED_LOOKS;

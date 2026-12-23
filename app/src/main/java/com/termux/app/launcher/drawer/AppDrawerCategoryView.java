@@ -34,7 +34,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
 import com.termux.app.Spring;
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.chrome.ChromeShade;
 import com.termux.app.launcher.drawer.AppDrawerCategoryTouchRegions.Part;
@@ -115,7 +115,7 @@ public final class AppDrawerCategoryView extends ViewGroup
     @Nullable private VelocityTracker emptyPaneVelocity;
 
     public AppDrawerCategoryView(@NonNull Context context,
-                                 @Nullable SuggestionBarView dock) {
+                                 @Nullable AppShelf shelf) {
         super(context);
         // The whole category host starts below the fixed search pill. Keep its overview, detail and
         // morph frames inside that rectangle; the drawer's drag overlay is a sibling and remains
@@ -126,7 +126,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         setClipToOutline(true);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
 
-        tileAdapter = new AppDrawerCategoryTileAdapter(dock);
+        tileAdapter = new AppDrawerCategoryTileAdapter(shelf);
         tileAdapter.setExpansionListener(this);
         tileAdapter.setClickGate(clickGate);
         overviewLayout = new GridLayoutManager(context, 1);
@@ -152,7 +152,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         overview.addOnItemTouchListener(new NoticeTap());
         addView(overview);
 
-        detailAdapter = new AppDrawerCategoryDetailAdapter(dock);
+        detailAdapter = new AppDrawerCategoryDetailAdapter(shelf);
         detailAdapter.setClickGate(clickGate);
         detailLayout = new GridLayoutManager(context, AppDrawerGridMetrics.MIN_COLUMNS);
         AppDrawerFadingList detailFade = new AppDrawerFadingList(context);
@@ -180,7 +180,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         detailHeader.setEllipsize(TextUtils.TruncateAt.END);
         detailHeader.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         detailHeader.setIncludeFontPadding(false);
-        detailHeader.setTextColor(dock == null ? Color.WHITE : dock.getLauncherTextColor());
+        detailHeader.setTextColor(shelf == null ? Color.WHITE : shelf.getLauncherTextColor());
         detailHeader.setClickable(true);
         detailHeader.setVisibility(INVISIBLE);
         detailHeader.setOnClickListener(view -> {
@@ -231,7 +231,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         int chevronPadding = Math.round(CHEVRON_ICON_INSET_DP
             * getResources().getDisplayMetrics().density);
         collapseChevron.setPadding(chevronPadding, chevronPadding, chevronPadding, chevronPadding);
-        collapseChevron.setColorFilter(dock == null ? Color.WHITE : dock.getLauncherTextColor());
+        collapseChevron.setColorFilter(shelf == null ? Color.WHITE : shelf.getLauncherTextColor());
         GradientDrawable ring =
             new GradientDrawable();
         ring.setShape(GradientDrawable.OVAL);
@@ -256,8 +256,8 @@ public final class AppDrawerCategoryView extends ViewGroup
         detailCount.setSingleLine(true);
         detailCount.setIncludeFontPadding(false);
         detailCount.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        detailCount.setTextColor(halfAlpha(dock == null ? Color.WHITE
-            : dock.getLauncherTextColor()));
+        detailCount.setTextColor(halfAlpha(shelf == null ? Color.WHITE
+            : shelf.getLauncherTextColor()));
         detailCount.setClickable(false);
         detailCount.setVisibility(INVISIBLE);
         addView(detailCount);
@@ -266,7 +266,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         emptyState.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         emptyState.setGravity(Gravity.CENTER);
         emptyState.setLineSpacing(0f, 1.25f);
-        int emptyColor = dock == null ? Color.WHITE : dock.getLauncherTextColor();
+        int emptyColor = shelf == null ? Color.WHITE : shelf.getLauncherTextColor();
         emptyState.setTextColor(emptyColor);
         emptyState.setText(emptyStateText(emptyColor));
         emptyState.setFocusable(false);
@@ -293,10 +293,10 @@ public final class AppDrawerCategoryView extends ViewGroup
         emptyState.setVisibility(buckets.isEmpty() && catalogueLoaded ? VISIBLE : GONE);
     }
 
-    public void setDock(@Nullable SuggestionBarView dock) {
-        tileAdapter.setDock(dock);
-        detailAdapter.setDock(dock);
-        int color = dock == null ? Color.WHITE : dock.getLauncherTextColor();
+    public void setShelf(@Nullable AppShelf shelf) {
+        tileAdapter.setShelf(shelf);
+        detailAdapter.setShelf(shelf);
+        int color = shelf == null ? Color.WHITE : shelf.getLauncherTextColor();
         detailHeader.setTextColor(color);
         collapseChevron.setColorFilter(color);
         detailCount.setTextColor(halfAlpha(color));

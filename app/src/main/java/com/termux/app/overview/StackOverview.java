@@ -400,7 +400,6 @@ public final class StackOverview {
         final int ink = com.termux.app.material.M3.onSurface(mActivity);
         return new AnchoredMenuTheme() {
             @Override public int textColor() { return ink; }
-            @Override public int selectedTextColor() { return ink; }
             @Override public int opacityPercent() { return 100; }
             @Override public boolean blurEnabled() { return false; }
             @Override public int blurRadiusDp() { return 0; }

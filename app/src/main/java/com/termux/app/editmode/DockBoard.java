@@ -62,6 +62,12 @@ public interface DockBoard {
     default void chooseWorkspaceLayout(int layout) {
     }
 
+    /** The thing id of the Pinned apps on the layout in front, whose card holds the apps' rows; null with none. */
+    @Nullable
+    default String pinnedApps() {
+        return null;
+    }
+
     /** Whether the Dock stands on its side (landscape), where nothing on it can be arranged. */
     default boolean railed() {
         return false;

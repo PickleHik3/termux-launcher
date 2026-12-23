@@ -301,7 +301,7 @@ public class HomeDockMoveTest {
         }
 
         @NonNull @Override public ItemTargets.Kind kind() {
-            return ItemTargets.Kind.V1_DOCK;
+            return ItemTargets.Kind.DOCK;
         }
 
         @Override public boolean accepts(@NonNull Payload p) {
@@ -318,7 +318,7 @@ public class HomeDockMoveTest {
         }
 
         @Nullable @Override public Landing landing(@NonNull Payload p, float rawX, float rawY) {
-            return hover(p, rawX, rawY) ? Landing.at(rawX, rawY) : null;
+            return hover(p, rawX, rawY) ? Landing.append() : null;
         }
 
         @Nullable @Override public Landing landingAt(@NonNull Payload p) {
@@ -328,7 +328,7 @@ public class HomeDockMoveTest {
         @NonNull @Override public Dropped drop(@NonNull Payload p, @NonNull Landing landing) {
             if (!(p instanceof Payload.App)) return Dropped.REFUSED;
             dropped.add(((Payload.App) p).app.stableId());
-            return Dropped.of(takes);
+            return takes ? Dropped.taken(null) : Dropped.REFUSED;
         }
     }
 

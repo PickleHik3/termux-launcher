@@ -115,7 +115,7 @@ public final class AccessoryStackLayoutPolicy {
         return Math.round(safeDensity * (3f + (Math.max(0f, safeIconScale - 1f) * 2f)));
     }
 
-    /** Mirrors SuggestionBarView's icon-to-row fill curve so row sizing can grow without clipping. */
+    /** How much of its row an icon fills, so the row can grow with the icon without clipping it. */
     public static float computeDockIconFillRatio(float iconScale) {
         float normalized = Math.max(0f, Math.min(1f, (iconScale - 1f) / 0.8f));
         return 0.68f + (normalized * 0.16f);

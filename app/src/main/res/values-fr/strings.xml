@@ -3032,10 +3032,10 @@
     <string name="help_topic_appearance_title">Mode d’édition</string>
     <string name="help_topic_appearance_summary">Le mode d’édition change l’apparence du lanceur, directement à l’écran.</string>
     <string name="help_topic_appearance_action">Maintenez un endroit vide de l’accueil, appuyez sur Modifier, puis sur ce que vous voulez changer.</string>
-    <string name="help_topic_appearance_step1">Dans Global, appuyez sur Minimal, Cristal, Givré, Teinté, Uni, Prisme ou Perso.</string>
+    <string name="help_topic_appearance_step1">Dans Global, appuyez sur Cristal, Givré, Teinté, Uni, Prisme ou Perso.</string>
     <string name="help_topic_appearance_step2">Opacité, Flou et Teinte se trouvent sous chaque Look.</string>
     <string name="help_topic_appearance_back">Annuler revient d’une étape, Rétablir abandonne tout, et Terminé conserve tout.</string>
-    <string name="help_topic_appearance_aliases">mode d’édition, modifier, apparence, look, minimal, transparent, givré, teinté, uni, prisme, personnalisé, verre, flou, couleurs, éditeur, personnaliser</string>
+    <string name="help_topic_appearance_aliases">mode d’édition, modifier, apparence, look, transparent, givré, teinté, uni, prisme, personnalisé, verre, flou, couleurs, éditeur, personnaliser</string>
     <string name="help_topic_themes_title">Couleurs, polices et fond d’écran</string>
     <string name="help_topic_themes_summary">Choisissez les couleurs, le fond d’écran et les polices du lanceur.</string>
     <string name="help_topic_themes_action">Couleurs, fond d’écran et icônes sont en mode d’édition ; les polices du terminal sont dans Paramètres, Workspace, Polices du terminal.</string>
@@ -3174,7 +3174,7 @@
     <string name="help_term_keyboard_swipe_title">Poignée du clavier</string>
     <string name="help_term_keyboard_swipe_definition">Appuyez sur la poignée en haut du clavier ou faites-la glisser pour le ranger ; tirez le bord visible vers le haut pour le rappeler.</string>
     <string name="help_term_look_title">Look</string>
-    <string name="help_term_look_definition">L’aspect du verre : Minimal, Cristal, Givré, Teinté, Uni, Prisme ou le vôtre, Perso.</string>
+    <string name="help_term_look_definition">L’aspect du verre : Cristal, Givré, Teinté, Uni, Prisme ou le vôtre, Perso.</string>
     <string name="help_term_style_title">Ancré ou Flottant</string>
     <string name="help_term_style_definition">Ancré colle le Dock aux côtés et au bas de l’écran ; Flottant en fait une carte entourée d’une marge.</string>
     <string name="help_term_dictation_title">Dictée</string>

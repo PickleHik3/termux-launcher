@@ -12,7 +12,7 @@ import java.util.List;
 public final class ItemTargets {
 
     /** The targets of the table. */
-    public enum Kind { HOME_PAGE, DOCK, OPEN_FOLDER, REMOVE, UNINSTALL, V1_DOCK }
+    public enum Kind { HOME_PAGE, DOCK, OPEN_FOLDER, REMOVE, UNINSTALL }
 
     private ItemTargets() {}
 
@@ -47,7 +47,7 @@ public final class ItemTargets {
 
     /**
      * The items of {@code stack} target {@code target} takes, in pick order: on the dock its apps
-     * and folders, on v1's dock its apps. The rest fly back.
+     * and folders. The rest fly back.
      */
     @NonNull
     public static List<Payload> takenOf(@NonNull Kind target, @NonNull Payload.Stack stack) {
@@ -66,6 +66,6 @@ public final class ItemTargets {
     public static boolean armsMerge(@NonNull Kind target, @NonNull Payload p) {
         if (p.kind() == Payload.Kind.APP) return true;
         return p instanceof Payload.Stack && ((Payload.Stack) p).onlyApps()
-            && target != Kind.DOCK && target != Kind.V1_DOCK;
+            && target != Kind.DOCK;
     }
 }

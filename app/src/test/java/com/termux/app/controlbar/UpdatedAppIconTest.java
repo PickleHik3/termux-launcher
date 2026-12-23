@@ -25,7 +25,7 @@ import android.os.Build;
 import android.os.Looper;
 import android.widget.FrameLayout;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.TermuxApplication;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherConfigRepository;
@@ -102,18 +102,18 @@ public class UpdatedAppIconTest {
     }
 
     @Test public void theDrawerAndTheAppsRowRedrawOnlyTheUpdatedApp() {
-        SuggestionBarView dock = new SuggestionBarView(context, null);
-        dock.setAppDataProvider(provider);
-        Drawable untouched = dock.getRenderedIcon(entry(OTHER), SIZE);
-        dock.getRenderedIcon(entry(PKG), SIZE);
+        AppShelf shelf = new AppShelf(new android.view.View(context));
+        shelf.setAppDataProvider(provider);
+        Drawable untouched = shelf.getRenderedIcon(entry(OTHER), SIZE);
+        shelf.getRenderedIcon(entry(PKG), SIZE);
 
         install(PKG, Color.BLUE, 2L);
-        ReflectionHelpers.callInstanceMethod(dock, "refreshAllApps",
+        ReflectionHelpers.callInstanceMethod(shelf, "refreshAllApps",
             ReflectionHelpers.ClassParameter.from(Set.class, Collections.singleton(PKG)));
         land();
 
-        assertHue("the updated app", Color.BLUE, dock.getRenderedIcon(entry(PKG), SIZE));
-        assertSame("the other app's drawing is kept", untouched, dock.getRenderedIcon(entry(OTHER), SIZE));
+        assertHue("the updated app", Color.BLUE, shelf.getRenderedIcon(entry(PKG), SIZE));
+        assertSame("the other app's drawing is kept", untouched, shelf.getRenderedIcon(entry(OTHER), SIZE));
     }
 
     private void updateTo(int color) {
@@ -131,19 +131,19 @@ public class UpdatedAppIconTest {
         DeckArtFeed feed = new DeckArtFeed(context, 2f, () -> { });
         LauncherAppDataProvider.IconArtworkListener told = () -> show(feed);
         provider.addIconArtworkListener(told);
-        SuggestionBarView dock = new SuggestionBarView(context, null);
-        dock.setAppDataProvider(provider);
+        AppShelf shelf = new AppShelf(new android.view.View(context));
+        shelf.setAppDataProvider(provider);
         show(feed);
         assertHue("before", Color.RED, art(feed));
-        assertHue("the drawer, before", Color.RED, dock.getRenderedIcon(entry(PKG), SIZE));
+        assertHue("the drawer, before", Color.RED, shelf.getRenderedIcon(entry(PKG), SIZE));
 
         redraw(PKG, Color.BLUE);
-        ReflectionHelpers.callInstanceMethod(dock, "refreshAllApps",
+        ReflectionHelpers.callInstanceMethod(shelf, "refreshAllApps",
             ReflectionHelpers.ClassParameter.from(Set.class, Collections.singleton(PACK)));
         land();
 
         assertHue("the Dock", Color.BLUE, art(feed));
-        assertHue("the drawer", Color.BLUE, dock.getRenderedIcon(entry(PKG), SIZE));
+        assertHue("the drawer", Color.BLUE, shelf.getRenderedIcon(entry(PKG), SIZE));
     }
 
     /** Change icon, on one app: the Dock's Apps and Frequent apps draw it too. */
@@ -151,14 +151,14 @@ public class UpdatedAppIconTest {
         DeckArtFeed feed = new DeckArtFeed(context, 2f, () -> { });
         LauncherAppDataProvider.IconArtworkListener told = () -> show(feed);
         provider.addIconArtworkListener(told);
-        SuggestionBarView dock = new SuggestionBarView(context, null);
-        dock.setAppDataProvider(provider);
+        AppShelf shelf = new AppShelf(new android.view.View(context));
+        shelf.setAppDataProvider(provider);
         show(feed);
         assertHue("before", Color.RED, art(feed));
 
         dressFromPack();
         redraw(PKG, Color.BLUE);
-        ReflectionHelpers.callInstanceMethod(dock, "refreshAfterAppIconOverride");
+        ReflectionHelpers.callInstanceMethod(shelf, "refreshAfterAppIconOverride");
         land();
 
         assertHue("after the choice", Color.BLUE, art(feed));
@@ -166,14 +166,14 @@ public class UpdatedAppIconTest {
 
     /** A refresh the row did not ask for (the palette's, a Linux app's with the row off) reaches its folders. */
     @Test public void aDrawerFoldersSmallIconFollowsARefreshFromElsewhere() {
-        SuggestionBarView dock = new SuggestionBarView(context, null);
-        dock.setAppDataProvider(provider);
+        AppShelf shelf = new AppShelf(new android.view.View(context));
+        shelf.setAppDataProvider(provider);
         PinnedAppItem member = new PinnedAppItem(new AppRef(PKG, PKG + ".Main"));
-        assertHue("before", Color.RED, dock.getRenderedIcon(dock.resolveFolderMemberForDrawer(member), SIZE));
+        assertHue("before", Color.RED, shelf.getRenderedIcon(shelf.resolveFolderMemberForDrawer(member), SIZE));
 
         updateTo(Color.BLUE);
 
-        assertHue("after", Color.BLUE, dock.getRenderedIcon(dock.resolveFolderMemberForDrawer(member), SIZE));
+        assertHue("after", Color.BLUE, shelf.getRenderedIcon(shelf.resolveFolderMemberForDrawer(member), SIZE));
     }
 
     /** The status card is kept between openings; the app playing may be updated while it is shut. */

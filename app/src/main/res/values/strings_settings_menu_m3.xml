@@ -84,7 +84,7 @@
     <string name="settings_behavior_launcher_vibration_summary">Dock and app-index feedback</string>
     <string name="settings_behavior_keyboard_vibration_title">Keyboard vibration</string>
     <string name="settings_behavior_keyboard_vibration_summary">Key press feedback</string>
-    <string name="settings_behavior_home_header">Home behavior</string>
+    <string name="settings_behavior_home_header">Home behaviour</string>
 
     <!-- Keyboard overview and subpages -->
     <string name="settings_keyboard_built_in_header">Keyboard &amp; extra keys</string>

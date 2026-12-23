@@ -42,6 +42,29 @@ public final class EditModeDoor {
         return SCREEN_PREFIX + extra;
     }
 
+    /** Parts the card a door names from the control whose row it opens at. */
+    private static final char AT_ROW = '/';
+
+    /** The {@link #EXTRA_CARD} that opens {@code control}'s card on the tab and at the row that hold it. */
+    @NonNull
+    public static String extraOf(@NonNull EditModeControls.Control control) {
+        return control.card.name() + AT_ROW + control.setting.encode();
+    }
+
+    /** The control whose row an {@link #EXTRA_CARD} names, or null when it names a card alone. */
+    @Nullable
+    static EditModeControls.Control controlOf(@Nullable String extra) {
+        int cut = extra == null ? -1 : extra.indexOf(AT_ROW);
+        return cut < 0 ? null : EditModeControls.named(extra.substring(cut + 1));
+    }
+
+    /** {@code extra} without the row it names. */
+    @NonNull
+    private static String cardPart(@NonNull String extra) {
+        int cut = extra.indexOf(AT_ROW);
+        return cut < 0 ? extra : extra.substring(0, cut);
+    }
+
     /** Whether a search hit's page is edit mode's. */
     public static boolean isDoor(@NonNull String screenClass) {
         return screenClass.startsWith(SCREEN_PREFIX);
@@ -59,10 +82,11 @@ public final class EditModeDoor {
      */
     @Nullable
     public static EditModeController.Card cardOf(@NonNull String extra) {
+        String name = cardPart(extra);
         for (EditModeController.Card card : EditModeController.Card.values()) {
-            if (card.name().equals(extra)) return card;
+            if (card.name().equals(name)) return card;
         }
-        return cardOfThing(extra);
+        return cardOfThing(name);
     }
 
     /**

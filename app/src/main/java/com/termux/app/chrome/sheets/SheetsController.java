@@ -34,8 +34,8 @@ public final class SheetsController {
         @NonNull Activity activity();
         /** Whether the activity is visible ({@code mIsVisible}). */
         boolean isActivityVisible();
-        /** Whether the dock's row (the suggestion bar) has been made. */
-        boolean hasSuggestionBarView();
+        /** Whether the shelf the menus and folders open from has been made. */
+        boolean hasAppShelf();
         /** Whether the preferences have been read. */
         boolean hasPreferences();
 
@@ -92,7 +92,6 @@ public final class SheetsController {
         @NonNull com.termux.app.terminal.TerminalSheetController.Host newTerminalSheetHost();
         @NonNull com.termux.app.launcher.drawer.AppDrawerController.Host newAppDrawerHost();
         /** The dock row the drawer choreographs with; null before it is made. */
-        @Nullable com.termux.app.launcher.drawer.AppDrawerController.AppDrawerDockChoreographyTarget dockChoreographyTarget();
 
         // -------------------------------------------------------------- the stack and the typing slot
 
@@ -130,10 +129,6 @@ public final class SheetsController {
         @NonNull com.termux.app.place.PlaceLayout.Edge appsEdge();
         /** The preferences; null until they have been read. */
         @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences();
-        /** The dock is dressed again (the row took or gave back a tile's slot). */
-        void restyleDockSurface();
-        /** The float the Terminal entry's New float here opens. */
-        boolean openHomeFloatHere();
 
         // -------------------------------------------------------------- glass and shape
         /** The chrome renderer's wallpaper frost ({@code mChrome.frost()}). */
@@ -145,8 +140,6 @@ public final class SheetsController {
          * {@code cornerRadiusPx}; null with Trmx off, where the card wears v1's sheet glass.
          */
         @Nullable android.graphics.drawable.Drawable trmxSheetSurface(float cornerRadiusPx);
-        /** The half the wall rests on, or the one a crossing is arriving at. */
-        int restingPage();
         float dpToPx(float dp);
     }
 
@@ -594,10 +587,6 @@ public final class SheetsController {
         if (mAppDrawerController == null) {
             mAppDrawerController = new com.termux.app.launcher.drawer.AppDrawerController(
                 mHost.newAppDrawerHost());
-            // Registered here rather than in setSuggestionBarView() so the accessor stays lazy: the
-            // only thing that builds a controller is a drag, and a drag comes from the row itself,
-            // which therefore already exists by the time this runs.
-            mAppDrawerController.setDockChoreographyTarget(mHost.dockChoreographyTarget());
         }
         return mAppDrawerController;
     }
@@ -796,7 +785,7 @@ public final class SheetsController {
      */
     public boolean canWarmAppDrawer() {
         return mHost.isActivityVisible()
-            && mHost.hasSuggestionBarView()
+            && mHost.hasAppShelf()
             && mHost.hasPreferences()
             && !mHost.surfaceEditor().isActive()
             && !isCommandPaletteOpen()
@@ -1001,57 +990,6 @@ public final class SheetsController {
             TermuxInAppKeyboard.ShowReason.TEXT_ENTRY, TermuxInAppKeyboard.HideReason.TOOL);
     }
 
-
-    // ------------------------------------------------------------------ Command palette tile
-    //
-    // The Command palette button (Dock card Options, pref dock_command_palette_button, one switch
-    // for both halves): the apps row's trailing slot (PaletteTilePolicy), with any Dock design.
-    // A tap opens the palette with the keyboard raised, as the Search field's does.
-
-    @Nullable private android.content.SharedPreferences mPaletteTileStore;
-    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener
-        mPaletteTileKnob = (preferences, key) -> {
-            if ((com.termux.app.surfaces.cards.DockCard.KEY_COMMAND_PALETTE_BUTTON.equals(key)
-                || com.termux.app.surfaces.cards.DockCard.KEY_FLOAT_TERMINAL_BUTTON.equals(key)
-                || com.termux.app.surfaces.cards.DockCard.KEY_COMMAND_PALETTE_COLUMN.equals(key)
-                || com.termux.app.surfaces.cards.DockCard.KEY_FLOAT_TERMINAL_COLUMN.equals(key))
-                // Qualified: a field initialiser's lambda may not name mHost before the constructor sets it.
-                && SheetsController.this.mHost.hasSuggestionBarView()) {
-                // The row takes or gives back the slot, and the dock is dressed again.
-                SheetsController.this.mHost.restyleDockSurface();
-            }
-        };
-
-    public void syncPaletteTile(@NonNull com.termux.app.SuggestionBarView bar) {
-        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
-            mHost.preferences();
-        android.content.SharedPreferences store =
-            preferences == null ? null : preferences.getSharedPreferences();
-        if (store != null && mPaletteTileStore != store) {
-            if (mPaletteTileStore != null)
-                com.termux.shared.settings.preferences.PreferenceDraft.unlisten(mPaletteTileStore, mPaletteTileKnob);
-            com.termux.shared.settings.preferences.PreferenceDraft.listen(store, mPaletteTileKnob);
-            mPaletteTileStore = store;
-        }
-        boolean on = store == null
-            ? com.termux.app.surfaces.cards.DockCard.DEFAULT_COMMAND_PALETTE_BUTTON
-            : com.termux.shared.settings.preferences.SharedPreferencesPreview.readsFor(store).getBoolean(com.termux.app.surfaces.cards.DockCard.KEY_COMMAND_PALETTE_BUTTON,
-                com.termux.app.surfaces.cards.DockCard.DEFAULT_COMMAND_PALETTE_BUTTON);
-        // Its column is one for every layout; absent, the row's last.
-        int column = store == null ? com.termux.app.dock.PaletteTilePolicy.DEFAULT_COLUMN
-            : com.termux.shared.settings.preferences.SharedPreferencesPreview.readsFor(store).getInt(com.termux.app.surfaces.cards.DockCard.KEY_COMMAND_PALETTE_COLUMN,
-                com.termux.app.dock.PaletteTilePolicy.DEFAULT_COLUMN);
-        bar.setPaletteTile(on, column,
-            on ? () -> getCommandPaletteController().open() : null);
-        // New float terminal: the same float the Terminal entry's New float here opens.
-        boolean floatOn = store != null && com.termux.shared.settings.preferences.SharedPreferencesPreview.readsFor(store).getBoolean(
-            com.termux.app.surfaces.cards.DockCard.KEY_FLOAT_TERMINAL_BUTTON,
-            com.termux.app.surfaces.cards.DockCard.DEFAULT_FLOAT_TERMINAL_BUTTON);
-        int floatColumn = store == null ? com.termux.app.dock.PaletteTilePolicy.DEFAULT_COLUMN
-            : com.termux.shared.settings.preferences.SharedPreferencesPreview.readsFor(store).getInt(com.termux.app.surfaces.cards.DockCard.KEY_FLOAT_TERMINAL_COLUMN,
-                com.termux.app.dock.PaletteTilePolicy.DEFAULT_COLUMN);
-        bar.setFloatTile(floatOn, floatColumn, floatOn ? mHost::openHomeFloatHere : null);
-    }
 
     // ================================================================== glass and shape
 

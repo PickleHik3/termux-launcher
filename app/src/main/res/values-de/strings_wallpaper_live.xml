@@ -5,6 +5,8 @@
     <string name="wallpaper_kind_shader">Shader</string>
     <string name="wallpaper_kind_label">Art des Hintergrundbilds</string>
     <string name="wallpaper_moving_needs_live_blur">Bewegte Hintergründe laufen, wenn „Live-Unschärfe“ unter Einstellungen › System › Glas an ist.</string>
+    <string name="wallpaper_live_blur_why">Bewegte Hintergründe laufen nur, wenn dies an ist.</string>
+    <string name="wallpaper_live_blur_off">Aus</string>
     <string name="shader_gallery_heading">Galerie</string>
     <string name="shader_gallery_offline">Die Galerie ist gerade nicht erreichbar</string>
     <string name="shader_gallery_tile">%1$s, aus der Galerie</string>

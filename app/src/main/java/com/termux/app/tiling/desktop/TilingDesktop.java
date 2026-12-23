@@ -31,6 +31,8 @@ import com.termux.app.tiling.LinuxRelaunch;
 import com.termux.app.tiling.LinuxWindowReturn;
 import com.termux.app.tiling.MaximisedLayout;
 import com.termux.app.tiling.ShownLayout;
+import com.termux.app.tiling.PaneOutcome;
+import com.termux.app.tiling.SplitOutcome;
 import com.termux.app.tiling.PaneProgram;
 import com.termux.app.tiling.SavedWorkspace;
 import com.termux.app.tiling.HomePlacePolicy;
@@ -939,12 +941,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return workspace == null ? Collections.emptyList() : workspace.panes();
     }
 
-    /** How many panes the Workspace a slide from Home comes to holds, whichever place is in front. */
-    public int nextWorkspacePanes() {
-        TilingWorkspace next = mStack.workspace(1);
-        return next == null ? 0 : next.panes().size();
-    }
-
     /**
      * The minimised panes of the place in front, in the order they stand: a Workspace's, or the
      * Floats of the Home page shown. Each waits as a pill above the Dock.
@@ -1537,6 +1533,58 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             || workspace.isDisplayPlace()) return null;
         Windows.Metrics metrics = metrics();
         return goesBeside(otherWay, windowsOf(workspace, metrics), metrics, focused);
+    }
+
+    /**
+     * What {@link #split()} ({@code otherWay}: the other way) would do now: the way it would go, or
+     * what it does where nothing splits. A hint shows this, so it shows what the key then does.
+     */
+    @NonNull
+    public SplitOutcome splitOutcome(boolean otherWay) {
+        Boolean beside = splitGoesBeside(otherWay);
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        if (beside == null) {
+            return workspace == null || workspace.isDisplayPlace() || workspace.panes().isEmpty()
+                ? SplitOutcome.NEW_WINDOW : SplitOutcome.NEW_TERMINAL;
+        }
+        Windows.Metrics metrics = metrics();
+        boolean room = workspace != null
+            && Windows.split(windowsOf(workspace, metrics), mStack.focusedPaneId(), SPLIT_PROBE, beside, metrics) != null;
+        return !room ? SplitOutcome.NO_ROOM : beside ? SplitOutcome.BESIDE : SplitOutcome.BELOW;
+    }
+
+    /**
+     * What {@code command} (Float, Pop out, Maximise or Full screen) would do now to the pane in
+     * front, as the command itself reads it.
+     */
+    @NonNull
+    public PaneOutcome paneOutcome(@NonNull TilingInput.Command command) {
+        long id = mStack.focusedPaneId();
+        TilingPane pane = mDestroyed || !isWorkspaceInFront() || id == TilingStack.NO_PANE ? null : mStack.pane(id);
+        if (pane == null) return PaneOutcome.NO_PANE;
+        TilingWorkspace workspace = mStack.workspace(currentLevel());
+        // The Display place's pane fills it: it does not float.
+        boolean tiled = workspace != null && workspace.isDisplayPlace();
+        switch (command) {
+            case FLOAT:
+                return pane.isFloat() ? PaneOutcome.PUTS_BACK : tiled ? PaneOutcome.REFUSED : PaneOutcome.DOES;
+            case POP_OUT:
+                return pane.isFloat() && pane.isPinned() ? PaneOutcome.NO_CHANGE
+                    : tiled && !pane.isFloat() ? PaneOutcome.REFUSED : PaneOutcome.DOES;
+            case MAXIMISE:
+                return pane.isFloat() ? PaneOutcome.REFUSED : pane.isMaximised() ? PaneOutcome.PUTS_BACK
+                    : pane.isMinimised() ? PaneOutcome.NO_PANE : PaneOutcome.DOES;
+            case TOGGLE_FULLSCREEN:
+                return frontFullScreen() ? PaneOutcome.PUTS_BACK : PaneOutcome.DOES;
+            default:
+                return PaneOutcome.NO_PANE;
+        }
+    }
+
+    /** Who the Workspace in front is ({@link TilingWorkspace#uid()}); 0 on Home. */
+    public long frontUid() {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        return workspace == null ? 0L : workspace.uid();
     }
 
     /** Along the tile's longer side, the other way when {@code otherWay}, and whichever way has room. */
@@ -2988,6 +3036,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mNavigating;
     }
 
+    /** Whether it is on only while a pane is carried by its tab; nobody turned it on. */
+    public boolean isNavigatingToCarry() {
+        return mNavigating && mNavigatingToCarry;
+    }
+
+    private boolean mNavigatingToCarry;
+
     /** The bar's four-arrow button: navigation mode on, or off again. */
     public void toggleNavigation() {
         setNavigating(!mNavigating);
@@ -3003,6 +3058,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void setNavigating(boolean on) {
         if (mDestroyed || mNavigating == on) return;
         mNavigating = on;
+        if (!on) mNavigatingToCarry = false;
         mNavCentre = currentLevel();
         mPanning = false;
         mView.setNavigating(on);
@@ -3064,6 +3120,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mPanning = false;
         if (mStack.pane(paneId) != null) mStack.focusPane(paneId);
         mNavigating = false;
+        mNavigatingToCarry = false;
         mView.setNavigating(false);
         placeChanged();
     }
@@ -3461,6 +3518,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     public boolean onTabHeld(long paneId) {
         if (mDestroyed || mStack.pane(paneId) == null) return false;
         // The hold picks the pane up as navigation mode's long press does: the mode goes on.
+        mNavigatingToCarry = !mNavigating;
         setNavigating(true);
         return mNavigating;
     }
@@ -4644,10 +4702,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // and none with Title bar position Off.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills || mLook.titleBarOff()
                 ? Collections.<ScrollingColumns.TabStrip>emptyList() : headersOf(live, tabbed.strips);
-            // Minimal: a bare pane alone in its Workspace says nothing over itself; a tab group keeps its tabs.
-            if (!mLook.titleOfLonePane() && layout.placements.size() == 1) {
-                headers.removeIf(header -> header.panes.length == 1 && bareIds.contains(header.shown));
-            }
             mHeaders.put(number, headers);
             // Maximize shows only where it would change the pane's bounds by more than the
             // pane gap (the room is the same viewport over() fills); a maximised pane shows Restore.

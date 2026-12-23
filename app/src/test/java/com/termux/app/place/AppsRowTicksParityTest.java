@@ -22,20 +22,11 @@ import org.junit.Test;
  */
 public class AppsRowTicksParityTest {
 
-    private static final boolean[] BOOLS = {false, true};
     private static final PageRef[] PAGES = {PageRef.HOME, PageRef.TERMINAL};
 
     @NonNull
     private static PlaceLayout front(@NonNull LayoutFixtures.Fixture f, @NonNull PageRef page) {
         return f.layoutOf(page);
-    }
-
-    /** The icons' centre in the band the dress gives the row while {@code front} is in front. */
-    private static float dressedCentre(@NonNull LayoutFixtures.Fixture f, @NonNull PageRef front,
-                                       @NonNull DockLayout rowsLayout) {
-        boolean next = DockGeometry.appsRowNextToCanvas(front(f, front), f.home, f.window);
-        return rowsLayout.appsIconCentreInBandPx(
-            PageTickStrip.ticksLeadRow(PlaceLayout.Edge.BOTTOM, next));
     }
 
     @Test public void aLaneRowIsOrderedByItsSidesLayoutFromEitherFront() {
@@ -62,29 +53,4 @@ public class AppsRowTicksParityTest {
         assertEquals(true, DockGeometry.appsRowNextToCanvas(f.window, f.home, f.window));
     }
 
-    @Test public void theSlidingRowsIconsStandWhereHomesRestAndItsCardPutThem() {
-        int checked = 0;
-        for (LayoutFixtures.Fixture f : LayoutFixtures.cardFixtures()) {
-            Side lane = StackLanes.laneSide(Element.APPS, f.home, f.window);
-            if (lane != Side.HOME) continue;
-            checked++;
-            for (boolean floating : BOOLS) {
-                // Home's rest as the row is sized and dressed by it while the Terminal is in
-                // front (TermuxActivity#noteLanes hands DockRows#setOtherLayout this), and as
-                // Home's own pass has it.
-                DockLayout parked = DockGeometry.compute(
-                    f.snapshot(PageRef.TERMINAL, floating).restOf(PageRef.HOME));
-                DockLayout home = DockGeometry.compute(f.snapshot(PageRef.HOME, floating));
-                // Where Home's card is cut (RestCards): Home's own layout's answer.
-                float card = home.appsIconCentreInBandPx(PageTickStrip.ticksLeadRow(
-                    PlaceLayout.Edge.BOTTOM, DockGeometry.appsRowNextToCanvas(f.home)));
-                String where = f.name + " floating=" + floating;
-                assertEquals(where + ": Home's rest", card,
-                    dressedCentre(f, PageRef.HOME, home), 0f);
-                assertEquals(where + ": sliding in from the Terminal", card,
-                    dressedCentre(f, PageRef.TERMINAL, parked), 0f);
-            }
-        }
-        assertTrue("some fixture stands Home's apps row in Home's lane", checked > 0);
-    }
 }

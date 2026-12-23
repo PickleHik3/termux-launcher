@@ -80,35 +80,6 @@ public final class GlassEffects {
         mParamsValid = false;
     }
 
-    /** Whether the dock's glass refracts: built once at least (never below Android 13). */
-    public boolean refracts() {
-        return mDockRefraction != null;
-    }
-
-    /**
-     * Lights the dock's glass at {@code x, y} (the effect's coordinates) at {@code intensity} and
-     * redraws it, as a key lens does; a key's lens holding the glass puts the light out instead
-     * and leaves its effect alone. Nothing before the glass refracts.
-     */
-    public void touch(float x, float y, float intensity) {
-        GlassRefraction.Program program = mDockRefraction;
-        if (program == null) return;
-        if (mHost.keyLensActive()) {
-            program.clearTouch();
-            return;
-        }
-        program.setTouch(x, y, GlassTouchLight.RADIUS_DP * mHost.density(), intensity);
-        rebuildForLens();
-    }
-
-    /** Puts the dock's touch light out, redrawing the glass unless a key's lens holds it. */
-    public void clearTouch() {
-        GlassRefraction.Program program = mDockRefraction;
-        if (program == null) return;
-        program.clearTouch();
-        if (!mHost.keyLensActive()) rebuildForLens();
-    }
-
     /**
      * Builds the dock's effect and remembers its params for {@link #rebuildForLens}. Null below
      * Android 13 or if the shader fails to compile, so the caller falls back to a plain blur.

@@ -60,6 +60,7 @@ final class NavigationGlyph extends Drawable {
     @NonNull private final Path mPath = new Path();
     private int mInk = 0xFFFFFFFF;
     private int mAccent = 0xFFFFFFFF;
+    private int mAlpha = 255;
     private boolean mLine;
     private float mRoomWidth;
     private float mRoomHeight;
@@ -175,7 +176,7 @@ final class NavigationGlyph extends Drawable {
     /** The bar's ink on its way to the accent by {@code lit}, at {@code strength} of its alpha. */
     private int ink(float lit, float strength) {
         int color = ColorUtils.blendARGB(mInk, mAccent, Math.max(0f, Math.min(1f, lit)));
-        return ColorUtils.setAlphaComponent(color, Math.round(((color >>> 24) & 0xFF) * strength));
+        return ColorUtils.setAlphaComponent(color, Math.round(((color >>> 24) & 0xFF) * strength * mAlpha / 255f));
     }
 
     /** The drawers ink every tool with its tint; a glyph drawn each frame needs no filter for it. */
@@ -186,6 +187,7 @@ final class NavigationGlyph extends Drawable {
 
     @Override
     public void setAlpha(int alpha) {
+        mAlpha = alpha;
     }
 
     @Override

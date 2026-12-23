@@ -103,7 +103,8 @@ same way: paste puts it in once, then the key goes back to the clipboard. Paste 
   **Use system default** goes back. With a custom font the space bar's icons keep the bundled
   symbols font.
 
-The floating and split keyboards of 1.x are gone; the keyboard has one docked form.
+**Form**, on the card's Layout tab, docks the keyboard along the bottom or lets it float. The split
+keyboard of 1.x is gone.
 
 ## Typing and feedback
 <!-- asked: how do I turn off key vibration? | keyboard clicks are driving me crazy | key sound vibrate -->

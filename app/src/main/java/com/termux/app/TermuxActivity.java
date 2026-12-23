@@ -112,14 +112,12 @@ import com.termux.app.settings.SettingsRefreshScreen;
 import com.termux.app.surfaces.SurfaceEditorController;
 import com.termux.app.launcher.animation.LauncherTransitionController;
 import com.termux.app.launcher.az.AzBarHostGeometry;
-import com.termux.app.launcher.az.AzFocusWriter;
 import com.termux.app.launcher.az.AzTabPolicy;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.drawer.AppDrawerGestureArbiter;
 import com.termux.app.launcher.drawer.AppDrawerPullGeometry;
 import com.termux.app.launcher.drawer.DockRailScrollView;
 import com.termux.app.launcher.paging.PageTickStrip;
-import com.termux.app.launcher.paging.PageTickStripView;
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.folder.FolderRenameController;
 import com.termux.app.launcher.folder.FolderRenameModel;
@@ -235,7 +233,7 @@ import juloo.keyboard2.Keyboard2View;
  * </ul>
  * about memory leaks.
  */
-public final class TermuxActivity extends AppCompatActivity implements ServiceConnection, SuggestionBarCallback,
+public final class TermuxActivity extends AppCompatActivity implements ServiceConnection, TypedSearchListener,
     com.termux.app.statusbar.GpuAccessSource {
 
     public static final String EXTRA_IN_APP_KEYBOARD_HEIGHT_ADJUST =
@@ -1150,8 +1148,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The modifier state the Dock's keys arm: one CTRL armed there is the one the terminal reads. */
     @NonNull private final ExtraKeyModifiers mExtraKeyModifiers = new ExtraKeyModifiers();
 
-    SuggestionBarView mSuggestionBarView;
-    private boolean mSuggestionBarExplicitSearchActive;
+    /** The launcher's apps for every surface that shows them: menus, folders, icons and launches. */
+    com.termux.app.launcher.AppShelf mAppShelf;
     AzScrubRowView mAzScrubRowView;
     /** The one rect {@code Band.AZ_STRIP} is measured with; see {@link #azStripRect}. */
     @NonNull private final Rect mAzGlassRect = new Rect();
@@ -1238,7 +1236,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final Runnable mPackageRefreshRunnable = () -> {
         boolean forceCatalogRefresh = mPackageRefreshForceCatalogReload;
         mPackageRefreshForceCatalogReload = false;
-        refreshSuggestionBarFromPackageState(forceCatalogRefresh);
+        refreshAppsFromPackageState(forceCatalogRefresh);
     };
     private final Runnable mLauncherCatalogWarmRunnable = this::runLauncherCatalogWarmup;
 
@@ -1464,7 +1462,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The bottom stack is built: before it, a geometry pass would size what is not there yet. */
     private boolean mAccessoryStackReady;
     private final Handler mAzGestureHandler = new Handler(Looper.getMainLooper());
-    private boolean mSuggestionBarInteractionActive = false;
     /** The A-Z scrub, the fan and its layers ({@link AzEngine}); built on first use. */
     @Nullable private AzEngine mAzEngine;
 
@@ -2573,7 +2570,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mAppliedWallpaperRenderZoomPercent = effectiveWallpaperRenderZoomPercent();
         mLauncherTransitionController = new LauncherTransitionController(this, mPreferences);
         setMargins();
-        setSuggestionBarView();
+        setUpAppShelf();
         mTermuxActivityRootView = findViewById(R.id.activity_termux_root_view);
         mTermuxActivityRootView.setActivity(this);
         mTermuxActivityRootView.setBottomMarginWriter(this::requestRootBottomMargin);
@@ -2711,7 +2708,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         landWall();
         setTerminalWindowBar();
         readyAccessoryStack();
-        syncPinnedAppsHost();
         initializeInAppKeyboard(savedInstanceState);
         // Only a fresh launch may enter adjust mode: after process death the system re-delivers
         // the original launch intent with the extra still set, which must not re-enter it.
@@ -2906,7 +2902,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mLastLaunchWasLauncherEntry = true;
         }
         if (mLauncherTransitionController != null) {
-            mLauncherTransitionController.maybeHandleGestureContract(intent, mSuggestionBarView,
+            mLauncherTransitionController.maybeHandleGestureContract(intent,
                 getWindow().getDecorView(), isAppDrawerOpen());
         }
         if (isLauncherHomeIntent(intent)) {
@@ -3022,9 +3018,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // back to Home keeps the page the user left.
             if (mControlBar != null) mControlBar.resetAppPage();
         }
-        if (mSuggestionBarView != null) {
-            mSuggestionBarView.resetTransientVisualState();
-        }
         mGeometry.request(GeometryScheduler.Reason.HOME, GeometryScheduler.ResizePolicy.NONE);
         mChrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
     }
@@ -3043,6 +3036,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logDebug(LOG_TAG, "onStart");
     
         if (mIsInvalidState) return;
+        if (mLiveWallpaperHost != null) mLiveWallpaperHost.onWindowBack();
         // Clears what the removed live wallpaper left behind: a stored choice, a black lock screen.
         com.termux.app.chrome.wallpaper.WallpaperSlots.dropRetiredLiveWallpapers(this);
 
@@ -3063,8 +3057,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mIsVisible = true;
         reclaimTerminalSessionClient();
         resetInheritedImeLayoutState();
-        if (mSuggestionBarView != null) {
-            mSuggestionBarView.setHostVisible(true);
+        if (mAppShelf != null) {
+            mAppShelf.setHostVisible(true);
             scheduleLauncherCatalogWarmup();
         }
         if (mPendingBootstrapOnStart && mTermuxService != null && mTermuxService.isTermuxSessionsEmpty()) {
@@ -3122,9 +3116,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mCatalogueUiRefreshOwed = false;
             // The letters follow the catalogue; the forced pass that syncs them ran data-only.
             syncAzScrubLettersAndTint();
-            scheduleSuggestionBarPackageRefresh(false, false);
+            schedulePackageRefresh(false, false);
         }
-        refreshSuggestionBarIfLauncherCatalogChanged();
+        refreshAppsIfLauncherCatalogChanged();
         getWindow().getDecorView().post(() -> LauncherCtlApiServer.getInstance().ensureStartedAsync(getApplicationContext()));
         // An editor left open under another activity (the Keyboard theme page it opened) is the
         // same session on the way back: restated, never closed or reverted.
@@ -3291,7 +3285,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mVoiceCardEdit.onWindowTouch(ev.getActionMasked(), ev.getRawX(), ev.getRawY());
         if (mScene != null) mScene.onWindowTouch(ev);
         mDock.feedDockPlank(ev);
-        mDock.feedDockTouchLight(ev);
         if (!mAzTabTouch) feedTerminalPlank(ev);
         if (!mAzTabTouch && touchBeganOverTerminal(ev))
             mKeybindHintPresenter.onTerminalTouch(ev);
@@ -3502,8 +3495,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 | ChromeRenderer.SCOPE_ACCESSORY_RENDER | ChromeRenderer.SCOPE_BLUR_HEALTH);
         }
         refreshPrivilegedBackendIfNeeded();
-        if (mSuggestionBarView != null) {
-            mSuggestionBarView.post(() -> azEngine().updateAzOverflowAffordance());
+        if (mAppShelf != null) {
+            mAzGestureHandler.post(() -> azEngine().updateAzOverflowAffordance());
         }
 
         // Check if a crash happened on last run of the app or if a plugin crashed and show a
@@ -7698,14 +7691,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return lookPageId(com.termux.app.place.SeamDress.Surface.STACK);
     }
 
-    /**
-     * The half the wall rests on, or the one a crossing is arriving at: what a layer that opens
-     * over whatever is in front (drawer, sheets, the suggestion bar) wears.
-     */
-    private int restingPage() {
-        return stackLookPage();
-    }
-
     /** The page whose half the stack wears: the committed one, except across the seam. */
     @NonNull
     private com.termux.app.page.PageKind stackDressPage() {
@@ -7779,7 +7764,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             setTerminalToolbarHeight(true);
             refreshTerminalWindowBar();
             if (mInAppKeyboard != null) { mInAppKeyboard.onPreferencesReloaded(); syncKeyboardHandleApplies(); }
-            applySuggestionBarSurfaceStyling();
+            applyAppShelfStyling();
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME
                 | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
         } finally {
@@ -11546,7 +11531,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             dockRowsUnion());
         Trace.endSection();
         if (state.toolbarShown && !state.appsRowEnabled) {
-            mSuggestionBarExplicitSearchActive = false;
             // The letters keep their scrub without the apps row — it just shows its matches on the
             // floating strip instead — so only drop the gesture when the letters are gone too.
             // Standing on another edge is not gone: the row here is empty, the bar is elsewhere.
@@ -11887,7 +11871,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mLastDisplayCutoutInsetLeft = cutoutInsets.left;
         mLastDisplayCutoutInsetRight = cutoutInsets.right;
         syncStatusRowKeepOut(insetsCompat);
-        syncPinnedAppsHost();
         syncAzBarHosts();
         syncOffDockPlank(arrangement().layout());
         // The arithmetic below counts the bands on each edge, so the bars stand in their stacks
@@ -13130,8 +13113,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTermuxTerminalViewClient.onStop();
         if (mInAppKeyboard != null)
             mInAppKeyboard.onStop();
-        if (mSuggestionBarView != null) {
-            mSuggestionBarView.setHostVisible(false);
+        if (mAppShelf != null) {
+            mAppShelf.setHostVisible(false);
         }
         removeTermuxActivityRootViewGlobalLayoutListener();
         removeAccessoryKeyboardLayoutListener();
@@ -13426,8 +13409,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mUnclaimedDisplayListener = null;
         }
         clearAccessoryRenderEffectBackdrop();
-        if (mSuggestionBarView != null) {
-            mSuggestionBarView.releaseResources();
+        if (mAppShelf != null) {
+            mAppShelf.releaseResources();
         }
         if (isChangingConfigurations()) TermuxService.expectActivityBack();
         if (mTermuxService != null) {
@@ -13708,7 +13691,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         rebuildDrawerSessions();
         final Intent intent = getIntent();
         if (mLauncherTransitionController != null) {
-            mLauncherTransitionController.maybeHandleGestureContract(intent, mSuggestionBarView,
+            mLauncherTransitionController.maybeHandleGestureContract(intent,
                 getWindow().getDecorView(), isAppDrawerOpen());
         }
         setIntent(null);
@@ -13963,10 +13946,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logWarn(LOG_TAG, "Resetting launcher UI before in-place empty-session recovery from " + reason);
         if (mSheets.terminalActionsSheetIfBuilt() != null) mSheets.terminalActionsSheetIfBuilt().closeImmediately();
         if (mSheets.terminalSheetIfBuilt() != null) mSheets.terminalSheetIfBuilt().dismissImmediately();
-        if (mSuggestionBarView != null) {
-            mSuggestionBarView.resetTransientVisualState();
-            mSuggestionBarView.clearAzPreview();
-        }
         azEngine().stopAzEdgePagingLoop();
         azEngine().cancelAzOverflowRefresh();
         mAzGestureHandler.removeCallbacks(mPackageRefreshRunnable);
@@ -14074,7 +14053,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ViewUtils.setLayoutMarginsInDp(relativeLayout, marginHorizontal, marginVertical, marginHorizontal, marginVertical);
     }
 
-    private void setSuggestionBarView() {
+    private void setUpAppShelf() {
         final FrameLayout appsBarContainer = findViewById(R.id.apps_bar_viewpager);
         mAzScrubRowView = findViewById(R.id.apps_bar_az_row);
         mLauncherAzGestureFxUnderlayView = findViewById(R.id.apps_bar_az_fx_underlay);
@@ -14114,52 +14093,34 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
 
-        // The bar lives one level down, inside the plank transform layer, so the dock physics can
-        // tilt and shift the icons without fighting the bar's own page-switch transforms or the
-        // drawer's lift translation on the pager itself.
-        FrameLayout appsBarPlankLayer = findViewById(R.id.apps_bar_plank_layer);
-        final ViewGroup appsBarHost = appsBarPlankLayer != null ? appsBarPlankLayer : appsBarContainer;
-
-        if (mSuggestionBarView == null) {
-            LayoutInflater inflater = LayoutInflater.from(TermuxActivity.this);
-            mSuggestionBarView = (SuggestionBarView) inflater.inflate(R.layout.suggestion_bar, appsBarHost, false);
-        } else if (mSuggestionBarView.getParent() instanceof ViewGroup) {
-            ((ViewGroup) mSuggestionBarView.getParent()).removeView(mSuggestionBarView);
+        if (mAppShelf == null) {
+            mAppShelf = new com.termux.app.launcher.AppShelf(
+                findViewById(R.id.activity_termux_root_relative_layout));
+            mAppShelf.attach();
         }
 
-        if (mSuggestionBarView.getParent() != appsBarHost) {
-            appsBarHost.removeAllViews();
-            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            );
-            appsBarHost.addView(mSuggestionBarView, params);
-        }
-
-        mSuggestionBarView.setLookPageSupplier(this::restingPage);
-        mSuggestionBarView.setAppDataProvider(mLauncherAppDataProvider);
-        mSuggestionBarView.setConfigRepository(mLauncherConfigRepository);
-        mSuggestionBarView.setAppCatalogChangedListener(() -> {
+        mAppShelf.setAppDataProvider(mLauncherAppDataProvider);
+        mAppShelf.setConfigRepository(mLauncherConfigRepository);
+        mAppShelf.setAppCatalogChangedListener(() -> {
             syncAzScrubLettersAndTint();
-            syncPinnedAppsHost();
             refreshFrequentApps();
         });
-        mSuggestionBarView.setHiddenAppsChangedListener(() -> {
+        mAppShelf.setHiddenAppsChangedListener(() -> {
             refreshFrequentApps();
             if (mSheets.appDrawerControllerIfBuilt() != null) {
                 mSheets.appDrawerControllerIfBuilt().onAppCatalogChanged();
             }
         });
-        mSuggestionBarView.setEditDockListener(mSurfaceLongPress::editDock);
+        mAppShelf.setEditDockListener(mSurfaceLongPress::editDock);
         // The app menu's Pin: the drawer gets out of the dock's way, then the pin grows into it.
-        mSuggestionBarView.setPinLanding((entry, commit) -> {
+        mAppShelf.setPinLanding((entry, commit) -> {
             if (mControlBar != null) mControlBar.expectPinArrival(entry.appRef.stableId());
             com.termux.app.launcher.drawer.AppDrawerController drawer = mSheets.appDrawerControllerIfBuilt();
             if (drawer != null) drawer.closeThen(commit);
             else commit.run();
         });
         // The app menu's Add to Home, offered while there are Home pages to take the icon.
-        mSuggestionBarView.setAddToHomeListener(new SuggestionBarView.AddToHomeListener() {
+        mAppShelf.setAddToHomeListener(new com.termux.app.launcher.AppShelf.AddToHomeListener() {
             @Override public boolean canAddToHome() { return mWidgetPaneController != null; }
             @Override public void onAddToHome(
                     @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
@@ -14183,33 +14144,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mWidgetPaneController.openPicker(entry.appRef.packageName);
             }
         });
-        // An icon lifted out of the dock goes to Home the way one from the drawer does, and the
-        // drop targets come up where Home's own drag puts them.
-        wirePageTicks();
-        mSuggestionBarView.setAzFocusSink(new SuggestionBarView.AzFocusSink() {
-            private final AzFocusWriter writer = new AzFocusWriter();
-            @Override public void focus(@NonNull View target, boolean bounce) {
-                writer.focus(target, bounce);
-            }
-            @Override public void clear() { writer.clear(); }
-        });
-        mSuggestionBarView.setLiftHost(new SuggestionBarView.LiftHost() {
+        // A shortcut carried out of the app menu goes to Home the way an icon from the drawer does.
+        mAppShelf.setLiftHost(new com.termux.app.launcher.AppShelf.LiftHost() {
             @Override @Nullable
             public com.termux.app.launcher.widget.HomeAppDrop.Target homeAppDropTarget() {
                 return mWidgetPaneController == null ? null : mHomeAppDropTarget;
             }
-            @Override public boolean dropTargetBand(@NonNull android.graphics.Rect out) {
-                return TermuxActivity.this.dropTargetBand(out);
-            }
-            @Override @Nullable public TerminalDress.Source dropTargetDress() {
-                return terminalDressSource();
-            }
             @Override public boolean reducedMotion() { return isReducedMotionEnabled(); }
-            @Override @NonNull public com.termux.app.dock.LiftSourceSlot.Shade<View> liftSourceShade() {
-                return com.termux.app.dock.LiftSourceShade.ALPHA;
-            }
         });
-        mSuggestionBarView.setFolderRenameHost(new SuggestionBarView.FolderRenameHost() {
+        mAppShelf.setFolderRenameHost(new com.termux.app.launcher.AppShelf.FolderRenameHost() {
             @Override public void beginFolderRename(long revision, @NonNull String folderId,
                                                    @NonNull String title,
                                                    @NonNull FolderRenameTitleView titleView) {
@@ -14224,95 +14167,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mSheets.isFolderRenameTypingTouch(rawX, rawY);
             }
         });
-        mSuggestionBarView.setNotificationPopupInteractionListener(
-            new SuggestionBarView.NotificationPopupInteractionListener() {
-                @Override
-                public void onNotificationPopupShown() {
-                    if (mInAppKeyboard != null)
-                        mInAppKeyboard.beginExternalTextInput();
-                }
-
-                @Override
-                public void onNotificationPopupDismissed() {
-                    if (mInAppKeyboard != null)
-                        mInAppKeyboard.endExternalTextInput();
-                }
-
-                @Override
-                public void onSystemImeRequested() {
-                    TermuxActivity.this.onSystemImeRequested();
-                }
-            });
-        mSuggestionBarView.setLaunchRippleListener((packageName, icon, sourceView) -> {
+        mAppShelf.setSystemImeRequest(TermuxActivity.this::onSystemImeRequested);
+        mAppShelf.setLaunchRippleListener((packageName, icon, sourceView) -> {
             // Every launch off the dock, the drawer and a folder comes through here.
             playAppLaunchRipple(packageName, icon, sourceView);
         });
-        mSuggestionBarView.setAppDrawerGestureListener(
-            new SuggestionBarView.AppDrawerGestureListener() {
-                @Override
-                public boolean isAppDrawerEnabled() {
-                    return true;
-                }
-
-                @Override
-                public boolean isSurfaceEditorActive() {
-                    return mSurfaceEditor.isActive();
-                }
-
-                @Override
-                public boolean isCommandPaletteOpen() {
-                    return mSheets.isCommandPaletteOpen();
-                }
-
-                @Override
-                public boolean isAppDrawerEngaged() {
-                    return mSheets.isAppDrawerEngaged();
-                }
-
-                @Override
-                public void onDrawerDragBegin(float downRawY) {
-                    // The row pulls down wherever it lies, but the plane grows out of the row
-                    // itself: off the dock that is the plank it stands on, not the dock's glass.
-                    PlaceLayout.Edge edge = arrangement().appsEdge();
-                    getAppDrawerController().beginDrag(downRawY,
-                        AppDrawerGestureArbiter.Pull.DOWN,
-                        AppDrawerPullGeometry.seedFor(edge));
-                }
-
-                @Override
-                public void onDrawerDrag(float rawY) {
-                    getAppDrawerController().updateDrag(rawY);
-                }
-
-                @Override
-                public void onDrawerDragEnd(float velocityPxPerSec) {
-                    getAppDrawerController().endDrag(velocityPxPerSec);
-                }
-
-                @Override
-                public void onDrawerDragCancel() {
-                    getAppDrawerController().cancelDrag();
-                }
-            });
-        // Only when the controller already exists: the row is also registered by the lazy accessor
-        // itself, so an install that never pulls the drawer down still never builds one.
-        if (mSheets.appDrawerControllerIfBuilt() != null)
-            mSheets.appDrawerControllerIfBuilt().setDockChoreographyTarget(mSuggestionBarView);
-        // The dock's geometry first: the preferences pass below renders the row, and a row
-        // rendered before it knows its icon size builds every slot at a fallback size.
         mDock.applyDockLayout(mDock.getDockLayout(), arrangement().layout());
-        applySuggestionBarPreferences();
-        if (isLauncherCatalogEnabled()) {
-            mSuggestionBarView.reload();
-        }
-        mSuggestionBarView.post(() -> {
-            if (mSuggestionBarView == null || !mIsVisible || !isLauncherCatalogEnabled()) {
-                return;
-            }
-            scheduleLauncherCatalogWarmup();
+        applyAppShelfPreferences();
+        mAzGestureHandler.post(() -> {
+            if (mIsVisible && isLauncherCatalogEnabled()) scheduleLauncherCatalogWarmup();
         });
         if (mTermuxTerminalViewClient != null) {
-            mTermuxTerminalViewClient.setSuggestionBarCallback(this);
+            mTermuxTerminalViewClient.setTypedSearchListener(this);
         }
 
         if (mAzScrubRowView != null) {
@@ -14365,8 +14231,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mAzBarEdge;
         }
 
-        @Nullable @Override public SuggestionBarView suggestionBar() {
-            return mSuggestionBarView;
+        @Nullable @Override public com.termux.app.launcher.AppShelf appShelf() {
+            return mAppShelf;
         }
 
         @Nullable @Override public LauncherAzGestureFxView underlay() {
@@ -14379,10 +14245,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable @Override public LauncherAzGestureFxView labelOverlay() {
             return mLauncherAzGestureFxLabelOverlayView;
-        }
-
-        @Override public void suggestionBarInteractionEnded() {
-            mSuggestionBarInteractionActive = false;
         }
 
         @Override public void lockScreenFromAzDoubleTap() {
@@ -14398,7 +14260,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // pull tab stands alone.
             if (mControlBar == null || !azJoinedRowServes()) return null;
             return mControlBar.azPinnedRow(TermuxActivity.this::azDeckTile, entry -> {
-                if (mSuggestionBarView != null && !mEditMode.isOpen()) mSuggestionBarView.launchAzStripEntry(entry);
+                if (mAppShelf != null && !mEditMode.isOpen()) mAppShelf.launchAzStripEntry(entry);
             });
         }
     }
@@ -14504,7 +14366,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? taskInfo.taskId : taskInfo.id;
     }
 
-    private char getSuggestionBarSplitChar() {
+    private char searchPrefixChar() {
         if (mPreferences == null) {
             return ' ';
         }
@@ -14519,7 +14381,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * package scans running and the icon caches filling under a terminal-only install whose row
      * was hidden everywhere.
      */
-    private boolean isSuggestionBarEnabled() {
+    private boolean dockShowsApps() {
         return mPreferences != null
             && arrangement().appsShown();
     }
@@ -15063,8 +14925,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         updateViewPadding(host, pad, 0, pad, 0);
         row.setBarEdge(edge);
         row.setRestingAlpha(azShowMode().restingAlpha());
-        if (mSuggestionBarView != null)
-            row.setVisibleLetters(new LinkedHashSet<>(mSuggestionBarView.getAvailableAzLetters()));
+        if (mAppShelf != null)
+            row.setVisibleLetters(new LinkedHashSet<>(mAppShelf.getAvailableAzLetters()));
         if (mAzScrubRowView != null && mAzScrubRowView != row
             && row.getCurrentTextColor() != mAzScrubRowView.getCurrentTextColor())
             row.setTextColor(mAzScrubRowView.getCurrentTextColor());
@@ -15096,68 +14958,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private boolean isLauncherCatalogEnabled() {
-        return isSuggestionBarEnabled() || isAzIndexEnabled();
+        return dockShowsApps() || isAzIndexEnabled();
     }
 
-    public boolean shouldProcessSuggestionBarKeyEvent(int keyCode) {
-        com.termux.app.controlbar.TrmxPrefixSearch trmx = trmxPrefixSearch();
-        if (trmx != null) {
-            return (keyCode == android.view.KeyEvent.KEYCODE_DEL
-                || keyCode == android.view.KeyEvent.KEYCODE_ENTER) && trmx.listeningKey();
-        }
-        if (!isSuggestionBarEnabled() || mSuggestionBarView == null) {
-            return false;
-        }
-        if (keyCode == android.view.KeyEvent.KEYCODE_DEL || keyCode == android.view.KeyEvent.KEYCODE_ENTER) {
-            return mSuggestionBarExplicitSearchActive || mSuggestionBarView.isSearchSurfaceActive();
-        }
-        return false;
+    public boolean typedSearchTakesKey(int keyCode) {
+        com.termux.app.controlbar.TrmxPrefixSearch search = trmxPrefixSearch();
+        return search != null && (keyCode == android.view.KeyEvent.KEYCODE_DEL
+            || keyCode == android.view.KeyEvent.KEYCODE_ENTER) && search.listeningKey();
     }
 
     /** Consumes navigation only while a literal app-search command is visible in the normal buffer. */
     private boolean handleTerminalAppSearchKey(int keyCode) {
-        com.termux.app.controlbar.TrmxPrefixSearch trmx = trmxPrefixSearch();
-        if (trmx != null) return trmx.onKeyDown(keyCode);
-        if (mTerminalView == null || mSuggestionBarView == null) return false;
-        boolean literalMode = mSuggestionBarExplicitSearchActive
-            && mTerminalView.isCurrentInputAppSearchMode();
-        TerminalAppSearchKeyDecision.Action action = TerminalAppSearchKeyDecision.decide(
-            literalMode, mTerminalView.isAlternateBufferActive(),
-            mSuggestionBarView.getTerminalSearchResultCount(), keyCode);
-        switch (action) {
-            case PREVIOUS:
-                return mSuggestionBarView.moveTerminalSearchFocus(-1);
-            case NEXT:
-                return mSuggestionBarView.moveTerminalSearchFocus(1);
-            case LAUNCH:
-                mSuggestionBarExplicitSearchActive = false;
-                return mSuggestionBarView.launchFocusedTerminalSearchEntry();
-            case EXIT:
-                mSuggestionBarExplicitSearchActive = false;
-                mSuggestionBarView.clearTerminalSearchFocus();
-                mSuggestionBarView.reloadWithInput("", mTerminalView);
-                return false;
-            default:
-                if (mSuggestionBarExplicitSearchActive && !literalMode) {
-                    mSuggestionBarExplicitSearchActive = false;
-                    mSuggestionBarView.clearTerminalSearchFocus();
-                }
-                return false;
-        }
+        com.termux.app.controlbar.TrmxPrefixSearch search = trmxPrefixSearch();
+        return search != null && search.onKeyDown(keyCode);
     }
 
-    public boolean shouldProcessSuggestionBarCodePoint(int codePoint, boolean ctrlDown) {
-        com.termux.app.controlbar.TrmxPrefixSearch trmx = trmxPrefixSearch();
-        if (trmx != null) return !ctrlDown && trmx.listening(codePoint);
-        if (ctrlDown || !isSuggestionBarEnabled() || mSuggestionBarView == null) {
-            return false;
-        }
-        if (mSuggestionBarExplicitSearchActive || mSuggestionBarView.isSearchSurfaceActive()) {
-            return true;
-        }
-        char[] chars = Character.toChars(codePoint);
-        char prefix = getSuggestionBarSplitChar();
-        return prefix != ' ' && chars.length == 1 && chars[0] == prefix;
+    public boolean typedSearchTakesCodePoint(int codePoint, boolean ctrlDown) {
+        com.termux.app.controlbar.TrmxPrefixSearch search = trmxPrefixSearch();
+        return search != null && !ctrlDown && search.listening(codePoint);
     }
 
     public boolean shouldDelaySoftKeyboardShowOnResume() {
@@ -15312,7 +15130,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return key * 1_000_003L + value;
     }
 
-    static int calculateSuggestionBarMaxButtons(DisplayMetrics displayMetrics) {
+    static int dockSlotsThatFit(DisplayMetrics displayMetrics) {
         if (displayMetrics == null) {
             return 1;
         }
@@ -15326,7 +15144,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The dock styling a surface-editor tick can change, and nothing else. This is the per-frame
-     * body of a slider drag's glass preview: the full {@link #applySuggestionBarPreferences} also
+     * body of a slider drag's glass preview: the full {@link #applyAppShelfPreferences} also
      * reloads the app catalog and re-wires listeners, which is a rebuild of the whole dock row —
      * paying that once per frame was most of the editor's drag jank. The apps-per-page slider is
      * the one control whose preview really needs the row rebuilt, so a changed count still does.
@@ -15343,7 +15161,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mChrome == null) return;
         Trace.beginSection("Editor.glassDragTick");
         try {
-            applySuggestionBarSurfaceStyling();
+            applyAppShelfStyling();
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
             mFrames.flush("editor glass drag");
         } finally {
@@ -15351,44 +15169,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    private void applySuggestionBarSurfaceStyling() {
-        if (mSuggestionBarView == null || mPreferences == null) {
-            return;
-        }
-        // The row's sizes are the dock's to hand over (applyDockLayout), not the styling's.
-        mSuggestionBarView.setAppBarOpacity(dockOpacityPercent());
-        int blurRadiusDp = getEffectiveExtraKeysBlurRadius();
+    /** The glass the app menus and folder popups open on, by the dock's opacity, blur and tint. */
+    private void applyAppShelfStyling() {
+        if (mAppShelf == null || mPreferences == null) return;
+        mAppShelf.setAppBarOpacity(dockOpacityPercent());
         // Whether the wallpaper blurs here; the menus' own radius is the Sheets element's.
-        mSuggestionBarView.setBlurConfig(wallpaperSampleable(), blurRadiusDp);
-        mSuggestionBarView.setInheritedTintColor(resolveAccessoryGlassBaseColor());
-        int maxButtons = mDock.dockSlotCount(getResources().getDisplayMetrics());
-        if (mLastStyledDockButtonCount != Integer.MIN_VALUE
-            && maxButtons != mLastStyledDockButtonCount) {
-            applyDockButtonCountNow(maxButtons);
+        mAppShelf.setBlurConfig(wallpaperSampleable(), getEffectiveExtraKeysBlurRadius());
+        mAppShelf.setInheritedTintColor(resolveAccessoryGlassBaseColor());
+        int slots = mDock.dockSlotCount(getResources().getDisplayMetrics());
+        if (mLastStyledDockButtonCount != Integer.MIN_VALUE && slots != mLastStyledDockButtonCount) {
+            applyDockButtonCountNow(slots);
         }
     }
 
-    /**
-     * Gives the dock {@code count} slots and re-renders it at once. Reloading the catalogue alone
-     * left the old slots standing until something else rendered the row, so a count picked in the
-     * editor showed only after the next swipe.
-     */
+    /** Gives the dock {@code count} slots: a slot's share of the row is another icon size. */
     private void applyDockButtonCountNow(int count) {
         mLastStyledDockButtonCount = count;
-        mSuggestionBarView.setMaxButtonCount(count);
-        // A slot's share of the row is another icon now: the dock answers it before the render.
         updateAppLauncherBarHeight();
-        mSuggestionBarView.reloadAllApps();
-        String input = "";
-        if (mTerminalView != null && mSuggestionBarExplicitSearchActive) {
-            input = normalizeSuggestionBarInput(mTerminalView.getCurrentInput());
-        }
-        mSuggestionBarView.reloadWithInput(input, mTerminalView);
         azEngine().updateAzOverflowAffordance();
     }
 
-    private void applySuggestionBarPreferences() {
-        if (mSuggestionBarView == null || mPreferences == null) {
+    private void applyAppShelfPreferences() {
+        if (mAppShelf == null || mPreferences == null) {
             return;
         }
         if (mLauncherAppDataProvider == null) {
@@ -15404,60 +15206,31 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean iconPreferencesChanged = mLastLauncherIconPreferencesSignature != Integer.MIN_VALUE
             && mLastLauncherIconPreferencesSignature != iconPreferencesSignature;
         mLastLauncherIconPreferencesSignature = iconPreferencesSignature;
-        int maxButtons = mDock.dockSlotCount(getResources().getDisplayMetrics());
-        mSuggestionBarView.setMaxButtonCount(maxButtons);
-        mLastStyledDockButtonCount = maxButtons;
-        mSuggestionBarView.setDefaultButtons(new ArrayList<>());
-        mSuggestionBarView.setTextSize(10f);
-        mSuggestionBarView.setBandW(mPreferences.isAppLauncherBwIconsEnabled());
-        applySuggestionBarSurfaceStyling();
-        mSuggestionBarView.setNotificationBadgesEnabled(mPreferences.isAppLauncherNotificationDotsEnabled());
-        mSuggestionBarView.setNotificationDotsEverywhere(true);
-        // Reply is holding an icon.
-        mSuggestionBarView.setQuickReplySwipeEnabled(false);
+        mLastStyledDockButtonCount = mDock.dockSlotCount(getResources().getDisplayMetrics());
+        mAppShelf.setBandW(mPreferences.isAppLauncherBwIconsEnabled());
+        applyAppShelfStyling();
+        mAppShelf.setNotificationBadgesEnabled(mPreferences.isAppLauncherNotificationDotsEnabled());
         boolean rowHapticsEnabled = mPreferences.isAppLauncherRowHapticsEnabled();
-        mSuggestionBarView.setRowHapticsEnabled(rowHapticsEnabled);
+        mAppShelf.setRowHapticsEnabled(rowHapticsEnabled);
         if (mAzScrubRowView != null)
             mAzScrubRowView.setRowHapticsEnabled(rowHapticsEnabled);
-        mSuggestionBarView.setAppDataProvider(mLauncherAppDataProvider);
-        mSuggestionBarView.setConfigRepository(mLauncherConfigRepository);
-        // The Drawer tile, once the row has its pins to lay it out among.
-        syncDrawerTile();
-        mSuggestionBarView.setAppCatalogChangedListener(() -> {
-            syncAzScrubLettersAndTint();
-            syncPinnedAppsHost();
-            refreshFrequentApps();
-        });
-        mSuggestionBarView.setOverflowInteractionListener(new SuggestionBarView.OverflowInteractionListener() {
-            @Override
-            public void onOverflowInteractionChanged(boolean interacting) {
-                onSuggestionBarOverflowInteractionChanged(interacting);
-            }
-
-            @Override
-            public void onOverflowPagePositionChanged(float pagePosition) {
-                azEngine().updateAzOverflowAffordance();
-            }
-        });
+        mAppShelf.setAppDataProvider(mLauncherAppDataProvider);
+        mAppShelf.setConfigRepository(mLauncherConfigRepository);
         if (mLauncherTransitionController != null) {
             mLauncherTransitionController.onAnimationPreferenceUpdated();
         }
         if (!isLauncherCatalogEnabled()) {
-            mSuggestionBarExplicitSearchActive = false;
             azEngine().resetAzGestureState(true);
             azEngine().resetAzOverflowAffordanceState();
+            // The menus, folders and pins resolve apps on every page, with or without letters.
+            if (!mAppShelf.holdsCatalogue()) mAppShelf.reloadAllApps();
             return;
         }
         if (iconPreferencesChanged) {
-            mSuggestionBarView.refreshAllApps(null);
+            mAppShelf.refreshAllApps(null);
         } else {
-            mSuggestionBarView.reloadAllApps();
+            mAppShelf.reloadAllApps();
         }
-        String input = "";
-        if (mTerminalView != null && mSuggestionBarExplicitSearchActive) {
-            input = normalizeSuggestionBarInput(mTerminalView.getCurrentInput());
-        }
-        mSuggestionBarView.reloadWithInput(input, mTerminalView);
         syncAzScrubLettersAndTint();
     }
 
@@ -15476,78 +15249,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * is the durable source of truth; the broadcast is only a fast path.
      */
     private void refreshLauncherIconsIfPreferencesChanged() {
-        if (mSuggestionBarView == null || mPreferences == null) {
+        if (mAppShelf == null || mPreferences == null) {
             return;
         }
         int iconPreferencesSignature = computeLauncherIconPreferencesSignature();
         if (mLastLauncherIconPreferencesSignature == iconPreferencesSignature) {
             return;
         }
-        applySuggestionBarPreferences();
+        applyAppShelfPreferences();
     }
 
     private static int stringSignature(@Nullable String value) {
         return value == null ? 0 : value.hashCode();
     }
 
-    private void onSuggestionBarOverflowInteractionChanged(boolean interacting) {
-        mSuggestionBarInteractionActive = interacting;
-        azEngine().updateAzOverflowAffordance();
-    }
-
-    /** Where the dock's capsules were last measured on the wallpaper; reused. */
-    @NonNull private final Rect mTickGroundRect = new Rect();
-    @NonNull private final int[] mTickGroundLocation = new int[2];
-
-    /**
-     * The ground the page ticks are drawn on: the wallpaper behind them, with the bare-text ink
-     * Home's labels take there ({@link com.termux.app.chrome.WallpaperInk#bareInk}), where they
-     * stand over it ({@link PageTickStrip#standsOnWallpaper}); else the dock surface's
-     * {@code glass}, transparent before it is measured. A dress pass, never per frame.
-     */
-    private void syncPageTickGround(@Nullable OnGlass.Resolution glass) {
-        mTickGroundGlass = glass;
-        SuggestionBarView bar = mSuggestionBarView;
-        if (bar == null) return;
-        int surface = glass == null ? Color.TRANSPARENT : glass.surface;
-        int ink = glass == null ? Color.TRANSPARENT : glass.ink;
-        PageTickStripView strip = boundPageTickStrip();
-        boolean onWallpaper = false;
-        if (strip != null && strip.getWidth() > 0 && strip.getHeight() > 0) {
-            com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(strip, mTickGroundLocation,
-                mDockInkRootScratch);
-            mTickGroundRect.set(mTickGroundLocation[0], mTickGroundLocation[1],
-                mTickGroundLocation[0] + strip.getWidth(),
-                mTickGroundLocation[1] + strip.getHeight());
-            ChromeInk chromeInk = mChrome.ink();
-            onWallpaper = PageTickStrip.standsOnWallpaper(
-                strip.getId() == R.id.apps_bar_indicator_band,
-                mDock.appliedDockLayout().slabTopInsetPx > 0);
-            // The wallpaper behind them, or, on the slab with no A-Z answer to borrow, the
-            // dock's face as measured there.
-            int ground = onWallpaper ? chromeInk.wallpaperSample(mTickGroundRect)
-                : glass == null ? chromeInk.faceUnder(GlassBackdropCache.Band.DOCK, mTickGroundRect)
-                : Color.TRANSPARENT;
-            if (onWallpaper && Color.alpha(ground) == 0) ground = chromeInk.wallpaperFallback();
-            if (Color.alpha(ground) != 0) {
-                surface = OnGlass.opaque(ground);
-                ink = com.termux.app.chrome.WallpaperInk.bareInk(surface,
-                    com.termux.app.launcher.widget.HomeLabelInk.DARK_INK,
-                    com.termux.app.launcher.widget.HomeLabelInk.PALE_INK);
-            }
-        }
-        bar.setTickGround(surface, ink);
-    }
-
-    /** The A-Z answer the ticks last borrowed on the slab; re-read on the dock's dress pass. */
-    @Nullable private OnGlass.Resolution mTickGroundGlass;
-
     private void syncAzScrubLettersAndTint() {
-        if (!isAzIndexEnabled() || mAzScrubRowView == null || mSuggestionBarView == null) {
-            syncPageTickGround(null);
-            return;
-        }
-        Set<Character> letters = new LinkedHashSet<>(mSuggestionBarView.getAvailableAzLetters());
+        if (!isAzIndexEnabled() || mAzScrubRowView == null || mAppShelf == null) return;
+        Set<Character> letters = new LinkedHashSet<>(mAppShelf.getAvailableAzLetters());
         mAzScrubRowView.setVisibleLetters(letters);
         int base = resolveAzGestureAccentColor();
         OnGlass.Resolution glass = resolveAzGlass();
@@ -15572,11 +15290,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mAzScrubRowView.setInteractionAccentColor(base);
         mAzScrubRowView.setInteractionMode(AzScrubRowView.InteractionMode.WAVE_TRACK);
         mAzScrubRowView.setLockedInlineLetter(null);
-        // The same glass reaches the page ticks and the drawer's A-Z rope through the dock, which
-        // is the only thing either of them can ask.
-        mSuggestionBarView.setGlassInk(glass == null ? Color.TRANSPARENT : glass.surface,
+        // The same glass reaches the drawer's A-Z rope through the shelf, which is what it asks.
+        mAppShelf.setGlassInk(glass == null ? Color.TRANSPARENT : glass.surface,
             glass == null ? Color.TRANSPARENT : glass.ink);
-        syncPageTickGround(glass);
         // The orb carries the letter the finger is on, so it is read as a graphic and takes the
         // large-text tier. The edge bloom carries nothing — it is a bloom off the screen's rim —
         // so it takes the decoration tier and stays the quieter of the two, which is the relation
@@ -15683,10 +15399,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (azLettersOnWallpaper()) azOpacity = 0f;
         if (mChrome.glass().noteDockGlassUnder(GlassBackdropCache.Band.AZ_STRIP, azOpacity))
             syncAzScrubLettersAndTint();
-        // The capsules' ground follows the dock's dress even when the A-Z face did not move.
-        else syncPageTickGround(mTickGroundGlass);
         syncPromptLineInk(dockOpacity);
-        mDock.syncDockTilesInk(dockOpacity);
     }
 
     /**
@@ -15803,11 +15516,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.glass.LegibilityCorrection to =
             store.peek(thereKey, com.termux.app.glass.LegibilityBand.DOCK);
         if (from != null && to != null) {
-            // The tiles' glyphs and the prompt line drift on the same curve, each choosing its
-            // ink at either end on that end's face by its own rule.
-            mDock.beginTilesInkBlend(from.face(0), to.face(0),
-                mChrome.ink().target(OnGlass.TARGET_LARGE_TEXT));
-            mTilesInkBlendOn = true;
+            // The prompt line drifts on the same curve, its ink chosen at either end on that
+            // end's face.
             com.termux.app.dock.PromptLineFieldView field = mPromptLineField;
             if (field != null) {
                 field.beginInkBlend(from.face(0), to.face(0));
@@ -15840,7 +15550,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The control bar's tint correction layer at each end of the crossing, blended with its ink. */
     @androidx.annotation.ColorInt private int mBarTintHere;
     @androidx.annotation.ColorInt private int mBarTintThere;
-    private boolean mTilesInkBlendOn;
     private boolean mPromptInkBlendOn;
     private boolean mKeyboardBlendOn;
 
@@ -15853,7 +15562,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mControlBar.showTint(com.termux.app.controlbar.ControlBarLegibility.blend(mBarTintHere,
                 mBarTintThere, share));
         }
-        if (mTilesInkBlendOn) mDock.tilesInkBlend(share);
         if (mPromptInkBlendOn && mPromptLineField != null) mPromptLineField.setInkBlend(share);
         if (mKeyboardBlendOn && mInAppKeyboard != null) mInAppKeyboard.setGlassBlend(share);
         if (mDockFilterPlan.step(share)) dockGroundBlend(share);
@@ -16170,8 +15878,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             syncAzJoinedRowInk();
         }
         }
-        if (mTilesInkBlendOn) mDock.endTilesInkBlend();
-        mTilesInkBlendOn = false;
         if (mPromptInkBlendOn && mPromptLineField != null) mPromptLineField.endInkBlend();
         mPromptInkBlendOn = false;
         if (mKeyboardBlendOn && mInAppKeyboard != null) mInAppKeyboard.endGlassBlend();
@@ -16360,10 +16066,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
-    private void applySuggestionBarInputChar() {
+    private void applySearchPrefix() {
         if (mTerminalView == null || mPreferences == null)
             return;
-        mTerminalView.setSplitChar(getSuggestionBarSplitChar());
+        mTerminalView.setSplitChar(searchPrefixChar());
     }
 
     public void addTermuxActivityRootViewGlobalLayoutListener() {
@@ -16379,7 +16085,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Set termux terminal view and session clients
         mTermuxTerminalSessionActivityClient = createTermuxTerminalSessionClient();
         mTermuxTerminalViewClient = createTermuxTerminalViewClient(mTermuxTerminalSessionActivityClient);
-        mTermuxTerminalViewClient.setSuggestionBarCallback(this);
+        mTermuxTerminalViewClient.setTypedSearchListener(this);
         // Bindings are typed under the leader the settings name, and follow it when it changes.
         com.termux.app.terminal.keybind.LeaderSetting.follow(this);
         // The launcher keyboard's layout follows keyboard.layout at once.
@@ -16431,7 +16137,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 currentWallPlace() != com.termux.app.page.PageKind.TERMINAL);
         }
         syncTerminalWallpaperRenderingMode();
-        applySuggestionBarInputChar();
+        applySearchPrefix();
         if (mTermuxTerminalViewClient != null)
             mTermuxTerminalViewClient.onCreate();
         if (mTermuxTerminalSessionActivityClient != null)
@@ -16962,11 +16668,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         String depthMake = intent.getStringExtra(com.termux.app.chrome.wallpaper.DepthEffects.EXTRA_MAKE);
         intent.removeExtra(com.termux.app.chrome.wallpaper.DepthEffects.EXTRA_MAKE);
         com.termux.app.chrome.wallpaper.DepthEffects.offerResume(depthMake);
-        com.termux.app.editmode.EditModeController.Card card =
-            extra == null ? null : com.termux.app.editmode.EditModeDoor.cardOf(extra);
         // A cold start delivers the intent before the window's layers are built.
         View root = findViewById(R.id.activity_termux_root_view);
-        Runnable open = () -> mEditMode.open(card);
+        Runnable open = () -> mEditMode.openAt(extra);
         if (root != null) root.post(open);
         else open.run();
     }
@@ -17856,7 +17560,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mPreferences.setAppLauncherBwIconsEnabled(
                             com.termux.app.editmode.EditSession.ON.equals(value));
                         // The icons are resolved again in the background (the pack signature moved).
-                        applySuggestionBarPreferences();
+                        applyAppShelfPreferences();
                         break;
                     case DOCK_FORM:
                         // As the Appearance editor's Style: stored, then the chrome dressed again from it.
@@ -18359,7 +18063,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void applyDockButtonCount(int count) {
-            if (mSuggestionBarView == null) return;
             applyDockButtonCountNow(count);
         }
 
@@ -18526,7 +18229,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mChrome.requestSync(ChromeRenderer.SCOPE_BACKDROPS | ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
             // Styling only: this runs once per frame of a drag, and the full preference apply
             // rebuilds the dock's whole app row.
-            applySuggestionBarSurfaceStyling();
+            applyAppShelfStyling();
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
         }
 
@@ -18748,10 +18451,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // the sheets' glass is built with: read again first (nothing when they did not
                 // move); the rest of the chrome redresses with the apply asked for below, once a frame.
                 if (mChrome != null) syncFancierGlassLook();
-                if (mControlBar != null) {
-                    mControlBar.setMinimal(wearsMinimal());
-                    mControlBar.restyle();
-                }
+                if (mControlBar != null) mControlBar.restyle();
                 if (mTilingDesktop != null) applyPaneLook();
                 if (mChrome == null) return;
                 // A fixed scheme's text stands on the windows' own Opacity and Tint.
@@ -19999,15 +19699,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private boolean azJoinsBarIn(@NonNull com.termux.app.controlbar.dock.DockLayoutKind kind) {
-        com.termux.app.controlbar.dock.DockLayout drawn = mControlBar == null ? null : mControlBar.dockLayout(kind);
         return mPreferences != null && mAzJoinedRowView != null
             && com.termux.app.controlbar.dock.AzEdgeMigration.BOTTOM.equals(
-                com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(drawn != null ? drawn
-                    : com.termux.app.controlbar.dock.DockLayoutStore.shared(this).current().of(kind)));
-    }
-
-    private boolean wearsMinimal() {
-        return com.termux.app.look.TrmxLooks.MINIMAL.equals(trmxLooks().look());
+                com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(
+                    com.termux.app.controlbar.dock.DockLayoutStore.shared(this).current().of(kind)));
     }
 
     /**
@@ -20179,247 +19874,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mLastDisplayCutoutInsetLeft;
     private int mLastDisplayCutoutInsetRight;
 
-    /** The pinned apps stand as a column on a screen edge for the place on screen. */
-    private boolean isDockRailActive() {
-        return arrangement().appsRailShown();
-    }
-
-    /** The rail is active and has at least one icon to show, so it occupies its edge column. */
-    private boolean isDockRailShown() {
-        return isDockRailActive() && mSuggestionBarView != null
-            && mSuggestionBarView.hasPinnedItems();
-    }
-
-    /**
-     * The rail's half of the app-drawer pull. Only four of the nine vetoes have a rail equivalent:
-     * the rail carries no search field, no A-Z scrub and no long-press pickup, so those slots are
-     * permanently clear, and the pull direction is the one veto that is not a boolean.
-     */
-    private final DockRailScrollView.DrawerPullListener mDockRailDrawerPullListener =
-        new DockRailScrollView.DrawerPullListener() {
-            @NonNull
-            @Override
-            public AppDrawerGestureArbiter.Eligibility captureDrawerEligibility() {
-                return new AppDrawerGestureArbiter.Eligibility(
-                    true,
-                    true,
-                    true,
-                    mDock.appliedDockLayout().railPull,
-                    !mSurfaceEditor.isActive(),
-                    !mSheets.isCommandPaletteOpen(),
-                    true,
-                    !mSheets.isAppDrawerEngaged());
-            }
-
-            @Override
-            public void onDrawerDragBegin(float downPull) {
-                getAppDrawerController().beginDrag(downPull, mDock.appliedDockLayout().railPull,
-                    AppDrawerPullGeometry.Seed.RAIL);
-            }
-
-            @Override
-            public void onDrawerDrag(float pull) {
-                getAppDrawerController().updateDrag(pull);
-            }
-
-            @Override
-            public void onDrawerDragEnd(float velocityPxPerSec) {
-                getAppDrawerController().endDrag(velocityPxPerSec);
-            }
-
-            @Override
-            public void onDrawerDragCancel() {
-                getAppDrawerController().cancelDrag();
-            }
-        };
-
-    /**
-     * Lends the one pinned-apps view to the host the place asks for: the dock's plank layer while
-     * the row is the dock's own, or the portable host standing in an edge stack while it is not —
-     * turned on its side for a left or right edge, which is the rail.
-     *
-     * <p>One view, moved rather than mirrored, so pinning, folders, the icon cache, the drag
-     * pickup and the paging all follow it across. The rail used to be a second tree of plain
-     * {@code ImageView}s rebuilt on every pass, which is why it could do none of those.
-     *
-     * <p>Package-private for the same reason {@link #applyEdgeStacks} is: the indicator test drives
-     * it against the real layout.
-     *
-     * @return whether the portable host appeared or went, which the content's edge padding is
-     *     derived from
-     */
-    boolean syncPinnedAppsHost() {
-        return syncPinnedAppsHost(arrangement().layout());
-    }
-
-    /** The row tells the page ticks' writer its ticks; the writer owns the strip. */
-    void wirePageTicks() {
-        if (mSuggestionBarView != null) mSuggestionBarView.setPageTicksListener(mPageTicks::write);
-    }
-
-    /** The strip the apps row's ticks are written to, or null while none is bound. */
-    @Nullable
-    PageTickStripView boundPageTickStrip() {
-        return mPageTicks.bound();
-    }
-
-    /** As {@link #syncPinnedAppsHost()}, for a layout the caller already has. */
-    boolean syncPinnedAppsHost(@NonNull PlaceLayout layout) {
-        // A relaunch hands this activity's DecorView to its successor, so once destroyed the
-        // lookups below resolve the successor's hosts; a late catalogue callback would stack this
-        // dead dock over the live one and steal its touches.
-        if (isDestroyed()) return false;
-        LinearLayout host = findViewById(R.id.place_apps_bar_host);
-        DockRailScrollView scroll = findViewById(R.id.place_apps_bar_scroll);
-        PageTickStripView indicator = findViewById(R.id.place_apps_bar_indicator);
-        PageTickStripView dockIndicator = findViewById(R.id.apps_bar_indicator_band);
-        ViewGroup plank = findViewById(R.id.apps_bar_plank_layer);
-        if (host == null || scroll == null || plank == null || mSuggestionBarView == null)
-            return false;
-        PlaceLayout.Edge edge = PlaceChromePolicy.appsEdge(layout);
-        boolean offDock = PlaceChromePolicy.appsShown(layout)
-            && edge != PlaceLayout.Edge.BOTTOM;
-        // A rail with nothing pinned claims no column at all; a row keeps its band and its
-        // invitation to pin something, the way the dock's own row always has.
-        boolean wantHost = offDock
-            && (!edge.isOnSide() || mSuggestionBarView.hasPinnedItems());
-        boolean wasShown = host.getVisibility() == View.VISIBLE;
-
-        ViewGroup wanted = wantHost ? scroll : plank;
-        boolean moved = mSuggestionBarView.getParent() != wanted;
-        if (moved) {
-            ViewParent parent = mSuggestionBarView.getParent();
-            if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(mSuggestionBarView);
-            wanted.addView(mSuggestionBarView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        }
-        // The axis is the host's, not the view's: the same bar lies down on the dock and on the
-        // top edge, and stands up on a side.
-        boolean turned = mSuggestionBarView.setVerticalForm(wantHost && edge.isOnSide());
-        // A rail's drawer pull is sideways and the scrolling host arbitrates it, so the rail itself
-        // claims none: its own up-and-down axis is where its pages are.
-        mSuggestionBarView.setDrawerPull(wantHost && edge.isOnSide()
-            ? AppDrawerGestureArbiter.Pull.NONE : AppDrawerPullGeometry.pullFor(edge));
-        // The quick reply on a badged icon turns with the row too, and on three of the four edges
-        // it shares its axis with the pull above — which is why the row is told the edge itself.
-        mSuggestionBarView.setAppsEdge(edge);
-
-        scroll.setDrawerPullListener(wantHost && edge.isOnSide()
-            ? mDockRailDrawerPullListener : null);
-        scroll.setQuickReplyProbe(wantHost && edge.isOnSide()
-            ? mSuggestionBarView::isBadgedIconAt : null);
-        // One indicator, handed to the row by whichever host the row is standing in: the dock's own
-        // band on the bottom edge, the portable host's band everywhere else. The dock used to paint
-        // its own ticks from the FX layer over the glass, which is what made two of them.
-        mPageTicks.bind(wantHost ? indicator : dockIndicator);
-        if (!wantHost && dockIndicator != null) {
-            dockIndicator.setVerticalForm(false);
-            // The dock's own pair follows the same rule as the portable host's: the ticks stand
-            // on the row's outer side unless the row is the band next to the canvas. A row in a
-            // side's lane is ordered by that side's layout, whichever page is in front: the
-            // answer applyEdgeStacks remembered, the same one the row's padding reads, so the
-            // ticks and the padding never take opposite sides.
-            orderAppsBarBands(findViewById(com.termux.app.dock.SideRowViews.id(Element.APPS,
-                    com.termux.app.dock.SideRowViews.Part.BOTTOM_HOST)),
-                findViewById(com.termux.app.dock.SideRowViews.id(Element.APPS,
-                    com.termux.app.dock.SideRowViews.Part.ROW)), dockIndicator,
-                !PageTickStrip.ticksLeadRow(PlaceLayout.Edge.BOTTOM, mAppsRowNextToCanvas));
-        }
-        if (wantHost) {
-            DockLayout dockLayout = mDock.dockLayoutIn(layout);
-            boolean nextToCanvas = isAppsRowNextToCanvas(layout);
-            int indicatorBandPx = PageTickStrip.bandPx(getResources().getDisplayMetrics().density);
-            if (indicator != null) indicator.setVerticalForm(PageTickStrip.verticalOn(edge));
-            if (edge.isOnSide()) {
-                // The band the rail itself claims: the cutout under it is the padded content
-                // root's, so the two are never counted twice. Padded on all four sides with the
-                // row's own air, mirrored onto this axis — a rail shares its column with nothing,
-                // so it is a lone row standing up.
-                int airPx = dockLayout.railAirPx;
-                scroll.setPadding(airPx, airPx, airPx, airPx);
-                setBandSize(scroll, dockLayout.railBandPx, ViewGroup.LayoutParams.MATCH_PARENT);
-                // Every pin in one column: the scroll stands the whole slots its band holds and
-                // scrolls the rest, and draws nothing past itself (DockLayoutPolicy.railFit).
-                scroll.setRailSlotLengthPx(dockLayout.railSlotLengthPx);
-                setBandSize(indicator, indicatorBandPx, ViewGroup.LayoutParams.MATCH_PARENT);
-                setBandSize(host, ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT);
-            } else {
-                // Lying along the top: the dock's own row height and its own side inset, so a row
-                // moved to the top edge reads exactly as it did at the bottom.
-                int contentInset = dockLayout.appsRowEdgeInsetPx;
-                scroll.setRailSlotLengthPx(0);
-                // The ticks' band is the air on whichever side the rule puts them, so the row
-                // itself keeps only what is left of the air on that side. Between them the pair
-                // is the band.
-                boolean ticksLead = PageTickStrip.ticksLeadRow(edge, nextToCanvas);
-                int besideTicks = dockLayout.appsRowPaddingBesideTicksPx();
-                scroll.setPadding(contentInset,
-                    ticksLead ? besideTicks : dockLayout.appsTopPaddingPx,
-                    contentInset,
-                    ticksLead ? dockLayout.appsBottomPaddingPx : besideTicks);
-                setBandSize(scroll, ViewGroup.LayoutParams.MATCH_PARENT,
-                    dockLayout.appsRowViewBandPx());
-                setBandSize(indicator, ViewGroup.LayoutParams.MATCH_PARENT,
-                    dockLayout.appsRowStripBandPx);
-                indicator.setAirBelowPx(dockLayout.appsRowStripAirPx);
-                setBandSize(host, ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-            }
-            // The strip stands on the row's outer side — the side the screen edge is on — so it
-            // reads as the bar's own rim rather than as a band wedged between the row and
-            // whatever comes next; the row next to the canvas has no such neighbour and keeps the
-            // ticks on its canvas side. Which of the two leads the host is PageTickStrip's
-            // answer, the same one the dock's own band is ordered by.
-            host.setOrientation(edge.isOnSide()
-                ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-            orderAppsBarBands(host, scroll, indicator,
-                !PageTickStrip.ticksLeadRow(edge, nextToCanvas));
-            scroll.setClipToPadding(false);
-            // A row fills its host; a rail fills it too while every pin fits, and otherwise
-            // stands its whole slots and scrolls.
-            scroll.setFillViewport(true);
-            // The row's band, its slot's icon and the rail's are handed over by the dock's pass
-            // (applyDockLayout), from the same layout.
-        }
-        // A move or a turn both change what the slots are, and neither is something a layout pass
-        // works out on its own.
-        if (moved || turned) mSuggestionBarView.reload();
-        if (wasShown == wantHost) return false;
-        host.setVisibility(wantHost ? View.VISIBLE : View.GONE);
-        // The content root's edge padding is decided from whether the host stands, so a rail that
-        // just gained or lost its last icon needs the insets pass to run again.
-        if (mTermuxActivityRootView != null)
-            ViewCompat.requestApplyInsets(mTermuxActivityRootView);
-        return true;
-    }
-
-    /** One band of the pinned-apps host, sized across and along without replacing its params. */
-    private static void setBandSize(@Nullable View band, int width, int height) {
-        if (band == null) return;
-        ViewGroup.LayoutParams params = band.getLayoutParams();
-        if (params == null || (params.width == width && params.height == height)) return;
-        params.width = width;
-        params.height = height;
-        band.setLayoutParams(params);
-    }
-
-    /**
-     * Which of the two bands comes first, from {@link PageTickStrip#ticksLeadRow}: the ticks take
-     * the row's outer side, and its canvas side only where the row is the band next to the canvas.
-     */
-    private static void orderAppsBarBands(@Nullable LinearLayout host, @Nullable View row,
-                                          @Nullable View indicator, boolean rowFirst) {
-        if (host == null || row == null || indicator == null) return;
-        // Right after the row, or first: "after the row" is read off the row's own place in the
-        // dock's host.
-        int wanted = rowFirst ? host.indexOfChild(row) + 1 : 0;
-        if (host.indexOfChild(indicator) == wanted) return;
-        host.removeView(indicator);
-        int rowAt = host.indexOfChild(row);
-        host.addView(indicator, Math.min(rowFirst ? rowAt + 1 : 0, host.getChildCount()));
-    }
-
     private boolean azHostOnSide(@NonNull PlaceLayout layout) {
         return mPreferences != null && PlaceChromePolicy.azRowShown(layout)
             && PlaceChromePolicy.azBarEdge(layout).isOnSide();
@@ -20440,11 +19894,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ? com.termux.app.wall.PageRef.HOME
             : com.termux.app.wall.PageRef.TERMINAL).floating()) return 0;
         PlaceLayout layout = arrangement().layout();
-        int railBand = 0;
-        if (isDockRailShown() && layout.slot(Element.APPS).edge.isOnSide()) {
-            railBand = mDock.appliedDockLayout().railBandPx
-                + PageTickStrip.bandPx(getResources().getDisplayMetrics().density);
-        }
         int air = dockedFrameSideAirPx();
         int left = 0;
         int right = 0;
@@ -20457,7 +19906,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         if (left == 0 && right == 0) return 0;
-        return com.termux.app.place.DockedFrameBands.sharedBandPx(railBand, left, right);
+        return com.termux.app.place.DockedFrameBands.sharedBandPx(0, left, right);
     }
 
     /**
@@ -20758,18 +20207,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return elements.contains(element);
         }
         return false;
-    }
-
-    /**
-     * Whether the pinned-apps row is the band immediately next to the canvas on the edge it stands
-     * on: nothing between it and the terminal, the widgets or the display pane. Read off that
-     * edge's stack, whose last band is the innermost one.
-     *
-     * <p>It is what decides which side of the row its page ticks stand on
-     * ({@link PageTickStrip#ticksLeadRow}) — everywhere else they take the row's outer side.
-     */
-    private boolean isAppsRowNextToCanvas(@NonNull PlaceLayout layout) {
-        return com.termux.app.dock.DockGeometry.appsRowNextToCanvas(layout);
     }
 
     /**
@@ -21148,9 +20585,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // the row claims wherever it stands — on the dock the FX layers draw them over the glass
         // and they cost nothing.
         int indicatorBandPx = PageTickStrip.bandPx(getResources().getDisplayMetrics().density);
-        // Only a rail that actually shows icons claims a band; an empty rail is gone, and the
-        // content then keeps just the cutout on that side like any other edge.
-        int appsColumnPx = isDockRailShown() ? dockLayout.railBandPx + indicatorBandPx : 0;
+        int appsColumnPx = 0;
         // Off the dock the index gets a host of its own; on it, it is the dock's own row.
         // The pull tab claims no band, so only a band of the index's own counts here.
         ResolvedArrangement arranged = arrangement();
@@ -21230,11 +20665,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean searchField = committedSearchField();
         dockStyleChanged |= mAppliedSearchField != null && mAppliedSearchField != searchField;
         mAppliedSearchField = searchField;
-        // The Drawer tile toggled there (#97): the row takes or gives back the tile's slot, so
-        // the dock is dressed again (its reflection), though no band eases.
-        boolean drawerTile = arrangementOf(mLastWallPage).drawerTile();
-        boolean drawerTileChanged = mAppliedDrawerTile != null && mAppliedDrawerTile != drawerTile;
-        mAppliedDrawerTile = drawerTile;
         // Where the new style or the toggle brings the Search field, or takes it away, the slab eases to its new height from what it shows now: started before
         // any pass below lays it out.
         // A slab a crossing already dressed for this design (SeamCrossing#stackDesign) wears it:
@@ -21289,11 +20719,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean alwaysOnChanged = syncHomeKeyboardAlwaysOn();
         applyWidgetGridPreference();
         Trace.endSection();
-        Trace.beginSection("Place.hosts.pinnedApps");
-        boolean columnChanged = syncPinnedAppsHost();
-        Trace.endSection();
         Trace.beginSection("Place.hosts.azBar");
-        columnChanged |= syncAzBarHosts();
+        boolean columnChanged = syncAzBarHosts();
         Trace.endSection();
         // After the index, which is what decides whether the plank holds one bar or two.
         Trace.beginSection("Place.hosts.offDockPlank");
@@ -21309,7 +20736,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         }
         Trace.beginSection("Place.dockDress");
-        if (dockStyleChanged || drawerTileChanged) mDock.restyleDockSurface();
+        if (dockStyleChanged) mDock.restyleDockSurface();
         if (sizesMoved) applySizedSurfaces();
         Trace.endSection();
         // Always on brings the keyboard up on Home, or takes it down, once the grid has its rows.
@@ -21391,7 +20818,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         try {
             updateAppLauncherBarHeight();
             setTerminalToolbarHeight(true);
-            applySuggestionBarSurfaceStyling();
+            applyAppShelfStyling();
             applyTerminalSurfaceAppearance();
             refreshTerminalWindowBar();
             // Only the sizes moved: the keyboard takes its rows' heights directly, without the
@@ -22429,71 +21856,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @Nullable private com.termux.app.page.PageKind mDockDesignTravelledTo;
 
-    // ------------------------------------------------------------------ Drawer tile
-    //
-    // The Drawer tile (#97): where the page's layout turns it on
-    // (Dress.drawerTile) the dock row holds a tile that opens the app drawer among the apps
-    // (SuggestionBarView.setDrawerTile, where it stands persisted per layout in PlaceLayoutStore),
-    // on whichever half wears the layout. Nothing here runs at rest.
-
-    /** The committed page's Drawer tile as the last place pass saw it; null before one. */
-    @Nullable private Boolean mAppliedDrawerTile;
-
-    /** The page whose half's rows the Drawer tile was last laid out for; null before one. */
-    @Nullable private com.termux.app.page.PageKind mDrawerTileRowsPage;
-
-    /**
-     * The dock row holds the Drawer tile where the layout of the half whose rows it stands turns
-     * it on, on either half, with whichever design, and none elsewhere: the committed page's at
-     * rest, and mid-crossing the other half's from the frame the stack stands its rows
-     * ({@link #stackDressPage}), so they arrive with their tile in its slot.
-     */
-    private void syncDrawerTile() {
-        SuggestionBarView bar = mSuggestionBarView;
-        if (bar == null) return;
-        com.termux.app.page.PageKind rowsPage = stackDressPage();
-        mDrawerTileRowsPage = rowsPage;
-        boolean on = mPreferences != null && arrangementOf(rowsPage).drawerTile();
-        PlaceLayoutStore store = mDock.dockStoreOf(rowsPage);
-        // The listener stands with the tile off too: it hears the palette tile's drops.
-        bar.setDrawerTileAt(on ? (store != null ? store.drawerTilePlace()
-                : com.termux.app.dock.DrawerTilePolicy.DEFAULT_PLACE) : null,
-            mDrawerTileListener);
-        mSheets.syncPaletteTile(bar);
-    }
-
-    /**
-     * The Drawer tile opens the drawer as Home's own drawer entry does, on either half, and
-     * remembers its place.
-     */
-    private final SuggestionBarView.DrawerTileListener mDrawerTileListener =
-        new SuggestionBarView.DrawerTileListener() {
-            @Override public void onDrawerTileTapped() {
-                mSheets.openAppDrawerFromHome();
-            }
-
-            @Override public void onTileColumnsMoved(int drawerColumn, int paletteColumn,
-                                                     int floatColumn) {
-                // The Drawer tile's column is the layout's own; the palette and Float tiles' are
-                // global.
-                PlaceLayoutStore store = mDock.committedDockStore();
-                if (store != null && drawerColumn >= 0) store.setDrawerTileColumn(drawerColumn);
-                android.content.SharedPreferences prefs =
-                    mPreferences == null ? null : mPreferences.getSharedPreferences();
-                if (prefs != null && (paletteColumn >= 0 || floatColumn >= 0)) {
-                    android.content.SharedPreferences.Editor edit = prefs.edit();
-                    if (paletteColumn >= 0) edit.putInt(
-                        com.termux.app.surfaces.cards.DockCard.KEY_COMMAND_PALETTE_COLUMN,
-                        paletteColumn);
-                    if (floatColumn >= 0) edit.putInt(
-                        com.termux.app.surfaces.cards.DockCard.KEY_FLOAT_TERMINAL_COLUMN,
-                        floatColumn);
-                    edit.apply();
-                }
-                syncDrawerTile();
-            }
-        };
-
     // ------------------------------------------------------------------ Search field
     //
     // The Search field (#96), on either half's dock, with any Dock
@@ -22719,22 +22081,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mDock.applyDockLayout(layout);
     }
 
-    /** The one writer of the page tick strip: the apps row's ticks land on the strip it is bound to. */
-    private final com.termux.app.launcher.paging.PageTicksWriter mPageTicks =
-        new com.termux.app.launcher.paging.PageTicksWriter();
-
     /**
      * Dock rows (ADR 0011): the one writer of the dock's accessory views, and the one answer to
      * whether a row is on screen and which design the rows shown wear. The views are its
      * production adapter.
      */
     private final com.termux.app.dock.DockRows mDockRows = new com.termux.app.dock.DockRows(
-        new com.termux.app.dock.DockRowViews(this::findViewById,
-            band -> mPageTicks.bound() == band));
-
-    {
-        mDockRows.addListener(mDock::onDockRowsChanged);
-    }
+        new com.termux.app.dock.DockRowViews(this::findViewById, band -> false));
 
     
 
@@ -23036,6 +22389,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * open on its card, so Back from Settings lands where it left. Cleared when the window starts again.
      */
     private boolean mEditSettingsTrip;
+
+    /** The Wallpaper card's Live blur row: its setting, under Settings › System. */
+    private void openLiveBlurSetting() {
+        mEditSettingsTrip = ActivityUtils.startActivity(this, SettingsActivity.createFragmentIntent(this,
+            com.termux.app.fragments.settings.trmx.TrmxSettingsGroupFragment.SystemGroup.class,
+            R.string.trmx_settings_group_system, null, com.termux.app.settings.LiveBlurSettingAdapter.ID)) == null;
+    }
 
     private void openSettingsHome() {
         ActivityUtils.startActivity(this, com.termux.app.activities.SettingsDoor.plain(this));
@@ -23485,10 +22845,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (open) refreshLinuxApps(false);
         }
 
-        @Override public int restingPage() {
-            return TermuxActivity.this.restingPage();
-        }
-
         @Nullable @Override public com.termux.app.chrome.DrawerCardGlassStyle drawerSwitchGlass(boolean wanted) {
             com.termux.app.chrome.DrawerCardGlassStyle card = drawerCardGlassStyle();
             card.setWanted(wanted);
@@ -23560,8 +22916,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mDock.appliedDockLayout();
         }
 
-        @Nullable @Override public SuggestionBarView suggestionBar() {
-            return mSuggestionBarView;
+        @Nullable @Override public com.termux.app.launcher.AppShelf appShelf() {
+            return mAppShelf;
         }
 
         @Override public boolean applyWallpaperFrost(@NonNull ImageView frost) {
@@ -23767,30 +23123,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void dismissAppMenu() {
-            if (mSuggestionBarView != null) mSuggestionBarView.dismissContextPopups();
+            if (mAppShelf != null) mAppShelf.dismissContextPopups();
         }
 
         @Override public void openFolder(@NonNull String folderId, @NonNull View anchor,
                                          @NonNull com.termux.app.launcher.folder.DockFolderDeck deck) {
-            if (mSuggestionBarView != null) mSuggestionBarView.showDockFolderFor(anchor, folderId, deck);
+            if (mAppShelf != null) mAppShelf.showDockFolderFor(anchor, folderId, deck);
         }
 
         @Override public boolean isFolderOpen(@NonNull String folderId) {
-            return mSuggestionBarView != null && mSuggestionBarView.isFolderPopupShowing(folderId);
+            return mAppShelf != null && mAppShelf.isFolderPopupShowing(folderId);
         }
 
         @Override public void folderMoved(@NonNull View anchor) {
-            if (mSuggestionBarView != null) mSuggestionBarView.moveFolderPopup(anchor);
+            if (mAppShelf != null) mAppShelf.moveFolderPopup(anchor);
         }
 
         @Override public void closeFolder() {
-            if (mSuggestionBarView != null) mSuggestionBarView.closeFolderPopup();
+            if (mAppShelf != null) mAppShelf.closeFolderPopup();
         }
 
         @Override public void holdFolder(@NonNull String folderId, @NonNull View anchor,
                                          @NonNull com.termux.app.launcher.folder.DockFolderDeck deck) {
-            if (mSuggestionBarView != null) {
-                mSuggestionBarView.showDockFolderMenuFor(anchor, folderId, deck);
+            if (mAppShelf != null) {
+                mAppShelf.showDockFolderMenuFor(anchor, folderId, deck);
             }
         }
 
@@ -24159,7 +23515,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public boolean onBack() {
                 return closeHomeHoldMenu() || closeTrmxWidgetPicker()
                     || (mControlBar != null && mControlBar.closeSheet())
-                    || (mSuggestionBarView != null && mSuggestionBarView.closeFolderPopup())
+                    || (mAppShelf != null && mAppShelf.closeFolderPopup())
                     || (homeEditedInPlace() && mWidgetPaneController.onBackPressed());
             }
             @Override public boolean isOpen() {
@@ -24167,14 +23523,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     || trmxWidgetPickerOpen()
                     || homeEditedInPlace()
                     || (mControlBar != null && mControlBar.isSheetOpen())
-                    || (mSuggestionBarView != null && mSuggestionBarView.isFolderPopupShowing(null));
+                    || (mAppShelf != null && mAppShelf.isFolderPopupShowing(null));
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 closeHomeHoldMenu();
                 if (trmxWidgetPickerOpen()) mWidgetPaneController.closePickerNow();
                 if (mWidgetPaneController != null) mWidgetPaneController.closeInPlaceEditNow();
                 if (mControlBar != null) mControlBar.closeSheet();
-                if (mSuggestionBarView != null) mSuggestionBarView.closeFolderPopup();
+                if (mAppShelf != null) mAppShelf.closeFolderPopup();
             }
             // Each is a sheet that goes at once: nothing exits on a motion.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
@@ -26569,7 +25925,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // video or shader preview is one Undo step.
                 if (bare) {
                     picker.forCard();
-                    liveHost.forCard();
+                    liveHost.forCard(com.termux.app.editmode.EditRows.KIT, TermuxActivity.this::openLiveBlurSetting);
                     // A photo that came back while this page was loading is its pick.
                     com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState waiting = mWaitingPhoto;
                     mWaitingPhoto = null;
@@ -27478,7 +26834,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The stack dressed again for the half it now stands in, mid-slide: the dock's rows and its
-     * glass, the suggestion bar over the keyboard, and the chrome's crops and sheets. The status
+     * glass, and the chrome's crops and sheets. The status
      * bar and the frame read their own dress (SeamDress) and come out as they were. The sizes, the
      * keyboard's included, follow through the seam's layout pass that runs next, and the keyboard
      * is dressed by the geometry pass that measures it. Only while the halves dress the stack
@@ -27489,7 +26845,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.beginSection("Wall.seamDress");
         try {
             updateAppLauncherBarHeight();
-            applySuggestionBarSurfaceStyling();
+            applyAppShelfStyling();
             if (shapeDiffers) {
                 mChrome.redressFromState();
             } else {
@@ -27736,7 +27092,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // -------------------------------------------------------------- window
         @Override public @NonNull android.app.Activity activity() { return TermuxActivity.this; }
         @Override public boolean isActivityVisible() { return mIsVisible; }
-        @Override public boolean hasSuggestionBarView() { return mSuggestionBarView != null; }
+        @Override public boolean hasAppShelf() { return mAppShelf != null; }
         @Override public boolean hasPreferences() { return mPreferences != null; }
         // -------------------------------------------------------------- notices
         @Override public @NonNull TerminalDress.Source terminalDressSource() { return TermuxActivity.this.terminalDressSource(); }
@@ -27763,7 +27119,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public @NonNull com.termux.app.terminal.CommandPaletteTrmxHost newPaletteTrmxHost() { return new PalettePlaceHost(); }
         @Override public @NonNull com.termux.app.terminal.TerminalSheetController.Host newTerminalSheetHost() { return new TerminalSheetHost(); }
         @Override public @NonNull com.termux.app.launcher.drawer.AppDrawerController.Host newAppDrawerHost() { return new AppDrawerHost(); }
-        @Override public @Nullable com.termux.app.launcher.drawer.AppDrawerController.AppDrawerDockChoreographyTarget dockChoreographyTarget() { return mSuggestionBarView; }
         // -------------------------------------------------------------- the stack and the typing slot
         @Override public void flushPendingAccessoryGeometry() { TermuxActivity.this.flushPendingAccessoryGeometry(); }
         @Override public void setPromptFieldUnderPalette(boolean under) { TermuxActivity.this.setPromptFieldUnderPalette(under); }
@@ -27782,8 +27137,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void setHomeActionsAnchor(float rawX, float rawY) { mHomeActionsRawX = rawX; mHomeActionsRawY = rawY; }
         @Override public @NonNull PlaceLayout.Edge appsEdge() { return arrangement().appsEdge(); }
         @Override public @Nullable TermuxAppSharedPreferences preferences() { return mPreferences; }
-        @Override public void restyleDockSurface() { mDock.restyleDockSurface(); }
-        @Override public boolean openHomeFloatHere() { return TermuxActivity.this.openHomeFloatHere(); }
         // -------------------------------------------------------------- glass and shape
         @Override public @NonNull com.termux.app.chrome.WallpaperFrostPainter chromeFrost() { return mChrome.frost(); }
         @Override public @NonNull com.termux.app.chrome.GlassSurfaceFactory chromeGlass() { return mChrome.glass(); }
@@ -27792,7 +27145,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
             return trmxTintSurface(worn, worn.opacityPercent, cornerRadiusPx);
         }
-        @Override public int restingPage() { return TermuxActivity.this.restingPage(); }
         @Override public float dpToPx(float dp) { return TermuxActivity.this.dpToPx(dp); }
     }
 
@@ -28016,8 +27368,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable
         @Override
-        public SuggestionBarView dockRow() {
-            return mSuggestionBarView;
+        public com.termux.app.launcher.AppShelf appShelf() {
+            return mAppShelf;
         }
 
         @NonNull
@@ -28055,18 +27407,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Plank effects and touch light.
 
-        @NonNull
-        @Override
-        public android.content.Context context() {
-            return TermuxActivity.this;
-        }
-
-        @NonNull
-        @Override
-        public View decorView() {
-            return getWindow().getDecorView();
-        }
-
         @Override
         public float dpToPx(float dp) {
             return TermuxActivity.this.dpToPx(dp);
@@ -28075,11 +27415,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override
         public int withAlphaComponent(int color, int alpha) {
             return TermuxActivity.withAlphaComponent(color, alpha);
-        }
-
-        @Override
-        public boolean viewContainsScreenPoint(@Nullable View view, float x, float y) {
-            return TermuxActivity.viewContainsScreenPoint(view, x, y);
         }
 
         @Override
@@ -28103,41 +27438,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override
-        public boolean dockGlassRefracts() {
-            return mGlassEffects.refracts();
-        }
-
-        @Override
-        public void lightDockGlass(float x, float y, float intensity) {
-            mGlassEffects.touch(x, y, intensity);
-        }
-
-        @Override
-        public void unlightDockGlass() {
-            mGlassEffects.clearTouch();
-        }
-
-        @Override
-        public boolean keyLensActive() {
-            return mKeyLensActive;
-        }
-
-        @Override
-        public float glassOriginLeft() {
-            return mGlassOriginLeft;
-        }
-
-        @Override
-        public float glassOriginTop() {
-            return mGlassOriginTop;
-        }
-
-        @Override
-        public boolean isGlassTouchLightAllowed() {
-            return TermuxActivity.this.isGlassTouchLightAllowed();
-        }
-
-        @Override
         public int resolveDockAccentColor() {
             return TermuxActivity.this.resolveDockAccentColor();
         }
@@ -28151,8 +27451,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public int cutoutInsetLeft() { return mLastDisplayCutoutInsetLeft; }
         @Override public int cutoutInsetRight() { return mLastDisplayCutoutInsetRight; }
-        @Override public int calculateSuggestionBarMaxButtons(@NonNull DisplayMetrics metrics) {
-            return TermuxActivity.calculateSuggestionBarMaxButtons(metrics);
+        @Override public int dockSlotsThatFit(@NonNull DisplayMetrics metrics) {
+            return TermuxActivity.dockSlotsThatFit(metrics);
         }
         @Override public int homeMarginDp() { return TermuxActivity.this.homeMarginDp(); }
         @Nullable @Override public TermuxAppSharedPreferences preferences() { return mPreferences; }
@@ -28172,11 +27472,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @NonNull com.termux.app.page.PageKind page) {
             return TermuxActivity.arrangedPageOf(page);
         }
-        @NonNull @Override
-        public com.termux.app.place.LayoutVariant layoutOf(
-                @NonNull com.termux.app.page.PageKind page) {
-            return mDresses.layoutOf(page);
-        }
         @Override public int arrangementRevision() { return TermuxActivity.this.arrangementRevision(); }
         @NonNull @Override
         public com.termux.app.place.layout.IconSize drawnIconSize(@NonNull PlaceLayoutStore store) {
@@ -28194,9 +27489,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean promptFieldWanted() { return TermuxActivity.this.promptFieldWanted(); }
         @Override public float promptFieldReveal() { return TermuxActivity.this.promptFieldReveal(); }
         @Override public float appliedPromptFieldReveal() { return mAppliedPromptFieldReveal; }
-        @Nullable @Override public com.termux.app.page.PageKind drawerTileRowsPage() {
-            return mDrawerTileRowsPage;
-        }
         @Override public boolean isStatusBarCompact() { return mStatusBar.isStatusBarCompact(); }
         @NonNull @Override public PlaceLayout.Edge statusBarEdge() { return mStatusBar.statusBarEdge(); }
         @Override public int halfRedressCount() { return mHalfRedressCount; }
@@ -28214,7 +27506,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         public void setDockDesignTravelledTo(@Nullable com.termux.app.page.PageKind page) {
             mDockDesignTravelledTo = page;
         }
-        @Override public void syncDrawerTile() { TermuxActivity.this.syncDrawerTile(); }
         @Override public boolean updateAppLauncherBarHeight() {
             return TermuxActivity.this.updateAppLauncherBarHeight();
         }
@@ -28391,7 +27682,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public @NonNull com.termux.app.dock.DockGeometry.Half dockHalf(@NonNull com.termux.app.wall.PageRef page, @NonNull PlaceOrientation orientation, @NonNull PlaceLayout fallbackLayout) { return mDock.dockHalf(page, orientation, fallbackLayout); }
         @Override public boolean dockBandEaseRunning() { return mDock.dockBandEaseRunning(); }
         @Override public void restyleDockSurface() { mDock.restyleDockSurface(); }
-        @Override public void syncDrawerTile() { TermuxActivity.this.syncDrawerTile(); }
         @Override public float dockTravelTranslationPx() { return mDockTravelTranslationPx; }
         @Override public @Nullable com.termux.app.page.PageKind dockDesignTravelledTo() { return mDockDesignTravelledTo; }
         @Override public void setDockDesignTravelledTo(@Nullable com.termux.app.page.PageKind place) { mDockDesignTravelledTo = place; }
@@ -28608,8 +27898,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (seamLanding.redressesBack(mLastWallPage)) {
                 restyleStackForDress(seamLanding.shapeDiffered());
                 syncPlaceLayout();
-                // And its rows carry their own half's Drawer tile again.
-                syncDrawerTile();
             }
             // A slide in that came back takes its slab's design back too, in the frame the
             // stack is put back on screen; one that landed had it worn by the commit.
@@ -31336,7 +30624,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The Display pages' cards are read again with the catalog (W2).
         mDisplayPageBinding.onCatalogChanged();
         // The same two steps, in the same order, as a package change takes through
-        // refreshSuggestionBarFromPackageState: kick the provider's background rebuild first, then
+        // refreshAppsFromPackageState: kick the provider's background rebuild first, then
         // tell the drawer. The provider parks warm-up callbacks while a rebuild is in flight, so
         // the drawer's re-registration fires once against the finished snapshot.
         //
@@ -31350,11 +30638,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // No package changed: Linux apps are listed anew on every refresh, each with its icon's own
         // version, so the other apps keep their entries and nothing else is drawn again.
         java.util.Set<String> noPackage = java.util.Collections.emptySet();
-        if (isLauncherCatalogEnabled() && mSuggestionBarView != null) {
-            mSuggestionBarView.refreshAllApps(noPackage);
+        if (isLauncherCatalogEnabled() && mAppShelf != null) {
+            mAppShelf.refreshAllApps(noPackage);
         } else {
-            // The drawer's catalogue is not the dock's: it refreshes even with the suggestion bar
-            // switched off or its view not built yet.
+            // The drawer's catalogue is not the dock's: it refreshes even with the shelf
+            // not made yet.
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this)
                 .refreshAsync(noPackage, this::refreshFrequentApps);
         }
@@ -31524,12 +30812,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the front: Settings is another activity, so a change there is always followed by this.
      */
     private void applyHomeSettings() {
-        // The dock's badge look is Settings › Notifications', pushed here for the same reason.
-        if (mSuggestionBarView != null) {
-            // Dots only.
-            mSuggestionBarView.setNotificationBadgeStyle(
-                com.termux.app.launcher.notifications.NotificationBadgeStyle.DOT);
-        }
         // Page transition turns the wall's pages too: the seam, and the Terminal's windows.
         if (mPaneWallController != null && mPaneWallController.wall() != null) {
             mPaneWallController.wall().setPageTransition(
@@ -32608,8 +31890,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
 
             }, (FrameLayout) findViewById(R.id.page_switch_layer));
-        // The dock's capsules dim while the bar slides (the dock strip's slice listens here).
-        mPageBar.setSlidingListener(sliding -> mPageTicks.setDimmed(sliding));
     }
 
     /** Gives Home's glyph row the pages the wall has now; called when a page settles or the list changes. */
@@ -32917,6 +32197,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             (com.termux.app.launcher.widget.WidgetPaneView) view, mWidgetHostController,
             new com.termux.app.launcher.widget.WidgetPaneController.Host() {
                 @Override public boolean reducedMotion() { return isReducedMotionEnabled(); }
+                @Nullable @Override public com.termux.app.overview.PagesJournal visitPages() {
+                    return mPagesSheet == null ? null : mPagesSheet.journal();
+                }
                 // Over the dock the page offers no cell: an app from the drawer let go there is
                 // pinned by the dock's row (dockDrop), never put on the page.
                 @Override public boolean isOverDock(float rawX, float rawY) {
@@ -32956,8 +32239,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                     mTerminalWidgets.onWidgetEditing(editing);
                     // The dock stays, dimmed: the widgets are the subject while they are edited.
-                    View dock = com.termux.app.launcher.widget.WidgetEditChrome.dimmedDock(
-                        mControlBar == null ? null : mControlBar.view(), mSuggestionBarView);
+                    View dock = mControlBar == null ? null : mControlBar.view();
                     if (dock != null) {
                         dock.setAlpha(editing
                             ? com.termux.app.launcher.widget.WidgetEditChrome.DOCK_ALPHA : 1f);
@@ -33049,18 +32331,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // dock's own focusless intake.
                 @Override @Nullable
                 public com.termux.app.launcher.popup.AnchoredMenuTheme homeMenuTheme() {
-                    return mSuggestionBarView == null ? null : mSuggestionBarView.menuTheme();
+                    return mAppShelf == null ? null : mAppShelf.menuTheme();
                 }
                 // A hold on a Home icon opens the dock's App menu; the finger travelling on closes it.
                 @Override public boolean showHomeAppMenu(
                         @NonNull com.termux.app.launcher.model.LauncherAppEntry entry,
                         @NonNull View anchor, @NonNull Runnable removeFromHome) {
-                    if (mSuggestionBarView == null) return false;
-                    mSuggestionBarView.showHomeAppContextPopup(anchor, entry, removeFromHome);
+                    if (mAppShelf == null) return false;
+                    mAppShelf.showHomeAppContextPopup(anchor, entry, removeFromHome);
                     return true;
                 }
                 @Override public void dismissHomeAppMenu() {
-                    if (mSuggestionBarView != null) mSuggestionBarView.dismissContextPopups();
+                    if (mAppShelf != null) mAppShelf.dismissContextPopups();
                 }
                 @Override public boolean homeDropTargetBand(@NonNull android.graphics.Rect out) {
                     return dropTargetBand(out);
@@ -33200,7 +32482,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home's widgets are one edit mode's first things (registered once; edit mode attaches them while open).
         mEditMode.registerProvider(mWidgetPaneController.thingProvider());
         // The pinch in: the pages view over edit mode (reorder, add, go in, hold), its steps in the journal.
-        final com.termux.app.overview.PagesSheet pagesSheet = new com.termux.app.overview.PagesSheet(this,
+        final com.termux.app.overview.PagesSheet pagesSheet = mPagesSheet = new com.termux.app.overview.PagesSheet(this,
             new PagesHost(), new com.termux.app.overview.PagesSheet.Layer() {
                 @Override public boolean add(@NonNull View view) { return mEditMode.addPagesLayer(view); }
                 @Override public void remove(@NonNull View view) { mEditMode.removePagesLayer(view); }
@@ -36844,6 +36126,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         refreshPageGlyphs();
     }
 
+    /** The pages view over edit mode; null before Home's widgets are set up. */
+    @Nullable private com.termux.app.overview.PagesSheet mPagesSheet;
     @Nullable private com.termux.app.things.PinchWatch mPagesPinch;
 
     /** What the pinch pages view reads and changes: Home's pages through the wall, Workspaces through the desktop. */
@@ -37312,7 +36596,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mControlBarLayout != null) mControlBarLayout.setFullScreen(fullScreen);
             }
             @Override public boolean surfaceOpen() {
-                return mSuggestionBarView != null && mSuggestionBarView.isAppMenuShowing();
+                return mAppShelf != null && mAppShelf.isAppMenuShowing();
             }
             @Override public boolean reducedMotion() {
                 return mTilingDesktop != null && mTilingDesktop.reducedMotionNow();
@@ -37409,7 +36693,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }, apps::warmAsync);
         // A Dock key on Home goes to the floating terminal holding the focus there.
         mControlBar.setHomeKeyTarget(() -> mPaneController != null && mPaneController.focusedHomeFloat() != null);
-        mControlBar.setMinimal(wearsMinimal());
         mControlBar.setDockLayouts(dockLayouts.current());
         // Dock buttons send through the old extra-keys strip's sender and open apps as pins do.
         mControlBar.setDockSender(new com.termux.app.controlbar.ControlBar.DockSender() {
@@ -37468,6 +36751,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setWeatherLocation(this::weatherNeedsLocation, this::askWeatherLocation);
         mControlBar.setNotificationsOpener(this::openDockNotifications);
         mControlBar.setEditDock(this::openDockEditor);
+        mControlBar.setCueStore(new com.termux.app.controlbar.DockCue.Store() {
+            @Nullable @Override public String read() {
+                return mPreferences == null ? null : mPreferences.getTrmxDockCuesShown();
+            }
+            @Override public void write(@NonNull String shown) {
+                if (mPreferences != null) mPreferences.setTrmxDockCuesShown(shown);
+            }
+        });
         mControlBar.setItemMoves(new com.termux.app.controlbar.DockItemMoves(this));
         // The Dock's Keyboard is the keyboard key: the same toggle, the phone's own keyboard included.
         mControlBar.setKeyboardToggle(() -> {
@@ -37479,12 +36770,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             trmxGlass(com.termux.app.look.Wearer.SHEET, radiusPx, anchor));
         // The bar's pinned apps carry the same dots as Home, the drawer and search, and lose them
         // with the same setting.
-        if (mSuggestionBarView != null) {
-            mSuggestionBarView.setNotificationDotsEverywhere(true);
-            mSuggestionBarView.setNotificationDotsObserver(() -> {
-                if (mControlBar != null) mControlBar.setDotPackages(mSuggestionBarView.notificationDotPackages());
+        if (mAppShelf != null) {
+            mAppShelf.setNotificationDotsObserver(() -> {
+                if (mControlBar != null) mControlBar.setDotPackages(mAppShelf.notificationDotPackages());
             });
-            mControlBar.setDotPackages(mSuggestionBarView.notificationDotPackages());
+            mControlBar.setDotPackages(mAppShelf.notificationDotPackages());
         }
         // A write to the Drawer item's setting changes Home's row at once.
         mDrawerToolListener = (store, key) -> {
@@ -38957,8 +38247,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void hold(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry,
                                    @NonNull View anchor) {
-            if (mSuggestionBarView == null) return;
-            mSuggestionBarView.showFrequentAppMenuFor(anchor, entry, () -> {
+            if (mAppShelf == null) return;
+            mAppShelf.showFrequentAppMenuFor(anchor, entry, () -> {
                 if (mFrequentApps != null) mFrequentApps.hide(entry);
             });
         }
@@ -39082,9 +38372,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void holdPinnedApp(int index, @NonNull View anchor) {
-            if (index < 0 || index >= mControlBarPinned.size() || mSuggestionBarView == null
+            if (index < 0 || index >= mControlBarPinned.size() || mAppShelf == null
                 || mControlBarPinned.get(index) == null) return;
-            mSuggestionBarView.showAppMenuFor(anchor, mControlBarPinned.get(index));
+            mAppShelf.showAppMenuFor(anchor, mControlBarPinned.get(index));
         }
 
         @Override public void openSearch() {
@@ -39646,7 +38936,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             view.setUseTransparentFrameClear(false);
             view.setBackgroundColor(Color.TRANSPARENT);
             view.setTransparentFrameOverlayColor(Color.TRANSPARENT);
-            view.setSplitChar(getSuggestionBarSplitChar());
+            view.setSplitChar(searchPrefixChar());
             if (getTermuxTerminalSessionClient() != null)
                 getTermuxTerminalSessionClient().applyFontToView(view);
         }
@@ -40111,12 +39401,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 && handleTerminalAppSearchKey(KeyEvent.KEYCODE_ENTER);
         }
 
-        @Override public boolean shouldProcessSuggestionBarKeyEvent(int keyCode) {
-            return TermuxActivity.this.shouldProcessSuggestionBarKeyEvent(keyCode);
+        @Override public boolean typedSearchTakesKey(int keyCode) {
+            return TermuxActivity.this.typedSearchTakesKey(keyCode);
         }
 
-        @Override public boolean shouldProcessSuggestionBarCodePoint(int codePoint, boolean ctrlDown) {
-            return TermuxActivity.this.shouldProcessSuggestionBarCodePoint(codePoint, ctrlDown);
+        @Override public boolean typedSearchTakesCodePoint(int codePoint, boolean ctrlDown) {
+            return TermuxActivity.this.typedSearchTakesCodePoint(codePoint, ctrlDown);
         }
 
         @Override @NonNull public Context context() {
@@ -40725,75 +40015,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @Override
-    public void reloadSuggestionBar(char inputChar) {
-        com.termux.app.controlbar.TrmxPrefixSearch trmx = trmxPrefixSearch();
-        if (trmx != null) {
-            trmx.onChar(inputChar);
-            return;
-        }
-        if (!isSuggestionBarEnabled() || mSuggestionBarView == null || mTerminalView == null) {
-            return;
-        }
-        azEngine().resetAzGestureState(true);
-        mSuggestionBarView.onTerminalInteraction();
-        char prefix = getSuggestionBarSplitChar();
-        if (prefix != ' ' && inputChar == prefix) {
-            mSuggestionBarExplicitSearchActive = true;
-        }
-        if (!mSuggestionBarExplicitSearchActive) {
-            return;
-        }
-        String input = normalizeSuggestionBarInput(mTerminalView.getCurrentInput(inputChar));
-        if (!input.isEmpty()) {
-            mSuggestionBarView.reloadWithInput(input, mTerminalView);
-            return;
-        }
-        if (mTerminalView.getCurrentInput() != null && !mTerminalView.getCurrentInput().trim().isEmpty()) {
-            mSuggestionBarExplicitSearchActive = false;
-        }
-        if (mSuggestionBarView.isSearchSurfaceActive()) {
-            mSuggestionBarView.reloadWithInput("", mTerminalView);
-        }
+    public void onTypedChar(char inputChar) {
+        com.termux.app.controlbar.TrmxPrefixSearch search = trmxPrefixSearch();
+        if (search != null) search.onChar(inputChar);
     }
 
     @Override
-    public void reloadSuggestionBar(boolean delete, boolean enter) {
-        com.termux.app.controlbar.TrmxPrefixSearch trmx = trmxPrefixSearch();
-        if (trmx != null) {
-            trmx.onKey(delete, enter);
-            return;
-        }
-        if (!isSuggestionBarEnabled() || mSuggestionBarView == null || mTerminalView == null) {
-            return;
-        }
-        azEngine().resetAzGestureState(true);
-        mSuggestionBarView.onTerminalInteraction();
-        if (enter) {
-            mSuggestionBarExplicitSearchActive = false;
-            if (mSuggestionBarView.isSearchSurfaceActive()) {
-                mSuggestionBarView.reloadWithInput("", mTerminalView);
-            }
-            return;
-        }
-        if (!mSuggestionBarExplicitSearchActive && !mSuggestionBarView.isSearchSurfaceActive()) {
-            return;
-        }
-        String input = normalizeSuggestionBarInput(mTerminalView.getCurrentInput());
-        if (!input.isEmpty()) {
-            mSuggestionBarView.reloadWithInput(input, mTerminalView);
-            return;
-        }
-        mSuggestionBarExplicitSearchActive = false;
-        if (mSuggestionBarView.isSearchSurfaceActive()) {
-            mSuggestionBarView.reloadWithInput("", mTerminalView);
-        }
+    public void onTypedKey(boolean delete, boolean enter) {
+        com.termux.app.controlbar.TrmxPrefixSearch search = trmxPrefixSearch();
+        if (search != null) search.onKey(delete, enter);
     }
 
-    private String normalizeSuggestionBarInput(String rawInput) {
-        return com.termux.app.controlbar.PrefixSearchModel.normalize(rawInput);
-    }
-
-    /** The terminal's app search for the Trmx bar; null with Trmx off, where v1's row owns it. */
+    /** The terminal's app search for the Trmx bar; null until the bar is installed. */
     @Nullable
     private com.termux.app.controlbar.TrmxPrefixSearch trmxPrefixSearch() {
         if (mTilingDesktop == null || mControlBar == null) {
@@ -40822,7 +40055,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Nullable
         private TerminalView view() {
             TerminalView view = getTerminalView();
-            if (view != null) view.setSplitChar(getSuggestionBarSplitChar());
+            if (view != null) view.setSplitChar(searchPrefixChar());
             return view;
         }
 
@@ -40831,7 +40064,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public char prefixChar() {
-            return getSuggestionBarSplitChar();
+            return searchPrefixChar();
         }
 
         @Nullable @Override public String typedAfterPrefix(@Nullable Character pending) {
@@ -40863,7 +40096,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @NonNull @Override public List<com.termux.app.launcher.model.LauncherAppEntry> rank(
                 @NonNull List<com.termux.app.launcher.model.LauncherAppEntry> catalogue,
                 @NonNull String query) {
-            // v1's tolerance (SuggestionBarView.searchTolerance), so the matches are the ones users had.
+            // The tolerance app search has always had, so the matches are the ones users know.
             return com.termux.app.launcher.data.LauncherRankingEngine.filterAndRank(catalogue, query, 70);
         }
 
@@ -41043,37 +40276,37 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override
                     public void onPackageRemoved(String packageName, UserHandle user) {
                         notePendingChangedPackage(packageName);
-                        scheduleSuggestionBarPackageRefresh(false, true);
+                        schedulePackageRefresh(false, true);
                     }
 
                     @Override
                     public void onPackageAdded(String packageName, UserHandle user) {
                         notePendingChangedPackage(packageName);
-                        scheduleSuggestionBarPackageRefresh(false, true);
+                        schedulePackageRefresh(false, true);
                     }
 
                     @Override
                     public void onPackageChanged(String packageName, UserHandle user) {
                         notePendingChangedPackage(packageName);
-                        scheduleSuggestionBarPackageRefresh(false, true);
+                        schedulePackageRefresh(false, true);
                     }
 
                     @Override
                     public void onPackagesAvailable(String[] packageNames, UserHandle user, boolean replacing) {
                         notePendingChangedPackages(packageNames);
-                        scheduleSuggestionBarPackageRefresh(false, true);
+                        schedulePackageRefresh(false, true);
                     }
 
                     @Override
                     public void onPackagesUnavailable(String[] packageNames, UserHandle user, boolean replacing) {
                         notePendingChangedPackages(packageNames);
-                        scheduleSuggestionBarPackageRefresh(false, true);
+                        schedulePackageRefresh(false, true);
                     }
 
                     @Override
                     public void onShortcutsChanged(String packageName, List<ShortcutInfo> shortcuts, UserHandle user) {
-                        if (mSuggestionBarView != null) {
-                            mSuggestionBarView.invalidateShortcutCache(packageName);
+                        if (mAppShelf != null) {
+                            mAppShelf.invalidateShortcutCache(packageName);
                         }
                     }
                 };
@@ -41151,12 +40384,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void refreshCatalogueData(boolean dockListsApps) {
         LauncherAppDataProvider provider = LauncherAppDataProvider.peekInstance();
         switch (com.termux.app.launcher.data.CatalogueRefreshPlan.route(dockListsApps,
-                mSuggestionBarView != null && mSuggestionBarView.holdsCatalogue(),
+                mAppShelf != null && mAppShelf.holdsCatalogue(),
                 provider != null && provider.hasLoadedApps())) {
             case DOCK:
                 // The refresh first: it asks which packs are in use, and a removed one is until its choices go.
-                mSuggestionBarView.refreshAllApps(drainPendingChangedPackages());
-                mSuggestionBarView.pruneInvalidIconOverrides();
+                mAppShelf.refreshAllApps(drainPendingChangedPackages());
+                mAppShelf.pruneInvalidIconOverrides();
                 break;
             case SNAPSHOT:
                 provider.refreshAfterPackageChange(drainPendingChangedPackages(), null);
@@ -41171,9 +40404,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             signature -> mLastLauncherCatalogSignature = signature);
     }
 
-    private void refreshSuggestionBarFromPackageState(boolean forceCatalogRefresh) {
+    private void refreshAppsFromPackageState(boolean forceCatalogRefresh) {
         if (isDestroyed()) return;
-        boolean catalogEnabled = isLauncherCatalogEnabled() && mSuggestionBarView != null;
+        boolean catalogEnabled = isLauncherCatalogEnabled() && mAppShelf != null;
         if (!mIsVisible) {
             // Stopped: only the data is brought up to date (one background scan; the dock defers
             // its render while hidden). The A-Z row, FX layers, widget host and drawer are not
@@ -41191,9 +40424,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             refreshCatalogueData(catalogEnabled);
             if (catalogEnabled) syncAzScrubLettersAndTint();
         }
-        // The drawer's catalogue is not the dock's: it must refresh even with the suggestion bar
-        // disabled or its view not yet built. Guarded on the field so a session that never opened
-        // the drawer still never builds one.
+        // The drawer's catalogue is not the dock's: it must refresh even with the shelf not made
+        // yet. Guarded on the field so a session that never opened the drawer still never builds one.
         if (mWidgetHostController != null) {
             mWidgetHostController.reconcileProviders();
         }
@@ -41203,19 +40435,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mSheets.appDrawerControllerIfBuilt() != null) {
             mSheets.appDrawerControllerIfBuilt().onAppCatalogChanged();
         }
-        if (!catalogEnabled) {
-            return;
-        }
-        if (!forceCatalogRefresh && mSuggestionBarView.hasPinnedOverflowPages()) {
-            // Keep affordance state fresh without forcing a catalog rebuild.
-            azEngine().updateAzOverflowAffordance();
-        }
-        String input = "";
-        if (mTerminalView != null && mSuggestionBarExplicitSearchActive) {
-            input = normalizeSuggestionBarInput(mTerminalView.getCurrentInput());
-        }
-        mSuggestionBarView.reloadWithInput(input, mTerminalView);
-        azEngine().updateAzOverflowAffordance();
+        if (catalogEnabled) azEngine().updateAzOverflowAffordance();
     }
 
     private void addAccessoryKeyboardLayoutListener() {
@@ -41335,12 +40555,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBarLayout != null) mControlBarLayout.post();
         // The phone's keyboard stands in the launcher keyboard's place: no handle for it.
         syncKeyboardHandleApplies();
-        if (!visible && !azEngine().gestureActive()) {
-            mSuggestionBarInteractionActive = false;
-            if (mSuggestionBarView != null) {
-                mSuggestionBarView.clearAzPreview();
-            }
-        }
         if (mTermuxTerminalSessionActivityClient != null) {
             mTermuxTerminalSessionActivityClient.onImeVisibilityChanged(visible);
         }
@@ -41351,24 +40565,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void enforceAccessoryFxInvariants() {
-        View accessoryContainer = findViewById(R.id.accessory_stack_container);
-        if (accessoryContainer == null || !mDockRows.stackShown()) {
-            azEngine().resetAzOverflowAffordanceState();
-            return;
-        }
-        if (mSuggestionBarView == null) {
-            azEngine().resetAzOverflowAffordanceState();
-            return;
-        }
-        boolean hasOverflow = mSuggestionBarView.hasAzOverflowPages() || mSuggestionBarView.hasPinnedOverflowPages();
-        if (!hasOverflow && !azEngine().gestureActive() && !mSuggestionBarInteractionActive) {
+        if (findViewById(R.id.accessory_stack_container) == null || !mDockRows.stackShown()
+            || mAppShelf == null || !azEngine().gestureActive()) {
             azEngine().resetAzOverflowAffordanceState();
             return;
         }
         azEngine().updateAzOverflowAffordance();
     }
 
-    private void scheduleSuggestionBarPackageRefresh(boolean immediate, boolean forceCatalogRefresh) {
+    private void schedulePackageRefresh(boolean immediate, boolean forceCatalogRefresh) {
         if (isDestroyed() || !consumesPackageChanges()) {
             mPackageRefreshForceCatalogReload = false;
             mAzGestureHandler.removeCallbacks(mPackageRefreshRunnable);
@@ -41379,13 +40584,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (immediate) {
             boolean forceNow = mPackageRefreshForceCatalogReload;
             mPackageRefreshForceCatalogReload = false;
-            refreshSuggestionBarFromPackageState(forceNow);
+            refreshAppsFromPackageState(forceNow);
             return;
         }
         mAzGestureHandler.postDelayed(mPackageRefreshRunnable, PACKAGE_REFRESH_DEBOUNCE_MS);
     }
 
-    private void refreshSuggestionBarIfLauncherCatalogChanged() {
+    private void refreshAppsIfLauncherCatalogChanged() {
         if (!consumesPackageChanges()) {
             return;
         }
@@ -41402,7 +40607,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mLastLauncherCatalogSignature, signature, mCatalogueHeldBeforeFirstRead);
         mLastLauncherCatalogSignature = signature;
         if (refresh) {
-            scheduleSuggestionBarPackageRefresh(false, true);
+            schedulePackageRefresh(false, true);
         }
     }
 
@@ -41418,7 +40623,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Dynamic calendar icons change without any package event; entry reuse would keep
         // yesterday's rendering, so the refresh must rebuild every entry.
         requestFullCatalogRebuild();
-        scheduleSuggestionBarPackageRefresh(true, true);
+        schedulePackageRefresh(true, true);
     }
 
     /**
@@ -41490,18 +40695,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void scheduleLauncherCatalogWarmup() {
         mAzGestureHandler.removeCallbacks(mLauncherCatalogWarmRunnable);
         mAzGestureHandler.removeCallbacks(mSheets.appDrawerWarmRunnable());
-        if (mIsVisible && isLauncherCatalogEnabled() && mSuggestionBarView != null) {
+        if (mIsVisible && isLauncherCatalogEnabled() && mAppShelf != null) {
             mAzGestureHandler.postDelayed(mLauncherCatalogWarmRunnable, LAUNCHER_CATALOG_WARM_DELAY_MS);
             mAzGestureHandler.postDelayed(mSheets.appDrawerWarmRunnable(), APP_DRAWER_WARM_DELAY_MS);
         }
     }
 
     private void runLauncherCatalogWarmup() {
-        if (!mIsVisible || !isLauncherCatalogEnabled() || mSuggestionBarView == null) {
+        if (!mIsVisible || !isLauncherCatalogEnabled() || mAppShelf == null) {
             return;
         }
-        mSuggestionBarView.reloadAllApps();
-        mSuggestionBarView.reload();
+        mAppShelf.reloadAllApps();
     }
 
     private void unregisterPackageChangeReceiver() {
@@ -41573,7 +40777,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     ? intent.getData().getSchemeSpecificPart() : null);
                 // A package change can also be a default-role change (a new browser, a new dialer).
                 com.termux.app.launcher.drawer.AppDrawerSystemRoleResolver.invalidate();
-                scheduleSuggestionBarPackageRefresh(false, true);
+                schedulePackageRefresh(false, true);
             }
         }
     }
@@ -41642,10 +40846,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Settings can switch the trail off for every pane, not only the focused one onResume re-reads.
         applyCursorTrailEnabledToPanes();
         if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
-        applySuggestionBarPreferences();
-        if (mSuggestionBarView != null) {
-            mSuggestionBarView.resetTransientVisualState();
-        }
+        applyAppShelfPreferences();
         if (mSheets.appDrawerControllerIfBuilt() != null)
             mSheets.appDrawerControllerIfBuilt().onPreferencesReloaded();
         // Re-lays every piece of chrome the arrangement decides — a superset of the widget grid
@@ -41654,7 +40855,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         syncPlaceLayout();
         // The rail's side and the camera's keep-out may have changed (#427).
         if (mControlBar != null) syncControlBarPlacement();
-        applySuggestionBarInputChar();
+        applySearchPrefix();
         // Before the backdrop sync below: the sync re-cuts crops, and this is what makes it
         // re-capture instead of re-cutting frames blurred at the old alignment.
         applyWallpaperRenderZoomIfChanged();

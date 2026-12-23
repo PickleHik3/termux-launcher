@@ -61,8 +61,6 @@ public final class PagesSheet {
         void renameHomePage(int page, @NonNull Runnable done);
         /** Renames the Workspace {@code uid} names (its {@code TilingWorkspace#uid}); nothing when it is gone. */
         void renameWorkspace(long uid, @NonNull Runnable done);
-        /** How many items and floats Home page {@code page} holds. */
-        int homePageContents(int page);
         /** Removes Home page {@code page} whatever it holds; false when it stayed. */
         boolean removeHomePage(int page);
         /** Closes every pane of Workspace {@code number}. */
@@ -116,6 +114,12 @@ public final class PagesSheet {
     @NonNull
     public ThingProvider provider() {
         return mProvider;
+    }
+
+    /** What the visit did to the pages, for whoever puts things back on them. */
+    @NonNull
+    public PagesJournal journal() {
+        return mJournal;
     }
 
     public boolean isOpen() {

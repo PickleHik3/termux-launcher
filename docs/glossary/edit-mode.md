@@ -3,9 +3,10 @@
 Terms are alphabetical. `_Avoid_` lines list the words not to use for a term.
 
 **Add sheet** (edit mode, ADR 0052):
-The one sheet behind the bar's Add and every replace glyph, for widgets, Dock buttons and blocks,
-apps and pages. It opens on what fits the selection; a replace keeps the place, size and row of what
-it replaces. A tap places an item and a hold carries it to the place under the finger.
+The one sheet behind every add and replace glyph (the bar has no Add since 2026-12-12), for widgets,
+Dock buttons and blocks, apps and pages. It opens on what fits the selection; a replace keeps the
+place, size and row of what it replaces. A tap places an item and a hold carries it to the place under
+the finger.
 _Avoid_: widget picker (a view it uses), Add widget, picker
 
 **Board** (edit mode, decided 2026-12-07, redrawn 2026-12-22):
@@ -38,10 +39,10 @@ picked, goes to the table at once. The whole sheet is the bin while an item is c
 _Avoid_: Layout tab, Arrange (both retired), Dock editor (retired), inventory screen
 
 **Edit journal** (ADR 0052):
-The one list of steps behind edit mode's Undo and Revert, bounded at 50. Each step names the domain
-it belongs to (looks, widgets, the Dock, pages, the wallpaper picture) and Undo hands it back to
-that domain; Revert asks every domain that changed to take its changes back. Looks, widget and page
-steps survive edit mode being rebuilt.
+The one list of steps behind edit mode's Undo and Revert, bounded at 50. Each step names the domain it
+belongs to (looks, widgets, the Dock, pages, the wallpaper picture) and Undo hands it back to that
+domain; Revert asks every domain that changed to take its changes back, as one more step. Looks, widget
+and page steps survive edit mode being rebuilt.
 _Avoid_: history, undo stack (the domains keep their own)
 
 **Edit mode** (ADR 0052):
@@ -51,48 +52,48 @@ wallpaper picker. Its rule is **tap the thing**: a tap selects the smallest thin
 and raises its **card** low on the screen, in thumb reach; a drag moves it; its handles size it; a
 hold on a second thing adds it to the selection; a tap on empty space clears it. The stack still
 moves while editing: a swipe on empty space turns a page.
-One bar, always the same: Add, the selection, Undo, Revert, Done. The selection names the path
+One bar, always the same: Back, the selection, Undo, Revert, Done. The selection names the path
 (`Dock > Esc`); a tap on a parent's name selects the parent, and a tap on the selection opens a list
-of everything, on this screen and then everywhere (Global, Workspace, Home...), with search. Add
-opens the **Add sheet**. Pinching in shows the **pages view**.
+of everything, on this screen and then everywhere (Global, Workspace, Home...), with search.
+Pinching in shows the **pages view**.
 Every change applies at once and goes into one **edit journal**: Undo steps back one change and
-Revert drops everything since edit mode opened. One slider drag is one step, and so are a Revert, a
-Look pick, a page move and a newly picked wallpaper picture. A setting changed from outside
+Revert drops everything since edit mode opened, itself a step Undo takes back. One slider drag is one
+step, and so are a Revert, a Look pick, a page move and a newly picked wallpaper picture. A setting changed from outside
 (terl.conf, launcherctl, the Assistant) after the session last changed it stays as the outside set
 it: Undo and Revert leave it alone. A card whose thing is hidden brings it up while the card is open.
 Doors, each opening on the thing it came from: holding empty Home (Edit, Add widget, Wallpaper | Float
 terminal, Settings; Add widget opens the widget picker straight over Home and Float terminal opens a
-**Float** on the Home page held), a widget long press, Settings > Dock layout, the Edit button in **Overview**, and
-search. (The leader+comma door once named here has no binding in the code.)
+**Float** on the Home page held), a widget long press, Settings > Dock layout, the Edit button in
+**Overview**, leader+comma and search.
 Cards, by thing. The cards named Global, Wallpaper, Home, Workspace, Dock and Keyboard (#482,
-2026-12-01) stay. The Global card holds the Look,
-Corners, Tint colour, the icon pack and text size. The Keyboard card holds Opacity, Blur, Height and
-the extra-keys row; the launcher keyboard has one docked form (floating and split retire). The Workspace
+2026-12-01) stay; none shows its name on itself, the lit entry in the strip does. The Global card holds
+the Look, Corners, Tint colour, the icon pack and text size. The Keyboard card holds Layout (Form,
+Height, the keys' spacing and corners) and Appearance (Opacity, Blur, Keyboard style); while it and the
+Dock are one docked sheet, Appearance is the Dock's too and both are ringed. The Workspace
 card has Global's sections (2026-12-16): Look (Opacity, Blur, Border colour, Wallpaper tint, Dim other
-windows, and the screen effect over every pane), Shape (Corner radius, which follows **Global** until
-moved, Padding between panes, Title bar position, Frame a single terminal, where the Workspaces stand),
-Terminal (font, size, cursor and its trail, for every terminal) and Display (the Display's scale, Frame
-a single Display, touch and keyboard).
-The Wallpaper card holds the picker itself (Photo, Video and Shader, recent thumbnails, the Android
-picker, a crop glyph for framing on the live screen), Wallpaper tint, Parallax and the **Depth effects**
-switch (the theme and Colours from wallpaper are on the Global card's Colour tab). The live screen is the preview. A picked photo, video or shader,
-and the Depth effects layers, show in the launcher at once and are kept only on Done (a tried video
-plays from a staging copy until then); Back leaves and puts the old wallpaper back. Every other
-change stays as soon as it is made.
-The Dock card (the **control bar**, ADR 0038) holds the Edit Dock row, Opacity and Blur; what stands
-on the Dock is **Edit Dock**'s. A widget's card holds its own options, with replace and bin glyphs. The
-status bar has no card of its own: its parts are **status items**, placed on Edit Dock. Dropping a
-widget or button where it cannot go shows the reason at the drop point.
-In landscape the rail, Floats and **Overview** keep clear of the camera cutout, Automatic by default
-with a Custom setting for a phone that reports its cutout wrongly.
-Done and Back both leave, with nothing to confirm. Undo and Revert sit in the bar; its Done shows
-how many changes were made since edit mode opened. While Opacity or Blur is dragged, a legibility
-meter beside the slider shows the contrast measured on screen; below readable it turns amber and
-offers Dim wallpaper as one tap. Nothing is blocked. There is no copying of one surface's look to
-another; picking a shipped Look is the way back: it puts every surface on that Look, clearing their
-own values, after asking first if any surface holds one. Every edit surface takes its look from one
-helper (glass from the sheets' kind for the bar, cards and sheets, the **Physical surface** for
-chips and pills), so it follows the theme and the scheme chrome.
+panes, and the screen effect over every pane), Shape (Frame a single terminal, Frame a single Display,
+Corner radius, which follows **Global** until moved, Gap between panes, Title bar position, where the
+Workspaces stand), Terminal (font, size, cursor and its trail, for every terminal) and Display (the
+Display's scale, touch and keyboard). The Wallpaper card holds the picker itself (Photo, Video and
+Shader, recent thumbnails, the Android picker, a crop glyph for framing on the live screen), Wallpaper
+tint, Parallax and the **Depth effects** switch (the theme and Colours from wallpaper are on the Global
+card's Colour tab). The live screen is the preview. A picked photo, video or shader, and the Depth
+effects layers, show in the launcher at once and are kept only on Done (a tried video plays from a
+staging copy until then); Back leaves and puts the old wallpaper back. Every other change stays as soon
+as it is made. The Dock card (the **control bar**, ADR 0038) holds the Edit Dock row, Opacity, Blur,
+Form, and Dock side and Dock size in landscape; what stands on the Dock is **Edit Dock**'s. A widget's
+card holds its own options, with replace and bin glyphs. The status bar has no card of its own: its parts are **status
+items**, placed on Edit Dock. Dropping a widget or button where it cannot go shows the reason at the
+drop point. In landscape the rail, Floats and **Overview** keep clear of the camera cutout, Automatic
+by default with a Custom setting for a phone that reports its cutout wrongly. Done and Back both leave,
+with nothing to confirm. Undo and Revert sit in the bar; its Done shows how many changes were made
+since edit mode opened. While Opacity or Blur is dragged, a legibility meter beside the slider shows
+the contrast measured on screen; below readable it turns amber and offers Dim wallpaper as one tap.
+Nothing is blocked. There is no copying of one surface's look to another; picking a shipped Look is the
+way back: it puts every surface on that Look, clearing their own values, after asking first if any
+surface holds one. Every edit surface takes its look from one helper (glass from the sheets' kind for
+the bar, cards and sheets, the **Physical surface** for chips and pills), so it follows the theme and
+the scheme chrome.
 _Avoid_: customise mode, widget editing (it is edit mode on a widget)
 
 **Miniature** (edit mode, decided 2026-12-07):
@@ -106,9 +107,10 @@ next number the layout does not hold, 1 to 15. The placed button shows its numbe
 steps it.
 _Avoid_: numbered action, index button
 
-**Own-value dot**:
-The mark of an **own value** on a card row: a hollow ring while the row follows **Global**, a
-filled dot when the value is the surface's own; a tap on the dot offers Follow Global.
+**Own-value link**:
+The mark of an **own value** on a card row: a link while the row follows **Global**, a broken link
+when the value is the surface's own; a tap on the broken link follows Global again.
+_Avoid_: own-value dot (its look until 2026-12-23), marker (in copy)
 
 **Pages view** (edit mode, ADR 0052):
 What pinching in shows inside **edit mode**: the stack of Home pages and **Workspaces** over its one
