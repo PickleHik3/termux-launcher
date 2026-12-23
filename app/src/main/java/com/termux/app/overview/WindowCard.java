@@ -51,6 +51,8 @@ public final class WindowCard extends FrameLayout {
     @Nullable private WindowShapeView mShape;
     /** A window's title bar along the card's top (Overview's windows); null for a card without one. */
     @Nullable private TextView mTitleBar;
+    /** The sign of the pane that holds the wake lock, on a card with no title bar; null until one shows. */
+    @Nullable private ImageView mAwake;
     /** The title bar's height, in px: {@link #TITLE_BAR_DP}, or its text's line where a large font needs more. */
     private int mTitleHeight;
 
@@ -160,6 +162,7 @@ public final class WindowCard extends FrameLayout {
             bar.setMinWidth(0);
             int side = r.getDimensionPixelSize(R.dimen.overview_caption_gap) * 2;
             bar.setPadding(side, 0, side, 0);
+            bar.setCompoundDrawablePadding(side / 4);
             float corner = mFace.getCornerRadius();
             GradientDrawable strip = new GradientDrawable();
             strip.setCornerRadii(new float[] {corner, corner, corner, corner, 0f, 0f, 0f, 0f});
@@ -214,6 +217,49 @@ public final class WindowCard extends FrameLayout {
         return shape.paneAt(rawX - at[0], rawY - at[1]);
     }
 
+    /**
+     * Marks pane {@code pane} of the card as the one holding the wake lock: in its own place where
+     * the card draws a split, else in the title bar, else in the corner. NO_PANE takes the mark away.
+     */
+    void setAwake(long pane) {
+        boolean on = pane != com.termux.app.tiling.TilingStack.NO_PANE;
+        if (mShape != null && mShape.setAwake(pane)) on = false;
+        if (mTitleBar != null) {
+            Drawable cup = null;
+            if (on) {
+                int size = Math.round(mTitleBar.getTextSize() * 1.2f);
+                cup = androidx.core.content.ContextCompat.getDrawable(getContext(), R.drawable.ic_ms_local_cafe).mutate();
+                cup.setBounds(0, 0, size, size);
+                cup.setTint(mLit ? mAccent : mInk);
+            }
+            mTitleBar.setCompoundDrawablesRelative(null, null, cup, null);
+            return;
+        }
+        if (on && mAwake == null) {
+            Resources r = getResources();
+            mAwake = new ImageView(getContext());
+            mAwake.setImageResource(R.drawable.ic_ms_local_cafe);
+            mAwake.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            // On a ground of its own: a pane's picture under it may be of any colour, its ink's too.
+            GradientDrawable ground = new GradientDrawable();
+            ground.setShape(GradientDrawable.OVAL);
+            ground.setColor(androidx.core.graphics.ColorUtils.calculateLuminance(mInk) > 0.4 ? 0xE6000000 : 0xE6FFFFFF);
+            mAwake.setBackground(ground);
+            // As tall as the layout mark in the other corner, and as far in.
+            int size = r.getDimensionPixelSize(R.dimen.overview_stack_mark_height);
+            int inset = size / 6;
+            mAwake.setPadding(inset, inset, inset, inset);
+            LayoutParams params = new LayoutParams(size, size, Gravity.TOP | Gravity.START);
+            int gap = r.getDimensionPixelSize(R.dimen.overview_caption_gap);
+            params.topMargin = gap;
+            params.setMarginStart(gap);
+            addView(mAwake, params);
+        }
+        if (mAwake == null) return;
+        mAwake.setColorFilter(mLit ? mAccent : mInk);
+        mAwake.setVisibility(on ? VISIBLE : GONE);
+    }
+
     /** The title bar ({@link #setTitleBar}); null for a card without one. */
     @Nullable
     View titleBar() {
@@ -249,7 +295,12 @@ public final class WindowCard extends FrameLayout {
         int tint = lit ? mAccent : mInk;
         mIcon.setColorFilter(tint);
         if (mLabel != null) mLabel.setTextColor(tint);
-        if (mTitleBar != null) mTitleBar.setTextColor(tint);
+        if (mTitleBar != null) {
+            mTitleBar.setTextColor(tint);
+            Drawable cup = mTitleBar.getCompoundDrawablesRelative()[2];
+            if (cup != null) cup.setTint(tint);
+        }
+        if (mAwake != null) mAwake.setColorFilter(tint);
     }
 
     public boolean isLit() {

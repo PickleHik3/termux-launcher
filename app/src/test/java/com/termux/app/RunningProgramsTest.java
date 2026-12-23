@@ -1,6 +1,8 @@
 package com.termux.app;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -83,6 +85,29 @@ public class RunningProgramsTest {
         works(true);
         session("nvim");
         works(true);
+    }
+
+    /** Read from real processes: the shell that runs the script names its pane, an editor of it does not. */
+    @Test public void whoAsksIsThePaneRunningTheScript() throws Exception {
+        java.io.File script = new java.io.File(java.nio.file.Files.createTempDirectory("asks").toFile(), "ask-for-it");
+        java.nio.file.Files.write(script.toPath(), "read wait\n".getBytes());
+        assertNull(paneOf(script, "tail", "-f", script.getPath()));
+        assertEquals("a-b", paneOf(script, "sh", script.getPath()));
+        assertEquals("a-b", paneOf(script, "sh", "-c", "read wait", "am", "-a", "test.ask_for_it"));
+    }
+
+    private static String paneOf(java.io.File script, String... command) throws Exception {
+        ProcessBuilder builder = new ProcessBuilder(command);
+        builder.environment().put("TERMUX_LAUNCHER_PANE", "a-b");
+        Process process = builder.start();
+        try {
+            Thread.sleep(300);
+            assertTrue(process.isAlive());
+            return RunningPrograms.paneAsking("test.ask_for_it", script.getName());
+        } finally {
+            process.destroy();
+            process.waitFor();
+        }
     }
 
     @Test public void helpersAndEndedProcessesAreNot() {

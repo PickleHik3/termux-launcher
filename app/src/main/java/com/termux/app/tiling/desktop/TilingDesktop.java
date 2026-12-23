@@ -5498,9 +5498,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** The pane showing {@code shell}, shown or parked, or {@link TilingStack#NO_PANE}. */
     private long paneOfShell(@NonNull TerminalSession shell) {
-        if (shell.mHandle == null) return TilingStack.NO_PANE;
+        return shell.mHandle == null ? TilingStack.NO_PANE : paneOfHandle(shell.mHandle);
+    }
+
+    /** The pane showing the shell {@code handle} names, shown or parked, or {@link TilingStack#NO_PANE}. */
+    public long paneOfHandle(@NonNull String handle) {
         for (Map.Entry<Long, String> entry : mShells.entrySet()) {
-            if (shell.mHandle.equals(entry.getValue())) return entry.getKey();
+            if (handle.equals(entry.getValue())) return entry.getKey();
         }
         return TilingStack.NO_PANE;
     }

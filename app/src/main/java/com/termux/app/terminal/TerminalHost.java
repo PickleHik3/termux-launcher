@@ -77,6 +77,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     void finishActivityIfNotFinishing();
 
+    /** The service took or released the wake lock, or another pane asked for it. */
+    default void onWakeLockChanged() { }
+
     /**
      * Whether Home stays on screen once the Terminal's last shell has closed, and so whether the
      * terminal service keeps running with no shell
