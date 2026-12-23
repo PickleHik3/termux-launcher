@@ -112,8 +112,8 @@ final class LinuxAppPiecesOffer {
         String command = LinuxAppsNeeds.command(
             new LinuxAppsNeeds.Missing(missing, shared.graphicsAddOn && !distro, false), facts.edition);
         InstallJob job = InstallJob.of(InstallJob.Kind.MISSING, command)
-            // Its own key: a running Install what's missing would otherwise swallow it.
-            .named("", "app-pieces")
+            // Named by what it installs: another install of missing pieces does not stand in for it.
+            .named("", "pieces " + String.join(" ", missing))
             .checkedBy(() -> Collections.disjoint(missing,
                 LinuxAppsNeeds.missing(LinuxAppsNeedsProbe.facts(context, display)).packages));
         new Handler(Looper.getMainLooper()).post(() -> AppNotice.shell(context,
