@@ -263,6 +263,19 @@ public class SheetsControllerTest {
         assertNull("nothing is built for nothing", mSheets.terminalActionsSheetIfBuilt());
     }
 
+    /** The Trackpad's pointer hides under a sheet by this word; the sheet never leaves its layer. */
+    @Test
+    public void theTerminalActionsSheetTellsItsHostOnceItIsUpAndOnceItIsHidden() {
+        mHost.session = new com.termux.terminal.TerminalSession("/bin/sh", "/", new String[0],
+            new String[0], 2000, null);
+        mHost.onActionsSheetChanged = () -> mHost.sheetShown.add(
+            mSheets.terminalActionsSheetIfBuilt().getVisibility() == android.view.View.VISIBLE);
+        assertTrue(mSheets.showTerminalActionSheet(null));
+        assertEquals(java.util.Arrays.asList(true), mHost.sheetShown);
+        mSheets.terminalActionsSheetIfBuilt().closeImmediately();
+        assertEquals(java.util.Arrays.asList(true, false), mHost.sheetShown);
+    }
+
     // ------------------------------------------------------------------ lazy builders
 
     @Test
@@ -384,6 +397,9 @@ public class SheetsControllerTest {
     private static final class FakeHost implements SheetsController.Host {
         @Override public android.graphics.drawable.Drawable trmxSheetSurface(float cornerRadiusPx) { return null; }
         final Activity activity;
+        @Nullable com.termux.terminal.TerminalSession session;
+        final List<Boolean> sheetShown = new ArrayList<>();
+        Runnable onActionsSheetChanged = () -> { };
         int systemImeRequests;
         int typingKeyboardAsks;
         int typingClaimRestores;
@@ -455,9 +471,10 @@ public class SheetsControllerTest {
         @NonNull @Override public com.termux.app.launcher.drawer.AppDrawerController.Host newAppDrawerHost() {
             return proxy(com.termux.app.launcher.drawer.AppDrawerController.Host.class);
         }
-        @Nullable @Override public com.termux.terminal.TerminalSession currentSession() { return null; }
+        @Nullable @Override public com.termux.terminal.TerminalSession currentSession() { return session; }
         @Override public void prepareWallpaperDoor() { }
         @Override public void releasePreparedWallpaper() { }
+        @Override public void onActionsSheetChanged() { onActionsSheetChanged.run(); }
         @Override public boolean shouldUseWallpaperPassthroughMode() { return false; }
         @Override public boolean isTerminalStylingAvailable() { return false; }
         @Override public void handleTerminalAction(@NonNull com.termux.app.launcher.home.TerminalActionsSheet.Action action) { }

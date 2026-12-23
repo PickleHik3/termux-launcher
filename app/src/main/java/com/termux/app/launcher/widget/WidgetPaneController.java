@@ -57,6 +57,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     public interface Host {
         boolean reducedMotion();
+        /** The Add widget card has closed and is hidden; its frame stays in the sheets layer. */
+        default void onPickerGone() { }
         /**
          * Whether a point on screen is over the dock: an app dragged in from the drawer and let go
          * there is not put on the page under it.
@@ -295,6 +297,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // system keyboard through the same seam a provider's own editor does, and never by asking
         // for it here.
         pane.picker().setSearchFocusListener(this::relayEditorFocus);
+        pane.picker().setOnCloseListener(host::onPickerGone);
         pane.grid().setListener(new WidgetGridView.Listener() {
             @Override public void onWidgetLongPressed(int appWidgetId, float rawX, float rawY) {
                 onItemLongPressed(appWidgetId, rawX, rawY);

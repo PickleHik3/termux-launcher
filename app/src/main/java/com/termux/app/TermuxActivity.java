@@ -25116,20 +25116,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Workspace Trackpad's cursor hides while any layer is up (a sheet, the palette, the drawer,
      * Overview, the Appearance editor). Called wherever a layer opens or closes: the typing claim
      * and the palette's and terminal sheet's doors, the palette's and the drawer's close landings,
-     * the editor's open and close, and the sheets layer's children.
+     * the actions sheets' open and close, the Add widget card's close, the editor's open and close,
+     * and the sheets layer's children.
      */
     private void syncTrackpadSheet() {
         if (mTilingDesktop == null) return;
-        int visible = 0;
         android.view.ViewGroup sheets = com.termux.app.window.WindowLayers.host(this,
             com.termux.app.window.WindowLayer.SHEETS);
-        if (sheets != null) {
-            for (int i = 0; i < sheets.getChildCount(); i++) {
-                if (sheets.getChildAt(i).getVisibility() == View.VISIBLE) visible++;
-            }
-        }
         mTilingDesktop.setSheetOpen(com.termux.app.tiling.desktop.TrackpadMode.sheetUp(
-            mOverlays.anyOpen(), visible));
+            mOverlays.anyOpen(), sheets == null ? 0 : com.termux.app.window.WindowLayers.showing(sheets)));
     }
 
     /** The sheets layer gaining or losing a view (a window menu, quick reply) syncs the cursor. */
@@ -27134,6 +27129,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public @Nullable TerminalSession currentSession() { return TermuxActivity.this.getCurrentSession(); }
         @Override public void prepareWallpaperDoor() { }
         @Override public void releasePreparedWallpaper() { TermuxActivity.this.releasePreparedWallpaper(); }
+        @Override public void onActionsSheetChanged() { syncTrackpadSheet(); }
         @Override public boolean shouldUseWallpaperPassthroughMode() { return TermuxActivity.this.shouldUseWallpaperPassthroughMode(); }
         @Override public boolean isTerminalStylingAvailable() { return TermuxActivity.this.isTerminalStylingAvailable(); }
         @Override public void handleTerminalAction(@NonNull com.termux.app.launcher.home.TerminalActionsSheet.Action action) { TermuxActivity.this.handleTerminalAction(terminalActionId(action)); }
@@ -32204,6 +32200,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             (com.termux.app.launcher.widget.WidgetPaneView) view, mWidgetHostController,
             new com.termux.app.launcher.widget.WidgetPaneController.Host() {
                 @Override public boolean reducedMotion() { return isReducedMotionEnabled(); }
+                @Override public void onPickerGone() { syncTrackpadSheet(); }
                 @Nullable @Override public com.termux.app.overview.PagesJournal visitPages() {
                     return mPagesSheet == null ? null : mPagesSheet.journal();
                 }
