@@ -6017,7 +6017,10 @@ public final class TerminalView extends View {
      * frame give one report.
      */
     private void reportVisibility(boolean visible) {
+        boolean comesIn = visible && !mVisibleNow;
         mVisibleNow = visible;
+        // Whatever brings it in, a slide, a finger or its app, its first frame is up to date.
+        if (comesIn && mScreenMissed) onScreenUpdated();
         if (visible) {
             if (mHiddenReportPending) {
                 removeCallbacks(mReportHidden);

@@ -3005,26 +3005,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mNavCentre;
     }
 
-    /**
-     * The places follow a finger: renders build views, and nothing is decided until it settles. No
-     * render need come before a place does, so the terminals draw what they missed now.
-     */
-    private void beginPan() {
-        if (mPanning) return;
-        mPanning = true;
-        TerminalPaneController panes = mHost.panes();
-        if (panes == null) return;
-        for (TilingPane pane : allPanes()) {
-            com.termux.view.TerminalView terminal = panes.getViewForSession(paneShell(pane.id()));
-            if (terminal != null && terminal.isScreenMissed()) terminal.onScreenUpdated();
-        }
-    }
-
     @Override
     public void onNavigationMoved() {
         // Navigation mode's pan, or the Workspace cursor's sideways scroll over the chrome (its same pan).
         if (mDestroyed || !(mNavigating || mView.pointerPanning())) return;
-        beginPan();
+        // A pan under the finger: renders build views, nothing is decided until it settles.
+        mPanning = true;
         int centre = liveCentre();
         float scroll = mView.panScroll(centre);
         float half = viewport().width / 2f;
@@ -3720,7 +3706,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
 
         @Override public void placeDragBegan(int step) {
-            beginPan();
+            // Under the finger renders build views and nothing is decided, as in a navigation pan.
+            mPanning = true;
             int level = currentLevel() + step;
             if (canStepPlace(step) && level > 0 && !mHeldLevels.contains(level)) expectLanding(level);
         }

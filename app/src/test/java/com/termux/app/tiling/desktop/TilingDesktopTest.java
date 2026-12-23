@@ -7168,20 +7168,26 @@ public class TilingDesktopTest {
         com.termux.view.TerminalView terminal =
             host.panes().getViewForSession(desktop.paneShell(desktop.stack().workspace(1).panes().get(0).id()));
         assertNotNull(terminal);
-        terminal.mEmulator = new com.termux.terminal.TerminalEmulator(new com.termux.terminal.TerminalOutput() {
-            @Override public void write(byte[] data, int offset, int count) { }
-            @Override public void titleChanged(String oldTitle, String newTitle) { }
-            @Override public void onCopyTextToClipboard(String text) { }
-            @Override public void onPasteTextFromClipboard() { }
-            @Override public void onBell() { }
-            @Override public void onColorsChanged() { }
-        }, false, 40, 10, 10, 20, 100, null);
         terminal.noteScreenMissed();
 
-        assertTrue(desktop.screenDrag().begin(false, 1));
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(false, 1));
+        screen.follow(-500f, screen.commitPx());
 
         assertFalse("drawn as it comes in", terminal.isScreenMissed());
-        desktop.screenDrag().cancel();
+        screen.cancel();
+        idle();
+
+        // A window beside the one in front, the same.
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertFalse("the first window left the screen", terminal.isPaneOnScreen());
+        terminal.noteScreenMissed();
+        assertTrue(screen.begin(true, -1));
+        screen.follow(500f, screen.commitPx());
+        assertFalse(terminal.isScreenMissed());
+        screen.cancel();
         idle();
     }
 

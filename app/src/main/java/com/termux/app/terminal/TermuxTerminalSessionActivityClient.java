@@ -417,7 +417,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             mDeferredScreenUpdateSessions.clear();
             for (TerminalSession session : deferred) {
                 com.termux.view.TerminalView view = mHost.viewForSession(session);
-                if (view != null)
+                // Coming into sight it may have drawn itself already.
+                if (view != null && view.isScreenMissed())
                     drawScreen(view);
             }
         } finally {
