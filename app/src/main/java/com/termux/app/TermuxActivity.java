@@ -33531,6 +33531,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         stack.setLayoutParams(params);
     }
 
+    /**
+     * Another pane took the focus. A window bar that shows says so at once; one put away has
+     * nothing to show, and what its refresh keeps in step waits for the stack to rest: it took
+     * 4 ms of the first frame of a slide between places (pong, 12-23).
+     */
+    private void refreshBarOnFocus() {
+        View host = findViewById(R.id.terminal_window_bar_host);
+        if (host == null || host.getVisibility() == View.VISIBLE || mTilingDesktop == null) {
+            refreshTerminalWindowBar();
+            return;
+        }
+        mShellActivityHandler.removeCallbacks(mHiddenBarRefresh);
+        mShellActivityHandler.postDelayed(mHiddenBarRefresh,
+            com.termux.app.tiling.desktop.StackMotion.MOVE_MS);
+    }
+
+    private final Runnable mHiddenBarRefresh = new Runnable() {
+        @Override public void run() {
+            if (isFinishing() || isDestroyed()) return;
+            if (mTilingDesktop != null && mTilingDesktop.isMoving()) {
+                mShellActivityHandler.postDelayed(this, com.termux.app.tiling.desktop.StackMotion.MOVE_MS);
+                return;
+            }
+            refreshTerminalWindowBar();
+        }
+    };
+
     /** Refresh visibility, labels, selection and the shared dock/keyboard glass treatment. */
     public void refreshTerminalWindowBar() {
         if (mWindowBarRefreshBatchDepth > 0) {
@@ -39385,7 +39412,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             syncKeyTarget();
             if (mTermuxTerminalSessionActivityClient != null)
                 mTermuxTerminalSessionActivityClient.onFrontPaneMaybeChanged();
-            refreshTerminalWindowBar();
+            refreshBarOnFocus();
             syncFontToggle();
         }
 

@@ -4178,6 +4178,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         for (Runnable closed : gone) closed.run();
     }
 
+    /** Whether the stack is on its way between two places. */
+    public boolean isMoving() {
+        return mView.isMoving();
+    }
+
     /**
      * Lays the live Workspaces' panes into their pages, gives each live pane its shell and
      * parks the rest, then hands the keyboard to the focused pane of the place in front.
