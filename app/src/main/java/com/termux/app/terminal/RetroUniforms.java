@@ -135,6 +135,21 @@ public final class RetroUniforms {
         return this;
     }
 
+    /**
+     * Keeps {@code was}'s scale, after {@link #place}, while no line would fall half a px from
+     * where it does on it: a pane tipping under a finger shrinks by a thousandth, by a little less
+     * each frame, and every change of scale draws the whole pane again. At its own size it is exact.
+     */
+    @NonNull
+    RetroUniforms nearScale(@NonNull RetroUniforms was) {
+        if (scaleX == 1f && scaleY == 1f) return this;
+        if (Math.abs(scaleX - was.scaleX) * width >= 0.5f || Math.abs(scaleY - was.scaleY) * height >= 0.5f)
+            return this;
+        scaleX = was.scaleX;
+        scaleY = was.scaleY;
+        return this;
+    }
+
     /** The step of the veil's share a moving pane is drawn for ({@link #moving(float)}). */
     static float movingShare(float share) {
         return Math.round(share * MOVING_STEPS) / (float) MOVING_STEPS;

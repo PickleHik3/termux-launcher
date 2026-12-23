@@ -28,6 +28,11 @@ public interface HostedFloatSlot {
         return null;
     }
 
+    /** The pane is a tile of a Workspace, under the veil wherever it shows; false for one that stands on Home. */
+    default boolean tiled() {
+        return false;
+    }
+
     /**
      * How far down the slot the text starts, in px ({@link com.termux.view.TerminalView#setTextTopInsetPx}):
      * a bare Workspace pane reaches under the top bar and keeps its grid below it. 0 elsewhere.

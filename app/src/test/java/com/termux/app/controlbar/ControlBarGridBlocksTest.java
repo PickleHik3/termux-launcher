@@ -363,6 +363,40 @@ public class ControlBarGridBlocksTest {
         assertTrue("the last item ends before the curve", last.drawn.right < last.rect.right);
     }
 
+    /** A bar draws again for the readings its own items show, not for each one that moves. */
+    @Test public void aBarRedrawsOnlyForTheReadingsItShows() {
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.setItems(true);
+        glyphs.update(10, 20, 30, false, "21\u00b0");
+        view.setReadingGlyphs(glyphs);
+        com.termux.app.statusbar.WeatherController.Weather weather = new com.termux.app.statusbar.WeatherController.Weather();
+        weather.valid = true;
+        weather.currentCode = 0;
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        view.setDockWeather(DockWeather.of(view.getContext(), weather, false, now));
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.WEATHER, 2, 3)));
+        rows.add(shippedAppsRow());
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(3, 0));
+        android.graphics.Canvas canvas = new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(
+            view.getWidth(), view.getHeight(), android.graphics.Bitmap.Config.ARGB_8888));
+        view.draw(canvas);
+        assertFalse("drawn", view.isDirty());
+
+        glyphs.update(55, 66, 29, true, "21\u00b0");
+        view.setReadingGlyphs(glyphs);
+        view.setDockWeather(DockWeather.of(view.getContext(), weather, false, now));
+        assertFalse("no processor here, and the same weather again", view.isDirty());
+
+        glyphs.update(55, 66, 29, true, "22\u00b0");
+        view.setReadingGlyphs(glyphs);
+        assertTrue("another temperature", view.isDirty());
+        view.draw(canvas);
+        weather.currentCode = 61;
+        view.setDockWeather(DockWeather.of(view.getContext(), weather, false, now));
+        assertTrue("another sky", view.isDirty());
+    }
+
     /** The line scale of each of three one-cell readings drawn, then 1 when they drop their unit. */
     private float[] narrowReadingsScales(boolean grouped) {
         ReadingGlyphs glyphs = new ReadingGlyphs();

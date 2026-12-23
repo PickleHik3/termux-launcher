@@ -61,6 +61,11 @@ public final class RetroEffectBinder {
             return false;
         }
 
+        /** Whether the view is a Workspace's tile, never seen without the veil; false for one on Home. */
+        default boolean tiled() {
+            return false;
+        }
+
         /**
          * Holds the view's finished picture, effect and all, as one layer while it moves
          * ({@code on}), multiplied by {@code scale} (RGB, white for nothing). A render effect is
@@ -126,6 +131,7 @@ public final class RetroEffectBinder {
     private boolean mMoving;
     /** The moving pane's picture is the one drawn for a whole veil, scaled to the share of it. */
     private boolean mCarried;
+    @NonNull private final android.graphics.Rect mSight = new android.graphics.Rect();
     @NonNull private final float[] mCarryScale = {1f, 1f, 1f};
     /** How long a pane stands still before its lines are laid on their exact rows again. */
     private static final long SETTLE_MS = 80L;
@@ -421,6 +427,7 @@ public final class RetroEffectBinder {
             .tuning(mAmount, styleBend())
             .open(mOpenLeft, mOpenTop, mOpenRight, mOpenBottom)
             .picture(mShape.lightGround(), mStyle.wearsVeil() ? mDim : 0f, tube && mComposite);
+        if (mApplied && mOnScreenStyle == mStyle) mScratch.nearScale(mOnScreen);
         if (mMoving) mScratch.moving(carry(share));
         else setDown();
         long now = SystemClock.uptimeMillis();
@@ -472,10 +479,13 @@ public final class RetroEffectBinder {
             setDown();
             return share;
         }
-        if (RetroUniforms.movingShare(share) > 0f) mCarried = true;
+        // A tile sliding in starts under next to no veil: waiting for more would draw it for none
+        // first and for a whole one a frame or two later.
+        if (RetroUniforms.movingShare(share) > 0f || (share > 0f && mShape.tiled())) mCarried = true;
         if (mCarried) RetroVeil.carryScale(mStyle, mAmount, share, mCarryScale);
         else java.util.Arrays.fill(mCarryScale, 1f);
-        mShape.carry(true, mCarryScale);
+        // Out of sight there is nothing to hold: the layer would be drawn, program and all, unseen.
+        mShape.carry(mView.getGlobalVisibleRect(mSight), mCarryScale);
         return mCarried ? 1f : 0f;
     }
 

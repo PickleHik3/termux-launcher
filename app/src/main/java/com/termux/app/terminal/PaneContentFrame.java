@@ -127,6 +127,11 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             }
 
             @Override
+            public boolean tiled() {
+                return mTiled;
+            }
+
+            @Override
             public void carry(boolean on, @NonNull float[] scale) {
                 setCarried(on, scale);
             }
@@ -469,6 +474,13 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         mRetroEffect.refresh();
         requestLayout();
     }
+
+    /** The pane is a tile of a Workspace ({@link HostedFloatSlot#tiled}), read at its next move. */
+    void setTiled(boolean tiled) {
+        mTiled = tiled;
+    }
+
+    private boolean mTiled;
 
     /** The room the pane fills with no card round it, its ground going on past it; null for a card. */
     public void setBareRoom(@Nullable View room) {

@@ -53,6 +53,8 @@ public class RetroEffectBinderTest {
         pane = new View(activity);
         root.addView(pane, new FrameLayout.LayoutParams(200, 300));
         pane.layout(0, 0, 200, 300);
+        // Laid out in the window, so that what is in sight can be told.
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
 
     /** Long enough for a moved pane to count as standing still. */
@@ -286,6 +288,100 @@ public class RetroEffectBinderTest {
         }
         return MotionEvent.obtain(0L, 0L, action, ids.length, who, where, 0, 0, 1f, 1f, 0, 0,
             android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
+    }
+
+    /**
+     * Pong 12-23: a terminal sliding in from under Home was drawn twice in its first frames, for
+     * no veil and then for a whole one, and one still out of sight was drawn as well.
+     */
+    @Test
+    public void aPaneComingIntoSightIsDrawnOnceAndNotBeforeItShows() {
+        RetroVeilView veil = veil();
+        veil.setLook(PaneRetroStyle.CRT, 1f);
+        veil.setShare(0f);
+        boolean[] held = {false};
+        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
+            @Override public float card(@NonNull View view, @NonNull float[] rect) {
+                return whole.card(view, rect);
+            }
+
+            @Override public boolean tiled() {
+                return true;
+            }
+
+            @Override public boolean carries() {
+                return true;
+            }
+
+            @Override public void carry(boolean on, @NonNull float[] by) {
+                held[0] = on;
+            }
+        });
+        int below = root.getHeight();
+        assertTrue("laid out", below > 100);
+        pane.setTranslationY(below + 50f);
+        binder.setStyle(PaneRetroStyle.CRT);
+        int rest = binder.mWraps;
+
+        pane.setTranslationY(below + 10f);
+        veil.setShare(0.02f);
+        binder.refresh();
+        assertFalse("nothing held out of sight", held[0]);
+        pane.setTranslationY(below - 20f);
+        veil.setShare(0.05f);
+        binder.refresh();
+        assertTrue("held from the first frame it shows", held[0]);
+        pane.setTranslationY(0f);
+        veil.setShare(1f);
+        binder.refresh();
+        assertEquals("one picture for the whole way in", rest + 1, binder.mWraps);
+    }
+
+    /** A touch tips a pane and shrinks it by a hair, over fifty frames; its picture is not made for each. */
+    @Test
+    public void aHairOfScaleMakesNoNewPicture() {
+        RetroEffectBinder binder = new RetroEffectBinder(pane, whole);
+        binder.setStyle(PaneRetroStyle.CRT);
+        int rest = binder.mWraps;
+        for (int frame = 1; frame <= 10; frame++) {
+            pane.setScaleX(1f - 0.0001f * frame);
+            pane.setScaleY(1f - 0.0001f * frame);
+            binder.refresh();
+        }
+        assertEquals("a third of a px over the whole pane", rest, binder.mWraps);
+        pane.setScaleX(0.99f);
+        pane.setScaleY(0.99f);
+        binder.refresh();
+        assertEquals("three px are drawn", rest + 1, binder.mWraps);
+        pane.setScaleX(1f);
+        pane.setScaleY(1f);
+        binder.refresh();
+        assertEquals("and its own size exactly", rest + 2, binder.mWraps);
+    }
+
+    /** A Float on Home keeps its own lines while there is hardly a veil over it. */
+    @Test
+    public void aFloatOnHomeKeepsItsLinesThroughASmallDrag() {
+        RetroVeilView veil = veil();
+        veil.setLook(PaneRetroStyle.CRT, 1f);
+        veil.setShare(0f);
+        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
+            @Override public float card(@NonNull View view, @NonNull float[] rect) {
+                return whole.card(view, rect);
+            }
+
+            @Override public boolean carries() {
+                return true;
+            }
+        });
+        binder.setStyle(PaneRetroStyle.CRT);
+        int rest = binder.mWraps;
+        for (int px = 1; px <= 4; px++) {
+            pane.setTranslationY(-4f * px);
+            veil.setShare(0.01f * px);
+            binder.refresh();
+        }
+        assertEquals("no other picture", rest, binder.mWraps);
     }
 
     /**

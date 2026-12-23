@@ -4950,6 +4950,14 @@ public class TilingDesktopTest {
         commitAndDraw(view, frames, canvas);
         assertAimedWhereItIs(frames, aimedAt);
         assertEquals("aimed: nothing is drawn again", 0, view.aimGlass());
+
+        // Out of sight a window waits for the frame that shows it.
+        float at = strip.getTranslationX();
+        strip.setTranslationX(at - 5000f);
+        assertEquals("nobody sees it", 0, view.aimGlass());
+        strip.setTranslationX(at - 40f);
+        commitAndDraw(view, frames, canvas);
+        assertAimedWhereItIs(frames, aimedAt);
         bitmap.recycle();
     }
 
@@ -4964,7 +4972,8 @@ public class TilingDesktopTest {
     private static void assertAimedWhereItIs(@NonNull List<TilingDesktopView.PaneFrame> frames,
                                              @NonNull Map<View, int[]> aimedAt) {
         for (TilingDesktopView.PaneFrame frame : frames) {
-            if (!frame.isShown()) continue;
+            // One out of sight waits for the frame that shows it.
+            if (!frame.isShown() || !frame.getGlobalVisibleRect(new android.graphics.Rect())) continue;
             int[] now = new int[2];
             frame.getLocationOnScreen(now);
             int[] aimed = aimedAt.get(frame);

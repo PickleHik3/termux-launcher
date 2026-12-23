@@ -5048,6 +5048,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (line != null) line.invalidate();
         }
 
+        @Override public boolean tiled() {
+            return !mInFloat;
+        }
+
         @Override public boolean historyBand() {
             return mBareHistory && (terminalReachesUp() || terminalReachesDown());
         }
@@ -5616,6 +5620,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Where the pane stood on screen when its glass was last drawn; MIN_VALUE until then. */
         private final int[] mAimedAt = {Integer.MIN_VALUE, Integer.MIN_VALUE};
         private final int[] mAimNow = new int[2];
+        private final Rect mSight = new Rect();
 
         /**
          * Draws the pane again when it wears the blurred wallpaper and stands somewhere else on
@@ -5626,6 +5631,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (!wearsGlassPicture() || !isShown()) return false;
             getLocationOnScreen(mAimNow);
             if (mAimNow[0] == mAimedAt[0] && mAimNow[1] == mAimedAt[1]) return false;
+            // Out of sight it waits: it is aimed in the frame that brings it into sight. A bar of
+            // it on the chrome's line shows on its own.
+            if (mLineView == null && !getGlobalVisibleRect(mSight)) return false;
             invalidate();
             return true;
         }
