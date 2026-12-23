@@ -1113,8 +1113,8 @@ public final class ControlBarLayout {
         int left = rail && !onLeft ? 0 : edge;
         int right = rail && onLeft ? 0 : edge;
         int top = rail ? side : 0;
-        // The top status bar ends beside a rail, a margin's air short of it.
-        int railRoom = rail ? edge + thickness + side : 0;
+        // The top status bar ends beside a rail, a margin's air short of it; it spans the window.
+        int railRoom = rail ? hostEdgeGapPx(onLeft) + edge + thickness + side : 0;
         mBar.setTopBarBeside(onLeft ? railRoom : 0, rail && !onLeft ? railRoom : 0);
         int[] rules = params.getRules();
         boolean same = rules[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0
@@ -1289,11 +1289,18 @@ public final class ControlBarLayout {
             cutout = onLeft ? cut.left : cut.right;
             navigation = onLeft ? nav.left : nav.right;
         }
-        mHost.getLocationInWindow(mLocation);
-        int edgeGap = onLeft ? mLocation[0]
-            : mHost.getRootView().getWidth() - (mLocation[0] + mHost.getWidth());
         return ControlBarPlacement.railEdgeMarginPx(sidePx, navigation,
-            mLauncher.cutoutClearPx(cutout), edgeGap);
+            mLauncher.cutoutClearPx(cutout), hostEdgeGapPx(onLeft));
+    }
+
+    /**
+     * How far in from the window's edge the host's children start on that side: its own place and
+     * its padding, which holds the camera's cutout.
+     */
+    private int hostEdgeGapPx(boolean onLeft) {
+        mHost.getLocationInWindow(mLocation);
+        return onLeft ? mLocation[0] + mHost.getPaddingLeft()
+            : mHost.getRootView().getWidth() - (mLocation[0] + mHost.getWidth()) + mHost.getPaddingRight();
     }
 
     private static void rule(@NonNull RelativeLayout.LayoutParams params, int verb, int subject) {

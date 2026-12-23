@@ -681,9 +681,13 @@ public class ControlBarFullScreenTest {
     }
 
     private static void lay(@NonNull View host) {
-        host.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY));
-        host.layout(0, 0, 1080, 2340);
+        lay(host, 1080, 2340);
+    }
+
+    private static void lay(@NonNull View host, int width, int height) {
+        host.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        host.layout(0, 0, width, height);
     }
 
     /** Pong 12-10: the top bar stays while typing, and the panes' room under it stays put. */
@@ -723,6 +727,30 @@ public class ControlBarFullScreenTest {
         assertTrue("a rail in landscape", bar.form().isRail());
         assertEquals(0, beside[0]);
         assertEquals(params.rightMargin + params.width, beside[1]);
+    }
+
+    /** Sideways with the camera on the Dock's edge, the window's root already pads for the camera. */
+    @Config(qualifiers = "land")
+    @Test public void aRailCountsTheCamerasRoomOnce() {
+        RelativeLayout host = new RelativeLayout(activity);
+        host.setPadding(0, 0, 136, 0);
+        bar.attachTopBar(new android.widget.FrameLayout(activity));
+        View stack = new View(activity);
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+            @Override public int cutoutClearPx(int cutoutPx) { return 136 + 11; }
+            @Override public int marginDp() { return 0; }
+        });
+        host.addView(bar.view(), layout.firstParams());
+        lay(host, 800, 360);
+        layout.sync();
+        lay(host, 800, 360);
+        assertTrue("a rail in landscape", bar.form().isRail());
+        assertEquals("clear of the camera by its room", host.getWidth() - 136 - 11,
+            bar.view().getRight());
+        assertEquals("the top bar, as wide as the window, ends beside it",
+            host.getWidth() - bar.view().getLeft(),
+            ((android.view.ViewGroup.MarginLayoutParams) bar.topBarView().getLayoutParams()).rightMargin);
     }
 
     private class LayoutHost implements ControlBarLayout.Host {
