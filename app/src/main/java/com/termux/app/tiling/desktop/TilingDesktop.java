@@ -5720,12 +5720,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /**
      * Whether a render moves as a split does: the page went from having a bare window to having
      * none or back, or a pane of the window in {@code front} that showed before too went bare or
-     * was framed. The second alone tells it where another window in the row stays bare; not while
-     * the row runs to another window, which a pane moved there goes with.
+     * was framed. The second alone tells it where another window in the row stays bare. Neither
+     * counts while the row runs to another window: a pane moved there goes with the row.
      */
     private static boolean turned(@NonNull PageShown before, @NonNull PageShown now, @NonNull Set<Long> front) {
-        if (before.bare.isEmpty() != now.bare.isEmpty()) return true;
         if (before.first != now.first) return false;
+        if (before.bare.isEmpty() != now.bare.isEmpty()) return true;
         for (long pane : front) {
             if (before.panes.contains(pane) && before.bare.contains(pane) != now.bare.contains(pane)) return true;
         }

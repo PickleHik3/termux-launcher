@@ -1047,9 +1047,18 @@ public class TilingDesktopTest {
 
     /** The row runs to the window a pane moves into: nothing slides against it. */
     @Test public void aPaneMovedOutOfASplitBesideABareWindowLeavesTheRowItsRun() {
+        paneMovedOutOfASplitLeavesTheRowItsRun(false);
+    }
+
+    /** Terminals bare, Displays framed: the page's first bare window is the moved pane's own. */
+    @Test public void aPaneMovedOutOfASplitBesideAFramedAppLeavesTheRowItsRun() {
+        paneMovedOutOfASplitLeavesTheRowItsRun(true);
+    }
+
+    private void paneMovedOutOfASplitLeavesTheRowItsRun(boolean appFramed) {
         TilingDesktop desktop = start();
         host.motion = true;
-        desktop.setPaneLook(framingLook(new boolean[] {false, false}));
+        desktop.setPaneLook(framingLook(new boolean[] {false, appFramed}));
         desktop.run(TilingInput.Command.DOWN);
         idle();
         desktop.split();
@@ -1057,7 +1066,7 @@ public class TilingDesktopTest {
         desktop.linuxWindowOpened(70, "firefox", null, false);
         desktop.focusPane(second);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
-        assertTrue("the app is bare", fieldOf(frame(desktop, desktop.paneOfLinux(70)), "mBare") == Boolean.TRUE);
+        assertEquals("the app by its own switch", !appFramed, fieldOf(frame(desktop, desktop.paneOfLinux(70)), "mBare"));
         assertTrue("the split is framed", fieldOf(frame(desktop, second), "mBare") == Boolean.FALSE);
         assertTrue("nothing slides at rest", slides(desktop).isEmpty());
 
