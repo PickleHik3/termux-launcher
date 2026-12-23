@@ -113,7 +113,7 @@ impl Presenter {
     }
 
     /// Presents a `size` frame: `fill` gets the whole locked RGBA buffer, its stride in bytes,
-    /// the size it may draw and a rectangle it must draw at least, once for each such rectangle. `damage` is what changed since
+    /// the size it may draw and the rectangles it must draw at least. `damage` is what changed since
     /// the last frame (None: all of it). A failed target is let go.
     pub fn present(
         &mut self,
