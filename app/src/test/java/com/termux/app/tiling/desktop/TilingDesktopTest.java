@@ -899,6 +899,25 @@ public class TilingDesktopTest {
         assertEquals("and finds it as it left it", grid, frame(desktop, 1).textTopInsetPx());
     }
 
+    /**
+     * With title bars at the top the line on the Dock is nobody's: the Dock changing shape through
+     * a slide from Home laid the whole desktop out again three times (pong, 12-23).
+     */
+    @Test public void theDocksLineLaysNothingOutWhileTitleBarsStandAtTheTop() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int[] passes = {0};
+        desktop.setFrontListener(() -> passes[0]++);
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 1700, 1000, 1740), 0f, true);
+        idle();
+        assertEquals("nothing on screen stands by it", 0, passes[0]);
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        idle();
+        assertTrue("the panes stand under the top one", passes[0] > 0);
+    }
+
     /** A window of one tile stands bare, edge to edge, as on a new install. */
     @NonNull private static PaneLook.Source bareLook() {
         return new PaneLook.Source() {
