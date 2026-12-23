@@ -5082,9 +5082,34 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     // ---- placing ---------------------------------------------------------------------------------
 
+    /** The glass's rim keeps to the outline: a morph moves the outline's top inside bounds that stand still. */
+    private void syncGlassTop() {
+        if (getBackground() == null || mTopSpot != null) return;
+        com.termux.app.chrome.GlassTop.apply(getBackground(), cardTopPx());
+    }
+
+    /** The drawn card's top in the view, px: the outline's, under a top row standing apart on the board. */
+    private int cardTopPx() {
+        int top = drawnTopPx();
+        return mStaged && cardStandsApart() ? Math.max(top, Math.round(contentTopPx() + mApartDockTop)) : top;
+    }
+
+    @Override
+    public void invalidateOutline() {
+        super.invalidateOutline();
+        syncGlassTop();
+    }
+
+    @Override
+    public void setBackground(@Nullable Drawable background) {
+        super.setBackground(background);
+        syncGlassTop();
+    }
+
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
+        syncGlassTop();
         // A new height may round the top spot's corner differently: its glass is dressed again.
         if (mTopSpot != null) mTopSpot.dressGlass();
         place();

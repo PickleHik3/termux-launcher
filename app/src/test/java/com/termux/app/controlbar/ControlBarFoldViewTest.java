@@ -75,4 +75,27 @@ public class ControlBarFoldViewTest {
         float iconBottom = g.iconCentreY + com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(1f) / 2f;
         assertTrue("below the icons (" + iconBottom + ")", g.railCentreY - h / 2f >= iconBottom);
     }
+
+    /** A Dock drawn shorter than its bounds (changing rows) keeps its glass's rim on what is drawn. */
+    @Test public void theGlassRimFollowsTheOutlineInsideTheBounds() {
+        class Glass extends android.graphics.drawable.ColorDrawable implements com.termux.app.chrome.GlassTop.Topped {
+            int top = -1;
+
+            @Override public void setGlassTopPx(int topPx) {
+                top = topPx;
+            }
+        }
+        Glass glass = new Glass();
+        int rest = view.morphBoundsPx();
+        lay(rest + 200);
+        assertEquals("drawn below its bounds' top", 200, view.drawnTopPx());
+        view.setBackground(glass);
+        assertEquals("dressed mid-change", view.drawnTopPx(), glass.top);
+        view.setPaletteHeightPx(100f);
+        assertTrue("taller, inside the same bounds", view.drawnTopPx() < 200);
+        assertEquals("moved with the outline", view.drawnTopPx(), glass.top);
+        view.setPaletteHeightPx(0f);
+        lay(rest);
+        assertEquals("laid out at its height", 0, glass.top);
+    }
 }

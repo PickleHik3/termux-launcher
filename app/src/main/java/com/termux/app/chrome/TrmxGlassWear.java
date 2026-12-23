@@ -653,7 +653,7 @@ public final class TrmxGlassWear {
      */
     @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
     static final class RefractedPicture extends Drawable implements Drawable.Callback,
-            ScreenCurve.Curved {
+            ScreenCurve.Curved, GlassTop.Topped {
         @NonNull private final Drawable mPicture;
         @NonNull private final GlassRefraction.Program mProgram;
         @NonNull private final android.graphics.RenderNode mNode =
@@ -706,10 +706,21 @@ public final class TrmxGlassWear {
             invalidateSelf();
         }
 
-        /** The effect copies its uniforms: made again as the bounds or the curve moves. */
+        /** The rim's top edge below the bounds' own, surface px ({@link GlassTop}). */
+        private int mTopPx;
+
+        @Override
+        public void setGlassTopPx(int topPx) {
+            if (mTopPx == topPx) return;
+            mTopPx = topPx;
+            makeEffect();
+            invalidateSelf();
+        }
+
+        /** The effect copies its uniforms: made again as the bounds, the top or the curve moves. */
         private void makeEffect() {
             if (mNodeWidth <= 0 || mNodeHeight <= 0) return;
-            GlassRefraction.rimRect(mRim, 0f, 0f, mNodeWidth, mNodeHeight, mReachPx, mSeams);
+            GlassRefraction.rimRect(mRim, 0f, mTopPx / (float) REFRACTION_SCALE, mNodeWidth, mNodeHeight, mReachPx, mSeams);
             // The program is the surface's, shared with whatever picture replaced this one
             // (KeptPrograms): every uniform the effect copies is this picture's own.
             mProgram.setLook(mLook);
@@ -800,7 +811,7 @@ public final class TrmxGlassWear {
      * event or a landed frame swaps the picture without the owner dressing again.
      */
     public static final class SwappingGlass extends DrawableWrapper
-            implements UnderLight.Lit, GlassCorner.Rounded, ScreenCurve.Curved {
+            implements UnderLight.Lit, GlassCorner.Rounded, ScreenCurve.Curved, GlassTop.Topped {
         /** The light beneath ({@link UnderLight}), handed to every glass this one shows. */
         private int mUnderColour;
         private float mUnderStrength;
@@ -821,6 +832,7 @@ public final class TrmxGlassWear {
                 glass.setBounds(bounds);
                 if (mCornerPx >= 0f) GlassCorner.apply(glass, mCornerPx);
                 if (mCurveBend > 0f) ScreenCurve.apply(glass, mCurveBend, mCurveRect);
+                if (mTopPx != 0) GlassTop.apply(glass, mTopPx);
                 lights = UnderLight.apply(glass, mUnderColour, mUnderStrength);
                 if (mOnLightsChanged != null) UnderLight.watch(glass, mGlassChanged);
             }
@@ -864,6 +876,16 @@ public final class TrmxGlassWear {
             mCurveRect[2] = right;
             mCurveRect[3] = bottom;
             ScreenCurve.apply(getDrawable(), bend, mCurveRect);
+        }
+
+        /** The rim's top as last set, kept across a swap of the picture. */
+        private int mTopPx;
+
+        @Override
+        public void setGlassTopPx(int topPx) {
+            if (mTopPx == topPx) return;
+            mTopPx = topPx;
+            GlassTop.apply(getDrawable(), topPx);
         }
 
         /** The outline's corner as last set, kept across a swap of the picture; -1 until set. */
