@@ -122,9 +122,10 @@ Raise these if you think they are wrong; don't silently undo them.
 - The main checkout is on `v2-redesign` and shared with the developer and other sessions: work in a
   worktree. Never touch the local `pre` branch (the developer's testing branch).
 - Merge into `v2-redesign` with `scripts/merge-gated.sh <branch>` after a review (a hook enforces it).
-  Run it in the background: sessions share the checkout, so it waits for the merge before it, and it
-  takes a merge that fails its checks out again. Never merge there by hand. A push also carries
-  earlier merges still waiting there; `--no-push` is only for a merge the developer asked to hold.
+  Run it in the background: it waits for the merge before it. It merges and checks in its own
+  worktree, `../wt-merge-check` (never work there), and the main checkout moves only to a merge that
+  passed. Never merge there by hand. A push also carries earlier merges still waiting there;
+  `--no-push` is only for a merge the developer asked to hold.
 - Don't wait for the developer's go-ahead to merge a branch whose review found nothing to fix, above
   all when it also passed its check on an emulator. Merge it (the script pushes too) and say so
   afterwards. Ask first only when a finding or a failed check is still open.
