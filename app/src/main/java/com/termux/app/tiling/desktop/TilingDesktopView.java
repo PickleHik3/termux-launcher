@@ -5614,12 +5614,22 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             super.onDetachedFromWindow();
         }
+        @NonNull private final Runnable mTellLine = this::tellLine;
+
+        private void tellLine() {
+            java.util.function.IntConsumer moved = mStripMoved;
+            if (moved != null && inLine()) moved.accept(levelHolding(mPaneId));
+        }
+
 
         /** Navigation mode's look: every pane dimmed but the focused one, and a white rim on each. */
         private boolean mNavigationLook;
 
         void setNavigationLook(boolean on) {
             if (mNavigationLook == on) return;
+            // How much of the title line shows was worked out before this layout too: a window just
+            // dropped here had no width then. Out of this pass, since the line may ask for one.
+            if (changed && inLine()) post(mTellLine);
             mNavigationLook = on;
             invalidate();
         }

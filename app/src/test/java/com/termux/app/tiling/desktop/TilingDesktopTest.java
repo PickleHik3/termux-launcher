@@ -5927,6 +5927,37 @@ public class TilingDesktopTest {
     }
 
     @Test public void carryDwellCreatesDestinationsAtOuterEdges() {
+    /** A lone window just dropped has its title line at once, not from the next touch on. */
+    @Test public void aWindowCarriedIntoAnEmptyWorkspaceShowsItsTitleLine() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(new PaneLook.Source() {
+            @Override public int gapDp() { return 4; }
+            @Override public int cornerDp() { return 12; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return false; }
+        });
+        float[] share = {-1f};
+        desktop.setTitleLineSink((windows, atBottom) -> { });
+        desktop.setTitleLineShare(s -> share[0] = s);
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 0, 400, 40), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+
+        // Asked soon after, the finger still down: its lift, or the rest a while later, renders again.
+        carryAndHold(desktop, 1, 200f, view(desktop).getHeight() - 2f, 1500L, () -> {
+            assertEquals(Place.workspace(2), desktop.stack().placeOf(1));
+            assertTrue(frame(desktop, 1).inLine());
+            assertEquals(1f, share[0], 0.001f);
+        });
+    }
+
         // Right: held at the row's end, no window beyond, the pane settles in a new window past the end.
         TilingDesktop right = start();
         right.run(TilingInput.Command.DOWN);
