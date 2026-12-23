@@ -285,6 +285,20 @@ public class KeyboardAreaInkTest {
         assertEveryLegendReadsOnEveryRow(palette, faces, "on bright grass");
     }
 
+    /** The keys faded to dark legends for a pale Linux window, then jumped, as a terminal took the focus. */
+    @Test
+    public void theLegendsAreChosenOnTheKeyboardsGlassNotOnAWindowsColourLaidOverIt() {
+        ink.backdrops().setSampler(rect -> DARK_BLADES);
+        askKeyboardGlass(0.1f);
+        int[] own = ink.bandFaces(GlassBackdropCache.Band.KEYBOARD);
+
+        surfaces.frontGround = 0xFFEEEEEE;
+        surfaces.keyboardGround = Color.TRANSPARENT;
+        ink.invalidate();
+        askKeyboardGlass(0.1f);
+        org.junit.Assert.assertArrayEquals(own, ink.bandFaces(GlassBackdropCache.Band.KEYBOARD));
+    }
+
     /** The same glass over dark blades: every legend still reads on its chip on every row. */
     @Test
     public void darkBladesUnderSeeThroughGlassKeepEveryLegendLegible() {

@@ -581,6 +581,9 @@ public class WorkspaceGroundTest {
         assertTrue(glass.getPixel(40, 5) != 0xFF013A4C);
 
         assertEquals("the Dock's ink reads it", 0xFF013A4C, screen.strip.below());
+        Rect keyboard = new Rect(10, (int) screen.at(screen.strip)[1] + 120, 90, (int) screen.at(screen.strip)[1] + 160);
+        assertEquals(0xFF013A4C, screen.strip.groundUnder(keyboard, 0));
+        assertTrue("the keyboard's own glass is under it", screen.strip.keyboardGroundUnder(keyboard, 0, false) != 0xFF013A4C);
 
         // Turned sideways, the navigation bar's column at the side keeps the wallpaper from top to bottom.
         int column = screen.strip.getRootView().getWidth() - (int) screen.at(screen.strip)[0] - 80;

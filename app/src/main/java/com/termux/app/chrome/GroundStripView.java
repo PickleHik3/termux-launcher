@@ -964,6 +964,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return groundUnder(screenRect, false, true, glassBlurDp);
     }
 
+    /** The same under the keyboard's own glass, which {@link #setBelow}'s colour is laid over, not under. */
+    public int keyboardGroundUnder(@NonNull Rect screenRect, int glassBlurDp, boolean chrome) {
+        return readWithoutBelow(() -> groundUnder(screenRect, false, chrome, glassBlurDp));
+    }
+
     /** {@link #groundUnder} for base chrome in the Floating style, whose glass lays no Workspace tint. */
     public int chromeGroundUnder(@NonNull Rect screenRect) {
         return groundUnder(screenRect, false, true, 0);

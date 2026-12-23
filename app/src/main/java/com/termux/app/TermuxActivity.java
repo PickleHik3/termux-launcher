@@ -2078,6 +2078,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return strip.chromeGroundUnder(screenRect, seenBlurDp(glassBlurDp));
         }
 
+        @Override public int keyboardGroundUnder(@NonNull Rect screenRect, int glassBlurDp, boolean chrome) {
+            com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+            if (strip == null || strip.getVisibility() != View.VISIBLE)
+                return groundUnderRect(screenRect, false);
+            return strip.keyboardGroundUnder(screenRect, seenBlurDp(glassBlurDp), chrome);
+        }
+
         /**
          * The blur a glass sees the ground strip through: a Live picture records the strip, a bare
          * window's glass included, at any blur of its own; a stored one is blurred as it is.
