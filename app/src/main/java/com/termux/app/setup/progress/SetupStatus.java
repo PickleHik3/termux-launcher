@@ -125,6 +125,11 @@ public final class SetupStatus {
             else work = true;
         }
 
+        /** Whether {@code status} was sent away. */
+        boolean holds(@NonNull SetupStatus status) {
+            return status.news() ? news.contains(status.key) : work;
+        }
+
         /** The first of {@code all} not sent away, or null. */
         @Nullable
         SetupStatus first(@NonNull List<SetupStatus> all) {
@@ -137,7 +142,7 @@ public final class SetupStatus {
             if (!working) work = false;
             news.retainAll(keys);
             for (SetupStatus status : all) {
-                if (status.news() ? !news.contains(status.key) : !work) return status;
+                if (!holds(status)) return status;
             }
             return null;
         }

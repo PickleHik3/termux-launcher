@@ -596,7 +596,7 @@ public final class InstallRun {
     }
 
     @VisibleForTesting
-    static void forgetForTest() {
+    public static void forgetForTest() {
         instance = null;
     }
 

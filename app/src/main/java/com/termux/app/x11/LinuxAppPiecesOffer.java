@@ -108,20 +108,29 @@ final class LinuxAppPiecesOffer {
         if (!tell) return;
 
         Logger.logInfo(LOG_TAG, "Opening " + app.id + " without " + missing);
-        // The sound add-on is left out: the server gets it by itself (SoundAddOn), unless it was removed.
-        String command = LinuxAppsNeeds.command(
-            new LinuxAppsNeeds.Missing(missing, shared.graphicsAddOn && !distro, false), facts.edition);
-        InstallJob job = InstallJob.of(InstallJob.Kind.MISSING, command)
-            // Named by what it installs: another install of missing pieces does not stand in for it.
-            .named("", "pieces " + String.join(" ", missing))
-            .checkedBy(() -> Collections.disjoint(missing,
-                LinuxAppsNeeds.missing(LinuxAppsNeedsProbe.facts(context, display)).packages));
+        InstallJob job = job(context, missing, shared.graphicsAddOn && !distro, display);
         new Handler(Looper.getMainLooper()).post(() -> AppNotice.shell(context,
             context.getString(app.session ? R.string.linux_desktop_pieces_title : R.string.linux_app_pieces_title),
             context.getString(R.string.linux_app_pieces_sub),
             null, true, () -> InstallRunFragment.run(context, job),
             // Long enough to read the offer and reach for it.
             AppNoticeItem.Hold.UNDO.ms));
+    }
+
+    /**
+     * The install of {@code missing}, and of the graphics add-on. The sound add-on is left out: the
+     * server gets it by itself (SoundAddOn), unless it was removed.
+     */
+    @NonNull
+    static InstallJob job(@NonNull Context context, @NonNull List<String> missing, boolean graphicsAddOn,
+                          @NonNull LinuxDisplayBackend display) {
+        String command = LinuxAppsNeeds.command(new LinuxAppsNeeds.Missing(missing, graphicsAddOn, false),
+            AppEdition.of(context.getPackageName()));
+        return InstallJob.of(InstallJob.Kind.MISSING, command)
+            // Named by what it installs: another install of missing pieces does not stand in for it.
+            .named("", "pieces " + String.join(" ", missing))
+            .checkedBy(() -> Collections.disjoint(missing,
+                LinuxAppsNeeds.missing(LinuxAppsNeedsProbe.facts(context, display)).packages));
     }
 
     /**

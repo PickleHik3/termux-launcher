@@ -59,6 +59,7 @@ public class TrmxSettingsRootLandingTest {
 
     @After
     public void tearDown() {
+        com.termux.app.install.InstallRun.forgetForTest();
         trmx(false);
     }
 
@@ -115,6 +116,37 @@ public class TrmxSettingsRootLandingTest {
         assertNotNull(started);
         assertEquals(com.termux.app.editmode.EditModeDoor.AT_REST,
             started.getStringExtra(com.termux.app.editmode.EditModeDoor.EXTRA_CARD));
+    }
+
+    /** An install the launcher's end cut off is the user's to go on with; a search holds the row back. */
+    @Test
+    public void anUnfinishedInstallStandsAboveTheGroupsAndOutOfASearchsWay() {
+        TermuxAppSharedPreferences.build(RuntimeEnvironment.getApplication(), false).getSharedPreferences().edit()
+            .putString("launcher_install_running_kind", "MISSING").commit();
+        com.termux.app.install.InstallRun.forgetForTest();
+        SettingsActivity activity = open();
+        androidx.preference.PreferenceFragmentCompat page = (androidx.preference.PreferenceFragmentCompat) shown(activity);
+        androidx.preference.Preference row = page.findPreference("terl_finish_setting_up");
+        assertTrue(row.isVisible());
+        assertTrue(row.getOrder() < page.findPreference("terl_groups").getOrder());
+        assertEquals(activity.getString(R.string.setup_progress_failed,
+            activity.getString(R.string.install_title_missing)), row.getSummary().toString());
+
+        EditText field = page.getView().findViewById(R.id.settings_search_input);
+        field.setText("dock");
+        com.termux.app.setup.progress.SetupProgress.get(activity).check();
+        idle(activity);
+        assertFalse(row.isVisible());
+        SettingsSearchPreference search = page.findPreference("settings_search");
+        search.clearQuery();
+        assertTrue(row.isVisible());
+    }
+
+    @Test
+    public void withNothingLeftToDoTheRowIsNotThere() {
+        androidx.preference.PreferenceFragmentCompat page =
+            (androidx.preference.PreferenceFragmentCompat) shown(open());
+        assertFalse(page.findPreference("terl_finish_setting_up").isVisible());
     }
 
     /** With the switch off v1's root shows no chip. */

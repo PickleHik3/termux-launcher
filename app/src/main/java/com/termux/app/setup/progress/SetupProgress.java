@@ -133,6 +133,14 @@ public final class SetupProgress {
         return all.isEmpty() ? null : all.get(0);
     }
 
+    /** The first that only the user can go on with and has not sent away, or null. */
+    @Nullable
+    public SetupStatus needsUser() {
+        for (SetupStatus status : allOutstanding())
+            if (status.kind == SetupStatus.Kind.ATTENTION && !dismissed.holds(status)) return status;
+        return null;
+    }
+
     /** Everything that still runs, waits or needs the user, sent away or not. */
     @NonNull
     public List<SetupStatus> allOutstanding() {

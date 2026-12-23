@@ -130,6 +130,8 @@ public final class SettingsSearchPreference extends Preference {
         // default selectable background paints its focused state as a light full-width band
         // behind the pill. The pill drawable is the only chrome this row should show.
         holder.itemView.setBackground(null);
+        // A focused row with no background gets a band from Android itself when a neighbour comes or goes.
+        holder.itemView.setDefaultFocusHighlightEnabled(false);
         View chip = holder.findViewById(R.id.settings_search_chip);
         if (chip instanceof android.widget.TextView) {
             Runnable tap = mChipTap;
