@@ -65,7 +65,7 @@ public class DeckDrawerCarryTest {
     /** Where the deck draws {@code icon}: the red it leaves on a clear canvas. */
     private static android.graphics.Rect redBounds(android.graphics.Bitmap icon) {
         AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
-        g.place(0f, 200f, 0f, 60f, 48f, 4f, 0, 0, 1, 1f, 0, 1f, 1);
+        g.place(0f, 200f, 0f, 60f, 48f, 4f, 0, 0, 1, 1f, 0, 1);
         DeckDrawer drawer = new DeckDrawer(new BarDrawKit(1f));
         drawer.setGeometry(g);
         AppDeckArt art = ReflectionHelpers.callConstructor(AppDeckArt.class,

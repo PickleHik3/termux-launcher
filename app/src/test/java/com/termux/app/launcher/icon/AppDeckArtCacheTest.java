@@ -51,30 +51,40 @@ public class AppDeckArtCacheTest {
 
     @Test
     public void artIsTheCircleAndAHalfHeightMirror() {
-        AppDeckArt art = cache.art(entry("a"), 3f);
+        AppDeckArt art = cache.art(entry("a"), 3f, 3f);
         assertNotNull(art);
         assertEquals(102, art.icon.getWidth());
         assertEquals(102, art.icon.getHeight());
         assertEquals(102, art.reflection.getWidth());
         assertEquals(51, art.reflection.getHeight());
-        assertEquals(AppDeckArtCache.bytesPerApp(3f), art.bytes());
+        assertEquals(AppDeckArtCache.bytesPerApp(3f, 3f), art.bytes());
         assertEquals(art.bytes(), cache.sizeBytes());
+    }
+
+    /** A bigger icon shows no more of its reflection than today's: the room under it does not grow. */
+    @Test
+    public void aBiggerIconsReflectionIsNoTallerThanTodays() {
+        AppDeckArt big = cache.art(entry("a"), 5f, 3f);
+        assertNotNull(big);
+        assertEquals(170, big.icon.getHeight());
+        assertEquals(51, big.reflection.getHeight());
+        assertEquals(AppDeckArtCache.bytesPerApp(5f, 3f), big.bytes());
     }
 
     @Test
     public void secondAskIsTheSameInstanceAndPeekSeesIt() {
         LauncherAppEntry e = entry("a");
         assertNull(cache.peek(e, 3f));
-        AppDeckArt first = cache.art(e, 3f);
-        assertSame(first, cache.art(e, 3f));
+        AppDeckArt first = cache.art(e, 3f, 3f);
+        assertSame(first, cache.art(e, 3f, 3f));
         assertSame(first, cache.peek(e, 3f));
     }
 
     @Test
     public void evictsOldestOnceTheBudgetIsFull() {
-        int per = AppDeckArtCache.bytesPerApp(3f);
+        int per = AppDeckArtCache.bytesPerApp(3f, 3f);
         int fit = cache.budgetBytes() / per;
-        for (int i = 0; i < fit + 5; i++) cache.art(entry("app" + i), 3f);
+        for (int i = 0; i < fit + 5; i++) cache.art(entry("app" + i), 3f, 3f);
         assertTrue(cache.sizeBytes() <= cache.budgetBytes());
         assertTrue(cache.evictionCount() >= 5);
         assertNull(cache.peek(entry("app0"), 3f));
@@ -82,7 +92,7 @@ public class AppDeckArtCacheTest {
 
     @Test
     public void invalidateAllEmptiesTheCache() {
-        cache.art(entry("a"), 3f);
+        cache.art(entry("a"), 3f, 3f);
         cache.invalidateAll();
         assertEquals(0, cache.sizeBytes());
     }
@@ -90,10 +100,10 @@ public class AppDeckArtCacheTest {
     @Test
     public void artOfAnOlderSizeAfterInvalidateIsNotHeld() {
         cache.invalidateAll(2f);
-        cache.art(entry("a"), 3f);
+        cache.art(entry("a"), 3f, 3f);
         assertEquals(0, cache.sizeBytes());
         assertNull(cache.peek(entry("a"), 3f));
-        cache.art(entry("a"), 2f);
+        cache.art(entry("a"), 2f, 3f);
         assertTrue(cache.sizeBytes() > 0);
     }
 

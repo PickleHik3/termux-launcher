@@ -29,14 +29,16 @@ down and three while typing. Nothing rearranges itself: every part can be moved,
 removed, the whole Dock included.
 
 ## What it can hold
-<!-- asked: how do I add a clock to the dock | battery widget will not show in dock | dock items list -->
+<!-- asked: how do I add a clock to the dock | battery widget will not show in dock | dock items list | how do I make the dock icons bigger -->
 
 - **Buttons.** A button does one thing on a tap: sends a key or a combination such as `Ctrl+C`,
   arms a modifier, types text, runs a command (text and Enter into the pane in front), runs a
   launcher action, opens an app, or opens a one-line text field typed with the phone's own
   keyboard. A key keeps Termux's gestures: swipe up for its second key, hold to repeat or to lock a
   modifier. These are what the extra keys were.
-- **Apps.** Your pinned apps on a glass deck. Swipe sideways to turn the deck's pages. Made two lines tall or more, it shows a row of apps on each line; turn off **Rows of apps** in its card for one row of bigger icons instead (the switch is greyed out while Apps is one row tall). In edit mode the item's card has two switches, **Reflection** and **Outline**, both on by default and kept for each Dock layout: Reflection mirrors each icon under it, and with Outline off the icons stand bare, with no glass plane around them.
+- **Apps.** Your pinned apps on a glass deck. Swipe sideways to turn its pages; the line on its bottom edge lights up for the page you are on. In edit mode the item's card sets how it looks:
+  - **Icon size** goes up to the biggest icons your screen has room for. All the way up, the icons go on filling the Dock as you pin and unpin apps. In a taller Apps item, smaller icons stand in rows and bigger ones in one row.
+  - **Reflection** mirrors each icon under it, and **Outline** draws the glass plate around them. Turn either off to leave more room for bigger icons. Both are on by default and kept for each Dock layout.
 - **Frequent apps.** The apps you open most, as many as fit. Hold an icon and drag it onto your pinned apps to pin it, or hold it and tap **Hide from here** to leave it out. In edit mode, **Show** in the item's card picks all apps or only Linux apps, and hidden apps are listed there to bring back.
 - **A–Z.** See [A–Z](#az) below.
 - **Where you are.** The Workspaces reel, the Workspace numbers and the window marks.

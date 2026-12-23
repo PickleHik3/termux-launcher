@@ -42,10 +42,10 @@ public final class AppDeckArtRenderer {
     private AppDeckArtRenderer() {
     }
 
-    /** The art for {@code src} at {@code density}, or null when it cannot be drawn. */
+    /** The art for {@code src} at {@code density} on a screen of {@code screenDensity}, or null when it cannot be drawn. */
     @Nullable
     public static AppDeckArt render(@NonNull Resources resources, @Nullable Drawable src,
-                                    float density) {
+                                    float density, float screenDensity) {
         if (src == null || !(density > 0f)) return null;
         try {
             int d = AppDeckGeometry.diameterPx(density);
@@ -60,7 +60,7 @@ public final class AppDeckArtRenderer {
             }
             cutToCircle(canvas, d);
             drawEdgeHighlight(canvas, d, density);
-            return new AppDeckArt(icon, renderReflection(icon, density));
+            return new AppDeckArt(icon, renderReflection(icon, density, screenDensity));
         } catch (RuntimeException | OutOfMemoryError e) {
             return null;
         }
@@ -112,9 +112,15 @@ public final class AppDeckArtRenderer {
     }
 
     private static void drawLegacy(@NonNull Canvas canvas, @NonNull Drawable icon, int d) {
-        int inset = Math.round(d * LEGACY_INSET);
+        int inset = insetPx(icon, d);
         icon.setBounds(inset, inset, Math.max(inset + 1, d - inset), Math.max(inset + 1, d - inset));
         icon.draw(canvas);
+    }
+
+    /** How far {@code icon} stands in from the edges of its {@code d} px box; none for one made of layers. */
+    public static int insetPx(@NonNull Drawable icon, int d) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && icon instanceof AdaptiveIconDrawable
+            ? 0 : Math.round(d * LEGACY_INSET);
     }
 
     /** Clears everything outside the inscribed circle, antialiased. */
@@ -142,17 +148,19 @@ public final class AppDeckArtRenderer {
 
     /**
      * {@code icon} mirrored vertically, squashed to {@link AppDeckGeometry#REFLECTION_HEIGHT},
-     * blurred by {@link AppDeckGeometry#REFLECTION_BLUR_DP} and faded to transparent down its
-     * length. Not dimmed: the 35% is the caller's draw-time alpha.
+     * blurred by {@link AppDeckGeometry#REFLECTION_BLUR_DP}, and as much of it as shows
+     * ({@link AppDeckGeometry#reflectionHeightPx}) faded to transparent down its length. Not dimmed:
+     * the reflection's opacity is the caller's draw-time alpha.
      */
     @NonNull
-    static Bitmap renderReflection(@NonNull Bitmap icon, float density) {
+    static Bitmap renderReflection(@NonNull Bitmap icon, float density, float screenDensity) {
         int w = icon.getWidth();
-        int h = AppDeckGeometry.reflectionHeightPx(icon.getHeight());
+        int full = AppDeckGeometry.fullReflectionPx(icon.getHeight());
+        int h = AppDeckGeometry.reflectionHeightPx(icon.getHeight(), screenDensity);
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(out);
-        canvas.translate(0f, h);
-        canvas.scale(1f, -(h / (float) icon.getHeight()));
+        canvas.translate(0f, full);
+        canvas.scale(1f, -(full / (float) icon.getHeight()));
         canvas.drawBitmap(icon, 0f, 0f, new Paint(Paint.FILTER_BITMAP_FLAG));
         applyBlurAndFade(out, AppDeckGeometry.REFLECTION_BLUR_DP * density, 0f, 1f);
         return out;

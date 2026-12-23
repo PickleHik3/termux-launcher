@@ -112,12 +112,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         }
 
         /**
-         * The Apps item's rows that edit mode keeps (Apps per page, Icon size, Rows of
-         * apps), for an item {@code lines} tall, or null. One view, moved into each rebuild
-         * of the item's form; Rows of apps is greyed out under two lines, where it changes nothing.
+         * The Apps item's rows that edit mode keeps (Icon size, Spacing, Apps per page), or null.
+         * One view, moved into each rebuild of the item's form.
          */
         @Nullable
-        default android.view.View appsRows(int lines) {
+        default android.view.View appsRows() {
             return null;
         }
 
