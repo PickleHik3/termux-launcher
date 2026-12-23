@@ -519,7 +519,8 @@
     <string name="settings_linux_display_hint">Windows gives each Linux app its own window. It is new and some apps may not work yet.</string>
     <!-- Wayland Display: the tap's notice when it could not start, and the Linux windows screen. -->
     <string name="linux_desktop_pieces_title">Finish setting up the desktop</string>
-    <string name="linux_desktop_pieces_sub">Install the parts this desktop is missing.</string>
+    <string name="linux_app_pieces_title">Finish setting up Linux apps</string>
+    <string name="linux_app_pieces_sub">Tap to install the rest.</string>
     <string name="linux_xwayland_missing_title">X11 apps need one more part</string>
     <string name="linux_xwayland_missing_sub">Run Linux apps set-up to open this app under Wayland Display.</string>
     <string name="linux_xwayland_missing_tap_sub">Tap to install it so this app opens under Wayland Display.</string>

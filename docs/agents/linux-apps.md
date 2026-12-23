@@ -33,7 +33,10 @@ holds the fixed module (`recipes/cross/build-pulse-aaudio-sink.sh` there); `Soun
 while its `PULSEAUDIO_VERSION` names the installed release, through the server's module search
 path (PulseAudio finds a module's entry points by its file name, so it cannot be loaded by path).
 A fixed module that will not load falls back to Termux's, then to OpenSL ES. Linux-app setup
-installs the item; an existing install needs `tlstore install pulse-aaudio-sink` once.
+installs the item, and `SoundAddOn` installs it for any other server that runs without it (Termux
+edition, when the store's copy fits; a server with nothing streaming restarts to use it).
+`$PREFIX/var/lib/termux-launcher/sound/had-pulse-aaudio-sink` marks that it was here once, so one
+the user removes stays removed; delete the marker to test the install again.
 
 ## proot-distro behaves differently from its help text
 
@@ -131,6 +134,11 @@ A display change on the Linux apps page (or Trmx's Workspace group) asks, throug
 `GuiAppsSetupRow.offerOnSwitch`, to open the guide at the Install step when the new display lacks a
 piece only it uses (`DisplaySwitchPolicy`: Xwayland and the graphics add-on; openbox under X11); the
 row says the same until nothing is missing. Phones that never ran set-up or chose a display get neither.
+
+What a phone that never ran set-up lacks is offered when a Linux app opens (`LinuxAppPiecesOffer`):
+one notice for the packages this open would use and a desktop's own missing pieces, each told once
+(`launcher_install_pieces_told`), its tap installing all of them. A missing Xwayland or graphics
+add-on has a notice of its own (`X11LinuxAppRunner`), once per launcher process, and this one is quiet then.
 
 ## Buffers the host lends (ADR 0059)
 

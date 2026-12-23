@@ -429,8 +429,9 @@
     <string name="settings_linux_display_x11_entry">Écran unique\nX11 Display</string>
     <string name="settings_linux_display_wayland_entry">Fenêtres\nWayland Display</string>
     <string name="settings_linux_display_hint">Fenêtres donne à chaque appli Linux sa propre fenêtre. C’est récent et certaines applis peuvent ne pas encore fonctionner.</string>
-    <string name="linux_desktop_pieces_title">Terminer la configuration du bureau</string>
-    <string name="linux_desktop_pieces_sub">Installez les éléments qui manquent à ce bureau.</string>
+    <string name="linux_desktop_pieces_title">Bureau à compléter</string>
+    <string name="linux_app_pieces_title">Applis Linux à compléter</string>
+    <string name="linux_app_pieces_sub">Appuyez pour installer.</string>
     <string name="linux_xwayland_missing_title">Il manque un élément aux applis X11</string>
     <string name="linux_xwayland_missing_sub">Lancez la configuration des applis Linux pour ouvrir cette appli sous Wayland Display.</string>
     <string name="linux_xwayland_missing_tap_sub">Appuyez pour l’installer et ouvrir cette appli sous Wayland Display.</string>

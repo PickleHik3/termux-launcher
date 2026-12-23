@@ -51,13 +51,6 @@ public class DesktopPiecesTest {
         assertTrue(DesktopPieces.missing(new String[]{"nope"}, f -> false).isEmpty());
     }
 
-    @Test
-    public void installCommandChainsTheRepository() {
-        assertEquals("pkg install -y x11-repo && pkg install -y xfdesktop ristretto",
-            DesktopPieces.installCommand(Arrays.asList("xfdesktop", "ristretto")));
-        assertNull(DesktopPieces.installCommand(Collections.<String>emptyList()));
-    }
-
     private static LinuxAppCatalog.LinuxApp session(ProotDistro.Container container, String exec,
                                                     String names) {
         return new LinuxAppCatalog.LinuxApp(container, "xfce.desktop", "Xfce Session", exec, "", "",

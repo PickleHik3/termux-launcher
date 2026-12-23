@@ -264,7 +264,9 @@ Audio** control it, both on by default.
   close them, and when you choose Exit in the notification; it suspends its output when idle, so it costs next to nothing. It plays through
   AAudio, or OpenSL ES on a phone where AAudio will not open. If it stops, it starts again at
   once; after three stops within a minute it stays off and the page says so, until your next
-  terminal or Linux app.
+  terminal or Linux app. On the Termux edition the launcher also installs tlstore's
+  `pulse-aaudio-sink`, a small fix that keeps sound working after a pause. After you remove it
+  (`tlstore remove pulse-aaudio-sink`) the launcher does not add it again by itself.
 - **Media controls.** A Linux player that speaks MPRIS (kew, Firefox, VLC, mpv with its MPRIS
   plugin and most desktop players) shows in Android's media controls: the notification, the lock
   screen, Bluetooth buttons, and the launcher's own media widgets, with its title, artist and
@@ -358,6 +360,9 @@ there for a manual pick. Running **Set up Linux apps** again later does the same
 to get this after an update. On Android 11 or older, or with **X11 Display**, there is nothing to prove
 and your pick stays. If you switch **Display server** and the new display needs more pieces, you are
 offered **Set up Linux apps**, and its row says so until they are installed.
+
+If you installed a desktop or an app yourself with `pkg`, there may be pieces it uses that nothing
+brought in, such as text-field typing. When you open it, a notice offers them once, and a tap installs them.
 
 It works for Vulkan and OpenGL apps on **Adreno driver** and for OpenGL apps on **Phone's
 OpenGL** and **Phone's OpenGL, compatible**, while the window rests on

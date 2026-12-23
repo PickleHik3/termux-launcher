@@ -69,7 +69,7 @@ public final class GuiAppsSetup {
      * The sound server the launcher runs for every terminal session, Linux app and distro
      * ({@code LauncherSound}). It runs on the Termux side whichever route the apps came from.
      */
-    private static final String AUDIO_PACKAGE = "pulseaudio";
+    static final String AUDIO_PACKAGE = "pulseaudio";
     /**
      * tlstore's fixed AAudio sink for that server ({@code SoundOverlay}): Termux's own stops
      * answering after a pause. Built for com.termux's pulseaudio only; a failure stops nothing.

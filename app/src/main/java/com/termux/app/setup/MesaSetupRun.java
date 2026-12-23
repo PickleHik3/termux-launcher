@@ -187,7 +187,7 @@ public final class MesaSetupRun {
     }
 
     /** Some network reaches the internet: any kind, metered or not (the developer's decision). */
-    private static boolean isOnline(@NonNull Context app) {
+    public static boolean isOnline(@NonNull Context app) {
         ConnectivityManager connectivity = app.getSystemService(ConnectivityManager.class);
         if (connectivity == null) return true;
         try {
