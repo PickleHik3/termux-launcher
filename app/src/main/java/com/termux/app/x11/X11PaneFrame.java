@@ -1744,7 +1744,7 @@ public final class X11PaneFrame extends PaneContentFrame
         if (mControls != null) {
             mControls.setPaneBorder(radiusPx, glass
                 ? com.termux.app.GlassRimRenderer.strokePx(density)
-                : border ? PaneRim.stockStrokePx(density) : 0f);
+                : border ? PaneRim.stockStrokePx(density) : 0f, PaneGlass.radiusPx(style, density));
             PaneGlass.dressTab(style, mControls, com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId());
         }
         // The frame must not clip to its shape here: the mask's arcs lie exactly outside the
