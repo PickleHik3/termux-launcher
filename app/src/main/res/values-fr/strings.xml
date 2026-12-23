@@ -2908,7 +2908,7 @@
     <string name="help_group_display_section">Affichage Linux et dépannage</string>
     <string name="help_topic_places_title">Accueil et Workspaces</string>
     <string name="help_topic_places_summary">L’accueil contient vos applis et widgets ; les Workspaces en dessous contiennent vos terminaux et applis Linux.</string>
-    <string name="help_topic_places_action">Depuis l’accueil, balayez le Dock vers le haut, loin de vos applis, pour le Workspace du dessous. Sur un Workspace, faites glisser le numéro de la rangée du haut vers le haut ou le bas, ou balayez le Dock. Appuyez sur le numéro pour la Vue d’ensemble.</string>
+    <string name="help_topic_places_action">Depuis l’accueil, balayez le Dock vers le haut pour le Workspace du dessous. Sur un Workspace, faites glisser le numéro de la rangée du haut vers le haut ou le bas, ou balayez le Dock. Appuyez sur le numéro pour la Vue d’ensemble.</string>
     <string name="help_topic_places_step1">Le Display et la page IA sont aussi des emplacements, une fois ajoutés.</string>
     <string name="help_topic_places_step2">Gardez un doigt immobile au bord d’un panneau pour passer au panneau ou Workspace suivant.</string>
     <string name="help_topic_places_back">Appuyez sur le bouton d’accueil pour revenir à l’accueil.</string>
@@ -3010,7 +3010,7 @@
     <string name="help_topic_panes_aliases">panneau, panneaux, diviser, séparateur, redimensionner, fermer le panneau</string>
     <string name="help_topic_move_title">Déplacer les panneaux</string>
     <string name="help_topic_move_summary">Les panneaux peuvent être réorganisés, et le lanceur peut le faire pour vous.</string>
-    <string name="help_topic_move_action">Faites glisser la pastille d’un panneau, à droite de sa barre de titre, sur un autre panneau.</string>
+    <string name="help_topic_move_action">Appuyez un instant sur la pastille d’un panneau, à droite de sa barre de titre, puis faites-la glisser sur un autre panneau.</string>
     <string name="help_topic_move_step1">Déposez-la au milieu d’un panneau pour créer des onglets, ou sur son bord pour le placer à côté.</string>
     <string name="help_topic_move_step2">Maintenez le numéro du Workspace où vous êtes et activez ou désactivez Disposition auto.</string>
     <string name="help_topic_move_aliases">déplacer un panneau, pastille, onglets, groupe d’onglets, organiser, disposition, automatique, disposition auto, mosaïque</string>

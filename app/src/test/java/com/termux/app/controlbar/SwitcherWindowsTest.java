@@ -79,14 +79,14 @@ public class SwitcherWindowsTest {
 
     @Test public void aFlickMovesTheFocusOnePaneByTheHostsRule() {
         stack.focusPane(d);
-        switcher.flick(bar, false, JoystickSteps.Dir.LEFT, 10f, 10f);
+        switcher.flick(bar, JoystickSteps.Dir.LEFT);
         assertEquals(Collections.singletonList("step LEFT"), stepped);
         assertEquals(c, stack.focusedPaneId());
     }
 
     @Test public void aFlickPastTheLastWorkspaceOpensNoWorkspace() {
         int reachable = stack.reachableCount();
-        switcher.flick(bar, false, JoystickSteps.Dir.DOWN, 10f, 10f);
+        switcher.flick(bar, JoystickSteps.Dir.DOWN);
         assertEquals(Collections.singletonList("step DOWN"), stepped);
         assertEquals(Place.workspace(1), stack.current());
         assertEquals(reachable, stack.reachableCount());
@@ -117,7 +117,7 @@ public class SwitcherWindowsTest {
             }
         });
 
-        beside.flick(bar, false, JoystickSteps.Dir.LEFT, 10f, 10f);
+        beside.flick(bar, JoystickSteps.Dir.LEFT);
 
         assertEquals(Collections.singletonList(Place.home(2)), went);
         assertEquals("the page turns at once, not with a second slide", Collections.singletonList(2), settled);

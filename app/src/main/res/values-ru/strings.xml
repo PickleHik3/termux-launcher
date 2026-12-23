@@ -2946,7 +2946,7 @@
     <string name="help_group_display_section">Дисплей Linux и восстановление</string>
     <string name="help_topic_places_title">Главный экран и Workspace</string>
     <string name="help_topic_places_summary">На главном экране — приложения и виджеты; в Workspace под ним — терминалы и приложения Linux.</string>
-    <string name="help_topic_places_action">На главном экране проведите вверх по Dock мимо приложений, чтобы попасть в Workspace ниже. В Workspace тяните номер в верхнем ряду вверх или вниз либо проведите по Dock. Нажмите номер, чтобы открыть Обзор.</string>
+    <string name="help_topic_places_action">На главном экране проведите вверх по Dock, чтобы попасть в Workspace ниже. В Workspace тяните номер в верхнем ряду вверх или вниз либо проведите по Dock. Нажмите номер, чтобы открыть Обзор.</string>
     <string name="help_topic_places_step1">Дисплей и страница ИИ — тоже места, когда вы их добавите.</string>
     <string name="help_topic_places_step2">Задержите палец на краю панели, чтобы перейти к следующей панели или Workspace.</string>
     <string name="help_topic_places_back">Нажмите кнопку «Домой», чтобы вернуться на главный экран.</string>
@@ -3048,7 +3048,7 @@
     <string name="help_topic_panes_aliases">панель, панели, разделить, разделитель, размер, закрыть панель</string>
     <string name="help_topic_move_title">Перемещение панелей</string>
     <string name="help_topic_move_summary">Панели можно переставлять, а лаунчер может раскладывать их сам.</string>
-    <string name="help_topic_move_action">Перетащите пилюлю панели (справа в заголовке) на другую панель.</string>
+    <string name="help_topic_move_action">Задержите палец на пилюле панели (справа в заголовке), затем перетащите её на другую панель.</string>
     <string name="help_topic_move_step1">Отпустите в середине панели, чтобы создать вкладки, или у края, чтобы поставить рядом.</string>
     <string name="help_topic_move_step2">Удерживайте номер текущего Workspace и включите или выключите «Автораскладка».</string>
     <string name="help_topic_move_aliases">переместить панель, пилюля, вкладки, группа вкладок, расположить, раскладка, автоматически, автораскладка, плитка</string>

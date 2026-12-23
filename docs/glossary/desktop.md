@@ -112,7 +112,8 @@ it in a new place.
 Letting go of a slide settles on the nearest pane; a tap on a pane focuses it and leaves the
 mode, as do the mode's button and Back. A picked-up pane dropped on another pane's side takes
 that side, in its centre joins it as a tab, in a gap becomes its own column, and can be carried to
-another Workspace.
+another Workspace. Carried into a window or a Workspace with nothing in it, it settles there full size
+by itself (2026-12-23).
 _Avoid_: pan mode, map mode, overview
 
 **Overview**:

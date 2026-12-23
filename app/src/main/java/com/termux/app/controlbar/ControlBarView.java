@@ -290,8 +290,24 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
          * {@code centerRawY}): one step {@code dir} at once, no UI but a passing hint. False when
          * there was nowhere to go that way.
          */
-        default boolean onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+        default boolean onThumbFlick(@NonNull JoystickSteps.Dir dir) {
             return false;
+        }
+
+        /**
+         * A tap on a Workspace's number went one place up or down, which a swipe on the Dock does too:
+         * {@code up} the way that swipe goes.
+         */
+        default void onPlaceTapped(boolean up) {
+        }
+
+        /** A swipe on the Dock went up or down through the places. */
+        default void onPlaceSwiped() {
+        }
+
+        /** The screen a swipe on the Dock moves with the finger; null where a swipe only steps. */
+        @Nullable default com.termux.app.tiling.ScreenDrag screenDrag() {
+            return null;
         }
 
         /**
@@ -542,9 +558,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mNavMotion.reset();
         invalidateNav(false);
     };
-    /** The four-arrow button's centre on screen, where a flick's hint stands. */
-    private float mNavCenterRawX;
-    private float mNavCenterRawY;
     /** Whether a slide up from Search raises the A–Z rail (the bar has one to raise). */
     private boolean mAzEnabled;
     /** Swipe on the Dock to move is on. */
@@ -553,6 +566,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private boolean mSwipeFollows = true;
     /** Where the press went down, for {@link DockSwipePolicy}; and whether its key has a swipe-up. */
     @NonNull private DockSwipePolicy.Start mDownStart = DockSwipePolicy.Start.OPEN;
+    /** This finger's swipe is what it began on's own: it never moves the screen ({@link DockSwipePolicy}). */
+    private boolean mSwipeOwned;
+    /** This finger has left its spot without saying which way it goes yet ({@link DockSwipePolicy#undecided}). */
+    private boolean mStrayed;
+    /** This finger swipes sideways on a run of apps with more pages: it turns one, once. */
+    private boolean mRunSwipe;
+    /** The finger moving the screen from this Dock. */
+    @NonNull private final com.termux.app.tiling.ScreenDragFinger mScreenFinger =
+        new com.termux.app.tiling.ScreenDragFinger(this);
     private boolean mDownKeyUp;
     /** The press ran its hold (a repeat, a lock, a menu): a move after it never navigates. */
     private boolean mDownHeld;
@@ -1178,6 +1200,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean placeChanged = mRows == null || mRows.home != rows.home;
         if (placeChanged) beginPlaceMove();
         moveThumb(mRows, rows);
+        moveWindowThumb(mRows, rows);
         mRows = rows;
         resolvePaneIcons();
         mKit.form = placedForm(mForm);
@@ -1222,6 +1245,84 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             postInvalidateOnAnimation();
         }
     }
+
+    /** The accent among a Workspace's window marks: on the focused one, and off it only under a finger or on its way from there. */
+    @NonNull private final PillThumb mWindowThumb = new PillThumb();
+
+    /** The window in front changed: the accent goes there from where a finger moving the screen left it, else at once. */
+    private void moveWindowThumb(@Nullable ControlBarRows before, @NonNull ControlBarRows after) {
+        int lit = after.home ? -1 : after.litIndex();
+        boolean same = before != null && !before.home && !after.home && before.workspaceNumber == after.workspaceNumber
+            && before.marks.size() == after.marks.size();
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (!same || !mWindowThumb.leaning() && !mWindowThumb.movingAt(now)) {
+            mWindowThumb.snap(lit);
+            return;
+        }
+        boolean fade = thumbFades();
+        if (fade) mWindowThumb.snap(lit);
+        else mWindowThumb.retarget(lit, now, false, thumbMs(false));
+        postInvalidateOnAnimation();
+    }
+
+    private boolean thumbFades() {
+        return PillThumb.fades(com.termux.app.AnimationSpeed.isOff(getContext()),
+            ReducedMotion.isEnabled(getContext()) || !ValueAnimator.areAnimatorsEnabled());
+    }
+
+    private long thumbMs(boolean fade) {
+        return PillThumb.durationMs(fade, com.termux.app.AnimationSpeed.multiplier(getContext()));
+    }
+
+    /**
+     * The screen under a finger stands {@code slots} of the way to the next place or window: the
+     * highlight among the marks goes with it, the Workspaces reel up and down, the pips sideways.
+     */
+    private void leanMarks(boolean sideways, float slots) {
+        removeCallbacks(mMarksSettle);
+        ControlBarRows rows = mRows;
+        if (rows == null) return;
+        if (!sideways) {
+            if (!mReelOn || mReelTouch) return;
+            mReel.lean(slots);
+            invalidateReel();
+            return;
+        }
+        (rows.home ? mPillThumb : mWindowThumb).lean(slots);
+        invalidateMarks(false);
+    }
+
+    /** The finger let go: the new place or window takes the highlight on; where none came, it goes back. */
+    private void settleMarks() {
+        removeCallbacks(mMarksSettle);
+        postDelayed(mMarksSettle, MARKS_SETTLE_MS);
+    }
+
+    /** What landed tells the rows within a frame or two; after this the highlight goes back by itself, ms. */
+    private static final long MARKS_SETTLE_MS = 48L;
+
+    @NonNull private final Runnable mMarksSettle = () -> {
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        boolean fade = thumbFades();
+        mPillThumb.settle(now, fade, thumbMs(fade));
+        mWindowThumb.settle(now, fade, thumbMs(fade));
+        invalidateMarks(false);
+        if (!mReelOn || mReelTouch || !mReel.dragging()) return;
+        mReel.cancel(reelFrontStation());
+        if (!reelMayTravel()) mReel.snap();
+        invalidateReel();
+    };
+
+    /** Repaints the strip of marks and nothing else. */
+    private void invalidateMarks(boolean onAnimation) {
+        if (mStrip.count() == 0) return;
+        float to = mStripStart + mStrip.packedLength();
+        if (mStripRail) mMarksPart.set(mStripBandFrom, mStripStart, mStripBandTo, to);
+        else mMarksPart.set(mStripStart, mStripBandFrom, to, mStripBandTo);
+        invalidatePart(mMarksPart, onAnimation);
+    }
+
+    @NonNull private final RectF mMarksPart = new RectF();
 
     /** Whether a pip change lands at once: the page it follows does not travel. */
     private boolean mThumbLandsAtOnce;
@@ -3456,10 +3557,21 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         if (station >= 0 && station != Math.round(mReel.position())) {
             mReel.front(station, false);
+            placeTapped(mListener.placeFirst() + station);
             goToStation(station);
             return true;
         }
         return false;
+    }
+
+    /** The place at {@code level} was tapped from the one in front: a step a swipe takes too is said so. */
+    private void placeTapped(int level) {
+        ControlBarRows rows = mRows;
+        if (rows == null || !mSwipeNavigates) return;
+        int from = rows.home ? 0 : rows.workspaceNumber;
+        // Beside Home, Workspace 1 is reached sideways.
+        if (Math.abs(level - from) != 1 || mListener.placesSideways() && Math.min(level, from) == 0) return;
+        mListener.onPlaceTapped((level > from) == mSwipeFollows);
     }
 
     /** The finger's stream ended with no choice: the reel returns to the place in front. */
@@ -3599,25 +3711,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     private void endButton() {
         DockButtonPress press = mButtonPress;
-        rememberActed();
         clearButtonPress();
         if (press != null) fireButton(press, press.up());
-    }
-
-    /** The cell of the button that acted last: where what it did is said ({@link #actedCell}). */
-    @NonNull private final RectF mActedCell = new RectF();
-
-    /** The button under the finger is the one that acts; with none pressed the last one stands. */
-    private void rememberActed() {
-        if (mButtonPressed >= 0 && mButtonPressed < mButtonCells.size()) {
-            mActedCell.set(mButtonCells.get(mButtonPressed));
-        }
-    }
-
-    /** The cell of the button or tool that acted last, in view coordinates. */
-    @NonNull
-    Rect actedCell() {
-        return viewCell(mActedCell);
     }
 
     /** The press ends with nothing sent: a slide away, a cancelled stream, the view going. */
@@ -3745,7 +3840,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Performs what {@code fire} names on the press's button: its tap, its second key, a lock. */
     private void fireButton(@NonNull DockButtonPress press, @NonNull DockButtonPress.Fire fire) {
         com.termux.app.controlbar.dock.DockAct act = press.actOf(fire);
-        rememberActed();
         if (act != null) mListener.onDockAct(this, act, fire == DockButtonPress.Fire.LOCK);
     }
 
@@ -6180,7 +6274,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (mPillThumb.movingAt(now)) postInvalidateOnAnimation();
         } else {
             mPips.draw(canvas, rows, mStrip, mPipFirst, mStripStart, mStripBandFrom, mStripBandTo, mStripRail,
-                mCarried, mPillChrome, mPillLitInk);
+                mCarried, mPillChrome, mPillLitInk, mWindowThumb.slotAt(now));
+            if (mWindowThumb.movingAt(now)) invalidateMarks(true);
             if (!mMarksMore.isEmpty()) drawMarksMore(canvas);
         }
         int items = mStatusItems.count();
@@ -6340,11 +6435,25 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // A stream whose gestures the placement ended ({@link #cancelGestures}) is swallowed to its end.
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             navDown();
+            mScreenFinger.down(event);
             mTouchSpent = false;
+            mSwipeOwned = false;
+            mStrayed = false;
+            mRunSwipe = false;
             mDownHeld = false;
             mDownStart = DockSwipePolicy.Start.OPEN;
             mDownKeyUp = false;
-        } else if (mTouchSpent) return true;
+        } else if (mScreenFinger.dragging()) {
+            mScreenFinger.onTouch(event);
+            return true;
+        } else if (mTouchSpent) {
+            return true;
+        } else if (mStrayed && event.getActionMasked() == MotionEvent.ACTION_UP) {
+            cancelGestures();
+            return true;
+        } else {
+            mScreenFinger.track(event);
+        }
         // An empty Dock takes no touch.
         if (placement() == DockPlacement.Case.EMPTY) return false;
         float x = event.getX();
@@ -6420,8 +6529,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 case MotionEvent.ACTION_MOVE:
                     if (mTurning) {
                         trackTurn(x);
-                    } else if (swipeNavigates(x, y, event.getRawX(), event.getRawY())) {
-                        // The swipe stepped between places; the rest of the stream is spent.
+                    } else if (swipeNavigates(event, x, y)) {
+                        // The swipe moves the screen, or has not said yet which way it goes.
                     } else if (mDownOnTurning && Math.abs(x - mDownX) > mTouchSlop
                             && Math.abs(x - mDownX) >= Math.abs(y - mDownY)) {
                         // Sideways past the slop on a turning row: the press ends, the rows turn.
@@ -6513,9 +6622,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     mDownOnNav = mTouchIndex < mToolOrder.size()
                         && mToolOrder.get(mTouchIndex) == ControlBarTool.NAVIGATION;
                     if (mDownOnNav) {
-                        RectF cell = mToolCells.get(mTouchIndex);
-                        mNavCenterRawX = event.getRawX() - x + cell.centerX();
-                        mNavCenterRawY = event.getRawY() - y + cell.centerY();
                         mNavDownRawX = mNavRawX = event.getRawX();
                         mNavDownRawY = mNavRawY = event.getRawY();
                     }
@@ -6585,7 +6691,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         removeCallbacks(mHold);
                         mTouch = TOUCH_NONE;
                         pressOut();
-                        step(ThumbGesture.direction(flickDx, flickDy), mNavCenterRawX, mNavCenterRawY);
+                        step(ThumbGesture.direction(flickDx, flickDy));
                     } else {
                         navLean(ThumbGesture.direction(flickDx, flickDy), navShare(
                             (float) Math.hypot(flickDx, flickDy), dp(ThumbGesture.TAP_SLOP_DP), dp(ThumbGesture.FLICK_DP)));
@@ -6606,13 +6712,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     return true;
                 }
                 // A finger on the Workspaces reel is the reel's alone: its drag is not a swipe between places.
-                if (mReelTouch && mTouch == TOUCH_BADGE) {
+                if (mReelTouch && mTouch == TOUCH_BADGE && !(mSwipeNavigates && mReelDrawer.flat())) {
                     reelMove(x, y);
                     return true;
                 }
                 // The first movement past the slop says which it is: up from Search raises the A–Z
                 // rail, sideways is the marks' slide, so a finger is never both.
-                if (swipeNavigates(x, y, event.getRawX(), event.getRawY())) return true;
+                if (swipeNavigates(event, x, y)) return true;
                 BarGesture.Kind kind = mGesture.move(x, y);
                 // A slide up that started on Search raises the A–Z rail, and only it: when the rail
                 // cannot rise the slide raises nothing (review of round 2). Elsewhere a slide up
@@ -6731,12 +6837,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         ThumbGesture.TAP_SLOP_DP * density, ThumbGesture.FLICK_DP * density);
                     if (press == ThumbGesture.Kind.TAP) {
                         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                        if (mTouchIndex >= 0 && mTouchIndex < mToolCells.size()) {
-                            mActedCell.set(mToolCells.get(mTouchIndex));
-                        }
                         mListener.onTool(this, ControlBarTool.NAVIGATION);
                     } else if (press == ThumbGesture.Kind.FLICK) {
-                        step(ThumbGesture.direction(dx, dy), mNavCenterRawX, mNavCenterRawY);
+                        step(ThumbGesture.direction(dx, dy));
                     }
                     return true;
                 }
@@ -6761,7 +6864,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     else if (swipe != 0) stepMark(swipe);
                 } else if (touch == TOUCH_TOOL && index < mToolOrder.size() && !mSearchHeld) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    mActedCell.set(mToolCells.get(index));
                     mListener.onTool(this, mToolOrder.get(index));
                 } else if (touch == TOUCH_MARKS_MORE) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -6771,6 +6873,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     nextRunPage();
                 } else if (touch == TOUCH_WORKSPACE && mTouchTarget >= 0L) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    placeTapped((int) mTouchTarget);
                     mListener.onWorkspace((int) mTouchTarget);
                 } else if (touch == TOUCH_PINNED) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -6813,50 +6916,123 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             case TOUCH_BAR:
             case TOUCH_READING:
             case TOUCH_BADGE:
+            case TOUCH_WORKSPACE:
+            case TOUCH_MARKS_MORE:
                 return DockSwipePolicy.Start.OPEN;
+            case TOUCH_MARKS:
+                return DockSwipePolicy.Start.MARKS;
             default:
                 return DockSwipePolicy.Start.OWN_TOUCH;
         }
     }
 
     /**
-     * Whether the finger, moving to ({@code x}, {@code y}), has swiped far enough for {@link
-     * DockSwipePolicy} to step between places: it does that once, following the finger or pointing
-     * the way as {@link #setSwipeFollows} says, and the rest of the finger's stream is spent. False leaves the move to today's code.
+     * Whether the finger, now at ({@code x}, {@code y}), is the screen's rather than what it began on's
+     * ({@link DockSwipePolicy}, asked once its way is clear). Following the finger, the screen moves
+     * with it from here to its lift; pointing the way ({@link #setSwipeFollows}), it takes one step at
+     * {@link DockSwipePolicy#FIRE_DP}. True keeps the move from today's code.
      */
-    private boolean swipeNavigates(float x, float y, float rawX, float rawY) {
-        if (!mSwipeNavigates || mDownHeld) return false;
-        JoystickSteps.Dir way = DockSwipePolicy.wayOf(x - mDownX, y - mDownY, dp(DockSwipePolicy.FIRE_DP));
-        // A sideways swipe on a row that turns pages is the row's: the turning button rows, and the
-        // apps deck with more than one page (its empty room too), however fast the flick.
-        boolean paged = mDownOnTurning || (!mDownOnButtons && mDownOnDeck && mDeckShown && mDeck.pages > 1);
+    private boolean swipeNavigates(@NonNull MotionEvent event, float x, float y) {
+        if (!mSwipeNavigates || mDownHeld || mSwipeOwned) return false;
+        float dx = x - mDownX;
+        float dy = y - mDownY;
+        JoystickSteps.Dir way = DockSwipePolicy.intentOf(dx, dy, mTouchSlop);
         if (way == JoystickSteps.Dir.NONE) {
-            // Not far enough yet: the glyph leans the way this swipe would step, if it would.
-            float travel = Math.max(Math.abs(x - mDownX), Math.abs(y - mDownY));
-            float share = navShare(travel, mTouchSlop, dp(DockSwipePolicy.FIRE_DP));
-            JoystickSteps.Dir going = JoystickSteps.dirOf(x - mDownX, y - mDownY);
-            if (share > 0f && DockSwipePolicy.decide(true, mEditTap != null, mDownStart, mDownKeyUp, paged, going)
-                    == DockSwipePolicy.Answer.NAVIGATE) {
-                navLean(DockSwipePolicy.step(going, mSwipeFollows), share);
+            if (!DockSwipePolicy.undecided(dx, dy, mTouchSlop)) return false;
+            // It moves, whichever way: no hold comes of it, nor a tap should it lift here.
+            mStrayed = true;
+            removeCallbacks(mHold);
+            mMainHandler.removeCallbacks(mButtonHold);
+            mMainHandler.removeCallbacks(mDimmedHold);
+            return true;
+        }
+        mStrayed = false;
+        boolean sideways = DockSwipePolicy.sideways(way);
+        if (mRunSwipe || sideways && mDownStart == DockSwipePolicy.Start.APPS_ROW && !mDeckShown && mRunPages > 1) {
+            // The run shows one page of apps at a time and has no motion: a swipe along it turns one.
+            if (!mRunSwipe) cancelGestures();
+            mRunSwipe = true;
+            if (Math.abs(dx) >= dp(DockSwipePolicy.FIRE_DP)) {
+                mTouchSpent = true;
+                showRunPage(RunPages.stepped(mRunPage, dx < 0f ? 1 : -1, mRunPages));
             } else {
-                navRelease();
+                mTouchSpent = false;
             }
+            return true;
+        }
+        // Sideways on what turns pages is its own: the turning button rows, and the apps deck with more
+        // than one page (its empty room too), however fast the flick.
+        boolean paged = mDownOnTurning || (!mDownOnButtons && mDownOnDeck && mDeckShown && mDeck.pages > 1);
+        if (DockSwipePolicy.decide(true, mEditTap != null, mDownStart, ownSwipeUp(way), paged, sideways != mStripRail, way)
+                != DockSwipePolicy.Answer.NAVIGATE) {
+            mSwipeOwned = true;
+            navRelease();
             return false;
         }
-        if (DockSwipePolicy.decide(true, mEditTap != null, mDownStart, mDownKeyUp, paged, way)
-                != DockSwipePolicy.Answer.NAVIGATE) {
-            navRelease();
+        com.termux.app.tiling.ScreenDrag screen = mSwipeFollows ? mListener.screenDrag() : null;
+        if (screen != null) {
+            cancelGestures();
+            mTouchSpent = true;
+            mScreenFinger.claim(screen, sideways, event);
+            return true;
+        }
+        float travel = Math.max(Math.abs(dx), Math.abs(dy));
+        if (travel < dp(DockSwipePolicy.FIRE_DP)) {
+            // Not far enough yet: the glyph leans the way this swipe would step.
+            navLean(DockSwipePolicy.step(way, mSwipeFollows), navShare(travel, mTouchSlop, dp(DockSwipePolicy.FIRE_DP)));
             return false;
         }
         cancelGestures();
         mTouchSpent = true;
-        step(DockSwipePolicy.step(way, mSwipeFollows), rawX, rawY);
+        if (!sideways) mListener.onPlaceSwiped();
+        step(DockSwipePolicy.step(way, mSwipeFollows));
         return true;
     }
 
+    /** Whether what the finger went down on has a swipe-up of its own now; asked only of a swipe going up. */
+    private boolean ownSwipeUp(@NonNull JoystickSteps.Dir way) {
+        if (way != JoystickSteps.Dir.UP) return false;
+        if (mDownStart != DockSwipePolicy.Start.APPS_ROW) return mDownKeyUp;
+        return mReplyEnabled && QuickReplyGesture.startsOn(mDownPackage, dockDots()) && replyClaims();
+    }
+
+    /** Which way {@code step} on a drag's axis goes, as the navigation glyph points. */
+    @NonNull
+    private static JoystickSteps.Dir dirOfStep(boolean sideways, int step) {
+        if (step == 0) return JoystickSteps.Dir.NONE;
+        if (sideways) return step > 0 ? JoystickSteps.Dir.RIGHT : JoystickSteps.Dir.LEFT;
+        return step > 0 ? JoystickSteps.Dir.DOWN : JoystickSteps.Dir.UP;
+    }
+
+    /**
+     * The screen is under a finger, on this Dock or elsewhere, {@code share} of the way to landing
+     * {@code step}: the navigation glyph leans there and the highlight on the marks goes along.
+     */
+    void screenDragged(boolean sideways, int step, float share) {
+        if (!mScreenDragShown) {
+            mScreenDragShown = true;
+            if (!mScreenFinger.dragging()) navDown();
+        }
+        if (share > 0f) navLean(dirOfStep(sideways, step), share);
+        else navRelease();
+        leanMarks(sideways, step * share * LANDS_AT);
+    }
+
+    /** That drag is over, having landed {@code step} (0: the screen went back). */
+    void screenDragEnded(boolean sideways, int step) {
+        mScreenDragShown = false;
+        if (step != 0) navWent(dirOfStep(sideways, step));
+        else navRelease();
+        settleMarks();
+    }
+
+    private boolean mScreenDragShown;
+    /** How far toward the next mark the highlight stands where letting go starts to land: half way. */
+    private static final float LANDS_AT = 0.5f;
+
     /** One step {@code dir}: the navigation glyph shows it when there was somewhere to go, else comes back. */
-    private void step(@NonNull JoystickSteps.Dir dir, float rawX, float rawY) {
-        if (mListener.onThumbFlick(dir, rawX, rawY)) navWent(dir);
+    private void step(@NonNull JoystickSteps.Dir dir) {
+        if (mListener.onThumbFlick(dir)) navWent(dir);
         else navRelease();
     }
 
@@ -7189,6 +7365,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         removeCallbacks(mHold);
         removeCallbacks(mMediaTick);
         removeCallbacks(mNavSettle);
+        mScreenFinger.release();
         mNavMotion.reset();
         mReadingDrawer.releaseCover();
         mReel.snap();
@@ -7821,7 +7998,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The run's next-apps cell: the next page of pins, back to the first after the last. */
     private void nextRunPage() {
-        mRunPage = RunPages.next(mRunPage, mRunPages);
+        showRunPage(RunPages.next(mRunPage, mRunPages));
+    }
+
+    private void showRunPage(int page) {
+        if (page == mRunPage) return;
+        mRunPage = page;
         place();
         invalidate();
     }
@@ -8252,7 +8434,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (hold && DockButtonLook.modifierIndex(button) < 0) return false;
         com.termux.app.controlbar.dock.DockAct act = second ? button.up() : button.tap();
         if (act == null) return false;
-        mActedCell.set(mButtonCells.get(index));
         mListener.onDockAct(this, act, hold);
         return true;
     }
@@ -8370,7 +8551,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             else mListener.onPinnedApp(this, mPinnedFirst + id - APP_BASE);
         }
         else if (id >= TOOL_BASE) {
-            mActedCell.set(mToolCells.get(id - TOOL_BASE));
             mListener.onTool(this, mToolOrder.get(id - TOOL_BASE));
         }
         else mListener.onMark(id);

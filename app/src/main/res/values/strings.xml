@@ -3515,7 +3515,7 @@
     <!-- Help centre: Find your way. -->
     <string name="help_topic_places_title">Home and Workspaces</string>
     <string name="help_topic_places_summary">Home holds your apps and widgets; Workspaces below it hold your terminals and Linux apps.</string>
-    <string name="help_topic_places_action">From Home, swipe up on the Dock, away from your apps, for the Workspace below. On a Workspace, drag the number in the top row up or down, or swipe on the Dock. Tap the number for Overview.</string>
+    <string name="help_topic_places_action">From Home, swipe up on the Dock for the Workspace below. On a Workspace, drag the number in the top row up or down, or swipe on the Dock. Tap the number for Overview.</string>
     <string name="help_topic_places_step1">The Display and the AI page are places too, once you add them.</string>
     <string name="help_topic_places_step2">Hold a finger still on a pane\'s edge to step to the next pane or Workspace.</string>
     <string name="help_topic_places_back">Press Home to return to Home.</string>
@@ -3625,7 +3625,7 @@
     <string name="help_topic_panes_aliases">pane, panes, split, divider, resize, close pane</string>
     <string name="help_topic_move_title">Move panes and layouts</string>
     <string name="help_topic_move_summary">Panes can be rearranged, and the launcher can arrange them for you.</string>
-    <string name="help_topic_move_action">Drag a pane\'s pill, at the right end of its titlebar, onto another pane.</string>
+    <string name="help_topic_move_action">Press a pane\'s pill, at the right end of its titlebar, for a moment, then drag it onto another pane.</string>
     <string name="help_topic_move_step1">Drop it on a pane\'s middle to make tabs, or on its edge to put it beside.</string>
     <string name="help_topic_move_step2">Hold the number of the Workspace you are on and turn Auto tile on or off.</string>
     <string name="help_topic_move_aliases">move pane, carry pane, pill, tabs, tab group, arrange, layout, automatic, auto tile, tile</string>

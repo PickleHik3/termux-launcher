@@ -1791,6 +1791,14 @@ public final class PaneWallLayout extends ViewGroup
         settleSteps(steps, velocity);
     }
 
+    /** Releases the drag {@code steps} away (0: back), where the claimant decided the landing itself. */
+    void landDrag(int steps, float velocityPxPerSec) {
+        if (!mDragging) return;
+        mDragging = false;
+        riseSink();
+        settleSteps(steps == 0 || canStep(steps) ? steps : 0, velocityPxPerSec);
+    }
+
     /** Lands the wall {@code steps} away (0: back where it was), carrying on at {@code velocity}. */
     private void settleSteps(int steps, float velocity) {
         if (steps == 0) {

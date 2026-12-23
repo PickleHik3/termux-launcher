@@ -6,8 +6,8 @@
     <string name="practice_overview_title">See everything open</string>
     <string name="practice_leader_title">Open a pane with the Trmx key</string>
     <string name="practice_leader_title_keys">Open a pane from the keyboard</string>
-    <string name="practice_swipe_up">Swipe up on an empty part of the Dock to go from Home to a Workspace. Tapping Terminal does the same.</string>
-    <string name="practice_swipe_down">Swipe down on an empty part of the Dock to go from Home to a Workspace. Tapping Terminal does the same.</string>
+    <string name="practice_swipe_up">Swipe up on the Dock to go from Home to a Workspace. Tapping Terminal does the same.</string>
+    <string name="practice_swipe_down">Swipe down on the Dock to go from Home to a Workspace. Tapping Terminal does the same.</string>
     <string name="practice_swipe_left">Swipe left on the Dock for the next window. Tapping its mark does the same.</string>
     <string name="practice_swipe_right">Swipe right on the Dock for the next window. Tapping its mark does the same.</string>
     <string name="practice_places_done">You are in the next window. Swipe the other way to go back.</string>

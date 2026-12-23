@@ -30,6 +30,11 @@ public final class RunPages {
         return paged(fit, pins) ? AppDeckLayout.pageCount(pins, fit - 1) : 1;
     }
 
+    /** The page {@code step} from {@code page}, held to the first and last: a swipe's, which never wraps. */
+    public static int stepped(int page, int step, int pages) {
+        return Math.max(0, Math.min(Math.max(1, pages) - 1, page + Integer.signum(step)));
+    }
+
     /** The page after {@code page}, the first after the last. */
     public static int next(int page, int pages) {
         return pages <= 1 ? 0 : (page + 1) % pages;

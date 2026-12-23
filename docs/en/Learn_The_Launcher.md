@@ -70,10 +70,11 @@ In landscape the Dock is a rail down one side of the screen.
 <!-- asked: how do I open the stack view | swiping the Dock does not move windows | go back to Home -->
 
 - **The Home button** goes up to Home. Coming back from another app shows the place you left.
-- **Swipe on the Dock** (anywhere but its apps) to move one pane, window or Workspace. By default
-  the screen follows your finger, as Home's pages do: swipe left to bring in the window on the
-  right, swipe up to bring in the Workspace below. **Settings → Gestures → Swipe direction**
-  switches to **Directional**; **Swipe on the Dock to move** turns the swipe off.
+- **Swipe on the Dock** to move one window or Workspace. The screen follows your finger, as Home's
+  pages do: swipe left to bring in the window on the right, swipe up to bring in the Workspace
+  below. Let go early and it goes back. The Dock's top row and a pane's titlebar take the same
+  swipes. **Settings → Gestures → Swipe direction** switches to **Directional**; **Swipe on the Dock
+  to move** turns the swipe off.
 - **Tap a Workspace number** in the Dock to go there. After the number of the Workspace you are on
   stands a mark per window: tap one, or slide along them, to change window.
 - **The four-arrow button** in the Dock: flick it to move to the next pane that way, tap it for

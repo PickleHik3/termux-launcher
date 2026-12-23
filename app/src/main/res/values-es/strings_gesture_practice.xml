@@ -6,8 +6,8 @@
     <string name="practice_overview_title">Ver todo lo abierto</string>
     <string name="practice_leader_title">Abrir un panel con la tecla Trmx</string>
     <string name="practice_leader_title_keys">Abrir un panel con el teclado</string>
-    <string name="practice_swipe_up">Desliza hacia arriba en una parte vacía del Dock para ir de Inicio a un Workspace. También sirve tocar Terminal.</string>
-    <string name="practice_swipe_down">Desliza hacia abajo en una parte vacía del Dock para ir de Inicio a un Workspace. También sirve tocar Terminal.</string>
+    <string name="practice_swipe_up">Desliza hacia arriba en el Dock para ir de Inicio a un Workspace. También sirve tocar Terminal.</string>
+    <string name="practice_swipe_down">Desliza hacia abajo en el Dock para ir de Inicio a un Workspace. También sirve tocar Terminal.</string>
     <string name="practice_swipe_left">Desliza hacia la izquierda en el Dock para ir a la ventana siguiente. También sirve tocar su marca.</string>
     <string name="practice_swipe_right">Desliza hacia la derecha en el Dock para ir a la ventana siguiente. También sirve tocar su marca.</string>
     <string name="practice_places_done">Estás en la ventana siguiente. Desliza al revés para volver.</string>
