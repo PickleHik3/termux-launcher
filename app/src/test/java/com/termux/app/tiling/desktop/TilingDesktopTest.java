@@ -7159,6 +7159,32 @@ public class TilingDesktopTest {
         assertEquals(Place.home(0), desktop.stack().current());
     }
 
+    /** A terminal that printed out of sight comes in up to date under the finger, not at the landing. */
+    @Test public void aDragBringsInATerminalWithTheOutputItMissed() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        com.termux.view.TerminalView terminal =
+            host.panes().getViewForSession(desktop.paneShell(desktop.stack().workspace(1).panes().get(0).id()));
+        assertNotNull(terminal);
+        terminal.mEmulator = new com.termux.terminal.TerminalEmulator(new com.termux.terminal.TerminalOutput() {
+            @Override public void write(byte[] data, int offset, int count) { }
+            @Override public void titleChanged(String oldTitle, String newTitle) { }
+            @Override public void onCopyTextToClipboard(String text) { }
+            @Override public void onPasteTextFromClipboard() { }
+            @Override public void onBell() { }
+            @Override public void onColorsChanged() { }
+        }, false, 40, 10, 10, 20, 100, null);
+        terminal.noteScreenMissed();
+
+        assertTrue(desktop.screenDrag().begin(false, 1));
+
+        assertFalse("drawn as it comes in", terminal.isScreenMissed());
+        desktop.screenDrag().cancel();
+        idle();
+    }
+
     /** The stack stands under the finger while it drags, whoever else touches a bar. */
     @Test public void theStackStandsUnderTheFingerWhileItDrags() {
         TilingDesktop desktop = start();
