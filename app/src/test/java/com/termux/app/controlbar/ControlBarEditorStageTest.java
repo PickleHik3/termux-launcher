@@ -302,6 +302,16 @@ public class ControlBarEditorStageTest {
         boardStandsItsTopRowApart(false);
     }
 
+    /** Glass that notes where its rim's top was put. */
+    private static final class RimmedGlass extends android.graphics.drawable.ColorDrawable
+            implements com.termux.app.chrome.GlassTop.Topped {
+        int top;
+
+        @Override public void setGlassTopPx(int topPx) {
+            top = topPx;
+        }
+    }
+
     private void boardStandsItsTopRowApart(boolean twoShapes) {
         float density = activity.getResources().getDisplayMetrics().density;
         for (boolean empty : new boolean[] {true, false}) {
@@ -330,6 +340,10 @@ public class ControlBarEditorStageTest {
             android.graphics.RectF cut = new android.graphics.RectF();
             outlinePath().computeBounds(cut, true);
             float topInView = top.bounds.top - geometry.card.top + view.contentTopPx();
+            RimmedGlass glass = new RimmedGlass();
+            view.setBackground(glass);
+            if (empty) assertEquals("the rim stands on the card", cut.top, glass.top, 1f);
+            else assertTrue("the rim goes round the top row too: " + glass.top, glass.top <= cut.top);
             android.graphics.Path clip = outlinePath();
             android.graphics.Region region = new android.graphics.Region();
             region.setPath(clip, new android.graphics.Region(-10000, -10000, 10000, 10000));

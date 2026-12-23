@@ -4702,6 +4702,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean az = mAzBandPx > 0;
         ControlBarMorph.State before = mMorphState;
         mMorphState = state;
+        mPaletteLeaves = !state.holdsPalette() && ((before != null && before.holdsPalette())
+            || (mPaletteLeaves && morphing()));
         mRoomPx = Math.round(ControlBarMorph.roomDp(state, place, az, mStatusInDock,
             layoutDp(placedTyping())) * mKit.density);
         // The palette's px stand above the room as they are: the palette's own number.
@@ -4763,6 +4765,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The state the morph last stood for; null before the first. */
     @Nullable private ControlBarMorph.State mMorphState;
+    /** The palette was asked shut and the morph out of it may still run: what stands above the room is its. */
+    private boolean mPaletteLeaves;
     /** How far Home's top row has folded away: the keyboard's reveal, as the ride last read it. */
     private float mFold;
 
@@ -4819,6 +4823,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     public float paletteDrawnPx() {
         if (mMorph == null) return 0f;
         return ControlBarMorph.paletteDrawnPx(outlineHeightPx(), mRoomPx, paletteClearPx());
+    }
+
+    /**
+     * Whether a palette, open or on its way out, fills the outline above the row now; not a Dock
+     * that is only changing its rows, whose outline stands above the room too.
+     */
+    boolean paletteInGlass() {
+        return (mPalettePx > 0f || mPaletteLeaves) && paletteDrawnPx() > 0f;
     }
 
     /**
@@ -5082,9 +5094,38 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     // ---- placing ---------------------------------------------------------------------------------
 
+    /** The glass's rim keeps to the outline: a morph moves the outline's top inside bounds that stand still. */
+    private void syncGlassTop() {
+        if (getBackground() == null || mTopSpot != null) return;
+        com.termux.app.chrome.GlassTop.apply(getBackground(), cardTopPx());
+    }
+
+    /**
+     * The drawn glass's top in the view, px: the outline's, under an empty top row standing apart on
+     * the board. A top row that holds something is glass too, so the rim goes round both.
+     */
+    private int cardTopPx() {
+        int top = drawnTopPx();
+        if (!mStaged || !cardStandsApart() || mApartTopHolds) return top;
+        return Math.max(top, Math.round(contentTopPx() + mApartDockTop));
+    }
+
+    @Override
+    public void invalidateOutline() {
+        super.invalidateOutline();
+        syncGlassTop();
+    }
+
+    @Override
+    public void setBackground(@Nullable Drawable background) {
+        super.setBackground(background);
+        syncGlassTop();
+    }
+
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
+        syncGlassTop();
         // A new height may round the top spot's corner differently: its glass is dressed again.
         if (mTopSpot != null) mTopSpot.dressGlass();
         place();
@@ -5762,7 +5803,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * the tint, under the parts, inside the outline the view clips to. Allocates nothing.
      */
     private void drawSheetSeams(@NonNull Canvas canvas) {
-        boolean palette = DockedSheet.paletteSeam(mSheet, mForm.isRail(), paletteDrawnPx() > 0f);
+        boolean palette = DockedSheet.paletteSeam(mSheet, mForm.isRail(), paletteInGlass());
         if (!palette && !mKeyboardSeam) return;
         mSeamPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, CapsuleLook.borderAlpha()));
         if (palette) {

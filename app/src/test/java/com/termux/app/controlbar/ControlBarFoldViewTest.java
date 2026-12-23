@@ -75,4 +75,48 @@ public class ControlBarFoldViewTest {
         float iconBottom = g.iconCentreY + com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(1f) / 2f;
         assertTrue("below the icons (" + iconBottom + ")", g.railCentreY - h / 2f >= iconBottom);
     }
+
+    /** A Dock drawn shorter than its bounds (changing rows) keeps its glass's rim on what is drawn. */
+    @Test public void theGlassRimFollowsTheOutlineInsideTheBounds() {
+        class Glass extends android.graphics.drawable.ColorDrawable implements com.termux.app.chrome.GlassTop.Topped {
+            int top = -1;
+
+            @Override public void setGlassTopPx(int topPx) {
+                top = topPx;
+            }
+        }
+        Glass glass = new Glass();
+        int rest = view.morphBoundsPx();
+        lay(rest + 200);
+        assertEquals("drawn below its bounds' top", 200, view.drawnTopPx());
+        view.setBackground(glass);
+        assertEquals("dressed mid-change", view.drawnTopPx(), glass.top);
+        view.setPaletteHeightPx(100f);
+        assertTrue("taller, inside the same bounds", view.drawnTopPx() < 200);
+        assertEquals("moved with the outline", view.drawnTopPx(), glass.top);
+        view.setPaletteHeightPx(0f);
+        lay(rest);
+        assertEquals("laid out at its height", 0, glass.top);
+    }
+
+    /** Docked's line over the row is the palette's: a Dock losing a row stands above its room too, with no palette in it. */
+    @Test public void aDockLosingARowHoldsNoPalette() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setContentView(view);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, null, new ArrayList<>(), -1)));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
+        view.setButtonRows(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayoutDefaults.terminal()
+            .withRows(new ArrayList<>())));
+        assertTrue("still drawn taller than its rows", view.morphing() && view.paletteDrawnPx() > 0f);
+        assertFalse(view.paletteInGlass());
+
+        view.setPaletteHeightPx(200f);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
+        assertTrue("open", view.paletteInGlass());
+        view.setPaletteHeightPx(0f);
+        assertTrue("on its way out", view.paletteInGlass());
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
+        assertFalse("gone", view.paletteInGlass());
+    }
 }

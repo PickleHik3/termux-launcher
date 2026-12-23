@@ -52,7 +52,7 @@ import java.util.Objects;
  */
 public final class SharedFrameDrawable extends Drawable
         implements LiveSceneFrame.Surface, UnderLight.Lit, GlassCorner.Rounded, FrameGlide.Surface,
-        ScreenCurve.Curved {
+        ScreenCurve.Curved, GlassTop.Topped {
 
     @NonNull private final Paint mPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mPreviousPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -400,11 +400,23 @@ public final class SharedFrameDrawable extends Drawable
         mPrograms.curve(mCurveBend, mCurveRect);
     }
 
+    /** The rim's top edge below the bounds' own ({@link GlassTop}). */
+    private int mTopPx;
+
+    @Override
+    public void setGlassTopPx(int topPx) {
+        if (mTopPx == topPx) return;
+        mTopPx = topPx;
+        syncRimRect();
+        invalidateSelf();
+    }
+
     /** The rim follows the bounds, pushed past them on every seam side; see {@link GlassRefraction#rimRect}. */
     private void syncRimRect() {
         GlassRefraction.Look look = mLook;
         if (look == null) return;
-        GlassRefraction.rimRect(mRim, getBounds(),
+        Rect bounds = getBounds();
+        GlassRefraction.rimRect(mRim, bounds.left, bounds.top + mTopPx, bounds.right, bounds.bottom,
             GlassRefraction.seamReachPx(look, mLookDensity, mRimRadiusPx), mSeams);
     }
 
