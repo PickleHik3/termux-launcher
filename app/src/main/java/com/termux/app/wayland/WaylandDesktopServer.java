@@ -385,7 +385,8 @@ public final class WaylandDesktopServer {
         String ready = ProotDistro.singleQuote(readyPath(display));
         StringBuilder b = new StringBuilder();
         b.append("tl_desktop_ready=").append(ready).append('\n');
-        b.append("rm -f \"$tl_desktop_ready\"\n");
+        // There from the start, and empty: gone later means the script below has read it.
+        b.append("true > \"$tl_desktop_ready\" || exit ").append(EXIT_NO_SCREEN).append('\n');
         b.append("tl_live() { { read -r tl_s < \"/proc/$1/stat\"; } 2>/dev/null || return 1;")
             .append(" case \"$tl_s\" in *') Z '*) return 1;; esac; }\n");
         b.append("(WAYLAND_DISPLAY=").append(ProotDistro.singleQuote(waylandSocket)).append(' ')

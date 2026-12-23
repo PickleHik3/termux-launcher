@@ -174,12 +174,7 @@ public class WaylandDesktopServerTest {
         // Xft.dpi on the desktop's own server, once it answered, only where xrdb is installed.
         assertTrue(block, block.contains("if command -v xrdb >/dev/null 2>&1; then\n"
             + "echo 'Xft.dpi: 288' | DISPLAY=:3 xrdb -nocpp -merge\nfi\n"));
-        assertTrue(block.indexOf("exit " + WaylandDesktopServer.EXIT_NO_SCREEN) < block.indexOf("xrdb"));
         assertTrue(block.contains("tl_desktop_ready='" + WaylandDesktopServer.readyPath(3) + "'\n"));
-        // The wait is bounded and ends early when the server exits.
-        assertTrue(block.contains("kill -0 \"$tl_desktop_x\" 2>/dev/null && [ \"$tl_desktop_n\" -lt "
-            + WaylandDesktopServer.READY_STEPS + " ]"));
-        assertTrue(block.contains("exit " + WaylandDesktopServer.EXIT_NO_SCREEN + "\n"));
         assertFalse(block.contains("export WAYLAND_DISPLAY='"));
     }
 
@@ -195,6 +190,10 @@ public class WaylandDesktopServerTest {
         final Process script;
 
         DesktopRun(String server, String desktop) throws Exception {
+            this(server, desktop, "ready");
+        }
+
+        DesktopRun(String server, String desktop, String ready) throws Exception {
             Assume.assumeTrue("needs Linux's /proc", new File("/proc/self/stat").canRead());
             File bin = new File(dir, "bin");
             assertTrue(bin.mkdir());
@@ -203,7 +202,7 @@ public class WaylandDesktopServerTest {
             File xwayland = new File(dir, "Xwayland");
             program(xwayland, "echo $$ > '" + serverPid + "'\n" + server);
             String block = WaylandDesktopServer.startBlock(xwayland.getPath(), "wayland-0", 3, 432, 965, 2f)
-                .replace(WaylandDesktopServer.readyPath(3), new File(dir, "ready").getPath())
+                .replace(WaylandDesktopServer.readyPath(3), new File(dir, ready).getPath())
                 // A second for a server that hangs, not ten.
                 .replace("-lt " + WaylandDesktopServer.READY_STEPS, "-lt 10");
             ProcessBuilder builder = new ProcessBuilder("/bin/sh", "-c", block + desktop);
@@ -288,6 +287,14 @@ public class WaylandDesktopServerTest {
             long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
             while (run.serverRuns() && System.nanoTime() < until) Thread.sleep(50);
             assertFalse("a server nobody waits for any more runs on", run.serverRuns());
+        } finally {
+            run.end();
+        }
+        // One that has nowhere to answer.
+        run = new DesktopRun(SERVER_UP, "exit 0\n", "missing/ready");
+        try {
+            assertTrue(run.script.waitFor(5, TimeUnit.SECONDS));
+            assertEquals(WaylandDesktopServer.EXIT_NO_SCREEN, run.script.exitValue());
         } finally {
             run.end();
         }
