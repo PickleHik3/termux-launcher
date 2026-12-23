@@ -156,7 +156,8 @@ final class DeckDrawer {
         mClip.reset();
         // The apps' pane: the plane's rounded end, and a straight edge where the leading cells
         // (the drawer) stand, so a page sliding out never passes under them.
-        mRect.set(g.deckLeft - leadingOverhang(g), g.deckTop, g.deckRight, g.deckBottom);
+        int bleed = shadowBleedPx(g);
+        mRect.set(g.deckLeft - leadingOverhang(g), g.deckTop - bleed, g.deckRight, g.deckBottom + bleed);
         mClip.addRoundRect(mRect, g.radiusPx, g.radiusPx, Path.Direction.CW);
         mDirty = true;
     }
@@ -164,6 +165,14 @@ final class DeckDrawer {
     /** How far the apps' rounded pane reaches left of them: its radius when leading cells stand there. */
     private static float leadingOverhang(@NonNull AppDeckLayout.Geometry g) {
         return g.deckLeft > g.plateLeft ? g.radiusPx : 0f;
+    }
+
+    /**
+     * How far the icons' pane reaches past the deck above and below: with no container and no
+     * reflection the largest icons stand so near its edges that their shadows would end in a line.
+     */
+    private int shadowBleedPx(@NonNull AppDeckLayout.Geometry g) {
+        return g.container || g.reflection ? 0 : AppDeckArtRenderer.shadowPadPx(g.iconDensity(mKit.density));
     }
 
     /** The deck's plane (a faint tint of the ink and a fine border) and the tools pill's capsule. */
@@ -212,7 +221,8 @@ final class DeckDrawer {
         }
         int saved = canvas.save();
         canvas.clipPath(mClip);
-        canvas.clipRect(g.deckLeft, g.deckTop, g.deckRight, g.deckBottom);
+        int bleed = shadowBleedPx(g);
+        canvas.clipRect(g.deckLeft, g.deckTop - bleed, g.deckRight, g.deckBottom + bleed);
         canvas.translate(g.deckLeft - pagePos * g.pageWidth(), g.deckTop);
         for (int i = 0; i < source.appCount(); i++) {
             int page = g.pageOf(i);
@@ -342,10 +352,12 @@ final class DeckDrawer {
         int deckH = Math.max(1, Math.round(g.deckHeight()));
         int left = Math.round(g.deckLeft);
         int top = Math.round(g.deckTop);
-        pane.setPosition(left, top, left + deckW, top + deckH);
+        int bleed = shadowBleedPx(g);
+        int paneH = deckH + 2 * bleed;
+        pane.setPosition(left, top - bleed, left + deckW, top - bleed + paneH);
         Outline outline = new Outline();
         // Past the pane's left when leading cells stand there: its bounds square that edge.
-        outline.setRoundRect(-Math.round(leadingOverhang(g)), 0, deckW, deckH, g.radiusPx);
+        outline.setRoundRect(-Math.round(leadingOverhang(g)), 0, deckW, paneH, g.radiusPx);
         pane.setOutline(outline);
         int count = source.appCount();
         if (mIconNodes.length < count) {
@@ -354,7 +366,7 @@ final class DeckDrawer {
             mIconNodes = grown;
         }
         int stripW = Math.max(deckW, Math.round(g.pages * g.pageWidth()));
-        strip.setPosition(0, 0, stripW, deckH);
+        strip.setPosition(0, bleed, stripW, bleed + deckH);
         int target = Math.max(1, (int) Math.ceil(g.targetPx) + 1);
         for (int i = 0; i < count; i++) {
             float pivotY = g.slotCentreY(g.slotOf(i)) - g.deckTop;
@@ -386,7 +398,7 @@ final class DeckDrawer {
         } finally {
             strip.endRecording();
         }
-        RecordingCanvas windowCanvas = pane.beginRecording(deckW, deckH);
+        RecordingCanvas windowCanvas = pane.beginRecording(deckW, paneH);
         try {
             windowCanvas.drawRenderNode(strip);
         } finally {
