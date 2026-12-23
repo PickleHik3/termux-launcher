@@ -21,6 +21,7 @@ use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use crate::flush;
 use crate::frame_pool::{FramePool, SLOTS};
 use crate::geometry::Rect;
 use crate::lent::LentHolds;
@@ -124,9 +125,80 @@ unsafe extern "C" fn on_complete(context: *mut c_void, stats: TransactionStats) 
 /// The buffers of one size.
 struct Buffers {
     handles: [HardwareBuffer; SLOTS],
+    /// Each buffer's pixels once it has been locked, for as long as it lives; null when it is locked
+    /// for one frame at a time.
+    kept: [*mut c_void; SLOTS],
+    /// Whether these buffers may stay locked (`flush`): known at the first lock.
+    keep: Option<bool>,
     /// In bytes.
     stride: usize,
     frames: FramePool,
+}
+
+impl Buffers {
+    /// Lets the buffers go; the display keeps its own reference to one it still shows.
+    fn release(self, n: &SurfaceNdk) {
+        for (&h, kept) in self.handles.iter().zip(self.kept) {
+            // SAFETY: handles this layer allocated, unlocked first when they stayed locked.
+            unsafe {
+                if !kept.is_null() {
+                    (n.buffer_unlock)(h, std::ptr::null_mut());
+                }
+                (n.buffer_release)(h)
+            }
+        }
+    }
+
+    /// The pixels of buffer `slot`, once `fence` has fired. A buffer stays locked from its first frame
+    /// on where the written lines can be flushed instead; `written` ends the frame either way.
+    fn pixels(&mut self, n: &SurfaceNdk, slot: usize, fence: c_int) -> Result<*mut c_void, i32> {
+        if !self.kept[slot].is_null() {
+            wait_fence(fence);
+            return Ok(self.kept[slot]);
+        }
+        let mut addr: *mut c_void = std::ptr::null_mut();
+        // SAFETY: a live buffer; the lock waits on the fence and takes it.
+        let rc = unsafe { (n.buffer_lock)(self.handles[slot], ndk::USAGE_CPU_WRITE_OFTEN, fence, std::ptr::null(), &mut addr) };
+        if rc != 0 || addr.is_null() {
+            return Err(rc);
+        }
+        let keep = *self.keep.get_or_insert_with(|| {
+            let keep = flush::CAN_FLUSH && std::fs::read_to_string("/proc/self/maps").is_ok_and(|maps| flush::is_dma_buf(&maps, addr as usize));
+            linfo!("layer: {}", if keep { "flushes only the lines it writes" } else { "locks a whole buffer for each frame" });
+            keep
+        });
+        if keep {
+            self.kept[slot] = addr;
+        }
+        Ok(addr)
+    }
+
+    /// Hands what `copy` covers of buffer `slot` to the display; returns the fence it must wait on,
+    /// or -1.
+    fn written(&self, n: &SurfaceNdk, slot: usize, copy: &Region) -> c_int {
+        let mut acquire: c_int = -1;
+        // SAFETY: the buffer `pixels` locked, whose mapping holds `copy` (clipped to its size).
+        unsafe {
+            if self.kept[slot].is_null() {
+                (n.buffer_unlock)(self.handles[slot], &mut acquire);
+            } else {
+                flush::flush(self.kept[slot] as *const u8, self.stride, copy);
+            }
+        }
+        acquire
+    }
+}
+
+/// Waits until `fence` fires and closes it: the wait `AHardwareBuffer_lock` does for a buffer that is
+/// not locked already.
+fn wait_fence(fence: c_int) {
+    if fence < 0 {
+        return;
+    }
+    let mut pfd = libc::pollfd { fd: fence, events: libc::POLLIN, revents: 0 };
+    // SAFETY: one valid pollfd. A signal only starts the wait over.
+    while unsafe { libc::poll(&mut pfd, 1, -1) } < 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {}
+    close_fence(fence);
 }
 
 /// Whether the parent window's size must be asked again for the frame about to be shown: never
@@ -212,9 +284,7 @@ impl OwnLayer {
             return true;
         }
         if let Some(old) = self.buffers.take() {
-            // SurfaceFlinger keeps its own reference to a buffer it still shows.
-            // SAFETY: handles this layer allocated.
-            unsafe { old.handles.iter().for_each(|&h| (n.buffer_release)(h)) };
+            old.release(n);
         }
         self.shared.generation.fetch_add(1, Ordering::AcqRel);
         for s in &self.shared.slots {
@@ -243,7 +313,7 @@ impl OwnLayer {
         let mut out = AHardwareBufferDesc::default();
         // SAFETY: a live buffer and a valid out pointer.
         unsafe { (n.buffer_describe)(handles[0], &mut out) };
-        self.buffers = Some(Buffers { handles, stride: out.stride as usize * 4, frames: FramePool::new(size) });
+        self.buffers = Some(Buffers { handles, kept: [std::ptr::null_mut(); SLOTS], keep: None, stride: out.stride as usize * 4, frames: FramePool::new(size) });
         true
     }
 
@@ -271,13 +341,8 @@ impl OwnLayer {
         let fence = shared.slots[slot].fence.swap(-1, Ordering::AcqRel);
         let previous = b.frames.shown();
         let lock_span = TraceSection::begin(b"Wl.lock\0");
-        let mut addr: *mut c_void = std::ptr::null_mut();
-        // SAFETY: a live buffer; the lock waits on the fence and takes it.
-        let rc = unsafe { (n.buffer_lock)(b.handles[slot], ndk::USAGE_CPU_WRITE_OFTEN, fence, std::ptr::null(), &mut addr) };
+        let addr = b.pixels(n, slot, fence).map_err(LayerError::Lock)?;
         drop(lock_span);
-        if rc != 0 || addr.is_null() {
-            return Err(LayerError::Lock(rc));
-        }
         let copy = b.frames.write(slot, damage);
         let copy_start = Instant::now();
         {
@@ -287,9 +352,10 @@ impl OwnLayer {
             fill(dst, b.stride, &copy);
         }
         let copy_us = copy_start.elapsed().as_micros() as u64;
-        let mut acquire: c_int = -1;
-        // SAFETY: the buffer this call locked.
-        unsafe { (n.buffer_unlock)(b.handles[slot], &mut acquire) };
+        let acquire = {
+            let _span = TraceSection::begin(b"Wl.flush\0");
+            b.written(n, slot, &copy)
+        };
 
         let _span = TraceSection::begin(b"Wl.post\0");
         // Each query is a round trip to the system: ask only when the answer can have changed.
@@ -352,8 +418,7 @@ impl OwnLayer {
         let mut previous = None;
         if self.lent_run >= LENT_RUN_FREES_OWN {
             if let Some(old) = self.buffers.take() {
-                // SAFETY: handles this layer allocated; the display keeps its own references.
-                unsafe { old.handles.iter().for_each(|&h| (n.buffer_release)(h)) };
+                old.release(n);
                 // A completion of the old set frees nothing (generation).
                 shared.generation.fetch_add(1, Ordering::AcqRel);
                 for s in &shared.slots {
@@ -442,8 +507,7 @@ impl Drop for OwnLayer {
         self.shared.retired.store(true, Ordering::SeqCst);
         self.lent.clear(close_fence);
         if let (Some(n), Some(b)) = (ndk::surface_ndk(), self.buffers.take()) {
-            // SAFETY: handles this layer allocated; the display keeps its own references.
-            unsafe { b.handles.iter().for_each(|&h| (n.buffer_release)(h)) };
+            b.release(n);
         }
         self.shared.release_if_done();
         linfo!("layer: released after {} frames", self.presented);
