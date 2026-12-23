@@ -531,6 +531,14 @@ public final class SharedFrameDrawable extends Drawable
         return null;
     }
 
+    /** The ground its stack lays over this frame; null for none. */
+    @Nullable private GroundUnderGlass mGround;
+
+    /** Names the ground laid over this frame, which may cover it whole ({@link GroundUnderGlass#hidesFrame}). */
+    void setGround(@Nullable GroundUnderGlass ground) {
+        mGround = ground;
+    }
+
     /**
      * Draws the frame {@link GlassSource} picks: the scene's live frame while one is out, else the
      * stored frame. Either is one shared shader re-aimed by this surface's anchor and drawn through
@@ -540,6 +548,7 @@ public final class SharedFrameDrawable extends Drawable
      */
     @Override
     public void draw(@NonNull Canvas canvas) {
+        if (mGround != null && mGround.hidesFrame()) return;
         Rect bounds = getBounds();
         // Only a GPU draw of the stored frame glides: a software pass (a window capture) and a
         // scene's live frame leave the glide as it stands.

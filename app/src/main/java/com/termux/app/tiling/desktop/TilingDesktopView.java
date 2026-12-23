@@ -896,6 +896,23 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return outlinesUnder(this, into, 0);
     }
 
+    @NonNull private final float[] mRestOutline = new float[OUTLINE_STRIDE];
+
+    /**
+     * Where {@code paneId}'s outline on Workspace {@code level} ends, px on screen, with that
+     * Workspace at rest: its slide is left out. Cut at this view's bottom, which moves up for the
+     * keyboard a frame before the panes are laid out again. NaN while it shows nothing. Allocates
+     * nothing.
+     */
+    float restingBottomOnScreen(int level, long paneId) {
+        if (!hasPage(level)) return Float.NaN;
+        Page page = pageAt(level);
+        PaneFrame frame = page.frameOf(paneId);
+        if (frame == null || !outlineOnScreen(frame, mRestOutline, 0)) return Float.NaN;
+        getLocationOnScreen(mOutlineAt);
+        return Math.min(mRestOutline[3] - page.getTranslationY(), mOutlineAt[1] + getHeight());
+    }
+
     /** The sides on screen the walk's windows are cut at: their page's viewport's ({@link #narrowShown}). */
     private float mShownLeft;
     private float mShownRight;

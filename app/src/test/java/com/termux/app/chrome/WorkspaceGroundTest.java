@@ -565,17 +565,9 @@ public class WorkspaceGroundTest {
     public void theScreenUnderALoneWindowTakesTheColourOfItsKeyboard() {
         Attached screen = new Attached();
         screen.strip.setStackPosition(1f, false);
-        screen.strip.setStackHoles(into -> {
-            float[] at = screen.at(screen.strip);
-            into[0] = at[0];
-            into[1] = at[1];
-            into[2] = at[0] + 100;
-            into[3] = at[1] + 90;
-            into[4] = 0;
-            return 1;
-        });
+        screen.strip.setStackHoles(new LoneWindow(screen, 90));
         screen.strip.setStackBare(true);
-        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, true);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, true);
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
         screen.strip.draw(new Canvas(drawn));
         assertEquals("from the window's edge", 0xFF013A4C, drawn.getPixel(50, 91));
@@ -610,33 +602,136 @@ public class WorkspaceGroundTest {
     @Test
     public void whatAWindowLeavesToTheKeyboardShowsNoWallpaperWhileTheColourComes() {
         Attached screen = new Attached();
-        float[] bottom = {150};
+        LoneWindow window = new LoneWindow(screen, 150);
         screen.strip.setStackPosition(1f, false);
-        screen.strip.setStackHoles(into -> {
-            float[] at = screen.at(screen.strip);
-            into[0] = at[0];
-            into[1] = at[1];
-            into[2] = at[0] + 100;
-            into[3] = at[1] + bottom[0];
-            into[4] = 0;
-            return 1;
-        });
+        screen.strip.setStackHoles(window);
         screen.strip.setStackBare(true);
-        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.2f, true);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.2f, 1f, true);
         float[] at = screen.at(screen.strip);
         android.graphics.Rect dock = new android.graphics.Rect((int) at[0], (int) at[1] + 95,
             (int) at[0] + 100, (int) at[1] + 135);
         assertEquals("the Dock is over the window still", 0, screen.strip.belowAt(dock));
-        int before = screen.strip.belowTop();
-        bottom[0] = 90;
+        window.bottom = 90;
         screen.strip.followHoles();
         assertEquals("and now under it: its ink is read again", 0xFF013A4C, screen.strip.belowAt(dock));
-        assertEquals(before - 60, screen.strip.belowTop());
 
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
         screen.strip.draw(new Canvas(drawn));
         assertEquals("where the window stood", 0xFF013A4C, drawn.getPixel(50, 120));
         assertTrue("under it the colour is still coming", drawn.getPixel(50, 170) != 0xFF013A4C);
+
+        // The focus goes to a terminal: the colour goes evenly, that band no later than the rest.
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.4f, 0.4f, false);
+        drawn.eraseColor(0);
+        screen.strip.draw(new Canvas(drawn));
+        assertEquals(drawn.getPixel(50, 170), drawn.getPixel(50, 120));
+    }
+
+    @Test
+    public void aWindowMakingRoomInTheKeyboardsFirstFrameLeavesNoWallpaper() {
+        Attached screen = new Attached();
+        LoneWindow window = new LoneWindow(screen, 150);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackHoles(window);
+        screen.strip.setStackBare(true);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0f, 1f, false);
+        window.bottom = 90;
+        screen.strip.followHoles();
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        assertEquals(0xFF013A4C, drawn.getPixel(50, 120));
+        assertTrue("the rest comes with the keyboard", drawn.getPixel(50, 170) != 0xFF013A4C);
+    }
+
+    @Test
+    public void aSwipeToTheNextWorkspaceKeepsTheColourUnderTheWindowWhereItIs() {
+        Attached screen = new Attached();
+        LoneWindow window = new LoneWindow(screen, 90);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackHoles(window);
+        screen.strip.setStackBare(true);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, true);
+        float[] at = screen.at(screen.strip);
+        android.graphics.Rect dock = new android.graphics.Rect((int) at[0], (int) at[1] + 95,
+            (int) at[0] + 100, (int) at[1] + 135);
+
+        // Halfway: the window has slid up and the next Workspace's stands lower than the screen's middle.
+        window.slide = -50;
+        window.next = true;
+        screen.strip.followHoles();
+
+        assertEquals("the Dock's ink reads it all the way", 0xFF013A4C, screen.strip.belowAt(dock));
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        assertEquals(0xFF013A4C, drawn.getPixel(50, 120));
+        assertTrue("what the window left is not filled", drawn.getPixel(50, 60) != 0xFF013A4C);
+    }
+
+    /** Its picture of the wallpaper showed through along the Dock's rounded corners, as a thin line. */
+    @Test
+    public void glassTheColourCoversWholeDoesNotDrawItsPictureUnderIt() {
+        Attached screen = new Attached();
+        screen.strip.setId(com.termux.R.id.ground_strip);
+        LoneWindow window = new LoneWindow(screen, 90);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackHoles(window);
+        screen.strip.setStackBare(true);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, true);
+        View dock = screen.add(10, 95, 80, 40);
+        Bitmap wallpaper = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
+        wallpaper.eraseColor(0xFFFF0000);
+        SharedFrameDrawable picture = new SharedFrameDrawable(wallpaper, new Rect(0, 0, 4000, 4000), null, out -> {
+            out[0] = 0;
+            out[1] = 0;
+        });
+        picture.setBounds(0, 0, 80, 40);
+        GroundUnderGlass ground = new GroundUnderGlass(dock, "dock");
+        ground.attach();
+        picture.setGround(ground);
+
+        assertEquals(0, drawnBy(picture));
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.6f, 1f, true);
+        assertEquals("while the colour comes", 0xFFFF0000, drawnBy(picture));
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, 1f, true);
+        window.bottom = 120;
+        screen.strip.followHoles();
+        assertEquals("over the window", 0xFFFF0000, drawnBy(picture));
+    }
+
+    private static int drawnBy(SharedFrameDrawable picture) {
+        Bitmap drawn = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888);
+        picture.draw(new Canvas(drawn));
+        return drawn.getPixel(40, 20);
+    }
+
+    /** A bare window from the strip's top to {@link #bottom}, slid by {@link #slide}; {@link #next}: another follows it. */
+    private static final class LoneWindow implements GroundStripView.Holes {
+        private final Attached screen;
+        float bottom;
+        float slide;
+        boolean next;
+
+        LoneWindow(Attached screen, float bottom) {
+            this.screen = screen;
+            this.bottom = bottom;
+        }
+
+        @Override public int outlines(float[] into) {
+            float[] at = screen.at(screen.strip);
+            for (int i = 0; i < (next ? 2 : 1); i++) {
+                int from = i * WorkspaceGround.HOLE_STRIDE;
+                into[from] = at[0];
+                into[from + 1] = at[1] + slide + i * 160;
+                into[from + 2] = at[0] + 100;
+                into[from + 3] = at[1] + slide + i * 160 + bottom;
+                into[from + 4] = 0;
+            }
+            return next ? 2 : 1;
+        }
+
+        @Override public float loneBottom() {
+            return screen.at(screen.strip)[1] + bottom;
+        }
     }
 
     @Test

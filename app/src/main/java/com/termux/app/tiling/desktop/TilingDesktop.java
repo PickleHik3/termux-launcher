@@ -620,6 +620,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mView.windowOutlinesOnScreen(into);
     }
 
+    /** Where the bare window in front ends at rest, px on screen, however the Workspaces slide; NaN with none. */
+    public float loneBottomOnScreen() {
+        return mBareFront == TilingStack.NO_PANE ? Float.NaN
+            : mView.restingBottomOnScreen(mBareFrontPage, mBareFront);
+    }
+
     /** {@link TilingDesktopView#surfaceWindowsOnScreen}. */
     public int surfaceWindowsOnScreen(@NonNull float[] into) {
         return mView.surfaceWindowsOnScreen(into);

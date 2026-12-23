@@ -2449,7 +2449,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mGroundStrip != null) {
                 mGroundStrip.followHoles();
                 // The window made room for the keyboard: the Dock stands under it only now.
-                if (mGroundStrip.belowTop() != mGroundInkBelowTop) syncGroundInk();
+                if (belowBar() != mGroundInkBelowBar) syncGroundInk();
             }
             if (mRetroVeil != null) mRetroVeil.followBehind();
         });
@@ -6158,7 +6158,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mGroundInkChromeKey;
     /** The colour under a bare window ({@link com.termux.app.chrome.GroundStripView#below}), as {@link #syncGroundInk} last keyed it. */
     private int mGroundInkBelow;
-    private int mGroundInkBelowTop;
+    private int mGroundInkBelowBar;
     /** The bare window's glass Blur and the Live switch, as {@link #syncGroundInk} last keyed them. */
     private int mGroundInkBareBlurDp;
     private boolean mGroundInkLive;
@@ -6273,7 +6273,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             strip.setStackHoles(null);
         } else if (mWorkspaceHoles == null || mWorkspaceHolesOf != desktop) {
             mWorkspaceHolesOf = desktop;
-            mWorkspaceHoles = desktop::windowOutlinesOnScreen;
+            mWorkspaceHoles = new com.termux.app.chrome.GroundStripView.Holes() {
+                @Override public int outlines(@NonNull float[] into) { return desktop.windowOutlinesOnScreen(into); }
+                @Override public float loneBottom() { return desktop.loneBottomOnScreen(); }
+            };
             strip.setStackHoles(mWorkspaceHoles);
         }
     }
@@ -6302,14 +6305,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The Floating chrome's ink reads the front window's ground, bare or split.
         int chromeKey = share >= 1f ? strip.chromeInkGround() : 0;
         int below = strip.below();
-        int belowTop = strip.belowTop();
-        boolean belowMoved = below != mGroundInkBelow || belowTop != mGroundInkBelowTop;
+        int belowBar = belowBar();
+        boolean belowMoved = below != mGroundInkBelow || belowBar != mGroundInkBelowBar;
         if (key != mGroundInkKey || chromeKey != mGroundInkChromeKey || bareBlur != mGroundInkBareBlurDp
                 || belowMoved || mLiveBlur != mGroundInkLive) {
             mGroundInkKey = key;
             mGroundInkChromeKey = chromeKey;
             mGroundInkBelow = below;
-            mGroundInkBelowTop = belowTop;
+            mGroundInkBelowBar = belowBar;
             mGroundInkBareBlurDp = bareBlur;
             mGroundInkLive = mLiveBlur;
             if (mChrome != null) mChrome.ink().invalidate();
@@ -9565,9 +9568,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.chrome.GroundStripView strip = mGroundStrip;
         if (strip == null) return;
         float share = mKeyboardColours.under();
-        boolean stays = mKeyboardColours.underStays();
         int before = strip.below();
-        strip.setBelow(share > 0f || stays ? mKeyboardBedColour : 0, mKeyboardBedEdge, share, stays);
+        strip.setBelow(mKeyboardColours.underShows() ? mKeyboardBedColour : 0, mKeyboardBedEdge, share,
+            mKeyboardColours.underLeft(), mKeyboardColours.underStays());
         armWorkspaceGround();
         if ((before == 0) != (strip.below() == 0)) syncGroundInk();
         syncNavigationIcons();
@@ -38867,16 +38870,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Over a Linux window's keyboard the bar stands on that window's colour, not on the wallpaper.
         Rect stands = new Rect(left, upper, right, bottom);
         int below = mGroundStrip == null ? 0 : mGroundStrip.belowAt(stands);
-        if (top && below != 0) {
-            return mGroundStrip.readWithoutBelow(() -> mChrome.ink().faceUnderGlass(
-                GlassBackdropCache.Band.DOCK, stands, opacity / 100f, tintBase));
-        }
         int lookHere = below == 0 ? look : look * 31 + below;
         com.termux.app.glass.LegibilityStore store = mGlass.legibility();
         // The frame is sampled at screen x plus the wallpaper's pan: each page at its own.
         com.termux.app.controlbar.ControlBarLegibility.RectMeasure measure = (l, t, r, b) ->
             mChrome.ink().faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(l, t, r, b),
                 opacity / 100f, tintBase);
+        com.termux.app.controlbar.ControlBarLegibility.RectMeasure away = below == 0 ? measure : (l, t, r, b) ->
+            mGroundStrip.readWithoutBelow(() -> measure.faceUnderGlass(l, t, r, b));
+        if (top && below != 0) return away.faceUnderGlass(left, upper, right, bottom);
         java.util.List<Integer> homeIds = wallPages().homePageIdsForRepository();
         int face = com.termux.app.controlbar.ControlBarLegibility.face(store, page, left, upper, right,
             bottom, lookHere, wallpaperPanAtRestPx(here, homeIds), measure);
@@ -38889,7 +38891,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.wall.PageRef.of(com.termux.app.page.PageKind.HOME, id);
                 if (legibilityKey(other) == page) continue;
                 com.termux.app.controlbar.ControlBarLegibility.prepare(store, legibilityKey(other),
-                    left, upper, right, bottom, look, wallpaperPanAtRestPx(other, homeIds), measure);
+                    left, upper, right, bottom, look, wallpaperPanAtRestPx(other, homeIds), away);
             }
         }
         return face;

@@ -96,9 +96,25 @@ public final class KeyboardColours {
         return mUp * mShare;
     }
 
-    /** Whether the screen under the window keeps the colour, or takes it: false as it gives it back. */
+    /** Whether the colour is there, on its way in or out: from the moment the keyboard starts up. */
+    public boolean underShows() {
+        return (mStands && mWorn != null) || under() > 0f;
+    }
+
+    /**
+     * The same where the window stood until it made room for the keyboard, and stands again once it
+     * is down: whole at once, but for a colour that goes while the keyboard stays.
+     */
+    public float underLeft() {
+        return mWorn == null ? mShare : 1f;
+    }
+
+    /**
+     * Whether what stands on the screen under the window takes its ink from the colour: from halfway
+     * as it comes, to halfway as it goes.
+     */
     public boolean underStays() {
-        return mStands && mWorn != null;
+        return mUp >= 0.5f && (mFade == null ? mWorn != null : mShare >= 0.5f);
     }
 
     /** The focus, the keyboard or its theme changed: compares, and does nothing when nothing did. */
@@ -108,16 +124,15 @@ public final class KeyboardColours {
         mHost.follow(id, id != 0L && mHost.keyboardShown());
         ScreenColours seen = id == 0L ? null : mSeen.get(id);
         // A window not seen yet: the keyboard waits as it is for the picture asked for just now.
-        if (id != 0L && seen == null) return;
+        if (id != 0L && !mSeen.containsKey(id)) return;
         wear(seen == null ? null : seen.in(mHost.theme()));
     }
 
-    /** Window {@code id}'s picture came. */
+    /** Window {@code id}'s picture came; one with nothing in it for a window that cannot be read, whose keyboard keeps its glass. */
     public void pictureChanged(long id, int width, int height, @NonNull int[] argb) {
         ScreenColours before = mSeen.get(id);
         ScreenColours colours = ScreenColours.of(width, height, argb, before);
-        if (colours == null) return;
-        if (!colours.looksLike(before)) mSeen.put(id, colours);
+        if (colours == null ? before == null : !colours.looksLike(before)) mSeen.put(id, colours);
         if (id == mHost.typedWindow()) sync();
     }
 

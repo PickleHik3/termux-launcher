@@ -81,6 +81,23 @@ public class KeyboardColoursTest {
     }
 
     @Test
+    public void aWindowThatCannotBeReadDoesNotWearTheLastOnesColours() {
+        desk.shown = true;
+        focus(7);
+        picture(7, TEAL);
+        focus(8);
+        assertNotNull("its picture is awaited", colours.worn());
+        colours.pictureChanged(8, 0, 0, new int[0]);
+
+        assertNull(colours.worn());
+        assertEquals(0f, desk.share, 0f);
+
+        focus(7);
+        colours.pictureChanged(7, 0, 0, new int[0]);
+        assertNotNull("a window read before keeps what it had", colours.worn());
+    }
+
+    @Test
     public void aGoneWindowsNumberDoesNotLendItsColoursToTheNext() {
         focus(1);
         picture(1, TEAL);
@@ -126,6 +143,63 @@ public class KeyboardColoursTest {
         assertFalse(colours.underStays());
     }
 
+    @Test
+    public void theInkOnTheColourTurnsHalfwayThroughAFadeAndAFadeTurnedBackGoesOnFromWhereItWas() {
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16L));
+        try {
+            desk.shown = true;
+            desk.animates = true;
+            focus(7);
+            picture(7, TEAL);
+            until(() -> desk.share > 0f);
+            assertFalse("the wallpaper still shows most", colours.underStays());
+            until(() -> desk.share >= 0.5f);
+            assertTrue(colours.underStays());
+            until(() -> desk.share == 1f);
+
+            focus(0);
+            until(() -> desk.share < 1f);
+            assertTrue("on its way out", colours.underStays());
+            until(() -> desk.share < 0.5f);
+            assertFalse(colours.underStays());
+            assertEquals("where the window stood it goes with the rest", desk.share, colours.underLeft(), 0f);
+            float left = desk.share;
+            assertTrue(left > 0f);
+
+            focus(7);
+            until(() -> desk.share != left);
+            assertTrue("from where it was, not from nothing", desk.share > left);
+            until(() -> desk.share == 1f);
+            assertEquals(colours.worn().bed, desk.bed);
+            assertTrue(colours.underStays());
+
+            desk.shown = false;
+            colours.sync();
+            until(() -> desk.under < 1f);
+            assertTrue("the keyboard starts down", colours.underStays());
+            assertEquals("the window grows back over a whole colour", 1f, colours.underLeft(), 0f);
+            until(() -> desk.under < 0.5f);
+            assertFalse(colours.underStays());
+            until(() -> desk.under == 0f);
+            assertFalse("the window covers it all", colours.underShows());
+
+            desk.shown = true;
+            colours.sync();
+            assertTrue("from the first frame up", colours.underShows());
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+        }
+    }
+
+    /** Runs the fade a frame at a time until {@code there}. */
+    private static void until(java.util.function.BooleanSupplier there) {
+        for (int i = 0; i < 100 && !there.getAsBoolean(); i++)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                .idleFor(java.time.Duration.ofMillis(16));
+        assertTrue("the fade ran", there.getAsBoolean());
+    }
+
     private void focus(long id) {
         desk.typed = id;
         colours.sync();
@@ -143,6 +217,7 @@ public class KeyboardColoursTest {
         boolean moving;
         float under;
         boolean own;
+        boolean animates;
         String followed;
         @Nullable ScreenColours worn;
         int bed;
@@ -153,7 +228,7 @@ public class KeyboardColoursTest {
         @Override public boolean keyboardStands() { return shown || moving; }
         @Override public boolean ownColours() { return own; }
         @NonNull @Override public String theme() { return "system"; }
-        @Override public boolean animates() { return false; }
+        @Override public boolean animates() { return animates; }
         @Override public void follow(long id, boolean live) { followed = id + (live ? " live" : " once"); }
         @Override public void wear(@Nullable ScreenColours colours, boolean fades) { worn = colours; }
         @Override public void show(int bed, int edge, float share, float t) {

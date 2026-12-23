@@ -202,6 +202,16 @@ public final class GroundUnderGlass extends Drawable {
         redraw();
     }
 
+    /**
+     * Whether this ground covers the glass's own frame whole ({@link GroundStripView#belowHides}):
+     * the frame is not drawn then, or it would show through as a thin line along round corners.
+     */
+    boolean hidesFrame() {
+        View host = host();
+        return GlassGround.ON && !mCarried && mAlpha == 255 && mStrip != null && host != null
+            && mStrip.belowHides(host);
+    }
+
     @Override
     public void draw(@NonNull Canvas canvas) {
         if (!GlassGround.ON || mCarried || mAlpha == 0) return;

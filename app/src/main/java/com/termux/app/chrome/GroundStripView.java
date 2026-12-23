@@ -93,6 +93,14 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
          * many. Allocates nothing.
          */
         int outlines(@NonNull float[] into);
+
+        /**
+         * Where the lone window in front ends, px on screen, as it stands at rest: a swipe between
+         * places does not move it. NaN with none.
+         */
+        default float loneBottom() {
+            return Float.NaN;
+        }
     }
 
     private static final int MAX_HOLES = 24;
@@ -471,9 +479,13 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     @NonNull private final Paint mBelowEdgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final android.graphics.Outline mBelowOutline = new android.graphics.Outline();
     @NonNull private final Rect mBelowCard = new Rect();
-    /** Where the windows end on screen, px: the colour stands from here down. NaN before any is told. */
+    /** Where the window ends on screen ({@link Holes#loneBottom}), px: the colour stands from here down. NaN before any is told. */
     private float mBelowTop = Float.NaN;
-    /** The lowest they ended since the colour came in sight: down to here it is whole. */
+    /** The share of the colour where the window stood before it made room, down to {@link #mBelowWholeTo}. */
+    private float mBelowLeft;
+    /** {@link #mBelowTop} is the edge of the window in front now. */
+    private boolean mBelowOfFront;
+    /** The lowest it ended since the colour came in sight. */
     private float mBelowWholeTo = Float.NaN;
     /** What the colour leaves of the screen at its left and right, px ({@link #setBelowSides}). */
     private int mBelowSideLeft;
@@ -497,17 +509,19 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * on that window's own colour. The glass standing there draws it too, with a hairline in
      * {@code edge} round a card ({@link #edgeBelow}). Nothing under windows side by side, which
      * the wallpaper shows between. What the window leaves as it makes room for the keyboard wears
-     * it whole at once, at any share. {@code stays} while the colour is there to stay, however little
-     * of it shows yet: what stands on it takes its ink from it, and no longer as it goes.
+     * it at {@code left}: whole at once as the colour comes. {@code stays} while what stands on it
+     * takes its ink from it.
      */
-    public void setBelow(int color, int edge, float share, boolean stays) {
+    public void setBelow(int color, int edge, float share, float left, boolean stays) {
         float held = (color >>> 24) == 0 ? 0f : Math.max(0f, Math.min(1f, share));
+        left = (color >>> 24) == 0 ? 0f : left;
         mBelowStays = stays;
-        if (color == mBelow && edge == mBelowEdge && held == mBelowShare) return;
+        if (color == mBelow && edge == mBelowEdge && held == mBelowShare && left == mBelowLeft) return;
         boolean was = belowInSight();
         mBelow = color;
         mBelowEdge = edge;
         mBelowShare = held;
+        mBelowLeft = left;
         if (!was && !belowInSight()) return;
         followHoles();
         if (!was) mBelowWholeTo = mBelowTop;
@@ -520,6 +534,15 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      */
     public int below() {
         return mBelowStays && mStackBare >= 0.5f && mStackShare >= 0.5f ? mBelow : 0;
+    }
+
+    /** Whether the colour covers all of {@code view}, whole: nothing the view draws under it shows. */
+    public boolean belowHides(@NonNull View view) {
+        if (below() == 0 || belowAlpha() < 255 || !view.isShown()) return false;
+        view.getLocationOnScreen(mGlassAt);
+        // The window's edge is a fraction of a px, the view's place a whole one.
+        return mGlassAt[1] + 0.5f >= mBelowTop && mGlassAt[0] >= mBelowSideLeft
+            && mGlassAt[0] + view.getWidth() <= getRootView().getWidth() - mBelowSideRight;
     }
 
     /** {@link #below} where it reaches {@code screenRect}, the window ending above its middle; else 0. */
@@ -536,11 +559,6 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         } finally {
             mBelowStays = stays;
         }
-    }
-
-    /** Where {@link #below} starts on screen, px; 0 for none. It follows the window one step before a frame draws. */
-    public int belowTop() {
-        return below() == 0 || Float.isNaN(mBelowTop) ? 0 : Math.round(mBelowTop);
     }
 
     /**
@@ -574,7 +592,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (!(from < bottom) || !(left < right)) return;
         float wholeTo = Math.max(from, Math.min(bottom, mBelowWholeTo - screenTop));
         if (wholeTo > from) {
-            float whole = 255f * mStackBare * Math.max(0f, Math.min(1f, mStackShare));
+            float whole = 255f * mBelowLeft * mStackBare * Math.max(0f, Math.min(1f, mStackShare));
             paint.setColor(GlassGround.faded(mBelow, Math.round(whole) * alpha / 255));
             canvas.drawRect(left, from, right, wholeTo, paint);
         }
@@ -589,7 +607,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     private boolean belowInSight() {
-        return mStack != null && belowAlpha() > 0;
+        return mStack != null && Math.max(mBelowShare, mBelowLeft) * mStackBare * mStackShare > 0f;
     }
 
     /** Chrome pictures' recordings of the stack, kept at the share as it moves. */
@@ -736,6 +754,14 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             invalidate();
             return;
         }
+        float lone = holes == null ? Float.NaN : holes.loneBottom();
+        boolean belowMoved = !Float.isNaN(lone) && lone != mBelowTop;
+        if (belowMoved) mBelowTop = lone;
+        // Another window in front than the one the edge was of leaves nothing of its own yet.
+        if (!Float.isNaN(lone)) mBelowWholeTo = mBelowOfFront ? Math.max(mBelowWholeTo, lone) : lone;
+        mBelowOfFront = !Float.isNaN(lone);
+        // The glass under the window draws that colour too, from the same edge.
+        if (belowMoved && belowInSight()) stackChanged();
         int windows = holes == null ? 0 : Math.max(0, Math.min(MAX_HOLES, holes.outlines(mHoleScratch)));
         System.arraycopy(mHoleScratch, 0, mCutScratch, 0, windows * WorkspaceGround.HOLE_STRIDE);
         int count = windows + chromeOutlines(mCutScratch, windows);
@@ -747,13 +773,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         mHoleCount = count;
         mWindowHoleCount = windows;
         mTintPathStale = true;
-        float top = windows == 0 ? mBelowTop : WorkspaceGround.lowestBottom(mHoleNow, windows);
-        boolean belowMoved = Float.compare(top, mBelowTop) != 0;
-        mBelowTop = top;
-        mBelowWholeTo = Float.isNaN(mBelowWholeTo) ? top : Math.max(mBelowWholeTo, top);
-        // The glass under the window draws that colour too, from the same edge.
-        if (belowMoved && belowInSight()) stackChanged();
-        else invalidate();
+        invalidate();
     }
 
     private void recompute() {
