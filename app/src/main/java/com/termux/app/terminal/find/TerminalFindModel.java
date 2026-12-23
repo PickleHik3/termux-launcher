@@ -106,6 +106,8 @@ public final class TerminalFindModel {
     private int current = -1;
     private int cursorRow;
     private int cursorColumn;
+    /** Whether a match or a motion has put the cursor somewhere. */
+    private boolean cursorPlaced;
     private int anchorRow;
     private int anchorColumn;
     /** Set by a first {@code g}, cleared by whatever follows it. */
@@ -177,7 +179,8 @@ public final class TerminalFindModel {
 
     /** A place as an offset in {@link #text}; each blank row below the text is one further. */
     private int offsetOf(int row, int column) {
-        int index = row - firstRow();
+        // A row that has left the history since counts as the oldest there is.
+        int index = clamp(row - firstRow(), 0, lines.size() - 1);
         int newest = newestText();
         int offset = 0;
         for (int i = 0; i < index && i <= newest; i++) offset += extent(i);
@@ -364,9 +367,11 @@ public final class TerminalFindModel {
         if (match != null) {
             cursorRow = match.row;
             cursorColumn = match.startColumn;
-        } else if (cursorRow == lastRow()) {
-            // Never moved: it starts on the last row there is now.
+            cursorPlaced = true;
+        } else if (!cursorPlaced) {
+            // It starts on the last row there is now; what was read for that is not searched yet.
             readNewer();
+            searched = "";
             cursorRow = lastRow();
         }
         return Result.HANDLED;
@@ -404,6 +409,7 @@ public final class TerminalFindModel {
         if (mode != Mode.TYPING) {
             cursorRow = match.row;
             cursorColumn = match.startColumn;
+            cursorPlaced = true;
         }
         return Result.HANDLED;
     }
@@ -474,6 +480,7 @@ public final class TerminalFindModel {
 
     private Result moveTo(int row, int column) {
         cursorRow = clamp(row, firstRow(), lastRow());
+        cursorPlaced = true;
         cursorColumn = Math.max(0, Math.min(column, Math.max(0, lastColumn(cursorRow))));
         return Result.HANDLED;
     }

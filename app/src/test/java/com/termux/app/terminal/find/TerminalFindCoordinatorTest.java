@@ -123,6 +123,31 @@ public class TerminalFindCoordinatorTest {
     }
 
     @Test
+    public void aResizeAfterTheFirstReadRowsHaveGoneKeepsTheMatch() {
+        ticks(1, 40);
+        search("tick");
+        ticks(41, 300);
+        mFind.handleCodePoint(' ', false);
+        assertEquals("tick 300", litText());
+        mEmulator.resize(34, ROWS + 4, 10, 20);
+        mFind.onPaneResized();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals("tick 300", litText());
+    }
+
+    @Test
+    public void aLongerQueryFindsWhatWasPrintedBeforeEnterWithNothingFound() {
+        ticks(1, 40);
+        search("error");
+        enter("\r\nerror: disk full");
+        ticks(41, 60);
+        mFind.handleCodePoint('\n', false);
+        mFind.handleCodePoint('/', false);
+        mFind.handleCodePoint(':', false);
+        assertEquals("error: disk full", litText());
+    }
+
+    @Test
     public void steppingPassesOverWhatHasLeftTheHistory() {
         ticks(1, 40);
         search("tick");
@@ -148,8 +173,10 @@ public class TerminalFindCoordinatorTest {
     @Test
     public void enterWithNothingFoundStaysOnTheNewestRows() {
         ticks(1, 40);
-        search("nowhere");
-        ticks(41, 90);
+        search("now");
+        ticks(41, 60);
+        mFind.handleCodePoint('h', false);
+        ticks(61, 90);
         mFind.handleCodePoint('\n', false);
         assertEquals(0, mView.getTopRow());
     }
