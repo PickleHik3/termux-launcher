@@ -138,7 +138,7 @@ _Avoid_: overscan, bleed, margin (margin is the layers' share of the reach)
 **Read-out**:
 A fleeting **notice** naming what a key just did or something still under way, such as a pane's
 size in cells during a resize drag. A new label swaps its words in place, and any real notice
-displaces it. One raised by a **Dock button** stands just above that button instead of in the pill at the top.
+displaces it. What a **Dock button** switched is one too, in the same pill at the top (2026-12-23).
 _Avoid_: size banner, resize overlay, hint
 
 **Slide depth**:

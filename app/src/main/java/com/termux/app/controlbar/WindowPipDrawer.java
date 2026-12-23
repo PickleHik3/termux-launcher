@@ -77,13 +77,20 @@ final class WindowPipDrawer {
     void draw(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
               float stripStart, float bandFrom, float bandTo, boolean rail, long carried, boolean chrome,
               float litInk) {
-        draw(canvas, rows, strip, rows.pipFirst, stripStart, bandFrom, bandTo, rail, carried, chrome, litInk);
+        draw(canvas, rows, strip, rows.pipFirst, stripStart, bandFrom, bandTo, rail, carried, chrome, litInk, Float.NaN);
     }
 
-    /** As above, the strip's first cell holding window {@code first}'s pip (a Dock item's own fold, {@link WindowPips#fold}). */
+    /** The plate of the focused pip on its way between two, scratch. */
+    @NonNull private final float[] mGlide = new float[2];
+
+    /**
+     * As above, the strip's first cell holding window {@code first}'s pip (a Dock item's own fold, {@link
+     * WindowPips#fold}). {@code litSlot} is where the accent stands among the windows while it is between
+     * two (the screen under a finger, {@link PillThumb}); a whole number or NaN stands it on the focused pip.
+     */
     void draw(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip, int first,
               float stripStart, float bandFrom, float bandTo, boolean rail, long carried, boolean chrome,
-              float litInk) {
+              float litInk, float litSlot) {
         int n = Math.min(strip.count(), rows.marks.size() - first);
         if (n <= 0) return;
         float density = mKit.density;
@@ -98,6 +105,16 @@ final class WindowPipDrawer {
         int idle = ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PageSegments.IDLE_INK));
         int onAccent = WindowPips.onAccent(mKit.accent);
         boolean tab = form == WindowPips.Form.TAB;
+        boolean glides = chrome && !Float.isNaN(litSlot) && litSlot != Math.rint(litSlot);
+        if (glides) {
+            PillThumb.edges(strip, litSlot - first, mGlide);
+            WindowPips.lit(stripStart + mGlide[0], stripStart + mGlide[1], top, height, density, mEdges);
+            set(mScratch, rail, mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
+            mFill.setStyle(Paint.Style.FILL);
+            mFill.setColor(mKit.accent);
+            float r = litCornerPx(mScratch, bandTo - bandFrom);
+            canvas.drawRoundRect(mScratch, r, r, mFill);
+        }
         for (int i = 0; i < n; i++) {
             ControlBarRows.Mark mark = rows.marks.get(first + i);
             float start = stripStart + strip.cellStart(i);
@@ -110,7 +127,7 @@ final class WindowPipDrawer {
             set(mDisc, rail, mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
             float scale = WindowPips.scale(pipEnd - start, height, density);
             boolean carriedHere = mark.target == carried;
-            if ((mark.lit && chrome) || (carriedHere && !mark.lit)) {
+            if ((mark.lit && chrome && !glides) || (carriedHere && !mark.lit)) {
                 mFill.setStyle(Paint.Style.FILL);
                 mFill.setColor(mark.lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.accent, 110));
                 WindowPips.lit(start, end, top, height, density, mEdges);
@@ -118,7 +135,8 @@ final class WindowPipDrawer {
                 float r = litCornerPx(mScratch, bandTo - bandFrom);
                 canvas.drawRoundRect(mScratch, r, r, mFill);
             }
-            int ink = !mark.lit ? idle : chrome ? onAccent : PillThumb.blend(idle, onAccent, litInk);
+            int ink = glides ? PillThumb.blend(idle, onAccent, Math.max(0f, 1f - Math.abs(litSlot - first - i)))
+                : !mark.lit ? idle : chrome ? onAccent : PillThumb.blend(idle, onAccent, litInk);
             if (mark.dim) ink = ColorUtils.setAlphaComponent(ink, Math.round(Color.alpha(ink) * 0.45f));
             TileMiniature picture = mark.picture;
             if (picture == null || mark.tile < 0 || picture.alone()) {

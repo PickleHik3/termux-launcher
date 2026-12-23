@@ -34444,6 +34444,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() { return mDesktop.stackAxis(); }
         @NonNull @Override public com.termux.app.page.AiPageReach aiPage() { return aiPagePlace(); }
+        @Override public com.termux.app.tiling.ScreenDrag screenDrag(
+                @NonNull com.termux.app.tiling.ScreenDrag.Watcher watcher) {
+            mDesktop.setScreenDragWatcher(watcher);
+            return mDesktop.screenDrag();
+        }
         @Override public boolean settleHomePage(int page) {
             if (mPaneWallController == null) return mDesktop.goTo(com.termux.app.tiling.Place.home(page));
             mPaneWallController.goToHomePageAt(page, false);
@@ -36517,6 +36522,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTilingDesktop.setFailedSetup(() -> TermuxInstaller.hasFailed() && !mFailsafeRequest.isAsked()
             ? this::explainFailedSetup : null);
         mTilingDesktop.setMarkSource(new TrmxMarks());
+        mTilingDesktop.setHomePages(() -> {
+            if (mHomePagesDrag == null && mPaneWallController != null) {
+                mHomePagesDrag = mPaneWallController.homePagesDrag(() -> mWidgetPaneController);
+            }
+            return mHomePagesDrag;
+        });
         com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
         mShellWatch = newShellWatch();
         if (mIsVisible) mShellWatch.start();
@@ -37394,6 +37405,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         installFirstRunTips();
     }
 
+    /** Home's pages as a swipe on the Dock turns them; made at the first one. */
+    @Nullable private com.termux.app.wall.PagesDrag mHomePagesDrag;
     @Nullable private com.termux.app.tips.FirstRunTips mFirstRunTips;
     @Nullable private com.termux.app.tips.TipCardView mTipCard;
     /** A hint waiting for a layer to close looks again; only while one is pending and the layer is up. */
@@ -37478,6 +37491,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void onSheetOpened() {
                 if (mFirstRunTips != null) mFirstRunTips.refresh();
+            }
+            @Override public void onPlaceTapped(boolean up) {
+                if (mFirstRunTips == null || !mFirstRunTips.onSwipeableTap()) return;
+                com.termux.app.notice.AppNotice.show(TermuxActivity.this,
+                    up ? R.string.dock_swipe_hint_up : R.string.dock_swipe_hint_down, true);
+            }
+            @Override public void onPlaceSwiped() {
+                if (mFirstRunTips != null) mFirstRunTips.onGesture(com.termux.app.tips.Tip.DOCK_SWIPE);
             }
             @Override public void onFrontChanged() {
                 // After the pass the front changed in: the card stands against the bar as laid out.
@@ -37778,6 +37799,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         dropHintTip();
         mControlBar.setSwipeNavigates(mPreferences.isTrmxDockSwipeNavigates());
         mControlBar.setSwipeFollows(mPreferences.isTrmxDockSwipeFollows());
+        if (mTilingDesktop != null) {
+            mTilingDesktop.setTitleBarSwipes(mPreferences.isTrmxDockSwipeNavigates()
+                && mPreferences.isTrmxDockSwipeFollows());
+        }
     }
 
     /** With the Dock's hints off there is nothing for their tip to teach. */

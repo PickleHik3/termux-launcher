@@ -2908,7 +2908,7 @@
     <string name="help_group_display_section">Pantalla de Linux y recuperación</string>
     <string name="help_topic_places_title">Inicio y los Workspaces</string>
     <string name="help_topic_places_summary">Inicio tiene tus apps y widgets; los Workspaces, debajo, tienen tus terminales y apps de Linux.</string>
-    <string name="help_topic_places_action">Desde Inicio, desliza hacia arriba en el Dock, lejos de tus apps, para ir al Workspace de abajo. En un Workspace, arrastra el número de la fila superior arriba o abajo, o desliza en el Dock. Toca el número para abrir Vista general.</string>
+    <string name="help_topic_places_action">Desde Inicio, desliza hacia arriba en el Dock para ir al Workspace de abajo. En un Workspace, arrastra el número de la fila superior arriba o abajo, o desliza en el Dock. Toca el número para abrir Vista general.</string>
     <string name="help_topic_places_step1">Display y la página de IA también son lugares, cuando los añades.</string>
     <string name="help_topic_places_step2">Deja un dedo quieto en el borde de un panel para pasar al panel o Workspace siguiente.</string>
     <string name="help_topic_places_back">Pulsa el botón de inicio para volver a Inicio.</string>
@@ -3010,7 +3010,7 @@
     <string name="help_topic_panes_aliases">panel, paneles, dividir, divisor, tamaño, cerrar panel</string>
     <string name="help_topic_move_title">Mover paneles y diseños</string>
     <string name="help_topic_move_summary">Los paneles se pueden reordenar, y el launcher puede ordenarlos por ti.</string>
-    <string name="help_topic_move_action">Arrastra la píldora de un panel, a la derecha de su barra de título, sobre otro panel.</string>
+    <string name="help_topic_move_action">Mantén pulsada un momento la píldora de un panel, a la derecha de su barra de título, y arrástrala sobre otro panel.</string>
     <string name="help_topic_move_step1">Suéltala en el centro de un panel para hacer pestañas, o en su borde para ponerlo al lado.</string>
     <string name="help_topic_move_step2">Mantén pulsado el número del Workspace en el que estás y activa o desactiva Mosaico automático.</string>
     <string name="help_topic_move_aliases">mover panel, llevar panel, píldora, pestañas, grupo de pestañas, ordenar, diseño, automático, mosaico automático, mosaico</string>

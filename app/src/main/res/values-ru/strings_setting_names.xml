@@ -15,7 +15,7 @@
     <string name="setting_dock_hints_name">Подсказки кнопок</string>
     <string name="setting_dock_hints_line">Удерживайте кнопку Dock, чтобы увидеть, что она делает. Выключите, чтобы удерживать саму клавишу, как в Termux.</string>
     <string name="setting_dock_swipe_name">Свайп по Dock для перехода</string>
-    <string name="setting_dock_swipe_line">Проведите по Dock где угодно, кроме приложений, чтобы перейти к следующей панели, окну или Workspace.</string>
+    <string name="setting_dock_swipe_line">Проведите по Dock или по заголовку окна, чтобы перейти к следующему окну или Workspace.</string>
     <string name="setting_dock_swipe_direction_name">Направление свайпа</string>
     <string name="setting_dock_swipe_direction_line">Двигает ли свайп по Dock экран вслед за пальцем, как страницы главного экрана, или ведёт в сторону свайпа.</string>
     <string name="setting_workspaces_place_line">Стоят ли Workspaces под страницами главного экрана или рядом с ними в один ряд.</string>

@@ -15,7 +15,7 @@
     <string name="setting_dock_hints_name">Hinweise zu Dock-Tasten</string>
     <string name="setting_dock_hints_line">Halte eine Dock-Taste, um zu sehen, was sie tut. Schalte es aus, um die Taste selbst zu halten, wie in Termux.</string>
     <string name="setting_dock_swipe_name">Auf dem Dock wischen, um zu wechseln</string>
-    <string name="setting_dock_swipe_line">Wische irgendwo auf dem Dock, außer auf deinen Apps, um zum nächsten Bereich, Fenster oder Workspace zu gehen.</string>
+    <string name="setting_dock_swipe_line">Wische auf dem Dock oder der Titelleiste eines Fensters, um zum nächsten Fenster oder Workspace zu gehen.</string>
     <string name="setting_dock_swipe_direction_name">Wischrichtung</string>
     <string name="setting_dock_swipe_direction_line">Ob ein Wischen auf dem Dock den Bildschirm mit dem Finger bewegt, wie die Home-Seiten, oder in die Richtung geht, in die du wischst.</string>
     <string name="setting_workspaces_place_line">Ob Workspaces unter den Home-Seiten liegen oder neben ihnen in einer Reihe.</string>

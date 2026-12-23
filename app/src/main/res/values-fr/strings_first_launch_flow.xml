@@ -71,7 +71,7 @@
     <string name="setup_progress_waits_terminal">%1$s attend le terminal</string>
 
     <string name="flow_scene_play">Lire</string>
-    <string name="flow_scene_home_line">Balayez une zone vide du Dock, puis sur le côté pour la fenêtre suivante.</string>
+    <string name="flow_scene_home_line">Balayez le Dock, puis sur le côté pour la fenêtre suivante.</string>
     <string name="flow_scene_room_title">De la place pour travailler</string>
     <string name="flow_scene_room_line">Gardez plusieurs terminaux côte à côte. Celui qui est entouré reçoit la saisie.</string>
     <string name="flow_scene_linux_title">Un peu plus de Linux</string>

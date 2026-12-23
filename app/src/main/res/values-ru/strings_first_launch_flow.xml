@@ -71,7 +71,7 @@
     <string name="setup_progress_waits_terminal">%1$s: ожидает терминал</string>
 
     <string name="flow_scene_play">Воспроизвести</string>
-    <string name="flow_scene_home_line">Проведите по пустому месту Dock, затем вбок — к следующему окну.</string>
+    <string name="flow_scene_home_line">Проведите по Dock, затем вбок — к следующему окну.</string>
     <string name="flow_scene_room_title">Место для работы</string>
     <string name="flow_scene_room_line">Держите рядом несколько терминалов. Ввод идёт в тот, что обведён.</string>
     <string name="flow_scene_linux_title">Ещё немного Linux</string>

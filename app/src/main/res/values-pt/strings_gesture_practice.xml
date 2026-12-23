@@ -6,8 +6,8 @@
     <string name="practice_overview_title">Veja tudo o que está aberto</string>
     <string name="practice_leader_title">Abra um painel com a tecla Trmx</string>
     <string name="practice_leader_title_keys">Abra um painel pelo teclado</string>
-    <string name="practice_swipe_up">Deslize para cima em uma parte vazia do Dock para ir do Início a um Workspace. Tocar em Terminal faz o mesmo.</string>
-    <string name="practice_swipe_down">Deslize para baixo em uma parte vazia do Dock para ir do Início a um Workspace. Tocar em Terminal faz o mesmo.</string>
+    <string name="practice_swipe_up">Deslize para cima no Dock para ir do Início a um Workspace. Tocar em Terminal faz o mesmo.</string>
+    <string name="practice_swipe_down">Deslize para baixo no Dock para ir do Início a um Workspace. Tocar em Terminal faz o mesmo.</string>
     <string name="practice_swipe_left">Deslize para a esquerda no Dock para a próxima janela. Tocar na marca dela faz o mesmo.</string>
     <string name="practice_swipe_right">Deslize para a direita no Dock para a próxima janela. Tocar na marca dela faz o mesmo.</string>
     <string name="practice_places_done">Você está na próxima janela. Deslize para o outro lado para voltar.</string>

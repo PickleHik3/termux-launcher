@@ -6,8 +6,8 @@
     <string name="practice_overview_title">Всё открытое сразу</string>
     <string name="practice_leader_title">Панель клавишей Trmx</string>
     <string name="practice_leader_title_keys">Панель с клавиатуры</string>
-    <string name="practice_swipe_up">Проведите вверх по пустому месту Dock, чтобы перейти с главного экрана в Workspace. Или нажмите «Терминал».</string>
-    <string name="practice_swipe_down">Проведите вниз по пустому месту Dock, чтобы перейти с главного экрана в Workspace. Или нажмите «Терминал».</string>
+    <string name="practice_swipe_up">Проведите вверх по Dock, чтобы перейти с главного экрана в Workspace. Или нажмите «Терминал».</string>
+    <string name="practice_swipe_down">Проведите вниз по Dock, чтобы перейти с главного экрана в Workspace. Или нажмите «Терминал».</string>
     <string name="practice_swipe_left">Проведите по Dock влево, чтобы перейти к следующему окну. Или нажмите его значок.</string>
     <string name="practice_swipe_right">Проведите по Dock вправо, чтобы перейти к следующему окну. Или нажмите его значок.</string>
     <string name="practice_places_done">Вы в следующем окне. Проведите в обратную сторону, чтобы вернуться.</string>
