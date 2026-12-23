@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -751,13 +752,17 @@ public final class AzScrubRowView extends AppCompatTextView {
         invalidate();
     }
 
-    public void getLetterFocusBoundsOnScreen(char letter, @NonNull RectF out) {
+    /**
+     * The middle of {@code letter} as it is drawn now, on screen. Read from the glyph, not from its
+     * glass: the glass is cut to the bar, and a held letter is lifted out of the bar.
+     *
+     * @return false before the bar is laid out, with {@code out} left as it was
+     */
+    public boolean getLetterCentreOnScreen(char letter, @NonNull PointF out) {
         LetterVisualMetrics metrics = new LetterVisualMetrics();
-        if (getLetterVisualMetricsOnScreen(letter, metrics)) {
-            out.set(metrics.glassBoundsRaw);
-        } else {
-            out.setEmpty();
-        }
+        if (!getLetterVisualMetricsOnScreen(letter, metrics)) return false;
+        out.set(metrics.centerRawX, metrics.glyphBoundsRaw.centerY());
+        return true;
     }
 
     public boolean getLetterVisualMetricsOnScreen(char letter, @NonNull LetterVisualMetrics out) {

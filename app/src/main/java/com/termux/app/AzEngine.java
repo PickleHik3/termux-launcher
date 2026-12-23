@@ -452,16 +452,11 @@ public final class AzEngine {
         // The band follows the letter the thumb is holding, so the matches appear next to the
         // finger rather than in the middle of the bar. Only re-read here, when the letter or the
         // page changes — never per touch sample.
-        float anchorX = (bar.left + bar.right) * 0.5f;
-        float anchorY = (bar.top + bar.bottom) * 0.5f;
-        RectF letterGlass = new RectF();
-        row().getLetterFocusBoundsOnScreen(normalized, letterGlass);
-        if (!letterGlass.isEmpty()) {
-            anchorX = letterGlass.centerX();
-            anchorY = letterGlass.centerY();
-        }
+        android.graphics.PointF anchor = new android.graphics.PointF(
+            (bar.left + bar.right) * 0.5f, (bar.top + bar.bottom) * 0.5f);
+        row().getLetterCentreOnScreen(normalized, anchor);
         AzFloatingStripPolicy.Strip strip = entries.isEmpty() ? null : AzFloatingStripPolicy.layout(
-            mHost.barEdge(), bar, canvas, anchorX, anchorY, entries.size(), density);
+            mHost.barEdge(), bar, canvas, anchor.x, anchor.y, entries.size(), density);
         if (strip == null) {
             clearAzStandaloneStrip();
             return null;
