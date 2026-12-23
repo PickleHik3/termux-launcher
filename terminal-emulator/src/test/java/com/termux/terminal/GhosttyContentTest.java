@@ -196,7 +196,7 @@ public class GhosttyContentTest extends TerminalTestCase {
         feed(java, sb.toString());
         feed(ghostty, sb.toString());
         TerminalContent j = java.getContent(), g = ghostty.getContent();
-        // Find reads one row at a time, as TerminalFindCoordinator.snapshot does.
+        // Find reads one row at a time, as TerminalFindCoordinator does.
         List<String> javaRows = new ArrayList<>(), ghosttyRows = new ArrayList<>();
         for (int y = -j.historyRows(); y < j.screenRows(); y++) javaRows.add(rowText(j, y));
         for (int y = -g.historyRows(); y < g.screenRows(); y++) ghosttyRows.add(rowText(g, y));

@@ -166,11 +166,21 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
         @Nullable
         @Override
         public TerminalFindModel.Newer newer() {
-            if (!overlay.readFromScreenOf(emulator)) return null;
-            int oldest = overlay.rowThen(emulator, -emulator.getContent().historyRows());
+            if (!overlay.readFromScreenOf(emulator)) {
+                // A full-screen program opened or ended: none of the rows read are there.
+                List<TerminalFindModel.Line> all = read();
+                return new TerminalFindModel.Newer(all.get(0).row, all);
+            }
+            int oldest = oldest();
             List<TerminalFindModel.Line> lines = readFrom(Math.max(oldest, settled));
             settled = overlay.rowThen(emulator, 0);
             return new TerminalFindModel.Newer(oldest, lines);
+        }
+
+        @Override
+        public int oldest() {
+            return overlay.readFromScreenOf(emulator)
+                ? overlay.rowThen(emulator, -emulator.getContent().historyRows()) : Integer.MIN_VALUE;
         }
 
         @NonNull
@@ -238,7 +248,7 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
 
     private void reveal(@NonNull TerminalView view, @NonNull TerminalFindModel model) {
         Integer focus = model.focusRow();
-        if (focus != null && view.mEmulator != null)
+        if (focus != null && view.mEmulator != null && overlay.readFromScreenOf(view.mEmulator))
             view.revealBufferRow(overlay.rowNow(view.mEmulator, focus), REVEAL_MARGIN_ROWS);
     }
 

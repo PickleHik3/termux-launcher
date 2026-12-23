@@ -18,7 +18,8 @@ import java.util.Locale;
  * every motion extends it until it is yanked or dropped.</p>
  *
  * <p>Rows are transcript rows in the emulator's coordinate system — negative above the screen,
- * {@code 0..rows-1} on it — so a row here can be handed straight to the view without translation.</p>
+ * {@code 0..rows-1} on it — as it was when they were read. Output moves them on, so a row
+ * here goes to the view through {@link com.termux.view.TerminalFindOverlay#rowNow}.</p>
  */
 public final class TerminalFindModel {
 
@@ -72,6 +73,9 @@ public final class TerminalFindModel {
 
         /** What changed since the last read, in that read's numbering; null when that is not known. */
         @Nullable default Newer newer() { return null; }
+
+        /** The oldest row still in the history, in the last read's numbering. */
+        default int oldest() { return Integer.MIN_VALUE; }
     }
 
     /** What a terminal printed since its rows were read. */
@@ -91,6 +95,8 @@ public final class TerminalFindModel {
     @NonNull private Rows source;
     /** Whether {@link #lines} hold what {@link #source} had; until something needs them they do not. */
     private boolean read;
+    /** The last row searched: those printed after the search was typed wait for it to change. */
+    private int newestSearched = Integer.MAX_VALUE;
     @NonNull private final StringBuilder query = new StringBuilder();
     @NonNull private final List<Match> matches = new ArrayList<>();
     /** The query {@link #matches} answers, in lower case; empty before the first. */
@@ -140,12 +146,16 @@ public final class TerminalFindModel {
         int match = was == null ? 0 : offsetOf(was.row, was.startColumn);
         int cursor = offsetOf(cursorRow, cursorColumn);
         int anchor = offsetOf(anchorRow, anchorColumn);
+        int end = newestSearched == Integer.MAX_VALUE ? before.length() - 1
+            : offsetOf(newestSearched, Integer.MAX_VALUE);
         lines.clear();
         lines.addAll(snapshot);
-        searched = "";
-        search();
         String after = text();
         int dropped = dropped(before, after);
+        newestSearched = before.isEmpty() ? Integer.MAX_VALUE
+            : placeAt(follow(before, end, after, dropped))[0];
+        searched = "";
+        search();
         int[] place = placeAt(follow(before, match, after, dropped));
         if (was != null) current = matchAt(place[0], place[1]);
         place = placeAt(follow(before, cursor, after, dropped));
@@ -215,7 +225,12 @@ public final class TerminalFindModel {
             int byEnd = nearby(before, offset, after, fromEnd);
             int byStart = nearby(before, offset, after, offset);
             boolean start = alike(before, offset, after, byStart) > alike(before, offset, after, byEnd);
-            return clamp(start ? byStart : byEnd, 0, last);
+            int near = start ? byStart : byEnd;
+            // A lot printed on a full history moves it out of reach of both: it is further up.
+            int up = further(before, offset, after);
+            boolean further = up >= 0
+                && alike(before, offset, after, up) > alike(before, offset, after, near);
+            return clamp(further ? up : near, 0, last);
         }
         int expected = fromEnd + dropped;
         // Its text fell off the top of a full history, or was dropped with the end.
@@ -226,6 +241,14 @@ public final class TerminalFindModel {
         if ((newer == FOLLOW_CONTEXT || expected + newer == after.length())
             && (older == FOLLOW_CONTEXT || older == expected)) return expected;
         return nearby(before, offset, after, expected);
+    }
+
+    /** The last place not below {@code offset} with the same text right around it; -1 for none. */
+    private static int further(@NonNull String before, int offset, @NonNull String after) {
+        int from = Math.max(0, offset - FOLLOW_CONTEXT / 2);
+        int to = Math.min(before.length(), offset + FOLLOW_CONTEXT / 2);
+        int at = after.lastIndexOf(before.substring(from, to), from);
+        return at < 0 ? -1 : at + offset - from;
     }
 
     /** The place near {@code expected} with the most characters the same around it, the nearest such. */
@@ -341,6 +364,10 @@ public final class TerminalFindModel {
         if (match != null) {
             cursorRow = match.row;
             cursorColumn = match.startColumn;
+        } else if (cursorRow == lastRow()) {
+            // Never moved: it starts on the last row there is now.
+            readNewer();
+            cursorRow = lastRow();
         }
         return Result.HANDLED;
     }
@@ -369,6 +396,7 @@ public final class TerminalFindModel {
 
     /** Walks matches, wrapping at both ends the way vim's n/N does. */
     public Result step(int delta) {
+        dropGone();
         if (matches.isEmpty()) return Result.HANDLED;
         int size = matches.size();
         current = ((current + delta) % size + size) % size;
@@ -378,6 +406,16 @@ public final class TerminalFindModel {
             cursorColumn = match.startColumn;
         }
         return Result.HANDLED;
+    }
+
+    /** Matches whose rows have left a full history cannot be shown any more. */
+    private void dropGone() {
+        int oldest = source.oldest();
+        int gone = 0;
+        while (gone < matches.size() && matches.get(gone).row < oldest) gone++;
+        if (gone == 0) return;
+        matches.subList(0, gone).clear();
+        current = matches.isEmpty() ? -1 : Math.max(0, current - gone);
     }
 
     // ---------------------------------------------------------------------------- vim key intake
@@ -493,21 +531,30 @@ public final class TerminalFindModel {
 
     /** The query changed: looks for it in the rows as they are now, those printed since included. */
     private void research() {
-        Newer newer = read && query.length() > 0 ? source.newer() : null;
-        if (newer == null || newer.lines.isEmpty()) {
+        if (newestSearched != Integer.MAX_VALUE) {
+            newestSearched = Integer.MAX_VALUE;
+            searched = "";
+        }
+        Newer newer = query.length() > 0 ? readNewer() : null;
+        if (newer == null || !narrows()) {
             search();
             return;
         }
+        // What matched in the rows that are gone or read again is not known any more.
+        List<Line> rows = matchedLines(newer.oldest, newer.lines.get(0).row);
+        rows.addAll(newer.lines);
+        search(rows);
+    }
+
+    /** Brings {@link #lines} up to what the terminal holds now; what changed, or null. */
+    @Nullable
+    private Newer readNewer() {
+        Newer newer = read ? source.newer() : null;
+        if (newer == null || newer.lines.isEmpty()) return null;
         int from = newer.lines.get(0).row;
         lines.removeIf(line -> line.row < newer.oldest || line.row >= from);
         lines.addAll(newer.lines);
-        if (!narrows()) {
-            search(lines);
-            return;
-        }
-        List<Line> rows = matchedLines(newer.oldest, from);
-        rows.addAll(newer.lines);
-        search(rows);
+        return newer;
     }
 
     private void search() {
@@ -534,6 +581,7 @@ public final class TerminalFindModel {
         // From the newest row up, so a query that matches everywhere keeps the matches nearest the
         // screen.
         for (int i = rows.size() - 1; i >= 0 && matches.size() < MAX_MATCHES; i--) {
+            if (rows.get(i).row > newestSearched) continue;
             String haystack = rows.get(i).text.toLowerCase(Locale.ROOT);
             int index = haystack.lastIndexOf(needle);
             while (index >= 0 && matches.size() < MAX_MATCHES) {

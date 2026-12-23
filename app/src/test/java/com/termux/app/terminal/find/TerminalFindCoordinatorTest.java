@@ -99,6 +99,62 @@ public class TerminalFindCoordinatorTest {
     }
 
     @Test
+    public void aResizeKeepsTheMatchOnItsTextAndLeavesOutWhatWasPrintedSince() {
+        ticks(1, 300);
+        search("tick");
+        for (int i = 0; i < 5; i++)
+            mFind.handleKeyDown(KeyEvent.KEYCODE_DPAD_UP, down(KeyEvent.KEYCODE_DPAD_UP));
+        // Far enough that its text lies nowhere near where it was, counted from either end.
+        ticks(301, 380);
+        assertEquals("tick 295", litText());
+
+        mEmulator.resize(34, ROWS + 4, 10, 20);
+        mFind.onPaneResized();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals("tick 295", litText());
+        for (int i = 0; i < 5; i++)
+            mFind.handleKeyDown(KeyEvent.KEYCODE_DPAD_DOWN, down(KeyEvent.KEYCODE_DPAD_DOWN));
+        assertEquals("tick 300", litText());
+        String[] counter = counter().split("/");
+        assertEquals("the newest that was there is the last", counter[1], counter[0]);
+
+        mFind.handleCodePoint(' ', false);
+        assertEquals("tick 380", litText());
+    }
+
+    @Test
+    public void steppingPassesOverWhatHasLeftTheHistory() {
+        ticks(1, 40);
+        search("tick");
+        ticks(41, 120);
+        // 100 rows are kept: 21 is the oldest there is, 40 the newest found.
+        assertEquals("tick 40", litText());
+        for (int i = 0; i < 20; i++)
+            mFind.handleKeyDown(KeyEvent.KEYCODE_DPAD_UP, down(KeyEvent.KEYCODE_DPAD_UP));
+        assertEquals("tick 40", litText());
+    }
+
+    @Test
+    public void aSearchOpenedOverAProgramSearchesTheShellOnceItHasEnded() {
+        ticks(1, 40);
+        enter("\u001b[?1049h\u001b[Hneedle one");
+        search("needle");
+        assertEquals("needle one", litText());
+        enter("\u001b[?1049l\r\nneedle two");
+        mFind.handleCodePoint(' ', false);
+        assertEquals("needle two", litText());
+    }
+
+    @Test
+    public void enterWithNothingFoundStaysOnTheNewestRows() {
+        ticks(1, 40);
+        search("nowhere");
+        ticks(41, 90);
+        mFind.handleCodePoint('\n', false);
+        assertEquals(0, mView.getTopRow());
+    }
+
+    @Test
     public void aCopyTakesTheTextThatIsLit() {
         ticks(1, 40);
         search("tick 35");
