@@ -17,6 +17,7 @@ import android.view.ViewTreeObserver;
 
 import com.termux.app.chrome.scene.LiveSceneFrame;
 import com.termux.app.chrome.scene.SceneLayerView;
+import com.termux.app.window.UserMotion;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -325,7 +326,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         ViewGroup wall = mWall;
         if (wall == null || mPictures.isEmpty() || ((Wall) wall).isMovingForBackdrop()) return;
         if (!PageLayerRefresh.isContentChange(mOwnInvalidation || LiveSceneFrame.publishing())) return;
-        for (int i = 0; i < mPictures.size(); i++) mPictures.get(i).mRefresh.request();
+        long now = SystemClock.uptimeMillis();
+        for (int i = 0; i < mPictures.size(); i++) mPictures.get(i).mRefresh.request(now);
     }
 
     /**
@@ -1986,14 +1988,16 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     private boolean restPageLayer(@NonNull LivePicture picture, boolean held, boolean stale,
                                   float aim, boolean turned, boolean samePages) {
         PageLayerRefresh refresh = picture.mRefresh;
-        if (stale) refresh.request();
+        long now = SystemClock.uptimeMillis();
+        if (stale) refresh.request(now);
         if (held && !refresh.requested()) {
             followPages(picture, aim, turned, samePages);
             return true;
         }
-        long now = SystemClock.uptimeMillis();
-        if (!refresh.due(now)) {
-            wakeAfter(refresh.waitMs(now));
+        // Without a picture to show meanwhile the capture never waits for the gesture.
+        long wait = held ? refresh.waitMs(now, UserMotion.shared()) : refresh.waitMs(now);
+        if (wait != 0L) {
+            wakeAfter(wait);
             if (!held) return false;
             followPages(picture, aim, turned, samePages);
             return true;

@@ -1,10 +1,16 @@
 package com.termux.app.chrome;
 
+import androidx.annotation.NonNull;
+
+import com.termux.app.window.UserMotion;
+
 /**
  * When a surface's frozen pages layer is taken again at rest (ADR 0029 section 3): only once something asked for it (the wall's content changed, or the layer no
  * longer matches the pages), at most one capture per {@link #REFRESH_INTERVAL_MS}, and a request
  * that arrived inside the interval is taken as soon as it ends, so the last change is always
- * seen. Pure: the caller passes the clock. One per surface.
+ * seen. A layer that is held waits for the gesture under way to end as well ({@link UserMotion}):
+ * a Home page sliding or a divider dragged redraws the page on every frame, and a capture every
+ * interval of that cost the slide a frame each. Pure: the caller passes the clock. One per surface.
  */
 final class PageLayerRefresh {
 
@@ -23,9 +29,12 @@ final class PageLayerRefresh {
     private boolean mRequested;
     private boolean mTaken;
     private long mLastTakenMs;
+    /** When the capture wanted was first asked for. */
+    private long mWantedMs;
 
     /** Something beneath changed, or the layer stopped matching: a capture is wanted. */
-    void request() {
+    void request(long nowMs) {
+        if (!mRequested) mWantedMs = nowMs;
         mRequested = true;
     }
 
@@ -34,16 +43,17 @@ final class PageLayerRefresh {
         return mRequested;
     }
 
-    /** Whether the capture wanted may start at {@code nowMs}. */
-    boolean due(long nowMs) {
-        return mRequested && (!mTaken || nowMs - mLastTakenMs >= REFRESH_INTERVAL_MS);
-    }
-
     /** A capture started at {@code nowMs}: nothing is wanted until the next request. */
     void taken(long nowMs) {
         mRequested = false;
         mTaken = true;
         mLastTakenMs = nowMs;
+    }
+
+    /** {@link #waitMs(long)} for a layer that is held, which can wait for {@code motion} to end. */
+    long waitMs(long nowMs, @NonNull UserMotion motion) {
+        long wait = waitMs(nowMs);
+        return wait < 0L ? wait : Math.max(wait, motion.waitMs(mWantedMs, nowMs));
     }
 
     /**
@@ -61,5 +71,6 @@ final class PageLayerRefresh {
         mRequested = false;
         mTaken = false;
         mLastTakenMs = 0L;
+        mWantedMs = 0L;
     }
 }

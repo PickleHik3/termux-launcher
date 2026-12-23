@@ -3489,7 +3489,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void recordAhead() {
         TerminalPaneController panes = mHost.panes();
         if (mDestroyed || panes == null) return;
-        if (inGesture() || mOpensHeld) {
+        if (inGesture() || mOpensHeld || userMoving()) {
             recordAheadSoon();
             return;
         }
@@ -3506,6 +3506,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed || !mStack.setFloatBox(paneId, box)) return;
         render();
         scheduleSave();
+    }
+
+    /** Whether a touch or a key is fresh enough that what runs now would cost it a frame. */
+    private static boolean userMoving() {
+        return com.termux.app.window.UserMotion.shared().underWay(android.os.SystemClock.uptimeMillis());
     }
 
     @Override

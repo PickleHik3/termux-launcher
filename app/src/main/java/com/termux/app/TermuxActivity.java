@@ -2995,6 +2995,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+            com.termux.app.window.UserMotion.shared().onInput(android.os.SystemClock.uptimeMillis());
         Trace.beginSection("Touch.dispatch");
         try {
             // Edit mode's window-level look for a pinch in on bare space; it only watches.
@@ -28522,6 +28523,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * overlays first, or those overlays alone — and the keys are handed back for the next one.
      * Typing never dies with the focus. See {@link com.termux.app.x11.DisplayViewFocus#routeFor}.
      */
+        com.termux.app.window.UserMotion.shared().onInput(android.os.SystemClock.uptimeMillis());
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         // Setup's practice takes the leader it teaches: the real one would open a real pane.
