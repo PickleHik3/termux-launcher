@@ -982,7 +982,7 @@ public class TerminalKeyEventHandlerTest {
         FieldEditorTest.Clip clip = new FieldEditorTest.Clip();
         com.termux.app.terminal.find.TerminalFindController find =
             new com.termux.app.terminal.find.TerminalFindController(clip);
-        find.begin(Arrays.asList(new com.termux.app.terminal.find.TerminalFindModel.Line(0, "ab pq")),
+        find.begin(() -> Arrays.asList(new com.termux.app.terminal.find.TerminalFindModel.Line(0, "ab pq")),
             new com.termux.app.terminal.find.TerminalFindController.Host() {
                 @Override public void onFindChanged(
                     com.termux.app.terminal.find.TerminalFindModel model) {}

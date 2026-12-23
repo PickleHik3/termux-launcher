@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
  * Everything a find session decides, with no Android and no views in it.
@@ -65,7 +66,9 @@ public final class TerminalFindModel {
         }
     }
 
-    @NonNull private final List<Line> lines;
+    @NonNull private final List<Line> lines = new ArrayList<>();
+    /** Where {@link #lines} come from until something needs them; null once they are read. */
+    @Nullable private Supplier<List<Line>> unread;
     @NonNull private final StringBuilder query = new StringBuilder();
     @NonNull private final List<Match> matches = new ArrayList<>();
     /** The query {@link #matches} answers, in lower case; empty before the first. */
@@ -81,16 +84,37 @@ public final class TerminalFindModel {
     private boolean pendingG;
     @Nullable private String yanked;
 
-    public TerminalFindModel(@NonNull List<Line> lines) {
-        this.lines = new ArrayList<>(lines);
-        this.cursorRow = lines.isEmpty() ? 0 : lines.get(lines.size() - 1).row;
+    /**
+     * @param rows reads the rows to search. Asked once, by the first letter typed or by entering
+     *             the copy mode: reading a long history takes long, and until then the terminal
+     *             still changes size to make room for the keyboard.
+     */
+    public TerminalFindModel(@NonNull Supplier<List<Line>> rows) {
+        unread = rows;
+    }
+
+    /** The rows to search, read when they are first needed; the cursor starts on the last. */
+    @NonNull
+    private List<Line> lines() {
+        Supplier<List<Line>> rows = unread;
+        if (rows != null) {
+            unread = null;
+            lines.addAll(rows.get());
+            cursorRow = lastRow();
+        }
+        return lines;
     }
 
     /**
-     * The terminal took another size, which moved its rows: {@code snapshot} is where they lie now.
+     * The terminal took another size, which moved its rows: {@code rows} reads where they lie now.
      * The query, the match it stands on, the cursor and the selection stay on the text they were on.
      */
-    public void rowsMoved(@NonNull List<Line> snapshot) {
+    public void rowsMoved(@NonNull Supplier<List<Line>> rows) {
+        if (unread != null) {
+            unread = rows;
+            return;
+        }
+        List<Line> snapshot = rows.get();
         if (snapshot.isEmpty()) return;
         Match was = currentMatch();
         String before = text();
@@ -293,6 +317,7 @@ public final class TerminalFindModel {
     public Result commitQuery() {
         if (mode != Mode.TYPING) return Result.IGNORED;
         mode = Mode.NAVIGATE;
+        lines();
         Match match = currentMatch();
         if (match != null) {
             cursorRow = match.row;
@@ -453,7 +478,7 @@ public final class TerminalFindModel {
         // known; anything else is looked for in every row.
         boolean narrows = !searched.isEmpty() && needle.startsWith(searched)
             && matches.size() < MAX_MATCHES;
-        List<Line> rows = narrows ? matchedLines() : lines;
+        List<Line> rows = narrows ? matchedLines() : needle.isEmpty() ? lines : lines();
         searched = needle;
         matches.clear();
         current = -1;
