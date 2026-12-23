@@ -39,6 +39,8 @@ final class DockButtonDrawer {
     @NonNull private final BarDrawKit mKit;
     @NonNull private final ToolDrawer mTools;
     @NonNull private final Map<ControlBarTool, Drawable> mToolIcons;
+    /** The buttons that turn a mode on and off, their glyphs and which are on; null for a drawer of no bar. */
+    @Nullable private DockCues mCues;
     @NonNull private final TextPaint mSymbolPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final TextPaint mWordPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final TextPaint mTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -82,6 +84,10 @@ final class DockButtonDrawer {
         mUpPaint.setTypeface(kit.labelFace);
         mTextPaint.setTypeface(Typeface.MONOSPACE);
         mPlatePaint.setStyle(Paint.Style.FILL);
+    }
+
+    void setCues(@NonNull DockCues cues) {
+        mCues = cues;
     }
 
     private float dp(float value) {
@@ -334,9 +340,11 @@ final class DockButtonDrawer {
         return (capped ? cap.top : cell.top) + upTopPx;
     }
 
-    /** The drawable {@code act} draws: a Dock tool's own, else one shared per resource; loaded here, never in draw. */
+    /** The drawable {@code act} draws: a mode's or a Dock tool's own, else one shared per resource; loaded here, never in draw. */
     @Nullable
     private Drawable iconOf(@NonNull DockAct act) {
+        Drawable cued = mCues == null ? null : mCues.glyph(act);
+        if (cued != null) return cued;
         // The Text field is drawn as a tool but wears its own glyph, not the keyboard's.
         ControlBarTool tool = act.kind() == DockAct.Kind.TEXT_FIELD ? null : DockButtonLook.toolOf(act);
         Drawable own = tool == null ? null : mToolIcons.get(tool);
@@ -487,6 +495,7 @@ final class DockButtonDrawer {
             int mod = DockButtonLook.modifierIndex(button);
             DockButtonLook.State state = DockButtonLook.state(button,
                 mod >= 0 && mod < modifiers.length ? modifiers[mod] : null);
+            if (mCues != null && Boolean.TRUE.equals(mCues.on(button.tap()))) state = DockButtonLook.State.ON;
             if (i == pressed && state == DockButtonLook.State.REST) state = DockButtonLook.State.PRESSED;
             boolean dimmed = DockButtonLook.looksDimmed(button, keyTarget, displayOpen);
             DockButtonLook.Face face = i < mFaces.size() ? mFaces.get(i) : DockButtonLook.Face.LEGEND;
@@ -503,7 +512,8 @@ final class DockButtonDrawer {
             mEndCorner = endOfPlate(cell, pills, plateHeight, mPlate, mEndPlate);
             // The swipe-up marks hang from the cap's top, or the cell's when there is no cap.
             float markTop = markTopPx(cell, mPlate, cap, dp(DockButtonLook.UP_TOP_DP));
-            if (cap) {
+            // A mode that is on wears a lit tool's plate, with no cap under it to darken it.
+            if (cap && state != DockButtonLook.State.ON) {
                 mPlatePaint.setStyle(Paint.Style.FILL);
                 mPlatePaint.setColor(alpha(ink, DockButtonLook.CAP_FILL));
                 // A cap at a capsule's end down a rail is cut to its round end; one in the card's
@@ -513,6 +523,9 @@ final class DockButtonDrawer {
                 else canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
             }
             drawPlate(canvas, DockButtonLook.plate(state), ink, accent);
+            if (i == pressed && state == DockButtonLook.State.ON) {
+                drawPlate(canvas, DockButtonLook.Plate.INK_FAINT, ink, accent);
+            }
             int legendInk = inkOf(DockButtonLook.ink(state, dimmed), ink, accent);
             switch (face) {
                 case TOOL_GLYPH:
@@ -615,6 +628,7 @@ final class DockButtonDrawer {
             case INK_FAINT:
                 mPlatePaint.setColor(alpha(ink, DockButtonLook.PRESSED_PLATE));
                 break;
+            case ACCENT_WASH:
             case ACCENT_FAINT:
                 mPlatePaint.setColor(alpha(accent, DockButtonLook.ARMED_PLATE));
                 break;

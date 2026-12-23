@@ -31,6 +31,7 @@ import com.termux.app.tiling.LinuxRelaunch;
 import com.termux.app.tiling.LinuxWindowReturn;
 import com.termux.app.tiling.MaximisedLayout;
 import com.termux.app.tiling.ShownLayout;
+import com.termux.app.tiling.SplitOutcome;
 import com.termux.app.tiling.PaneProgram;
 import com.termux.app.tiling.SavedWorkspace;
 import com.termux.app.tiling.HomePlacePolicy;
@@ -1531,6 +1532,30 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             || workspace.isDisplayPlace()) return null;
         Windows.Metrics metrics = metrics();
         return goesBeside(otherWay, windowsOf(workspace, metrics), metrics, focused);
+    }
+
+    /**
+     * What {@link #split()} ({@code otherWay}: the other way) would do now: the way it would go, or
+     * what it does where nothing splits. A hint shows this, so it shows what the key then does.
+     */
+    @NonNull
+    public SplitOutcome splitOutcome(boolean otherWay) {
+        Boolean beside = splitGoesBeside(otherWay);
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        if (beside == null) {
+            return workspace == null || workspace.isDisplayPlace() || workspace.panes().isEmpty()
+                ? SplitOutcome.NEW_WINDOW : SplitOutcome.NEW_TERMINAL;
+        }
+        Windows.Metrics metrics = metrics();
+        boolean room = workspace != null
+            && Windows.split(windowsOf(workspace, metrics), mStack.focusedPaneId(), SPLIT_PROBE, beside, metrics) != null;
+        return !room ? SplitOutcome.NO_ROOM : beside ? SplitOutcome.BESIDE : SplitOutcome.BELOW;
+    }
+
+    /** Who the Workspace in front is ({@link TilingWorkspace#uid()}); 0 on Home. */
+    public long frontUid() {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        return workspace == null ? 0L : workspace.uid();
     }
 
     /** Along the tile's longer side, the other way when {@code otherWay}, and whichever way has room. */

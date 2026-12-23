@@ -18,7 +18,8 @@ import com.termux.shared.termux.TermuxConstants;
  * ({@code SettingsMotion}), the wall's page and window slide ({@code PaneWallLayout.startSlide}),
  * the command palette's springs ({@code TerminalCommandPaletteController.kick}), the floating
  * windows' depth ramp ({@code Motion.floatDepthMs}), and window and session switches with the
- * window bar's highlight ({@code TermuxActivity.windowSwitchMs}, {@code TerminalWindowBar}), and the
+ * window bar's highlight ({@code TermuxActivity.windowSwitchMs}, {@code TerminalWindowBar}), the
+ * Dock's cues and its hints' pictures ({@code DockCues}, {@code DockPreviewView}), and the
  * Home exit on a press the launcher animates ({@code HomeExitController}; a press the system
  * animates never reads it, ADR 0056). Each reads it when a motion starts, never per frame.
  */

@@ -31,31 +31,37 @@ final class DockHintText {
     final boolean holds;
     /** The row's hold locks a modifier rather than repeating a key. */
     final boolean locks;
+    /** What it does in pictures; null when the words say enough. */
+    @Nullable final DockPreview preview;
 
     private DockHintText(@NonNull CharSequence title, @NonNull CharSequence line, @Nullable CharSequence up,
-                         @NonNull CharSequence row, boolean holds, boolean locks) {
+                         @NonNull CharSequence row, boolean holds, boolean locks, @Nullable DockPreview preview) {
         this.title = title;
         this.line = line;
         this.up = up;
         this.row = row;
         this.holds = holds;
         this.locks = locks;
+        this.preview = preview;
     }
 
     /**
      * The hint of {@code button}, called {@code title} and its second key {@code up};
-     * {@code usable} false while it has nothing to act on, which the line then says.
+     * {@code usable} false while it has nothing to act on, which the line then says;
+     * {@code preview} what the button would do now, or null.
      */
     @NonNull
     static DockHintText of(@NonNull Context context, @NonNull DockButton button, @NonNull CharSequence title,
-                           @Nullable CharSequence up, boolean usable) {
+                           @Nullable CharSequence up, boolean usable, @Nullable DockPreview preview) {
         boolean holds = usable && DockButtonPress.holds(button);
         boolean locks = button.tap().kind() == DockAct.Kind.MODIFIER;
-        CharSequence line = usable ? line(context, button.tap()) : context.getString(R.string.dock_hint_no_target);
+        CharSequence line = !usable ? context.getString(R.string.dock_hint_no_target)
+            : preview != null && preview.line != 0 ? context.getString(preview.line) : line(context, button.tap());
         CharSequence row = context.getString(!holds ? R.string.dock_hint_edit
             : locks ? R.string.dock_hint_lock : R.string.dock_hint_repeat);
         return new DockHintText(title, line,
-            up == null || up.length() == 0 ? null : context.getString(R.string.dock_hint_up, up), row, holds, locks);
+            up == null || up.length() == 0 ? null : context.getString(R.string.dock_hint_up, up), row, holds, locks,
+            !usable || preview == null || preview.pictures.isEmpty() ? null : preview);
     }
 
     @NonNull
@@ -116,7 +122,7 @@ final class DockHintText {
     private static int toolLine(@NonNull ControlBarTool tool) {
         switch (tool) {
             case KEYBOARD: return R.string.dock_hint_tool_keyboard;
-            case SPLIT: return R.string.dock_hint_tool_split;
+            case SPLIT: return R.string.dock_hint_split_beside;
             case NEW_TERMINAL: return R.string.dock_hint_tool_new_terminal;
             case WINDOW_MENU: return R.string.dock_hint_tool_window_menu;
             case MOUSE_MODE: return R.string.dock_hint_tool_trackpad;

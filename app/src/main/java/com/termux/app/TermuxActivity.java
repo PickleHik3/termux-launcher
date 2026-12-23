@@ -37291,6 +37291,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setWeatherLocation(this::weatherNeedsLocation, this::askWeatherLocation);
         mControlBar.setNotificationsOpener(this::openDockNotifications);
         mControlBar.setEditDock(this::openDockEditor);
+        mControlBar.setCueStore(new com.termux.app.controlbar.DockCue.Store() {
+            @Nullable @Override public String read() {
+                return mPreferences == null ? null : mPreferences.getTrmxDockCuesShown();
+            }
+            @Override public void write(@NonNull String shown) {
+                if (mPreferences != null) mPreferences.setTrmxDockCuesShown(shown);
+            }
+        });
         mControlBar.setItemMoves(new com.termux.app.controlbar.DockItemMoves(this));
         // The Dock's Keyboard is the keyboard key: the same toggle, the phone's own keyboard included.
         mControlBar.setKeyboardToggle(() -> {

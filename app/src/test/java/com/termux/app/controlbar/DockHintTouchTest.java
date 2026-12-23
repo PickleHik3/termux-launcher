@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
@@ -21,6 +22,7 @@ import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.tiling.PaneKind;
+import com.termux.app.tiling.SplitOutcome;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -158,6 +160,29 @@ public class DockHintTouchTest {
     @Test public void aHintNamesAnArrowInWords() {
         assertEquals("Left arrow", view.nameOf(DockAct.key("left")).toString());
         assertEquals("Ctrl+Left arrow", view.nameOf(DockAct.key("ctrl+left")).toString());
+    }
+
+    @Test public void theCardsPicturesPlayAgainAndRunNothing() {
+        List<DockHintText> chosen = new ArrayList<>();
+        DockHintCard card = new DockHintCard(view, chosen::add);
+        DockAct fit = DockAct.action("pane.fit");
+        card.show(DockHintText.of(view.getContext(), DockButton.of(fit), "Fit panes", null, true,
+            DockPreview.of(fit, DockModes.NONE, way -> SplitOutcome.BESIDE, true)), new Rect(20, 700, 60, 740), false);
+        DockPreviewView pictures = card.pictures();
+        ShadowLooper.idleMainLooper();
+        int[] at = new int[2];
+        pictures.getLocationOnScreen(at);
+        card.move(20f, 720f);
+        card.lift();
+        pictures.stand();
+
+        card.move(at[0] + pictures.getWidth() / 2f, at[1] + 10f);
+        card.lift();
+
+        assertTrue("lifted on the pictures, they play", pictures.playing());
+        assertTrue("and the card stays for them", card.isShowing());
+        assertEquals("its row was not chosen", Collections.emptyList(), chosen);
+        assertEquals("nor was the button pressed", Collections.emptyList(), heard);
     }
 
     @Test public void theCardStandsClearOfItsButton() {

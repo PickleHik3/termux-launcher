@@ -9,6 +9,7 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import android.app.Activity;
 import android.app.Application;
@@ -32,6 +33,7 @@ import com.termux.app.tiling.SavedWorkspaceStore;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.TilingDesktopStore;
 import com.termux.app.terminal.HostedOwner;
+import com.termux.app.tiling.SplitOutcome;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TileGroup;
@@ -2819,17 +2821,34 @@ public class TilingDesktopTest {
     @Test public void splitGoesBesideNamesTheWaySplitGoes() {
         TilingDesktop desktop = start();
         assertNull("Home in front: nothing splits", desktop.splitGoesBeside(false));
+        assertEquals(SplitOutcome.NEW_WINDOW, desktop.splitOutcome(false));
         desktop.run(TilingInput.Command.DOWN);
         idle();
         // Portrait: Split stacks, the other way is side by side; asking changes nothing.
         assertEquals(Boolean.FALSE, desktop.splitGoesBeside(false));
         assertEquals(Boolean.TRUE, desktop.splitGoesBeside(true));
+        assertEquals(SplitOutcome.BELOW, desktop.splitOutcome(false));
+        assertEquals(SplitOutcome.BESIDE, desktop.splitOutcome(true));
         assertEquals(1, desktop.stack().workspace(1).groups().size());
 
         desktop.split();
         idle();
         assertTrue("it went the way it said: top over bottom",
             bounds(frame(desktop, 1))[1] + bounds(frame(desktop, 1))[3] <= bounds(frame(desktop, 2))[1]);
+    }
+
+    @Test public void splitOutcomeSaysNoRoomJustWhenSplitOpensNothing() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        for (int panes = 1; panes < 64; panes++) {
+            boolean refuses = desktop.splitOutcome(false) == SplitOutcome.NO_ROOM;
+            desktop.split();
+            idle();
+            assertEquals(refuses ? panes : panes + 1, desktop.stack().workspace(1).groups().size());
+            if (refuses) return;
+        }
+        fail("it never ran out of room");
     }
 
     @Test public void leaderShiftJSplitsTheOtherWay() {
