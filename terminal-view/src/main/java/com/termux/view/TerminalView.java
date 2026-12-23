@@ -4608,7 +4608,7 @@ public final class TerminalView extends View {
             // The trail itself is drawn by whoever composes the panes (it spans all of them, not
             // just this view); this pane only reports that its cursor may have moved, or — while
             // selecting text — that it should be hidden and not smeared into.
-            if (mCursorTrailListener != null) {
+            if (mCursorTrailListener != null && !mRecordingAhead) {
                 final long cursorStamp = mEmulator.getCursorPositionChangedAtMillis();
                 final boolean programMoved = cursorStamp != mTrailCursorStampMillis;
                 final boolean slackChanged = mHeldGridSlackPx != mTrailHeldSlackPx;
@@ -4629,6 +4629,7 @@ public final class TerminalView extends View {
             }
             // render the text selection handles
             renderTextSelection();
+            if (mRecordingAhead) return;
             long drawEndNanos = SystemClock.elapsedRealtimeNanos();
             mRenderMetrics.recordDraw(drawStartNanos, drawEndNanos, mFrameBudgetNanos);
             if (sMotionLogEnabled && mTermSession != null) {
@@ -5970,6 +5971,43 @@ public final class TerminalView extends View {
         root.invalidate();
         mRowKeeper = keeper;
         mRowKeeperRoot = root;
+    }
+
+    /** Drawn by {@link #recordAhead}: nothing of this pass is on screen, so nobody hears of it. */
+    private boolean mRecordingAhead;
+
+    /**
+     * Records the grid's rows while this view is hidden and has none yet, for the {@link RowKeeper}
+     * to hold: the first frame that shows a terminal then replays them. Recorded in that frame they
+     * took 8 to 17 ms each (pong, 12-23), under the finger that brings the first Workspace in.
+     *
+     * @return whether it recorded; false when there is nothing to do.
+     */
+    public boolean recordAhead() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || mRowKeeper == null || mRowKeeperRoot == null
+            || mEmulator == null || mRenderer == null || getWidth() <= 0 || getHeight() <= 0
+            // A held resize draws a recording of its own: its images are not let go under it.
+            || mHeldGridSlackPx >= 0 || mRenderer.holdsRows()) return false;
+        android.graphics.RenderNode scratch = new android.graphics.RenderNode("TerminalAhead");
+        scratch.setPosition(0, 0, getWidth(), getHeight());
+        android.os.Trace.beginSection("Terminal.ahead");
+        mRecordingAhead = true;
+        try {
+            Canvas into = scratch.beginRecording(getWidth(), getHeight());
+            try {
+                onDraw(into);
+            } finally {
+                scratch.endRecording();
+                // Pixels stay within the image store's budget only while drawn (drawKeptRows).
+                mRenderer.dropRowImages();
+                scratch.discardDisplayList();
+            }
+        } finally {
+            mRecordingAhead = false;
+            android.os.Trace.endSection();
+        }
+        mRowKeeperRoot.invalidate();
+        return mRenderer.holdsRows();
     }
 
     private void dropRowKeeper() {
