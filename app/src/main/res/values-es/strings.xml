@@ -3119,7 +3119,7 @@
     <string name="help_fix_process_limit_step2">En Android 12 o 13, ejecuta desde un ordenador los comandos de la documentación completa.</string>
     <string name="help_fix_process_limit_step3">O configura Shizuku en Ajustes y toca Corregir en el aviso.</string>
     <string name="help_fix_process_limit_aliases">detenido, terminado, se cierra solo, señal 9, signal 9, se cierra el escritorio, se cierra xfce, límite de procesos, procesos fantasma, restricciones de procesos secundarios</string>
-    <string name="help_fix_running_title">La notificación que mantiene los programas en marcha</string>
+    <string name="help_fix_running_title">Por qué hay una notificación</string>
     <string name="help_fix_running_summary">Android detiene los programas que trabajan en segundo plano, salvo que su app muestre una notificación.</string>
     <string name="help_fix_running_action">Déjala visible mientras algo esté en marcha. Se va cuando vuelves o cuando termina el último programa.</string>
     <string name="help_fix_running_step1">Aparece unos segundos después de salir del launcher o apagar la pantalla, mientras un programa está en marcha en una terminal.</string>

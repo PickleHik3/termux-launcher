@@ -147,6 +147,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         mProperties = TermuxAppSharedProperties.getProperties();
         mShellManager = TermuxShellManager.getShellManager();
         AppInSight.listen(mSight);
+        com.termux.app.install.InstallRun.get(this).addListener(mInstalls);
+        mInstalling = com.termux.app.install.InstallRun.isBusy();
         settleNotification();
         SystemEventReceiver.registerPackageUpdateEvents(this);
         autostartEmbeddedDisplay();
@@ -240,6 +242,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         LifecycleTrail.service("destroy", "wantsToStop=" + mWantsToStop);
         mStopping = true;
         AppInSight.unlisten(mSight);
+        com.termux.app.install.InstallRun.get(this).removeListener(mInstalls);
         mLooks.removeCallbacks(mLook);
         Logger.logVerbose(LOG_TAG, "onDestroy");
         // The bus socket lives in the tmp that is emptied next; the server's own does not.
@@ -258,7 +261,6 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     @Override
     public IBinder onBind(Intent intent) {
         Logger.logVerbose(LOG_TAG, "onBind");
-        if (ACTION_KEEP.equals(intent.getAction())) return mBinder;
         return mBinder;
     }
 
@@ -307,12 +309,15 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private boolean mStopping;
     /** A program was at work when last looked, with the app out of sight. */
     private boolean mWorking;
+    private boolean mInstalling;
     /** Long enough for a hop to another app and back to show nothing; Android's own checks start later. */
     private static final long LOOK_AFTER_LEAVING_MS = 10_000L;
     private static final long LOOK_AGAIN_MS = 60_000L;
     private final android.os.Handler mLooks = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable mLook = this::lookForWork;
     private final Runnable mSight = this::onSightChanged;
+    private final com.termux.app.install.InstallRun.Listener mInstalls = this::onInstallChanged;
+    private final Runnable mInstallSeen = this::onInstallSeen;
     private boolean mKept;
     private final android.content.ServiceConnection mKeep = new android.content.ServiceConnection() {
         @Override public void onServiceConnected(android.content.ComponentName name, IBinder service) {}
@@ -362,18 +367,27 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         } else if (mInShade) {
             ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification());
         } else {
+            // The binding stays: Android may have dropped the start the service was made with.
             runStartForeground();
-            if (mKept) {
-                // The start it was made with may be gone by now; the binding goes only after a new one.
-                androidx.core.content.ContextCompat.startForegroundService(this,
-                    new Intent(this, TermuxService.class).putExtra(EXTRA_PROMISED, true));
-                letGo();
-            }
         }
     }
 
     private boolean worksOutOfSight() {
-        return !AppInSight.now() && (mWorking || !mShellManager.mTermuxTasks.isEmpty());
+        return !AppInSight.now() && (mWorking || mInstalling || !mShellManager.mTermuxTasks.isEmpty());
+    }
+
+    /** An install starts by itself once the terminal is ready, which may be after the user has left. */
+    private void onInstallChanged() {
+        // The next one in line starts in the same breath as one ends.
+        mLooks.removeCallbacks(mInstallSeen);
+        mLooks.post(mInstallSeen);
+    }
+
+    private void onInstallSeen() {
+        boolean installing = com.termux.app.install.InstallRun.isBusy();
+        if (installing == mInstalling) return;
+        mInstalling = installing;
+        settleNotification();
     }
 
     private void onSightChanged() {

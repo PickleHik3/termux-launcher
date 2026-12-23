@@ -3742,7 +3742,7 @@
     <string name="help_fix_process_limit_step2">On Android 12 or 13, run the commands in the full documentation from a computer.</string>
     <string name="help_fix_process_limit_step3">Or set up Shizuku in Settings, then tap Fix on the notice.</string>
     <string name="help_fix_process_limit_aliases">stopped, killed, closed by itself, signal 9, desktop quits, xfce closes, process limit, phantom processes, child process restrictions</string>
-    <string name="help_fix_running_title">The notification that keeps programs running</string>
+    <string name="help_fix_running_title">Why a notification appears</string>
     <string name="help_fix_running_summary">Android stops programs that work in the background, unless their app shows a notification.</string>
     <string name="help_fix_running_action">Leave it up while something runs. It goes when you come back, or when the last program ends.</string>
     <string name="help_fix_running_step1">It appears a few seconds after you leave the launcher or turn the screen off, while a program runs in a terminal.</string>

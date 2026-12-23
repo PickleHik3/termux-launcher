@@ -3119,7 +3119,7 @@
     <string name="help_fix_process_limit_step2">Sur Android 12 ou 13, exécutez depuis un ordinateur les commandes de la documentation complète.</string>
     <string name="help_fix_process_limit_step3">Ou configurez Shizuku dans les Paramètres, puis appuyez sur Corriger dans l’avis.</string>
     <string name="help_fix_process_limit_aliases">arrêté, tué, fermé tout seul, signal 9, le bureau se ferme, xfce se ferme, limite de processus, processus fantômes, restrictions de processus enfants</string>
-    <string name="help_fix_running_title">La notification qui garde les programmes en marche</string>
+    <string name="help_fix_running_title">Pourquoi une notification</string>
     <string name="help_fix_running_summary">Android arrête les programmes qui travaillent en arrière-plan, sauf si leur appli affiche une notification.</string>
     <string name="help_fix_running_action">Laissez-la affichée tant que quelque chose tourne. Elle disparaît à votre retour, ou quand le dernier programme se termine.</string>
     <string name="help_fix_running_step1">Elle apparaît quelques secondes après que vous avez quitté le lanceur ou éteint l’écran, tant qu’un programme tourne dans un terminal.</string>

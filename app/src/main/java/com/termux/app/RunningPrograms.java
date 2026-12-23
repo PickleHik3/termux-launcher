@@ -8,7 +8,6 @@ import com.termux.app.sound.LauncherSound;
 import java.io.File;
 import java.io.FileInputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
@@ -33,10 +32,14 @@ final class RunningPrograms {
     /** Command lines and parents by pid. A process that has ended has no command line. */
     @NonNull final Map<Integer, List<String>> argv;
     @NonNull final Map<Integer, Integer> parents;
+    /** The ones on the processor as they were read. */
+    @NonNull private final Set<Integer> busy;
 
-    RunningPrograms(@NonNull Map<Integer, List<String>> argv, @NonNull Map<Integer, Integer> parents) {
+    RunningPrograms(@NonNull Map<Integer, List<String>> argv, @NonNull Map<Integer, Integer> parents,
+                    @NonNull Set<Integer> busy) {
         this.argv = argv;
         this.parents = parents;
+        this.busy = busy;
     }
 
     /** Reads /proc: a few small files for each process. Null when it cannot be listed. */
@@ -46,6 +49,7 @@ final class RunningPrograms {
         if (entries == null) return null;
         Map<Integer, List<String>> argv = new HashMap<>();
         Map<Integer, Integer> parents = new HashMap<>();
+        Set<Integer> busy = new HashSet<>();
         for (String entry : entries) {
             int pid;
             try {
@@ -62,12 +66,13 @@ final class RunningPrograms {
             int close = text.lastIndexOf(')');
             String[] fields = close < 0 ? new String[0] : text.substring(close + 1).trim().split(" ");
             if (fields.length < 2) continue;
+            if (fields[0].equals("R")) busy.add(pid);
             try {
                 parents.put(pid, Integer.parseInt(fields[1]));
             } catch (NumberFormatException ignored) {
             }
         }
-        return new RunningPrograms(argv, parents);
+        return new RunningPrograms(argv, parents, busy);
     }
 
     /**
@@ -89,21 +94,23 @@ final class RunningPrograms {
         return false;
     }
 
-    /** A session's shell with nothing to run; in the Nix edition it stands inside a proot. */
+    /**
+     * A session's shell with nothing to run, and a shell waiting inside it; in the Nix edition the
+     * first stands inside a proot. A loop typed at the prompt is the shell itself, on the processor.
+     */
     private void addIdleShell(int pid, @NonNull Set<Integer> idle) {
         List<String> line = argv.get(pid);
-        if (line == null || line.isEmpty()) return;
-        if (nameOf(line).startsWith("proot")) {
-            idle.add(pid);
-            for (int child : new ArrayList<>(argv.keySet()))
-                if (Integer.valueOf(pid).equals(parents.get(child)) && !idle.contains(child))
-                    addIdleShell(child, idle);
-            return;
+        if (line == null || line.isEmpty() || busy.contains(pid)) return;
+        if (!nameOf(line).startsWith("proot")) {
+            if (!SHELLS.contains(nameOf(line))) return;
+            for (String word : line.subList(1, line.size()))
+                if (word.equals("-c") || !word.startsWith("-")) return;
         }
-        if (!SHELLS.contains(nameOf(line))) return;
-        for (String word : line.subList(1, line.size()))
-            if (word.equals("-c") || !word.startsWith("-")) return;
-        idle.add(pid);
+        if (!idle.add(pid)) return;
+        // A job the shell runs in a copy of itself has the very same command line: that is work.
+        for (Map.Entry<Integer, List<String>> child : argv.entrySet())
+            if (Integer.valueOf(pid).equals(parents.get(child.getKey())) && !line.equals(child.getValue()))
+                addIdleShell(child.getKey(), idle);
     }
 
     /** "/data/.../bin/fish" and a login shell's "-fish" are both fish. */

@@ -7,8 +7,10 @@ import org.junit.Test;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** A shell at its prompt is no program at work; whatever it started is, even once it let go of it. */
 public class RunningProgramsTest {
@@ -18,6 +20,7 @@ public class RunningProgramsTest {
 
     private final Map<Integer, List<String>> argv = new HashMap<>();
     private final Map<Integer, Integer> parents = new HashMap<>();
+    private final Set<Integer> busy = new HashSet<>();
 
     private void process(int pid, int parent, String... line) {
         argv.put(pid, Arrays.asList(line));
@@ -25,7 +28,7 @@ public class RunningProgramsTest {
     }
 
     private void works(boolean expected) {
-        assertEquals(expected, new RunningPrograms(argv, parents).any(Collections.singletonList(SHELL), APP));
+        assertEquals(expected, new RunningPrograms(argv, parents, busy).any(Collections.singletonList(SHELL), APP));
     }
 
     private void session(String... line) {
@@ -41,6 +44,24 @@ public class RunningProgramsTest {
         works(false);
         session("-bash");
         works(false);
+    }
+
+    @Test public void aShellWaitingInsideAShellIsIdle() {
+        session("/data/data/com.termux/files/usr/bin/fish", "-l");
+        process(11, SHELL, "bash");
+        works(false);
+        process(12, 11, "make");
+        works(true);
+    }
+
+    @Test public void aLoopOfTheShellsOwnIsAtWork() {
+        session("-bash");
+        busy.add(SHELL);
+        works(true);
+        busy.clear();
+        // The same put in the background: a copy of the shell.
+        process(11, SHELL, "-bash");
+        works(true);
     }
 
     @Test public void whatTheShellRunsIsAtWork() {

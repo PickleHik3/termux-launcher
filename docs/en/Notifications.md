@@ -77,5 +77,9 @@ shows a notification like this one.
   sleep, and `termux-wake-unlock` when it is done. The notification stays up meanwhile.
 - **With Use Trmx as set to Terminal,** the notification is always there.
 
+Idle terminals have no such protection with a Home layout: when the phone runs short of memory, for a
+large game say, Android may close Trmx and the terminals with it. Run `termux-wake-lock` when you
+want them kept.
+
 If programs still stop, see
 [Linux apps or shells stop on their own](Launcher_Troubleshooting.md#linux-apps-or-shells-stop-on-their-own).

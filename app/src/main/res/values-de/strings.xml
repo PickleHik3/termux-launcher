@@ -3081,7 +3081,7 @@
     <string name="help_fix_process_limit_step2">Führe unter Android 12 oder 13 die Befehle aus der vollständigen Dokumentation von einem Computer aus.</string>
     <string name="help_fix_process_limit_step3">Oder richte Shizuku in den Einstellungen ein und tippe dann auf dem Hinweis auf „Beheben“.</string>
     <string name="help_fix_process_limit_aliases">gestoppt, beendet, schließt von selbst, signal 9, desktop beendet sich, xfce schließt, prozesslimit, phantomprozesse, untergeordnete prozesse</string>
-    <string name="help_fix_running_title">Die Benachrichtigung, die Programme am Laufen hält</string>
+    <string name="help_fix_running_title">Wozu die Benachrichtigung</string>
     <string name="help_fix_running_summary">Android beendet Programme, die im Hintergrund arbeiten, wenn ihre App keine Benachrichtigung zeigt.</string>
     <string name="help_fix_running_action">Lass sie stehen, solange etwas läuft. Sie verschwindet, wenn du zurückkommst oder das letzte Programm endet.</string>
     <string name="help_fix_running_step1">Sie erscheint wenige Sekunden, nachdem du den Launcher verlassen oder den Bildschirm ausgeschaltet hast, solange in einem Terminal ein Programm läuft.</string>

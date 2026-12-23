@@ -8,6 +8,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 
+import com.termux.app.install.InstallRun;
 import com.termux.app.settings.UseAsSetting;
 import com.termux.app.wall.UseAs;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
@@ -19,7 +20,10 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowService;
+
+import java.util.Collections;
 
 /** As the Home screen the terminal's service stands in the shade only when something needs it to. */
 @RunWith(RobolectricTestRunner.class)
@@ -55,6 +59,20 @@ public class TermuxServiceNotificationTest {
         assertTrue(shown(service));
     }
 
+    /** After setup the installs wait for the terminal, and start by themselves when it is ready. */
+    @Test public void anInstallThatStartsOutOfSightShowsIt() {
+        TermuxService service = service();
+        ShadowLooper.idleMainLooper();
+        assertFalse(shown(service));
+        InstallRun run = InstallRun.get(mContext);
+        run.showForTest(InstallRun.State.RUNNING, null, "", null, Collections.emptyList());
+        ShadowLooper.idleMainLooper();
+        assertTrue(shown(service));
+        run.showForTest(InstallRun.State.DONE, null, "", null, Collections.emptyList());
+        ShadowLooper.idleMainLooper();
+        assertFalse(shown(service));
+    }
+
     /** Android ends an app that promised a notification and shows none. */
     @Test public void aCommandShowsItFirstAndKeepsItOnlyOutOfSight() {
         Intent command = new Intent(TERMUX_SERVICE.ACTION_SERVICE_STOP);
@@ -67,13 +85,5 @@ public class TermuxServiceNotificationTest {
         assertTrue(shown(service));
         screen.restart().start();
         assertFalse(shown(service));
-    }
-
-    @Test public void aProgramAtWorkOutOfSightShowsIt() {
-        for (UseAs home : new UseAs[] {UseAs.HOME, UseAs.TERMINAL_HOME}) {
-            assertFalse(TermuxService.showsNotification(home, false, false));
-            assertTrue(TermuxService.showsNotification(home, false, true));
-        }
-        assertTrue(TermuxService.showsNotification(UseAs.TERMINAL, false, false));
     }
 }
