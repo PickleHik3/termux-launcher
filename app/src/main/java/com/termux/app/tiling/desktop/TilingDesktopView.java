@@ -5165,8 +5165,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return worn != null && worn != mGlass;
         }
 
+        /** The pane holds the Display: its picture covers the glass, and any light under it. */
+        private boolean mHoldsDisplay;
+
         /** The Display and the Assistant stand on the same glass, at the Windows Opacity and Blur. */
-        void setCardGround() {
+        void setCardGround(boolean display) {
+            if (mHoldsDisplay != display) {
+                mHoldsDisplay = display;
+                applyRim();
+            }
             if (mGround == GROUND_CARD && mGroundWorn && mGlassAlpha == PaneLook.glassAlpha(mLook.glassOpacity())
                 && mGlassBlur == lookBlurDp()) return;
             mGround = GROUND_CARD;
@@ -5463,8 +5470,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private void applyRim() {
             int colour = focusRimColour();
             float opacity = focusRimOpacity();
-            // A Linux app that is opaque covers the glass: the lamp could not be seen through it.
-            int covers = mGround == GROUND_LINUX ? mLinuxOpacity : 0;
+            // An opaque Linux app covers the glass, as the Display does: the lamp could not be seen through it.
+            int covers = mGround == GROUND_LINUX ? mLinuxOpacity : mHoldsDisplay ? 100 : 0;
             // A bare window's pane wears no cue: it is the only one on screen.
             boolean rimOn = mLook.rimOn() && !mBare;
             boolean crowded = mCrowded && !mBare;

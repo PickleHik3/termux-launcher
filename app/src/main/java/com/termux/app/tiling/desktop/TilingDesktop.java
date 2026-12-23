@@ -5144,7 +5144,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (pane.kind() == PaneKind.LINUX_APP) {
                 frame.setLinuxOpacity(mLook.linuxOpacity(mLook.appIdOf(contentId)));
                 frame.startLinuxEdgeRows(mLinuxEdges.get(contentId));
-            } else frame.setCardGround();
+            } else frame.setCardGround(pane.kind() == PaneKind.DISPLAY);
         } else if (mAttached.contains(id)) letContentGo(pane);
     }
 

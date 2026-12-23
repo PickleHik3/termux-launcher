@@ -1700,24 +1700,39 @@ public final class X11PaneFrame extends PaneContentFrame
     /** The empty panel's scrim alpha: about 65%, a frosted card over the blurred wallpaper. */
     private static final int EMPTY_SCRIM_ALPHA = 0xA6;
 
+    /** Whether a Workspace's window holds the page ({@link #joinWindow}). */
+    private boolean mInWindow;
+
+    /**
+     * A Workspace's window takes the page, for as long as the page lives. The window's frame wears
+     * the glass, the rim and the corners round bar and display alike, so the page stands plain in it:
+     * a dress of its own showed as a second outline and notches under the title bar.
+     */
+    public void joinWindow() {
+        if (mInWindow) return;
+        mInWindow = true;
+        applyStyle(mStyle);
+    }
+
     /**
      * Dress the page from the surface style — the same values the panes beside it read, so the
-     * display window follows the Canvas surface with the rest of the wall.
+     * display window follows the Canvas surface with the rest of the wall. In a window it wears none
+     * of it but the empty state's panel.
      */
     @Override
     public void applyStyle(@Nullable PaneSurfaceStyle style) {
         mStyle = style;
         float density = getResources().getDisplayMetrics().density;
-        boolean glass = PaneGlass.isActive(style);
+        boolean glass = !mInWindow && PaneGlass.isActive(style);
         // The page's frame line, as the Widgets page's: the slab's lit rim on glass, the
         // terminal's plain stroke while the border preference is on without it, so the border
         // drag that pages the wall (BorderDrag) finds the same line on every place.
-        boolean border = glass || PaneRim.plainBorderWanted(style);
+        boolean border = glass || (!mInWindow && PaneRim.plainBorderWanted(style));
         float radiusPx = border ? PaneGlass.radiusPx(style, density) : 0f;
         // The page's own slab, fed exactly as a pane's and the Widgets page's are. It stays
         // dressed while a display runs — the surface simply covers it — so the page has the glass
         // it should the moment the display stops, without a pass of its own to run then.
-        PaneGlass.apply(style, this, mGlass, radiusPx);
+        PaneGlass.apply(mInWindow ? null : style, this, mGlass, radiusPx);
         // Non-null exactly while the wall shows the wallpaper (see-through mode).
         android.graphics.Bitmap wallBehind = style != null ? style.wallBehindFrame() : null;
         mSeeThrough = wallBehind != null;
