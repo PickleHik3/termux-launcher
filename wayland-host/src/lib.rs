@@ -26,6 +26,7 @@ pub mod pixels;
 pub mod png;
 pub mod presentation;
 pub mod protocol;
+pub mod region;
 pub mod teardown;
 pub mod toplevel_icon;
 pub mod touch_pointer;

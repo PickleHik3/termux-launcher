@@ -2,7 +2,7 @@
 //!
 //! Presentation is a CPU copy of each toplevel's view, paced by one frame tick (`paced.rs` has the
 //! rules): a commit only holds the buffer and adds its damage, the tick copies each shown dirty
-//! toplevel once (only the damaged rect where it can) and then releases replaced buffers and
+//! toplevel once (only what changed where it can, `region.rs`) and then releases replaced buffers and
 //! answers frame callbacks. The copy goes where the toplevel's `Presenter` points: its view's
 //! ANativeWindow, or at rest its own layer of host-owned buffers (`own_layer.rs`, ADR 0058).
 //! Hidden toplevels (not visible, or no Surface) copy nothing and are let go only on a slow
@@ -119,6 +119,7 @@ use crate::window_class::{
     WindowClass, WindowHints, WindowKind, PARENT_WAIT,
 };
 use crate::protocol::*;
+use crate::region::Region;
 use crate::touch_pointer::{self, PointerOp, Route, TouchPointer};
 use crate::tree_damage::{Drawn, TreeDamage};
 
@@ -138,7 +139,7 @@ const KEEPALIVE: Duration = Duration::from_secs(1);
 /// At most one copy-time line per toplevel per this interval, while the copy log is on.
 const LOG_INTERVAL: Duration = Duration::from_secs(1);
 /// The damage of a commit that changed no pixel; None is a commit that changed any of them.
-const NO_DAMAGE: Rect = (0, 0, 0, 0);
+const NO_DAMAGE: Region = Region::EMPTY;
 /// Titles and app ids longer than this are cut before they cross to Java.
 const MAX_NAME_CHARS: usize = 256;
 
@@ -1251,7 +1252,7 @@ impl State {
         let (w, h) = (canvas.0 as usize, canvas.1 as usize);
         let mut rgba = vec![0u8; w * h * 4];
         let scene = std::mem::take(&mut self.scene);
-        compose_into(&scene, &mut self.maps, &mut rgba, w * 4, (0, 0, canvas.0, canvas.1), origin, k);
+        compose_into(&scene, &mut self.maps, &mut rgba, w * 4, &(0, 0, canvas.0, canvas.1).into(), origin, k);
         let (layers, over) = (scene.len(), scene.iter().filter(|l| l.overlay).count());
         self.scene = scene;
         match png::encode_rgba(w as u32, h as u32, &rgba) {
@@ -2249,7 +2250,7 @@ impl State {
         fence: Option<std::os::fd::OwnedFd>,
         scale: i32,
         viewport: (Option<RectF>, Option<(i32, i32)>),
-        damage: Option<Rect>,
+        damage: Option<Region>,
         frames: &mut Vec<WlCallback>,
     ) {
         // Window geometry, scale and viewport are double-buffered with the buffer; a fenced
@@ -2352,7 +2353,7 @@ impl State {
         fence: Option<std::os::fd::OwnedFd>,
         scale: i32,
         viewport: (Option<RectF>, Option<(i32, i32)>),
-        damage: Option<Rect>,
+        damage: Option<Region>,
         frames: &mut Vec<WlCallback>,
     ) {
         let t = &mut self.toplevels[i];
@@ -2695,7 +2696,7 @@ impl State {
     /// Composes toplevel `i`'s view of many surfaces into its window, drawing only what changed
     /// since its last frame (`TreeDamage`); `damage` is the root buffer's (None: draw it all). Err
     /// with the platform's code when the post failed.
-    fn post_tree(&mut self, i: usize, damage: Option<Rect>) -> Result<Posted, Failed> {
+    fn post_tree(&mut self, i: usize, damage: Option<Region>) -> Result<Posted, Failed> {
         self.prune_parts(i);
         self.build_scene(i, false);
         let Some((canvas, origin, k, full)) = self.canvas(i) else { return Ok(Posted::Nowhere) };
@@ -2784,7 +2785,7 @@ impl State {
         match (damage, &root) {
             // The root's own damage, unless it committed nothing since.
             (Some(d), Some(root)) => {
-                if d.2 > 0 && d.3 > 0 {
+                if !d.is_empty() {
                     t.tree.commit(root, damage);
                 }
             }
@@ -2801,15 +2802,15 @@ impl State {
         });
         let changed = t.tree.next(canvas, drawn.collect(), now);
         let told = before == (t.posted_edges, t.posted_opaque, t.posted_corner, t.content, t.shown);
-        if told && changed.is_some_and(|c| c.2 <= 0 || c.3 <= 0) {
+        if told && changed.is_some_and(|c| c.is_empty()) {
             // Nothing differs from the frame on show (the window only asked for its next frame):
             // posting it again would have the launcher draw its whole screen for nothing.
             self.scene = scene;
             return Ok(Posted::Unchanged);
         }
         let mut complete = true;
-        let result = t.presenter.present(canvas, corner == Some(0.0), changed, |dst, dst_stride, _, area| {
-            complete = compose_into(&scene, maps, dst, dst_stride, area, origin, k);
+        let result = t.presenter.present(canvas, corner == Some(0.0), changed, |dst, dst_stride, _, areas| {
+            complete = compose_into(&scene, maps, dst, dst_stride, areas, origin, k);
         });
         if matches!(result, Ok(Posted::Busy)) {
             t.tree.owe(changed);
@@ -3455,32 +3456,46 @@ fn layer_rects(l: &Layer, size: (i32, i32), origin: (f64, f64), k: (f64, f64)) -
     (src, compose::place(l.origin, (map.width, map.height), origin, k))
 }
 
-/// Draws the `area` part of `scene`'s RGBA canvas, back to front: the first surface replaces, the
-/// others blend. A surface whose buffer cannot be read is left out, and the answer is false.
+/// Draws the `areas` of `scene`'s RGBA canvas, back to front: the first surface replaces, the
+/// others blend. A surface whose buffer cannot be read is left out, and the answer is false. Each
+/// surface is opened once, and only when it reaches one of the areas: opening a buffer the GPU
+/// drew can cost more than copying what changed in it.
 fn compose_into(
     scene: &[Layer],
     maps: &mut DmabufMaps,
     dst: &mut [u8],
     dst_stride: usize,
-    area: Rect,
+    areas: &Region,
     origin: (f64, f64),
     k: (f64, f64),
 ) -> bool {
-    let Some(dst) = compose::part_of(dst, dst_stride, area) else { return true };
-    let canvas = (area.2, area.3);
-    if !compose::clear(dst, dst_stride, canvas) {
-        return false;
+    // A pixel in two areas would be blended twice.
+    let areas = areas.apart();
+    for &area in areas.rects() {
+        if compose::part_of(dst, dst_stride, area).is_some_and(|dst| !compose::clear(dst, dst_stride, (area.2, area.3))) {
+            return false;
+        }
     }
     let mut complete = true;
     for (n, l) in scene.iter().enumerate() {
         let mode = if n == 0 { compose::Mode::Copy } else { compose::Mode::Over };
+        let place = source::buffer_size(&l.buffer).map(|size| layer_rects(l, size, origin, k).1);
+        if place.is_some_and(|place| !areas.meets(place)) {
+            continue;
+        }
         let read = source::with_pixels(&l.buffer, maps, |ptr, len, desc| {
             let offset = usize::try_from(desc.offset).ok()?;
             let stride = usize::try_from(desc.stride).ok()?;
             let (src_rect, dst_rect) = layer_rects(l, (desc.width, desc.height), origin, k);
             // SAFETY: the pool or dmabuf mapping is `len` readable bytes for this closure.
             let src = unsafe { std::slice::from_raw_parts(ptr, len) };
-            Some(compose::draw(src, offset, stride, src_rect, desc.format, dst, dst_stride, canvas, compose::in_part(dst_rect, area), mode))
+            for &area in areas.rects() {
+                if let Some(dst) = compose::part_of(dst, dst_stride, area) {
+                    let place = compose::in_part(dst_rect, area);
+                    compose::draw(src, offset, stride, src_rect, desc.format, dst, dst_stride, (area.2, area.3), place, mode);
+                }
+            }
+            Some(())
         });
         complete &= matches!(read, Ok(Some(_)));
     }
@@ -3626,7 +3641,7 @@ struct LentFrame {
     content: RectF,
     /// Opaque but for corner squares of this side, logical; None when not opaque.
     corner: Option<f64>,
-    damage: Option<Rect>,
+    damage: Option<Region>,
     /// How many surfaces of its own the window shows, for its edge rows (`edge_rows::of_tree`).
     own: usize,
     fourcc: u32,
@@ -3663,7 +3678,7 @@ fn show_lent(t: &mut Toplevel, lent: &LentBuffer, frame: LentFrame) -> Option<Re
 /// client's shadow margins are cropped away by the layer). None when it has to be read like any
 /// other (the window is not on its layer, the client declared a row length or offset other than
 /// the one it was lent with, or the shown part was cut to the size limit).
-fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Rect>, lent: LentBuffer) -> Option<Result<Posted, Failed>> {
+fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Region>, lent: LentBuffer) -> Option<Result<Posted, Failed>> {
     if !t.presenter.on_layer() {
         return None;
     }
@@ -3687,7 +3702,7 @@ fn post_buffer(
     buffer: &WlBuffer,
     output: (i32, i32),
     maps: &mut DmabufMaps,
-    damage: Option<Rect>,
+    damage: Option<Region>,
     lent: Option<LentBuffer>,
 ) -> Result<Posted, Failed> {
     let id = t.id;
@@ -3716,7 +3731,7 @@ fn post_buffer(
         let damage = if shown == before { geometry::damage_in_shown(damage, shown) } else { None };
         let (stride, format) = (desc.stride as usize, desc.format);
         let posted = presenter.present((shown.2, shown.3), corner == Some(0.0), damage, |dst, dst_stride, _, copy| {
-            pixels::convert_rect(src, stride, dst, dst_stride, copy, format)
+            copy.rects().iter().for_each(|&r| pixels::convert_rect(src, stride, dst, dst_stride, r, format))
         });
         if let Ok(Posted::Shown(timing)) = &posted {
             stats.frames += 1;

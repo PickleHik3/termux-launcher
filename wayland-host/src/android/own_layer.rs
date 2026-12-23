@@ -24,6 +24,7 @@ use std::time::Instant;
 use crate::frame_pool::{FramePool, SLOTS};
 use crate::geometry::Rect;
 use crate::lent::LentHolds;
+use crate::region::{Region, MAX_RECTS};
 
 use super::log::{linfo, lwarn};
 use super::surface_ndk::{self as ndk, ARect, AHardwareBufferDesc, HardwareBuffer, SurfaceControl, SurfaceNdk, TransactionStats};
@@ -136,6 +137,19 @@ fn must_read_dest(dest: (i32, i32), buffers: Option<(i32, i32)>, size: (i32, i32
     dest == (0, 0) || buffers != Some(size)
 }
 
+/// Tells the display which part of the frame changed; a frame that changed nothing names one empty
+/// rectangle.
+///
+/// # Safety
+/// `t` and `control` must be live.
+unsafe fn set_damage(n: &SurfaceNdk, t: ndk::Transaction, control: SurfaceControl, damage: Region) {
+    let mut rects = [ARect::of((0, 0, 0, 0)); MAX_RECTS];
+    for (to, &r) in rects.iter_mut().zip(damage.rects()) {
+        *to = ARect::of(r);
+    }
+    (n.set_damage_region)(t, control, rects.as_ptr(), damage.rects().len().max(1) as u32);
+}
+
 /// Lent frames in a row after which the layer's own buffers are freed.
 const LENT_RUN_FREES_OWN: u32 = 8;
 
@@ -234,14 +248,14 @@ impl OwnLayer {
     }
 
     /// Shows a `size` frame on the layer. `fill` gets the whole locked RGBA buffer and its stride
-    /// in bytes, and must write at least the rectangle it is given (it may write more). `damage`
-    /// is what changed since the last frame, None for all of it.
+    /// in bytes, and must write at least the rectangles it is given, which the buffer lacks (it may
+    /// write more). `damage` is what changed since the last frame, None for all of it.
     pub fn present(
         &mut self,
         size: (i32, i32),
         opaque: bool,
-        damage: Option<Rect>,
-        fill: impl FnOnce(&mut [u8], usize, Rect),
+        damage: Option<Region>,
+        fill: impl FnOnce(&mut [u8], usize, &Region),
     ) -> Result<PostTiming, LayerError> {
         let start = Instant::now();
         let n = ndk::surface_ndk().ok_or(LayerError::Alloc)?;
@@ -270,7 +284,7 @@ impl OwnLayer {
             let _span = TraceSection::begin(b"Wl.copy\0");
             // SAFETY: the locked buffer spans stride * height bytes.
             let dst = unsafe { std::slice::from_raw_parts_mut(addr as *mut u8, b.stride * size.1 as usize) };
-            fill(dst, b.stride, copy);
+            fill(dst, b.stride, &copy);
         }
         let copy_us = copy_start.elapsed().as_micros() as u64;
         let mut acquire: c_int = -1;
@@ -301,8 +315,7 @@ impl OwnLayer {
                 (n.set_buffer_transparency)(t, shared.control, t_mode);
                 self.opaque = Some(opaque);
             }
-            let damaged = ARect::of(copy);
-            (n.set_damage_region)(t, shared.control, &damaged, 1);
+            set_damage(n, t, shared.control, copy);
             if self.presented == 0 {
                 (n.set_visibility)(t, shared.control, ndk::VISIBILITY_SHOW);
             }
@@ -328,7 +341,7 @@ impl OwnLayer {
     /// `crop` is the part of the buffer that is the window (x, y, width, height in buffer pixels:
     /// a client's shadow margins are outside it); the display scales it to the layer, as it does a
     /// whole buffer. `damage` is in the crop's own pixels.
-    pub fn present_lent(&mut self, buffer: HardwareBuffer, id: u64, bytes: u64, crop: Rect, opaque: bool, damage: Option<Rect>) -> Result<PostTiming, LayerError> {
+    pub fn present_lent(&mut self, buffer: HardwareBuffer, id: u64, bytes: u64, crop: Rect, opaque: bool, damage: Option<Region>) -> Result<PostTiming, LayerError> {
         let size = (crop.2, crop.3);
         let start = Instant::now();
         let n = ndk::surface_ndk().ok_or(LayerError::Alloc)?;
@@ -378,8 +391,7 @@ impl OwnLayer {
                 (n.set_buffer_transparency)(t, shared.control, t_mode);
                 self.opaque = Some(opaque);
             }
-            let damaged = ARect::of(damage.map_or(crop, |d| (d.0 + crop.0, d.1 + crop.1, d.2, d.3)));
-            (n.set_damage_region)(t, shared.control, &damaged, 1);
+            set_damage(n, t, shared.control, damage.map_or(crop.into(), |d| d.map(|r| (r.0 + crop.0, r.1 + crop.1, r.2, r.3))));
             if self.presented == 0 {
                 (n.set_visibility)(t, shared.control, ndk::VISIBILITY_SHOW);
             }

@@ -3,8 +3,8 @@
 //! A window with subsurfaces, popups or menus is composed from all its surfaces' buffers. Between
 //! two frames most of it stays as it was: a caret blinks beside an open menu, one menu row lights
 //! up. This remembers what the last frame drew (each surface's buffer and where it landed) and
-//! what the commits since changed, and answers with one rectangle that holds every canvas pixel
-//! that can differ. Anything it cannot tell is the whole canvas.
+//! what the commits since changed, and answers with the region that holds every canvas pixel that
+//! can differ. Anything it cannot tell is the whole canvas.
 //!
 //! A dmabuf with no fence can still be written after its commit (`paced::SETTLE_WINDOW`), so a
 //! frame that drew one too early is mended by the next: such a surface is drawn whole until a
@@ -13,10 +13,8 @@
 use std::time::Instant;
 
 use crate::compose;
-use crate::frame_pool::{clip, union};
 use crate::geometry::Rect;
-
-const NOTHING: Rect = (0, 0, 0, 0);
+use crate::region::{clip, Region};
 
 /// One surface of the view, as a frame draws it.
 #[derive(Clone, Debug)]
@@ -32,7 +30,7 @@ pub struct Drawn<S, B> {
 struct Commit<S> {
     surface: S,
     /// Buffer pixels; None for all of it.
-    damage: Option<Rect>,
+    damage: Option<Region>,
 }
 
 pub struct TreeDamage<S, B> {
@@ -44,26 +42,31 @@ pub struct TreeDamage<S, B> {
     /// drawn, and past `forget`: a frame drawn whole reads such a buffer too early as well.
     settling: Vec<(S, Instant)>,
     /// The damage of a frame that did not reach the screen, in canvas pixels.
-    owed: Rect,
+    owed: Region,
     /// The window's last frame was one of its whole view, however it was shown.
     entered: bool,
 }
 
 impl<S, B> Default for TreeDamage<S, B> {
     fn default() -> Self {
-        TreeDamage { canvas: (0, 0), shown: Vec::new(), commits: Vec::new(), settling: Vec::new(), owed: NOTHING, entered: false }
+        TreeDamage { canvas: (0, 0), shown: Vec::new(), commits: Vec::new(), settling: Vec::new(), owed: Region::EMPTY, entered: false }
     }
 }
 
 impl<S: PartialEq + Clone, B: PartialEq> TreeDamage<S, B> {
     /// `surface` committed: `damage` is what changed in its buffer (buffer pixels, None for all of
     /// it).
-    pub fn commit(&mut self, surface: &S, damage: Option<Rect>) {
+    pub fn commit(&mut self, surface: &S, damage: Option<Region>) {
         if self.shown.is_empty() {
             return;
         }
         match self.commits.iter_mut().find(|c| c.surface == *surface) {
-            Some(c) => c.damage = c.damage.zip(damage).map(|(a, b)| union(a, b)),
+            Some(c) => {
+                c.damage = c.damage.zip(damage).map(|(mut a, b)| {
+                    a.add_all(&b);
+                    a
+                })
+            }
             None => self.commits.push(Commit { surface: surface.clone(), damage }),
         }
     }
@@ -80,7 +83,7 @@ impl<S: PartialEq + Clone, B: PartialEq> TreeDamage<S, B> {
     pub fn forget(&mut self) {
         self.shown.clear();
         self.commits.clear();
-        self.owed = NOTHING;
+        self.owed = Region::EMPTY;
     }
 
     /// This frame is one of the window's whole view, composed or not.
@@ -97,20 +100,20 @@ impl<S: PartialEq + Clone, B: PartialEq> TreeDamage<S, B> {
     }
 
     /// The frame whose damage `next` gave did not reach the screen: the next one adds it.
-    pub fn owe(&mut self, damage: Option<Rect>) {
+    pub fn owe(&mut self, damage: Option<Region>) {
         match damage {
-            Some(d) => self.owed = union(self.owed, d),
+            Some(d) => self.owed.add_all(&d),
             None => self.forget(),
         }
     }
 
-    /// A frame of `layers` (back to front) is about to be drawn at `now`: the rectangle of the
-    /// canvas that can differ from the last one, None for all of it.
-    pub fn next(&mut self, canvas: (i32, i32), layers: Vec<Drawn<S, B>>, now: Instant) -> Option<Rect> {
+    /// A frame of `layers` (back to front) is about to be drawn at `now`: the part of the canvas
+    /// that can differ from the last one, None for all of it.
+    pub fn next(&mut self, canvas: (i32, i32), layers: Vec<Drawn<S, B>>, now: Instant) -> Option<Region> {
         let known = self.canvas == canvas && self.same_stack(&layers);
-        let mut damage = std::mem::replace(&mut self.owed, NOTHING);
+        let mut damage = std::mem::replace(&mut self.owed, Region::EMPTY);
         // Cut to the canvas one by one: a surface far off it adds nothing.
-        let mut add = |r: Rect| damage = union(damage, clip(r, canvas));
+        let mut add = |r: Rect| damage.add(clip(r, canvas));
         for s in &self.shown {
             if !layers.iter().any(|l| l.surface == s.surface) {
                 add(s.dst);
@@ -127,7 +130,7 @@ impl<S: PartialEq + Clone, B: PartialEq> TreeDamage<S, B> {
                 }
                 _ if self.settling.iter().any(|(s, _)| *s == l.surface) => add(l.dst),
                 (Some(b), None) if b.buffer == l.buffer => {}
-                (Some(_), Some(Commit { damage: Some(d), .. })) => add(compose::damage_on_canvas(*d, l.src, l.dst)),
+                (Some(_), Some(Commit { damage: Some(d), .. })) => d.rects().iter().for_each(|&r| add(compose::damage_on_canvas(r, l.src, l.dst))),
                 (Some(_), _) => add(l.dst),
             }
         }
@@ -186,12 +189,12 @@ mod tests {
     fn a_caret_beside_an_open_menu_draws_the_caret_alone() {
         let now = Instant::now();
         let mut t = window_and_menu(now);
-        t.commit(&1, Some((5, 6, 2, 10)));
-        assert_eq!(t.next(CANVAS, both(11, 20), now), Some((5, 6, 2, 10)));
+        t.commit(&1, Some((5, 6, 2, 10).into()));
+        assert_eq!(t.next(CANVAS, both(11, 20), now), Some((5, 6, 2, 10).into()));
         // A menu row lights up: its rectangle where the menu lies.
-        t.commit(&2, Some((0, 10, 40, 8)));
-        assert_eq!(t.next(CANVAS, both(11, 21), now), Some((30, 30, 40, 8)));
-        assert_eq!(t.next(CANVAS, both(11, 21), now), Some(NOTHING));
+        t.commit(&2, Some((0, 10, 40, 8).into()));
+        assert_eq!(t.next(CANVAS, both(11, 21), now), Some((30, 30, 40, 8).into()));
+        assert_eq!(t.next(CANVAS, both(11, 21), now), Some(Region::EMPTY));
     }
 
     #[test]
@@ -200,11 +203,11 @@ mod tests {
         let root = || layer(1, 10, (0, 0, 100, 80));
         let mut t = TreeDamage::default();
         t.next(CANVAS, vec![root()], now);
-        assert_eq!(t.next(CANVAS, vec![root(), layer(2, 20, (30, 20, 10, 10))], now), Some((30, 20, 10, 10)));
-        assert_eq!(t.next(CANVAS, vec![root(), layer(2, 20, (50, 20, 10, 10))], now), Some((30, 20, 30, 10)));
-        assert_eq!(t.next(CANVAS, vec![root()], now), Some((50, 20, 10, 10)));
+        assert_eq!(t.next(CANVAS, vec![root(), layer(2, 20, (30, 20, 10, 10))], now), Some((30, 20, 10, 10).into()));
+        assert_eq!(t.next(CANVAS, vec![root(), layer(2, 20, (50, 20, 10, 10))], now), Some((30, 20, 30, 10).into()));
+        assert_eq!(t.next(CANVAS, vec![root()], now), Some((50, 20, 10, 10).into()));
         // One wholly off the canvas adds nothing.
-        assert_eq!(t.next(CANVAS, vec![root(), layer(2, 20, (500, 500, 10, 10))], now), Some(NOTHING));
+        assert_eq!(t.next(CANVAS, vec![root(), layer(2, 20, (500, 500, 10, 10))], now), Some(Region::EMPTY));
     }
 
     #[test]
@@ -219,10 +222,10 @@ mod tests {
         assert_eq!(window_and_menu(now).next(CANVAS, vec![layer(2, 20, (30, 20, 40, 50))], now), None);
         // A commit without damage, and a new buffer nobody told about: that surface, whole.
         let mut t = window_and_menu(now);
-        t.commit(&2, Some((0, 0, 1, 1)));
+        t.commit(&2, Some((0, 0, 1, 1).into()));
         t.commit(&2, None);
-        assert_eq!(t.next(CANVAS, both(10, 21), now), Some((30, 20, 40, 50)));
-        assert_eq!(t.next(CANVAS, both(10, 22), now), Some((30, 20, 40, 50)));
+        assert_eq!(t.next(CANVAS, both(10, 21), now), Some((30, 20, 40, 50).into()));
+        assert_eq!(t.next(CANVAS, both(10, 22), now), Some((30, 20, 40, 50).into()));
     }
 
     #[test]
@@ -230,28 +233,28 @@ mod tests {
         let start = Instant::now();
         let ms = |n: u64| start + Duration::from_millis(n);
         let mut t = window_and_menu(start);
-        t.commit(&2, Some((0, 0, 4, 4)));
+        t.commit(&2, Some((0, 0, 4, 4).into()));
         t.settle(&2, ms(60));
         // Drawn 8 ms after its commit: the client's GPU may not have finished it.
-        assert_eq!(t.next(CANVAS, both(10, 21), ms(8)), Some((30, 20, 40, 50)));
+        assert_eq!(t.next(CANVAS, both(10, 21), ms(8)), Some((30, 20, 40, 50).into()));
         // The next frames, whatever they are for, draw it again until one comes after its window.
-        assert_eq!(t.next(CANVAS, both(10, 21), ms(30)), Some((30, 20, 40, 50)));
-        assert_eq!(t.next(CANVAS, both(10, 21), ms(70)), Some((30, 20, 40, 50)));
-        assert_eq!(t.next(CANVAS, both(10, 21), ms(80)), Some(NOTHING));
+        assert_eq!(t.next(CANVAS, both(10, 21), ms(30)), Some((30, 20, 40, 50).into()));
+        assert_eq!(t.next(CANVAS, both(10, 21), ms(70)), Some((30, 20, 40, 50).into()));
+        assert_eq!(t.next(CANVAS, both(10, 21), ms(80)), Some(Region::EMPTY));
     }
 
     #[test]
     fn a_whole_frame_reads_such_a_buffer_too_early_as_well() {
         let start = Instant::now();
         let ms = |n: u64| start + Duration::from_millis(n);
-        let menu = Some((30, 20, 40, 50));
+        let menu = Some((30, 20, 40, 50).into());
         // The menu's first commit came before any frame of the tree.
         let mut t = TreeDamage::default();
         t.commit(&2, None);
         t.settle(&2, ms(60));
         assert_eq!(t.next(CANVAS, both(10, 20), ms(8)), None);
-        t.commit(&1, Some((5, 6, 2, 10)));
-        assert_eq!(t.next(CANVAS, both(11, 20), ms(30)), Some((5, 6, 65, 64)), "the caret and the menu");
+        t.commit(&1, Some((5, 6, 2, 10).into()));
+        assert_eq!(t.next(CANVAS, both(11, 20), ms(30)), Some(Region::from_iter([(5, 6, 2, 10), (30, 20, 40, 50)])), "the caret and the menu");
         // The window cannot say what changed, or a frame found no free buffer: whole again.
         t.forget();
         let lost = t.next(CANVAS, both(12, 20), ms(40));
@@ -259,7 +262,7 @@ mod tests {
         t.owe(lost);
         assert_eq!(t.next(CANVAS, both(12, 20), ms(50)), None);
         assert_eq!(t.next(CANVAS, both(12, 20), ms(70)), menu);
-        assert_eq!(t.next(CANVAS, both(12, 20), ms(80)), Some(NOTHING));
+        assert_eq!(t.next(CANVAS, both(12, 20), ms(80)), Some(Region::EMPTY));
     }
 
     #[test]
@@ -267,23 +270,23 @@ mod tests {
         let start = Instant::now();
         let ms = |n: u64| start + Duration::from_millis(n);
         let mut t = window_and_menu(start);
-        t.commit(&2, Some((0, 0, 4, 4)));
+        t.commit(&2, Some((0, 0, 4, 4).into()));
         t.settle(&2, ms(60));
         // The same buffer, drawn into again.
-        t.commit(&2, Some((0, 0, 1, 1)));
-        assert_eq!(t.next(CANVAS, both(10, 20), ms(8)), Some((30, 20, 40, 50)));
-        assert_eq!(t.next(CANVAS, both(10, 20), ms(30)), Some((30, 20, 40, 50)));
+        t.commit(&2, Some((0, 0, 1, 1).into()));
+        assert_eq!(t.next(CANVAS, both(10, 20), ms(8)), Some((30, 20, 40, 50).into()));
+        assert_eq!(t.next(CANVAS, both(10, 20), ms(30)), Some((30, 20, 40, 50).into()));
     }
 
     #[test]
     fn a_frame_that_never_reached_the_screen_is_added_to_the_next() {
         let now = Instant::now();
         let mut t = window_and_menu(now);
-        t.commit(&1, Some((0, 0, 5, 5)));
+        t.commit(&1, Some((0, 0, 5, 5).into()));
         let lost = t.next(CANVAS, both(11, 20), now);
         t.owe(lost);
-        t.commit(&1, Some((8, 8, 2, 2)));
-        assert_eq!(t.next(CANVAS, both(12, 20), now), Some((0, 0, 10, 10)));
+        t.commit(&1, Some((8, 8, 2, 2).into()));
+        assert_eq!(t.next(CANVAS, both(12, 20), now), Some((0, 0, 10, 10).into()));
         t.owe(None);
         assert_eq!(t.next(CANVAS, both(12, 20), now), None);
     }
@@ -392,19 +395,21 @@ mod tests {
                             let (x, y) = (dice.between(0, s.size.0), dice.between(0, s.size.1));
                             let r = (x, y, dice.between(1, s.size.0 - x + 1), dice.between(1, s.size.1 - y + 1));
                             s.paint(r, &mut dice);
-                            tree.commit(&s.id, Some(r));
+                            tree.commit(&s.id, Some(r.into()));
                         }
                     }
                 }
                 let layers = surfaces.iter().map(|s| Drawn { surface: s.id, buffer: s.version, src: s.src, dst: s.dst }).collect();
                 let all = (0, 0, CANVAS.0, CANVAS.1);
                 let damage = tree.next(CANVAS, layers, now);
-                compose(&surfaces, &mut canvas, damage.unwrap_or(all));
+                for &area in damage.unwrap_or(all.into()).rects() {
+                    compose(&surfaces, &mut canvas, area);
+                }
                 let mut expected = vec![0u8; canvas.len()];
                 compose(&surfaces, &mut expected, all);
                 assert!(canvas == expected, "damage {damage:?} left a stale pixel");
                 partial += damage.is_some() as u32;
-                drawn += damage.map_or(all.2 as i64 * all.3 as i64, |d| d.2 as i64 * d.3 as i64);
+                drawn += damage.unwrap_or(all.into()).area();
                 whole += all.2 as i64 * all.3 as i64;
             }
         }
