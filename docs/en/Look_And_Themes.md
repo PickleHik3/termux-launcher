@@ -124,7 +124,8 @@ it both, turn on, on the Workspace card:
 - **Frame a single terminal**, on the **Shape** tab, for terminals;
 - **Frame a single Display**, on the **Display** tab, for Linux apps and the X11 Display.
 
-The **Minimal** Look leaves a single window without a border either way.
+The **Minimal** Look leaves a single window without a border either way, and a Linux app in the
+Display place always has one.
 
 ## Icon pack
 <!-- asked: how do I install a new icon pack | all my icons turned grey | change icon pack -->

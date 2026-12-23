@@ -90,13 +90,14 @@ icon or folder on a Home page for its own card.
 
 The windows, in tabs:
 
-- **Pane**: the panes' **Opacity** and **Blur**, the gap between panes, **Rim colour**, the dim on
-  unfocused panes, **Wallpaper tint** (shades the wallpaper between and around windows) and where
-  the titlebar stands.
-- **Terminal**: font, size, colours, cursor and effects, for every terminal. See
-  [Terminal fonts](Terminal_Fonts.md) and [Look and themes](Look_And_Themes.md).
-- **Display**: **Display scaling** for Linux apps' screen, from 30% to 300%. See
-  [The Linux display](X11_Display.md).
+- **Look**: the panes' **Opacity** and **Blur**, **Border colour**, **Wallpaper tint** (shades the
+  wallpaper between and around windows), **Dim other windows** and the **Screen effect**, such as
+  CRT. See [Look and themes](Look_And_Themes.md).
+- **Shape**: **Corner radius**, **Padding** between panes, **Title bar position**, **Frame a single
+  terminal**, where the **Workspaces** stand and **Fold panes into tabs**.
+- **Terminal**: font, size and cursor, for every terminal. See [Terminal fonts](Terminal_Fonts.md).
+- **Display**: **Display scaling** for Linux apps' screen, from 30% to 300%, and **Frame a single
+  Display**. See [The Linux display](X11_Display.md).
 
 ### Dock
 <!-- asked: how do I edit the dock | dock buttons are missing | dock appearance layout -->
