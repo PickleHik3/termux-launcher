@@ -1,0 +1,173 @@
+Hand only the drawn lines of the display to the GPU.
+
+lorieRedraw unlocked and locked the root buffer for every frame that drew something, so that the
+GPU sees what the CPU wrote. The kernel answers each of the two calls by walking the CPU caches over
+the whole buffer, once per device that has it mapped: 3 to 3.7 ms a frame for a phone's screen on an
+Adreno 730, more than half of the server's time while a terminal counted in one corner. Nothing on
+the Java side can change it: the buffer is the server's.
+
+The buffer now stays locked, as it already did between those calls, and LorieBuffer_flush() cleans
+the lines of the damage to memory with the instruction the kernel's walk uses (0.02 ms for a small
+change, half of the walk for a full screen). It is used only where that is the same thing: on 64-bit
+ARM, and for a buffer whose mapping is a dma-buf. An emulator's buffer is copied to its host by the
+unlock, and is unlocked and locked as before.
+
+The walk also drops what the CPU's caches hold of a buffer the GPU wrote to. So after a Present copy
+into the root ran on the GPU (rootGpuWritten), the next frame unlocks and locks once more.
+
+diff --git i/lorie/src/main/cpp/lorie/InitOutput.c w/lorie/src/main/cpp/lorie/InitOutput.c
+index ba0f017..07abfa2 100644
+--- i/lorie/src/main/cpp/lorie/InitOutput.c
++++ w/lorie/src/main/cpp/lorie/InitOutput.c
+@@ -93,6 +93,8 @@ typedef struct {
+ 
+     uint64_t gpuCopySerialCounter;
+     uint64_t rootGpuCopyPending;
++    // The GPU wrote to the root pixmap since it was last locked: the CPU's caches may be behind it.
++    bool rootGpuWritten;
+ } lorieScreenInfo;
+ 
+ ScreenPtr pScreenPtr;
+@@ -740,11 +742,15 @@ static Bool lorieRedraw(__unused ClientPtr pClient, __unused void *closure) {
+         // and this is not needed. But according to docs we should do it for any case.
+         // Also according to AHardwareBuffer docs simultaneous reading in rendering thread and
+         // locking for writing in other thread is fine.
+-        if (priv->locked) {
++        // It costs a walk of the caches over the whole buffer, so when only the CPU has written to it
++        // just the lines that were drawn go to memory.
++        RegionPtr drawn = DamageRegion(pvfb->damage);
++        if (priv->locked && (pvfb->rootGpuWritten || !LorieBuffer_flush(priv->buffer, RegionRects(drawn), RegionNumRects(drawn)))) {
+             LorieBuffer_unlock(priv->buffer);
+             status = LorieBuffer_lock(priv->buffer, &priv->locked);
+             if (status)
+                 FatalError("Failed to lock the surface: %d\n", status);
++            pvfb->rootGpuWritten = pvfb->rootGpuCopyPending != 0;
+         }
+ 
+         // Before drawRequested: the renderer clears that first and takes the damage after it.
+@@ -1251,6 +1257,7 @@ Bool lorieTryScheduleGpuCopy(PixmapPtr pixmap, PixmapPtr dst, RegionPtr update,
+         // Tracked so CPU reads of the screen pixmap only pay for the GPU lock (see
+         // lorieNeedsGpuLock) while a GPU write into it can actually be in flight.
+         pvfb->rootGpuCopyPending++;
++        pvfb->rootGpuWritten = true;
+     }
+     *out_dst_buffer = dstIsRoot ? NULL : dstBuffer;
+ 
+diff --git i/lorie/src/main/cpp/lorie/buffer.c w/lorie/src/main/cpp/lorie/buffer.c
+index 5427e4f..067919c 100644
+--- i/lorie/src/main/cpp/lorie/buffer.c
++++ w/lorie/src/main/cpp/lorie/buffer.c
+@@ -7,6 +7,8 @@
+ #define EGL_EGLEXT_PROTOTYPES
+ #define GL_GLEXT_PROTOTYPES
+ #define __ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__
++#include <inttypes.h>
++#include <stdio.h>
+ #include <string.h>
+ #include <stdlib.h>
+ #include <math.h>
+@@ -46,6 +48,9 @@ struct LorieBuffer {
+     struct xorg_list link;
+ 
+     int32_t gpuCopyPending;
++
++    // Whether lockedData is a dma-buf mapping (see LorieBuffer_flush): 0 not looked yet, 1 yes, -1 no.
++    int8_t dmaBuf;
+ };
+ 
+ void LorieBuffer_gpuCopyPendingInc(LorieBuffer* buffer) {
+@@ -368,6 +373,59 @@ __LIBC_HIDDEN__ int LorieBuffer_unlock(LorieBuffer* buffer) {
+     return ret;
+ }
+ 
++#ifdef __aarch64__
++// Whether the mapping addr lies in is a dma-buf. An emulator's buffer, for one, is not: its pixels are
++// copied to the host GPU by AHardwareBuffer_unlock().
++static bool isDmaBuf(const void* addr) {
++    char line[512];
++    bool found = false;
++    FILE* maps = fopen("/proc/self/maps", "re");
++    if (!maps)
++        return false;
++
++    while (!found && fgets(line, sizeof(line), maps)) {
++        uintptr_t start, end;
++        if (sscanf(line, "%" SCNxPTR "-%" SCNxPTR, &start, &end) == 2 && (uintptr_t) addr >= start && (uintptr_t) addr < end) {
++            found = strstr(line, "dmabuf") != NULL;
++            break;
++        }
++    }
++
++    fclose(maps);
++    return found;
++}
++#endif
++
++__LIBC_HIDDEN__ bool LorieBuffer_flush(LorieBuffer* buffer, const struct pixman_box16* boxes, int count) {
++#ifdef __aarch64__
++    if (!buffer || !buffer->locked || !buffer->lockedData || buffer->desc.type != LORIEBUFFER_AHARDWAREBUFFER)
++        return false;
++
++    if (!buffer->dmaBuf)
++        buffer->dmaBuf = isDmaBuf(buffer->lockedData) ? 1 : -1;
++    if (buffer->dmaBuf < 0)
++        return false;
++
++    uint64_t ctr;
++    __asm__ volatile("mrs %0, ctr_el0" : "=r"(ctr));
++    const uintptr_t line = 4u << ((ctr >> 16) & 0xf); // DminLine, log2 of the smallest data cache line in words
++    const uintptr_t stride = buffer->desc.stride * sizeof(uint32_t);
++    for (int i = 0; i < count; i++) {
++        const int x1 = boxes[i].x1 < 0 ? 0 : boxes[i].x1, x2 = boxes[i].x2 > buffer->desc.width ? buffer->desc.width : boxes[i].x2;
++        const int y1 = boxes[i].y1 < 0 ? 0 : boxes[i].y1, y2 = boxes[i].y2 > buffer->desc.height ? buffer->desc.height : boxes[i].y2;
++        for (int y = y1; x1 < x2 && y < y2; y++) {
++            const uintptr_t row = (uintptr_t) buffer->lockedData + y * stride, end = row + x2 * sizeof(uint32_t);
++            for (uintptr_t at = (row + x1 * sizeof(uint32_t)) & ~(line - 1); at < end; at += line)
++                __asm__ volatile("dc cvac, %0" : : "r"(at) : "memory");
++        }
++    }
++    __asm__ volatile("dsb sy" : : : "memory");
++    return true;
++#else
++    return false;
++#endif
++}
++
+ __LIBC_HIDDEN__ void LorieBuffer_sendHandleToUnixSocket(LorieBuffer* _Nonnull buffer, int socketFd) {
+     if (socketFd < 0 || !buffer)
+         return;
+diff --git i/lorie/src/main/cpp/lorie/buffer.h w/lorie/src/main/cpp/lorie/buffer.h
+index 9e1ce4b..3a91754 100644
+--- i/lorie/src/main/cpp/lorie/buffer.h
++++ w/lorie/src/main/cpp/lorie/buffer.h
+@@ -3,6 +3,8 @@
+ #include <linux/ashmem.h>
+ #include <android/hardware_buffer.h>
+ 
++struct pixman_box16;
++
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
+@@ -153,6 +155,21 @@ int LorieBuffer_lock(LorieBuffer* _Nullable buffer, void* _Nullable * _Nonnull o
+  */
+ int LorieBuffer_unlock(LorieBuffer* _Nullable buffer);
+ 
++/**
++ * Hand what the CPU wrote in the given boxes of a locked buffer to the GPU, leaving it locked.
++ *
++ * AHardwareBuffer_unlock() and AHardwareBuffer_lock() make the kernel walk the CPU caches over the
++ * whole buffer once for every device that has it mapped: over 3 ms for a phone's screen, however
++ * small the change. This walks only the lines of the boxes, with the same instruction. It says
++ * nothing about what the GPU wrote: after a GPU write to the buffer unlock and lock it instead.
++ *
++ * @param buffer the buffer, locked
++ * @param boxes what was written
++ * @param count number of boxes
++ * @return false when this CPU or this buffer's memory does not allow it: unlock and lock instead
++ */
++bool LorieBuffer_flush(LorieBuffer* _Nullable buffer, const struct pixman_box16* _Nonnull boxes, int count);
++
+ /**
+  * Send the AHardwareBuffer to an AF_UNIX socket.
+  *
