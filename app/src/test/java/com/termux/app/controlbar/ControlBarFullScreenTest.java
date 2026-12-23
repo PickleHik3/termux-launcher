@@ -1166,6 +1166,19 @@ public class ControlBarFullScreenTest {
             ((android.graphics.drawable.GradientDrawable) pill).getColor().getDefaultColor() & 0x00FFFFFF);
     }
 
+    /** The Linux pill stayed on for the frame before a terminal's glass was cut. */
+    @Test public void theHandleFirstShowsInTheSchemesInkOverATerminalAfterALinuxWindow() {
+        com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.firstStart(0, "/home");
+        List<TilingPane> terminal = new java.util.ArrayList<>(stack.workspace(1).panes());
+        frontPanes = Collections.singletonList(stack.pane(
+            stack.open(com.termux.app.tiling.PaneSpec.linuxApp("org.xfce.mousepad", "Mousepad"))));
+        bar.onFrontChanged();
+        frontPanes = terminal;
+        enterFullScreen();
+        Drawable pill = ((android.view.ViewGroup) bar.handleView()).getChildAt(0).getBackground();
+        assertEquals(0x99FFFFFF, ((android.graphics.drawable.GradientDrawable) pill).getColor().getDefaultColor());
+    }
+
     /** The handle's glass, recording a Linux window beneath it, kept the window off its own layer (ADR 0058). */
     @Test public void theHandleWearsGlassOverATerminalAndLetsItGoOverALinuxWindow() {
         com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.firstStart(0, "/home");

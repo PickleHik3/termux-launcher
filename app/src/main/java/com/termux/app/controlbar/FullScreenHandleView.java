@@ -66,6 +66,12 @@ final class FullScreenHandleView extends FrameLayout {
         mPill.setBackground(plain);
     }
 
+    /** The pill back in the scheme's ink, until glass cut for its size is ready. */
+    void undressPill(int ink) {
+        mPillDressed = false;
+        setPillInk(ink);
+    }
+
     @NonNull
     private GradientDrawable pill(int color) {
         GradientDrawable pill = new GradientDrawable();

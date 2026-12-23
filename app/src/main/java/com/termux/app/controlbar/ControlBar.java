@@ -3046,6 +3046,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             mHandle.setPillPlain();
         } else if (pill.getWidth() > 0 && pill.getHeight() > 0) {
             mHandle.setPillGlass(mHost.glass(pill.getHeight() / 2f, pill));
+        } else {
+            // Not laid out yet: its first layout cuts the glass, and it shows in ink until then.
+            mHandle.undressPill(mHost.ink());
         }
     }
 
