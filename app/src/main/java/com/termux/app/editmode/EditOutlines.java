@@ -255,7 +255,10 @@ public final class EditOutlines {
         List<Outline> out = new ArrayList<>(outlines.size());
         for (Outline outline : outlines) {
             if (outline == bar && !over) {
-                out.add(new Outline(bar.surface, bar.box, bar.radiusPx, bar.label, bar.labelAt, keyboard.lit));
+                // A rail reaches a little under the keyboard: its ring ends where the keyboard's begins.
+                Box rail = bar.box.top < keyboard.box.top && bar.box.bottom > keyboard.box.top
+                    ? new Box(bar.box.left, bar.box.top, bar.box.right, keyboard.box.top) : bar.box;
+                out.add(new Outline(bar.surface, rail, bar.radiusPx, bar.label, bar.labelAt, keyboard.lit));
             } else if (outline == keyboard && over) {
                 Box a = bar.box, b = keyboard.box;
                 out.add(new Outline(keyboard.surface, new Box(Math.min(a.left, b.left), Math.min(a.top, b.top),

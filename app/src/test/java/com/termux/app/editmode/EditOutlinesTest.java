@@ -68,14 +68,14 @@ public class EditOutlinesTest {
     /** One ring round a side Dock and the keyboard would take in the panes between them. */
     @Test
     public void aDockAtTheSideWearsItsOwnRingBesideTheKeyboards() {
-        EditOutlines.Box rail = new EditOutlines.Box(360, 20, 392, 480);
+        EditOutlines.Box rail = new EditOutlines.Box(360, 20, 392, 510);
         EditOutlines.Box keyboard = new EditOutlines.Box(0, 500, 400, 690);
         EditOutlines.Scene turned = new EditOutlines.Scene(SCREEN, null, Collections.emptyList(), rail, 8f,
             keyboard, 0f, 1f);
         List<EditOutlines.Outline> rings = EditOutlines.ringsOnly(EditOutlines.dockWithKeyboard(
             EditOutlines.of(turned, LABELS, EditModeController.Card.KEYBOARD)));
         assertEquals("BAR: KEYBOARD:", surfaces(rings));
-        assertEquals(rail, rings.get(0).box);
+        assertEquals("the two do not cross", new EditOutlines.Box(360, 20, 392, 500), rings.get(0).box);
         assertEquals(keyboard, rings.get(1).box);
     }
 
