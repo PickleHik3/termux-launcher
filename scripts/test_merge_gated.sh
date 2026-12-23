@@ -114,6 +114,20 @@ case_drop_being_cut() {
     out=$(CUT_OK=1 mg a); is "with the developer's yes" $? 0
     git push -q origin v1.2.3-pre.1; out=$(mg b); is "once published" $? 0
 }
+case_drop_cut_during_checks() {
+    export STUB_SLEEP=1; before=$(at main); mg a > out-a & local p=$!; until_checking
+    git tag -a v1.2.3-pre.1 -m drop -m "base: main $(at main)"; wait $p; is "exit" $? 3
+    is "nothing merged" "$(at main)" "$before"; is "origin untouched" "$(at origin/main)" "$before"
+}
+case_hold_outlives_another_branch() {
+    git branch dev; git push -q origin dev; git worktree add -q ../dev dev
+    mg --no-push a > /dev/null; out=$(../dev/scripts/merge-gated.sh b 2>&1); is "dev: exit" $? 0; is "dev: pushed" "$(subjects origin/dev)" "Merge b,base"
+    out=$(mg c1); has "main still holds a" "$out" "asked to hold a"; is "origin's main untouched" "$(subjects origin/main)" base
+}
+case_no_python() {
+    mkdir ../bin; local t; for t in bash git sed basename dirname timeout; do ln -s "$(command -v $t)" ../bin/; done
+    out=$(PATH=$PWD/../bin timeout 5 scripts/merge-gated.sh a 2>&1); is "exit" $? 64; has "says what is missing" "$out" "python3 is missing"
+}
 case_detached() { git checkout -q --detach; out=$(mg a); is "exit" $? 64; is "no branch called HEAD" "$(git ls-remote origin refs/heads/HEAD)" ""; }
 
 cases=$(declare -F | sed -n 's/^declare -f case_//p')

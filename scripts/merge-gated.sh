@@ -59,6 +59,10 @@ message=${message:-Merge $branch}
 sha=$(git rev-parse --verify --quiet "$branch^{commit}") || { echo "no branch $branch here" >&2; exit 64; }
 here=$(git symbolic-ref --quiet --short HEAD) || { echo "no branch is checked out here to merge into" >&2; exit 64; }
 
+for tool in python3 timeout; do
+    command -v "$tool" > /dev/null || { echo "$tool is missing (timeout comes with coreutils)" >&2; exit 64; }
+done
+
 # The queue: one lock for the repo, since there is one worktree to check in. python3 takes it, on
 # this shell's fd 9, because macOS has no flock command. Children get no lock (9>&-): a Gradle
 # daemon or git's background gc would keep it long after this script.
@@ -116,19 +120,24 @@ fi
 
 # The newest drop tag, when origin lacks it, is a cut in progress; its annotation names the commit
 # it was cut from (scripts/cut-prerelease.sh). A branch that holds that commit is the cut's base.
-cut=$(git tag --list 'v[0-9]*-pre.[0-9]*' | sort -V | tail -1)
-if [ -n "$cut" ] && [ "${CUT_OK:-}" != 1 ]; then
-    cut_base=$(git tag -l --format='%(contents:body)' "$cut" | sed -n 's/^base: .* \([0-9a-f]\{40\}\)$/\1/p')
-    if [ -n "$cut_base" ] && git merge-base --is-ancestor "$cut_base" "$base" 2> /dev/null; then
-        timeout 20 git ls-remote --exit-code --tags origin "refs/tags/$cut" > /dev/null 2>&1 9>&-
-        # 2 is "origin has no such tag"; any other failure is the network's, and the push reports it.
-        if [ $? -eq 2 ]; then
-            echo "$cut is cut from $here and not published: $branch was NOT merged." >&2
-            sed -n '/^# Exit 3:/,/--discard\.$/p' "$SELF" | sed 's/^# *//' >&2
-            exit 3
+# Asked before the checks and again after them: a cut can start in between.
+stop_for_a_cut() {
+    local cut cut_base
+    cut=$(git tag --list 'v[0-9]*-pre.[0-9]*' | sort -V | tail -1)
+    if [ -n "$cut" ] && [ "${CUT_OK:-}" != 1 ]; then
+        cut_base=$(git tag -l --format='%(contents:body)' "$cut" | sed -n 's/^base: .* \([0-9a-f]\{40\}\)$/\1/p')
+        if [ -n "$cut_base" ] && git merge-base --is-ancestor "$cut_base" "$base" 2> /dev/null; then
+            timeout 20 git ls-remote --exit-code --tags origin "refs/tags/$cut" > /dev/null 2>&1 9>&-
+            # 2 is "origin has no such tag"; any other failure is the network's, and the push reports it.
+            if [ $? -eq 2 ]; then
+                echo "$cut is cut from $here and not published: $branch was NOT merged." >&2
+                sed -n '/^# Exit 3:/,/--discard\.$/p' "$SELF" | sed 's/^# *//' >&2
+                exit 3
+            fi
         fi
     fi
-fi
+}
+stop_for_a_cut
 
 # The worktree the merge is checked in. Its build output stays between runs; edits do not.
 if [ ! -e "$CHECK" ]; then
@@ -170,6 +179,7 @@ if ! git merge-base --is-ancestor "refs/heads/$here" "$after"; then
     echo "NOT merged: $here got a commit from elsewhere during the checks. Run this again." >&2
     exit 1
 fi
+stop_for_a_cut
 
 # Issue numbers the merged commits close the way GitHub reads closing keywords. Commits already on
 # another long-lived branch or upstream are left out: they closed their issues where they landed,
@@ -205,12 +215,19 @@ close_issues() {
     done
 }
 
-held= # merges the developer asked to hold that a push from here would send
-while read -r commit name; do
-    git merge-base --is-ancestor "$commit" "$after" 2> /dev/null || continue
-    git merge-base --is-ancestor "$commit" "origin/$here" 2> /dev/null || held="$held $name"
+# Merges the developer asked to hold that a push from here would send. One leaves the list only once
+# origin has it on the branch it was merged into: a merge into another branch says nothing about it.
+held=
+keep=
+while read -r commit into name; do
+    if git merge-base --is-ancestor "$commit" "origin/$here" 2> /dev/null; then
+        [ "$into" != "$here" ] || continue
+    elif git merge-base --is-ancestor "$commit" "$after" 2> /dev/null; then
+        held="$held $name"
+    fi
+    keep+="$commit $into $name"$'\n'
 done < <(cat "$STATE.held" 2> /dev/null)
-[ -n "$held" ] || rm -f "$STATE.held"
+printf '%s' "$keep" > "$STATE.held"
 
 trap : INT TERM HUP  # from here to the end the steps belong together; each is short or has a limit
 if [ "$push" = 1 ] && [ -z "$held" ]; then
@@ -223,7 +240,8 @@ if [ "$push" = 1 ] && [ -z "$held" ]; then
     echo "merged $branch into $here at ${after:0:10} and pushed"
     [ -z "$earlier" ] || printf 'the push also sent what was merged here earlier:\n%s\n' "$earlier"
     if ! advance "$after"; then
-        echo "origin has it, but the checkout here could not follow (git merge --ff-only origin/$here, once this is cleared):"
+        echo "origin has it, but $here in this checkout is behind and could not follow. The next merge tries again;"
+        echo "cut no drop from it before that. What stood in the way:"
         tail -5 "$STATE.out"
     fi
     read -r tests url <<< "$(scripts/unit-tests-status.sh --branch "$here")"
@@ -238,7 +256,7 @@ else
         tail -5 "$STATE.out"
         exit 1
     fi
-    [ "$push" = 1 ] || echo "$after $branch" >> "$STATE.held"
+    [ "$push" = 1 ] || echo "$after $here $branch" >> "$STATE.held"
     echo "merged $branch into $here at ${after:0:10} (not pushed)"
     [ "$push" = 0 ] || echo "the developer asked to hold$held, and a push would send it too. On their word: git push origin $here"
     [ -z "$fixed" ] || echo "issues left open (a later git push does not close them): $fixed"
