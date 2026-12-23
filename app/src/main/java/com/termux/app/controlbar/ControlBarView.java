@@ -2144,11 +2144,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void feedPinArt() {
         if (mTopSpot == null) {
             mArtFeed.setApps(mPinned);
+            askBead();
             return;
         }
         int shown = topPinArtCount();
         mTopArtFed = shown;
         mArtFeed.setApps(shown > 0 ? new ArrayList<>(mPinned.subList(0, shown)) : java.util.Collections.emptyList());
+        // The dots may have been set before the row held the pins.
+        if (shown > 0) askBead();
     }
 
     /** How many pins the top spot renders art for: those its one line shows, none off its row. */
@@ -4222,7 +4225,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         feedPinArt();
         // Pins picked into Home's carry stay empty in the places they now stand.
         if (!mPickedPins.isEmpty()) syncPickedPins();
-        askBead();
         mDeckDrawer.invalidateContent();
         place();
         // The same pins again (new art, a badge) leave an arrival running; any other hand ends it.
