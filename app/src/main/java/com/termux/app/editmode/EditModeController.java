@@ -475,7 +475,7 @@ public final class EditModeController {
         }
     }
 
-    /** A tile of one of the Terminal tab's strips: the value it writes, its cell, sample and name. */
+    /** A tile of one of the Workspace card's two strips: the value it writes, its cell, sample and name. */
     private static final class SampleChoice {
         final String value;
         final View cell;
@@ -565,7 +565,7 @@ public final class EditModeController {
     @NonNull private final List<Chip> mContrastChips = new ArrayList<>();
     /** Global's Form chips: Docked or Floating, both bars' shape (spec one-bar-geometry-2026-12-13). */
     @NonNull private final List<Chip> mFormChips = new ArrayList<>();
-    /** The Terminal tab's two strips: the cursor's trails and the screen effects, each as it looks. */
+    /** The Workspace card's two strips: the cursor's trails (Terminal tab) and the screen effects (Look tab), each as it looks. */
     @NonNull private final List<SampleChoice> mTrailTiles = new ArrayList<>();
     @NonNull private final List<SampleChoice> mEffectTiles = new ArrayList<>();
     /** The effect tiles' programs, while the card stands. */
@@ -578,7 +578,7 @@ public final class EditModeController {
     @NonNull private final List<Chip> mTearChips = new ArrayList<>();
     /** The Workspace and Keyboard cards' switches over {@link EditSession.Keyed} settings. */
     @NonNull private final List<KeyedSwitch> mKeyedSwitches = new ArrayList<>();
-    /** The Text tab's Effects, and its header; folded away on every visit until asked for. */
+    /** The Look tab's Effects, and its header; folded away on every visit until asked for. */
     @Nullable private View mEffectsBox;
     @Nullable private TextView mEffectsHeader;
     private boolean mEffectsShown;
@@ -5825,6 +5825,7 @@ public final class EditModeController {
             () -> keyedNumber(keyed, EditSession.Keyed.UNFOCUSED_DIM)));
         splitOnlyNote(context, look);
 
+        if (com.termux.app.terminal.PaneRetroEffect.available()) addEffectRows(context, look, keyed);
         LinearLayout shape = tabGroup(context);
         LinearLayout framesShape = splitOnlyGroup(context, shape);
         // The windows' Corners follow Global's until moved; the marker puts them back.
@@ -5902,7 +5903,6 @@ public final class EditModeController {
         mTrailTiles.get(0).cell.addOnLayoutChangeListener((view, l, t, r, bottom, ol, ot, or, ob) -> {
             if (r - l > 0 && or - ol == 0) view.post(() -> playTrails(null));
         });
-        if (com.termux.app.terminal.PaneRetroEffect.available()) addEffectRows(context, textTab, keyed);
         LinearLayout displayTab = displayTab(context, keyed);
         addTabs(context, card, Card.WINDOWS, new int[] {R.string.edit_mode_tab_look,
             R.string.edit_mode_tab_shape, R.string.edit_mode_tab_text, R.string.edit_mode_tab_display},
@@ -6355,7 +6355,7 @@ public final class EditModeController {
     static final int SAMPLE_GAP_DP = 8;
 
     /**
-     * A strip of the Terminal tab: its label, and under it one tile per choice, each drawn as the
+     * One of the Workspace card's two strips: its label, and under it one tile per choice, each drawn as the
      * choice looks with its name below, in one row that scrolls sideways. A tap wears it.
      */
     @NonNull
@@ -6448,18 +6448,18 @@ public final class EditModeController {
      * The screen effects: their strip, their sliders and what moves in them. Only a phone that can
      * draw them has them.
      */
-    private void addEffectRows(@NonNull Context context, @NonNull LinearLayout textTab,
+    private void addEffectRows(@NonNull Context context, @NonNull LinearLayout look,
                                @NonNull EditSession.Keyed keyed) {
         mSamplePainter = new TerminalSampleTile.Painter();
-        textTab.addView(sampleStrip(context, R.string.edit_mode_effect, mEffectTiles,
+        look.addView(sampleStrip(context, R.string.edit_mode_effect, mEffectTiles,
             EditSession.Keyed.EFFECT,
             context.getResources().getStringArray(R.array.settings_terminal_retro_effect_values),
             context.getResources().getStringArray(R.array.settings_terminal_retro_effect_entries)));
-        mStrengthRow = effectSlider(context, textTab, keyed, EditSession.Keyed.EFFECT_STRENGTH,
+        mStrengthRow = effectSlider(context, look, keyed, EditSession.Keyed.EFFECT_STRENGTH,
             R.string.edit_mode_effect_strength);
-        mCurveRow = effectSlider(context, textTab, keyed, EditSession.Keyed.EFFECT_CURVE,
+        mCurveRow = effectSlider(context, look, keyed, EditSession.Keyed.EFFECT_CURVE,
             R.string.edit_mode_effect_curve);
-        textTab.addView(effectsHeader(context));
+        look.addView(effectsHeader(context));
         LinearLayout effects = new LinearLayout(context);
         effects.setOrientation(LinearLayout.VERTICAL);
         keyedSwitch(context, effects, R.string.edit_mode_screen_events, EditSession.Keyed.SCREEN_EVENTS,
@@ -6472,7 +6472,7 @@ public final class EditModeController {
                 context.getString(R.string.edit_mode_glitch_rare),
                 context.getString(R.string.edit_mode_glitch_sometimes),
                 context.getString(R.string.edit_mode_glitch_often)}));
-        textTab.addView(effects);
+        look.addView(effects);
         mEffectsBox = effects;
         setVisible(effects, false);
     }

@@ -89,15 +89,24 @@ To make the launcher's text larger, use Android's own **Font size**; the launche
 of its own. A pinch zooms a terminal.
 
 ## The terminal's look
-<!-- asked: how do I add a cursor trail | terminal effects make the text blurry | change cursor trail | make the scanlines weaker | make the CRT screen flat -->
+<!-- asked: how do I add a cursor trail | change cursor trail -->
 
-On the Workspace card's **Terminal** tab, for every terminal: the font, its size, colours, cursor
-and effects.
-
-Cursor trails and effects are shown as small terminals wearing them; tap one to use it.
+On the Workspace card's **Terminal** tab, for every terminal: the font, its size and the cursor.
+Their colours are on the Global card's **Colour** tab.
 
 - **Cursor trail**: **Off**, **Default**, **Motion blur**, **Railgun**, **Torpedo**, **Pixie dust**,
-  **Comet**. The trail follows you into another pane after a pause.
+  **Comet**, each shown on a small terminal; tap one to use it. The trail follows you into another
+  pane after a pause.
+
+Fonts are on [Terminal fonts](Terminal_Fonts.md).
+
+## The screen effect
+<!-- asked: terminal effects make the text blurry | make the scanlines weaker | make the CRT screen flat | where did the CRT effect go -->
+
+On the Workspace card's **Look** tab, under the panes' own glass (**Opacity**, **Blur**,
+**Border colour**, **Wallpaper tint** and **Dim other windows**). Each effect is shown on a small
+terminal; tap one to use it.
+
 - **Screen effect**: **None**, **CRT**, **CRT (green)**, **CRT (amber)**, **CRT (Material colours)**,
   **TFT grid** and **Starfield**. The lines run over the whole Workspace, Dock and keyboard included,
   and fade out as you go Home. Needs Android 13 or newer.

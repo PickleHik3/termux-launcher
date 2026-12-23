@@ -23,7 +23,7 @@ import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TextStyle;
 
 /**
- * One choice of the Terminal tab's two strips, shown as it looks: a few lines of a terminal in the
+ * One choice of the Workspace card's two strips, shown as it looks: a few lines of a terminal in the
  * colours in use, under the screen effect itself ({@link #wear}) or with the cursor's own trail
  * drawn by the view the terminals use ({@link #play}). Ringed while it is the choice in force.
  *
