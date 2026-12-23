@@ -2,7 +2,7 @@
 //!
 //! Presentation is a CPU copy of each toplevel's view, paced by one frame tick (`paced.rs` has the
 //! rules): a commit only holds the buffer and adds its damage, the tick copies each shown dirty
-//! toplevel once (only the damaged rect where it can) and then releases replaced buffers and
+//! toplevel once (only what changed where it can, `region.rs`) and then releases replaced buffers and
 //! answers frame callbacks. The copy goes where the toplevel's `Presenter` points: its view's
 //! ANativeWindow, or at rest its own layer of host-owned buffers (`own_layer.rs`, ADR 0058).
 //! Hidden toplevels (not visible, or no Surface) copy nothing and are let go only on a slow

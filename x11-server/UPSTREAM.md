@@ -9,8 +9,9 @@ arm64-v8a, x86_64, armeabi-v7a and x86. The two 32-bit builds were added on 2026
 locally with the workflow's exact steps and NDK r29, as Actions were unavailable; a local arm64
 build from the same steps exports the same symbols as the CI one), so 32-bit phones get a display.
 The four were rebuilt locally on 2026-11-21 with the workflow's exact steps and NDK r29
-(29.0.14206865) for the chunked clipboard-picture change to 0004, and again on 2026-12-09 the
-same way for 0005 (the frame tick at rest), with the pin unchanged.
+(29.0.14206865) for the chunked clipboard-picture change to 0004, and again the same way on
+2026-12-09 for 0005 (the frame tick at rest) and on 2026-12-23 for 0006 (drawing only what
+changed), with the pin unchanged.
 
 - upstream: <https://github.com/termux/termux-x11> (GPLv3, the licence this app already ships under)
 - upstream commit: `9df8b767645aa0d0a2f2576767449df55b41962f` (2026-09-04)
@@ -214,6 +215,15 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
   core and 320 mW on pong. The Present MSC does not advance while the tick is stopped. Native
   only: no Java change, so a nightly merge carries the patch alone. If upstream ever stops its
   own tick at rest, drop this one.
+- **`ci/x11-patch/0006-draw-only-what-changed.patch`** makes the renderer draw the part of the
+  display that changed. The shared state gains `damage`, up to eight boxes of the root (`damage.h`)
+  that the server adds before it sets `drawRequested`; the renderer adds the frames since the
+  buffer it was handed (`EGL_EXT_buffer_age`) and the cursor's old and new places, and draws inside
+  those scissors. With legacy drawing it uploads only those boxes. A frame is drawn whole when the
+  age is unknown or the mapping changed. Where ages are known, upstream's clear of one pixel after
+  each swap is left out: it made ANGLE drop the rest of the buffer. Upstream clears and redraws the
+  whole surface for every cursor move. On a nightly merge: whatever upstream adds to the picture must also enter the
+  damage or `LorieView`, or it is left stale on screen. Native only, like 0005.
 
 ## `loader/`
 
