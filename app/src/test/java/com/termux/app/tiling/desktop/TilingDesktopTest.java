@@ -5668,7 +5668,7 @@ public class TilingDesktopTest {
         touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, view(desktop).getWidth() - 2f, y + tear + 40f);
         assertTrue("the tear began a carry", desktop.isNavigating());
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(9000L));
-        assertEquals("the siblings stay, so the end bay arms", Boolean.TRUE, fieldOf(view(desktop), "mEndWindow"));
+        assertFalse("it settled past the end without letting go", desktop.isNavigating());
         touch(android.view.MotionEvent.ACTION_UP, t0, t0 + 9100, view(desktop).getWidth() - 2f, y + tear + 40f);
         desktop.onRoomChanged();
         idle();
@@ -5815,7 +5815,8 @@ public class TilingDesktopTest {
         assertEquals("pane 1 went along", Place.workspace(2), desktop.stack().placeOf(1));
     }
 
-    @Test public void endWindowDwellDoesNotOverrideAnInwardRelease() {
+    /** The finger that brought a pane to its new window does no more: moving back and letting go leaves it there. */
+    @Test public void aSettledPaneStaysWhateverTheFingerDoesNext() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
@@ -5831,13 +5832,14 @@ public class TilingDesktopTest {
         touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(),
             view(desktop).getWidth() - 2f, 600f);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(9000L));
-        assertEquals("the dwell armed the bay", Boolean.TRUE, fieldOf(view(desktop), "mEndWindow"));
-        // Quick inward move and release, before the next edge tick.
+        int[] settled = bounds(frame(desktop, 1));
+        assertTrue("right of the pane it left", settled[0] > bounds(frame(desktop, 2))[0]);
+
         touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), from[0], from[1]);
         touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), from[0], from[1]);
         idle();
 
-        assertArrayEquals("no bay was made: the window stands where it was", before, bounds(frame(desktop, 1)));
+        assertArrayEquals(settled, bounds(frame(desktop, 1)));
     }
 
     @Test public void floatPillReleaseAfterHoldTimeoutOpensControls() {
@@ -5925,18 +5927,16 @@ public class TilingDesktopTest {
     }
 
     @Test public void carryDwellCreatesDestinationsAtOuterEdges() {
-        // Right: held at the row's end, no window beyond, the drop makes a window past the end.
+        // Right: held at the row's end, no window beyond, the pane settles in a new window past the end.
         TilingDesktop right = start();
         right.run(TilingInput.Command.DOWN);
         right.run(TilingInput.Command.NEW_PANE);
         idle();
         assertEquals(Place.workspace(1), right.stack().placeOf(1));
         carryAndHold(right, 1, view(right).getWidth() - 2f, 600f, 9000L, () -> {
-            assertEquals("the dwell made the new bay the destination", Boolean.TRUE, fieldOf(view(right), "mEndWindow"));
-            assertEquals(com.termux.app.tiling.navigation.NavigationDrop.Type.COLUMN,
-                ((com.termux.app.tiling.navigation.NavigationDrop.Drop) fieldOf(view(right), "mDropAt")).type);
+            assertFalse("nothing is carried any more", view(right).isCarrying());
+            assertEquals("no tick waits", Boolean.FALSE, fieldOf(view(right), "mEdgeFrameQueued"));
         });
-        assertEquals("the arming ends with the carry", Boolean.FALSE, fieldOf(view(right), "mEndWindow"));
         assertEquals("one Workspace still", Place.workspace(1), right.stack().placeOf(1));
         assertTrue("window 1 stands in a bay to the right of window 2",
             bounds(frame(right, 1))[0] > bounds(frame(right, 2))[0]);
@@ -7957,31 +7957,6 @@ public class TilingDesktopTest {
             java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 100L));
         assertTrue("open at the timeout, finger still down", top.mTabBar.buttonsShowing());
         touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), x, y);
-        idle();
-    }
-
-    @Test public void armedEndWindowStopsEdgeTicks() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_PANE);
-        idle();
-        float[] from = centreOf(frame(desktop, 1));
-        desktop.toggleNavigation();
-        idle();
-        long now = android.os.SystemClock.uptimeMillis();
-        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
-        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(),
-            view(desktop).getWidth() - 2f, 600f);
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(9000L));
-
-        assertEquals("armed", Boolean.TRUE, fieldOf(view(desktop), "mEndWindow"));
-        assertEquals("no tick waits behind an armed bay", Boolean.FALSE, fieldOf(view(desktop), "mEdgeFrameQueued"));
-        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), from[0], from[1]);
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200L));
-        assertEquals("moving out of the band clears it", Boolean.FALSE, fieldOf(view(desktop), "mEndWindow"));
-        touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), from[0], from[1]);
         idle();
     }
 

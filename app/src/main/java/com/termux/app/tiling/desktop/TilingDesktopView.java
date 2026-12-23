@@ -2922,7 +2922,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private boolean mCarryFromTab;
     /** The carry is a whole pane (a group with all its tabs), lifted by its grip. */
     private boolean mCarryWhole;
-    /** The carry dwelt at the row's right end, no window beyond: letting go makes a window past it. */
+    /** The carry has dwelt at the row's right end, no window beyond: it settles in a new window past it. */
     private boolean mEndWindow;
     /** Where a carried tab goes in its target's tabs ({@link TilingTabStrip#insertionAt}); -1 appends. */
     private int mDropSlot = -1;
@@ -3036,13 +3036,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mHeldSpot = spot;
             mDropAt = spot.drop;
             mDropLevel = level;
-            // The arming was at the edge: a finger moved or lifted inside since makes no window.
-            if (mEndWindow && mEdgePan.edgeAt(mCarryX, mCarryY, 0f, visibleTop(), getWidth(),
-                visibleBottom(), edgesAllowed()) != NavigationEdgePan.Edge.RIGHT) {
-                mEndWindow = false;
-            }
             if (mEndWindow) {
-                // Held at the row's end: the drop is the new window past it, lit as a gap's band is.
+                // The dwell ran out at the row's end: the place is the new window past it.
                 mDropAt = NavigationDrop.pastEnd(mDropTiles, mCarried, carriedLeavesNothing(),
                     NAVIGATION_GAP_CATCH_DP * mDensity, mDropSpan);
                 mDropSlot = -1;
@@ -3263,24 +3258,37 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         else if (before != NavigationEdgePan.Edge.NONE && before != mEdgePan.edge()) letGlowGo(before, filled, false, now);
         if (fired == NavigationEdgePan.Edge.RIGHT && atRowEnd()) {
             // Nothing to the right (Workspaces stand one under another): the dwell makes the
-            // destination, a new window past the end.
-            if (!mEndWindow) Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
+            // destination, a new window past the end, and the pane settles in it.
+            Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
             mEndWindow = true;
             updateDrop();
         } else if (fired != NavigationEdgePan.Edge.NONE) {
             Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
             movePlace(fired);
             updateDrop();
-        }
-        if (mEndWindow && mEdgePan.edge() != NavigationEdgePan.Edge.RIGHT) {
-            mEndWindow = false;
-            updateDrop();
+            // Without motion the view already stands at the next place.
+            if (settleInEmpty()) return;
         }
         // One last redraw clears the glow when the finger leaves the band.
         invalidate();
-        // An armed end window has nothing more to wait for: a move out of the band ticks again.
-        boolean armed = mEndWindow && mEdgePan.edge() == NavigationEdgePan.Edge.RIGHT;
-        if (mEdgePan.edge() != NavigationEdgePan.Edge.NONE && !armed) scheduleEdgeFrame();
+        if (mEdgePan.edge() != NavigationEdgePan.Edge.NONE) scheduleEdgeFrame();
+    }
+
+    /**
+     * The carry brought its pane to a place with nothing in it: the pane settles there full size by
+     * itself, as if let go, and the rest of that finger is nobody's (developer, 12-23). Whether it did.
+     */
+    private boolean settleInEmpty() {
+        NavigationDrop.Drop drop = mDropAt;
+        if (mCarried == NavigationDrop.NO_PANE || mCarrySlide != null || drop == null
+            || drop.type != NavigationDrop.Type.COLUMN || !(mEndWindow || drop.targetId == NavigationDrop.NO_PANE)) {
+            return false;
+        }
+        boolean finger = mTouchDown && !mTrackpadTouch;
+        finishNavigation(mNav.up(mCarryX, mCarryY, SystemClock.uptimeMillis()), mCarryX, mCarryY);
+        if (finger) mSwallowGesture = true;
+        if (mTrackpad != null) mTrackpad.carrySettled();
+        return true;
     }
 
     /** The edges a carry may cross: the row's left end back, its right end (a new window past it), the places above (never Home) and below (a new Workspace waits there). */
@@ -3400,6 +3408,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mCarrySlideDone = 0f;
         if (mMotionKind == StackMotion.Kind.FADE) {
             landCarrySlide();
+            if (settleInEmpty()) return;
+            mEndWindow = false;
+            updateDrop();
             // Held still at the edge it goes on from the place that came, as after a slide.
             scheduleEdgeFrame();
             return;
@@ -3491,8 +3502,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         NavigationEdgePan.Edge edge = mEdgePan.edge();
         if (edge == NavigationEdgePan.Edge.NONE || mCarrySlide != null) return;
-        // An armed end stays lit: there is nothing more to wait for.
-        float fill = mEndWindow ? 1f : mEdgePan.fill(now);
+        float fill = mEdgePan.fill(now);
         drawEdgeGlow(canvas, edge, fill, Math.min(1f, fill / NAVIGATION_GLOW_IN), 1f, true, accent);
     }
 
@@ -3551,6 +3561,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         float w = TitleBar.PILL_WIDTH_DP * mDensity;
         float h = TitleBar.PILL_HEIGHT_DP * mDensity;
         float air = NAVIGATION_PILL_AIR_DP * mDensity;
+                if (settleInEmpty()) return;
         float x = Math.max(w / 2f + air, Math.min(getWidth() - w / 2f - air, mCarryX));
         float y = Math.max(visibleTop() + h / 2f + air, Math.min(visibleBottom() - h / 2f - air, mCarryY));
         out.set(x - w / 2f, y - h / 2f, x + w / 2f, y + h / 2f);
