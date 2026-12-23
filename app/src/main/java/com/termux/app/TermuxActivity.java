@@ -24949,16 +24949,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncTrackpadSheet() {
         if (mTilingDesktop == null) return;
-        int visible = 0;
         android.view.ViewGroup sheets = com.termux.app.window.WindowLayers.host(this,
             com.termux.app.window.WindowLayer.SHEETS);
-        if (sheets != null) {
-            for (int i = 0; i < sheets.getChildCount(); i++) {
-                if (sheets.getChildAt(i).getVisibility() == View.VISIBLE) visible++;
-            }
-        }
         mTilingDesktop.setSheetOpen(com.termux.app.tiling.desktop.TrackpadMode.sheetUp(
-            mOverlays.anyOpen(), visible));
+            mOverlays.anyOpen(), sheets == null ? 0 : com.termux.app.window.WindowLayers.showing(sheets)));
     }
 
     /** The sheets layer gaining or losing a view (a window menu, quick reply) syncs the cursor. */

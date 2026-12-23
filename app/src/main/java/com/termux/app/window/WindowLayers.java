@@ -127,6 +127,29 @@ public final class WindowLayers {
         if (parent.getChildAt(parent.getChildCount() - 1) != view) parent.bringChildToFront(view);
     }
 
+    /**
+     * How many of {@code host}'s views are up. A frame that stays in its layer while everything in
+     * it is hidden (the Add widget card's) shows nothing and is not one of them.
+     */
+    public static int showing(@NonNull ViewGroup host) {
+        int up = 0;
+        for (int i = 0; i < host.getChildCount(); i++) {
+            View view = host.getChildAt(i);
+            if (view.getVisibility() == View.VISIBLE && !standsEmpty(view)) up++;
+        }
+        return up;
+    }
+
+    /** Whether {@code view} holds views and every one of them is hidden. */
+    private static boolean standsEmpty(@NonNull View view) {
+        ViewGroup frame = group(view);
+        if (frame == null || frame.getChildCount() == 0) return false;
+        for (int i = 0; i < frame.getChildCount(); i++) {
+            if (frame.getChildAt(i).getVisibility() == View.VISIBLE) return false;
+        }
+        return true;
+    }
+
     @Nullable
     private static ViewGroup group(@Nullable View view) {
         return view instanceof ViewGroup ? (ViewGroup) view : null;
