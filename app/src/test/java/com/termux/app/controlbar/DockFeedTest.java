@@ -38,7 +38,8 @@ public class DockFeedTest {
     };
 
     private static DockFeed feed() {
-        return new DockFeed(() -> new DockFeed.Inks(0xFF112233, 0xFF445566), () -> 0x33000000,
+        return new DockFeed(() -> new DockFeed.Inks(0xFF112233, 0xFF112233, 0xFF445566),
+            () -> new DockFeed.Tints(0x33000000, 0x33000000),
             () -> true, () -> java.util.EnumSet.of(ControlBarTool.SEARCH));
     }
 
@@ -89,6 +90,28 @@ public class DockFeedTest {
         assertFalse("the Dock has no top-spot state", dock.getVisibility() == android.view.View.GONE);
     }
 
+    /** The Dock stands on a Linux window's colour and the row at the top does not: neither wears the other's. */
+    @Test public void theTopRowWearsItsOwnTintThroughACrossingToo() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        DockFeed feed = feed();
+        ControlBarView dock = new ControlBarView(activity, listener);
+        ControlBarView top = ControlBarView.topSpot(activity, listener);
+        feed.add(dock);
+        feed.attach(top);
+        feed.inks.set(new DockFeed.Inks(0xFF101010, 0xFFF0F0F0, 0xFF445566));
+        feed.tint.set(new DockFeed.Tints(0x22FFFFFF, 0x33000000));
+        assertEquals(0x22FFFFFF, dock.tint());
+        assertEquals(0x33000000, top.tint());
+
+        feed.showTint(0x11000000);
+        assertEquals(0x11000000, dock.tint());
+        assertEquals("kept to the landing", 0x33000000, top.tint());
+
+        feed.inks.set(new DockFeed.Inks(0xFFF0F0F0, 0xFFF0F0F0, 0xFF445566));
+        feed.showTint(0x12000000);
+        assertEquals("one ink: they cross together", 0x12000000, top.tint());
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void writeEverySlot(@NonNull DockFeed feed) {
         Map<DockFeed.Slot<?>, Object> values = new IdentityHashMap<>();
@@ -96,8 +119,8 @@ public class DockFeedTest {
         values.put(feed.dockWeather, DockWeather.NONE);
         values.put(feed.topPinnedLook, com.termux.app.controlbar.dock.PinnedLook.of(false, false));
         values.put(feed.topButtonRows, DockButtonRows.of(null, ControlBarPlacement.Place.HOME));
-        values.put(feed.inks, new DockFeed.Inks(0xFF000000, 0xFF00FF00));
-        values.put(feed.tint, 0x22000000);
+        values.put(feed.inks, new DockFeed.Inks(0xFF000000, 0xFFFFFFFF, 0xFF00FF00));
+        values.put(feed.tint, new DockFeed.Tints(0x22000000, 0x33000000));
         values.put(feed.clockFace, "face");
         values.put(feed.navigationLook, "line");
         values.put(feed.appIconLook, new DockFeed.AppIconLook(1.1f, 8));

@@ -562,6 +562,84 @@ public class WorkspaceGroundTest {
     }
 
     @Test
+    public void theScreenUnderALoneWindowTakesTheColourOfItsKeyboard() {
+        Attached screen = new Attached();
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackHoles(into -> {
+            float[] at = screen.at(screen.strip);
+            into[0] = at[0];
+            into[1] = at[1];
+            into[2] = at[0] + 100;
+            into[3] = at[1] + 90;
+            into[4] = 0;
+            return 1;
+        });
+        screen.strip.setStackBare(true);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 1f, true);
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        assertEquals("from the window's edge", 0xFF013A4C, drawn.getPixel(50, 91));
+        assertEquals("to the screen's", 0xFF013A4C, drawn.getPixel(50, 199));
+        assertEquals("not beside or over it", 0, alphaAt(drawn, 50, 89));
+
+        View dock = screen.add(10, 80, 80, 40);
+        Bitmap glass = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(glass), dock, 0, 0, 80, 40, 255);
+        assertEquals("glass there stands on it from the same edge", 0xFF013A4C, glass.getPixel(40, 20));
+        assertTrue(glass.getPixel(40, 5) != 0xFF013A4C);
+
+        assertEquals("the Dock's ink reads it", 0xFF013A4C, screen.strip.below());
+
+        // Turned sideways, the navigation bar's column at the side keeps the wallpaper from top to bottom.
+        int column = screen.strip.getRootView().getWidth() - (int) screen.at(screen.strip)[0] - 80;
+        screen.strip.setBelowSides(0, column);
+        drawn.eraseColor(0);
+        screen.strip.draw(new Canvas(drawn));
+        assertEquals(0xFF013A4C, drawn.getPixel(79, 150));
+        assertTrue("the column", drawn.getPixel(81, 150) != 0xFF013A4C);
+        screen.strip.setBelowSides(0, 0);
+
+        // Two windows side by side: the wallpaper shows between them, and goes on under them.
+        screen.strip.setStackBare(false);
+        assertEquals(0, screen.strip.below());
+        drawn.eraseColor(0);
+        screen.strip.draw(new Canvas(drawn));
+        assertEquals(0xCC000000, drawn.getPixel(50, 150));
+    }
+
+    @Test
+    public void whatAWindowLeavesToTheKeyboardShowsNoWallpaperWhileTheColourComes() {
+        Attached screen = new Attached();
+        float[] bottom = {150};
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackHoles(into -> {
+            float[] at = screen.at(screen.strip);
+            into[0] = at[0];
+            into[1] = at[1];
+            into[2] = at[0] + 100;
+            into[3] = at[1] + bottom[0];
+            into[4] = 0;
+            return 1;
+        });
+        screen.strip.setStackBare(true);
+        screen.strip.setBelow(0xFF013A4C, 0x66FFFFFF, 0.2f, true);
+        float[] at = screen.at(screen.strip);
+        android.graphics.Rect dock = new android.graphics.Rect((int) at[0], (int) at[1] + 95,
+            (int) at[0] + 100, (int) at[1] + 135);
+        assertEquals("the Dock is over the window still", 0, screen.strip.belowAt(dock));
+        int before = screen.strip.belowTop();
+        bottom[0] = 90;
+        screen.strip.followHoles();
+        assertEquals("and now under it: its ink is read again", 0xFF013A4C, screen.strip.belowAt(dock));
+        assertEquals(before - 60, screen.strip.belowTop());
+
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        assertEquals("where the window stood", 0xFF013A4C, drawn.getPixel(50, 120));
+        assertTrue("under it the colour is still coming", drawn.getPixel(50, 170) != 0xFF013A4C);
+    }
+
+    @Test
     public void aStackViewOffsetOnScreenPutsTheSeamOnItsEdge() {
         Attached screen = new Attached();
         // The Workspaces' view starts 40 px down (a bar above it) and is 120 px tall.

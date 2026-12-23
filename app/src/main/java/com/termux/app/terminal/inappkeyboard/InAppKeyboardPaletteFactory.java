@@ -384,11 +384,13 @@ public final class InAppKeyboardPaletteFactory {
 
         // Glass keeps the Material tiers legible: letters are the most solid chip, function keys
         // let more glass through so they sit one tone lower, and Enter stays a filled accent button.
-        int key = ColorUtils.setAlphaComponent(baseKey, night ? 150 : 180);
-        int action = ColorUtils.setAlphaComponent(base.actionKeyBackground, night ? 228 : 236);
-        int function = ColorUtils.setAlphaComponent(baseFunction, night ? 96 : 124);
-        int space = ColorUtils.setAlphaComponent(baseSpace, night ? 150 : 180);
-        int activated = ColorUtils.setAlphaComponent(base.activatedKeyBackground, 216);
+        // On a flat colour nothing shows through them: they are solid, in the tones they were given.
+        boolean flat = in.flat;
+        int key = ColorUtils.setAlphaComponent(baseKey, flat ? 255 : night ? 150 : 180);
+        int action = ColorUtils.setAlphaComponent(base.actionKeyBackground, flat ? 255 : night ? 228 : 236);
+        int function = ColorUtils.setAlphaComponent(baseFunction, flat ? 255 : night ? 96 : 124);
+        int space = ColorUtils.setAlphaComponent(baseSpace, flat ? 255 : night ? 150 : 180);
+        int activated = ColorUtils.setAlphaComponent(base.activatedKeyBackground, flat ? 255 : 216);
 
         // What the chips are laid on: the measured faces where there are some, else the base.
         int[] under = measuredOrBase(faces, glassBase);
@@ -402,8 +404,8 @@ public final class InAppKeyboardPaletteFactory {
         // Rim and cap shading follow the chip's effective brightness, not the phone's UI
         // mode, so a light theme under a dark phone still reads as light physical caps.
         boolean lightChips = ColorUtils.calculateLuminance(keyOnBase) > 0.5d;
-        int gradientTop = ColorUtils.setAlphaComponent(Color.WHITE, lightChips ? 46 : 26);
-        int gradientBottom = ColorUtils.setAlphaComponent(Color.BLACK, lightChips ? 26 : 56);
+        int gradientTop = flat ? 0 : ColorUtils.setAlphaComponent(Color.WHITE, lightChips ? 46 : 26);
+        int gradientBottom = flat ? 0 : ColorUtils.setAlphaComponent(Color.BLACK, lightChips ? 26 : 56);
 
         boolean userKeys = keyOpacityPercent >= 0;
         if (userKeys) {
@@ -875,6 +877,22 @@ public final class InAppKeyboardPaletteFactory {
 
     /** How many Material roles a {@link GlassInputs} carries. */
     static final int ROLE_COUNT = 15;
+    /** Where the text's ink and the accent (Enter's fill) stand among them. */
+    static final int ROLE_ON_SURFACE = 5;
+    static final int ROLE_PRIMARY = 7;
+
+    /** The roles of a palette built from colours of its own rather than a theme's, as {@link GlassInputs} takes them. */
+    @NonNull
+    static int[] roles(int surface, int surfaceContainerHigh, int secondaryContainer,
+                       int surfaceContainerHighest, int primaryContainer, int onSurface,
+                       int onSurfaceVariant, int primary, int secondary, int outlineVariant,
+                       int surfaceContainer, int surfaceContainerLow, int surfaceContainerLowest,
+                       int onPrimary, int onPrimaryContainer) {
+        return new SourceRoles(surface, surfaceContainerHigh, secondaryContainer,
+            surfaceContainerHighest, primaryContainer, onSurface, onSurfaceVariant, primary,
+            secondary, outlineVariant, surfaceContainer, surfaceContainerLow,
+            surfaceContainerLowest, onPrimary, onPrimaryContainer).values();
+    }
 
     /**
      * A value key for one glass palette: what {@link #createGlass(GlassInputs)} reads and nothing
@@ -891,11 +909,19 @@ public final class InAppKeyboardPaletteFactory {
         final float density;
         @ColorInt final int glassBase;
         @NonNull final int[] roles;
+        /** Whether the keys lie on a flat colour rather than glass: their caps are solid and unshaded. */
+        final boolean flat;
         private final int mHash;
 
         GlassInputs(String variant, @NonNull GlassLook look, @NonNull int[] faces,
                     int keyOpacityPercent, int tone, boolean night, float density,
                     @ColorInt int glassBase, @NonNull int[] roles) {
+            this(variant, look, faces, keyOpacityPercent, tone, night, density, glassBase, roles, false);
+        }
+
+        GlassInputs(String variant, @NonNull GlassLook look, @NonNull int[] faces,
+                    int keyOpacityPercent, int tone, boolean night, float density,
+                    @ColorInt int glassBase, @NonNull int[] roles, boolean flat) {
             if (roles.length != ROLE_COUNT)
                 throw new IllegalArgumentException("roles: " + roles.length);
             this.variant = variant == null || "dock".equals(variant) ? "system" : variant;
@@ -907,6 +933,7 @@ public final class InAppKeyboardPaletteFactory {
             this.density = density;
             this.glassBase = glassBase;
             this.roles = roles.clone();
+            this.flat = flat;
             int h = this.variant.hashCode();
             h = 31 * h + look.hashCode();
             h = 31 * h + java.util.Arrays.hashCode(this.faces);
@@ -916,6 +943,7 @@ public final class InAppKeyboardPaletteFactory {
             h = 31 * h + Float.floatToIntBits(density);
             h = 31 * h + glassBase;
             h = 31 * h + java.util.Arrays.hashCode(this.roles);
+            h = 31 * h + (flat ? 1 : 0);
             mHash = h;
         }
 
@@ -924,7 +952,7 @@ public final class InAppKeyboardPaletteFactory {
             if (!(other instanceof GlassInputs)) return false;
             GlassInputs that = (GlassInputs) other;
             return mHash == that.mHash && keyOpacityPercent == that.keyOpacityPercent
-                && tone == that.tone && night == that.night
+                && tone == that.tone && night == that.night && flat == that.flat
                 && Float.compare(density, that.density) == 0 && glassBase == that.glassBase
                 && variant.equals(that.variant) && look.equals(that.look)
                 && java.util.Arrays.equals(faces, that.faces)

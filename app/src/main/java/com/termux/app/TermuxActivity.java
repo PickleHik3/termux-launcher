@@ -2446,7 +2446,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mLinuxWindows != null) mLinuxWindows.beforeDraw();
         });
         mFrames.bind(com.termux.app.window.FrameStep.WORKSPACE_GROUND, () -> {
-            if (mGroundStrip != null) mGroundStrip.followHoles();
+            if (mGroundStrip != null) {
+                mGroundStrip.followHoles();
+                // The window made room for the keyboard: the Dock stands under it only now.
+                if (mGroundStrip.belowTop() != mGroundInkBelowTop) syncGroundInk();
+            }
             if (mRetroVeil != null) mRetroVeil.followBehind();
         });
         mPages.setHomeDefault(() -> mPaneWallController != null
@@ -2628,6 +2632,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         content.setOnApplyWindowInsetsListener((v, insets) -> {
             WindowInsetsCompat insetsCompat = WindowInsetsCompat.toWindowInsetsCompat(insets, v);
             mNavBarHeight = insetsCompat.getInsets(Type.systemBars()).bottom;
+            noteNavigationSides(insetsCompat.getInsets(Type.navigationBars()));
             noteRootFitBottom(insetsCompat);
             applyBottomKept(insetsCompat);
             applyAppDrawerEdgeBleed(insetsCompat);
@@ -6151,6 +6156,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mGroundInkKey;
     /** {@link com.termux.app.chrome.GroundStripView#chromeInkGround} as {@link #syncGroundInk} last keyed it. */
     private int mGroundInkChromeKey;
+    /** The colour under a bare window ({@link com.termux.app.chrome.GroundStripView#below}), as {@link #syncGroundInk} last keyed it. */
+    private int mGroundInkBelow;
+    private int mGroundInkBelowTop;
     /** The bare window's glass Blur and the Live switch, as {@link #syncGroundInk} last keyed them. */
     private int mGroundInkBareBlurDp;
     private boolean mGroundInkLive;
@@ -6293,14 +6301,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int bareBlur = strip.bareGlassBlurDp();
         // The Floating chrome's ink reads the front window's ground, bare or split.
         int chromeKey = share >= 1f ? strip.chromeInkGround() : 0;
+        int below = strip.below();
+        int belowTop = strip.belowTop();
+        boolean belowMoved = below != mGroundInkBelow || belowTop != mGroundInkBelowTop;
         if (key != mGroundInkKey || chromeKey != mGroundInkChromeKey || bareBlur != mGroundInkBareBlurDp
-                || mLiveBlur != mGroundInkLive) {
+                || belowMoved || mLiveBlur != mGroundInkLive) {
             mGroundInkKey = key;
             mGroundInkChromeKey = chromeKey;
+            mGroundInkBelow = below;
+            mGroundInkBelowTop = belowTop;
             mGroundInkBareBlurDp = bareBlur;
             mGroundInkLive = mLiveBlur;
             if (mChrome != null) mChrome.ink().invalidate();
+            if (belowMoved && mControlBar != null) mControlBar.reink();
         }
+        syncNavigationIcons();
         // The keyboard's frame follows a blurrier bare window in and out (inAppKeyboardFrameBlurDp):
         // asked once per change, and only of a keyboard up; one coming up is dressed as it stands.
         int keyboardFrameBlur = inAppKeyboardFrameBlurDp();
@@ -6311,6 +6326,37 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP
                     | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
         }
+    }
+
+    /** Whether the navigation bar's buttons are dark now ({@link #syncNavigationIcons}). */
+    private boolean mNavigationIconsDark;
+
+    /** Whether the navigation bar stands at a side of the screen, on a phone turned sideways. */
+    private boolean mNavigationAtSide;
+
+    /** The navigation bar moved: a Linux window's colour under it leaves a bar at the side its own column. */
+    private void noteNavigationSides(@NonNull androidx.core.graphics.Insets bar) {
+        mNavigationAtSide = bar.left > 0 || bar.right > 0;
+        com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+        if (strip == null) return;
+        strip.setBelowSides(bar.left, bar.right);
+        syncNavigationIcons();
+    }
+
+    /**
+     * Android's navigation buttons read on a light keyboard's screen: dark while the colour they
+     * stand on is a light Linux window's, the one under a lone window or, in Docked, the
+     * keyboard's own sheet, which runs to the screen's edge. Else white as ever.
+     */
+    private void syncNavigationIcons() {
+        int on = mGroundStrip == null || mNavigationAtSide ? 0 : mGroundStrip.below();
+        if (on == 0 && !mNavigationAtSide && !isFloatingStyle() && mKeyboardColours.underStays()
+            && mKeyboardColours.under() >= 0.5f) on = mKeyboardBedColour;
+        boolean dark = on != 0 && androidx.core.graphics.ColorUtils.calculateLuminance(on) > 0.5d;
+        if (dark == mNavigationIconsDark || getWindow() == null) return;
+        mNavigationIconsDark = dark;
+        WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+            .setAppearanceLightNavigationBars(dark);
     }
 
     /** Per frame of a stack move: the Wallpaper tint follows the Workspace; nothing is allocated. */
@@ -9012,6 +9058,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void applyInAppKeyboardSurfaceState(@NonNull ChromeSpec state) {
         diagStackLook(state);
+        syncKeyboardColours();
         mKeyboardBandAskedThisPass = false;
         Trace.beginSection("Chrome.kb.host");
         applyInAppKeyboardHostMaterial(state);
@@ -9274,6 +9321,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         float cornerRadiusPx = !capsule ? 0f : keyboardClip != null ? keyboardClip.radius
             : mDock.resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE);
         applyInAppKeyboardSurfaceClip(surfaceHost, capsule, cornerRadiusPx);
+        keyboardBed().setCard(capsule ? cornerRadiusPx : -1f);
         // A floating keyboard wears its glass on its card's frame, handle row and keys in one
         // material, and paints nothing inside the card. A split keyboard is painted as the docked
         // one is; only its keys part.
@@ -9397,6 +9445,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (frame == null) return false;
         if (keysHost.getBackground() != null) keysHost.setBackground(null);
         float radiusPx = frame.getResources().getDimension(R.dimen.floating_keyboard_card_radius);
+        keyboardBed().setCard(radiusPx);
         setKeyboardHostBackground(frame,
             buildInAppKeyboardSurfaceBackground(state, frame, true, radiusPx, true));
         mFloatingGlassDressed = true;
@@ -9411,6 +9460,105 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mKeyboardHostBackground.release();
         mKeyboardHostInner = null;
         frame.setBackgroundResource(R.drawable.floating_keyboard_card);
+    }
+
+    /** Whether the drawer takes the keys now ({@link #applyInAppKeyboardTypingClaim}). */
+    private boolean mDrawerTypes;
+
+    /**
+     * The keyboard in the colours of the Linux window it types into: its card, the screen under
+     * the window and the keys. The rule and the fade are its own; this is where they land.
+     */
+    private final com.termux.app.terminal.inappkeyboard.KeyboardColours mKeyboardColours =
+        new com.termux.app.terminal.inappkeyboard.KeyboardColours(
+            new com.termux.app.terminal.inappkeyboard.KeyboardColours.Host() {
+                @Override public long typedWindow() {
+                    if (mTilingDesktop == null || mTilingLinuxContent == null || mDrawerTypes
+                        || !mTilingDesktop.isWorkspaceInFront()
+                        || (mOverview != null && mOverview.isStackOpen())) return 0L;
+                    return mTilingLinuxContent.focusedLinuxId();
+                }
+                @Override public boolean keyboardShown() { return isInAppKeyboardShown(); }
+                @Override public boolean keyboardStands() {
+                    return !isKeyboardFloating() && (mKeyboardSwipeTravel || isInAppKeyboardShown());
+                }
+                @Override public boolean ownColours() {
+                    return mInAppKeyboard == null || mInAppKeyboard.hasOwnColours();
+                }
+                @Nullable @Override public String theme() {
+                    return mPreferences == null ? null : mPreferences.getInAppKeyboardTheme();
+                }
+                @Override public boolean animates() {
+                    return !isReducedMotionEnabled() && android.animation.ValueAnimator.areAnimatorsEnabled();
+                }
+                @Override public void follow(long id, boolean live) {
+                    if (mLinuxWindows != null) mLinuxWindows.followPicture(id, live);
+                }
+                @Override public void wear(
+                        @Nullable com.termux.app.terminal.inappkeyboard.ScreenColours colours, boolean fades) {
+                    if (mInAppKeyboard != null) mInAppKeyboard.setScreenColours(colours, fades);
+                }
+                @Override public void show(int bed, int edge, float share, float t) {
+                    showKeyboardColours(bed, edge, share, t);
+                }
+                @Override public void showUnder() { showBelowKeyboardWindow(); }
+            });
+
+    @Nullable private com.termux.app.chrome.KeyboardBed mKeyboardBed;
+    /** The bed's colours as last shown; what the screen under the window wears too. */
+    private int mKeyboardBedColour;
+    private int mKeyboardBedEdge;
+
+    @NonNull
+    private com.termux.app.chrome.KeyboardBed keyboardBed() {
+        if (mKeyboardBed == null) mKeyboardBed = new com.termux.app.chrome.KeyboardBed(dpToPx(1));
+        return mKeyboardBed;
+    }
+
+    /** What the keyboard types into, or whether it is up, may have changed. */
+    private void syncKeyboardColours() {
+        mKeyboardColours.sync();
+        showBelowKeyboardWindow();
+    }
+
+    /** One step of the keyboard's colours ({@link com.termux.app.terminal.inappkeyboard.KeyboardColours.Host#show}). */
+    private void showKeyboardColours(int bed, int edge, float share, float t) {
+        mKeyboardBedColour = bed;
+        mKeyboardBedEdge = edge;
+        if (keyboardBed().set(bed, edge, share)) {
+            View host = com.termux.app.chrome.KeyboardSheetLook.dressTarget(
+                findViewById(R.id.inapp_keyboard_view_host), mFloatingKeyboardFrame, isKeyboardFloating());
+            if (host != null && (host != mFloatingKeyboardFrame || mFloatingGlassDressed))
+                host.setBackground(mKeyboardSheet.dress(keyboardBed().dress(mKeyboardHostInner)));
+        }
+        showBelowKeyboardWindow();
+        if (mInAppKeyboard == null) return;
+        if (t < 1f) {
+            mInAppKeyboard.setGlassBlend(t);
+            return;
+        }
+        mInAppKeyboard.applyScreenColours();
+        // The Dock stands on the same colour, and the keyboard's own glass is judged again without it.
+        syncGroundInk();
+        syncKeyboardGrip();
+        if (mChrome != null) mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP
+            | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+    }
+
+    /**
+     * The screen under a lone Linux window in the keyboard's colour, as far as it is there
+     * ({@link com.termux.app.terminal.inappkeyboard.KeyboardColours#under}).
+     */
+    private void showBelowKeyboardWindow() {
+        com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+        if (strip == null) return;
+        float share = mKeyboardColours.under();
+        boolean stays = mKeyboardColours.underStays();
+        int before = strip.below();
+        strip.setBelow(share > 0f || stays ? mKeyboardBedColour : 0, mKeyboardBedEdge, share, stays);
+        armWorkspaceGround();
+        if ((before == 0) != (strip.below() == 0)) syncGroundInk();
+        syncNavigationIcons();
     }
 
     /** The frost under the keyboard on a Display page (the glass service's Compositor kind); made on first use. */
@@ -9634,7 +9782,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The keys' host under a Floating card paints nothing.
             if (host.getBackground() != null) host.setBackground(null);
         } else {
-            host.setBackground(mKeyboardSheet.dress(mKeyboardHostInner));
+            host.setBackground(mKeyboardSheet.dress(keyboardBed().dress(mKeyboardHostInner)));
         }
         // The card's top moves to the keyboard's own while it wears the sheet, and back.
         if (host.getOutlineProvider() == mKeyboardOutline
@@ -10037,7 +10185,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mKeyboardHostBackground.release();
         mKeyboardHostInner = background;
         // Under an open drawer the host wears the sheet's glass over this (KeyboardSheetSkin).
-        surfaceHost.setBackground(mKeyboardSheet.dress(background));
+        surfaceHost.setBackground(mKeyboardSheet.dress(keyboardBed().dress(background)));
     }
 
     /**
@@ -16326,6 +16474,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // policy - the dock button, the keyboard's hide key, a tool, the wall paging, a
         // preference - is the user's doing to that policy, and reaches it from here alone.
         mInAppKeyboard.setVisibilityListener(shown -> {
+            syncKeyboardColours();
             // A dictation from the voice key belongs to the keyboard that started it: down goes the
             // keyboard, off goes the microphone, and the text waits in the panel. (Focus hides are
             // caught by the session's own level tick.) The Dictate key's runs on without one.
@@ -25630,6 +25779,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // cursor follows (without the launcher's keyboard their own doors tell it).
         syncTrackpadSheet();
         if (mInAppKeyboard == null) return;
+        mDrawerTypes = drawer;
+        syncKeyboardColours();
         // The quick reply's card stands over everything else that types: its field takes the keys.
         android.widget.EditText quickReply = mControlBar == null ? null : mControlBar.quickReplyField();
         if (quickReply != null) {
@@ -29036,6 +29187,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.terminal.inappkeyboard.KeyboardTravelGate.Why.NOT_LAID_OUT);
             return 0;
         }
+        syncKeyboardColours();
         setKeyboardSwipeTravel(up ? 1f : 0f);
         return travelPx;
     }
@@ -29185,6 +29337,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mGeometry.endBatch();
         }
         if (contentPreRolled) finishTravelContentResizeAfterLayout(gridHold);
+        syncKeyboardColours();
         mChrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
         // A Dock window's rename field stands clear of the Dock where the keyboard left it.
         if (mRenameCoordinator != null && mRenameCoordinator.isActive()) mRenameCoordinator.reposition();
@@ -33208,6 +33361,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mLinuxWindows.setEdgeRowListener((id, top, bottom) -> {
             if (mTilingDesktop != null) mTilingDesktop.linuxEdgeRows(id, top, bottom);
         });
+        mLinuxWindows.setPictureListener(new com.termux.app.wayland.LinuxWindowsController.PictureListener() {
+            @Override public void pictureChanged(long id, int width, int height, @NonNull int[] argb) {
+                mKeyboardColours.pictureChanged(id, width, height, argb);
+            }
+            @Override public void pictureGone(long id) {
+                mKeyboardColours.forget(id);
+            }
+        });
         mLinuxWindows.setReplayEndedListener(() -> {
             if (mTilingDesktop != null) mTilingDesktop.linuxReplayEnded();
         });
@@ -37067,7 +37228,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }));
         mControlBar.setFrequentHost(new FrequentAppsHost());
         mControlBar.setOnSheetBehindKeyboardChanged(this::onSheetBehindKeyboardChanged);
-        mControlBar.setTintSource(this::controlBarTint);
+        mControlBar.setTintSource(() -> controlBarTint(false), () -> controlBarTint(true));
         // A window's Rename: the launcher's own rename chip, typed with the in-app keyboard, never a system dialog.
         mControlBar.setNameAsker((current, inWindow, named) -> getRenameCoordinator().begin(
             com.termux.app.terminal.rename.TerminalRenameTarget.WINDOW,
@@ -38563,10 +38724,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @androidx.annotation.ColorInt
     private int controlBarInk() {
+        return controlBarInk(false);
+    }
+
+    /** {@link #controlBarInk()}; with {@code top}, for the row at the top of the screen ({@link #controlBarFace}). */
+    @androidx.annotation.ColorInt
+    private int controlBarInk(boolean top) {
         int theme = MaterialColors.getColor(TermuxActivity.this,
             com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
         if (mChrome == null) return theme;
-        return controlBarTinted(theme).ink;
+        return controlBarTinted(theme, top).ink;
     }
 
     /**
@@ -38574,16 +38741,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * bar over its glass: worked out at rest from the kept face, never in a crossing's frames.
      */
     @androidx.annotation.ColorInt
-    private int controlBarTint() {
+    private int controlBarTint(boolean top) {
         if (mChrome == null) return 0;
         return controlBarTinted(MaterialColors.getColor(TermuxActivity.this,
-            com.google.android.material.R.attr.colorOnSurface, Color.WHITE)).layer;
+            com.google.android.material.R.attr.colorOnSurface, Color.WHITE), top).layer;
     }
 
     @NonNull
     private com.termux.app.controlbar.ControlBarTint.Result controlBarTinted(
-            @androidx.annotation.ColorInt int themeInk) {
-        return com.termux.app.controlbar.ControlBarLegibility.tinted(controlBarFace(),
+            @androidx.annotation.ColorInt int themeInk, boolean top) {
+        return com.termux.app.controlbar.ControlBarLegibility.tinted(controlBarFace(top),
             controlBarTintColour(), themeInk, mChrome.ink().target(OnGlass.TARGET_BODY_TEXT),
             controlBarDeepen());
     }
@@ -38644,18 +38811,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return trmxTintedGlass(looks.tint()).tintBase(looks.tintAmountPercent()) & 0x00FFFFFF;
     }
 
-    /** The face under the bar's glass on the page under it, kept per page; transparent for none. */
+    /**
+     * The face under the bar's glass on the page under it, kept per page; transparent for none.
+     * The Dock's, and the row's at the {@code top} of the screen too, but for the colour of a
+     * Linux window's keyboard ({@link com.termux.app.chrome.GroundStripView#belowAt}), which only
+     * the Dock stands on.
+     */
     @androidx.annotation.ColorInt
-    private int controlBarFace() {
+    private int controlBarFace(boolean top) {
         if (mControlBar == null || mPreferences == null || mChrome == null) return 0;
         View bar = mControlBar.view();
         if (bar.getWidth() <= 0 || bar.getHeight() <= 0) return 0;
         syncLegibilityCrossing();
         bar.getLocationOnScreen(mControlBarAt);
         int left = mControlBarAt[0];
-        int top = mControlBarAt[1];
+        int upper = mControlBarAt[1];
         int right = left + bar.getWidth();
-        int bottom = top + bar.getHeight();
+        int bottom = upper + bar.getHeight();
         com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.DOCK);
         int opacity = worn.opacityPercent;
         int blur = worn.blurDp;
@@ -38665,14 +38837,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.wall.PageRef here = endpointPageOf(mLastWallPage);
         long page = legibilityKey(here);
         int look = com.termux.app.controlbar.ControlBarLegibility.look(opacity, blur, tint, tintBase);
+        // Over a Linux window's keyboard the bar stands on that window's colour, not on the wallpaper.
+        Rect stands = new Rect(left, upper, right, bottom);
+        int below = mGroundStrip == null ? 0 : mGroundStrip.belowAt(stands);
+        if (top && below != 0) {
+            return mGroundStrip.readWithoutBelow(() -> mChrome.ink().faceUnderGlass(
+                GlassBackdropCache.Band.DOCK, stands, opacity / 100f, tintBase));
+        }
+        int lookHere = below == 0 ? look : look * 31 + below;
         com.termux.app.glass.LegibilityStore store = mGlass.legibility();
         // The frame is sampled at screen x plus the wallpaper's pan: each page at its own.
         com.termux.app.controlbar.ControlBarLegibility.RectMeasure measure = (l, t, r, b) ->
             mChrome.ink().faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(l, t, r, b),
                 opacity / 100f, tintBase);
         java.util.List<Integer> homeIds = wallPages().homePageIdsForRepository();
-        int face = com.termux.app.controlbar.ControlBarLegibility.face(store, page, left, top, right,
-            bottom, look, wallpaperPanAtRestPx(here, homeIds), measure);
+        int face = com.termux.app.controlbar.ControlBarLegibility.face(store, page, left, upper, right,
+            bottom, lookHere, wallpaperPanAtRestPx(here, homeIds), measure);
         // Every Home page a swipe from here can reach is measured once at rest, before its first
         // crossing, so the crossing blends two kept faces (ADR 0029 section 9), each at its own
         // place on a panning wallpaper.
@@ -38682,7 +38862,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.wall.PageRef.of(com.termux.app.page.PageKind.HOME, id);
                 if (legibilityKey(other) == page) continue;
                 com.termux.app.controlbar.ControlBarLegibility.prepare(store, legibilityKey(other),
-                    left, top, right, bottom, look, wallpaperPanAtRestPx(other, homeIds), measure);
+                    left, upper, right, bottom, look, wallpaperPanAtRestPx(other, homeIds), measure);
             }
         }
         return face;
@@ -38905,6 +39085,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return controlBarInk();
         }
 
+        @Override public int topInk() {
+            return controlBarInk(true);
+        }
+
         @Override public int accent() {
             return resolveAzGestureAccentColor();
         }
@@ -39088,12 +39272,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The floating card's handle follows the same inks, so a theme, scheme or accent change
         // reaches it where it reaches the docked grip.
         com.termux.app.controlbar.KeyboardHandleDrawable floatingArt = mFloatingHandleArt;
-        if (floatingArt != null) floatingArt.setInks(controlBarInk(), resolveAzGestureAccentColor());
+        // On a Linux window's colours it is drawn in theirs, as the keys are.
+        com.termux.app.terminal.inappkeyboard.ScreenColours screen = mKeyboardColours.worn();
+        int handleInk = screen != null ? screen.ink : controlBarInk();
+        int handleAccent = screen != null ? screen.accent : resolveAzGestureAccentColor();
+        if (floatingArt != null) floatingArt.setInks(handleInk, handleAccent);
         com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
         if (grip == null) return;
         // A floating keyboard wears its own handle in its card; the peek card still stands for it away.
         boolean shown = mControlBar != null && mControlBar.keyboardGripShown() && !isKeyboardFloating();
-        if (shown) grip.setInks(controlBarInk(), resolveAzGestureAccentColor());
+        if (shown) grip.setInks(handleInk, handleAccent);
         grip.setShown(shown);
     }
 

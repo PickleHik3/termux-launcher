@@ -50,6 +50,16 @@ public final class WorkspaceGround {
         return dx * dx + dy * dy <= r * r;
     }
 
+    /** The lowest bottom edge of the first {@code count} holes, in screen px; NaN with none. */
+    public static float lowestBottom(@NonNull float[] holes, int count) {
+        float lowest = Float.NaN;
+        for (int i = 0; i < count; i++) {
+            float bottom = holes[i * HOLE_STRIDE + 3];
+            if (Float.isNaN(lowest) || bottom > lowest) lowest = bottom;
+        }
+        return lowest;
+    }
+
     /**
      * Adds hole {@code i} of {@code holes} to {@code into}: its rounded rect alone in an empty
      * path, which the GPU clips by itself where a shape of several is drawn into a mask first.

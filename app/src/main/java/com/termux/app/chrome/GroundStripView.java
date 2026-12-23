@@ -463,6 +463,135 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return mStack;
     }
 
+    /** The colour the screen takes under a bare window ({@link #setBelow}), and how much of it; 0 for none. */
+    private int mBelow;
+    private int mBelowEdge;
+    private float mBelowShare;
+    private boolean mBelowStays;
+    @NonNull private final Paint mBelowEdgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final android.graphics.Outline mBelowOutline = new android.graphics.Outline();
+    @NonNull private final Rect mBelowCard = new Rect();
+    /** Where the windows end on screen, px: the colour stands from here down. NaN before any is told. */
+    private float mBelowTop = Float.NaN;
+    /** The lowest they ended since the colour came in sight: down to here it is whole. */
+    private float mBelowWholeTo = Float.NaN;
+    /** What the colour leaves of the screen at its left and right, px ({@link #setBelowSides}). */
+    private int mBelowSideLeft;
+    private int mBelowSideRight;
+
+    /**
+     * Keeps {@link #setBelow}'s colour out of {@code left} and {@code right} px at the screen's
+     * sides: the navigation bar's column on a phone turned sideways, whose buttons stand on the
+     * wallpaper beside the window too and wear one ink.
+     */
+    public void setBelowSides(int left, int right) {
+        if (left == mBelowSideLeft && right == mBelowSideRight) return;
+        mBelowSideLeft = left;
+        mBelowSideRight = right;
+        if (belowInSight()) stackChanged();
+    }
+
+    /**
+     * Fills the screen under the bare window in front, to the screen's bottom edge, with
+     * {@code color} at {@code share} (0..1): the keyboard typing into a Linux app's window stands
+     * on that window's own colour. The glass standing there draws it too, with a hairline in
+     * {@code edge} round a card ({@link #edgeBelow}). Nothing under windows side by side, which
+     * the wallpaper shows between. What the window leaves as it makes room for the keyboard wears
+     * it whole at once, at any share. {@code stays} while the colour is there to stay, however little
+     * of it shows yet: what stands on it takes its ink from it, and no longer as it goes.
+     */
+    public void setBelow(int color, int edge, float share, boolean stays) {
+        float held = (color >>> 24) == 0 ? 0f : Math.max(0f, Math.min(1f, share));
+        mBelowStays = stays;
+        if (color == mBelow && edge == mBelowEdge && held == mBelowShare) return;
+        boolean was = belowInSight();
+        mBelow = color;
+        mBelowEdge = edge;
+        mBelowShare = held;
+        if (!was && !belowInSight()) return;
+        followHoles();
+        if (!was) mBelowWholeTo = mBelowTop;
+        stackChanged();
+    }
+
+    /**
+     * The colour that stays under the bare window ({@link #setBelow}); 0 for none, or while no
+     * bare window is in front. What stands there takes its ink from it.
+     */
+    public int below() {
+        return mBelowStays && mStackBare >= 0.5f && mStackShare >= 0.5f ? mBelow : 0;
+    }
+
+    /** {@link #below} where it reaches {@code screenRect}, the window ending above its middle; else 0. */
+    public int belowAt(@NonNull Rect screenRect) {
+        return screenRect.exactCenterY() >= mBelowTop ? below() : 0;
+    }
+
+    /** What {@code read} answers with no colour under the window: for chrome that does not stand there. */
+    public int readWithoutBelow(@NonNull java.util.function.IntSupplier read) {
+        boolean stays = mBelowStays;
+        mBelowStays = false;
+        try {
+            return read.getAsInt();
+        } finally {
+            mBelowStays = stays;
+        }
+    }
+
+    /** Where {@link #below} starts on screen, px; 0 for none. It follows the window one step before a frame draws. */
+    public int belowTop() {
+        return below() == 0 || Float.isNaN(mBelowTop) ? 0 : Math.round(mBelowTop);
+    }
+
+    /**
+     * The hairline round {@code card}, a rounded glass standing wholly under the window: its own
+     * rim is in the picture that colour covers. Allocates nothing.
+     */
+    void edgeBelow(@NonNull Canvas canvas, @NonNull View card, int alpha) {
+        if (!belowInSight() || !card.getClipToOutline() || card.getOutlineProvider() == null) return;
+        card.getLocationOnScreen(mGlassAt);
+        if (!(mGlassAt[1] >= mBelowTop)) return;
+        mBelowOutline.setEmpty();
+        card.getOutlineProvider().getOutline(card, mBelowOutline);
+        float radius = mBelowOutline.getRadius();
+        if (!(radius > 0f) || !mBelowOutline.getRect(mBelowCard)) return;
+        float width = getResources().getDisplayMetrics().density;
+        float in = width / 2f;
+        mBelowEdgePaint.setStyle(Paint.Style.STROKE);
+        mBelowEdgePaint.setStrokeWidth(width);
+        mBelowEdgePaint.setColor(GlassGround.faded(mBelowEdge, belowAlpha() * alpha / 255));
+        canvas.drawRoundRect(mBelowCard.left + in, mBelowCard.top + in, mBelowCard.right - in,
+            mBelowCard.bottom - in, radius - in, radius - in, mBelowEdgePaint);
+    }
+
+    /** Fills the rect of {@code canvas}, whose origin is {@code at} on screen, where {@link #setBelow}'s colour stands. */
+    private void drawBelow(@NonNull Canvas canvas, float left, float top, float right, float bottom,
+                           @NonNull int[] at, int alpha, @NonNull Paint paint) {
+        int screenTop = at[1];
+        float from = Math.max(top, mBelowTop - screenTop);
+        left = Math.max(left, mBelowSideLeft - at[0]);
+        right = Math.min(right, getRootView().getWidth() - mBelowSideRight - at[0]);
+        if (!(from < bottom) || !(left < right)) return;
+        float wholeTo = Math.max(from, Math.min(bottom, mBelowWholeTo - screenTop));
+        if (wholeTo > from) {
+            float whole = 255f * mStackBare * Math.max(0f, Math.min(1f, mStackShare));
+            paint.setColor(GlassGround.faded(mBelow, Math.round(whole) * alpha / 255));
+            canvas.drawRect(left, from, right, wholeTo, paint);
+        }
+        if (wholeTo < bottom) {
+            paint.setColor(GlassGround.faded(mBelow, belowAlpha() * alpha / 255));
+            canvas.drawRect(left, wholeTo, right, bottom, paint);
+        }
+    }
+
+    private int belowAlpha() {
+        return Math.round(255f * mBelowShare * mStackBare * Math.max(0f, Math.min(1f, mStackShare)));
+    }
+
+    private boolean belowInSight() {
+        return mStack != null && belowAlpha() > 0;
+    }
+
     /** Chrome pictures' recordings of the stack, kept at the share as it moves. */
     @NonNull private final Set<RenderNode> mWeighed =
         Collections.newSetFromMap(new WeakHashMap<>());
@@ -587,7 +716,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * tint is in sight and windows are told.
      */
     public boolean followsHoles() {
-        return tintInSight() && (mHoles != null || hasChromeCards());
+        return (tintInSight() || belowInSight()) && (mHoles != null || hasChromeCards());
     }
 
     /**
@@ -597,7 +726,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      */
     public void followHoles() {
         Holes holes = mHoles;
-        if (!tintInSight()) return;
+        if (!tintInSight() && !belowInSight()) return;
         if (holes == null && !hasChromeCards()) {
             // The last hole went: the tint closes over where it stood.
             if (mHoleCount == 0) return;
@@ -618,7 +747,13 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         mHoleCount = count;
         mWindowHoleCount = windows;
         mTintPathStale = true;
-        invalidate();
+        float top = windows == 0 ? mBelowTop : WorkspaceGround.lowestBottom(mHoleNow, windows);
+        boolean belowMoved = Float.compare(top, mBelowTop) != 0;
+        mBelowTop = top;
+        mBelowWholeTo = Float.isNaN(mBelowWholeTo) ? top : Math.max(mBelowWholeTo, top);
+        // The glass under the window draws that colour too, from the same edge.
+        if (belowMoved && belowInSight()) stackChanged();
+        else invalidate();
     }
 
     private void recompute() {
@@ -742,6 +877,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             mBareGlassAsTint = false;
             canvas.restore();
         }
+        if (belowInSight()) drawBelow(canvas, left, top, right, bottom, mGlassAt, alpha, mGlassPaint);
         return glassLeftInWall;
     }
 
@@ -752,7 +888,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
 
     /** Whether the strip is showing and has a ground for a glass to draw ({@link #drawUnder}). */
     boolean groundInSight() {
-        return getVisibility() == View.VISIBLE && (mBands.count() > 0 || tintInSight());
+        return getVisibility() == View.VISIBLE
+            && (mBands.count() > 0 || tintInSight() || belowInSight());
     }
 
     /** How many bands the strip holds now: 1 at rest, more while a seam is in view. */
@@ -767,7 +904,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      */
     @Override
     public boolean groundsDiffer() {
-        if (tintInSight()) return true;
+        if (tintInSight() || belowInSight()) return true;
         for (int i = 1; i < mStops; i++) {
             if (mGrounds[i] != mGrounds[0]) return true;
         }
@@ -829,7 +966,10 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             glassBlurDp <= mBareGlassBlurDp, onWindow ? mWindowGround : mStackColor,
             onWindow ? 255 : mBareGlassAlpha);
         if (chrome && !onWindow) tint = GlassGround.faded(tint, chromeTintAlpha());
-        return WorkspaceGround.over(tint, band);
+        int ground = WorkspaceGround.over(tint, band);
+        // Read as it will stand, not at the fade's share: the ink is chosen once, for the rest.
+        int below = belowAt(screenRect);
+        return below != 0 ? WorkspaceGround.over(below, ground) : ground;
     }
 
     /**
@@ -948,6 +1088,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
                 }
             }
         }
+        if (belowInSight()) drawBelow(canvas, left, top, right, bottom, mOwn, 255, mPaint);
     }
 
     /**

@@ -96,6 +96,9 @@ same way: paste puts it in once, then the key goes back to the clipboard. Paste 
 - **Settings → Keyboard & input → Keyboard style** ("Theme, key colours and typeface") holds a live
   preview, the colour groups (**Key fill**, **Border**, **Label**, **Corner labels**, **Bottom
   label**, **Background**), swatches you tap or drag across keys to paint them, and a hex editor.
+- Typing into a Linux app or desktop on Wayland Display, the keyboard takes its colours from that
+  window. A keyboard you painted yourself keeps your colours, and a **Light** or **Dark** theme
+  stays light or dark.
 - **Font**, on the same page: **Choose font file…** takes a TTF or OTF file from internal storage;
   **Use system default** goes back. With a custom font the space bar's icons keep the bundled
   symbols font.

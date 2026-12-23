@@ -81,10 +81,13 @@ public final class KeyPopupController implements Keyboard2View.KeyPopupListener 
         return mEnabled;
     }
 
-    /** Re-reads the Material roles and the phone's animation setting. */
-    public void refresh() {
+    /**
+     * Re-reads the Material roles, or takes {@code colours} where the keyboard wears a window's,
+     * and the phone's animation setting.
+     */
+    public void refresh(@Nullable ScreenColours colours) {
         Context context = mHost.getContext();
-        mOverlay.setPalette(KeyPopupPalette.resolve(context));
+        mOverlay.setPalette(colours == null ? KeyPopupPalette.resolve(context) : KeyPopupPalette.of(colours));
         mOverlay.setReducedMotion(ReducedMotion.isEnabled(context));
         mOverlay.setTypefaces(mKeyboardView.labelFont(), Theme.getKeyFont(context),
             mKeyboardView.symbolFont());

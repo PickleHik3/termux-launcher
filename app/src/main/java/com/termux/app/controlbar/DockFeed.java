@@ -70,14 +70,27 @@ final class DockFeed {
         }
     }
 
-    /** The two inks a page's face asks for. */
+    /** The inks a page's face asks for; the top spot's own where the Dock stands on something it does not. */
     static final class Inks {
         final int ink;
+        final int topInk;
         final int accent;
 
-        Inks(int ink, int accent) {
+        Inks(int ink, int topInk, int accent) {
             this.ink = ink;
+            this.topInk = topInk;
             this.accent = accent;
+        }
+    }
+
+    /** The tint correction layers under those inks: the Dock's and the top spot's. */
+    static final class Tints {
+        final int dock;
+        final int top;
+
+        Tints(int dock, int top) {
+            this.dock = dock;
+            this.top = top;
         }
     }
 
@@ -133,7 +146,7 @@ final class DockFeed {
         if (view.topSpot() != null && rows != null && !rows.equals(view.buttonRows())) view.setButtonRows(rows);
     });
     final Slot<Inks> inks;
-    final Slot<Integer> tint;
+    final Slot<Tints> tint;
     final Slot<String> clockFace = slot(ControlBarView::setClockFace);
     final Slot<String> navigationLook = slot(ControlBarView::setNavigationLook);
     /** The Dock's deck and the top spot's, when Pinned apps stand in the top row, wear one look. */
@@ -177,10 +190,10 @@ final class DockFeed {
      * read afresh by a view that attaches and by {@link Slot#refresh}: their values are the
      * host's and the pane's to say, not ones a setter keeps.
      */
-    DockFeed(@NonNull Supplier<Inks> inkSource, @NonNull Supplier<Integer> tintSource,
+    DockFeed(@NonNull Supplier<Inks> inkSource, @NonNull Supplier<Tints> tintSource,
              @NonNull Supplier<Boolean> keyTargetSource, @NonNull Supplier<Set<ControlBarTool>> litToolsSource) {
-        inks = slot((view, i) -> view.setInks(i.ink, i.accent), inkSource);
-        tint = slot(ControlBarView::setTint, tintSource);
+        inks = slot((view, i) -> view.setInks(view.topSpot() == null ? i.ink : i.topInk, i.accent), inkSource);
+        tint = slot((view, t) -> view.setTint(view.topSpot() == null ? t.dock : t.top), tintSource);
         keyTarget = slot(ControlBarView::setKeyTarget, keyTargetSource);
         litTools = slot(ControlBarView::setLitTools, litToolsSource);
         // The glyphs object is shared: only the bar showing it sets its values, so the top spot
@@ -228,13 +241,20 @@ final class DockFeed {
         for (int i = 0; i < mViews.size(); i++) step.on(mViews.get(i));
     }
 
-    /** A crossing's frame: the ink as blended now, not kept. */
+    /** A crossing's frame: the ink as blended now, not kept. A top spot in an ink of its own keeps it to the landing. */
     void showInk(int ink) {
-        for (int i = 0; i < mViews.size(); i++) mViews.get(i).setInk(ink);
+        boolean own = topInksItself();
+        for (int i = 0; i < mViews.size(); i++) if (!own || mViews.get(i).topSpot() == null) mViews.get(i).setInk(ink);
     }
 
-    /** A crossing's frame: the tint layer as blended now, not kept. */
+    /** A crossing's frame: the tint layer as blended now, not kept; as {@link #showInk}. */
     void showTint(int tint) {
-        for (int i = 0; i < mViews.size(); i++) mViews.get(i).setTint(tint);
+        boolean own = topInksItself();
+        for (int i = 0; i < mViews.size(); i++) if (!own || mViews.get(i).topSpot() == null) mViews.get(i).setTint(tint);
+    }
+
+    private boolean topInksItself() {
+        Inks now = inks.mValue;
+        return now != null && now.topInk != now.ink;
     }
 }

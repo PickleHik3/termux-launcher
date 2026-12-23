@@ -213,6 +213,7 @@ public final class GroundUnderGlass extends Drawable {
         if (bounds.isEmpty()) return;
         strip.drawUnder(canvas, host, bounds.left, bounds.top, bounds.right, bounds.bottom,
             mAlpha, mChrome, mOwnBlurDp, mBendingFrameBlurDp);
+        strip.edgeBelow(canvas, host, mAlpha);
     }
 
     /** A stack's one alpha (a fade, {@link GlassStack#applyStackAlpha}) fades the ground too. */
