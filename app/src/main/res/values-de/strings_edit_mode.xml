@@ -64,7 +64,6 @@
     <string name="edit_mode_edge_width">Randbreite</string>
     <string name="edit_mode_grain">Körnung</string>
     <string name="edit_mode_look_prism">Prisma</string>
-    <string name="edit_mode_look_minimal">Minimal</string>
     <string name="edit_mode_all_settings">Alle Einstellungen</string>
     <string name="edit_mode_readable_glass">Dichteres Glas hinter Text</string>
     <string name="edit_mode_android_high_contrast">Text mit hohem Kontrast ist in den Android-Einstellungen an, deshalb behält Text den stärksten Kontrast und dichteres Glas.</string>

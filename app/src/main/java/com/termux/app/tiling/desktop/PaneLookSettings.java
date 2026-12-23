@@ -72,20 +72,11 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     @Override public boolean titleBarOff() { return mPreferences.isTrmxWindowsTitleBarOff(); }
 
-    /** Minimal leaves a lone pane bare whatever the setting, which another Look finds as it was. */
-    @Override public boolean frameSinglePane() {
-        return mPreferences.isTrmxWindowsFrameSinglePane() && titleOfLonePane();
-    }
+    @Override public boolean frameSinglePane() { return mPreferences.isTrmxWindowsFrameSinglePane(); }
 
-    @Override public boolean frameSingleDisplay() {
-        return mPreferences.isTrmxWindowsFrameSingleDisplay() && titleOfLonePane();
-    }
+    @Override public boolean frameSingleDisplay() { return mPreferences.isTrmxWindowsFrameSingleDisplay(); }
 
     @Override public boolean linuxAppsAlone() { return mPreferences.isLinuxAppsAlone(); }
-
-    @Override public boolean titleOfLonePane() {
-        return !com.termux.app.look.TrmxLooks.MINIMAL.equals(mLooks.look());
-    }
 
     /** A tiled window's glass: the windows beside the content ({@code Wearer.TILED_WINDOW}). */
     @Override public int glassOpacity() {

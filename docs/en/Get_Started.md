@@ -94,7 +94,7 @@ earlier picks still count.
    downloads start after the guide ends.
 5. **Permissions**: one row per permission. A tap opens the phone's own screen; a tick shows what
    is allowed.
-6. **Appearance**: pick a Look (**Minimal**, **Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**), the
+6. **Appearance**: pick a Look (**Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**), the
    terminal's font and its text size, and see each on a sample terminal. **Wallpaper** opens the
    wallpaper picker. A font you do not have yet downloads after setup. This step has no **Skip**.
    If you are updating, it replaces your current look: each surface's Opacity and Blur and Global's

@@ -274,6 +274,7 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
         List<String> ids = lookIds();
         // Never stored: a new install's Look, Frosted (an older install was given its Clear by adoptLooks).
         if (id.isEmpty() && ids.contains(TrmxLooks.FROSTED)) return TrmxLooks.FROSTED;
+        if (TrmxLooks.RETIRED_MINIMAL.equals(id) && ids.contains(TrmxLooks.SOLID)) return TrmxLooks.SOLID;
         // A Look that is gone (Liquid, one of the retired wallpaper Looks): the first one, Clear.
         return ids.get(0);
     }

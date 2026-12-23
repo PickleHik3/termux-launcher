@@ -15,11 +15,6 @@ A **Look** is the glass every surface wears: the Dock, the keyboard, windows, sh
 widgets. On edit mode's Global card, swipe through the Looks one at a time, full size on the live
 desktop:
 
-- **Minimal**: opaque, with less around the terminal. Away from Home the Dock and the top row leave out
-  the readings, the pinned apps and the letters, and a single terminal has no frame, title or window
-  marks. The place chip, Search, the keyboard and the rest of your buttons stay. Titles and marks come
-  back with a second window, and everything comes back with another Look. Where the screen is wide
-  enough for two windows side by side, a single terminal keeps its frame and title.
 - **Clear**: clear glass with a visible edge.
 - **Frosted**: a blurred face.
 - **Tinted**: glass mixed with the accent colour.
@@ -124,8 +119,7 @@ it both, turn on, on the Workspace card:
 - **Frame a single terminal**, on the **Shape** tab, for terminals;
 - **Frame a single Display**, on the **Display** tab, for Linux apps and the X11 Display.
 
-The **Minimal** Look leaves a single window without a border either way, and a Linux app in the
-Display place always has one.
+A Linux app in the Display place always has them.
 
 ## Icon pack
 <!-- asked: how do I install a new icon pack | all my icons turned grey | change icon pack -->

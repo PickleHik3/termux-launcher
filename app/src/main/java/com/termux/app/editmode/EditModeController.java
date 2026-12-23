@@ -2704,7 +2704,7 @@ public final class EditModeController {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setBaselineAligned(false);
         ChipFit.even(row, false);
-        List<String> ids = com.termux.app.look.TrmxLooks.listed(mHost.looks().lookIds());
+        List<String> ids = mHost.looks().lookIds();
         for (int i = 0; i < ids.size(); i++) {
             String id = ids.get(i);
             LinearLayout cell = new LinearLayout(context);
@@ -6716,7 +6716,6 @@ public final class EditModeController {
             case TrmxLooks.TINTED: return context.getString(R.string.termux_surface_preset_stock);
             case TrmxLooks.SOLID: return context.getString(R.string.termux_surface_preset_solid);
             case TrmxLooks.PRISM: return context.getString(R.string.edit_mode_look_prism);
-            case TrmxLooks.MINIMAL: return context.getString(R.string.edit_mode_look_minimal);
             case TrmxLookStore.CUSTOM: return context.getString(R.string.termux_surface_preset_custom);
             default: return lookId;
         }

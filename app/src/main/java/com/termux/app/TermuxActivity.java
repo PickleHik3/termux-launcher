@@ -18582,10 +18582,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // the sheets' glass is built with: read again first (nothing when they did not
                 // move); the rest of the chrome redresses with the apply asked for below, once a frame.
                 if (mChrome != null) syncFancierGlassLook();
-                if (mControlBar != null) {
-                    mControlBar.setMinimal(wearsMinimal());
-                    mControlBar.restyle();
-                }
+                if (mControlBar != null) mControlBar.restyle();
                 if (mTilingDesktop != null) applyPaneLook();
                 if (mChrome == null) return;
                 // A fixed scheme's text stands on the windows' own Opacity and Tint.
@@ -19833,15 +19830,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private boolean azJoinsBarIn(@NonNull com.termux.app.controlbar.dock.DockLayoutKind kind) {
-        com.termux.app.controlbar.dock.DockLayout drawn = mControlBar == null ? null : mControlBar.dockLayout(kind);
         return mPreferences != null && mAzJoinedRowView != null
             && com.termux.app.controlbar.dock.AzEdgeMigration.BOTTOM.equals(
-                com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(drawn != null ? drawn
-                    : com.termux.app.controlbar.dock.DockLayoutStore.shared(this).current().of(kind)));
-    }
-
-    private boolean wearsMinimal() {
-        return com.termux.app.look.TrmxLooks.MINIMAL.equals(trmxLooks().look());
+                com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(
+                    com.termux.app.controlbar.dock.DockLayoutStore.shared(this).current().of(kind)));
     }
 
     /**
@@ -37214,7 +37206,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }, apps::warmAsync);
         // A Dock key on Home goes to the floating terminal holding the focus there.
         mControlBar.setHomeKeyTarget(() -> mPaneController != null && mPaneController.focusedHomeFloat() != null);
-        mControlBar.setMinimal(wearsMinimal());
         mControlBar.setDockLayouts(dockLayouts.current());
         // Dock buttons send through the old extra-keys strip's sender and open apps as pins do.
         mControlBar.setDockSender(new com.termux.app.controlbar.ControlBar.DockSender() {

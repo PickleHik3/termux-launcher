@@ -75,7 +75,6 @@
     <string name="edit_mode_grain">Grain</string>
     <string name="edit_mode_grain_stop">%1$d</string>
     <string name="edit_mode_look_prism">Prism</string>
-    <string name="edit_mode_look_minimal">Minimal</string>
     <string name="edit_mode_all_settings">All settings</string>
     <string name="edit_mode_readable_glass">Thicker glass behind text</string>
     <string name="edit_mode_android_high_contrast">High contrast text is on in Android settings, so text keeps the most contrast and thicker glass.</string>

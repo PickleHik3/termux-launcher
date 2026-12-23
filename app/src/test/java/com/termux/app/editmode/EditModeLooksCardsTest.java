@@ -337,7 +337,7 @@ public class EditModeLooksCardsTest {
         controller.open(Card.GLOBAL);
         idle();
         List<LookTileView> tiles = tiles(layer);
-        assertEquals("Minimal, Clear, Frosted, Tinted, Solid, Prism and Custom", 7, tiles.size());
+        assertEquals("Clear, Frosted, Tinted, Solid, Prism and Custom", 6, tiles.size());
         int top = screenTop(tiles.get(0));
         int right = screenLeft(layer) + layer.getWidth();
         int previousRight = Integer.MIN_VALUE;
@@ -345,7 +345,7 @@ public class EditModeLooksCardsTest {
             assertEquals("every tile stands in the one row", top, screenTop(tile));
             float density = layer.getResources().getDisplayMetrics().density;
             assertTrue("a tile is wide enough to read as glass (" + tile.getWidth() / density + " dp)",
-                tile.getWidth() >= 36 * density);
+                tile.getWidth() >= 40 * density);
             assertTrue("each tile stands after the one before", screenLeft(tile) >= previousRight);
             previousRight = screenLeft(tile) + tile.getWidth();
             assertTrue("the last tile ends on the screen at 360 dp", previousRight <= right);
@@ -354,7 +354,7 @@ public class EditModeLooksCardsTest {
                     up instanceof HorizontalScrollView || up.getClass().getName().contains("RecyclerView"));
             }
         }
-        for (String name : new String[] {"Minimal", "Clear", "Frosted", "Tinted", "Solid", "Prism", "Custom"}) {
+        for (String name : new String[] {"Clear", "Frosted", "Tinted", "Solid", "Prism", "Custom"}) {
             assertNotNull(name + " is on the filmstrip", find(layer, name));
         }
     }
@@ -363,7 +363,7 @@ public class EditModeLooksCardsTest {
         controller.open(Card.GLOBAL);
         idle();
         List<LookTileView> tiles = tiles(layer);
-        List<String> ids = TrmxLooks.listed(looks.lookIds());
+        List<String> ids = looks.lookIds();
         java.util.Set<Bitmap> pictures = new java.util.HashSet<>();
         for (int i = 0; i < tiles.size(); i++) {
             LookTileView tile = tiles.get(i);
@@ -422,7 +422,7 @@ public class EditModeLooksCardsTest {
         solid.performClick();
         idle();
         assertEquals(TrmxLooks.SOLID, looks.look());
-        List<String> ids = TrmxLooks.listed(looks.lookIds());
+        List<String> ids = looks.lookIds();
         assertTrue(tiles(layer).get(ids.indexOf(TrmxLooks.SOLID)).worn());
         assertFalse(tiles(layer).get(ids.indexOf(TrmxLooks.CLEAR)).worn());
     }
@@ -516,7 +516,6 @@ public class EditModeLooksCardsTest {
             case TrmxLooks.TINTED: return "Tinted";
             case TrmxLooks.SOLID: return "Solid";
             case TrmxLooks.PRISM: return "Prism";
-            case TrmxLooks.MINIMAL: return "Minimal";
             default: return "Custom";
         }
     }

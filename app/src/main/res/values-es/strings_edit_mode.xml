@@ -66,7 +66,6 @@
     <string name="edit_mode_edge_width">Ancho del borde</string>
     <string name="edit_mode_grain">Grano</string>
     <string name="edit_mode_look_prism">Prisma</string>
-    <string name="edit_mode_look_minimal">Mínimo</string>
     <string name="edit_mode_all_settings">Todos los ajustes</string>
     <string name="edit_mode_readable_glass">Cristal más denso tras el texto</string>
     <string name="edit_mode_android_high_contrast">El texto de alto contraste está activado en los ajustes de Android, así que el texto mantiene el máximo contraste y un cristal más denso.</string>

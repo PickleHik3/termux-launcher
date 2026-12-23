@@ -4626,10 +4626,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // and none with Title bar position Off.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills || mLook.titleBarOff()
                 ? Collections.<ScrollingColumns.TabStrip>emptyList() : headersOf(live, tabbed.strips);
-            // Minimal: a bare pane alone in its Workspace says nothing over itself; a tab group keeps its tabs.
-            if (!mLook.titleOfLonePane() && layout.placements.size() == 1) {
-                headers.removeIf(header -> header.panes.length == 1 && bareIds.contains(header.shown));
-            }
             mHeaders.put(number, headers);
             // Maximize shows only where it would change the pane's bounds by more than the
             // pane gap (the room is the same viewport over() fills); a maximised pane shows Restore.

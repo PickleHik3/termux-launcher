@@ -8,7 +8,6 @@
     <string name="first_launch_look_name">Darstellung</string>
     <string name="first_launch_done">Fertig</string>
     <string name="first_launch_look_title">Mach es zu deinem</string>
-    <string name="first_launch_look_minimal_line">Minimal hält Dock und obere Reihe rund um ein Terminal kurz. Ein anderer Look bringt alles zurück.</string>
     <string name="first_launch_look_line_updater">Das ersetzt dein jetziges Aussehen. Glas, Ecken und Tönung beginnen neu mit dem gewählten Look. Hintergrundbild, Seiten und Anordnungen bleiben.</string>
     <string name="first_launch_look_wallpaper">Hintergrundbild unscharf zeichnen</string>
     <string name="first_launch_look_wallpaper_line">Android fragt zuerst nach Speicherzugriff. Ohne ihn bleiben die Leisten schlicht.</string>
