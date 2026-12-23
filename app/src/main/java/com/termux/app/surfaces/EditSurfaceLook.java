@@ -556,6 +556,21 @@ public final class EditSurfaceLook {
         return MaterialColors.isColorLight(accent) ? 0xFF1D1B20 : 0xFFFFFFFF;
     }
 
+    /** Dresses a Material button as the cards' own: the outline and ink of a chip that is not chosen. */
+    public static void cardButton(@NonNull com.google.android.material.button.MaterialButton button) {
+        Context context = button.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        int ink = ink(context);
+        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT));
+        button.setStrokeColor(android.content.res.ColorStateList.valueOf(withAlpha(ink, RING_REST_STROKE_ALPHA)));
+        button.setStrokeWidth(Math.round(ringStrokeDp(false) * density));
+        // A button waiting for work shows it: the ink fades with it.
+        button.setTextColor(new android.content.res.ColorStateList(
+            new int[][] {{android.R.attr.state_enabled}, {}}, new int[] {ink, withAlpha(ink, 97)}));
+        button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+        button.setStateListAnimator(null);
+    }
+
     /** A chip's ring: the accent, tinted inside, while {@code chosen}; a faint ink line at rest. */
     @NonNull
     public static Drawable ring(@NonNull Context context, boolean chosen, float radiusPx) {

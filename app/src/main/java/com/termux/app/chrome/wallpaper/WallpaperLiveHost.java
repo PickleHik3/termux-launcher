@@ -769,10 +769,12 @@ public final class WallpaperLiveHost {
     // --- Photo | Video | Shader ---
 
     /** Says, under the kind row, that Video and Shader play only with Live blur on. */
-    @Nullable private TextView mLiveNote;
+    @Nullable private LinearLayout mLiveNote;
 
     @NonNull
     private View buildLiveNote(@NonNull Context context) {
+        LinearLayout holder = new LinearLayout(context);
+        holder.setOrientation(LinearLayout.VERTICAL);
         TextView note = new TextView(context);
         int gutter = context.getResources().getDimensionPixelSize(R.dimen.settings_gutter);
         int top = Math.round(8 * context.getResources().getDisplayMetrics().density);
@@ -781,14 +783,23 @@ public final class WallpaperLiveHost {
         note.setTextColor(com.google.android.material.color.MaterialColors.getColor(note,
             com.google.android.material.R.attr.colorOnSurfaceVariant));
         note.setText(R.string.wallpaper_moving_needs_live_blur);
-        note.setVisibility(View.GONE);
-        mLiveNote = note;
-        return note;
+        holder.addView(note);
+        holder.setVisibility(View.GONE);
+        mLiveNote = holder;
+        return holder;
+    }
+
+    /** The window is back, maybe from Live blur's setting: its row shows or goes, and the card fits. */
+    @MainThread
+    public void onWindowBack() {
+        if (mReleased) return;
+        syncLiveNote();
+        notifyContentChanged();
     }
 
     /** Shows the note on Video and Shader while Live blur is off. */
     private void syncLiveNote() {
-        TextView note = mLiveNote;
+        View note = mLiveNote;
         if (note == null) return;
         TermuxAppSharedPreferences prefs = null;
         try {
@@ -894,90 +905,63 @@ public final class WallpaperLiveHost {
         }
     }
 
-    /** The card's own Photo | Video | Shader chips, once {@link #forCard} made them. */
-    @Nullable private TextView[] mKindChips;
+    /** The card's own Photo | Video | Shader tabs, once {@link #forCard} made them. */
+    @Nullable private CardRows.Tabs mKindTabs;
+    private static final WallpaperMotion.Kind[] KINDS = {WallpaperMotion.Kind.PHOTO, WallpaperMotion.Kind.VIDEO,
+        WallpaperMotion.Kind.SHADER};
 
     /**
-     * The host as edit mode's Wallpaper card holds it: Photo | Video | Shader as the same outlined
-     * segments the other cards use (the chosen one tinted and ringed) in place of the settings
-     * row's pill, no header gap.
+     * The host as edit mode's Wallpaper card holds it: Photo | Video | Shader as the cards' tabs in
+     * place of the settings row's pill, and the pages in the cards' rows and buttons.
+     * {@code openLiveBlur} opens Live blur's own setting.
      */
     @MainThread
-    public void forCard() {
+    public void forCard(@NonNull CardRows rows, @NonNull Runnable openLiveBlur) {
         View row = mKindRow;
         MaterialButtonToggleGroup group = mKindGroup;
-        if (row == null || group == null || mKindChips != null) return;
+        if (row == null || group == null || mKindTabs != null) return;
         if (mList != null) mList.forCard();
-        Context context = mContext;
-        float density = context.getResources().getDisplayMetrics().density;
-        row.setPadding(0, Math.round(8 * density), 0, Math.round(4 * density));
+        if (mVideo != null) mVideo.forCard(rows);
+        row.setPadding(0, 0, 0, 0);
         group.setVisibility(View.GONE);
-        LinearLayout chips = new LinearLayout(context);
-        chips.setOrientation(LinearLayout.HORIZONTAL);
-        int[] names = {R.string.wallpaper_kind_photo, R.string.wallpaper_kind_video, R.string.wallpaper_kind_shader};
-        int[] glyphs = {R.drawable.ic_wallpaper_kind_photo, R.drawable.ic_wallpaper_kind_video,
-            R.drawable.ic_wallpaper_kind_shader};
-        WallpaperMotion.Kind[] order = {WallpaperMotion.Kind.PHOTO, WallpaperMotion.Kind.VIDEO,
-            WallpaperMotion.Kind.SHADER};
-        int ink = com.termux.app.surfaces.EditSurfaceLook.ink(context);
-        TextView[] made = new TextView[3];
-        for (int i = 0; i < 3; i++) {
-            TextView chip = new TextView(context);
-            chip.setText(names[i]);
-            chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
-            chip.setTextColor(ink);
-            chip.setSingleLine(true);
-            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            chip.setGravity(Gravity.CENTER);
-            chip.setMinHeight(Math.round(40 * density));
-            chip.setMinWidth(0);
-            chip.setPadding(Math.round(8 * density), 0, Math.round(8 * density), 0);
-            android.graphics.drawable.Drawable glyph = androidx.core.content.ContextCompat
-                .getDrawable(context, glyphs[i]);
-            if (glyph != null) {
-                glyph = glyph.mutate();
-                int size = Math.round(18 * density);
-                glyph.setBounds(0, 0, size, size);
-                chip.setCompoundDrawablesRelative(glyph, null, null, null);
-                chip.setCompoundDrawablePadding(Math.round(4 * density));
-                chip.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(ink));
-            }
-            final WallpaperMotion.Kind kind = order[i];
-            chip.setOnClickListener(v -> {
-                if (!mReleased && mKind != kind) showKind(kind);
+        CardRows.Tabs tabs = rows.tabs(mContext, new int[] {R.string.wallpaper_kind_photo,
+            R.string.wallpaper_kind_video, R.string.wallpaper_kind_shader}, index -> {
+                if (!mReleased && mKind != KINDS[index]) showKind(KINDS[index]);
             });
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
-                Math.round(40 * density), 1f);
-            if (i > 0) params.setMarginStart(Math.round(8 * density));
-            chips.addView(chip, params);
-            made[i] = chip;
-        }
-        ((ViewGroup) row).addView(chips, new LinearLayout.LayoutParams(
+        ((ViewGroup) row).addView(tabs.row(), new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        mKindChips = made;
-        syncKindChips();
+        mKindTabs = tabs;
+        syncKindTabs();
+        LinearLayout note = mLiveNote;
+        if (note == null) return;
+        // One row: Live blur, off, and what for; it opens the setting.
+        note.removeAllViews();
+        LinearLayout line = new LinearLayout(mContext);
+        line.setOrientation(LinearLayout.VERTICAL);
+        rows.single(line);
+        rows.showValue(rows.valueDoor(mContext, line,
+            mContext.getString(R.string.settings_performance_live_blur_title), v -> openLiveBlur.run()),
+            mContext.getString(R.string.wallpaper_live_blur_off));
+        TextView why = rows.note(mContext);
+        why.setText(R.string.wallpaper_live_blur_why);
+        why.setPadding(0, 0, 0, Math.round(8 * mContext.getResources().getDisplayMetrics().density));
+        line.addView(why);
+        note.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        rows.dress(note);
     }
 
-    /** The chosen chip is ringed in the accent and tinted; the others keep a faint line. Only a changed one is redrawn. */
-    private void syncKindChips() {
-        TextView[] chips = mKindChips;
-        if (chips == null) return;
-        WallpaperMotion.Kind[] order = {WallpaperMotion.Kind.PHOTO, WallpaperMotion.Kind.VIDEO,
-            WallpaperMotion.Kind.SHADER};
-        for (int i = 0; i < chips.length; i++) {
-            boolean chosen = order[i] == mKind;
-            if (chips[i].getBackground() != null && chips[i].isSelected() == chosen) continue;
-            chips[i].setSelected(chosen);
-            chips[i].setBackground(com.termux.app.surfaces.EditSurfaceLook.ring(mContext, chosen,
-                20 * mContext.getResources().getDisplayMetrics().density));
-        }
+    private void syncKindTabs() {
+        CardRows.Tabs tabs = mKindTabs;
+        if (tabs == null) return;
+        for (int i = 0; i < KINDS.length; i++) if (KINDS[i] == mKind) tabs.select(i);
     }
 
     private void showKind(@NonNull WallpaperMotion.Kind kind) {
         if (mPage == Page.EDITOR) discardEditor();
         mSwap.cancel();
         mKind = kind;
-        syncKindChips();
+        syncKindTabs();
         MaterialButtonToggleGroup group = mKindGroup;
         if (group != null) {
             int id = kind == WallpaperMotion.Kind.PHOTO ? R.id.segmented_pill_default
@@ -1037,11 +1021,12 @@ public final class WallpaperLiveHost {
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             row = kindRow.getMeasuredHeight();
         }
-        TextView note = mLiveNote;
+        View note = mLiveNote;
         if (note != null && note.getVisibility() == View.VISIBLE) {
             note.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            row += note.getMeasuredHeight();
+            ViewGroup.MarginLayoutParams air = (ViewGroup.MarginLayoutParams) note.getLayoutParams();
+            row += air.topMargin + note.getMeasuredHeight() + air.bottomMargin;
         }
         if (shaders >= 0) return row + shaders;
         return row + (video ? mVideo.contentHeightPx(widthPx) : mPicker.contentHeightPx(widthPx));

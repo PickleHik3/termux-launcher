@@ -339,6 +339,22 @@ public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows 
         return slider;
     }
 
+    @NonNull
+    @Override
+    public Tabs tabs(@NonNull Context context, @NonNull int[] labels,
+                     @NonNull java.util.function.IntConsumer chosen) {
+        EditCardTabs tabs = EditCardTabs.buildAlone(context, labels, chosen::accept);
+        return new Tabs() {
+            @NonNull @Override public View row() {
+                return tabs.row();
+            }
+
+            @Override public void select(int index) {
+                tabs.select(index);
+            }
+        };
+    }
+
     /** Edit mode's slider: the accent's track and thumb. */
     @NonNull
     @Override

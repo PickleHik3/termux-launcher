@@ -3038,6 +3038,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logDebug(LOG_TAG, "onStart");
     
         if (mIsInvalidState) return;
+        if (mLiveWallpaperHost != null) mLiveWallpaperHost.onWindowBack();
         // Clears what the removed live wallpaper left behind: a stored choice, a black lock screen.
         com.termux.app.chrome.wallpaper.WallpaperSlots.dropRetiredLiveWallpapers(this);
 
@@ -22847,6 +22848,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean mEditSettingsTrip;
 
+    /** The Wallpaper card's Live blur row: its setting, under Settings › System. */
+    private void openLiveBlurSetting() {
+        mEditSettingsTrip = ActivityUtils.startActivity(this, SettingsActivity.createFragmentIntent(this,
+            com.termux.app.fragments.settings.trmx.TrmxSettingsGroupFragment.SystemGroup.class,
+            R.string.trmx_settings_group_system, null, com.termux.app.settings.LiveBlurSettingAdapter.ID)) == null;
+    }
+
     private void openSettingsHome() {
         ActivityUtils.startActivity(this, com.termux.app.activities.SettingsDoor.plain(this));
     }
@@ -26377,7 +26385,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // video or shader preview is one Undo step.
                 if (bare) {
                     picker.forCard();
-                    liveHost.forCard();
+                    liveHost.forCard(com.termux.app.editmode.EditRows.KIT, TermuxActivity.this::openLiveBlurSetting);
                     // A photo that came back while this page was loading is its pick.
                     com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState waiting = mWaitingPhoto;
                     mWaitingPhoto = null;

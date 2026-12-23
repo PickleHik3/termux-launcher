@@ -75,6 +75,18 @@ public final class EditCardTabs {
         return build(context, labels, groups, selected, listener, EditSurfaceLook.stageLook(context));
     }
 
+    /** A card's tab row whose owner shows and hides the pages itself: no groups. */
+    @NonNull
+    static EditCardTabs buildAlone(@NonNull Context context, @NonNull int[] labels, @NonNull Listener listener) {
+        CharSequence[] words = new CharSequence[labels.length];
+        View[] groups = new View[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            words[i] = context.getString(labels[i]);
+            groups[i] = new LinearLayout(context);
+        }
+        return build(context, words, groups, 0, listener);
+    }
+
     /**
      * Builds the row for {@code labels}, one group each in {@code groups}, with {@code selected}
      * standing; the row is not added to any parent ({@link #row()}).

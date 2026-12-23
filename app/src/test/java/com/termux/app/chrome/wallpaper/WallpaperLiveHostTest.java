@@ -3,6 +3,7 @@ package com.termux.app.chrome.wallpaper;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -191,7 +192,7 @@ public class WallpaperLiveHostTest {
     public void theShaderSideAsksForItsWholeHeight_soBackToPhotoIsNotClipped() {
         ShaderStore.apply(mActivity, mStore, WallpaperMotion.video("127.gif"));
         WallpaperLiveHost host = open(true);
-        host.forCard();
+        host.forCard(com.termux.app.editmode.EditRows.KIT, () -> {});
         MaterialButtonToggleGroup group = host.root().findViewById(R.id.segmented_pill_track);
         group.check(R.id.segmented_pill_third);
         host.list().showForTest(java.util.Arrays.asList("Rain window", "Slow Burn"), WallpaperMotion.video("127.gif"));
@@ -208,6 +209,47 @@ public class WallpaperLiveHostTest {
         for (View v = back; v != root; v = (View) v.getParent()) bottom += v.getTop();
         assertTrue("bottom " + bottom + " within " + asked, bottom <= asked);
         host.release();
+    }
+
+    /** Live blur off stops every moving wallpaper: the card says so in a row that opens the setting, and the row goes once it is on. */
+    @Test
+    public void inTheCardLiveBlurOffIsARowThatOpensIt() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(mActivity, false);
+        prefs.setLiveBlurEnabled(false);
+        ShaderStore.apply(mActivity, mStore, WallpaperMotion.video("loop.mp4"));
+        WallpaperLiveHost host = open(true);
+        int[] opened = {0};
+        host.forCard(com.termux.app.editmode.EditRows.KIT, () -> opened[0]++);
+        String name = mActivity.getString(R.string.settings_performance_live_blur_title);
+        View row = shownWith(host.root(), name);
+        assertNotNull("the row stands while it is off", row);
+        while (row != null && !row.hasOnClickListeners()) row = (View) row.getParent();
+        assertNotNull(row);
+        row.performClick();
+        assertEquals(1, opened[0]);
+        int fits[] = {0};
+        host.setContentChangedListener(() -> fits[0]++);
+        prefs.setLiveBlurEnabled(true);
+        host.onWindowBack();
+        assertNull("gone once it is on", shownWith(host.root(), name));
+        assertEquals("the card fits its new height", 1, fits[0]);
+        host.release();
+    }
+
+    /** The first text reading {@code words} whose view and parents up to {@code root} are visible. */
+    private static View shownWith(View root, String words) {
+        if (root.getVisibility() != View.VISIBLE) return null;
+        if (root instanceof android.widget.TextView
+            && words.contentEquals(((android.widget.TextView) root).getText())) return root;
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = shownWith(group.getChildAt(i), words);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     @Test

@@ -85,6 +85,17 @@ public interface CardRows {
     @NonNull SeekBar sliderRow(@NonNull Context context, @NonNull LinearLayout group, @StringRes int labelRes,
                                @NonNull TextView value);
 
+    /** Edit mode's tab row (one segment per label), not added anywhere yet; {@code chosen} hears a tap's index. */
+    @NonNull Tabs tabs(@NonNull Context context, @NonNull int[] labels, @NonNull java.util.function.IntConsumer chosen);
+
+    /** A {@link #tabs} row. */
+    interface Tabs {
+        @NonNull View row();
+
+        /** Shows tab {@code index} without telling the listener. */
+        void select(int index);
+    }
+
     /** Edit mode's slider. */
     @NonNull SeekBar slider(@NonNull Context context, @StringRes int nameRes);
 }
