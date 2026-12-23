@@ -48,6 +48,10 @@ public final class PagesJournal implements EditJournal.Domain {
         int addHomePage(int at);
         /** Home page {@code index} goes when it is empty; false when it is not or stayed. */
         boolean removeEmptyHomePage(int index);
+        /** Home page {@code index} goes with what is on it; false when it stayed. */
+        boolean removeHomePage(int index);
+        /** A Workspace with a fresh terminal stands after the others; its number, or 0. */
+        int addWorkspace();
         /** The id of the one pane Workspace {@code number} holds; 0 when it holds none or several. */
         long freshPane(int number);
         /** The highest pane id handed out so far; panes made later have a higher one. */
@@ -67,7 +71,7 @@ public final class PagesJournal implements EditJournal.Domain {
         int putBackHomePage(@NonNull Object kept, int at);
     }
 
-    private enum Kind { MOVE_HOME, MOVE_WORKSPACE, ADD_HOME, ADD_WORKSPACE, REMOVE_HOME, ADD_DISPLAY }
+    private enum Kind { MOVE_HOME, MOVE_WORKSPACE, ADD_HOME, ADD_WORKSPACE, REMOVE_HOME, ADD_DISPLAY, REVERT }
 
     private static final class Step {
         final Kind kind;
@@ -83,6 +87,8 @@ public final class PagesJournal implements EditJournal.Domain {
         final int was;
         /** What a removed Home page held. */
         @Nullable final Object kept;
+        /** What a Revert took back, in the order it did: its undo makes each again, the last first. */
+        @NonNull java.util.List<Undone> undone = java.util.Collections.emptyList();
 
         Step(Kind kind, int id, long key, int was, @Nullable Object kept) {
             this(kind, id, key, 0, was, kept);
@@ -94,6 +100,21 @@ public final class PagesJournal implements EditJournal.Domain {
             this.key = key;
             this.pane = pane;
             this.was = was;
+            this.kept = kept;
+        }
+    }
+
+    /** A step a Revert took back, with what it takes to make it again. */
+    private static final class Undone {
+        final Step step;
+        /** Where its page stood just before it was taken back. */
+        final int at;
+        /** What an added Home page was, kept as it went. */
+        @Nullable final Object kept;
+
+        Undone(Step step, int at, @Nullable Object kept) {
+            this.step = step;
+            this.at = at;
             this.kept = kept;
         }
     }
@@ -302,7 +323,11 @@ public final class PagesJournal implements EditJournal.Domain {
                 int id = mOps.putBackHomePage(step.kept, Math.min(step.was, mOps.homePageCount()));
                 if (id < 0) return false;
                 // The older steps that named the page find it under its new id.
-                if (id != step.id) mPutBack.put(step.id, id);
+                standsAs(step.id, id);
+                return true;
+            }
+            case REVERT: {
+                for (int i = step.undone.size() - 1; i >= 0; i--) makeAgain(step.undone.get(i));
                 return true;
             }
             default:
@@ -310,10 +335,132 @@ public final class PagesJournal implements EditJournal.Domain {
         }
     }
 
+    /** What it takes to make {@code step} again, read before it is taken back; null when it has nothing to take. */
+    @Nullable
+    private Undone undone(@NonNull Step step) {
+        switch (step.kind) {
+            case MOVE_HOME:
+            case ADD_HOME: {
+                int now = mOps.homePageIndex(idNow(step.id));
+                if (now < 0) return null;
+                return new Undone(step, now, step.kind == Kind.ADD_HOME ? mOps.keepHomePage(now) : null);
+            }
+            case ADD_WORKSPACE:
+                resolve(step);
+                if (step.pane == 0) return null;
+                // fall through
+            case MOVE_WORKSPACE:
+            case ADD_DISPLAY: {
+                int now = mOps.workspaceNumber(step.key);
+                return now <= 0 ? null : new Undone(step, now, null);
+            }
+            default:
+                return new Undone(step, step.was, null);
+        }
+    }
+
+    /** Makes a step a Revert took back again; one whose page is gone meanwhile is left. */
+    private void makeAgain(@NonNull Undone undone) {
+        Step step = undone.step;
+        switch (step.kind) {
+            case MOVE_HOME: {
+                int now = mOps.homePageIndex(idNow(step.id));
+                int to = Math.min(undone.at, mOps.homePageCount() - 1);
+                if (now >= 0 && now != to) mOps.moveHomePage(now, to);
+                return;
+            }
+            case ADD_HOME: {
+                int id = undone.kept == null ? -1
+                    : mOps.putBackHomePage(undone.kept, Math.min(undone.at, mOps.homePageCount()));
+                if (id >= 0) standsAs(step.id, id);
+                return;
+            }
+            case REMOVE_HOME: {
+                int now = mOps.homePageIndex(idNow(step.id));
+                if (now >= 0) mOps.removeHomePage(now);
+                return;
+            }
+            case MOVE_WORKSPACE:
+                toNumber(mOps.workspaceNumber(step.key), undone.at);
+                return;
+            case ADD_WORKSPACE: {
+                long key = step.key;
+                step.floor = mOps.newestPaneId();
+                int number = mOps.addWorkspace();
+                if (number <= 0) return;
+                toNumber(number, undone.at);
+                step.key = 0;
+                step.pane = 0;
+                resolve(step);
+                if (step.pane == 0) mPending.add(step);
+                else named(key, step.key);
+                return;
+            }
+            case ADD_DISPLAY: {
+                com.termux.app.tiling.DisplayPlaceEdit display = mDisplay;
+                int number = display == null ? 0 : display.addDisplayPlace(undone.at);
+                if (number > 0) named(step.key, mOps.workspaceKey(number));
+                return;
+            }
+            default:
+        }
+    }
+
+    private void toNumber(int now, int at) {
+        int to = Math.max(1, Math.min(at, mOps.workspaceCount()));
+        if (now > 0 && now != to) mOps.moveWorkspace(now, to);
+    }
+
+    /** The Workspace every step knows as {@code key} is {@code now}: it closed and was made again. */
+    private void named(long key, long now) {
+        if (key == 0 || now == 0) return;
+        for (Step step : mSteps.steps()) {
+            if (step.key == key) step.key = now;
+            for (Undone undone : step.undone) if (undone.step.key == key) undone.step.key = now;
+        }
+    }
+
+    /** The Home page first known as {@code id}, and by every id since, stands as {@code now}. */
+    private void standsAs(int id, int now) {
+        java.util.Set<Integer> names = new java.util.LinkedHashSet<>();
+        for (Integer name = id; name != null && names.add(name); ) name = mPutBack.get(name);
+        for (Integer name : names) {
+            if (name == now) mPutBack.remove(name);
+            else mPutBack.put(name, now);
+        }
+    }
+
+    @Override public boolean revertAsStep() {
+        java.util.List<Step> steps = mSteps.steps();
+        java.util.List<Undone> undone = new java.util.ArrayList<>();
+        int taken = 0;
+        // A Revert before this one stands on the opening pages: nothing under it is left to take.
+        for (int i = steps.size() - 1; i >= 0 && steps.get(i).kind != Kind.REVERT; i--) {
+            Undone again = undone(steps.get(i));
+            if (!take(steps.get(i))) {
+                // What went back stays back, as each of those steps' own Undo; this one and the rest stand.
+                for (; taken > 0; taken--) mSteps.removeLast();
+                return false;
+            }
+            if (again != null) undone.add(again);
+            taken++;
+        }
+        if (taken == 0) return true;
+        Step revert = new Step(Kind.REVERT, -1, 0, 0, null);
+        revert.undone = undone;
+        record(revert);
+        return true;
+    }
+
     @Override public boolean revertAll() {
-        while (!mSteps.isEmpty()) {
+        // Under a Revert that stands every step is taken back already.
+        java.util.List<Step> steps = mSteps.steps();
+        int kept = steps.size();
+        while (kept > 0 && steps.get(kept - 1).kind != Kind.REVERT) kept--;
+        while (mSteps.size() > kept) {
             if (!undoLast()) return false;
         }
+        mSteps.clear();
         return true;
     }
 

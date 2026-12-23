@@ -557,6 +557,28 @@ public class WallpaperLiveHostTest {
     }
 
     @Test
+    public void undoAfterARevertPlaysTheTriedVideoAgain() throws Exception {
+        storedVideo("a.mp4", "mine");
+        WallpaperLiveHost host = open(true);
+        java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
+        host.setStepRecorder(steps::add);
+        importInCard(host, steps, "b.mp4");
+        java.io.File b = ScenePreview.videoDir();
+
+        host.photoTries().putOpeningBack();
+        assertEquals("the stored video plays", null, ScenePreview.motion());
+        assertFalse("Done has nothing to set", host.hasPendingChanges());
+        assertEquals("one step", 2, steps.size());
+
+        assertTrue(steps.get(1).undo());
+        assertEquals(WallpaperMotion.video("b.mp4"), ScenePreview.motion());
+        assertEquals(b, ScenePreview.videoDir());
+        assertTrue("its file was kept", new java.io.File(b, "b.mp4").isFile());
+        assertTrue(host.hasPendingChanges());
+        host.release();
+    }
+
+    @Test
     public void undoAndBackDropStagingOnly() throws Exception {
         java.io.File a = storedVideo("a.mp4", "mine");
         WallpaperLiveHost host = open(true);

@@ -33,6 +33,7 @@ public class PagesJournalTest {
         final java.util.Map<String, String> looks = new java.util.HashMap<>();
         final java.util.Map<String, Integer> contents = new java.util.HashMap<>();
         int nextId = 100;
+        char nextWorkspace = 'z';
         boolean refuse;
         boolean refuseClose;
         boolean locked;
@@ -70,6 +71,15 @@ public class PagesJournalTest {
             home.remove(index);
             ids.remove(index);
             return true;
+        }
+        @Override public boolean removeHomePage(int index) {
+            contents.remove(home.remove(index));
+            ids.remove(index);
+            return true;
+        }
+        @Override public int addWorkspace() {
+            workspaces.add(String.valueOf(nextWorkspace++));
+            return workspaces.size();
         }
         @Override public long newestPaneId() { return 0; }
         @Override public long freshPane(int number) { return workspaceKey(number); }
@@ -146,6 +156,68 @@ public class PagesJournalTest {
         assertEquals(0, journal.size());
         assertFalse("Revert is no step of its own", journal.canUndo());
         assertEquals(EditJournal.RevertResult.NOTHING, journal.revert());
+    }
+
+    @Test public void undoAfterTheRevertButtonMakesEveryPageStepAgain() {
+        pages.contents.put("b", 2);
+        open();
+        int at = pages.addHomePage(3);
+        domain.addedHomePage(at);
+        pages.moveHomePage(at, 0);
+        domain.movedHomePage(at, 0);
+        pages.removeHomePage(2, domain);
+        int number = pages.addWorkspace();
+        domain.addedWorkspace(number);
+        pages.moveWorkspace(number, 1);
+        domain.movedWorkspace(number, 1);
+        assertEquals(Arrays.asList("new", "a", "c"), pages.home);
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
+        assertEquals("what b held is back with it", 2, (int) pages.contents.get("b"));
+        assertEquals(Arrays.asList("x", "y"), pages.workspaces);
+        assertEquals(0, journal.changes());
+
+        assertTrue(journal.undo());
+        assertEquals(Arrays.asList("new", "a", "c"), pages.home);
+        assertEquals("a new Workspace stands where it was moved to", 3, pages.workspaces.size());
+        assertEquals(Arrays.asList("x", "y"), pages.workspaces.subList(1, 3));
+
+        // The steps before the Revert still know their pages, made again under new names.
+        while (journal.canUndo()) assertTrue(journal.undo());
+        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
+        assertEquals(2, (int) pages.contents.get("b"));
+        assertEquals(Arrays.asList("x", "y"), pages.workspaces);
+    }
+
+    @Test public void leavingAfterTheRevertButtonTakesOnlyWhatCameAfterIt() {
+        open();
+        pages.moveHomePage(0, 2);
+        domain.movedHomePage(0, 2);
+        journal.revertAsStep();
+        pages.moveHomePage(2, 0);
+        domain.movedHomePage(2, 0);
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
+        assertFalse(journal.canUndo());
+    }
+
+    @Test public void aWorkspaceThatStaysOpenLeavesTheRevertRefused() {
+        open();
+        int number = pages.addWorkspace();
+        domain.addedWorkspace(number);
+        pages.moveHomePage(0, 1);
+        domain.movedHomePage(0, 1);
+        pages.refuseClose = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revertAsStep());
+        assertEquals("what could go back did", Arrays.asList("a", "b", "c"), pages.home);
+        assertEquals(3, pages.workspaces.size());
+
+        pages.refuseClose = false;
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("x", "y"), pages.workspaces);
     }
 
     @Test public void aRemovedEmptyPageComesBackAtItsPlaceOnUndo() {
@@ -377,6 +449,7 @@ public class PagesJournalTest {
             undone.add("widget " + steps.remove(steps.size() - 1));
             return true;
         }
+        @Override public boolean revertAsStep() { return true; }
         @Override public boolean revertAll() { return true; }
         @Override public void forget(long token) { steps.remove(token); }
         @Override public boolean survivesRebuild() { return true; }

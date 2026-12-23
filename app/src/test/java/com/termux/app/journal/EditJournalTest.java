@@ -50,6 +50,12 @@ public class EditJournalTest {
             log.add("undo " + id + steps.remove(steps.size() - 1));
             return true;
         }
+        @Override public boolean revertAsStep() {
+            log.add("revert " + id);
+            if (refuseRevert) return false;
+            step();
+            return true;
+        }
         @Override public boolean revertAll() {
             log.add("revert " + id);
             if (refuseRevert) return false;
@@ -177,6 +183,64 @@ public class EditJournalTest {
         log.clear();
         assertTrue(journal.undo());
         assertEquals("[undo looks2]", log.toString());
+    }
+
+    @Test
+    public void theRevertButtonIsOneStepOnTopOfTheOthers() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake wallpaper = new Fake(EditJournal.DOMAIN_WALLPAPER, false, journal, log);
+        wallpaper.step();
+        looks.step();
+        assertEquals(2, journal.changes());
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals("nothing left that Done would keep", 0, journal.changes());
+        assertTrue(journal.canUndo());
+
+        log.clear();
+        assertTrue(journal.undo());
+        assertEquals("one Undo brings it all back, the wallpaper last",
+            "[undo looks2, undo wallpaper2]", log.toString());
+        assertEquals("and the steps before it are there again", 2, journal.changes());
+        assertTrue(journal.undo());
+        assertEquals("[undo looks2, undo wallpaper2, undo looks1]", log.toString());
+    }
+
+    @Test
+    public void theRevertButtonPutsTheOtherDomainsBackWhenOneRefuses() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", true, journal, log);
+        looks.step();
+        dock.step();
+        dock.refuseRevert = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revertAsStep());
+
+        assertEquals("[revert dock, revert looks]", log.toString());
+        assertEquals(3, journal.size());
+    }
+
+    @Test
+    public void aRevertIsStillOneStepInARebuiltWindow() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", true, journal, log);
+        looks.step();
+        dock.step();
+        journal.revertAsStep();
+        looks.step();
+
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore(journal.save());
+        Fake looksAgain = new Fake("looks", true, rebuilt, log);
+        looksAgain.steps.addAll(looks.steps);
+        Fake dockAgain = new Fake("dock", true, rebuilt, log);
+        dockAgain.steps.addAll(dock.steps);
+
+        assertEquals("only the step after the Revert", 1, rebuilt.changes());
+        assertTrue(rebuilt.undo());
+        assertEquals(0, rebuilt.changes());
+        assertTrue(rebuilt.undo());
+        assertEquals("the Revert went back whole", 2, rebuilt.changes());
     }
 
     @Test

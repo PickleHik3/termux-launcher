@@ -10,8 +10,9 @@ import java.util.List;
  * The one Undo history of edit mode. Every domain (edit mode's looks, the widgets, the Dock, page
  * order, the wallpaper picture) keeps its own model of what a step is; the journal only records,
  * in the order they were made, which domain made each step ({@link Domain#id()} and a token the
- * domain handed out), and gives Undo back to that domain. Revert asks every domain that has steps
- * to revert. Pure: no Android types, and the screen's thread owns it.
+ * domain handed out), and gives Undo back to that domain. Revert ({@link #revertAsStep}) is one more
+ * step on top of the others, so Undo takes it back and then goes on through what came before it;
+ * leaving without keeping ({@link #revert}) ends the history instead. Pure: no Android types, and the screen's thread owns it.
  *
  * <p>Rules the domains rely on:
  * <ul>
@@ -23,7 +24,7 @@ import java.util.List;
  * stays inside the looks domain (EditSession).</li>
  * <li>One edit that several domains take part in is one step: what they record inside {@link
  * #grouped} is a group, and one Undo takes the whole group back, so no state the user never had is
- * shown between its parts. Revert is per domain and needs no group. A group survives a rebuild.</li>
+ * shown between its parts. A Revert is such a group. A group survives a rebuild.</li>
  * <li>After a rebuild ({@link #save}, {@link #restore}) only the entries of domains whose
  * {@link Domain#survivesRebuild()} is true remain, in their order. Entries of in-memory domains
  * that do not say so (the wallpaper's) are dropped: their steps went with the window. The widgets,
@@ -61,10 +62,17 @@ public final class EditJournal {
 
         /**
          * Puts back what this domain held when edit mode opened, whatever is left of its step
-         * history; a revert kept as a step is reported. True when done (or there was nothing to put
+         * history, for good: edit mode is being left. True when done (or there was nothing to put
          * back), false when the store refused and the domain still holds its edits.
          */
         boolean revertAll();
+
+        /**
+         * The Revert button: puts back what this domain held when edit mode opened as one more
+         * step, reported as any other, whose undo brings the edits back. The steps before it stay.
+         * Reports nothing when nothing differs. False as for {@link #revertAll}.
+         */
+        boolean revertAsStep();
 
         /** The journal let go of the step {@code token}, the oldest of this domain's: drop it. */
         void forget(long token);
@@ -79,6 +87,8 @@ public final class EditJournal {
         @Nullable Domain domain;
         /** The entry recorded just before this one in the same group, or null: it goes back with this. */
         @Nullable Entry partner;
+        /** Part of a Revert: what stands before it is not a change any more. */
+        boolean revert;
 
         Entry(@NonNull String id, long token, @Nullable Domain domain) {
             this.id = id;
@@ -171,6 +181,7 @@ public final class EditJournal {
             entry.partner = mGroupLast;
             mGroupLast = entry;
         }
+        entry.revert = mReverting;
         mEntries.add(entry);
         if (!mReverting) bound();
     }
@@ -236,6 +247,14 @@ public final class EditJournal {
         return size() > 0;
     }
 
+    /** How many steps were made since edit mode opened or, after a Revert, since that. */
+    public int changes() {
+        size();
+        int count = 0;
+        for (int i = mEntries.size() - 1; i >= 0 && !mEntries.get(i).revert; i--) count++;
+        return count;
+    }
+
     /** How many steps Undo can take back across every domain. */
     public int size() {
         prune();
@@ -273,21 +292,53 @@ public final class EditJournal {
     }
 
     /**
-     * Puts every domain that changed something since edit mode opened back to how it was then,
-     * including a domain whose steps have all left the bounded history. A domain that keeps its
-     * revert as a step reports it, so Undo right after Revert takes that back. A domain that
-     * refuses keeps its entries (Undo still works for it) and the result is {@link
+     * The Revert button: every domain that changed something since edit mode opened goes back to
+     * how it was then, as one step. Undo brings all of it back, then goes on through the steps
+     * before it. A domain that refuses keeps its edits and the result is {@link
      * RevertResult#REFUSED}; the others are reverted regardless.
      */
     @NonNull
-    public RevertResult revert() {
+    public RevertResult revertAsStep() {
+        List<Domain> asked = changed();
+        if (asked.isEmpty()) return RevertResult.NOTHING;
+        // The wallpaper's part goes first, so it is the last Undo reaches: a photo comes back on a
+        // worker, and its step answers only later.
+        asked.sort(java.util.Comparator.comparing(d -> !DOMAIN_WALLPAPER.equals(d.id())));
+        List<Domain> refusing = new ArrayList<>();
+        mReverting = true;
+        try {
+            grouped(() -> {
+                for (Domain d : asked) if (!d.revertAsStep()) refusing.add(d);
+            });
+        } finally {
+            mReverting = false;
+        }
+        bound(refusing);
+        return refusing.isEmpty() ? RevertResult.DONE : RevertResult.REFUSED;
+    }
+
+    /** Every domain with something to put back, the newest step's first. */
+    @NonNull
+    private List<Domain> changed() {
         size();
-        List<Domain> asked = new ArrayList<>();
+        List<Domain> out = new ArrayList<>();
         for (int i = mEntries.size() - 1; i >= 0; i--) {
             Domain d = mEntries.get(i).domain;
-            if (d != null && !asked.contains(d)) asked.add(d);
+            if (d != null && !out.contains(d)) out.add(d);
         }
-        for (Domain d : mTouched) if (!asked.contains(d)) asked.add(d);
+        for (Domain d : mTouched) if (!out.contains(d)) out.add(d);
+        return out;
+    }
+
+    /**
+     * Edit mode is left without keeping: every domain that changed something since it opened goes
+     * back to how it was then, including a domain whose steps have all left the bounded history, and
+     * its steps go. A domain that refuses keeps its entries (Undo still works for it) and the result
+     * is {@link RevertResult#REFUSED}; the others are reverted regardless.
+     */
+    @NonNull
+    public RevertResult revert() {
+        List<Domain> asked = changed();
         if (asked.isEmpty()) return RevertResult.NOTHING;
         boolean refused = false;
         List<Domain> refusing = new ArrayList<>();
@@ -336,6 +387,7 @@ public final class EditJournal {
             if (e.domain != null && !e.domain.survivesRebuild()) continue;
             if (out.length() > 0) out.append(',');
             out.append(e.id).append(':').append(e.token);
+            if (e.revert) out.append(REVERT);
             // Joined only where its partner is the entry written just before it.
             if (e.partner != null && e.partner == written) out.append(JOINED);
             written = e;
@@ -376,6 +428,8 @@ public final class EditJournal {
     private static final char TOUCHED = '/';
     /** Ends an entry of {@link #save}'s text that goes back with the entry before it. */
     private static final char JOINED = '+';
+    /** Follows the token of an entry of {@link #save}'s text that is part of a Revert. */
+    private static final char REVERT = '~';
 
     /**
      * Reads {@link #save}'s text into the journal, replacing its entries. Each entry joins its
@@ -395,8 +449,11 @@ public final class EditJournal {
             if (colon <= 0) return;
             long token;
             boolean joined = part.endsWith(String.valueOf(JOINED));
+            if (joined) part = part.substring(0, part.length() - 1);
+            boolean revert = part.endsWith(String.valueOf(REVERT));
+            if (revert) part = part.substring(0, part.length() - 1);
             try {
-                token = Long.parseLong(part.substring(colon + 1, part.length() - (joined ? 1 : 0)));
+                token = Long.parseLong(part.substring(colon + 1));
             } catch (NumberFormatException e) {
                 return;
             }
@@ -404,6 +461,7 @@ public final class EditJournal {
             Domain domain = null;
             for (Domain d : mDomains) if (d.id().equals(id)) domain = d;
             Entry entry = new Entry(id, token, domain);
+            entry.revert = revert;
             if (joined && !read.isEmpty()) entry.partner = read.get(read.size() - 1);
             read.add(entry);
         }

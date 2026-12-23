@@ -1072,7 +1072,7 @@ public final class EditModeController {
     public boolean hasChanges() {
         EditSession session = mSession;
         EditJournal journal = mJournal;
-        return (session != null && session.changeCount() > 0) || (journal != null && journal.size() > 0);
+        return (session != null && session.changeCount() > 0) || (journal != null && journal.changes() > 0);
     }
 
     /** How Back's question is put: {@code keep}, {@code discard} or {@code stay}, one of them once. */
@@ -2980,7 +2980,7 @@ public final class EditModeController {
             @Override public void onRevert() {
                 mSettle.restart();
                 EditJournal journal = mJournal;
-                if (journal != null && journal.revert() == EditJournal.RevertResult.REFUSED) {
+                if (journal != null && journal.revertAsStep() == EditJournal.RevertResult.REFUSED) {
                     android.widget.Toast.makeText(mHost.context(), R.string.edit_mode_revert_refused,
                         android.widget.Toast.LENGTH_SHORT).show();
                 }
@@ -4768,7 +4768,7 @@ public final class EditModeController {
             else showCardFor(mSelection.primary(), false);
         }
         EditJournal journal = mJournal;
-        int steps = journal == null ? 0 : journal.size();
+        int steps = journal == null ? 0 : journal.changes();
         int changes = Math.max(session.changeCount(), steps);
         bar.setChanges(changes, journal != null && journal.canUndo(), changes > 0);
         if (mThingStrip != null) {

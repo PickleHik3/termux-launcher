@@ -1417,6 +1417,11 @@ public final class LauncherWidgetRepository {
             next.put(record.appWidgetId, record);
         }
         if (!released.isEmpty()) stageRelease(released);
+        // A widget still waiting to give its ID back that returns to the layout keeps the ID.
+        LinkedHashSet<Integer> waiting = new LinkedHashSet<>(stagedReleasing != null ? stagedReleasing : releasing);
+        boolean returned = false;
+        for (LauncherWidgetRecord record : put) returned |= waiting.remove(record.appWidgetId);
+        if (returned) stagedReleasing = waiting;
         return commitValidated(next, pending, grid, Math.max(1, nextPageCount), fresh, revision + 1);
     }
 

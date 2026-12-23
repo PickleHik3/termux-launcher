@@ -251,7 +251,12 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
      * one Android refuses stays for the next reconciliation.
      */
     public void releasePending() {
-        for (int id : repository.releasing()) release(id);
+        releasePending(java.util.Collections.emptySet());
+    }
+
+    /** As {@link #releasePending()}, but the IDs in {@code held} go on waiting: Undo may bring them back. */
+    void releasePending(@NonNull java.util.Set<Integer> held) {
+        for (int id : repository.releasing()) if (!held.contains(id)) release(id);
     }
 
     private void release(int appWidgetId) {

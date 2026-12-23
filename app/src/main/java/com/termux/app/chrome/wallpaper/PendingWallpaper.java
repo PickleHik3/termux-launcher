@@ -40,8 +40,9 @@ import java.util.List;
  *
  * <p><b>Undo.</b> Each {@code show} is one step with an inverse: its undo shows the picture
  * before it (the committed one for the first), its redo shows it again. The Undo journal drives a
- * domain by calling {@link #undo}/{@link #redo} and {@link #discard} for Revert; {@link
- * #setListener} tells it of each step so it can record one. At most {@link #MAX_CANDIDATES}
+ * domain by calling {@link #undo}/{@link #redo}. Revert is one more {@code show}, of the committed
+ * picture itself ({@link #before}), so its undo shows the tried picture again; {@link #discard}
+ * ends the visit without keeping. {@link #setListener} tells it of each step so it can record one. At most {@link #MAX_CANDIDATES}
  * candidates are kept; past that the oldest is dropped and the listener told, so the journal
  * forgets that step too.</p>
  *
@@ -67,6 +68,24 @@ public final class PendingWallpaper {
      * committed ({@link #commitAppOnly}) like any other; it names no file.
      */
     public static final File PHONE = new File("phone-wallpaper");
+
+    private static final String BEFORE = "picture-before-";
+    private static final java.util.concurrent.atomic.AtomicLong BEFORE_SEQ =
+        new java.util.concurrent.atomic.AtomicLong();
+
+    /**
+     * A candidate that is the committed picture itself, put back over the tried ones (Revert): its
+     * undo shows the one before it again, and there is nothing in it to commit. Names no file.
+     */
+    @NonNull
+    static File before() {
+        return new File(BEFORE + BEFORE_SEQ.incrementAndGet());
+    }
+
+    /** Whether {@code candidate} is the committed picture put back ({@link #before}). */
+    static boolean isBefore(@Nullable File candidate) {
+        return candidate != null && candidate.getPath().startsWith(BEFORE);
+    }
 
     /** {@code WallpaperManager.FLAG_SYSTEM}: Home. A commit without it leaves Home's picture alone. */
     private static final int FLAG_SYSTEM = 1;
@@ -305,13 +324,14 @@ public final class PendingWallpaper {
 
     /** Whether a candidate is on the live screen and not committed. */
     public synchronized boolean isPending() {
-        return mAt > 0;
+        return candidate() != null;
     }
 
     /** The candidate on screen, or null when it is the committed picture. */
     @Nullable
     public synchronized File candidate() {
-        return mAt > 0 ? mCandidates.get(mAt - 1).picture : null;
+        File shown = mAt > 0 ? mCandidates.get(mAt - 1).picture : null;
+        return isBefore(shown) ? null : shown;
     }
 
     public synchronized boolean canUndo() {
@@ -331,10 +351,13 @@ public final class PendingWallpaper {
      */
     @Nullable
     public synchronized String show(@Nullable File picture, @Nullable File original) {
-        if (picture == null || (picture != PHONE && !picture.isFile())) return "not_found";
+        boolean back = isBefore(picture);
+        if (picture == null || (!back && picture != PHONE && !picture.isFile())) return "not_found";
         mPort.begin();
         try {
             if (!settle()) return "preview_failed";
+            // The committed picture is on screen already: putting it back is no step.
+            if (back && candidate() == null) return "not_pending";
             if (!display(picture)) return "preview_failed";
             File before = mAt > 0 ? mCandidates.get(mAt - 1).picture : null;
             while (mCandidates.size() > mAt) mCandidates.remove(mCandidates.size() - 1);
@@ -462,8 +485,8 @@ public final class PendingWallpaper {
         mPort.begin();
         try {
             dropStaleHold();
-            if (mAt == 0) return new Committed(null, null);
-            File shown = mCandidates.get(mAt - 1).picture;
+            File shown = candidate();
+            if (shown == null) return new Committed(null, null);
             int flags = plan.flagsFor(shown);
             String error = flags == APP_ONLY ? commitLocked(FLAG_SYSTEM, null, true)
                 : commitLocked(flags, null, false);
@@ -640,6 +663,7 @@ public final class PendingWallpaper {
     }
 
     private boolean put(@NonNull File picture) {
+        if (isBefore(picture)) return mPort.restorePrevious();
         return picture == PHONE ? mPort.showPhone() : mPort.showInApp(picture);
     }
 

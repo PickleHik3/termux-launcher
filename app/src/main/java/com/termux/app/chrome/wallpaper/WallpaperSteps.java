@@ -17,9 +17,10 @@ import java.util.Map;
  * picked photo, video or shader, and each Depth effects or clock change, is one step. Each step
  * carries its own way back ({@link Back}); a photo's goes through {@link PendingWallpaper#undo},
  * which the caller runs off the main thread: its Back declines at once and the step goes when the
- * worker confirms ({@link #undone}). Revert takes every step back, newest first; with a photo
- * revert set ({@link #setPhotoRevert}) the photos go back through it, once, even when their steps
- * have left the bounded journal.
+ * worker confirms ({@link #undone}). Revert ({@link #setOpeningBack}) puts what the visit opened
+ * with back as steps of its own. Leaving without keeping takes every step back, newest first; with
+ * a photo revert set ({@link #setPhotoRevert}) the photos go back through it, once, even when their
+ * steps have left the bounded journal.
  *
  * <p>Main thread only. The engine's own events ({@link #abandoned}, {@link #dropped}) arrive here
  * after the caller posts them over. Steps do not outlive a rebuild of the window: a pending photo
@@ -59,8 +60,10 @@ public final class WallpaperSteps {
     /** The motion steps' tokens. */
     private final java.util.TreeSet<Long> mMotions = new java.util.TreeSet<>();
     @Nullable private EditJournal mJournal;
-    /** Puts the committed picture back whatever photo steps are left; run by every Revert. */
+    /** Puts the committed picture back whatever photo steps are left, for good. */
     @Nullable private Runnable mRevertPhotos;
+    /** Puts what the visit opened with back, recording a step for each thing it changes. */
+    @Nullable private Runnable mOpeningBack;
 
     private final EditJournal.Domain mDomain = new EditJournal.Domain() {
         @NonNull @Override public String id() {
@@ -77,6 +80,13 @@ public final class WallpaperSteps {
             mPhotos.remove(mSteps.lastToken());
             mMotions.remove(mSteps.lastToken());
             mSteps.removeLast();
+            return true;
+        }
+
+        @Override public boolean revertAsStep() {
+            Runnable opening = mOpeningBack;
+            if (opening == null) return revertAll();
+            opening.run();
             return true;
         }
 
@@ -118,8 +128,13 @@ public final class WallpaperSteps {
         if (journal != null) journal.register(mDomain);
     }
 
+    /** What the Revert button runs: each thing it puts back is a step like any other. */
+    public void setOpeningBack(@Nullable Runnable openingBack) {
+        mOpeningBack = openingBack;
+    }
+
     /**
-     * What Revert runs for the photos, once, in place of their steps' own ways back: the steps of
+     * What leaving without keeping runs for the photos, once, in place of their steps' own ways back: the steps of
      * a photo may have left the bounded journal while its picture is still on screen.
      */
     public void setPhotoRevert(@Nullable Runnable revert) {
@@ -167,7 +182,8 @@ public final class WallpaperSteps {
      * Makes the photo steps the engine's {@code chain} ({@link PendingWallpaper#shownChain}, as the
      * worker left it): a step whose candidate is not in it goes, and a candidate without a step gets
      * one (newest last), its way back from {@code backs}. Run after every worker step, in the order
-     * they ran, so Undo always matches the screen.
+     * they ran, so Undo always matches the screen. A candidate older than one with a step has lost
+     * its own to the journal's bound and gets none: it could only be recorded out of its order.
      */
     public void syncPhotos(@NonNull List<File> chain, @NonNull PhotoBack backs) {
         for (Map.Entry<Long, File> e : new ArrayList<>(mPhotos.entrySet())) {
@@ -175,9 +191,9 @@ public final class WallpaperSteps {
             mSteps.forget(e.getKey());
             mPhotos.remove(e.getKey());
         }
-        for (File photo : chain) {
-            if (!mPhotos.containsValue(photo)) recordPhoto(photo, backs.forPhoto(photo));
-        }
+        int from = 0;
+        for (int i = 0; i < chain.size(); i++) if (mPhotos.containsValue(chain.get(i))) from = i + 1;
+        for (File photo : chain.subList(from, chain.size())) recordPhoto(photo, backs.forPhoto(photo));
     }
 
     /**

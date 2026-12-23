@@ -1635,6 +1635,10 @@ public final class WallpaperLiveHost {
             @Override public void gone(@NonNull File photo) {
                 photoGone(photo);
             }
+
+            @Override public void putOpeningBack() {
+                playOpening();
+            }
         };
     }
 
@@ -1643,6 +1647,23 @@ public final class WallpaperLiveHost {
         mTried.add(new Tried(WallpaperMotion.photo(), null, null, photo));
         ScenePreview.show(this, WallpaperMotion.photo(), null);
         refreshChoice();
+    }
+
+    /** Revert: the video, shader or photos the card opened with, as one more try over the others. */
+    private void playOpening() {
+        if (mReleased || mSteps == null || newestTried() == null || newestTried().opening) return;
+        final Tried opening = Tried.opening(mOpened);
+        mTried.add(opening);
+        mSteps.accept(() -> undoTried(opening));
+        playNewest();
+        finishUndo(mOpened);
+    }
+
+    /** The newest try plays; with none, or the one the card opened with, the stored choice does. */
+    private void playNewest() {
+        Tried newest = newestTried();
+        if (newest == null || newest.opening) ScenePreview.clear(this);
+        else ScenePreview.show(this, newest.motion, newest.staged);
     }
 
     private void photoGone(@NonNull File photo) {
@@ -1655,9 +1676,7 @@ public final class WallpaperLiveHost {
             }
         }
         if (!was) return;
-        Tried newest = newestTried();
-        if (newest == null) ScenePreview.clear(this);
-        else ScenePreview.show(this, newest.motion, newest.staged);
+        playNewest();
         refreshChoice();
     }
 
@@ -1677,12 +1696,25 @@ public final class WallpaperLiveHost {
         @Nullable final String hint;
         /** The photo a photo try is for (it carries no step of its own here); null for any other try. */
         @Nullable final File photo;
+        /** Revert's: the choice the card opened with, over the tries it put away. */
+        final boolean opening;
 
         Tried(@NonNull WallpaperMotion motion, @Nullable File staged, @Nullable String hint) {
             this(motion, staged, hint, null);
         }
 
         Tried(@NonNull WallpaperMotion motion, @Nullable File staged, @Nullable String hint, @Nullable File photo) {
+            this(motion, staged, hint, photo, false);
+        }
+
+        @NonNull
+        static Tried opening(@NonNull WallpaperMotion motion) {
+            return new Tried(motion, null, null, null, true);
+        }
+
+        private Tried(@NonNull WallpaperMotion motion, @Nullable File staged, @Nullable String hint,
+                      @Nullable File photo, boolean opening) {
+            this.opening = opening;
             this.motion = motion;
             this.staged = staged;
             this.hint = hint;
@@ -1721,9 +1753,7 @@ public final class WallpaperLiveHost {
                 IO.execute(() -> VideoStaging.drop(staged));
             }
         }
-        Tried newest = newestTried();
-        if (newest == null) ScenePreview.clear(this);
-        else ScenePreview.show(this, newest.motion, newest.staged);
+        playNewest();
         finishUndo(readStored());
         return true;
     }

@@ -145,6 +145,53 @@ public class WidgetAddReplaceUndoTest {
         assertEquals(new WidgetCellRect(0, 0, 2, 2), f.repository.get(old).cell);
     }
 
+    @Test public void undoAfterTheRevertButtonBringsAddedWidgetsBack() {
+        Fixture f = new Fixture();
+        int old = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        f.renderAndLayout();
+        f.open();
+        // A built-in stands in for another, and an app's widget joins them.
+        int fresh = ThingIds.widgetId(f.target().place(builtin(), ThingIds.widget(old)), 0);
+        f.target().place(configured(), null);
+        int platform = f.platform.lastConfigureId;
+        f.configureResult(platform, Activity.RESULT_OK);
+        LauncherWidgetRecord app = f.repository.get(platform);
+        assertNotNull(app);
+
+        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
+        assertNotNull("the opening layout is back", f.repository.get(old));
+        assertEquals(1, f.repository.records().size());
+        assertFalse("the app's widget keeps its ID for Undo", f.platform.deleted.contains(platform));
+
+        assertTrue(f.journal.undo());
+        assertNull(f.repository.get(old));
+        assertNotNull(f.repository.get(fresh));
+        assertEquals("where it stood", app.cell, f.repository.get(platform).cell);
+
+        // The steps before the Revert take each off again, for good.
+        assertTrue(f.journal.undo());
+        assertNull(f.repository.get(platform));
+        assertTrue("and now its ID is given back", f.platform.deleted.contains(platform));
+        assertTrue(f.journal.undo());
+        assertNotNull(f.repository.get(old));
+        assertNull(f.repository.get(fresh));
+    }
+
+    @Test public void leavingAfterARevertGivesTheHeldWidgetsIdBack() {
+        Fixture f = new Fixture();
+        f.renderAndLayout();
+        f.open();
+        f.target().place(configured(), null);
+        int platform = f.platform.lastConfigureId;
+        f.configureResult(platform, Activity.RESULT_OK);
+        f.journal.revertAsStep();
+
+        f.controller.thingProvider().attach(null);
+
+        assertTrue(f.platform.deleted.contains(platform));
+        assertEquals(0, f.repository.records().size());
+    }
+
     @Test public void pageWriteFailureKeepsUndoAndRevertHistory() {
         Fixture f = new Fixture();
         f.renderAndLayout();

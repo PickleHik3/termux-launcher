@@ -2926,6 +2926,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         final int pageCount;
         /** Which of those pages were the user's own empty ones, so the cross puts them back too. */
         @NonNull final java.util.Set<Integer> freshPages;
+        /** What a Revert put away: going back to it brings back what the visit had added. */
+        boolean beforeRevert;
         EditSnapshot(@NonNull List<LauncherWidgetRecord> records, int pageCount,
                      @NonNull java.util.Set<Integer> freshPages) {
             this.records = records;
@@ -2988,6 +2990,20 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @Override public boolean undoLast() {
             if (!sessionOpen() || editHistory.isEmpty()) return false;
             return undoEditSession();
+        }
+
+        @Override public boolean revertAsStep() {
+            if (!sessionOpen() || editSnapshot == null) return true;
+            EditSnapshot before = layoutNow();
+            if (!restoreLayout(editSnapshot, true)) return false;
+            EditSnapshot after = layoutNow();
+            if (!before.sameLayout(after) || !before.sameSettings(after)) {
+                before.beforeRevert = true;
+                long token = editHistory.push(before);
+                if (editJournal != null) editJournal.recorded(editDomain, token);
+            }
+            publishEditChanges();
+            return true;
         }
 
         @Override public boolean revertAll() {
@@ -3281,7 +3297,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     boolean undoEditSession() {
         if (!sessionOpen() || editHistory.isEmpty()) return false;
         // The step is taken off only once the store took the layout back; a refusal keeps it.
-        if (!restoreLayout(editHistory.peekLast())) {
+        EditSnapshot last = editHistory.peekLast();
+        if (!restoreLayout(last, last.beforeRevert)) {
             pane.showNotice(pane.getContext().getString(R.string.widget_undo_failed));
             return false;
         }
@@ -3308,6 +3325,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * and nothing here still holds it.
      */
     private boolean restoreLayout(@NonNull EditSnapshot snapshot) {
+        return restoreLayout(snapshot, false);
+    }
+
+    /**
+     * As {@link #restoreLayout(EditSnapshot)}. With {@code hold} (a Revert, and its undo) the
+     * widgets that go are held until edit mode closes, their host IDs with them, so a later step
+     * back can put them where they stood.
+     */
+    private boolean restoreLayout(@NonNull EditSnapshot snapshot, boolean hold) {
         LauncherWidgetRepository repository = widgets.repository();
         java.util.Set<Integer> held = new java.util.HashSet<>();
         for (LauncherWidgetRecord was : snapshot.records) held.add(was.appWidgetId);
@@ -3320,13 +3346,16 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             if (held.contains(id) || !visitAdds.contains(id)) continue;
             remove.add(id);
         }
+        java.util.Set<Integer> waiting = repository.releasing();
         List<LauncherWidgetRecord> batch = new ArrayList<>();
         int pages = snapshot.pageCount;
         for (LauncherWidgetRecord was : snapshot.records) {
             LauncherWidgetRecord now = repository.get(was.appWidgetId);
             if (now == null) {
-                // A built-in a replacement took off comes back; anything binned does not.
-                if (visitReplaced.containsKey(was.appWidgetId)) batch.add(was);
+                // A built-in a replacement took off comes back, and what a Revert holds; anything
+                // binned does not.
+                if (visitReplaced.containsKey(was.appWidgetId) || (visitHeld.contains(was.appWidgetId)
+                        && (!was.hasPlatformId() || waiting.contains(was.appWidgetId)))) batch.add(was);
                 continue;
             }
             boolean settings = settingsDiffer(now, was);
@@ -3347,8 +3376,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (restored) {
             if (edit != null && remove.contains(edit.appWidgetId)) exitEditMode();
             visitAdds.removeAll(remove);
-            for (LauncherWidgetRecord back : batch) visitReplaced.remove(back.appWidgetId);
-            widgets.releasePending();
+            if (hold) visitHeld.addAll(remove);
+            for (LauncherWidgetRecord back : batch) {
+                // One that came back goes again when Undo or Revert reaches a layout without it.
+                boolean returned = visitReplaced.remove(back.appWidgetId) != null && hold;
+                if (visitHeld.remove(back.appWidgetId) || returned) visitAdds.add(back.appWidgetId);
+            }
+            widgets.releasePending(visitHeld);
         }
         // A widget binned during the session does not come back, so the page it was the last thing
         // on does not either: the restored count is trimmed to what the layout now holds.
@@ -5527,17 +5561,20 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         /** The visit's adds and the built-ins its replacements took off, which Undo still answers for. */
         @NonNull final java.util.Set<Integer> adds;
         @NonNull final java.util.Map<Integer, LauncherWidgetRecord> replaced;
+        /** What a Revert holds; an app's widget among them does not outlive the window. */
+        @NonNull final java.util.Set<Integer> held;
         /** A sheet add waiting on Android's bind or configure screen, whose step is still to record. */
         @Nullable final PendingAdd pendingAdd;
 
         ParkedHistory(@NonNull EditSnapshot opening, @NonNull StepStack<EditSnapshot> steps,
                       @NonNull java.util.Set<Integer> adds,
                       @NonNull java.util.Map<Integer, LauncherWidgetRecord> replaced,
-                      @Nullable PendingAdd pendingAdd) {
+                      @NonNull java.util.Set<Integer> held, @Nullable PendingAdd pendingAdd) {
             this.opening = opening;
             this.steps = steps;
             this.adds = new java.util.HashSet<>(adds);
             this.replaced = new java.util.HashMap<>(replaced);
+            this.held = new java.util.HashSet<>(held);
             this.pendingAdd = pendingAdd;
         }
     }
@@ -5696,6 +5733,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                     editHistory.copyFrom(parked.steps);
                     visitAdds.addAll(parked.adds);
                     visitReplaced.putAll(parked.replaced);
+                    visitHeld.addAll(parked.held);
                     publishEditChanges();
                 }
                 attachEditJournal(journal);
@@ -5715,6 +5753,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             editHistory.clear();
             visitAdds.clear();
             visitReplaced.clear();
+            if (!visitHeld.isEmpty()) {
+                visitHeld.clear();
+                widgets.releasePending();
+            }
             addNotices = null;
             publishEditChanges();
             pane.widgetEditOverlay().setAlsoSelected(java.util.Collections.emptySet());
@@ -5726,7 +5768,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             EditSnapshot opening = editSnapshot != null ? editSnapshot
                 : pendingAdd != null ? pendingAdd.mark : null;
             parkedHistory = editModeVisit && opening != null
-                ? new ParkedHistory(opening, editHistory.copy(), visitAdds, visitReplaced, pendingAdd) : null;
+                ? new ParkedHistory(opening, editHistory.copy(), visitAdds, visitReplaced, visitHeld,
+                    pendingAdd) : null;
         }
 
         @Override public void listen(@Nullable Runnable changed) {
@@ -5960,6 +6003,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * Revert can put them back where they stood.
      */
     private final java.util.Map<Integer, LauncherWidgetRecord> visitReplaced = new java.util.HashMap<>();
+    /** Widgets a Revert took off, by id, held for its Undo until edit mode closes. */
+    private final java.util.Set<Integer> visitHeld = new java.util.HashSet<>();
     /** Where an add's refusal is said while edit mode has the Add sheet; null says it on the pane. */
     @Nullable private java.util.function.Consumer<String> addNotices;
 

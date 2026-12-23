@@ -1144,6 +1144,11 @@ public final class EditSession {
             return true;
         }
 
+        @Override public boolean revertAsStep() {
+            revert();
+            return true;
+        }
+
         @Override public boolean revertAll() {
             // The journal's Revert ends the history at the start: it is no step of its own.
             mQuiet = true;
