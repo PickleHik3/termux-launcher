@@ -676,6 +676,7 @@ public class TilingDesktopTest {
         desktop.split();
         assertFalse("the split moves", slides(desktop).isEmpty());
         assertTrue("bare while it moves", fieldOf(frame(desktop, 1), "mBare") == Boolean.TRUE);
+        assertEquals("its sides still the Workspaces' own", desktop.view(), frame(desktop, 1).bareRoom());
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
         assertTrue("the motion ended", slides(desktop).isEmpty());
         assertTrue("framed once it lands", fieldOf(frame(desktop, 1), "mBare") == Boolean.FALSE);
