@@ -12019,7 +12019,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mCameraBox = cameraBox;
         if (boxMoved) syncPanesForScreenTop();
         // The top bar rises past the camera where it can (TopBarCamera); it compares first.
-        if (mControlBar != null) mControlBar.setTopBarCameraBox(cameraBox);
+        if (mControlBar != null) mControlBar.setTopBarCameraBox(cameraBox, screenTopCornerPx());
         // The panes run up to the screen's top there, or to that bar, clear of the same box.
         syncPanesFullScreenTop();
         // The Floating bar's gap from the screen's edge follows Full screen and the screen's
@@ -37278,7 +37278,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mGroundStrip != null) mGroundStrip.setBareCurve(bend, rect);
             }
         });
-        mControlBar.setTopBarCameraBox(mCameraBox);
+        mControlBar.setTopBarCameraBox(mCameraBox, screenTopCornerPx());
         syncPanesFullScreenTop();
         mControlBar.setTopHeldListener(this::applyHomeTopInset);
         applyBarReadingDetail();
@@ -37853,7 +37853,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void syncPanesFullScreenTop() {
         if (mTilingDesktop == null) return;
         mTilingDesktop.setFullScreenTop(mProperties != null && mProperties.isUsingFullScreen(), mCameraBox,
-            Math.max(mDisplayCornerRadiiPx[0], mDisplayCornerRadiiPx[1]));
+            screenTopCornerPx());
+    }
+
+    /** The larger of the screen's top corner radii, px; 0 for square or unknown. */
+    private float screenTopCornerPx() {
+        return Math.max(mDisplayCornerRadiiPx[0], mDisplayCornerRadiiPx[1]);
     }
 
     /** Home's own top inset (PageTopInsets.homeTopInsetPx), as the arrangement last read it. */

@@ -6503,6 +6503,32 @@ public class TilingDesktopTest {
         assertEquals("as it was", underBars, textTop(top));
     }
 
+    /** A pane is measured where its window rests: scrolling to the next window resizes no shell. */
+    @Test public void inFullScreenTheNextWindowsPanesClearTheCameraBeforeTheyAreInFront() {
+        TilingDesktop desktop = start();
+        desktop.setFullScreenTop(true, CAMERA, 0f);
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.split();
+        idle();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        assertEquals("the window behind", 136, screenTop(top) + textTop(top));
+        TilingDesktopView.PaneFrame front = frame(desktop, 3);
+        assertEquals("the window in front", 136, screenTop(front) + textTop(front));
+    }
+
+    /** Lines that scrolled away would show behind the camera. */
+    @Test public void aFullScreenPaneShowsNoOldLinesBehindTheCamera() {
+        TilingDesktop desktop = start();
+        desktop.setTopRowShowsHistory(true);
+        desktop.run(TilingInput.Command.DOWN);
+        assertTrue(desktop.setFrontFullScreen(true));
+        desktop.setFullScreenTop(true, CAMERA, 0f);
+        idle();
+        assertFalse((Boolean) fieldOf(frame(desktop, desktop.stack().focusedPaneId()), "mBareHistory"));
+    }
+
     /** How far down the frame its text starts, px. */
     private static int textTop(TilingDesktopView.PaneFrame frame) {
         return frame.getPaddingTop() + frame.textTopInsetPx();

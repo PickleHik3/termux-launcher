@@ -751,6 +751,14 @@ public class TilingTabStripLookTest {
         return bitmap.getPixel(Math.round(box.left) + 3, Math.round(strip.barBox().top) + 2);
     }
 
+    @Test public void aCameraAtTheBarsEndMovesThePillOffIt() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabs("vim"), 1, false);
+        assertTrue(strip.pillBox().right > 520f);
+        strip.setCameraGap(520f, 600f);
+        assertTrue("before the camera", strip.pillBox().right <= 520f);
+    }
+
     @Test public void aLongNameEndsBeforeTheCamera() {
         TilingTabStrip strip = laidOut(600);
         strip.set(tabs("a very long name of a program that runs in this pane"), 1, false);

@@ -5040,7 +5040,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mInFloat) return;
             int reach = Math.max(bare ? Math.max(0, reachPx) : 0, clear == null ? 0 : clear.reachPx);
             int below = bare ? Math.max(0, belowPx) : 0;
-            boolean shows = bare && history;
+            // Lines that scrolled away show under the bars alone, never behind the camera below them.
+            boolean shows = bare && history && (clear == null || clear.reachPx <= reachPx);
             BareLine spec = bare ? line : null;
             boolean restyle = mBare != bare;
             if (!restyle && reach == mBareReachPx && below == mBareBelowPx && shows == mBareHistory

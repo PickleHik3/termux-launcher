@@ -71,15 +71,17 @@ public class TitleLineTest {
     }
 
     @Test
-    public void inFullScreenALoneLineRisesPastACameraWithRoomEitherSide() {
-        int[] middle = {480, 0, 625, 136};
-        assertEquals(0, TitleLine.cutoutOverPx(middle, false, 24, 1056, 21, LINE, 136, DENSITY));
-        assertEquals("under a corner camera, which would hide its name", 136,
-            TitleLine.cutoutOverPx(new int[] {20, 0, 160, 136}, false, 24, 1056, 21, LINE, 136, DENSITY));
-        assertEquals("Docked, under the band", 136,
-            TitleLine.cutoutOverPx(middle, true, 24, 1056, 21, LINE, 136, DENSITY));
+    public void inFullScreenALoneLineRisesBesideTheCamera() {
+        int[] box = {480, 0, 625, 136};
+        int gap = StatusPlacement.topBarTopPx(0, 0, DENSITY);
+        assertEquals("Floating, where a row with no cutout stands", 0,
+            TitleLine.cutoutOverPx(box, false, 1080, 24, LINE, 136, 0f, DENSITY));
+        assertEquals("Docked, the row's gap over its name", gap,
+            TitleLine.cutoutOverPx(box, true, 1080, 24, LINE, 136, 0f, DENSITY));
+        assertTrue("lower on a screen with round corners",
+            TitleLine.cutoutOverPx(box, false, 1080, 24, LINE, 136, 60f * DENSITY, DENSITY) > 0);
         assertEquals("out of Full screen", 136,
-            TitleLine.cutoutOverPx(null, false, 24, 1056, 21, LINE, 136, DENSITY));
+            TitleLine.cutoutOverPx(null, false, 1080, 24, LINE, 136, 0f, DENSITY));
     }
 
     @Test

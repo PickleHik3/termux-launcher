@@ -403,7 +403,9 @@ final class TilingTabStrip {
 
     /**
      * The camera stands across the bar from {@code from} to {@code to} (equal for none): a lone
-     * name ends before it, and a tab under it shows its name on its wider side. True when it moved.
+     * name ends before it, and a tab under it shows its name on its wider side. At an end of the
+     * bar (from 0, or to its width) the name, the tabs and the pill keep to the rest of it. True
+     * when it moved.
      */
     boolean setCameraGap(float from, float to) {
         if (from == mGapFrom && to == mGapTo) return false;
@@ -415,7 +417,7 @@ final class TilingTabStrip {
 
     /**
      * What of a tab from {@code l} to {@code r} is clear of the camera, into {@link #mSpan}: the
-     * wider side of it. The row's 0 stands at {@code rowAt} across the frame.
+     * wider side of it, or all of it where neither side holds an icon. The row's 0 stands at {@code rowAt} across the frame.
      */
     private void clearSpan(float l, float r, float rowAt) {
         mSpan[0] = l;
@@ -423,8 +425,9 @@ final class TilingTabStrip {
         float from = mGapFrom - rowAt;
         float to = mGapTo - rowAt;
         if (to <= from || to <= l || from >= r) return;
-        if (from - l >= r - to) mSpan[1] = Math.max(l, from);
-        else mSpan[0] = Math.min(r, to);
+        if (Math.max(from - l, r - to) < ICON_DP * mDensity) return;
+        if (from - l >= r - to) mSpan[1] = from;
+        else mSpan[0] = to;
     }
 
     /** See {@link #setTopOffset}. */
@@ -819,14 +822,18 @@ final class TilingTabStrip {
         mBar = TitleBar.bar(width, height, heightPx(), mAtBottom, mTopOffset);
         layOutSeam();
         // A title line's card may stand in from the frame's sides (Floating): its parts stand in it.
-        float end = Math.max(mSpanLeft, width - mSpanRight);
+        // A camera at an end of the bar takes that end from them.
+        boolean camera = mGapTo > mGapFrom;
+        float start = camera && mGapFrom <= 0f ? Math.max(mSpanLeft, mGapTo) : mSpanLeft;
+        float end = Math.max(start, width - mSpanRight);
+        if (camera && mGapFrom > 0f && mGapTo >= width) end = Math.max(start, Math.min(end, mGapFrom));
         mPill = TitleBar.pill(end, mBar, mCornerPx, mDensity);
         mPillTouch = TitleBar.pillTouch(end, mBar, mPill, mDensity);
         int n = mTabs.size();
         if (n <= 1) {
-            mLead = mSpanLeft + TitleBar.leadPx(mBar.height(), mCornerPx, ICON_DP * mDensity, mDensity);
+            mLead = start + TitleBar.leadPx(mBar.height(), mCornerPx, ICON_DP * mDensity, mDensity);
             mRoom = TitleBar.roomPx(mLead, mPillTouch, mDensity);
-            if (mGapTo > mGapFrom && mGapTo > mLead) mRoom = Math.max(0f, Math.min(mRoom, mGapFrom - mLead));
+            if (camera && mGapTo > mLead) mRoom = Math.max(0f, Math.min(mRoom, mGapFrom - mLead));
             mReserve = 0f;
             mFit = null;
             layOutName();
@@ -836,8 +843,8 @@ final class TilingTabStrip {
         mName = null;
         // A group's tabs run the bar's whole width, flush with the pane's sides; the pill sits
         // inside the last tab, which keeps its room.
-        mLead = mSpanLeft;
-        mRoom = end - mSpanLeft;
+        mLead = start;
+        mRoom = end - start;
         mReserve = TitleBar.pillReservePx(end, mPillTouch, mDensity);
         TabStripLayout.Tabs fit = TabStripLayout.tabs(mRoom, n, mShownIndex, mDensity, mFontScale, mReserve);
         mFit = fit;

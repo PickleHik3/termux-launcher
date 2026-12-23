@@ -4608,10 +4608,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (fullScreen != null) bareIds.add(fullScreen.id());
             // Folded alone, a bare window's pane reaches down under the capsules too.
             page.setBare(bareIds, fullScreen != null ? 0 : mBareReachPx, state.focused,
-                Math.round(shownNow.bareBelow), fullScreen != null || mTopRowShowsHistory,
+                Math.round(shownNow.bareBelow), mTopRowShowsHistory,
                 fullScreen != null ? null : bareLine,
-                topClears(shown, fullScreen != null, windowed ? arranged.windows : null, bareIds,
-                    bareLine));
+                topClears(shown, fullScreen != null, arranged.windows, bareIds, bareLine));
             // The Floating chrome stands on the front window's glass, bare or split (2026-12-18):
             // the focused tile's, or with a Float focused the tile focused last while it is held,
             // else the first held tile on screen (none known after a restart, or the last one closed).
@@ -6083,19 +6082,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * What each pane of {@code shown} keeps clear of the camera ({@link TopClear}); empty outside
-     * Full screen. A pane is measured where its window rests ({@code windows}, null where one pane
-     * takes the whole room), so scrolling the row never moves its text; a bare one's bar where its
-     * title {@code line} stands.
+     * Full screen. A pane is measured where its window rests ({@code windows}), or over the whole
+     * room where it takes that, so scrolling the row never moves its text; a bare one's bar where
+     * its title {@code line} stands.
      */
     @NonNull
     private Map<Long, TopClear> topClears(@NonNull ScrollingLayoutPolicy.Layout shown, boolean fullScreen,
-                                          @Nullable List<Windows.Box> windows, @NonNull Set<Long> bareIds,
+                                          @NonNull List<Windows.Box> windows, @NonNull Set<Long> bareIds,
                                           @Nullable TilingDesktopView.BareLine line) {
         if (!mFullScreenTop || mCameraBoxPx == null && mTopBarBandPx > 0) return Collections.emptyMap();
         int[] at = new int[2];
         mView.getLocationInWindow(at);
         RectF room = fullScreen ? mFullRoom : mRoom;
-        boolean anywhere = windows != null
+        boolean manyWindows = !fullScreen
             && Windows.windowsShown(mRoom.width(), mDensity, mLook.gapDp() * mDensity) != 1;
         // A pane at the very screen's edge keeps its name out of the screen's round corner.
         int bareBarTop = Math.max(Math.round(mRoom.top - mBareRoom.top),
@@ -6104,16 +6103,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (line != null && !line.atBottom) bareBarTop = line.top;
         Map<Long, TopClear> out = new HashMap<>();
         for (ScrollingLayoutPolicy.Placement p : shown.placements) {
-            float left = at[0] + room.left;
-            float right = left + room.width();
-            if (windows != null && p.column >= 0 && p.column < windows.size()) {
-                float stop = windows.get(p.column).stop;
-                right = left + p.right - stop;
-                left += p.left - stop;
-            }
+            float width = p.right - p.left;
+            boolean whole = width >= room.width() - 1f || p.column < 0 || p.column >= windows.size();
+            // A bare pane reaches as far past the room on either side.
+            float left = at[0] + room.left
+                + (whole ? (room.width() - width) / 2f : p.left - windows.get(p.column).stop);
             TopClear clear = TopClear.of(mCameraBoxPx, Math.round(left), Math.round(at[1] + room.top + p.top),
-                Math.round(right), bareIds.contains(p.paneId) ? bareBarTop : 0, titleLineHeightPx(), anywhere,
-                mDensity);
+                Math.round(left + width), bareIds.contains(p.paneId) ? bareBarTop : 0, titleLineHeightPx(),
+                manyWindows && !whole, mDensity);
             if (clear != null) out.put(p.paneId, clear);
         }
         return out;
@@ -6195,7 +6192,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             int screenHeight = mView.getRootView().getHeight();
             int bars = WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout();
             // In Full screen the panes run up to the screen's top: each clears the camera itself.
-            if (mFullScreenTop) bars = WindowInsetsCompat.Type.statusBars();
+            if (mCameraBoxPx != null) bars = WindowInsetsCompat.Type.statusBars();
             top = Math.max(0, insets.getInsets(bars).top - at[1]);
             int below = Math.max(0, screenHeight - (at[1] + height));
             bottom = Math.max(0, insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom - below);

@@ -20,7 +20,10 @@ final class TopClear {
     final int reachPx;
     /** Where the title bar stands down the pane; -1 where the camera leaves it no room beside it. */
     final int barTopPx;
-    /** The camera across that bar, from and to, in the pane's x; equal when it stands clear of it. */
+    /**
+     * The camera across that bar, from and to, in the pane's x; equal when it stands clear of it.
+     * From 0, or to the pane's width, that end of the bar is given up and its parts keep to the rest.
+     */
     final int gapFromPx;
     final int gapToPx;
 
@@ -52,6 +55,10 @@ final class TopClear {
                 return new TopClear(reach, barTopPx, 0, 0);
             case TWO:
                 return new TopClear(reach, barTopPx, split.leftCardRightPx - left, split.rightCardLeftPx - left);
+            case TRIM_LEFT:
+                return new TopClear(reach, barTopPx, 0, split.rightCardLeftPx - left);
+            case TRIM_RIGHT:
+                return new TopClear(reach, barTopPx, split.leftCardRightPx - left, right - left);
             default:
                 return new TopClear(reach, -1, 0, 0);
         }

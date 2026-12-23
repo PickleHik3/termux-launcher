@@ -130,17 +130,21 @@ public final class TitleLine {
     private static final float CAMERA_SIDE_DP = 48f;
 
     /**
-     * The cutout the lone line stands under, px: none once it rises to the screen's top in Full
-     * screen, as the top bar does ({@link TopBarCamera}), its name and pill either side of the
-     * camera's {@code box} (null out of Full screen). {@code left}, {@code right} and {@code risenTop}
-     * are where it would stand, in the window.
+     * The room {@link #aloneAtTop} keeps over the lone line for the camera, px: {@code cutoutPx},
+     * or, once the line rises to the screen's top beside the camera's {@code box} (null out of Full
+     * screen) as the top bar does ({@link TopBarCamera}), only what clears the screen's round corner
+     * ({@code screenCornerPx}): its card's ends Floating, its name Docked, with the row's gap over it.
      */
-    static int cutoutOverPx(@androidx.annotation.Nullable int[] box, boolean docked, int left, int right,
-                            int risenTop, int lineHeightPx, int cutoutPx, float density) {
-        TopBarCamera.Answer answer = TopBarCamera.answer(box, docked, left, right, risenTop,
-            risenTop + lineHeightPx, Math.round(CAMERA_SIDE_DP * density));
-        boolean bothSides = !answer.hasGap() || answer.gapFromPx > 0 && answer.gapToPx < right - left;
-        return TopBarCamera.cutoutUnderPx(answer.rises && bothSides, cutoutPx);
+    static int cutoutOverPx(@androidx.annotation.Nullable int[] box, boolean docked, int layerWidth, int sidePx,
+                            int lineHeightPx, int cutoutPx, float screenCornerPx, float density) {
+        int side = docked ? 0 : Math.max(0, sidePx);
+        int gap = StatusPlacement.topBarTopPx(0, 0, density);
+        int top = Math.max(gap, com.termux.app.chrome.FullScreenCornerPolicy.cornerClearGapPx(
+            docked ? gap : side, docked ? 0f : lineHeightPx / 2f, screenCornerPx));
+        TopBarCamera.Answer answer = TopBarCamera.answer(box, false, side, layerWidth - side, top,
+            top + lineHeightPx, Math.round(CAMERA_SIDE_DP * density));
+        if (!answer.rises) return cutoutPx;
+        return docked ? top : top - gap;
     }
 
     /**
