@@ -275,6 +275,8 @@ public final class ControlBarLayout {
         // The morph's bounds grow at its start and shrink at its end: laid out once each.
         bar.setMorphListener(this::post);
         host.addOnLayoutChangeListener(relaid);
+        // Laid out again as the keyboard lands, after the ride that read its old place.
+        bar.handleView().addOnLayoutChangeListener(relaid);
         // The bar shown, hidden or under the drawer's sheet decides the sheet behind the keyboard
         // before that frame draws (visibility alone lays nothing out).
         bar.setOnShownChanged(this::syncSheet);
@@ -854,6 +856,7 @@ public final class ControlBarLayout {
         if (!form.ridesKeyboard()) {
             mRideTyPx = 0f;
             mBar.ride(0f);
+            mBar.rideHandle(0f);
             rideSearch(0f);
             mBar.fold(foldAt(restTranslationPx()));
         }
@@ -884,6 +887,7 @@ public final class ControlBarLayout {
             mRideTyPx = 0f;
             mDrawnBottomAbovePx = Float.NaN;
             mBar.ride(0f);
+            mBar.rideHandle(0f);
             rideSearch(translationPx);
             syncFoot(settledBottomPx(marginPx()),
                 ControlBarPlacement.drawnStackPx(stackDrawnPx(true), restTranslationPx()));
@@ -920,6 +924,9 @@ public final class ControlBarLayout {
         mRideTyPx = ControlBarPlacement.rideTyPx(hostBottom() - bar.getBottom(),
             floorPx(), drawnStack, drawn, gap);
         mBar.ride(mRideTyPx);
+        View handle = mBar.handleView();
+        mBar.rideHandle(handle.getHeight() <= 0 ? 0f : FullScreenHandle.rideTyPx(hostBottom() - handle.getBottom(),
+            mDrawnBottomAbovePx, mLauncher.gestureBottomPx()));
         rideSearch(drawn);
         ridePeek(translationPx);
         // The same frame's keyboard share folds Home's top row: one number for both.

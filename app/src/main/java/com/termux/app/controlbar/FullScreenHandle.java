@@ -54,6 +54,16 @@ public final class FullScreenHandle {
         return Math.max(barBottomPx, Math.max(0, gestureInsetPx));
     }
 
+    /**
+     * The handle's translation from where it is laid out ({@code laidOutBottomPx} above the
+     * screen's bottom) to where the stack carries the bar's bottom ({@code barDrawnBottomPx}),
+     * never lower than Android's gesture. Its own number, not the bar's ride: the hidden bar keeps
+     * the place it was last laid out at, and the handle is laid out where the bar would stand now.
+     */
+    public static float rideTyPx(int laidOutBottomPx, float barDrawnBottomPx, int gestureInsetPx) {
+        return laidOutBottomPx - Math.max(barDrawnBottomPx, Math.max(0, gestureInsetPx));
+    }
+
     /** Whether a touch that moved ({@code dxPx}, {@code dyPx}) and lifted is a tap on the handle. */
     public static boolean isTap(float dyPx, float dxPx, float slopPx) {
         return Math.hypot(dxPx, dyPx) <= slopPx;
