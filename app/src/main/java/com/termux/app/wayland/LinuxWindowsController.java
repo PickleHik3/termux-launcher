@@ -1368,9 +1368,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             out.onScreen = !tile || whole;
             out.mainWindow = (w.windowClass == ILinuxWindows.WINDOW_CLASS_MAIN || w.isFixed())
                 && !w.floating && !w.layer && w.parentId == 0
-                && (tile || !w.inPane && !w.inFloat && (w.inRow || full))
-                && w.kind() == LinuxWindowMenuItems.Kind.APP
-                && !WaylandDesktopServer.isRootfulTitle(w.title);
+                && (tile || !w.inPane && !w.inFloat && (w.inRow || full));
             out.alone = aloneOnScreen(w);
             GlassService glass = GlassService.of(v);
             out.underGlass = glass != null && glass.recordsOver(v);

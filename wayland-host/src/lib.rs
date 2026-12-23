@@ -10,6 +10,7 @@ pub mod clipboard;
 pub mod compose;
 pub mod cursor;
 pub mod edge_rows;
+pub mod flush;
 pub mod frame_pool;
 pub mod geometry;
 pub mod handover;

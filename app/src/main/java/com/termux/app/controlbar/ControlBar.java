@@ -2665,6 +2665,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (kind != mDockKind || keyTargetMoved(mKeyFront, front)) mView.cancelButtonPress();
         boolean frontKindChanged = kind != mDockKind;
         mDockKind = kind;
+        // Home shows no handle: it keeps what it wore.
+        if (frontKindChanged && kind != DockLayoutKind.HOME) dressHandle();
         if (frontKindChanged && mStageFrontListener != null && isStaged()) mStageFrontListener.run();
         mKeyFront = front;
         syncKeyTarget();
@@ -3033,6 +3035,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         restyle(true);
     }
 
+    /**
+     * Full screen's handle wears the look's glass, but a plain pill over a Linux window or a desktop:
+     * glass that shows what is beneath it would keep the window off its own layer, and the launcher
+     * would draw it again for every frame (ADR 0058).
+     */
+    private void dressHandle() {
+        View pill = mHandle.pill();
+        if (mDockKind == DockLayoutKind.LINUX_APPS) {
+            mHost.keyboardHandle().letGlassGo(pill);
+            mHandle.setPillPlain();
+        } else if (pill.getWidth() > 0 && pill.getHeight() > 0) {
+            mHandle.setPillGlass(mHost.glass(pill.getHeight() / 2f, pill));
+        } else {
+            // Not laid out yet: its first layout cuts the glass, and it shows in ink until then.
+            mHandle.undressPill(mHost.ink());
+        }
+    }
+
     private void restyle(boolean lookChanged) {
         float radius = mHost.cornerRadiusPx();
         mView.setCornerRadiusPx(radius);
@@ -3045,10 +3065,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         dressDockGlass(radius);
         mView.foldRow().dressPills(mHost::glass, true);
-        View pill = mHandle.pill();
-        if (pill.getWidth() > 0 && pill.getHeight() > 0) {
-            mHandle.setPillGlass(mHost.glass(pill.getHeight() / 2f, pill));
-        }
+        dressHandle();
         mKeyboardPeek.setInks(mHost.ink(), mHost.accent());
         if (mKeyboardPeek.getWidth() > 0 && mKeyboardPeek.getHeight() > 0) {
             // Only a card that can show wears glass; a hidden one keeps no entry.
