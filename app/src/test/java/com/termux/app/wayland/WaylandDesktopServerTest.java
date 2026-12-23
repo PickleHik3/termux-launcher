@@ -5,17 +5,21 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 /** The policy of a desktop's own X server under Wayland Display. */
 public class WaylandDesktopServerTest {
@@ -163,7 +167,7 @@ public class WaylandDesktopServerTest {
         assertFalse(WaylandDesktopServer.isRootfulTitle(null));
     }
 
-    @Test public void theStartBlockStartsWaitsWatchesAndKeepsWaylandOutOfTheDesktop() {
+    @Test public void theStartBlockStartsWaitsAndKeepsWaylandOutOfTheDesktop() {
         String block = WaylandDesktopServer.startBlock("/p/bin/Xwayland", "/p/tmp/tl-wayland/wayland-0", 3, 432, 965, 2.5f);
         assertTrue(block, block.contains("WAYLAND_DISPLAY='/p/tmp/tl-wayland/wayland-0' '/p/bin/Xwayland'"
             + " :3 -geometry 432x965 -noreset -displayfd 3 3>\"$tl_desktop_ready\" &\n"));
@@ -176,20 +180,117 @@ public class WaylandDesktopServerTest {
         assertTrue(block.contains("kill -0 \"$tl_desktop_x\" 2>/dev/null && [ \"$tl_desktop_n\" -lt "
             + WaylandDesktopServer.READY_STEPS + " ]"));
         assertTrue(block.contains("exit " + WaylandDesktopServer.EXIT_NO_SCREEN + "\n"));
-        // The watcher ends the server once the session (which the script becomes) is gone, and
-        // the session once the server is gone: closing the desktop's window ends Xwayland, which
-        // the desktop never reaps, so a zombie counts as gone (#391).
-        assertTrue(block, block.contains("tl_live() { { read -r tl_s < \"/proc/$1/stat\"; } 2>/dev/null || return 1;"
-            + " case \"$tl_s\" in *') Z '*) return 1;; esac; }\n"));
-        assertTrue(block, block.contains("(while tl_live $$ && tl_live \"$tl_desktop_x\"; do sleep "
-            + WaylandDesktopServer.WATCH_PERIOD_S + "; done\n"
-            + "kill \"$tl_desktop_x\" 2>/dev/null\n"
-            + "if tl_live $$; then\n"
-            + "kill $$ 2>/dev/null\n"));
-        assertTrue("insisted on after a bounded wait", block.contains("kill -9 $$ 2>/dev/null\n"));
-        // The watcher starts only after the server answered.
-        assertTrue(block.indexOf("exit " + WaylandDesktopServer.EXIT_NO_SCREEN) < block.indexOf("(while"));
         assertFalse(block.contains("export WAYLAND_DISPLAY='"));
+    }
+
+    /**
+     * Runs the start block with {@code server} (a shell script's body) as its Xwayland and
+     * {@code desktop} as the desktop the script becomes. The server writes its pid down, and every
+     * {@code sleep} the block starts is counted.
+     */
+    private final class DesktopRun {
+        final File dir = tmp.newFolder();
+        final File sleeps = new File(dir, "sleeps");
+        final File serverPid = new File(dir, "server.pid");
+        final Process script;
+
+        DesktopRun(String server, String desktop) throws Exception {
+            Assume.assumeTrue("needs Linux's /proc", new File("/proc/self/stat").canRead());
+            File bin = new File(dir, "bin");
+            assertTrue(bin.mkdir());
+            program(new File(bin, "sleep"), "echo x >> '" + sleeps + "'\nexec /bin/sleep \"$@\"\n");
+            program(new File(bin, "xrdb"), "exit 0\n");
+            File xwayland = new File(dir, "Xwayland");
+            program(xwayland, "echo $$ > '" + serverPid + "'\n" + server);
+            String block = WaylandDesktopServer.startBlock(xwayland.getPath(), "wayland-0", 3, 432, 965, 2f)
+                .replace(WaylandDesktopServer.readyPath(3), new File(dir, "ready").getPath())
+                // A second for a server that hangs, not ten.
+                .replace("-lt " + WaylandDesktopServer.READY_STEPS, "-lt 10");
+            ProcessBuilder builder = new ProcessBuilder("/bin/sh", "-c", block + desktop);
+            builder.environment().put("PATH", bin + File.pathSeparator + System.getenv("PATH"));
+            builder.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
+            builder.redirectErrorStream(true);
+            builder.redirectOutput(new File(dir, "log"));
+            script = builder.start();
+        }
+
+        private void program(File file, String body) throws Exception {
+            Files.write(file.toPath(), ("#!/bin/sh\n" + body).getBytes(StandardCharsets.UTF_8));
+            assertTrue(file.setExecutable(true));
+        }
+
+        long sleeps() {
+            return sleeps.length() / 2;
+        }
+
+        boolean serverRuns() throws Exception {
+            String pid = new String(Files.readAllBytes(serverPid.toPath()), StandardCharsets.UTF_8).trim();
+            return new File("/proc/" + pid).exists();
+        }
+
+        void end() throws Exception {
+            script.destroyForcibly();
+            if (serverPid.exists()) {
+                String pid = new String(Files.readAllBytes(serverPid.toPath()), StandardCharsets.UTF_8).trim();
+                new ProcessBuilder("kill", pid).start().waitFor();
+            }
+        }
+    }
+
+    /** Answers on the descriptor it was given, then runs until it is ended. */
+    private static final String SERVER_UP = "echo 3 >&3\nexec 3>&-\nexec /bin/sleep 60\n";
+
+    @Test public void aRestingDesktopStartsNothingAndEndsWithItsWindow() throws Exception {
+        DesktopRun run = new DesktopRun(SERVER_UP, "exec /bin/sleep 60\n");
+        try {
+            assertFalse("the desktop runs", run.script.waitFor(1, TimeUnit.SECONDS));
+            assertTrue(run.serverRuns());
+            // A program started now and then, for as long as a desktop is open, was most of what
+            // a resting desktop cost.
+            long started = run.sleeps();
+            assertFalse(run.script.waitFor(3, TimeUnit.SECONDS));
+            assertEquals("programs started by a desktop at rest", started, run.sleeps());
+            // #391: closing the desktop's window ends Xwayland, and the desktop has to go with it.
+            String pid = new String(Files.readAllBytes(run.serverPid.toPath()), StandardCharsets.UTF_8).trim();
+            assertEquals(0, new ProcessBuilder("kill", pid).start().waitFor());
+            assertTrue("the desktop outlived its window", run.script.waitFor(5, TimeUnit.SECONDS));
+        } finally {
+            run.end();
+        }
+    }
+
+    @Test public void theServerEndsWithTheDesktop() throws Exception {
+        DesktopRun run = new DesktopRun(SERVER_UP, "exec /bin/sleep 1\n");
+        try {
+            assertTrue(run.script.waitFor(10, TimeUnit.SECONDS));
+            assertEquals(0, run.script.exitValue());
+            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (run.serverRuns() && System.nanoTime() < until) Thread.sleep(50);
+            assertFalse("the server outlived the desktop", run.serverRuns());
+        } finally {
+            run.end();
+        }
+    }
+
+    @Test public void aServerThatNeverComesUpIsSaidSo() throws Exception {
+        DesktopRun run = new DesktopRun("exit 1\n", "exit 0\n");
+        try {
+            assertTrue(run.script.waitFor(5, TimeUnit.SECONDS));
+            assertEquals(WaylandDesktopServer.EXIT_NO_SCREEN, run.script.exitValue());
+        } finally {
+            run.end();
+        }
+        // One that hangs is ended when the wait runs out.
+        run = new DesktopRun("exec /bin/sleep 60\n", "exit 0\n");
+        try {
+            assertTrue(run.script.waitFor(10, TimeUnit.SECONDS));
+            assertEquals(WaylandDesktopServer.EXIT_NO_SCREEN, run.script.exitValue());
+            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            while (run.serverRuns() && System.nanoTime() < until) Thread.sleep(50);
+            assertFalse("a server nobody waits for any more runs on", run.serverRuns());
+        } finally {
+            run.end();
+        }
     }
 
     @Test public void insideTheDesktopEveryToolkitDrawsOnItsXServer() {

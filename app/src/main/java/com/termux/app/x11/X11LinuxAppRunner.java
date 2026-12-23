@@ -132,9 +132,11 @@ public final class X11LinuxAppRunner {
         + " SDL_VIDEODRIVER MOZ_ENABLE_WAYLAND XDG_RUNTIME_DIR 2> /dev/null\n"
         + "fi\n";
 
-    /** The watcher's wait for the desktop's shell to end, inside {@link #SESSION_END_BLOCK}. */
-    @VisibleForTesting
-    static final String SESSION_END_WAIT =
+    /**
+     * The watcher's wait for the desktop's shell to end, inside {@link #SESSION_END_BLOCK} and
+     * {@code WaylandDesktopServer.startBlock}.
+     */
+    public static final String SESSION_END_WAIT =
         "tail --pid=$$ -f /dev/null 2>/dev/null\n"
         + "while kill -0 $$ 2>/dev/null; do sleep 1; done\n";
 
