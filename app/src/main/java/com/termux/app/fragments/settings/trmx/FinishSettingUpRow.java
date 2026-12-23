@@ -38,7 +38,7 @@ final class FinishSettingUpRow {
     @NonNull private final java.util.function.Consumer<Boolean> mShow;
     /** Which look is the latest; an older one's answer is dropped. */
     private int mLook;
-    /** The install that had ended when the kept answer was looked up; one that worked since outdates it. */
+    /** When the last install before the kept answer started; one that worked since outdates the answer. */
     private static long sLookedAfter;
     private final Runnable mChanged = this::refresh;
 
@@ -92,7 +92,7 @@ final class FinishSettingUpRow {
         say();
         int look = ++mLook;
         InstallRun run = InstallRun.get(context);
-        long after = run.state().ended() ? run.startedAtMs() : 0;
+        long after = run.isRunning() ? 0 : run.startedAtMs();
         com.termux.app.setup.MesaFirstSetup.CardState graphics = com.termux.app.setup.MesaSetupRun.cardState(context);
         boolean graphicsComing = graphics == com.termux.app.setup.MesaFirstSetup.CardState.INSTALLING
             || graphics == com.termux.app.setup.MesaFirstSetup.CardState.WAITING;
@@ -109,7 +109,9 @@ final class FinishSettingUpRow {
         // An install of the missing pieces that failed: what is still missing says more than that.
         boolean ofPieces = stopped != null && stopped.job != null && stopped.job.kind == InstallJob.Kind.MISSING;
         InstallRun run = InstallRun.get(context);
-        boolean outdated = run.state() == InstallRun.State.DONE && run.startedAtMs() != sLookedAfter;
+        // Idle too: Done on the install screen puts the finished run away.
+        boolean outdated = (run.state() == InstallRun.State.DONE || run.state() == InstallRun.State.IDLE)
+            && run.startedAtMs() != sLookedAfter;
         LinuxAppPartsLeft parts = (stopped != null && !ofPieces) || installing(run) || outdated ? null
             : LinuxAppPartsLeft.last(context);
         if (parts != null) {
@@ -145,7 +147,10 @@ final class FinishSettingUpRow {
             .setTitle(R.string.finish_setup_title)
             .setMessage(com.termux.app.setup.progress.SetupProgress.text(context, stopped))
             .setNegativeButton(R.string.finish_setup_hide,
-                (dialog, which) -> com.termux.app.setup.progress.SetupProgress.get(context).dismiss(stopped))
+                (dialog, which) -> {
+                    com.termux.app.setup.progress.SetupProgress.get(context).dismiss(stopped);
+                    say();
+                })
             .setPositiveButton(R.string.setup_cards_continue,
                 (dialog, which) -> com.termux.app.setup.progress.SetupProgress.open(context, stopped))
             .show();
