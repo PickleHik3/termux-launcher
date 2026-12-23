@@ -106,6 +106,18 @@ public class TerminalScreenUpdateDeferralTest {
         assertSame(session, host.shellActivity.get(0));
     }
 
+    /** Only the focused pane is drawn on the way back into the app: the one beside it goes by this. */
+    @Test
+    public void outputBehindAnotherAppIsOwedToTheTerminalToo() {
+        host.visible = false;
+
+        client.onTextChanged(session);
+        drainMainLooper();
+
+        assertEquals(0, client.updatesFor(view));
+        assertTrue(view.isScreenMissed());
+    }
+
     @Test
     public void theTerminalComingBackDrawsEachDeferredPaneExactlyOnce() {
         host.terminalPlaceOnScreen = false;

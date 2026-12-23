@@ -900,10 +900,10 @@ public class TilingDesktopTest {
     }
 
     /**
-     * With title bars at the top the line on the Dock is nobody's: the Dock changing shape through
-     * a slide from Home laid the whole desktop out again three times (pong, 12-23).
+     * The line at the end title bars don't stand at is nobody's: the Dock changing shape through
+     * a slide from Home laid the whole desktop out again three times (emulator, 12-23).
      */
-    @Test public void theDocksLineLaysNothingOutWhileTitleBarsStandAtTheTop() {
+    @Test public void onlyTheLineAtTheTitleBarsEndLaysTheDesktopOut() {
         TilingDesktop desktop = start();
         desktop.setPaneLook(bareLook());
         desktop.run(TilingInput.Command.DOWN);
@@ -916,6 +916,16 @@ public class TilingDesktopTest {
         desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
         idle();
         assertTrue("the panes stand under the top one", passes[0] > 0);
+
+        desktop.setPaneLook(solidLook(12, true));
+        idle();
+        passes[0] = 0;
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 80, 1000, 120), 0f, false);
+        idle();
+        assertEquals("with the bars at the bottom the top line is nobody's", 0, passes[0]);
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 1600, 1000, 1640), 0f, true);
+        idle();
+        assertTrue("and the panes stand on the Dock's", passes[0] > 0);
     }
 
     /** A window of one tile stands bare, edge to edge, as on a new install. */
