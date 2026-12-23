@@ -44,6 +44,11 @@ public final class RetroUniforms {
     public float bendBottom;
     /** The CRT's barrel bend ({@link RetroTuning#bend}), 0 for a flat screen. */
     public float bend;
+    /** 1 for an edge the pane's ground goes on past ({@link #runsPast}). */
+    public float openLeft;
+    public float openTop;
+    public float openRight;
+    public float openBottom;
     /** How much of every part is drawn ({@link RetroTuning#amount}). */
     public float amount;
     /** 1 where the terminal's own ground is light, whose corners darken half as far. */
@@ -97,6 +102,10 @@ public final class RetroUniforms {
         this.veil = veil;
         moving = 0f;
         bend = 0f;
+        openLeft = 0f;
+        openTop = 0f;
+        openRight = 0f;
+        openBottom = 0f;
         amount = 1f;
         lightGround = 0f;
         dim = 0f;
@@ -145,6 +154,35 @@ public final class RetroUniforms {
         this.amount = amount;
         this.bend = bend;
         return this;
+    }
+
+    /**
+     * Whether a pane's ground goes on past one of its edges, which stands {@code gapPx} from the
+     * window's: a pane with no card of its own shares its ground with the strip beside the camera
+     * or under a system bar ({@code insetPx}), which the effect does not reach. What the effect
+     * lays on the ground may not stop at that edge, or it draws a line. An edge further in than
+     * the strip and {@code airPx} meets the Dock or another bar, and ends there.
+     */
+    public static boolean runsPast(float cardRadius, float gapPx, int insetPx, float airPx) {
+        return cardRadius <= 0f && gapPx > 0.5f && gapPx <= insetPx + airPx;
+    }
+
+    /** The edges the pane's ground goes on past ({@link #runsPast}), after {@link #place}. */
+    @NonNull
+    public RetroUniforms open(boolean left, boolean top, boolean right, boolean bottom) {
+        openLeft = left ? 1f : 0f;
+        openTop = top ? 1f : 0f;
+        openRight = right ? 1f : 0f;
+        openBottom = bottom ? 1f : 0f;
+        return this;
+    }
+
+    /**
+     * Whether the ground goes on past a side or the bottom, where the picture's darkened corners
+     * would end in a line. Along the top the title row stands over them.
+     */
+    public boolean cornersEndInALine() {
+        return openLeft + openRight + openBottom > 0f;
     }
 
     /** The picture's own state, after {@link #place}. */
@@ -201,6 +239,10 @@ public final class RetroUniforms {
         radius = o.radius;
         bendBottom = o.bendBottom;
         bend = o.bend;
+        openLeft = o.openLeft;
+        openTop = o.openTop;
+        openRight = o.openRight;
+        openBottom = o.openBottom;
         amount = o.amount;
         lightGround = o.lightGround;
         dim = o.dim;
@@ -229,7 +271,9 @@ public final class RetroUniforms {
             && same(cardLeft, o.cardLeft) && same(cardTop, o.cardTop)
             && same(cardRight, o.cardRight) && same(cardBottom, o.cardBottom)
             && same(radius, o.radius) && same(bendBottom, o.bendBottom)
-            && same(bend, o.bend) && same(amount, o.amount) && same(lightGround, o.lightGround)
+            && same(bend, o.bend) && same(openLeft, o.openLeft) && same(openTop, o.openTop)
+            && same(openRight, o.openRight) && same(openBottom, o.openBottom)
+            && same(amount, o.amount) && same(lightGround, o.lightGround)
             && same(dim, o.dim) && same(composite, o.composite)
             && same(event, o.event) && same(eventT, o.eventT) && same(seed, o.seed)
             && same(flicker, o.flicker) && same(time, o.time);

@@ -46,6 +46,9 @@ public final class RetroEffectBinder {
         default void onRefreshed() {}
     }
 
+    /** The most a pane stands clear of a system bar with nothing between them; any bar is thicker. */
+    private static final float AIR_DP = 8f;
+
     @NonNull private final View mView;
     @NonNull private final Shape mShape;
     /** What the sliders ask for ({@link #setTuning}): how much of every part, and the CRT's bend. */
@@ -82,6 +85,14 @@ public final class RetroEffectBinder {
     private float mSeenX = Float.NaN;
     private float mSeenY = Float.NaN;
     private float mSeenVeil;
+    /** The edges the pane's ground goes on past, as last read at rest ({@link #readOpenEdges}). */
+    private boolean mOpenLeft;
+    private boolean mOpenTop;
+    private boolean mOpenRight;
+    private boolean mOpenBottom;
+    /** What they were read from, so a frame where nothing moved reads nothing. */
+    @Nullable private android.view.WindowInsets mEdgeInsets;
+    @NonNull private final float[] mGaps = new float[4];
     /** The pane has moved within {@link #SETTLE_MS}: it wears {@link RetroUniforms#moving}. */
     private boolean mMoving;
     /** How long a pane stands still before its lines are laid on their exact rows again. */
@@ -358,11 +369,13 @@ public final class RetroEffectBinder {
             mSeenVeil = share;
         }
         float radius = mShape.card(mView, mCard);
+        readOpenEdges(root, radius);
         boolean tube = mStyle.usesCrt();
         mScratch.place(width, height, originX, originY, toVeilX, toVeilY, density,
                 RetroVeil.periodPx(mStyle, density), share)
             .card(mCard[0], mCard[1], mCard[2], mCard[3], radius, mCard[4])
             .tuning(mAmount, styleBend())
+            .open(mOpenLeft, mOpenTop, mOpenRight, mOpenBottom)
             .picture(mShape.lightGround(), mStyle.wearsVeil() ? mDim : 0f, tube && mComposite);
         if (mMoving) mScratch.moving(share);
         long now = SystemClock.uptimeMillis();
@@ -399,6 +412,41 @@ public final class RetroEffectBinder {
             mUndrawn = effect == null;
             mView.setRenderEffect(effect);
         }
+    }
+
+    /**
+     * Reads which edges of the card the pane's ground goes on past ({@link RetroUniforms#runsPast}),
+     * in window px: the veil may stop short of the system's bars. A pane on the move keeps the
+     * answer it had at rest, so nothing pops as it slides.
+     */
+    private void readOpenEdges(@NonNull View root, float radius) {
+        if (mMoving) return;
+        android.view.WindowInsets insets = radius > 0f || Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+            ? null : mView.getRootWindowInsets();
+        if (insets == null) {
+            mOpenLeft = mOpenTop = mOpenRight = mOpenBottom = false;
+            mEdgeInsets = null;
+            return;
+        }
+        float left = mLocation[0] + mCard[0] * mScale[0];
+        float top = mLocation[1] + mCard[1] * mScale[1];
+        float right = root.getWidth() - mLocation[0] - mCard[2] * mScale[0];
+        float bottom = root.getHeight() - mLocation[1] - mCard[3] * mScale[1];
+        if (insets == mEdgeInsets && left == mGaps[0] && top == mGaps[1] && right == mGaps[2]
+            && bottom == mGaps[3])
+            return;
+        mEdgeInsets = insets;
+        mGaps[0] = left;
+        mGaps[1] = top;
+        mGaps[2] = right;
+        mGaps[3] = bottom;
+        android.graphics.Insets edge = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+            | android.view.WindowInsets.Type.displayCutout());
+        float air = AIR_DP * mView.getResources().getDisplayMetrics().density;
+        mOpenLeft = RetroUniforms.runsPast(radius, left, edge.left, air);
+        mOpenTop = RetroUniforms.runsPast(radius, top, edge.top, air);
+        mOpenRight = RetroUniforms.runsPast(radius, right, edge.right, air);
+        mOpenBottom = RetroUniforms.runsPast(radius, bottom, edge.bottom, air);
     }
 
     /** {@code view}'s scale and every ancestor's, multiplied. */
