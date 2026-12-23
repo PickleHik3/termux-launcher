@@ -106,8 +106,8 @@ The windows, in tabs:
 <!-- asked: how do I edit the dock | dock buttons are missing | dock appearance layout | how do I show status items | status readings disappeared -->
 
 **Edit Dock**, the page for the Dock's rows, buttons and items, then **Opacity**, **Blur**,
-**Form** (**Docked** or **Floating**) and **Dock side in landscape**. See
-[Arrange the Dock](Dock.md#arrange-the-dock).
+**Form** (**Docked** or **Floating**), **Dock side in landscape** and
+**Dock size in landscape**. See [Arrange the Dock](Dock.md#arrange-the-dock).
 
 The status readings are items in the Dock too: **Edit Dock** adds, moves and removes them.
 

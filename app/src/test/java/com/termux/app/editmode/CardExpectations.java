@@ -95,6 +95,7 @@ final class CardExpectations {
         dock.put("Blur", new String[] {"look.own.CONTROL_BAR.BLUR"});
         dock.put("Apps per page", new String[] {"bar.appsPerPage"});
         dock.put("Dock side in landscape", new String[] {"bar.rail"});
+        dock.put("Dock size in landscape", new String[] {"bar.railSize"});
         dock.put("Cells across", new String[] {"dock."});
         dock.put("Row height", new String[] {"dock."});
         dock.put("Form", keyed("dock_form"));

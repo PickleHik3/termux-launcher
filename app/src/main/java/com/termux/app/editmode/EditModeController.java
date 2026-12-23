@@ -5586,7 +5586,7 @@ public final class EditModeController {
      * The Dock card (the control bar, shown as Dock since #482), one run of rows the Dock things'
      * section lays out ({@link com.termux.app.controlbar.dock.editor.DockThings.EditMode}): the way to
      * Edit Dock, Opacity and Blur (the bar's own, with Follow Global; its Margin is Global's one Margin
-     * since #499), Form and the Dock's side in landscape.
+     * since #499), Form, and the Dock's side and size in landscape.
      * Where status stands, how it looks and what it shows are the Status bar's card.
      */
     @NonNull

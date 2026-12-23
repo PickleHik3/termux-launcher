@@ -81,8 +81,8 @@ card's Colour tab). The live screen is the preview. A picked photo, video or sha
 effects layers, show in the launcher at once and are kept only on Done (a tried video plays from a
 staging copy until then); Back leaves and puts the old wallpaper back. Every other change stays as soon
 as it is made. The Dock card (the **control bar**, ADR 0038) holds the Edit Dock row, Opacity, Blur,
-Form and Dock side in landscape; what stands on the Dock is **Edit Dock**'s. A widget's card holds its
-own options, with replace and bin glyphs. The status bar has no card of its own: its parts are **status
+Form, and Dock side and Dock size in landscape; what stands on the Dock is **Edit Dock**'s. A widget's
+card holds its own options, with replace and bin glyphs. The status bar has no card of its own: its parts are **status
 items**, placed on Edit Dock. Dropping a widget or button where it cannot go shows the reason at the
 drop point. In landscape the rail, Floats and **Overview** keep clear of the camera cutout, Automatic
 by default with a Custom setting for a phone that reports its cutout wrongly. Done and Back both leave,

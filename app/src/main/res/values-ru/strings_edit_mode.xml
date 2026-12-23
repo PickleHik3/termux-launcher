@@ -125,8 +125,8 @@
     <string name="edit_mode_dock_icon_spacing_less">Меньше промежуток между значками</string>
     <string name="edit_mode_dock_icon_spacing_more">Больше промежуток между значками</string>
     <string name="edit_mode_dock_icon_spacing_auto">Авто</string>
-    <string name="edit_mode_rail_side">Сторона Dock в альбомной ориентации</string>
-    <string name="edit_mode_rail_size">Размер Dock в альбомной ориентации</string>
+    <string name="edit_mode_rail_side">Сторона Dock при повороте</string>
+    <string name="edit_mode_rail_size">Размер Dock при повороте</string>
     <string name="edit_mode_rail_left">Слева</string>
     <string name="edit_mode_rail_right">Справа</string>
     <string name="edit_mode_card_windows">Workspace</string>
