@@ -27029,8 +27029,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Rebuild the visible session list: one entry per session (its current window's focused shell). */
     void rebuildDrawerSessions() {
         mDrawerSessions.clear();
-        if (mTermuxService != null)
-            mTermuxService.setVisibleSessionCount(mDrawerSessions.size());
         if (!mDrawerSessions.isEmpty()) sFirstShellStarted = true;
         // The wall's row follows the windows: the Terminal is on it while there is one, and its
         // page shows the display window while that is the row's window in front.

@@ -1118,7 +1118,6 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         mTermuxTerminalSessionActivityClient = client;
         TermuxTerminalSessionClientBase target = client != null ? client : mTermuxTerminalSessionServiceClient;
         for (int i = 0; i < mShellManager.mTermuxSessions.size(); i++) mShellManager.mTermuxSessions.get(i).getTerminalSession().updateTerminalSessionClient(target);
-        if (client == null) mVisibleSessionCount = -1;
     }
 
     private synchronized List<TermuxTerminalSessionActivityClient> detachAllActivityClients() {
@@ -1139,24 +1138,6 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             applyActivityClient(next);
     }
 
-    /**
-     * The number of sessions the activity's session list shows (one per tmux-style session, not
-     * per window/pane/scratchpad shell). Pushed by the activity; -1 while no activity is attached,
-     * in which case the notification falls back to the raw shell count.
-     */
-    private int mVisibleSessionCount = -1;
-
-    public synchronized void setVisibleSessionCount(int count) {
-        if (mVisibleSessionCount == count) return;
-        mVisibleSessionCount = count;
-        // Refresh the text only while something keeps the service alive. The activity pushes this
-        // during startup before the first session exists — entering updateNotification()'s empty
-        // state there would requestStopService() and tear the whole app down mid-launch.
-        if (!mShellManager.mTermuxSessions.isEmpty() || !mShellManager.mTermuxTasks.isEmpty() || mWakeLock != null
-            || activityKeepsServiceWhenEmpty())
-            updateNotification();
-    }
-
     /** Where a tap on the session notification goes: the launcher as it is, nothing opened. */
     @NonNull
     public static PendingIntent tapIntent(@NonNull Context context) {
@@ -1169,10 +1150,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         PendingIntent contentIntent = tapIntent(this);
 
 
-        // Set notification text. Prefer the activity-reported session-list count: the raw shell
-        // list has one entry per window/pane/scratchpad shell, which is not what users call a
-        // "session".
-        int sessionCount = mVisibleSessionCount >= 0 ? mVisibleSessionCount : getTermuxSessionsSize();
+        int sessionCount = getTermuxSessionsSize();
         int taskCount = mShellManager.mTermuxTasks.size();
         String notificationText = res.getQuantityString(R.plurals.service_notification_sessions, sessionCount, sessionCount);
         if (taskCount > 0) {
