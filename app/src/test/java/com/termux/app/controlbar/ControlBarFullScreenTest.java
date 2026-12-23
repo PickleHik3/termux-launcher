@@ -789,11 +789,6 @@ public class ControlBarFullScreenTest {
         assertEquals("the Workspaces stood at their own size from the start", height, workspaces.getHeight());
     }
 
-    /**
-     * Review of fix/workspaces-keep-size-home: Home from a full-screen pane. The bar leaves full
-     * screen before its rows say Home, and that change laid the Workspaces out above the room, so
-     * every pane shrank on the way Home and grew back on the way back.
-     */
     /** Going Home leaves full screen before the bar's rows say Home; nothing rides again after. */
     @Test public void homesDockStandsOnItsOwnFloorAfterAFullScreenWorkspace() {
         android.provider.Settings.Global.putFloat(activity.getContentResolver(),
@@ -833,6 +828,11 @@ public class ControlBarFullScreenTest {
             bar.view().getBottom() + bar.view().getTranslationY(), 0.5f);
     }
 
+    /**
+     * Review of fix/workspaces-keep-size-home: Home from a full-screen pane. The bar leaves full
+     * screen before its rows say Home, and that change laid the Workspaces out above the room, so
+     * every pane shrank on the way Home and grew back on the way back.
+     */
     @Test public void aTripHomeFromAFullScreenPaneNeverResizesTheWorkspaces() {
         android.provider.Settings.Global.putFloat(activity.getContentResolver(),
             android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
