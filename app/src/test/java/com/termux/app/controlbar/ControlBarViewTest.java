@@ -717,9 +717,9 @@ public class ControlBarViewTest {
     @Test public void theCapsulesReserveFollowsTheBarsFormNotThePlaceInFront() {
         view.setForm(ControlBarForm.ONE_ROW);
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
-        com.termux.app.tiling.KeyboardFold.Reserve home = view.foldReserve(false);
+        com.termux.app.tiling.KeyboardFold.Reserve home = view.foldReserve(false, false);
         DockTestRows.setRows(view, foldedTwo("~"));
-        assertEquals("the same on Home and on a folded Workspace", home, view.foldReserve(false));
+        assertEquals("the same on Home and on a folded Workspace", home, view.foldReserve(false, false));
         float density = view.getResources().getDisplayMetrics().density;
         assertEquals("a row's: under the panes, the capsules' height and gap", Math.round(FoldTabRow.roomPx(
             FoldTabRow.heightPx(40f * density), FoldTabRow.GAP_DP * density)), home.bottom, 0f);
