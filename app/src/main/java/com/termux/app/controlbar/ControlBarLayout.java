@@ -1615,9 +1615,12 @@ public final class ControlBarLayout {
             px(KEYBOARD_PEEK_DP));
     }
 
-    /** Whether the keyboard's peek card stands under the bar: a Workspace's row with the handle shown. */
+    /**
+     * Whether the keyboard's peek card stands under the bar: a Workspace's row with the handle
+     * shown. Home counts as soon as the desktop has it in front ({@link #homeAnywhere}).
+     */
     private boolean peekUnder() {
-        return !mBar.homeInFront() && !mBar.form().isRail() && mBar.keyboardHandleShown();
+        return !homeAnywhere() && !mBar.form().isRail() && mBar.keyboardHandleShown();
     }
 
     /** The bar's drawn bottom and the stack drawn under it the foot was last told, above the host's bottom. */

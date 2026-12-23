@@ -794,6 +794,45 @@ public class ControlBarFullScreenTest {
      * screen before its rows say Home, and that change laid the Workspaces out above the room, so
      * every pane shrank on the way Home and grew back on the way back.
      */
+    /** Going Home leaves full screen before the bar's rows say Home; nothing rides again after. */
+    @Test public void homesDockStandsOnItsOwnFloorAfterAFullScreenWorkspace() {
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 48);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        host.addView(bar.handleView(), layout.handleParams());
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { layout.setFullScreen(full); }
+            @Override public boolean reducedMotion() { return true; }
+            @Override public boolean surfaceOpen() { return false; }
+        });
+        front = Place.home(0);
+        bar.onFrontChanged();
+        for (int i = 0; i < 2; i++) { layout.sync(); lay(host); }
+        layout.ride(0f);
+        float before = bar.view().getBottom() + bar.view().getTranslationY();
+
+        front = Place.workspace(1);
+        fullScreen = true;
+        bar.onFrontChanged();
+        lay(host);
+        front = Place.home(0);
+        fullScreen = false;
+        bar.onFrontChanged();
+        assertTrue(bar.homeInFront());
+        assertEquals("Home's Dock is drawn where it stood", before,
+            bar.view().getBottom() + bar.view().getTranslationY(), 0.5f);
+    }
+
     @Test public void aTripHomeFromAFullScreenPaneNeverResizesTheWorkspaces() {
         android.provider.Settings.Global.putFloat(activity.getContentResolver(),
             android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
