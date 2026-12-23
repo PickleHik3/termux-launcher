@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use crate::buffer_age::BufferAges;
 use crate::geometry::Rect;
+use crate::region::Region;
 
 use super::surface_ndk::ARect;
 
@@ -151,9 +152,9 @@ impl NativeWindow {
     }
 
     /// Posts a `width` x `height` frame that `fill` draws: it gets the locked RGBA_8888 buffer,
-    /// its stride in bytes, the size it may draw (never more than asked) and the rectangle it must
-    /// draw at least. `damage` is what changed since the last frame, None for all of it.
-    pub fn post_with(&mut self, width: i32, height: i32, damage: Option<Rect>, fill: impl FnOnce(&mut [u8], usize, (usize, usize), Rect)) -> Result<PostTiming, i32> {
+    /// its stride in bytes, the size it may draw (never more than asked) and a rectangle it must
+    /// draw at least, once for each such rectangle. `damage` is what changed since the last frame, None for all of it.
+    pub fn post_with(&mut self, width: i32, height: i32, damage: Option<Region>, mut fill: impl FnMut(&mut [u8], usize, (usize, usize), Rect)) -> Result<PostTiming, i32> {
         let start = Instant::now();
         unsafe {
             let lock_span = TraceSection::begin(b"Wl.lock\0");
@@ -189,7 +190,7 @@ impl NativeWindow {
                 let dst_stride = buf.stride as usize * 4;
                 let dst = std::slice::from_raw_parts_mut(buf.bits as *mut u8, dst_stride * buf.height as usize);
                 let copy = self.ages.next(dst, dst_stride, (w as i32, h as i32), damage);
-                fill(dst, dst_stride, (w, h), copy);
+                copy.rects().iter().for_each(|&r| fill(dst, dst_stride, (w, h), r));
             }
             drop(copy_span);
             let copy_us = copy_start.elapsed().as_micros() as u64;

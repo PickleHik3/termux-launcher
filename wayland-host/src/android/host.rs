@@ -119,6 +119,7 @@ use crate::window_class::{
     WindowClass, WindowHints, WindowKind, PARENT_WAIT,
 };
 use crate::protocol::*;
+use crate::region::Region;
 use crate::touch_pointer::{self, PointerOp, Route, TouchPointer};
 use crate::tree_damage::{Drawn, TreeDamage};
 
@@ -138,7 +139,7 @@ const KEEPALIVE: Duration = Duration::from_secs(1);
 /// At most one copy-time line per toplevel per this interval, while the copy log is on.
 const LOG_INTERVAL: Duration = Duration::from_secs(1);
 /// The damage of a commit that changed no pixel; None is a commit that changed any of them.
-const NO_DAMAGE: Rect = (0, 0, 0, 0);
+const NO_DAMAGE: Region = Region::EMPTY;
 /// Titles and app ids longer than this are cut before they cross to Java.
 const MAX_NAME_CHARS: usize = 256;
 
@@ -2249,7 +2250,7 @@ impl State {
         fence: Option<std::os::fd::OwnedFd>,
         scale: i32,
         viewport: (Option<RectF>, Option<(i32, i32)>),
-        damage: Option<Rect>,
+        damage: Option<Region>,
         frames: &mut Vec<WlCallback>,
     ) {
         // Window geometry, scale and viewport are double-buffered with the buffer; a fenced
@@ -2352,7 +2353,7 @@ impl State {
         fence: Option<std::os::fd::OwnedFd>,
         scale: i32,
         viewport: (Option<RectF>, Option<(i32, i32)>),
-        damage: Option<Rect>,
+        damage: Option<Region>,
         frames: &mut Vec<WlCallback>,
     ) {
         let t = &mut self.toplevels[i];
@@ -2695,7 +2696,7 @@ impl State {
     /// Composes toplevel `i`'s view of many surfaces into its window, drawing only what changed
     /// since its last frame (`TreeDamage`); `damage` is the root buffer's (None: draw it all). Err
     /// with the platform's code when the post failed.
-    fn post_tree(&mut self, i: usize, damage: Option<Rect>) -> Result<Posted, Failed> {
+    fn post_tree(&mut self, i: usize, damage: Option<Region>) -> Result<Posted, Failed> {
         self.prune_parts(i);
         self.build_scene(i, false);
         let Some((canvas, origin, k, full)) = self.canvas(i) else { return Ok(Posted::Nowhere) };
@@ -2784,7 +2785,7 @@ impl State {
         match (damage, &root) {
             // The root's own damage, unless it committed nothing since.
             (Some(d), Some(root)) => {
-                if d.2 > 0 && d.3 > 0 {
+                if !d.is_empty() {
                     t.tree.commit(root, damage);
                 }
             }
@@ -2801,7 +2802,7 @@ impl State {
         });
         let changed = t.tree.next(canvas, drawn.collect(), now);
         let told = before == (t.posted_edges, t.posted_opaque, t.posted_corner, t.content, t.shown);
-        if told && changed.is_some_and(|c| c.2 <= 0 || c.3 <= 0) {
+        if told && changed.is_some_and(|c| c.is_empty()) {
             // Nothing differs from the frame on show (the window only asked for its next frame):
             // posting it again would have the launcher draw its whole screen for nothing.
             self.scene = scene;
@@ -2809,7 +2810,7 @@ impl State {
         }
         let mut complete = true;
         let result = t.presenter.present(canvas, corner == Some(0.0), changed, |dst, dst_stride, _, area| {
-            complete = compose_into(&scene, maps, dst, dst_stride, area, origin, k);
+            complete &= compose_into(&scene, maps, dst, dst_stride, area, origin, k);
         });
         if matches!(result, Ok(Posted::Busy)) {
             t.tree.owe(changed);
@@ -3626,7 +3627,7 @@ struct LentFrame {
     content: RectF,
     /// Opaque but for corner squares of this side, logical; None when not opaque.
     corner: Option<f64>,
-    damage: Option<Rect>,
+    damage: Option<Region>,
     /// How many surfaces of its own the window shows, for its edge rows (`edge_rows::of_tree`).
     own: usize,
     fourcc: u32,
@@ -3663,7 +3664,7 @@ fn show_lent(t: &mut Toplevel, lent: &LentBuffer, frame: LentFrame) -> Option<Re
 /// client's shadow margins are cropped away by the layer). None when it has to be read like any
 /// other (the window is not on its layer, the client declared a row length or offset other than
 /// the one it was lent with, or the shown part was cut to the size limit).
-fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Rect>, lent: LentBuffer) -> Option<Result<Posted, Failed>> {
+fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Region>, lent: LentBuffer) -> Option<Result<Posted, Failed>> {
     if !t.presenter.on_layer() {
         return None;
     }
@@ -3687,7 +3688,7 @@ fn post_buffer(
     buffer: &WlBuffer,
     output: (i32, i32),
     maps: &mut DmabufMaps,
-    damage: Option<Rect>,
+    damage: Option<Region>,
     lent: Option<LentBuffer>,
 ) -> Result<Posted, Failed> {
     let id = t.id;

@@ -6,6 +6,7 @@
 //! its last frame until the view has drawn), and lets the layer go with `setLayer(null)`.
 
 use crate::geometry::Rect;
+use crate::region::Region;
 
 use super::own_layer::{LayerError, OwnLayer};
 use super::surface_ndk::HardwareBuffer;
@@ -82,7 +83,7 @@ impl Presenter {
 
     /// Shows the `crop` (buffer pixels) of a lent buffer on the layer without a copy; None when the window is not on its layer
     /// (the caller reads the buffer like any other).
-    pub fn present_lent(&mut self, buffer: HardwareBuffer, id: u64, bytes: u64, crop: Rect, opaque: bool, damage: Option<Rect>) -> Option<Result<Posted, Failed>> {
+    pub fn present_lent(&mut self, buffer: HardwareBuffer, id: u64, bytes: u64, crop: Rect, opaque: bool, damage: Option<Region>) -> Option<Result<Posted, Failed>> {
         if !self.on_layer {
             return None;
         }
@@ -112,14 +113,14 @@ impl Presenter {
     }
 
     /// Presents a `size` frame: `fill` gets the whole locked RGBA buffer, its stride in bytes,
-    /// the size it may draw and the rectangle it must draw at least. `damage` is what changed since
+    /// the size it may draw and a rectangle it must draw at least, once for each such rectangle. `damage` is what changed since
     /// the last frame (None: all of it). A failed target is let go.
     pub fn present(
         &mut self,
         size: (i32, i32),
         opaque: bool,
-        damage: Option<Rect>,
-        fill: impl FnOnce(&mut [u8], usize, (usize, usize), Rect),
+        damage: Option<Region>,
+        mut fill: impl FnMut(&mut [u8], usize, (usize, usize), Rect),
     ) -> Result<Posted, Failed> {
         if self.on_layer {
             if let Some(layer) = self.layer.as_mut() {
