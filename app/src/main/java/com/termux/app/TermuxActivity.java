@@ -14087,6 +14087,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             TermuxActivity.this.lockScreenFromAzDoubleTap();
         }
 
+        @Override public void scrubBegan() {
+            if (mFirstRunTips != null) mFirstRunTips.refresh();
+        }
+
         @Override public boolean launchesHeld() {
             return mEditMode.isOpen();
         }
@@ -36742,8 +36746,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 @Override public boolean aiPageInFront() { return aiPagePlace().inFront(); }
                 @Override public boolean busy() {
-                    // A sheet of the bar (quick reply, a window's menu, a card) holds it too.
-                    return isLayerOpen() || bar.isSheetOpen() || bar.isQuickReplyOpen();
+                    // A sheet of the bar (quick reply, a window's menu, a card) holds it too, and
+                    // so do the letters: a held one's app is named where the card stands.
+                    return isLayerOpen() || bar.isSheetOpen() || bar.isQuickReplyOpen()
+                        || azEngine().gestureActive();
                 }
                 @Override public boolean canSlide() {
                     return !bar.form().isRail() && bar.markCount() > 1;
