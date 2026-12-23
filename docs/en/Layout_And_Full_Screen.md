@@ -40,8 +40,8 @@ floating and split keyboards of 1.x are gone. See [Keyboard](Keyboard.md).
 In landscape the Dock is a rail down one side of the screen. Edit mode's Dock card has two rows for it:
 
 - **Dock side in landscape**: the right by default, or the left.
-- **Dock size in landscape**: how big the Dock and its icons are, from 60% to 150%. Smaller makes the
-  Dock thinner too, and your windows take the room. The Dock keeps its own size upright.
+- **Dock size in landscape**: how big the Dock and its icons are. Smaller makes the Dock thinner
+  too, and your windows take the room. The Dock keeps its own size upright.
 
 On a screen wide enough for two windows side by side, only Home's Dock moves to the side; the
 Workspaces keep theirs along the bottom.

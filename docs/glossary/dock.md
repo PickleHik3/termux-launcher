@@ -96,11 +96,12 @@ It replaced the switch Rows of apps (`bar.app_rows`, 2026-12-20). Code: `AppDeck
 _Avoid_: Rows of apps, two-row dock, double dock
 
 **Dock size in landscape** (decided 2026-12-23):
-How big the side Dock is, a slider on the Dock card under Dock side in landscape: 60% to 150%, 100 as
-shipped, one number for all three layouts and apart from **Icon size**, which is the upright Dock's.
+How big the side Dock is: a slider with no percentage on the Dock card, under Dock side in landscape. One
+size for all three layouts, apart from **Icon size**, which is the upright Dock's.
 Everything on the side Dock is drawn at that scale and its width follows, the windows taking what it
 gives up. A column of apps gives up the air beside its icons first; the Dock's length and the air at its
-ends stay, and the A–Z letters stop at 80%. Stored as `bar.rail_size`. Code: `RailSize`, `BarDrawKit.setScale`.
+ends stay, and the A–Z letters stop at 80%. Stored as `bar.rail_size`, 60 to 150 percent, 100 as
+shipped. Code: `RailSize`, `BarDrawKit.setScale`.
 _Avoid_: rail scale, landscape icon size
 
 **Page line** (decided 2026-12-23):
