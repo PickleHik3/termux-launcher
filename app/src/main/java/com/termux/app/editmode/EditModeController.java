@@ -1634,10 +1634,12 @@ public final class EditModeController {
         if (mHost instanceof PanesHost && paneSettings() != null) {
             ((PanesHost) mHost).onPaneTap(() -> tapThing(ThingIds.WORKSPACE));
         }
-        for (ThingProvider provider : mThings.providers()) {
-            provider.attach(mJournal);
-            provider.listen(mThingsChanged);
-        }
+        mJournal.joining(() -> {
+            for (ThingProvider provider : mThings.providers()) {
+                provider.attach(mJournal);
+                provider.listen(mThingsChanged);
+            }
+        });
         return true;
     }
 

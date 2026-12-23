@@ -113,6 +113,7 @@ public final class EditJournal {
     private final List<Domain> mTouched = new ArrayList<>();
     /** Whether the entries came from {@link #restore} and no step was recorded since. */
     private boolean mRestored;
+    private boolean mJoining;
     /** Domains a rebuilt window's journal had touched, waiting for them to register again. */
     private final List<String> mPendingTouched = new ArrayList<>();
     /** The entry the group under way recorded last, or null while none is open or none was recorded. */
@@ -171,6 +172,20 @@ public final class EditJournal {
         return top.domain == domain && top.token == token;
     }
 
+    /**
+     * Runs {@code join}, in which edit mode's domains register one after the other. One can record a
+     * step as it joins, for an add that landed while the window was rebuilt: the carried steps of
+     * those still to come wait for them.
+     */
+    public void joining(@NonNull Runnable join) {
+        mJoining = true;
+        try {
+            join.run();
+        } finally {
+            mJoining = false;
+        }
+    }
+
     /** A domain has a change on its way that is no step yet: a Revert asks it too. */
     public void touched(@NonNull Domain domain) {
         if (!mTouched.contains(domain)) mTouched.add(domain);
@@ -178,11 +193,9 @@ public final class EditJournal {
 
     /** A domain pushed a step: {@code token} is its handle for it. Call it once the step is kept. */
     public void recorded(@NonNull Domain domain, long token) {
-        if (mRestored) {
+        if (mRestored && !mJoining) {
             // Whatever a domain never claimed after the rebuild is not coming back.
-            for (int i = mEntries.size() - 1; i >= 0; i--) {
-                if (mEntries.get(i).domain == null) mEntries.remove(i);
-            }
+            pruneUnclaimed();
             mRestored = false;
         }
         // Entries whose step is gone must not push out live ones, so they go before the bound.
@@ -253,6 +266,7 @@ public final class EditJournal {
 
     /** Drops what no domain will ever answer for: the entries that never found theirs. */
     private void pruneUnclaimed() {
+        if (mJoining) return;
         for (int i = mEntries.size() - 1; i >= 0; i--) {
             if (mEntries.get(i).domain == null) mEntries.remove(i);
         }

@@ -240,6 +240,24 @@ public class EditJournalTest {
         assertEquals("[revert widgets, revert pages, revert widgets]", log.toString());
     }
 
+    /** An app's widget landed while the window was rebuilt: its step comes before the pages have joined. */
+    @Test
+    public void aStepRecordedWhileTheOthersStillJoinKeepsTheirs() {
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore("pages:1");
+        rebuilt.joining(() -> {
+            new Fake(EditJournal.DOMAIN_WIDGETS, true, rebuilt, log).step();
+            assertEquals("asked for the count meanwhile", 2, rebuilt.size());
+            Fake pages = new Fake(EditJournal.DOMAIN_PAGES, true, rebuilt, log);
+            pages.steps.add(1L);
+        });
+
+        assertEquals(2, rebuilt.changes());
+        assertTrue(rebuilt.undo());
+        assertTrue(rebuilt.undo());
+        assertEquals("[undo widgets1, undo pages1]", log.toString());
+    }
+
     /** Leaving asks the widgets again after the pages: refused then, their edits are still counted. */
     @Test
     public void leavingKeepsTheStepsOfADomainThatRefusesOnItsSecondTurn() {
