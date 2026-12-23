@@ -96,13 +96,14 @@ public final class DockedSheet {
 
     /**
      * Whether a rail's outer edge meets the keyboard's {@code left} (else right) end, in window
-     * px: within a pixel, so rounding never splits a flush rail from its keyboard. A rail stood
-     * in by a camera cutout or side navigation meets neither end.
+     * px: within a pixel, so rounding never splits a flush rail from its keyboard, or in by less
+     * than the keyboard's corner there ({@code keysCornerPx}), as the room round a camera stands
+     * it: the rail's square end would hang over the curve. Further in it stands on the flat top.
      */
     public static boolean railMeetsKeyboardEnd(boolean left, int railLeft, int railWidth,
-                                               int keysLeft, int keysWidth) {
-        return left ? Math.abs(railLeft - keysLeft) <= 1
-            : Math.abs(railLeft + railWidth - keysLeft - keysWidth) <= 1;
+                                               int keysLeft, int keysWidth, float keysCornerPx) {
+        int in = left ? railLeft - keysLeft : keysLeft + keysWidth - railLeft - railWidth;
+        return in >= -1 && in <= Math.max(1f, keysCornerPx);
     }
 
     /**

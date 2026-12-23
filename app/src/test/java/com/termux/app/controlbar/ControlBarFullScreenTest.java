@@ -753,6 +753,33 @@ public class ControlBarFullScreenTest {
             ((android.view.ViewGroup.MarginLayoutParams) bar.topBarView().getLayoutParams()).rightMargin);
     }
 
+    /** Three buttons down the Dock's side: the host and the top bar's layer both stand clear of them already. */
+    @Config(qualifiers = "land")
+    @Test public void theTopBarEndsAtTheRailBesideAndroidsButtons() {
+        android.widget.FrameLayout window = new android.widget.FrameLayout(activity);
+        window.setPadding(0, 0, 126, 0);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        window.addView(host);
+        window.addView(layer);
+        activity.setContentView(window);
+        bar.attachTopBar(layer);
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+            @Override public int marginDp() { return 0; }
+        });
+        host.addView(bar.view(), layout.firstParams());
+        View decor = activity.getWindow().getDecorView();
+        lay(decor, 800, 360);
+        layout.sync();
+        lay(decor, 800, 360);
+        assertTrue("a rail in landscape", bar.form().isRail());
+        assertEquals(800 - 126, host.getWidth());
+        assertEquals("no second room for the buttons", host.getWidth() - bar.view().getLeft(),
+            ((android.view.ViewGroup.MarginLayoutParams) bar.topBarView().getLayoutParams()).rightMargin);
+    }
+
     private class LayoutHost implements ControlBarLayout.Host {
         @Override public int keptBottomPx() { return 48; }
         @Override public int keyboardDownLaidOutPx() { return 0; }
