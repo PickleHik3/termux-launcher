@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -19,6 +20,7 @@ import com.termux.app.terminal.PaneRetroStyle;
 import com.termux.app.terminal.TerminalSampleTile;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
+import com.termux.view.TerminalView;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -138,6 +140,32 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
 
     /** WCAG's non-text contrast: what a boundary needs on what is behind it to be seen. */
     static final float BARE_EDGE_CONTRAST = 3f;
+
+    /**
+     * A hold on a widget is Home's, and opens its editor: the terminal's own, shorter hold would
+     * select text first and leave it standing behind the editor. On a locked Home no editor
+     * opens, so the terminal keeps its hold.
+     */
+    @Override public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            exemptHold(paneFrame, !services.host().isHomeLayoutLocked());
+        }
+        boolean handled = super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            exemptHold(paneFrame, false);
+        }
+        return handled;
+    }
+
+    private static void exemptHold(@Nullable View view, boolean exempt) {
+        if (view instanceof TerminalView) {
+            ((TerminalView) view).setHoldExempt(exempt);
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) exemptHold(group.getChildAt(i), exempt);
+        }
+    }
 
     /** A tap reaches the card only where the terminal is not: on the ended card it starts a shell. */
     @Override protected void onTap() {

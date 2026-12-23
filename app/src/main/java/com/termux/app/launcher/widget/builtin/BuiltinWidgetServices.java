@@ -46,6 +46,8 @@ public final class BuiltinWidgetServices {
         default void detachTerminalWidget(int widgetId, @NonNull TerminalWidgetView widget) { }
         /** The widget's shell had ended and the card was tapped: a new shell for it. */
         default void restartTerminalWidget(int widgetId) { }
+        /** Whether Home's layout is locked: a hold on a widget opens no editor then. */
+        default boolean isHomeLayoutLocked() { return false; }
     }
 
     /** A once-a-minute heartbeat, aligned to the system's minute tick. */
