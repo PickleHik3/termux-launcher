@@ -110,7 +110,7 @@ public class TerminalFindControllerTest {
         lines.add(new TerminalFindModel.Line(0, "hit one"));
         lines.add(new TerminalFindModel.Line(1, "hit two"));
         TerminalFindController controller = new TerminalFindController();
-        controller.begin(lines, host);
+        controller.begin(() -> lines, host);
         return controller;
     }
 

@@ -21,6 +21,7 @@ import com.termux.view.TerminalView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Runs scrollback search as a strip above the dock with the matches lit in the transcript itself.
@@ -90,7 +91,7 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
     /** A Home exit is ending the search: the strip goes at once rather than fading itself. */
     private boolean instantHide;
     @Nullable private TerminalView pane;
-    /** The size of the pane when its rows were read. */
+    /** The size the pane had when its rows were last asked for. */
     private int readRows, readColumns;
 
     public TerminalFindCoordinator(@NonNull Host host, @NonNull ClipboardText clipboardSource) {
@@ -121,18 +122,18 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
         pane = terminalView;
         showBar(container, terminalView);
         host.installFindInterceptor(controller);
-        return controller.begin(read(terminalView.mEmulator), this);
+        return controller.begin(rowsOf(terminalView.mEmulator), this);
     }
 
     /**
      * A pane took another size. When it is the one being searched its rows lie elsewhere now: the
-     * keyboard a search raises to be typed on makes the pane shorter just after its rows were read.
+     * keyboard a search raises to be typed on makes the pane shorter just after the search opened.
      */
     public void onPaneResized() {
         TerminalView view = pane;
         if (!controller.isActive() || view == null || view.mEmulator == null) return;
         if (view.mEmulator.mRows == readRows && view.mEmulator.mColumns == readColumns) return;
-        controller.rowsMoved(read(view.mEmulator));
+        controller.rowsMoved(rowsOf(view.mEmulator));
         // With its new size the view goes back to its newest rows; the match is shown after that.
         view.post(() -> {
             TerminalFindModel model = controller.model();
@@ -141,10 +142,10 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
     }
 
     @NonNull
-    private List<TerminalFindModel.Line> read(@NonNull TerminalEmulator emulator) {
+    private Supplier<List<TerminalFindModel.Line>> rowsOf(@NonNull TerminalEmulator emulator) {
         readRows = emulator.mRows;
         readColumns = emulator.mColumns;
-        return snapshot(emulator);
+        return () -> snapshot(emulator);
     }
 
     /** Ends any running session; safe to call from pause, teardown and pane switches. */
@@ -324,8 +325,8 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
 
     /**
      * The transcript as rows, in the emulator's own row coordinates, so a match's row can be handed
-     * straight back to the view. Taken once per session and size of the pane: a search reads what
-     * was on screen when it was asked, and re-reading under a running command would move every
+     * straight back to the view. Taken when the first letter is typed or the copy mode entered, and
+     * after that once per size of the pane: re-reading under a running command would move every
      * match under the cursor.
      */
     @NonNull

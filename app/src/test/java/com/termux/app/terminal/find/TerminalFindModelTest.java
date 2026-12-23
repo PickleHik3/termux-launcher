@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 public class TerminalFindModelTest {
@@ -230,7 +231,7 @@ public class TerminalFindModelTest {
         lines.add(new TerminalFindModel.Line(-2, "old hit"));
         lines.add(new TerminalFindModel.Line(-1, "quiet"));
         lines.add(new TerminalFindModel.Line(0, "new hit"));
-        TerminalFindModel model = new TerminalFindModel(lines);
+        TerminalFindModel model = new TerminalFindModel(read(lines));
         model.typeText("hit");
 
         assertEquals(-2, model.matches().get(0).row);
@@ -241,16 +242,49 @@ public class TerminalFindModelTest {
         assertEquals(-2, model.cursorRow());
     }
 
+    /**
+     * Reading a long history takes long, and the keyboard is still sliding up when a search opens:
+     * its rows are read once, by the first letter, as they lie then.
+     */
+    @Test public void openingASearchAndMakingRoomForItsKeyboardReadNoRows() {
+        List<String> reads = new ArrayList<>();
+        TerminalFindModel model = new TerminalFindModel(() -> {
+            reads.add("before the keyboard");
+            return rowsFrom(0, "hit a", "x", "hit b");
+        });
+        model.rowsMoved(() -> {
+            reads.add("beside the keyboard");
+            return rowsFrom(-1, "hit a", "x", "hit b");
+        });
+        model.replaceQuery("");
+        assertEquals("", model.counter());
+        assertEquals(Collections.emptyList(), reads);
+
+        model.typeText("h");
+        model.typeText("i");
+        assertEquals(Collections.singletonList("beside the keyboard"), reads);
+        assertEquals("2/2", model.counter());
+        assertEquals(-1, model.matches().get(0).row);
+    }
+
+    @Test public void theCopyModeOfASearchWithNothingTypedStartsOnTheNewestRow() {
+        TerminalFindModel model = model("old", "older", "newest");
+        model.commitQuery();
+        assertEquals(2, model.cursorRow());
+        assertEquals(TerminalFindModel.Result.YANKED, model.yank());
+        assertEquals("newest", model.yankedText());
+    }
+
     /** The keyboard comes up under a search, or the phone is turned: three rows fewer on screen. */
     @Test public void aTerminalThatChangesSizeKeepsTheSearchOnTheSameText() {
         String[] text = {"hit a", "x", "hit b", "word c", "hit d", "", ""};
-        TerminalFindModel model = new TerminalFindModel(rowsFrom(0, text));
+        TerminalFindModel model = new TerminalFindModel(read(rowsFrom(0, text)));
         model.typeText("hit");
         model.step(-1);
         assertEquals(2, model.matches().get(model.currentIndex()).row);
 
         // Two of the three were the blank rows under the text.
-        model.rowsMoved(rowsFrom(-1, "hit a", "x", "hit b", "word c", "hit d"));
+        model.rowsMoved(read(rowsFrom(-1, "hit a", "x", "hit b", "word c", "hit d")));
         assertEquals("2/3", model.counter());
         assertEquals(1, model.matches().get(model.currentIndex()).row);
 
@@ -258,7 +292,7 @@ public class TerminalFindModelTest {
         model.command('v', false);
         model.command('j', false);
         // The oldest row fell off the top of a full history, and the last line wraps now.
-        model.rowsMoved(rowsFrom(-3, "x", "hit b", "word c", "hit", " d", ""));
+        model.rowsMoved(read(rowsFrom(-3, "x", "hit b", "word c", "hit", " d", "")));
         assertEquals("1/2", model.counter());
         assertEquals("hit b\nw", model.selectedText());
     }
@@ -276,7 +310,7 @@ public class TerminalFindModelTest {
             // Half of them end in a prompt with a right side, which the first change of width drops.
             boolean prompt = random.nextBoolean();
             text.add(prompt ? "#" + " ".repeat(random.nextInt(60)) + "#" : "#");
-            TerminalFindModel model = new TerminalFindModel(wrapped(text, 5 + random.nextInt(30), random.nextInt(3)));
+            TerminalFindModel model = new TerminalFindModel(read(wrapped(text, 5 + random.nextInt(30), random.nextInt(3))));
             text.set(12, "#");
             model.typeText("" + (char) ('a' + random.nextInt(26)));
             for (int i = random.nextInt(4); i > 0; i--) model.step(-1);
@@ -289,7 +323,7 @@ public class TerminalFindModelTest {
                 // Blank rows or the prompt, which may be gone: there is no text to stay on.
                 if (selected.isEmpty() || prompt && turn == 0 && selected.contains("#")) break;
                 String counter = model.counter();
-                model.rowsMoved(wrapped(text, 5 + random.nextInt(30), random.nextInt(3)));
+                model.rowsMoved(read(wrapped(text, 5 + random.nextInt(30), random.nextInt(3))));
                 assertEquals("round " + round, selected, model.selectedText().replace("\n", ""));
                 assertEquals("round " + round, counter, model.counter());
             }
@@ -299,7 +333,7 @@ public class TerminalFindModelTest {
     /** A prompt's right side goes when the width changes, so there is less text below everything. */
     @Test public void aTerminalThatDropsTheEndOfItsTextKeepsTheSearchWhereItWas() {
         List<String> text = new ArrayList<>(Arrays.asList("a hit here", "a hit here", "a hit there", "$         12:34"));
-        TerminalFindModel model = new TerminalFindModel(wrapped(text, 40, 2));
+        TerminalFindModel model = new TerminalFindModel(read(wrapped(text, 40, 2)));
         model.typeText("hit");
         model.commitQuery();
         model.command('v', false);
@@ -307,7 +341,7 @@ public class TerminalFindModelTest {
         assertEquals("hit the", model.selectedText());
 
         text.set(3, "$");
-        model.rowsMoved(wrapped(text, 7, 1));
+        model.rowsMoved(read(wrapped(text, 7, 1)));
         assertEquals("3/3", model.counter());
         assertEquals("hit the", model.selectedText().replace("\n", ""));
     }
@@ -315,7 +349,7 @@ public class TerminalFindModelTest {
     /** Turned, the first line's match is split between two rows and the last line's is whole again. */
     @Test public void aTerminalThatSplitsOneMatchAndJoinsAnotherKeepsTheSearchWhereItWas() {
         List<String> text = Arrays.asList(".".repeat(96) + "error1", ".".repeat(10) + "error2", ".".repeat(43) + "error3");
-        TerminalFindModel model = new TerminalFindModel(wrapped(text, 45, 1));
+        TerminalFindModel model = new TerminalFindModel(read(wrapped(text, 45, 1)));
         model.typeText("error");
         assertEquals("2/2", model.counter());
         model.commitQuery();
@@ -323,7 +357,7 @@ public class TerminalFindModelTest {
         for (int i = 0; i < 5; i++) model.command('l', false);
         assertEquals("error2", model.selectedText());
 
-        model.rowsMoved(wrapped(text, 98, 1));
+        model.rowsMoved(read(wrapped(text, 98, 1)));
         assertEquals("1/2", model.counter());
         assertEquals("error2", model.selectedText());
     }
@@ -331,14 +365,14 @@ public class TerminalFindModelTest {
     /** The current match itself is split, and another is whole again: as many as before, not the same. */
     @Test public void aTerminalThatSplitsTheCurrentMatchKeepsTheSelectionOnIt() {
         List<String> text = Arrays.asList(".".repeat(96) + "error1", ".".repeat(43) + "error3");
-        TerminalFindModel model = new TerminalFindModel(wrapped(text, 45, 1));
+        TerminalFindModel model = new TerminalFindModel(read(wrapped(text, 45, 1)));
         model.typeText("error");
         model.commitQuery();
         model.command('v', false);
         for (int i = 0; i < 5; i++) model.command('l', false);
         assertEquals("error1", model.selectedText());
 
-        model.rowsMoved(wrapped(text, 98, 1));
+        model.rowsMoved(read(wrapped(text, 98, 1)));
         assertEquals("1/1", model.counter());
         assertEquals("error1", model.selectedText().replace("\n", ""));
     }
@@ -359,13 +393,13 @@ public class TerminalFindModelTest {
     }
 
     private static void assertStaysOnMatch(List<String> text, String prompt, int match, int of) {
-        TerminalFindModel model = new TerminalFindModel(wrapped(text, 80, 2));
+        TerminalFindModel model = new TerminalFindModel(read(wrapped(text, 80, 2)));
         model.typeText("hit");
         model.step(match - of);
         assertEquals(match + "/" + of, model.counter());
         List<String> after = new ArrayList<>(text);
         after.set(after.size() - 1, prompt);
-        model.rowsMoved(wrapped(after, 45, 1));
+        model.rowsMoved(read(wrapped(after, 45, 1)));
         assertEquals(match + "/" + of, model.counter());
     }
 
@@ -373,7 +407,7 @@ public class TerminalFindModelTest {
     @Test public void aSelectionWhoseStartIsGoneBeginsAtTheOldestTextLeft() {
         List<String> text = new ArrayList<>();
         for (int i = 0; i < 60; i++) text.add("  CC  kernel/" + (char) ('a' + i % 26) + i + ".o");
-        TerminalFindModel model = new TerminalFindModel(wrapped(text, 80, 1));
+        TerminalFindModel model = new TerminalFindModel(read(wrapped(text, 80, 1)));
         model.typeText("CC");
         model.commitQuery();
         model.command('g', false);
@@ -381,7 +415,7 @@ public class TerminalFindModelTest {
         model.command('v', false);
         model.command('G', false);
 
-        model.rowsMoved(wrapped(text.subList(15, 60), 45, 1));
+        model.rowsMoved(read(wrapped(text.subList(15, 60), 45, 1)));
         assertEquals("  CC  kernel/p15.o", model.selectedText().split("\n")[0]);
     }
 
@@ -395,10 +429,10 @@ public class TerminalFindModelTest {
         }
         for (List<String> rows : Arrays.asList(narrow, wide)) rows.addAll(Arrays.asList("a hit", "a hit"));
         for (int match = 1; match <= 4; match++) {
-            TerminalFindModel model = new TerminalFindModel(rowsFrom(0, narrow.toArray(new String[0])));
+            TerminalFindModel model = new TerminalFindModel(read(rowsFrom(0, narrow.toArray(new String[0]))));
             model.typeText("hit");
             for (int i = 4; i > match; i--) model.step(-1);
-            model.rowsMoved(rowsFrom(0, wide.toArray(new String[0])));
+            model.rowsMoved(read(rowsFrom(0, wide.toArray(new String[0]))));
             assertEquals(match + "/4", model.counter());
         }
     }
@@ -421,6 +455,10 @@ public class TerminalFindModelTest {
         return rowsFrom(7 - rows.size(), rows.toArray(new String[0]));
     }
 
+    private static Supplier<List<TerminalFindModel.Line>> read(List<TerminalFindModel.Line> rows) {
+        return () -> rows;
+    }
+
     private static List<TerminalFindModel.Line> rowsFrom(int first, String... rows) {
         List<TerminalFindModel.Line> lines = new ArrayList<>();
         for (String text : rows) lines.add(new TerminalFindModel.Line(first++, text));
@@ -431,6 +469,6 @@ public class TerminalFindModelTest {
         List<TerminalFindModel.Line> lines = new ArrayList<>();
         int row = 0;
         for (String text : Arrays.asList(rows)) lines.add(new TerminalFindModel.Line(row++, text));
-        return new TerminalFindModel(lines);
+        return new TerminalFindModel(read(lines));
     }
 }
