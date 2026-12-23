@@ -1878,8 +1878,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mWorkspaceTopHeld = workspaceHeld;
         mHomeTopDp = homeDp;
         mWorkspaceTopDp = workspaceDp;
+        int sheetBefore = topSheetBottomPx();
         mFrontTopHeld = !top.isEmpty();
         sizeTopBar(StatusPlacement.topBarDp(top));
+        // A rail starts under it.
+        if (sheetBefore != topSheetBottomPx() && mAzRowListener != null) mAzRowListener.run();
         mReadingsOff.clear();
         for (ReadingKind kind : ReadingKind.values()) {
             if (!placed.contains(com.termux.app.controlbar.dock.StatusItems.blockOf(kind))) mReadingsOff.add(kind);
@@ -3399,6 +3402,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 mHost.keyboardHandle().letGlassGo(anchor);
             }
         });
+        // Android's status bar over a Docked one came or changed: a rail starts under it.
+        bar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (mTopBarDocked && b - t != ob - ot && mAzRowListener != null) mAzRowListener.run();
+        });
         // Wherever the bar stands after a layout pass, the line stands under it, or in its place.
         chromeLayer.getViewTreeObserver().addOnGlobalLayoutListener(this::placeTitleLine);
         bar.setPinnedApps(pinnedCopies());
@@ -3761,6 +3768,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         params.leftMargin = mTopBarSidePx + left;
         params.rightMargin = mTopBarSidePx + right;
         bar.setLayoutParams(params);
+    }
+
+    /** How far down the window a Docked top bar reaches in the place in front, px; 0 with none, or Floating. */
+    int topSheetBottomPx() {
+        ControlBarView bar = mTopBar;
+        if (bar == null || !mTopBarDocked || !mFrontTopHeld) return 0;
+        return StatusPlacement.topBarHeightPx(mFrontTopDp, bar.getResources().getDisplayMetrics().density)
+            + bar.topInsetPx();
     }
 
     /** The top bar's air from each side, px: Margin Floating, none Docked ({@link #setTopBarForm}). */

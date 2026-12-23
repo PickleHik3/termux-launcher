@@ -780,6 +780,45 @@ public class ControlBarFullScreenTest {
             ((android.view.ViewGroup.MarginLayoutParams) bar.topBarView().getLayoutParams()).rightMargin);
     }
 
+    /** Sideways it stopped at the rail and left Android's own icons on the bare wallpaper. */
+    @Config(qualifiers = "land")
+    @Test public void aDockedTopBarSpansTheScreenAndTheRailStartsUnderIt() {
+        RelativeLayout host = new RelativeLayout(activity);
+        android.widget.FrameLayout window = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        window.addView(host);
+        window.addView(layer);
+        activity.setContentView(window);
+        bar.attachTopBar(layer);
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP,
+            false, false));
+        bar.onFrontChanged();
+        View stack = new View(activity);
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+            @NonNull @Override public ControlBarLayout.Stack stack() {
+                return new ControlBarLayout.Stack() {
+                    @Override public boolean docked() { return true; }
+                };
+            }
+        });
+        host.addView(bar.view(), layout.firstParams());
+        View decor = activity.getWindow().getDecorView();
+        lay(decor, 800, 360);
+        layout.sync();
+        lay(decor, 800, 360);
+        assertTrue("a rail in landscape", bar.form().isRail());
+        View top = bar.topBarView();
+        assertTrue(top.getHeight() > 0);
+        assertEquals(0, top.getLeft());
+        assertEquals(800, top.getRight());
+        int[] at = new int[2];
+        top.getLocationInWindow(at);
+        int bottom = at[1] + top.getHeight();
+        bar.view().getLocationInWindow(at);
+        assertTrue("the rail's top " + at[1] + " is under " + bottom, at[1] > bottom);
+    }
+
     private class LayoutHost implements ControlBarLayout.Host {
         @Override public int keptBottomPx() { return 48; }
         @Override public int keyboardDownLaidOutPx() { return 0; }
