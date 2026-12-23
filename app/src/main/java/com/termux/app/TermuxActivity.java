@@ -33550,7 +33550,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final Runnable mHiddenBarRefresh = new Runnable() {
         @Override public void run() {
             if (isFinishing() || isDestroyed()) return;
-            if (mTilingDesktop != null && mTilingDesktop.isMoving()) {
+            if (mTilingDesktop != null && mTilingDesktop.pagesAreMoving()) {
                 mShellActivityHandler.postDelayed(this, com.termux.app.tiling.desktop.StackMotion.MOVE_MS);
                 return;
             }

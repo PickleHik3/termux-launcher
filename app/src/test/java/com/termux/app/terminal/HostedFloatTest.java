@@ -552,7 +552,6 @@ public class HostedFloatTest {
         return false;
     }
 
-    /** A Workspace attaches its panes at every pass; only one with something new to show is drawn. */
     /** A slide holds the cursor as it is: a blinker started meanwhile still shows its cursor at once. */
     @Test
     public void aBlinkerStartedInASlideShowsTheCursor() {
@@ -569,6 +568,7 @@ public class HostedFloatTest {
         view.setTerminalCursorBlinkerState(false, false);
     }
 
+    /** A Workspace attaches its panes at every pass; only one with something new to show is drawn. */
     @Test
     public void aPaneAttachedWhereItStandsIsDrawnAgainOnlyForOutputItMissed() {
         TerminalSession shell = terminal();
