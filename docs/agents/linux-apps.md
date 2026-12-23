@@ -116,6 +116,15 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
 - XFCE's window manager joins what changed into one rectangle before it repaints: two counters in
   opposite corners redraw 901x1863 pixels on either display, 15 times the work of two beside each
   other. The server is told of one repaint, so neither display can split it.
+- A GPU app on X11 Display is copied by the processor. Turnip hands the server dma-bufs, and only
+  Android's own buffers take the GPU copy (`logcat -s LorieNative`: `0/449 present copies offloaded to
+  GPU`). es2gears over the whole screen on pong at 90 frames a second (2026-12-23): 996 million
+  instructions a second in the server under XFCE's compositor, 374 with it off, and 113 with the frame
+  shown as it is, which is the floor. Dead ends: the phone's driver has no dma-buf import and refuses a
+  foreign one as an opaque fd (`GL_EXT_memory_object_fd` 0x501, Vulkan `INVALID_EXTERNAL_HANDLE`);
+  letting `loriePresentFlip` through for such a buffer moves the copy into the launcher (51 to 1174
+  million). What is left is what Wayland Display does (ADR 0059): the server lends buffers through DRI3 and
+  Mesa's X11 swapchain draws into them, a change in tlstore's Mesa add-on too.
 - A window on its view is locked whole and drawn where the buffer it got back is behind
   (`wayland-host/src/buffer_age.rs`): the platform's partial lock copies the rest of the frame every
   time (5.4 ms for a caret in a 1038x1798 window on pong, 0.33 ms this way). A phone whose buffers
