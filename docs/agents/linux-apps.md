@@ -98,6 +98,24 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
   kept the compositor process at 90 % of a core, 97 % of it in the driver's pipe `read`, the same
   before and after the separate rectangles. Time the copy alone on a build machine, and whole frames
   on a phone.
+- `AHardwareBuffer_lock` and `_unlock` walk the CPU's caches over the whole buffer, once per device
+  that has it mapped: 3 to 3.7 ms a frame for 1080x2218 on pong, whatever changed. A program that
+  times them on a buffer no GPU has imported sees 0.2 ms. Both displays keep the buffer locked and clean
+  the written lines themselves (`wayland-host/src/flush.rs`, `LorieBuffer_flush` in
+  `ci/x11-patch/0007-*`): 0.02 ms for a clock. That needs 64-bit ARM and a dma-buf mapping; elsewhere
+  the whole buffer is locked for each frame (`logcat -s TLWayland`: `layer: flushes only the lines it
+  writes` or `layer: locks a whole buffer for each frame`). Pixels that show old content until
+  something else moves are this code's bug.
+- What a full-screen window costs the launcher, on pong with one line changing 25 times a second
+  (2026-12-23, `simpleperf stat -e instructions` and `/proc/PID/stat` over 15 s): on its view 421
+  million instructions and 479 ms of processor time a second, on its layer 1.7 million and 8 ms, which is the
+  launcher at rest; 470 mA against 366 mA. What is left is Android's: SurfaceFlinger takes about 200 ms a
+  second for 25 frames, the same with every layer composed by the display hardware and the
+  screen effect off. Processor time for the same work differs by several times with the clock the core runs
+  at: compare instructions.
+- XFCE's window manager joins what changed into one rectangle before it repaints: two counters in
+  opposite corners redraw 901x1863 pixels on either display, 15 times the work of two beside each
+  other. The server is told of one repaint, so neither display can split it.
 - A window on its view is locked whole and drawn where the buffer it got back is behind
   (`wayland-host/src/buffer_age.rs`): the platform's partial lock copies the rest of the frame every
   time (5.4 ms for a caret in a 1038x1798 window on pong, 0.33 ms this way). A phone whose buffers
@@ -112,7 +130,8 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
 
 ## Own layers (ADR 0058)
 
-A Linux window at rest stands on its own layer; in motion it is on its `TextureView`. Read the
+A Linux window at rest, an app's or a whole desktop's, stands on its own layer; in motion it is on
+its `TextureView`, where the launcher draws it again for every frame. Read the
 log with `logcat -s TLWayland`: `layer: own layers on, budget N MiB` at start-up, then per window
 `not promoted: <reason>` (the first "no" of `LinuxLayerPolicy.firstNo`, logged when it changes),
 `may promote; waiting out the dwell`, `promoted`, and from the host `layer: frame WxH fills WxH`

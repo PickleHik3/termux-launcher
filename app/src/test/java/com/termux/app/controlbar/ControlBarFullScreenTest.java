@@ -47,6 +47,8 @@ public class ControlBarFullScreenTest {
     private Place front = Place.workspace(1);
     private final java.util.List<Boolean> changes = new java.util.ArrayList<>();
     private ControlBar bar;
+    @Nullable private Drawable glass;
+    private final java.util.List<View> letGo = new java.util.ArrayList<>();
 
     @Before public void setUp() {
         activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -1104,7 +1106,7 @@ public class ControlBarFullScreenTest {
         }
     }
 
-    private static final class FakeHost implements ControlBar.Host {
+    private final class FakeHost implements ControlBar.Host {
         @Override public int homePageCount() { return 1; }
         @Override public int homePageInFront() { return 0; }
         @Override public void showHomePage(int page) { }
@@ -1115,7 +1117,13 @@ public class ControlBarFullScreenTest {
         @Override public void openDrawer() { }
         @Override public void openOverview() { }
         @Override public boolean drawerToolShown() { return false; }
-        @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
+        @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return glass; }
+        @NonNull @Override public KeyboardHandle.Listener keyboardHandle() {
+            return new KeyboardHandle.Listener() {
+                @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { }
+                @Override public void letGlassGo(@NonNull View anchor) { letGo.add(anchor); }
+            };
+        }
         @Override public float cornerRadiusPx() { return 0f; }
         @Override public int ink() { return 0xFFFFFFFF; }
         @Override public int accent() { return 0xFF00FF00; }
@@ -1128,5 +1136,44 @@ public class ControlBarFullScreenTest {
         assertTrue(pill instanceof android.graphics.drawable.GradientDrawable);
         assertEquals(0xFFFFFFFF & 0x00FFFFFF,
             ((android.graphics.drawable.GradientDrawable) pill).getColor().getDefaultColor() & 0x00FFFFFF);
+    }
+
+    /** The Linux pill stayed on for the frame before a terminal's glass was cut. */
+    @Test public void theHandleFirstShowsInTheSchemesInkOverATerminalAfterALinuxWindow() {
+        com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.firstStart(0, "/home");
+        List<TilingPane> terminal = new java.util.ArrayList<>(stack.workspace(1).panes());
+        frontPanes = Collections.singletonList(stack.pane(
+            stack.open(com.termux.app.tiling.PaneSpec.linuxApp("org.xfce.mousepad", "Mousepad"))));
+        bar.onFrontChanged();
+        frontPanes = terminal;
+        enterFullScreen();
+        Drawable pill = ((android.view.ViewGroup) bar.handleView()).getChildAt(0).getBackground();
+        assertEquals(0x99FFFFFF, ((android.graphics.drawable.GradientDrawable) pill).getColor().getDefaultColor());
+    }
+
+    /** The handle's glass, recording a Linux window beneath it, kept the window off its own layer (ADR 0058). */
+    @Test public void theHandleWearsGlassOverATerminalAndLetsItGoOverALinuxWindow() {
+        com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.firstStart(0, "/home");
+        List<TilingPane> terminal = new java.util.ArrayList<>(stack.workspace(1).panes());
+        long id = stack.open(com.termux.app.tiling.PaneSpec.linuxApp("org.xfce.mousepad", "Mousepad"));
+        List<TilingPane> app = Collections.singletonList(stack.pane(id));
+        View pill = ((android.view.ViewGroup) bar.handleView()).getChildAt(0);
+        pill.layout(0, 0, 64, 6);
+        glass = new android.graphics.drawable.ColorDrawable(0x33FFFFFF);
+
+        frontPanes = terminal;
+        enterFullScreen();
+        assertEquals(glass, pill.getBackground());
+
+        frontPanes = app;
+        bar.onFrontChanged();
+        assertTrue(letGo.contains(pill));
+        assertTrue(pill.getBackground() instanceof android.graphics.drawable.GradientDrawable);
+        bar.restyle();
+        assertTrue("a new look keeps it plain", pill.getBackground() instanceof android.graphics.drawable.GradientDrawable);
+
+        frontPanes = terminal;
+        bar.onFrontChanged();
+        assertEquals(glass, pill.getBackground());
     }
 }

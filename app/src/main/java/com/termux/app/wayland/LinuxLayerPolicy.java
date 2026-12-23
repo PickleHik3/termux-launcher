@@ -36,7 +36,7 @@ final class LinuxLayerPolicy {
         boolean sdkOk;
         /** Bound to the page in front (or full screen), attached and visible, its surface held. */
         boolean shown;
-        /** A Main window of the row (or full screen): not a dialog, Float, pane, layer or desktop. */
+        /** A Main window of the row (or full screen), an app's or a whole desktop's: not a dialog, Float, pane or layer. */
         boolean mainWindow;
         /** No dialog, floating window or layer surface of the host shows over it. */
         boolean alone;
