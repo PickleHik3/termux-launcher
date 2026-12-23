@@ -41,7 +41,7 @@ import com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass;
 import com.termux.app.launcher.items.ItemTarget;
 import com.termux.app.launcher.items.ItemTargets;
 import com.termux.app.launcher.items.Payload;
-import com.termux.app.dock.DockDropPolicy;
+import com.termux.app.launcher.items.carry.DockDropPolicy;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedFolderItem;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -2089,7 +2089,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     private void startGlide() {
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(com.termux.app.dock.DockReorderPolicy.SLIDE_MS);
+        animator.setDuration(com.termux.app.launcher.items.carry.DockReorderPolicy.SLIDE_MS);
         animator.setInterpolator(mEase);
         animator.addUpdateListener(a -> {
             if (mGlideAnimator != a) return;
@@ -7920,7 +7920,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             ValueAnimator animator = mShiftAnimator;
             if (animator == null) {
                 animator = ValueAnimator.ofFloat(0f, 1f);
-                animator.setDuration(com.termux.app.dock.DockReorderPolicy.SLIDE_MS);
+                animator.setDuration(com.termux.app.launcher.items.carry.DockReorderPolicy.SLIDE_MS);
                 animator.setInterpolator(mEase);
                 animator.addUpdateListener(a -> {
                     float f = (float) a.getAnimatedValue();

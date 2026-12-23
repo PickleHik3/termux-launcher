@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 
 import androidx.annotation.Nullable;
 
-import com.termux.app.dock.DockDropPolicy;
+import com.termux.app.launcher.items.carry.DockDropPolicy;
 import com.termux.app.launcher.data.LauncherFolderMutator;
 import com.termux.app.launcher.folder.FolderDragOrder;
 import com.termux.app.launcher.model.PinnedAppItem;

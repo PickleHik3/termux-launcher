@@ -1,4 +1,4 @@
-package com.termux.app.dock;
+package com.termux.app.launcher.items.carry;
 
 import com.termux.app.launcher.widget.HomeFolderPolicy;
 
