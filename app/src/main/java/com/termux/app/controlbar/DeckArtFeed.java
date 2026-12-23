@@ -285,7 +285,6 @@ final class DeckArtFeed {
         if (mRenders != null) invalidate(mRenders, density);
         else mHeldDensity = density;
         mShadowAsked = false;
-        mBead = null;
         boolean bead = mBeadAsked;
         mBeadAsked = false;
         AppDeckArt[] before = new AppDeckArt[mApps.size()];

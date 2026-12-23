@@ -411,8 +411,8 @@ final class DeckDrawer {
             drawIcon(canvas, g, source, index, art, ox, oy, d, density);
             return;
         }
-        // Art of another size (the deck placed for a picture of itself, or a new Icon size still
-        // rendering) is drawn to this one.
+        // Art of another size (the deck placed for a picture of itself, a new Icon size still
+        // rendering, or more apps than are held at full size) is drawn to this one.
         float scale = (float) d / rendered;
         int saved = canvas.save();
         canvas.translate(ox, oy);
@@ -453,8 +453,8 @@ final class DeckDrawer {
         if (!source.dot(index)) return;
         AppDeckBead bead = source.bead();
         if (bead != null && art != null) {
-            bead.draw(canvas, ox, oy, mBitmap);
-            if (reflections) bead.drawReflection(canvas, ox, oy, mReflection);
+            bead.draw(canvas, ox, oy, d, mBitmap);
+            if (reflections) bead.drawReflection(canvas, ox, oy, d, mReflection);
             return;
         }
         // The plain dot while the bead renders, or over a plain icon.

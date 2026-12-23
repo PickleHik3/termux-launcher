@@ -181,14 +181,18 @@ public class DeckArtFeedTest {
         List<Runnable> main = new ArrayList<>();
         DeckArtFeed feed = new DeckArtFeed(1f, () -> { }, renders, work::add, main::add);
         feed.setApps(apps(3));
+        feed.askBead(0xFF00FF00);
         runAll(work);
         runAll(main);
+        AppDeckBead bead = feed.bead();
+        assertTrue(bead != null);
         AppDeckArt[] first = {feed.art(0), feed.art(1), feed.art(2)};
         Bitmap shadow = feed.shadow();
         feed.setDensity(2f);
         feed.setDensity(3f);
         for (int i = 0; i < 3; i++) assertTrue("app " + i + " keeps its art", feed.art(i) == first[i]);
         assertTrue(feed.shadow() == shadow);
+        assertTrue("the bead stays", feed.bead() == bead);
         // Bigger art than the budget holds for every app: the rest let go of theirs.
         renders.artBytesTimes = 2;
         runAll(work);
@@ -197,6 +201,7 @@ public class DeckArtFeedTest {
         assertNull("none is kept past its size", feed.art(1));
         assertNull(feed.art(2));
         assertTrue(feed.shadow() == renders.shadows.get(3f));
+        assertTrue(feed.bead() != null && feed.bead() != bead);
     }
 
     /** More apps than the budget holds at full size: each a little smaller, none left without its shadow and reflection. */

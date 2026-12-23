@@ -29,9 +29,12 @@ public final class AppDeckBead {
     private final float beadTop;
     private final float reflectionLeft;
     private final float reflectionTop;
+    /** The diameter of the icon it was rendered for. */
+    private final int iconPx;
 
-    private AppDeckBead(@NonNull Bitmap bead, @Nullable Bitmap reflection, float beadLeft,
+    private AppDeckBead(int iconPx, @NonNull Bitmap bead, @Nullable Bitmap reflection, float beadLeft,
                         float beadTop, float reflectionLeft, float reflectionTop) {
+        this.iconPx = iconPx;
         this.bead = bead;
         this.reflection = reflection;
         this.beadLeft = beadLeft;
@@ -46,16 +49,33 @@ public final class AppDeckBead {
             + (reflection == null ? 0 : reflection.getAllocationByteCount());
     }
 
-    /** Draws the bead on the circle's upper-right edge; {@code iconLeft/iconTop} is the icon box origin. */
-    public void draw(@NonNull Canvas canvas, float iconLeft, float iconTop, @Nullable Paint paint) {
-        canvas.drawBitmap(bead, iconLeft + beadLeft, iconTop + beadTop, paint);
+    /**
+     * Draws the bead on the upper-right edge of a circle {@code d} across; {@code iconLeft/iconTop}
+     * is the icon box origin. A circle of another size than it was rendered for has it drawn to that one.
+     */
+    public void draw(@NonNull Canvas canvas, float iconLeft, float iconTop, int d, @Nullable Paint paint) {
+        draw(canvas, bead, iconLeft, iconTop, beadLeft, beadTop, d, paint);
     }
 
     /** Draws the bead's reflection, already inside the icon's reflection footprint. */
-    public void drawReflection(@NonNull Canvas canvas, float iconLeft, float iconTop,
+    public void drawReflection(@NonNull Canvas canvas, float iconLeft, float iconTop, int d,
                                @Nullable Paint paint) {
         if (reflection == null) return;
-        canvas.drawBitmap(reflection, iconLeft + reflectionLeft, iconTop + reflectionTop, paint);
+        draw(canvas, reflection, iconLeft, iconTop, reflectionLeft, reflectionTop, d, paint);
+    }
+
+    private void draw(@NonNull Canvas canvas, @NonNull Bitmap picture, float iconLeft, float iconTop,
+                      float left, float top, int d, @Nullable Paint paint) {
+        if (d == iconPx) {
+            canvas.drawBitmap(picture, iconLeft + left, iconTop + top, paint);
+            return;
+        }
+        float scale = (float) d / iconPx;
+        int saved = canvas.save();
+        canvas.translate(iconLeft, iconTop);
+        canvas.scale(scale, scale);
+        canvas.drawBitmap(picture, left, top, paint);
+        canvas.restoreToCount(saved);
     }
 
     @Nullable
@@ -96,7 +116,7 @@ public final class AppDeckBead {
                     (top - footprint[1]) / footprintHeight,
                     (bottom - footprint[1]) / footprintHeight);
             }
-            return new AppDeckBead(bead, reflection, beadLeft, beadTop, left, top);
+            return new AppDeckBead(d, bead, reflection, beadLeft, beadTop, left, top);
         } catch (RuntimeException | OutOfMemoryError e) {
             return null;
         }
