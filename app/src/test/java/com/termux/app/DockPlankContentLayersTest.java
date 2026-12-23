@@ -237,6 +237,29 @@ public class DockPlankContentLayersTest {
         assertEquals(0f, f.rows[0].getTranslationY(), 0f);
     }
 
+    /**
+     * Pong 12-23: a terminal pane pressed once stood a thousandth of a degree off flat from then
+     * on, in a layer of its own for good, and its springs drew half a second of still frames.
+     */
+    @Test public void aLiftedPaneLandsExactlyFlatAndStopsDrawingOnceItLooksStill() {
+        View pane = new View(RuntimeEnvironment.getApplication());
+        pane.layout(0, 0, 1080, 2000);
+        DockPlankController press = new DockPlankController(pane, null, null, 1.1f, 0.5f, 0.006f);
+        press.setMaxDipTravelDp(1f);
+        press.setMotionEnabled(true);
+        press.onPointerDown(0.9f, 0.9f);
+        run(press, 60);
+        assertEquals("held at its lean", 0.88f, pane.getRotationY(), 1e-4f);
+
+        press.onPointerUp();
+        run(press, 6);
+        assertTrue("still on its way", pane.getRotationY() > 0.05f);
+        run(press, 36);
+        assertEquals("flat within 0.7 s", 0f, pane.getRotationY(), 0f);
+        assertEquals(0f, pane.getRotationX(), 0f);
+        assertEquals("at its own size", 1f, pane.getScaleX(), 0f);
+    }
+
     private static void run(DockPlankController controller, int frames) {
         long nanos = 0L;
         for (int i = 0; i < frames; i++) {
