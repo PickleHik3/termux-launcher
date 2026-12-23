@@ -326,13 +326,19 @@ public final class ControlBarLayout {
      */
     @NonNull
     ControlBarForm formFor(boolean launcherUp) {
+        return formFor(launcherUp, !mBar.homeInFront());
+    }
+
+    /** {@link #formFor(boolean)} on a Workspace or on Home ({@code workspace}), whichever is in front. */
+    @NonNull
+    private ControlBarForm formFor(boolean launcherUp, boolean workspace) {
         boolean landscape = mHost.getResources().getConfiguration().orientation
             == Configuration.ORIENTATION_LANDSCAPE;
         // The palette in the bar's glass stands on the one row, with the keyboard up or down.
         float density = mHost.getResources().getDisplayMetrics().density;
         boolean wide = com.termux.app.tiling.Windows.windowsShown(mHost.getWidth(), density, 0f) > 1;
         return ControlBarForm.of(landscape, launcherUp || mLauncher.phoneKeyboardShown()
-            || mBar.paletteOpen(), mLauncher.terminalMode(), !mBar.homeInFront(), wide);
+            || mBar.paletteOpen(), mLauncher.terminalMode(), workspace, wide);
     }
 
     /** Whether the A-Z item of the place in front runs down the rail's column ({@link ControlBarForm#azItemRunsDownColumn}). */
@@ -837,10 +843,12 @@ public final class ControlBarLayout {
         syncKeyboardPeek();
         ridePeek(mStackTranslationPx);
         ridePills();
-        int inset = 0;
-        // The rail is as wide as its columns: the same number apply() sized it by.
-        if (form.isRail()) inset = Math.max(params.leftMargin, params.rightMargin) + thicknessPx(form);
-        boolean left = form.isRail() && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
+        // The rail is as wide as its columns: the same number apply() sized it by. The pages are
+        // Home's, so it is Home's rail they stand beside, with a Workspace in front too.
+        boolean beside = besideHomePages();
+        int inset = !beside ? 0 : railInsetPx(mBar.homeInFront() ? thicknessPx(form)
+            : px(mBar.homeLayoutDp(mBar.typing())));
+        boolean left = beside && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         // Full screen is a Workspace's: Home's pages keep what the bar keeps.
         mLauncher.pagesBesideBar(left ? inset : 0, left ? 0 : inset);
         if (!form.ridesKeyboard()) {
@@ -1128,13 +1136,37 @@ public final class ControlBarLayout {
      * same drawn stack the bar stands on, the stack's room above what it draws taken off
      * ({@link Stack#emptyTopPx}), at the form's thickness. One owner of the number the bar and
      * the pages read (review P2: Home kept the room the bar no longer stood on).
+     *
+     * <p>The wall's pages are Home's, so the Dock they end above is Home's, with a Workspace in
+     * front too: read off the Dock in front, every trip laid Home's grid out for a Workspace's
+     * Dock, out of sight, and back again on the return.
      */
     public int pageTopInsetPx(int reservedStackPx, boolean keyboardUp) {
+        if (!mBar.homeInFront()) {
+            return ControlBarPlacement.topInsetPx(mLauncher.keptBottomPx(), drawnOf(reservedStackPx,
+                mLauncher.stack().restingEmptyTopPx(keyboardUp)), marginPx(),
+                px(mBar.homeLayoutDp(typingFor(keyboardUp))));
+        }
         ControlBarForm form = formFor(keyboardUp);
         boolean typing = typingFor(keyboardUp);
         int room = form == mBar.form() && typing == mBar.typing() ? roomPx(form) : thicknessPx(form, typing);
         return ControlBarPlacement.topInsetPx(floorPx(), drawnOf(reservedStackPx,
             mLauncher.stack().restingEmptyTopPx(keyboardUp)), marginPx(), room);
+    }
+
+    /** Whether the bar stands beside Home's pages as a rail, not under them, whichever place is in front. */
+    public boolean besideHomePages() {
+        return mBar.homeInFront() ? mBar.form().isRail()
+            : formFor(mLauncher.launcherKeyboardShown(), false).isRail();
+    }
+
+    /** How far a rail stands in from its side of the host, its own width counted, {@code thicknessPx} thick. */
+    private int railInsetPx(int thicknessPx) {
+        return railEdgeMarginPx(railLeft(), marginPx()) + thicknessPx;
+    }
+
+    private boolean railLeft() {
+        return mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
     }
 
     /**
@@ -1275,6 +1307,12 @@ public final class ControlBarLayout {
         // Floating, it ends beside the rail, a margin's air short of it, in a layer of its own.
         int railRoom = rail && topSheet == 0 ? topLayerGapPx(onLeft) + edge + thickness + side : 0;
         mBar.setTopBarBeside(onLeft ? railRoom : 0, rail && !onLeft ? railRoom : 0);
+        if (mBar.homeInFront()) {
+            // Where a Workspace's will end: its rail has its own width, or a wide screen's is a row.
+            int beside = !workspaceForm().isRail() || mBar.workspaceTopIsSheet() ? 0
+                : topLayerGapPx(railLeft()) + railInsetPx(px(mBar.workspaceLayoutDp(mBar.typing()))) + side;
+            mBar.setWorkspaceTopBarBeside(railLeft() ? beside : 0, railLeft() ? 0 : beside);
+        }
         int[] rules = params.getRules();
         boolean same = rules[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0
             && (rules[RelativeLayout.ALIGN_PARENT_TOP] != 0) == rail
@@ -1303,8 +1341,8 @@ public final class ControlBarLayout {
         com.termux.app.tiling.KeyboardFold.Reserve.NONE;
 
     /** Tells the desktop the capsules' reserve when the bar's form or rail side changed it. */
-    private void syncFoldReserve(boolean railOnLeft) {
-        com.termux.app.tiling.KeyboardFold.Reserve reserve = mBar.foldReserve(railOnLeft);
+    private void syncFoldReserve(boolean rail, boolean railOnLeft) {
+        com.termux.app.tiling.KeyboardFold.Reserve reserve = mBar.foldReserve(rail, railOnLeft);
         if (reserve.equals(mFoldReserve)) return;
         mFoldReserve = reserve;
         mLauncher.foldReserveChanged(reserve);
@@ -1312,6 +1350,10 @@ public final class ControlBarLayout {
 
     /** The Workspaces were laid out with a Workspace in front: Home holds them as they are. */
     private boolean mWorkspacesLaidOut;
+    /** They were laid out beside a rail then: turned on its side since, the room is told ahead again. */
+    private boolean mWorkspacesBesideRail;
+    /** The one in front then was full screen: told ahead again, it still is. */
+    private boolean mWorkspacesFullScreen;
 
     /**
      * Whether the Workspaces keep the layout a Workspace's Dock gave them: Home is in front, and a
@@ -1320,10 +1362,12 @@ public final class ControlBarLayout {
      * Home counts as in front while either the desktop or the bar's rows say so: on the way Home
      * the desktop says it first (leaving full screen lays the Workspaces out before the rows
      * follow), on the way back the rows still say Home until they follow. Before any Workspace was
-     * in front they stand on the Dock one will have ({@link #workspaceAhead}).
+     * in front they stand on the Dock one will have ({@link #workspaceForm}).
      */
     private boolean workspacesHeld() {
-        return mWorkspacesLaidOut && homeAnywhere();
+        if (!mWorkspacesLaidOut || !homeAnywhere()) return false;
+        if (workspaceForm().isRail() != mWorkspacesBesideRail) mWorkspacesLaidOut = false;
+        return mWorkspacesLaidOut;
     }
 
     private boolean homeAnywhere() {
@@ -1336,39 +1380,45 @@ public final class ControlBarLayout {
             return;
         if (workspacesHeld()) return;
         // Only a layout made with a Workspace in front is held; until then the room is told ahead.
-        if (!homeAnywhere()) mWorkspacesLaidOut = true;
+        boolean ahead = homeAnywhere();
+        if (ahead) {
+            form = workspaceForm();
+        } else {
+            mWorkspacesLaidOut = true;
+            mWorkspacesBesideRail = form.isRail();
+            mWorkspacesFullScreen = mFullScreen;
+        }
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) mWorkspaces.getLayoutParams();
         boolean rail = form.isRail();
         boolean onLeft = rail && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         int bar = mBar.view().getId();
         // Full screen: nothing of the bar's room is kept; the stack's own still is.
-        boolean over = mFullScreen;
+        boolean over = ahead ? mWorkspacesFullScreen : mFullScreen;
         boolean standOnStack = rail || over;
         // Above a row they end on its room (ControlBarMorph.roomDp, the room anchor laid out as the
         // bar's rest), not its bounds: the palette's part of the outline floats over their foot,
         // and a morph's bounds never resize them.
         View room = roomAnchor();
         int above = standOnStack ? 0 : room != null ? room.getId() : bar;
-        int leftOf = rail && !onLeft && !over ? bar : 0;
-        int rightOf = onLeft && !over ? bar : 0;
-        syncFoldReserve(onLeft);
+        // Beside a rail they stand clear of a Workspace's own width, not of the bar's bounds: those
+        // are Home's while Home is in front, and a wider rail there resized every pane on the trip.
+        int beside = !rail || over ? 0 : railInsetPx(ahead ? px(mBar.workspaceLayoutDp(mBar.typing()))
+            : thicknessPx(form));
+        syncFoldReserve(rail, onLeft);
         int bottom = ControlBarPlacement.workspacesBottomPx(standOnStack,
             standOnStack ? stoodOnPx() + searchRoomPx() : 0,
             mEditLiftPx);
         mSearchRoomLaidPx = standOnStack ? searchRoomPx() : 0;
         // The folded tabs' row or column is not the Workspaces' edge: a folded Workspace's focused
         // pane ends short of it (KeyboardFold.Reserve), one that does not fold keeps the whole room.
-        int leftMargin = 0;
-        int rightMargin = 0;
+        int leftMargin = onLeft ? beside : 0;
+        int rightMargin = onLeft ? 0 : beside;
         int[] rules = params.getRules();
-        if (rules[RelativeLayout.ABOVE] == above && rules[RelativeLayout.LEFT_OF] == leftOf
-            && rules[RelativeLayout.RIGHT_OF] == rightOf
+        if (rules[RelativeLayout.ABOVE] == above
             && (rules[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0) == standOnStack
             && params.bottomMargin == bottom && params.leftMargin == leftMargin
             && params.rightMargin == rightMargin) return;
         rule(params, RelativeLayout.ABOVE, above);
-        rule(params, RelativeLayout.LEFT_OF, leftOf);
-        rule(params, RelativeLayout.RIGHT_OF, rightOf);
         rule(params, RelativeLayout.ALIGN_PARENT_BOTTOM, standOnStack ? RelativeLayout.TRUE : 0);
         params.bottomMargin = bottom;
         params.leftMargin = leftMargin;
@@ -1421,7 +1471,8 @@ public final class ControlBarLayout {
         if (mBar.paletteOpen() && mRestRoomPx > 0) return;
         mRestRoomPx = form.isRail() ? 0 : thicknessPx(form);
         if (workspacesHeld()) return;
-        boolean ahead = workspaceAhead(form);
+        boolean ahead = homeAnywhere();
+        if (ahead) form = workspaceForm();
         int height = form.isRail() ? 0 : ahead ? px(mBar.workspaceLayoutDp(mBar.typing())) : rowRoomPx(form);
         mWorkspaceRoomPx = ahead ? height : mRestRoomPx;
         int floor = ahead && mBar.workspaceHasKeyboardHandle(form) ? peekTopPx() : floorPx();
@@ -1441,13 +1492,14 @@ public final class ControlBarLayout {
     }
 
     /**
-     * Whether the room is a Workspace's told ahead: Home is in front and no Workspace has been since
-     * the start. Home's Dock is taller, so standing on it until the first visit resized every pane
-     * in the middle of that slide (pong 12-23). Beside a rail they follow Home as they stand: a
-     * phone's Workspaces have the same rail, a wide screen's a row, laid out on the first visit.
+     * The bar's form over a Workspace, which one told ahead is laid out for: Home is in front and no
+     * Workspace has been since the start. Home's Dock is taller, and a wide screen's is a rail where
+     * a Workspace's is a row, so standing on Home's until the first visit resized every pane in the
+     * middle of that slide (pong 12-23).
      */
-    private boolean workspaceAhead(@NonNull ControlBarForm form) {
-        return !mWorkspacesLaidOut && homeAnywhere() && !form.isRail();
+    @NonNull
+    private ControlBarForm workspaceForm() {
+        return formFor(mLauncher.launcherKeyboardShown(), true);
     }
 
     /**

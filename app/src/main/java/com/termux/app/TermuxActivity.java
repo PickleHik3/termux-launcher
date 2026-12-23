@@ -14482,7 +14482,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Riding a row that is itself off the dock, the index is one of two bars on a shared
         // plank: its own capsule goes, the plank's glass is the one sheet under both of them.
         boolean onPlank = wantHost && mDock.offDockPlankElements(layout, edge).contains(Element.AZ);
-        boolean changed = mAzBarEdge != edge || mAzBarOnPlank != onPlank
+        // The edge counts while something stands on it: letters joined to a rail take no room there.
+        boolean stands = wantHost || tabShown;
+        boolean changed = stands && (mAzBarEdge != edge || mAzBarOnPlank != onPlank)
             || (host.getVisibility() == View.VISIBLE) != wantHost
             || mAzTabShown != tabShown;
         mAzBarEdge = edge;
@@ -19845,6 +19847,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * The A–Z letters answer to another place's Dock layout, or no longer to one. Home and a
+     * Workspace change that on every trip between them, and Home's arrangement reads the same
+     * either way, so only the letters' own row follows; the layout pass and the chrome's apply run
+     * when the arrangement or a bar beside the Dock really moved.
+     */
+    private void onLettersOwnerChanged() {
+        ResolvedArrangement before = mHomeArrangement;
+        mHomeArrangement = null;
+        boolean same = before != null && before.layout().equals(
+            storeArrangementOf(com.termux.app.wall.PageRef.HOME).layout());
+        if (same && !syncAzBarHosts()) return;
+        syncPlaceLayout();
+        if (mChrome != null) mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
+    }
+
+    /**
      * The letters' row the A–Z of the layout in front becomes when it joins the bar: over the bar's bottom band, inset
      * as the bar's own rows, drawn over its glass (added after it) and scrubbed as the dock's row is.
      */
@@ -19866,11 +19884,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setAzRow(row);
         // The letters move between the A–Z setting and the grid of the Dock layout in front: the arrangement,
         // which reads trmxAzJoinsBar, is resolved again.
-        mControlBar.setAzOwnerListener(() -> {
-            mHomeArrangement = null;
-            syncPlaceLayout();
-            if (mChrome != null) mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-        });
+        mControlBar.setAzOwnerListener(this::onLettersOwnerChanged);
+        mControlBar.setAzInkListener(this::syncAzJoinedRowInk);
         // The arrangement was read before the row existed; Home's is read again with it.
         mHomeArrangement = null;
     }
@@ -21736,7 +21751,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean keyboardUp = mCrossingController.restKeyboardShown(place);
         int room = mCrossingController.travelRestReservationPx(place, keyboardUp);
         // A rail stands beside the pages, not under them (the wall's side inset, #427).
-        if (mControlBar == null || mControlBar.form().isRail())
+        if (mControlBar == null || (mControlBarLayout == null ? mControlBar.form().isRail()
+                : mControlBarLayout.besideHomePages()))
             return com.termux.app.place.PageRoom.wallInsetPx(room, mBottomKeptPx);
         return com.termux.app.controlbar.ControlBarPlacement.wallPageInsetPx(room, mBottomKeptPx,
             keyboardUp, mControlBarTopOfStack);
