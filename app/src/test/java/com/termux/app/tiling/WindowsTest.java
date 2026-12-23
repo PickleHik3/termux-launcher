@@ -342,10 +342,27 @@ public class WindowsTest {
     }
 
     @Test
-    public void aPaneSharingItsWindowAndAPaneOutsideTheWindowsHaveNoLanding() {
-        assertEquals(Windows.NONE, Windows.landingAfterClose(open(1, 2), 2));
+    public void aPaneSharingItsWindowLandsInItTheNextOneElseTheOneBefore() {
+        Windows.State state = Windows.focus(Windows.newWindow(open(1, 2, 3), 4), 2);
+        assertEquals(3, Windows.landingAfterClose(state, 2));
+        assertEquals("not the window beside it", 2, Windows.landingAfterClose(state, 3));
+    }
+
+    @Test
+    public void aPaneOutsideTheWindowsAndTheOnlyPaneHaveNoLanding() {
         assertEquals(Windows.NONE, Windows.landingAfterClose(threeWindows(), 99));
         assertEquals(Windows.NONE, Windows.landingAfterClose(open(1), 1));
+    }
+
+    @Test
+    public void aFloatGoneLandsOnTheTileBeforeItWhileItsWindowShowsElseTheOneInFront() {
+        // [1] [2] [3], the row at its start, 2 focused before the Float.
+        Windows.State state = Windows.focus(threeWindows(), 1);
+        Windows.Metrics wide = new Windows.Metrics(1000f, 800f, GAP, 1f, 0f, 0f);
+        assertEquals("two windows show", 2, wide.shown());
+        assertEquals("both in view: the one used last", 2, Windows.landingUnderFloat(state, 2, wide));
+        assertEquals("one in view: that one", 1, Windows.landingUnderFloat(state, 2, PHONE));
+        assertEquals("nothing remembered", 1, Windows.landingUnderFloat(state, Windows.NONE, wide));
     }
 
     @Test

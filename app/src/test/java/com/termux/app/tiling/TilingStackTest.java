@@ -1338,11 +1338,11 @@ public class TilingStackTest {
         stack.goTo(Place.workspace(1));
         stack.focusPane(c);
 
-        stack.close(c, a);
+        stack.heir = (id, withTabs) -> a;
+        stack.close(c);
 
-        assertEquals("the bays' choice, not the neighbour", a, stack.focusedPaneId());
-        stack.focusPane(a);
-        stack.close(b, a);
+        assertEquals("the windows' choice, not the neighbour", a, stack.focusedPaneId());
+        stack.close(b);
         assertEquals("a window that was not in focus leaves focus alone", a, stack.focusedPaneId());
     }
 
