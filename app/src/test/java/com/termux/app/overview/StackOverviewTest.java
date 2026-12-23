@@ -69,6 +69,8 @@ public class StackOverviewTest {
     private int mHomePage;
     private int mFullPage = -1;
     private boolean mRefuseRemoval;
+    private boolean mAwake;
+    private long mAwakePane = TilingStack.NO_PANE;
     /** Closing goes in its own time, run by {@link #mClosing}, as a Linux app's does. */
     private boolean mClosesLater;
     @Nullable private Runnable mClosing;
@@ -100,6 +102,8 @@ public class StackOverviewTest {
         StackOverview overview = new StackOverview(activity, new StackOverview.Host() {
             @NonNull @Override public TilingStack stack() { return mStack; }
             @Nullable @Override public String titleOf(long paneId) { return mTitles.get(paneId); }
+            @Override public boolean wakeLockHeld() { return mAwake; }
+            @Override public long wakeLockPane() { return mAwakePane; }
             @Override public void openEditMode() { mAsked.add("edit"); }
             @Override public int cutoutClearPx(int cutoutPx) { return cutoutPx; }
             @Override public boolean offersHome(@NonNull Place place) {
@@ -235,6 +239,30 @@ public class StackOverviewTest {
         assertNotNull(text("Drag a window here"));
         assertNotNull(text("Saved"));
         assertNotNull("no saved Workspaces yet (#431)", text("No saved Workspaces"));
+    }
+
+    /** The pane that ran termux-wake-lock carries its sign, the header one that no pane here holds. */
+    @Test public void theWakeLocksSignFollowsItWhileOverviewIsOpen() {
+        mController.open();
+        idle();
+        assertTrue("nothing is held", described("Keeps the phone awake").get(0).getVisibility() == View.GONE);
+
+        mAwake = true;
+        mAwakePane = mThird;
+        mStackOverview.onWakeLockChanged();
+        assertEquals(1, described("Terminal in Workspace 2, Keeps the phone awake").size());
+        assertEquals(View.GONE, described("Keeps the phone awake").get(0).getVisibility());
+
+        mStack.close(mThird);
+        mAwakePane = TilingStack.NO_PANE;
+        mStackOverview.onWakeLockChanged();
+        assertEquals(0, described("Terminal in Workspace 2, Keeps the phone awake").size());
+        assertEquals("held on with its pane gone", View.VISIBLE,
+            described("Keeps the phone awake").get(0).getVisibility());
+
+        mAwake = false;
+        mStackOverview.onWakeLockChanged();
+        assertEquals(View.GONE, described("Keeps the phone awake").get(0).getVisibility());
     }
 
     @Test public void theSheetEndsAboveTheBarItLeavesShown() {

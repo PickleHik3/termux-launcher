@@ -124,6 +124,10 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     private WifiManager.WifiLock mWifiLock;
 
+    /** The handle of the pane that asked for the wake lock last; null when none did (the notification's button). */
+    @Nullable private String mWakeLockPane;
+    private final WakeLockAsker mWakeLockAsker = new WakeLockAsker();
+
     /**
      * If the user has executed the {@link TERMUX_SERVICE#ACTION_STOP_SERVICE} intent.
      */
@@ -147,6 +151,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         mProperties = TermuxAppSharedProperties.getProperties();
         mShellManager = TermuxShellManager.getShellManager();
         AppInSight.listen(mSight);
+        mWakeLockAsker.watch();
         com.termux.app.install.InstallRun.get(this).addListener(mInstalls);
         mInstalling = com.termux.app.install.InstallRun.isBusy();
         settleNotification();
@@ -188,6 +193,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         Logger.logDebug(LOG_TAG, "onStartCommand");
+        // First of all: what asked may be ending.
+        String wakeLockPane = intent != null && TERMUX_SERVICE.ACTION_WAKE_LOCK.equals(intent.getAction())
+            ? mWakeLockAsker.take() : null;
         // A command, or a start Android was promised a notification for, shows it first: it may have
         // come by startForegroundService(). What the service needs is settled once it is carried out.
         if (intent != null && (intent.getAction() != null || intent.hasExtra(EXTRA_PROMISED))) {
@@ -212,7 +220,10 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                     break;
                 case TERMUX_SERVICE.ACTION_WAKE_LOCK:
                     Logger.logDebug(LOG_TAG, "ACTION_WAKE_LOCK intent received");
+                    Logger.logInfo(LOG_TAG, "The wake lock was asked for by pane " + wakeLockPane);
+                    if (wakeLockPane != null) mWakeLockPane = wakeLockPane;
                     actionAcquireWakeLock();
+                    tellWakeLock();
                     break;
                 case TERMUX_SERVICE.ACTION_WAKE_UNLOCK:
                     Logger.logDebug(LOG_TAG, "ACTION_WAKE_UNLOCK intent received");
@@ -242,6 +253,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         LifecycleTrail.service("destroy", "wantsToStop=" + mWantsToStop);
         mStopping = true;
         AppInSight.unlisten(mSight);
+        mWakeLockAsker.stop();
         com.termux.app.install.InstallRun.get(this).removeListener(mInstalls);
         mLooks.removeCallbacks(mLook);
         Logger.logVerbose(LOG_TAG, "onDestroy");
@@ -642,6 +654,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             mWakeLock.release();
             mWakeLock = null;
         }
+        mWakeLockPane = null;
+        tellWakeLock();
         if (mWifiLock != null) {
             mWifiLock.release();
             mWifiLock = null;
@@ -649,6 +663,22 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         if (updateNotification)
             updateNotification();
         Logger.logDebug(LOG_TAG, "WakeLocks released successfully");
+    }
+
+    private void tellWakeLock() {
+        TermuxTerminalSessionActivityClient client = mTermuxTerminalSessionActivityClient;
+        if (client != null) client.onWakeLockChanged();
+    }
+
+    /** Whether the wake lock is held, whoever asked for it. */
+    boolean holdsWakeLock() {
+        return mWakeLock != null;
+    }
+
+    /** The handle of the pane that asked for the wake lock last, which may have closed since; null for none. */
+    @Nullable
+    String wakeLockPane() {
+        return mWakeLockPane;
     }
 
     private void actionServiceStop(Intent intent) {
@@ -930,6 +960,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         newTermuxSession.getTerminalSession().setBoldWithBright(mProperties.shouldDrawBoldTextWithBrightColors());
         boolean firstSession = mShellManager.mTermuxSessions.isEmpty();
         mShellManager.mTermuxSessions.add(newTermuxSession);
+        mWakeLockAsker.watch();
         // Remove the execution command from the pending plugin execution commands list since it has
         // now been processed
         if (executionCommand.isPluginExecutionCommand)

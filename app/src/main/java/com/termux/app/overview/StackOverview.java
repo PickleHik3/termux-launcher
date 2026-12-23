@@ -99,6 +99,10 @@ public final class StackOverview {
 
         /** Pane {@code paneId}'s shell title now; null for none and for other kinds. */
         @Nullable String titleOf(long paneId);
+        /** Whether the wake lock is held ({@code termux-wake-lock}). */
+        boolean wakeLockHeld();
+        /** The pane that asked for the wake lock; {@link TilingStack#NO_PANE} when none that is open did. */
+        long wakeLockPane();
         /**
          * Pane {@code paneId} moves to {@code place}, last in it; with {@code whole}, the whole
          * window holding it, its split and name kept. False when nothing moved.
@@ -292,6 +296,7 @@ public final class StackOverview {
         mModel = read();
         view.apply(mModel);
         view.setPlaceGlyphs(placeGlyphs());
+        view.setWakeLock(mHost.wakeLockHeld(), mHost.wakeLockPane());
         // A sheet (spec, "Look"): over the pages and the chrome, so the control bar and the
         // keyboard never draw over it.
         boolean added = WindowLayers.add(mActivity, WindowLayer.SHEETS, view,
@@ -616,6 +621,12 @@ public final class StackOverview {
     /** How many Home pages the last read found. */
     private int mHomePages;
 
+    /** The wake lock was taken, released or asked for by another pane: the rows stand as they are. */
+    public void onWakeLockChanged() {
+        StackOverviewView view = mView;
+        if (view != null) view.setWakeLock(mHost.wakeLockHeld(), mHost.wakeLockPane());
+    }
+
     /** The rows are read again from the stack, after something moved. */
     private void rebuild() {
         StackOverviewView view = mView;
@@ -623,6 +634,7 @@ public final class StackOverview {
         mModel = read();
         view.apply(mModel);
         view.setPlaceGlyphs(placeGlyphs());
+        view.setWakeLock(mHost.wakeLockHeld(), mHost.wakeLockPane());
     }
 
     @NonNull

@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.sound.LauncherSound;
+import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -123,6 +124,51 @@ final class RunningPrograms {
 
     private static boolean isApp(@NonNull String name, @NonNull String packageName) {
         return name.equals(packageName) || name.startsWith(packageName + ":") || name.startsWith(packageName + ".");
+    }
+
+    /**
+     * The handle of the pane in which something asks for {@code action} just now: {@code am}, which has
+     * the action in its command line, or a shell running {@code script}. Its environment names its
+     * pane. Null when nothing asks, or from outside every pane.
+     */
+    @Nullable
+    static String paneAsking(@NonNull String action, @NonNull String script) {
+        String[] entries = new File("/proc").list();
+        if (entries == null) return null;
+        for (String entry : entries) {
+            if (entry.isEmpty() || !Character.isDigit(entry.charAt(0))) continue;
+            int pid;
+            try {
+                pid = Integer.parseInt(entry);
+            } catch (NumberFormatException notAPid) {
+                continue;
+            }
+            byte[] raw = readProc(pid, "cmdline", 8192);
+            if (raw == null || !asks(LauncherSound.parseCmdline(raw, raw.length), action, script)) continue;
+            byte[] environment = readProc(pid, "environ", 1 << 17);
+            String pane = environment == null ? null : paneIn(new String(environment, StandardCharsets.UTF_8));
+            if (pane != null) return pane;
+        }
+        return null;
+    }
+
+    private static boolean asks(@NonNull List<String> line, @NonNull String action, @NonNull String script) {
+        for (int i = 0; i < line.size(); i++) {
+            String word = line.get(i);
+            if (word.equals(action)) return true;
+            if (i > 0 && word.substring(word.lastIndexOf('/') + 1).equals(script)
+                && SHELLS.contains(nameOf(line.subList(i - 1, i)))) return true;
+        }
+        return false;
+    }
+
+    /** The pane named in {@code environment}, as /proc has it: entries that each end with a NUL. */
+    @Nullable
+    private static String paneIn(@NonNull String environment) {
+        String key = TermuxShellEnvironment.ENV_LAUNCHER_PANE + "=";
+        for (String variable : environment.split("\0"))
+            if (variable.startsWith(key) && variable.length() > key.length()) return variable.substring(key.length());
+        return null;
     }
 
     /** The first {@code limit} bytes of {@code /proc/<pid>/<name>}, or null when unreadable. */

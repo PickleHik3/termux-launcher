@@ -162,6 +162,9 @@ with leader+`Tab`.
 - **Drag a card** to another row to move that window there; drop it on another card to make tabs.
 - **Hold a card** for its menu: **Save**, **Set as home**, **Rename**, and **Close** or
   **Remove**. Removing something that holds anything can be undone from the notice.
+- **A cup** marks the terminal that ran `termux-wake-lock`, for as long as the phone is kept awake. It
+  stands in the header when that terminal has closed, or when the notification's button was used.
+  `termux-wake-unlock` in any terminal lets the phone sleep again.
 - **+** adds a Home page, a Workspace or the AI page.
 - While the AI page is off or there is no Display, its round sign stands in the header beside
   **Edit**: drag it onto the rows to place it, or tap it to put it where it usually goes. Hide the

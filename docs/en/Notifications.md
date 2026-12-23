@@ -74,7 +74,8 @@ shows a notification like this one.
 - **Android may ask** to allow notifications the first time it is needed. Programs keep running if
   you say no.
 - **For a long job with the screen off,** run `termux-wake-lock` first, so that the phone does not
-  sleep, and `termux-wake-unlock` when it is done. The notification stays up meanwhile.
+  sleep, and `termux-wake-unlock` when it is done. The notification stays up meanwhile, and a cup marks that
+  terminal in [Overview](Panes_Windows_And_Sessions.md#overview).
 - **With Use Trmx as set to Terminal,** the notification is always there.
 
 Idle terminals have no such protection with a Home layout: when the phone runs short of memory, for a
