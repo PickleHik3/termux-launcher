@@ -222,7 +222,7 @@ public class DeckArtFeedTest {
         runAll(work);
         runAll(main);
         for (int i = 0; i < 15; i++) assertTrue("app " + i + " has its art", feed.art(i) != null);
-        assertTrue("at " + renders.artAt.get(0), renders.artAt.get(0) < 4f && renders.artAt.get(0) > 3f);
+        assertEquals("the largest size all fifteen fit at", 3f, renders.artAt.get(0), 0f);
     }
 
     /** An app let go on the Dock changes the apps and the size at once: those that stay show their art throughout. */
