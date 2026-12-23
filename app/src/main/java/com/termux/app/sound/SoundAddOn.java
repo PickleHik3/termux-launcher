@@ -47,6 +47,9 @@ final class SoundAddOn {
         /** Runs {@code task} on the sound worker after {@code delayMs}. */
         void later(long delayMs, @NonNull Runnable task);
 
+        /** The launcher's server is still the one to bring it to: Sound on, no setup of the user's own. */
+        boolean wanted();
+
         /** The fixed sink is installed and fits the server. Sound worker. */
         void installed();
     }
@@ -152,6 +155,7 @@ final class SoundAddOn {
         looks++;
         host.later(LOOK_AGAIN_MS, () -> {
             lookPending = false;
+            if (!host.wanted()) return;
             if (SoundOverlay.check()) host.installed();
             else lookNow();
         });

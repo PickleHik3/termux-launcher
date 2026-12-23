@@ -178,6 +178,10 @@ public final class LauncherSound {
                 main.postDelayed(() -> worker.execute(task), delayMs);
             }
 
+            @Override public boolean wanted() {
+                return server.isWanted() && userFilesNow().isEmpty();
+            }
+
             @Override public void installed() {
                 ensureFixedSink();
             }
