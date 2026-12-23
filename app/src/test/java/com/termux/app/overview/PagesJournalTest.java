@@ -68,12 +68,14 @@ public class PagesJournalTest {
         }
         @Override public int homePageContents(int index) { return contents.getOrDefault(home.get(index), 0); }
         @Override public boolean removeEmptyHomePage(int index) {
-            if (contents.getOrDefault(home.get(index), 0) > 0) return false;
+            if (home.size() == 1 || contents.getOrDefault(home.get(index), 0) > 0) return false;
             home.remove(index);
             ids.remove(index);
             return true;
         }
         @Override public boolean removeHomePage(int index) {
+            // Home always has a page.
+            if (home.size() == 1) return false;
             contents.remove(home.remove(index));
             ids.remove(index);
             return true;
@@ -452,6 +454,54 @@ public class PagesJournalTest {
         assertTrue(journal.undo());
         assertEquals(Arrays.asList("b"), pages.home);
         assertFalse(journal.canUndo());
+    }
+
+    /** The Revert after an Undo that left the added page alone: its Undo, and Discard after that, do not double "b". */
+    @Test public void undoOfTheRevertBringsTheBlankPageBackForTheOneThatGoesAgain() {
+        leaveTheAddedPageAlone();
+        assertTrue(journal.undo());
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("b"), pages.home);
+
+        assertTrue(journal.undo());
+        assertEquals("Home is as it was before the Revert", Arrays.asList("new"), pages.home);
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+        assertEquals(Arrays.asList("b"), pages.home);
+    }
+
+    @Test public void theBlankPageLeftAloneStillGoesAfterARebuild() {
+        leaveTheAddedPageAlone();
+        assertTrue(journal.undo());
+
+        String carried = journal.save();
+        domain.park();
+        domain.attach(null);
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore(carried);
+        PagesJournal again = new PagesJournal(pages);
+        again.attach(rebuilt);
+
+        assertTrue(rebuilt.undo());
+        assertEquals(Arrays.asList("b"), pages.home);
+    }
+
+    @Test public void theBlankPageLeftAloneGoesThoughOtherPagesCameAfterIt() {
+        leaveTheAddedPageAlone();
+        assertTrue(journal.undo());
+        domain.addedHomePage(pages.addHomePage(1));
+        pages.home.set(1, "newer");
+        pages.removeHomePage(1, domain);
+
+        assertTrue(journal.undo());
+        assertEquals("it stood beside that page", Arrays.asList("new", "newer"), pages.home);
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("b"), pages.home);
+
+        assertTrue(journal.undo());
+        assertEquals(Arrays.asList("new", "newer"), pages.home);
+        while (journal.canUndo()) assertTrue(journal.undo());
+        assertEquals(Arrays.asList("b"), pages.home);
     }
 
     @Test public void undoAddedWorkspaceCloseRefused() {

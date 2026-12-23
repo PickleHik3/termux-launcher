@@ -623,7 +623,7 @@ public class WidgetAddReplaceUndoTest {
                 lost.add(String.valueOf(is.get(0)[0]));
             }
             // Home always has a page: with nothing left to stand on one, any blank page will do.
-            if ((is.size() == 1 || !gone.isEmpty()) && wanted.size() < 2
+            if (is.size() == 1 && wanted.size() < 2
                 && java.util.stream.Stream.concat(is.stream(), wanted.stream())
                     .allMatch(page -> page[1].equals("[]"))) return;
             for (int page = 0; page < Math.min(is.size(), wanted.size()); page++) {

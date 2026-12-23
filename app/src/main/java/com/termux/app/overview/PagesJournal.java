@@ -107,6 +107,8 @@ public final class PagesJournal implements EditJournal.Domain {
         @NonNull java.util.List<Step> covers = java.util.Collections.emptyList();
         /** Under a Revert that took this step back: there is nothing of it to take now. */
         boolean taken;
+        /** {@link PagesJournal#mStandIn} when a Home page was removed. */
+        int standIn = -1;
 
         Step(Kind kind, int id, long key, int was, @Nullable Object kept) {
             this(kind, id, key, 0, was, kept);
@@ -125,15 +127,18 @@ public final class PagesJournal implements EditJournal.Domain {
     /** A step a Revert took back, with what it takes to make it again. */
     private static final class Undone {
         final Step step;
-        /** Where its page stood just before it was taken back. */
+        /** Where its page stood just before it was taken back; a stand-in, for a removed page it went for. */
         final int at;
-        /** What an added Home page was, kept as it went. */
+        /** What an added Home page was, kept as it went, or that stand-in. */
         @Nullable final Object kept;
+        /** {@link PagesJournal#mStandIn} just before it was taken back. */
+        final int standIn;
 
-        Undone(Step step, int at, @Nullable Object kept) {
+        Undone(Step step, int at, @Nullable Object kept, int standIn) {
             this.step = step;
             this.at = at;
             this.kept = kept;
+            this.standIn = standIn;
         }
     }
 
@@ -141,10 +146,12 @@ public final class PagesJournal implements EditJournal.Domain {
     private static final class Parked {
         final StepStack<Step> steps;
         final Map<Integer, Integer> putBack;
+        final int standIn;
 
-        Parked(StepStack<Step> steps, Map<Integer, Integer> putBack) {
+        Parked(StepStack<Step> steps, Map<Integer, Integer> putBack, int standIn) {
             this.steps = steps;
             this.putBack = putBack;
+            this.standIn = standIn;
         }
     }
 
@@ -157,7 +164,10 @@ public final class PagesJournal implements EditJournal.Domain {
     @NonNull private final Map<Integer, Integer> mPutBack = new HashMap<>();
     /** Added Workspaces whose first pane had not arrived when the step was made. */
     @NonNull private final java.util.List<Step> mPending = new java.util.ArrayList<>();
-    /** An added page Undo took back that stayed, Home having no other: it goes when one is put back. */
+    /**
+     * The page that stands in for none, by wall id: added, taken back, and still there because Home
+     * had no other. It goes as a page removed before that is put back; -1 for none.
+     */
     private int mStandIn = -1;
     /** The last Revert stopped at an added Home page, which goes only once nothing stands on it. */
     private boolean mHeldByContents;
@@ -194,6 +204,7 @@ public final class PagesJournal implements EditJournal.Domain {
         if (parked != null && journal.awaits(EditJournal.DOMAIN_PAGES)) {
             mSteps.copyFrom(parked.steps);
             mPutBack.putAll(parked.putBack);
+            mStandIn = parked.standIn;
         }
         journal.register(this);
     }
@@ -201,7 +212,7 @@ public final class PagesJournal implements EditJournal.Domain {
     /** The window is being rebuilt under edit mode: the steps wait for the rebuilt window's domain. */
     public void park() {
         sParked = mJournal != null && !(mSteps.isEmpty() && mPutBack.isEmpty())
-            ? new Parked(mSteps.copy(), new HashMap<>(mPutBack)) : null;
+            ? new Parked(mSteps.copy(), new HashMap<>(mPutBack), mStandIn) : null;
     }
 
     /** Home page {@code to} is the one that stood at {@code from}. */
@@ -274,7 +285,10 @@ public final class PagesJournal implements EditJournal.Domain {
      * Ops#keepHomePage} kept of it just before. Null kept: it cannot come back, and is no step.
      */
     public void removedHomePage(int id, int index, @Nullable Object kept) {
-        if (kept != null) record(placed(new Step(Kind.REMOVE_HOME, id, 0, index, kept)));
+        if (kept == null) return;
+        Step step = placed(new Step(Kind.REMOVE_HOME, id, 0, index, kept));
+        step.standIn = mStandIn;
+        record(step);
     }
 
     /** {@code step} of a Home page with the pages it stood after, read now that it has moved or gone. */
@@ -305,7 +319,6 @@ public final class PagesJournal implements EditJournal.Domain {
     private void record(@NonNull Step step) {
         EditJournal journal = mJournal;
         if (journal == null) return;
-        mStandIn = -1;
         learn();
         journal.recorded(this, mSteps.push(step));
     }
@@ -354,7 +367,7 @@ public final class PagesJournal implements EditJournal.Domain {
             case ADD_HOME: {
                 int now = mOps.homePageIndex(idNow(step.id));
                 if (alone(step)) {
-                    // Home needs a page: this one is as good as gone, until another is put back.
+                    // Home needs a page: this one is as good as gone.
                     mStandIn = idNow(step.id);
                     return true;
                 }
@@ -375,18 +388,22 @@ public final class PagesJournal implements EditJournal.Domain {
             }
             case REMOVE_HOME: {
                 if (step.kept == null) return false;
+                int standIn = standInFor(step);
                 int id = mOps.putBackHomePage(step.kept, placeOf(step));
                 if (id < 0) return false;
                 // The older steps that named the page find it under its new id.
                 standsAs(step.id, id);
-                int standIn = mStandIn < 0 ? -1 : mOps.homePageIndex(mStandIn);
-                mStandIn = -1;
-                if (standIn >= 0) mOps.removeEmptyHomePage(standIn);
+                if (standIn >= 0) mOps.removeEmptyHomePage(mOps.homePageIndex(standIn));
+                mStandIn = step.standIn;
                 return true;
             }
             case REVERT: {
-                for (int i = step.undone.size() - 1; i >= 0; i--) makeAgain(step.undone.get(i));
-                for (Step covered : step.covers) covered.taken = false;
+                // One that could not be made again has nothing to take back.
+                java.util.Set<Step> left = new java.util.HashSet<>();
+                for (int i = step.undone.size() - 1; i >= 0; i--) {
+                    if (!makeAgain(step.undone.get(i))) left.add(step.undone.get(i).step);
+                }
+                for (Step covered : step.covers) covered.taken = left.contains(covered);
                 return true;
             }
             default:
@@ -402,7 +419,11 @@ public final class PagesJournal implements EditJournal.Domain {
             case ADD_HOME: {
                 int now = mOps.homePageIndex(idNow(step.id));
                 if (now < 0) return null;
-                return new Undone(step, now, step.kind == Kind.ADD_HOME ? mOps.keepHomePage(now) : null);
+                return new Undone(step, now, step.kind == Kind.ADD_HOME ? mOps.keepHomePage(now) : null, mStandIn);
+            }
+            case REMOVE_HOME: {
+                int standIn = mOps.homePageIndex(standInFor(step));
+                return new Undone(step, standIn, standIn < 0 ? null : mOps.keepHomePage(standIn), mStandIn);
             }
             case ADD_WORKSPACE:
                 resolve(step);
@@ -411,58 +432,76 @@ public final class PagesJournal implements EditJournal.Domain {
             case MOVE_WORKSPACE:
             case ADD_DISPLAY: {
                 int now = mOps.workspaceNumber(step.key);
-                return now <= 0 ? null : new Undone(step, now, null);
+                return now <= 0 ? null : new Undone(step, now, null, mStandIn);
             }
             default:
-                return new Undone(step, step.was, null);
+                return new Undone(step, step.was, null, mStandIn);
         }
     }
 
-    /** Makes a step a Revert took back again; one whose page is gone meanwhile is left. */
-    private void makeAgain(@NonNull Undone undone) {
+    /**
+     * Makes a step a Revert took back again; one whose page is gone meanwhile is left. False when a
+     * removed page could not go again, and so is Home's.
+     */
+    private boolean makeAgain(@NonNull Undone undone) {
         Step step = undone.step;
         switch (step.kind) {
             case MOVE_HOME: {
                 int now = mOps.homePageIndex(idNow(step.id));
                 int to = Math.min(undone.at, mOps.homePageCount() - 1);
                 if (now >= 0 && now != to) mOps.moveHomePage(now, to);
-                return;
+                return true;
             }
             case ADD_HOME: {
                 int id = undone.kept == null ? -1
                     : mOps.putBackHomePage(undone.kept, Math.min(undone.at, mOps.homePageCount()));
                 if (id >= 0) standsAs(step.id, id);
-                return;
+                return true;
             }
             case REMOVE_HOME: {
                 int now = mOps.homePageIndex(idNow(step.id));
-                if (now >= 0) mOps.removeHomePage(now);
-                return;
+                if (now < 0) return true;
+                mStandIn = undone.standIn;
+                if (undone.kept != null) {
+                    int id = mOps.putBackHomePage(undone.kept, undone.at <= now ? undone.at : undone.at + 1);
+                    if (id >= 0) standsAs(undone.standIn, id);
+                }
+                if (mOps.homePageCount() == 1) mStandIn = mOps.homePageId(mOps.addHomePage(1));
+                return mOps.removeHomePage(mOps.homePageIndex(idNow(step.id)));
             }
             case MOVE_WORKSPACE:
                 toNumber(mOps.workspaceNumber(step.key), undone.at);
-                return;
+                return true;
             case ADD_WORKSPACE: {
                 long key = step.key;
                 step.floor = mOps.newestPaneId();
                 int number = mOps.addWorkspace();
-                if (number <= 0) return;
+                if (number <= 0) return true;
                 toNumber(number, undone.at);
                 step.key = 0;
                 step.pane = 0;
                 resolve(step);
                 if (step.pane == 0) mPending.add(step);
                 else named(key, step.key);
-                return;
+                return true;
             }
             case ADD_DISPLAY: {
                 com.termux.app.tiling.DisplayPlaceEdit display = mDisplay;
                 int number = display == null ? 0 : display.addDisplayPlace(undone.at);
                 if (number > 0) named(step.key, mOps.workspaceKey(number));
-                return;
+                return true;
             }
             default:
+                return true;
         }
+    }
+
+    /** The stand-in that goes as {@code step}'s removed page is put back, by wall id: none when it stood then too. */
+    private int standInFor(@NonNull Step step) {
+        int id = mStandIn < 0 ? -1 : idNow(mStandIn);
+        int now = id < 0 ? -1 : mOps.homePageIndex(id);
+        if (now < 0 || mOps.homePageContents(now) > 0 || takesBack(id)) return -1;
+        return step.standIn >= 0 && idNow(step.standIn) == id ? -1 : id;
     }
 
     private void toNumber(int now, int at) {
