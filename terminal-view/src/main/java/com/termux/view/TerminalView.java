@@ -1150,14 +1150,29 @@ public final class TerminalView extends View {
         return mEmulator == null ? 1 : mEmulator.getContent().activeRows() + mTopRow - mEmulator.mRows;
     }
 
+    /** The rows are being scrolled: the one thing the scrollbar shows for. */
+    private boolean mScrollWakesBar;
+
     /**
-     * With no history there is no bar to show, and its fade would only paint the whole terminal
-     * again on every frame: Android wakes it whenever the view comes on screen.
+     * Android wakes the bar of every view that comes on screen, too. A terminal shows it only as it
+     * is scrolled: on an arrival it would flash with nothing touched, and its fade would paint the
+     * whole terminal again on every frame.
      */
     @Override
     protected boolean awakenScrollBars(int startDelay, boolean invalidate) {
-        return computeVerticalScrollRange() > computeVerticalScrollExtent()
+        return mScrollWakesBar && computeVerticalScrollRange() > computeVerticalScrollExtent()
             && super.awakenScrollBars(startDelay, invalidate);
+    }
+
+    /** The rows were scrolled: shows the bar, and answers whether that drew the view again. */
+    @androidx.annotation.VisibleForTesting
+    boolean wakeScrollBar(boolean invalidate) {
+        mScrollWakesBar = true;
+        try {
+            return awakenScrollBars(ViewConfiguration.getScrollDefaultDelay(), invalidate);
+        } finally {
+            mScrollWakesBar = false;
+        }
     }
 
     public void onScreenUpdated() {
@@ -2147,7 +2162,7 @@ public final class TerminalView extends View {
             } else {
                 mTopRow = Math.min(0, Math.max(-(mEmulator.getContent().historyRows()),
                     mTopRow + (down ? 1 : -1)));
-                if (!awakenScrollBars()) invalidate();
+                if (!wakeScrollBar(true)) invalidate();
             }
         }
     }
@@ -2276,7 +2291,7 @@ public final class TerminalView extends View {
                 handleKeyCode(up ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN, 0);
             } else {
                 mTopRow = Math.min(0, Math.max(-(mEmulator.getContent().historyRows()), mTopRow + (up ? -1 : 1)));
-                if (!awakenScrollBars())
+                if (!wakeScrollBar(true))
                     invalidate();
             }
         }
@@ -2344,7 +2359,7 @@ public final class TerminalView extends View {
      * without its own invalidate, which would arrive later, outside the flag, and count as content.
      */
     private void invalidateScrollPosition() {
-        awakenScrollBars(ViewConfiguration.getScrollDefaultDelay(), false);
+        wakeScrollBar(false);
         mScrollPositionInvalidate = true;
         try {
             invalidate();

@@ -16,20 +16,20 @@ import org.robolectric.annotation.Config;
 
 /**
  * Android wakes the scrollbar of every view that comes on screen, and its fade paints the whole
- * terminal again for a quarter of a second. A terminal with no history has no bar to fade.
+ * terminal again for a quarter of a second. A terminal shows its bar only as it is scrolled.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)
 public class TerminalViewScrollBarWakeTest {
 
     @Test
-    public void onlyATerminalWithHistoryWakesItsScrollBar() {
+    public void onlyAScrollShowsTheScrollBar() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         TerminalView view = new TerminalView(activity, null);
         activity.setContentView(view);
         view.setVerticalScrollBarEnabled(true);
         view.setScrollbarFadingEnabled(true);
-        TerminalEmulator emulator = new TerminalEmulator(new TerminalOutput() {
+        view.mEmulator = new TerminalEmulator(new TerminalOutput() {
             @Override public void write(byte[] data, int offset, int count) {}
             @Override public void titleChanged(String oldTitle, String newTitle) {}
             @Override public void onCopyTextToClipboard(String text) {}
@@ -37,11 +37,11 @@ public class TerminalViewScrollBarWakeTest {
             @Override public void onBell() {}
             @Override public void onColorsChanged() {}
         }, false, 80, 24, 10, 20, 2000, null);
-        view.mEmulator = emulator;
-        assertFalse("nothing to scroll", view.awakenScrollBars(0, true));
+        assertFalse("nothing to scroll", view.wakeScrollBar(true));
 
         byte[] lines = new String(new char[60]).replace("\0", "line\r\n").getBytes();
-        emulator.append(lines, lines.length);
-        assertTrue("sixty lines in twenty-four rows", view.awakenScrollBars(0, true));
+        view.mEmulator.append(lines, lines.length);
+        assertFalse("coming on screen, as Android wakes it", view.awakenScrollBars(1200, true));
+        assertTrue("scrolled", view.wakeScrollBar(true));
     }
 }
