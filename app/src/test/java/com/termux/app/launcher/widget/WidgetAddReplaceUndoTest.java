@@ -386,11 +386,15 @@ public class WidgetAddReplaceUndoTest {
         final java.util.Random random;
         final Fixture f = new Fixture();
         final StringBuilder told = new StringBuilder();
-        /** The pages that went with their last widget: one that comes back has no name. */
+        /**
+         * The pages that went with their last widget, and the added ones Undo took back that stayed,
+         * Home having no other: no step knows them, so one that comes back has no name.
+         */
         final java.util.Set<String> lost = new java.util.HashSet<>();
         /** Home before each step Undo has, while no Revert is among them. */
         final java.util.ArrayDeque<java.util.List<String[]>> before = new java.util.ArrayDeque<>();
         boolean steps = true;
+        java.util.List<String[]> opened;
         /** Home opened with nothing on it: an added page takes the blank one's place, and its step is spent. */
         boolean bare;
         /** What went for good: binned, or with a page that cannot come back. */
@@ -416,7 +420,7 @@ public class WidgetAddReplaceUndoTest {
             f.renderAndLayout();
             f.open();
             f.pages.attach(f.journal);
-            java.util.List<String[]> opened = home();
+            opened = home();
             bare = opened.size() == 1 && opened.get(0)[1].equals("[]");
             told.append(text(opened));
             int count = 1 + random.nextInt(12);
@@ -483,6 +487,7 @@ public class WidgetAddReplaceUndoTest {
                         tell("Revert");
                         assertEquals(told.toString(), EditJournal.RevertResult.DONE, f.journal.revertAsStep());
                         steps = false;
+                        same(opened);
                     } else {
                         tell("Undo");
                         assertTrue(told.toString(), f.journal.undo());
@@ -609,9 +614,13 @@ public class WidgetAddReplaceUndoTest {
             java.util.List<String[]> wanted = left(was);
             java.util.List<String[]> is = home();
             // Where the last widget went for good Home kept a blank page, which the next change trims.
-            if (!gone.isEmpty()) {
-                is.removeIf(page -> page[1].equals("[]") && wanted.stream().noneMatch(other ->
-                    other[1].equals("[]") && (page[0] == null || page[0].equals(other[0]))));
+            // One the store takes for the user's own would stay for ever, and is a fault.
+            for (int page = is.size() - 1; page >= 0 && !gone.isEmpty() && is.size() > wanted.size(); page--) {
+                if (is.get(page)[1].equals("[]") && !f.repository.freshPages().contains(page)) is.remove(page);
+            }
+            if (is.size() == 1 && is.get(0)[1].equals("[]")
+                && wanted.stream().noneMatch(page -> java.util.Objects.equals(page[0], is.get(0)[0]))) {
+                lost.add(String.valueOf(is.get(0)[0]));
             }
             // Home always has a page: with nothing left to stand on one, any blank page will do.
             if ((is.size() == 1 || !gone.isEmpty()) && wanted.size() < 2
@@ -620,7 +629,7 @@ public class WidgetAddReplaceUndoTest {
             for (int page = 0; page < Math.min(is.size(), wanted.size()); page++) {
                 String name = String.valueOf(wanted.get(page)[0]);
                 if (is.get(page)[0] == null && (lost.contains(name) || spent.contains(name)
-                        || ((bare || !steps || !gone.isEmpty()) && name.startsWith("N")))) {
+                        || (bare && name.startsWith("N")))) {
                     is.get(page)[0] = wanted.get(page)[0];
                 }
             }

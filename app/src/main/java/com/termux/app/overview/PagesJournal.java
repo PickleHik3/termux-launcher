@@ -157,6 +157,8 @@ public final class PagesJournal implements EditJournal.Domain {
     @NonNull private final Map<Integer, Integer> mPutBack = new HashMap<>();
     /** Added Workspaces whose first pane had not arrived when the step was made. */
     @NonNull private final java.util.List<Step> mPending = new java.util.ArrayList<>();
+    /** An added page Undo took back that stayed, Home having no other: it goes when one is put back. */
+    private int mStandIn = -1;
     /** The last Revert stopped at an added Home page, which goes only once nothing stands on it. */
     private boolean mHeldByContents;
     @Nullable private EditJournal mJournal;
@@ -182,6 +184,7 @@ public final class PagesJournal implements EditJournal.Domain {
         mJournal = journal;
         mSteps.clear();
         mPutBack.clear();
+        mStandIn = -1;
         mPending.clear();
         // Edit mode leaving for a rebuild detaches after parking: the parked steps stay for the
         // rebuilt window's attach, which takes them or lets them go.
@@ -302,6 +305,7 @@ public final class PagesJournal implements EditJournal.Domain {
     private void record(@NonNull Step step) {
         EditJournal journal = mJournal;
         if (journal == null) return;
+        mStandIn = -1;
         learn();
         journal.recorded(this, mSteps.push(step));
     }
@@ -349,9 +353,12 @@ public final class PagesJournal implements EditJournal.Domain {
             }
             case ADD_HOME: {
                 int now = mOps.homePageIndex(idNow(step.id));
-                // The page Home opened on has gone for good: the added one, empty, is what is left.
-                boolean last = now >= 0 && mOps.homePageCount() == 1 && mOps.homePageContents(now) <= 0;
-                return now < 0 || last || mOps.removeEmptyHomePage(now);
+                if (alone(step)) {
+                    // Home needs a page: this one is as good as gone, until another is put back.
+                    mStandIn = idNow(step.id);
+                    return true;
+                }
+                return now < 0 || mOps.removeEmptyHomePage(now);
             }
             case ADD_WORKSPACE: {
                 resolve(step);
@@ -372,6 +379,9 @@ public final class PagesJournal implements EditJournal.Domain {
                 if (id < 0) return false;
                 // The older steps that named the page find it under its new id.
                 standsAs(step.id, id);
+                int standIn = mStandIn < 0 ? -1 : mOps.homePageIndex(mStandIn);
+                mStandIn = -1;
+                if (standIn >= 0) mOps.removeEmptyHomePage(standIn);
                 return true;
             }
             case REVERT: {
@@ -482,13 +492,35 @@ public final class PagesJournal implements EditJournal.Domain {
     @Override public boolean revertAsStep() {
         java.util.List<Undone> undone = new java.util.ArrayList<>();
         java.util.List<Step> covers = new java.util.ArrayList<>();
+        boolean all = takeStanding(undone, covers);
+        if (covers.isEmpty()) return all;
+        // What went back is a step of its own, those that refused still stand.
+        Step revert = new Step(Kind.REVERT, -1, 0, 0, null);
+        revert.undone = undone;
+        revert.covers = covers;
+        record(revert);
+        return all;
+    }
+
+    /**
+     * Takes back every step that stands, newest first; false when one refused. {@code covers} gets
+     * those that went back, {@code undone} what it takes to make them again.
+     */
+    private boolean takeStanding(@NonNull java.util.List<Undone> undone, @NonNull java.util.List<Step> covers) {
+        java.util.ArrayDeque<Step> left = new java.util.ArrayDeque<>(standing());
+        java.util.Set<Step> putOff = new java.util.HashSet<>();
         boolean all = true;
         mHeldByContents = false;
-        for (Step step : standing()) {
+        for (Step step = left.poll(); step != null; step = left.poll()) {
             if (mHeldByContents && !step.kind.home) continue;
+            // The one page Home has can go once an older step has put another back.
+            if (alone(step) && putOff.add(step)) {
+                left.add(step);
+                continue;
+            }
             Undone again = undone(step);
+            boolean stays = alone(step);
             if (!take(step)) {
-                // This one stands; what went back is a step of its own.
                 all = false;
                 if (step.kind != Kind.ADD_HOME) break;
                 // What is on it may belong on a page an older step puts back, so Home's go on.
@@ -497,15 +529,16 @@ public final class PagesJournal implements EditJournal.Domain {
             }
             step.taken = true;
             covers.add(step);
-            boolean stayed = step.kind == Kind.ADD_HOME && mOps.homePageIndex(idNow(step.id)) >= 0;
-            if (again != null && !stayed) undone.add(again);
+            if (again != null && !stays) undone.add(again);
         }
-        if (covers.isEmpty()) return all;
-        Step revert = new Step(Kind.REVERT, -1, 0, 0, null);
-        revert.undone = undone;
-        revert.covers = covers;
-        record(revert);
         return all;
+    }
+
+    /** Whether {@code step} added the page that is now, blank, the only one Home has. */
+    private boolean alone(@NonNull Step step) {
+        if (step.kind != Kind.ADD_HOME || step.taken || mOps.homePageCount() != 1) return false;
+        int now = mOps.homePageIndex(idNow(step.id));
+        return now >= 0 && mOps.homePageContents(now) <= 0;
     }
 
     /** The steps no Revert has taken back, newest first. */
@@ -552,19 +585,8 @@ public final class PagesJournal implements EditJournal.Domain {
     }
 
     @Override public boolean revertAll() {
-        boolean all = true;
-        mHeldByContents = false;
-        for (Step step : standing()) {
-            if (mHeldByContents && !step.kind.home) continue;
-            if (!take(step)) {
-                all = false;
-                if (step.kind != Kind.ADD_HOME) break;
-                mHeldByContents = true;
-                continue;
-            }
-            // Should another one refuse, Undo passes over this one.
-            step.taken = true;
-        }
+        // Should one refuse, Undo passes over those that went back.
+        boolean all = takeStanding(new java.util.ArrayList<>(), new java.util.ArrayList<>());
         if (all) mSteps.clear();
         return all;
     }

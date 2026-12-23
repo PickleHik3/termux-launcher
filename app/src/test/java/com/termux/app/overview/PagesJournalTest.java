@@ -416,6 +416,44 @@ public class PagesJournalTest {
         assertEquals(Arrays.asList("a", "b", "c"), pages.home);
     }
 
+    /** Home "a", "b": "b" is removed, a page added, and "a" then goes for good, which leaves the added one alone. */
+    private void leaveTheAddedPageAlone() {
+        pages.removeHomePage(2);
+        open();
+        pages.removeHomePage(1, domain);
+        domain.addedHomePage(pages.addHomePage(1));
+        pages.removeHomePage(0);
+        assertEquals(Arrays.asList("new"), pages.home);
+    }
+
+    @Test public void revertLeavesNoBlankAddedPageBesideTheOneItPutsBack() {
+        leaveTheAddedPageAlone();
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("b"), pages.home);
+        assertEquals(0, journal.changes());
+
+        assertTrue(journal.undo());
+        assertEquals("the Revert's Undo adds the page again", Arrays.asList("new"), pages.home);
+    }
+
+    @Test public void discardLeavesNoBlankAddedPageBesideTheOneItPutsBack() {
+        leaveTheAddedPageAlone();
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+        assertEquals(Arrays.asList("b"), pages.home);
+    }
+
+    @Test public void undoLeavesNoBlankAddedPageBesideTheOneItPutsBack() {
+        leaveTheAddedPageAlone();
+
+        assertTrue(journal.undo());
+        assertEquals("Home keeps a page", Arrays.asList("new"), pages.home);
+        assertTrue(journal.undo());
+        assertEquals(Arrays.asList("b"), pages.home);
+        assertFalse(journal.canUndo());
+    }
+
     @Test public void undoAddedWorkspaceCloseRefused() {
         open();
         pages.workspaces.add("z");
