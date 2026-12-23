@@ -1256,6 +1256,22 @@ public class TilingDesktopTest {
         }
     }
 
+    /** The row slid in from its first window, over bare wallpaper, each time full screen was left. */
+    @Test public void leavingFullScreenTheRowStandsWhereItWas() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        View strip = ((TilingDesktopView) desktop.view()).pageAt(1).mStrip;
+        float rest = strip.getTranslationX();
+        assertTrue("on the second window", rest < 0f);
+        host.motion = true;
+        assertTrue(desktop.setFrontFullScreen(true));
+        idle();
+        assertTrue(desktop.setFrontFullScreen(false));
+        assertEquals(rest, strip.getTranslationX(), 0f);
+    }
+
     /** {@link #twoRows} with Fit panes off: the gap between them pushes. */
     @NonNull private TilingDesktop pushingRows() {
         TilingDesktop desktop = twoRows();

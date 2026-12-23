@@ -4281,6 +4281,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             boolean[] bare = fullScreen != null ? new boolean[0] : Windows.bareWindows(state, metrics);
             boolean anyBare = false;
             for (boolean b : bare) anyBare |= b;
+            // Full screen stood at the row's start: left, the row is back where it was, with no slide there.
+            boolean leftFullScreen = page.mFullScreen && fullScreen == null;
             page.setViewport(fullScreen != null, anyBare);
             // Navigation mode slid this page's strip (#433): it shows, and holds views, where it was slid.
             float slid = (mNavigating || mView.pointerPanning()) && fullScreen == null
@@ -4322,7 +4324,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             page.setPanes(shown, fullScreen != null ? 0f : scroll,
                 fullScreen != null ? fullScreen.id() : state.focused, live,
                 number == current && !mView.isResizingGap()
-                    && fullScreen == null && Float.isNaN(slid));
+                    && fullScreen == null && !leftFullScreen && Float.isNaN(slid));
             // A swipe holds the strip under the finger: what shows follows its offset, not the rest's.
             float heldScroll = page.heldSwipeScroll();
             if (!Float.isNaN(heldScroll)) markAway(shown, heldScroll, viewport.width);
