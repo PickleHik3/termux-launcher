@@ -16675,8 +16675,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Nullable @Override public View appearanceRows() {
                         return mEditMode.dockAppearanceRows();
                     }
-                    @Nullable @Override public View appsRows(int lines) {
-                        return mEditMode.dockAppsRows(lines);
+                    @Nullable @Override public View appsRows() {
+                        return mEditMode.dockAppsRows();
                     }
                     @Override public void addWeatherPlace(@NonNull Context context,
                             @NonNull android.widget.LinearLayout column, @NonNull android.widget.LinearLayout group) {
@@ -17302,16 +17302,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override public int largestAppIconSize() {
                 return mControlBar == null ? 100 : mControlBar.largestAppIconSize();
-            }
-
-            @Override public boolean appRows() {
-                return mPreferences == null || mPreferences.isTrmxBarAppRows();
-            }
-
-            @Override public void setAppRows(boolean rows) {
-                if (mPreferences == null) return;
-                mPreferences.setTrmxBarAppRows(rows);
-                applyBarDeck();
             }
 
             @Override public int appGap() {
@@ -37363,7 +37353,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DRAWER_TOOL.equals(key)
                 || key.startsWith("terl_bar_tools_"))) {
                 mArrangementAutosaveHandler.post(() -> {
@@ -37373,7 +37362,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_HINTS.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAMES.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES.equals(key)
@@ -37798,7 +37786,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setAppsPerPage(mPreferences.getTrmxBarAppsPerPage());
         mControlBar.setAppIconLook(mPreferences.getTrmxBarAppIconSize(), mPreferences.getTrmxBarAppGap());
-        mControlBar.setAppRows(mPreferences.isTrmxBarAppRows());
         mControlBar.setHints(mPreferences.isTrmxDockHints());
         mControlBar.setNames(mPreferences.isTrmxDockNames());
         dropHintTip();

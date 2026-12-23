@@ -60,7 +60,8 @@ public final class AppDeckArtRenderer {
             }
             cutToCircle(canvas, d);
             drawEdgeHighlight(canvas, d, density);
-            return new AppDeckArt(icon, renderReflection(icon, density));
+            return new AppDeckArt(icon, renderReflection(icon, density,
+                resources.getDisplayMetrics().density));
         } catch (RuntimeException | OutOfMemoryError e) {
             return null;
         }
@@ -142,17 +143,19 @@ public final class AppDeckArtRenderer {
 
     /**
      * {@code icon} mirrored vertically, squashed to {@link AppDeckGeometry#REFLECTION_HEIGHT},
-     * blurred by {@link AppDeckGeometry#REFLECTION_BLUR_DP} and faded to transparent down its
-     * length. Not dimmed: the 35% is the caller's draw-time alpha.
+     * blurred by {@link AppDeckGeometry#REFLECTION_BLUR_DP}, and as much of it as shows
+     * ({@link AppDeckGeometry#reflectionHeightPx}) faded to transparent down its length. Not dimmed:
+     * the reflection's opacity is the caller's draw-time alpha.
      */
     @NonNull
-    static Bitmap renderReflection(@NonNull Bitmap icon, float density) {
+    static Bitmap renderReflection(@NonNull Bitmap icon, float density, float screenDensity) {
         int w = icon.getWidth();
-        int h = AppDeckGeometry.reflectionHeightPx(icon.getHeight());
+        int full = AppDeckGeometry.fullReflectionPx(icon.getHeight());
+        int h = AppDeckGeometry.reflectionHeightPx(icon.getHeight(), screenDensity);
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(out);
-        canvas.translate(0f, h);
-        canvas.scale(1f, -(h / (float) icon.getHeight()));
+        canvas.translate(0f, full);
+        canvas.scale(1f, -(full / (float) icon.getHeight()));
         canvas.drawBitmap(icon, 0f, 0f, new Paint(Paint.FILTER_BITMAP_FLAG));
         applyBlurAndFade(out, AppDeckGeometry.REFLECTION_BLUR_DP * density, 0f, 1f);
         return out;

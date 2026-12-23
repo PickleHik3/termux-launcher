@@ -10,7 +10,7 @@ import com.termux.app.controlbar.dock.DockRow;
 import java.util.List;
 
 /**
- * How tall the Dock's bands are and how big the Pinned apps grow in them (spec
+ * How tall the Dock's bands are (spec
  * {@code dock-canvas-2026-12-11}): the one policy the measure pass ({@link DockPlacement#gridDp},
  * {@link DockButtonRows#layoutDp}), the placing pass ({@code ControlBarView.placeGrid}) and the
  * editor's stage all read, so the room a band is given is the room it is drawn in.
@@ -74,25 +74,5 @@ public final class DockBands {
             default:
                 return STATUS_DP;
         }
-    }
-
-    /**
-     * How much the Pinned apps grow in a span {@code spanDp} tall: 1 in a one-line apps row (the
-     * Home app row's height), in proportion past it, never smaller. The deck's targets, padding
-     * and icons all scale by it. Only a tall block too short for rows of icons draws that way: a
-     * block that holds a row a line keeps the one-line size ({@link AppDeckLayout#rowsFor}).
-     */
-    public static float appsScale(float spanDp) {
-        if (!(spanDp > 0f)) return 1f;
-        return Math.max(1f, spanDp / ControlBarPlacement.HOME_BOTTOM_ROW_DP);
-    }
-
-    /**
-     * The Pinned apps' scale for a block {@code lines} lines tall drawn in a span {@code spanDp}
-     * tall: exactly 1 for a one-line block whatever its span, so a one-line deck renders and holds
-     * the art it always has; {@link #appsScale(float)} for a taller one.
-     */
-    public static float appsScale(int lines, float spanDp) {
-        return lines <= 1 ? 1f : appsScale(spanDp);
     }
 }

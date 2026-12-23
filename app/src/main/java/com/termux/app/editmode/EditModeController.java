@@ -622,8 +622,6 @@ public final class EditModeController {
     @NonNull private final List<Chip> mHomeKeyedChips = new ArrayList<>();
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mLabelsSwitch;
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mMonochromeSwitch;
-    /** The Apps item's Rows of apps: a taller item shows a row of apps a line, or one row of bigger icons. */
-    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mDockAppRowsSwitch;
     /** The Look tapped on the filmstrip that waits for the ask's answer; null while none waits. */
     @Nullable private String mAskedLook;
     /** The icon packs' listing and parsing, off the main thread; made on open, shut on leave. */
@@ -1275,10 +1273,6 @@ public final class EditModeController {
         mHomeKeyedChips.clear();
         mLabelsSwitch = null;
         mMonochromeSwitch = null;
-        mDockAppRowsSwitch = null;
-        mDockAppRowsHint = null;
-        // A form built anew stands live until an Apps item's card says how tall it is.
-        mDockAppsTall = true;
         mAskedLook = null;
         mStrip = null;
         if (mLook != null) {
@@ -1746,34 +1740,6 @@ public final class EditModeController {
         column.addView(control, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.END));
         return column;
-    }
-
-    /**
-     * A hint line under a switch row's label ({@link #addSwitchRow}): the label and the hint stand
-     * as one column beside the switch. Hidden until shown; null when the row is not as built.
-     */
-    @Nullable
-    private TextView underSwitchLabel(@NonNull Context context, @NonNull View toggle, int hintRes) {
-        if (!(toggle.getParent() instanceof View) || !(((View) toggle.getParent()).getParent() instanceof LinearLayout)) {
-            return null;
-        }
-        LinearLayout row = (LinearLayout) ((View) toggle.getParent()).getParent();
-        View label = row.getChildAt(0);
-        row.removeView(label);
-        LinearLayout words = new LinearLayout(context);
-        words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextView hint = text(context, hintRes, 13, com.google.android.material.R.attr.colorOnSurfaceVariant);
-        hint.setVisibility(View.GONE);
-        // Wraps at a large font size rather than cutting the hint off.
-        hint.setSingleLine(false);
-        hint.setMaxLines(3);
-        hint.setEllipsize(null);
-        words.addView(hint, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        row.addView(words, 0, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        return hint;
     }
 
     /** A glyph that is the action: a touch-sized button, its name spoken and shown on a hold. */
@@ -2835,6 +2801,7 @@ public final class EditModeController {
                 if (!fromUser || mSession == null) return;
                 // A drag moves its step along; a key press on the slider is a step of its own.
                 int next = min + progress * step;
+                if (setting == EditSession.Setting.BAR_ICON_SIZE) next = storedIconSize(next);
                 if (row.stops && row.dragging && setting.settlesOnPause()) {
                     // A drag lands on the nearest tick; the thumb stands on it, and the write waits.
                     next = com.termux.app.look.TrmxBlurStops.dragged(progress);
@@ -5596,14 +5563,6 @@ public final class EditModeController {
         mDockAppearanceRows = appearanceExtras;
 
         LinearLayout appsRows = tabGroup(context);
-        mAppsStepper = addStepperRow(context, appsRows, R.string.edit_mode_apps_per_page,
-            R.string.edit_mode_apps_per_page_fewer, R.string.edit_mode_apps_per_page_more,
-            EditSession.Setting.BAR_APPS);
-        // On the Pinned apps card, one pill as the card's own Width and Height steppers.
-        if (mAppsStepper.value.getParent() instanceof LinearLayout) {
-            StepperPill.dress((LinearLayout) mAppsStepper.value.getParent(), mAppsStepper.fewer, mAppsStepper.value,
-                mAppsStepper.more);
-        }
         // No number: the Dock beside the card shows the size as it changes.
         mDockIconSize = addSliderRow(context, appsRows, EditSession.Setting.BAR_ICON_SIZE, null, null,
             DockIconSteps.LEAST_SIZE, DockIconSteps.FULL_SIZE, DockIconSteps.SIZE_STEP, R.string.edit_mode_percent,
@@ -5616,19 +5575,16 @@ public final class EditModeController {
         mDockGapStepper = addStepperRow(context, appsRows, R.string.edit_mode_dock_icon_spacing,
             R.string.edit_mode_dock_icon_spacing_less, R.string.edit_mode_dock_icon_spacing_more,
             EditSession.Setting.BAR_GAP);
-        for (Stepper stepper : new Stepper[] {mDockGapStepper}) {
+        mAppsStepper = addStepperRow(context, appsRows, R.string.edit_mode_apps_per_page,
+            R.string.edit_mode_apps_per_page_fewer, R.string.edit_mode_apps_per_page_more,
+            EditSession.Setting.BAR_APPS);
+        // On the Pinned apps card, one pill each as the card's own Width and Height steppers.
+        for (Stepper stepper : new Stepper[] {mDockGapStepper, mAppsStepper}) {
             if (stepper.value.getParent() instanceof LinearLayout) {
                 StepperPill.dress((LinearLayout) stepper.value.getParent(), stepper.fewer, stepper.value,
                     stepper.more);
             }
         }
-        mDockAppRowsSwitch = addSwitchRow(context, appsRows, R.string.edit_mode_dock_app_rows, on -> {
-            if (mSession == null) return;
-            mSession.setBarAppRows(on);
-            refresh();
-        });
-        mDockAppRowsHint = underSwitchLabel(context, mDockAppRowsSwitch, R.string.edit_mode_dock_app_rows_hint);
-        showDockAppRowsReach();
         mDockAppsRows = appsRows;
 
         Thing dockThing = mThings.find(ThingIds.DOCK);
@@ -5691,29 +5647,15 @@ public final class EditModeController {
         return mDockAppearanceRows;
     }
 
-    /** The Apps item's rows, for an item {@code lines} tall: Rows of apps takes effect from two lines. */
-    @Nullable public View dockAppsRows(int lines) {
-        mDockAppsTall = lines >= 2;
-        showDockAppRowsReach();
+    /** The Apps item's rows (Icon size, Spacing, Apps per page), for its card to stand. */
+    @Nullable public View dockAppsRows() {
         return mDockAppsRows;
     }
 
-    /** Whether the Apps item the form stands in is two lines tall or more, so Rows of apps changes it. */
-    private boolean mDockAppsTall = true;
-    @Nullable private TextView mDockAppRowsHint;
-
-    /** Rows of apps greyed out, with its hint, while the Apps item is one line tall. */
-    private void showDockAppRowsReach() {
-        com.google.android.material.materialswitch.MaterialSwitch toggle = mDockAppRowsSwitch;
-        if (toggle == null) return;
-        toggle.setEnabled(mDockAppsTall);
-        TextView hint = mDockAppRowsHint;
-        if (hint == null) return;
-        hint.setVisibility(mDockAppsTall ? View.GONE : View.VISIBLE);
-        // The label greys with the switch; the hint under it stays readable.
-        if (hint.getParent() instanceof ViewGroup) {
-            ((ViewGroup) hint.getParent()).getChildAt(0).setAlpha(mDockAppsTall ? 1f : 0.38f);
-        }
+    /** What the Icon size slider writes for {@code size}: its end is the largest that fits, whatever that comes to. */
+    private int storedIconSize(int size) {
+        EditSession.Bar bar = barSettings();
+        return bar == null ? size : DockIconSteps.storedSize(size, bar.largestAppIconSize());
     }
 
     /** What of the Dock is open: 0 its card, 1 Edit Dock. */
@@ -5774,14 +5716,6 @@ public final class EditModeController {
             showStepper(mDockGapStepper, gap < 0
                     ? context.getString(R.string.edit_mode_dock_icon_spacing_auto) : String.valueOf(gap),
                 gap >= 0, gap < DockIconSteps.MOST_GAP, accent);
-        }
-        if (mDockAppRowsSwitch != null && mDockAppRowsSwitch.isChecked() != bar.appRows()) {
-            mSettingSwitch = true;
-            try {
-                mDockAppRowsSwitch.setChecked(bar.appRows());
-            } finally {
-                mSettingSwitch = false;
-            }
         }
     }
 

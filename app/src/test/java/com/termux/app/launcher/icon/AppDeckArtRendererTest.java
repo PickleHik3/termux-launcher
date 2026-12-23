@@ -39,6 +39,7 @@ public class AppDeckArtRendererTest {
     @Before
     public void setUp() {
         resources = RuntimeEnvironment.getApplication().getResources();
+        resources.getDisplayMetrics().density = DENSITY;
     }
 
     private AppDeckArt renderAdaptive() {

@@ -67,7 +67,7 @@ public class DeckArtFeedTest {
 
         @Nullable @Override public AppDeckBead bead(int accent, float density) {
             beadAt.add(density);
-            return AppDeckBead.render(accent, density);
+            return AppDeckBead.render(accent, density, density);
         }
 
         @Override public int budgetBytes() { return budget; }

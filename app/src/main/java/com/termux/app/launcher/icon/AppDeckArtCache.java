@@ -26,7 +26,7 @@ import com.termux.app.launcher.model.LauncherAppEntry;
 public final class AppDeckArtCache {
 
     /** Bumped whenever the render changes shape, so stale keys never resurrect older art. */
-    public static final int RENDER_VERSION = 1;
+    public static final int RENDER_VERSION = 2;
 
     private static final int HEAP_DIVISOR = 64;
     private static final int MIN_BYTES = 1024 * 1024;
@@ -80,10 +80,10 @@ public final class AppDeckArtCache {
         return HeapBudget.of(memoryClassMb, HEAP_DIVISOR, MIN_BYTES, MAX_BYTES);
     }
 
-    /** Bytes one app's art holds at {@code density}: the icon square plus the half-height mirror. */
-    public static int bytesPerApp(float density) {
+    /** Bytes one app's art holds at {@code density} on a screen of {@code screenDensity}: the icon square plus the mirror that shows. */
+    public static int bytesPerApp(float density, float screenDensity) {
         int d = AppDeckGeometry.diameterPx(density);
-        return 4 * d * (d + AppDeckGeometry.reflectionHeightPx(d));
+        return 4 * d * (d + AppDeckGeometry.reflectionHeightPx(d, screenDensity));
     }
 
     @NonNull
@@ -144,7 +144,8 @@ public final class AppDeckArtCache {
     public AppDeckBead bead(int accentArgb, float density) {
         Bead held = bead;
         if (held != null && held.accent == accentArgb && held.density == density) return held.art;
-        AppDeckBead art = AppDeckBead.render(accentArgb, density);
+        AppDeckBead art = AppDeckBead.render(accentArgb, density,
+            resources.getDisplayMetrics().density);
         if (densityLive(density)) bead = art == null ? null : new Bead(accentArgb, density, art);
         return art;
     }

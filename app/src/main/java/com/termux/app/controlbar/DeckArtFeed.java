@@ -71,7 +71,7 @@ final class DeckArtFeed {
 
     @Nullable private final Context mContext;
     @NonNull private final Sink mSink;
-    /** The density the art is rendered at: the screen's, times the deck's scale in a tall apps block. */
+    /** The density the art is rendered at: the screen's, times the deck's Icon size. */
     private float mDensity;
     @NonNull private List<ControlBarView.PinnedApp> mApps = java.util.Collections.emptyList();
     @NonNull private final Handler mMain = new Handler(Looper.getMainLooper());
@@ -315,7 +315,7 @@ final class DeckArtFeed {
             }
 
             @Override public int bytesPerApp(float density) {
-                return AppDeckArtCache.bytesPerApp(density);
+                return AppDeckArtCache.bytesPerApp(density, context.getResources().getDisplayMetrics().density);
             }
 
             @Override public void invalidateAll(float density) {

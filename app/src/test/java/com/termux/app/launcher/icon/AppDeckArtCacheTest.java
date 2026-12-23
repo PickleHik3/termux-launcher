@@ -34,6 +34,7 @@ public class AppDeckArtCacheTest {
     @Before
     public void setUp() {
         resources = RuntimeEnvironment.getApplication().getResources();
+        resources.getDisplayMetrics().density = 3f;
         DockIconCache dock = new DockIconCache(resources, 256, () -> new ColorDrawable(0xFF334455));
         cache = new AppDeckArtCache(resources, 0, dock);
     }
@@ -57,8 +58,18 @@ public class AppDeckArtCacheTest {
         assertEquals(102, art.icon.getHeight());
         assertEquals(102, art.reflection.getWidth());
         assertEquals(51, art.reflection.getHeight());
-        assertEquals(AppDeckArtCache.bytesPerApp(3f), art.bytes());
+        assertEquals(AppDeckArtCache.bytesPerApp(3f, 3f), art.bytes());
         assertEquals(art.bytes(), cache.sizeBytes());
+    }
+
+    /** A bigger icon shows no more of its reflection than today's: the room under it does not grow. */
+    @Test
+    public void aBiggerIconsReflectionIsNoTallerThanTodays() {
+        AppDeckArt big = cache.art(entry("a"), 5f);
+        assertNotNull(big);
+        assertEquals(170, big.icon.getHeight());
+        assertEquals(51, big.reflection.getHeight());
+        assertEquals(AppDeckArtCache.bytesPerApp(5f, 3f), big.bytes());
     }
 
     @Test
@@ -72,7 +83,7 @@ public class AppDeckArtCacheTest {
 
     @Test
     public void evictsOldestOnceTheBudgetIsFull() {
-        int per = AppDeckArtCache.bytesPerApp(3f);
+        int per = AppDeckArtCache.bytesPerApp(3f, 3f);
         int fit = cache.budgetBytes() / per;
         for (int i = 0; i < fit + 5; i++) cache.art(entry("app" + i), 3f);
         assertTrue(cache.sizeBytes() <= cache.budgetBytes());

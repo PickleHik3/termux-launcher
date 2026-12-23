@@ -61,19 +61,26 @@ public class ControlBarFoldViewTest {
         view.layout(0, 0, WIDTH, height);
     }
 
-    /** The page dots stand small under the icons, centred under the deck, inside its bottom band. */
-    @Test public void thePageDotsStandUnderTheIcons() {
+    /** The pages are marked on the apps' own bottom border, clear of the icons. */
+    @Test public void thePageLineStandsUnderTheIcons() {
         AppDeckLayout.Geometry g = view.deckGeometry();
         assertTrue("twelve apps take more than one page", g.pages > 1);
-        float railLeft = g.railLeft(1f);
-        float railRight = railLeft + g.railWidth(1f);
-        assertEquals((g.deckLeft + g.deckRight) / 2f, (railLeft + railRight) / 2f, 1e-3f);
-        assertTrue(railLeft > g.deckLeft && railRight < g.deckRight);
-        float h = AppDeckLayout.RAIL_SEGMENT_HEIGHT_DP;
-        assertTrue("inside the deck", g.railCentreY + h / 2f <= g.deckBottom);
-        assertTrue("in its bottom band", g.railCentreY - h / 2f >= g.deckBottom - AppDeckLayout.RAIL_BAND_DP);
+        assertTrue("inside the deck", g.pageLineY <= g.deckBottom);
         float iconBottom = g.iconCentreY + com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(1f) / 2f;
-        assertTrue("below the icons (" + iconBottom + ")", g.railCentreY - h / 2f >= iconBottom);
+        assertTrue("below the icons (" + iconBottom + ")",
+            g.pageLineY - AppDeckLayout.PAGE_LINE_DP / 2f >= iconBottom);
+    }
+
+    /** Reflection switched off gives its room to the icons at once, and a finger on a bigger icon's top edge is on it. */
+    @Test public void switchingTheReflectionOffGrowsTheLargestIconsAndTheirTouch() {
+        view.setAppIconLook(AppDeckLayout.MOST_ICON_SCALE, AppDeckLayout.GAP_AUTO);
+        float before = view.deckGeometry().shownScale();
+        view.setPinnedLook(com.termux.app.controlbar.dock.PinnedLook.of(false, true));
+        AppDeckLayout.Geometry g = view.deckGeometry();
+        assertTrue(before + " to " + g.shownScale(), g.shownScale() > before);
+        List<android.graphics.RectF> cells = new ArrayList<>();
+        AppDeckLayout.cellsOf(g, 0, 1f, cells);
+        assertTrue(cells.get(0).height() >= Math.floor(g.shownScale() * AppDeckLayout.ICON_DP));
     }
 
     /** A Dock drawn shorter than its bounds: a finger on the empty part is on what shows there. */

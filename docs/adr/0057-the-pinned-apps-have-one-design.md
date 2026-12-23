@@ -2,6 +2,7 @@
 
 Date: 2026-12-16. Status: accepted (the developer, 2026-12-16). Amends ADR 0020 (the one icon size
 paragraph), ADR 0023 §1 (the Dock design is global) and ADR 0018 §4 (the Dock design in a kind's rest).
+Amended 2026-12-23: a switch that is off leaves its room to a bigger Icon size (`AppDeckLayout.largestIconDp`).
 
 ## Context
 

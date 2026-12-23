@@ -59,7 +59,7 @@ public final class AppDeckBead {
     }
 
     @Nullable
-    public static AppDeckBead render(int accentArgb, float density) {
+    public static AppDeckBead render(int accentArgb, float density, float screenDensity) {
         if (!(density > 0f)) return null;
         try {
             int d = AppDeckGeometry.diameterPx(density);
@@ -73,7 +73,7 @@ public final class AppDeckBead {
             float beadTop = anchor[1] - size * 0.5f;
 
             float[] footprint = new float[4];
-            AppDeckGeometry.reflectionFootprint(d, density, footprint);
+            AppDeckGeometry.reflectionFootprint(d, density, screenDensity, footprint);
             float[] centre = new float[2];
             AppDeckGeometry.beadReflectionCentre(d, density, centre);
             float halfHeight = size * 0.5f * AppDeckGeometry.REFLECTION_HEIGHT;

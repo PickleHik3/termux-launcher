@@ -26,10 +26,11 @@ public final class SettingsFile {
      * Ids an older export carries that the launcher no longer has: a file naming one still applies,
      * that line skipped. {@code text.size}, the launcher's own Text size, removed 2026-12-12;
      * {@code drawer.most_used_page}, the Apps item's page of frequent apps, a Dock item of its own
-     * since 2026-12-22.
+     * since 2026-12-22; {@code bar.app_rows}, the Apps item's Rows of apps, which its Icon size
+     * decides since 2026-12-23.
      */
     static final List<String> RETIRED = Collections.unmodifiableList(
-        Arrays.asList("text.size", "drawer.most_used_page"));
+        Arrays.asList("text.size", "drawer.most_used_page", "bar.app_rows"));
 
     public static final class Assignment {
         @NonNull public final String id;
