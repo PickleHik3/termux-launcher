@@ -5113,6 +5113,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         } finally {
             node.endRecording();
         }
+        // Its alpha is all that changes from here: held as one picture, or every icon, shadow and
+        // plate in it is blended on its own for each frame of the fade. It goes with the node.
+        node.setUseCompositingLayer(true, null);
         mSnapRoomPx = room;
         mSnapShown = true;
     }
