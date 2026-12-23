@@ -559,6 +559,34 @@ public class TilingDesktopTest {
     }
 
     /**
+     * Sideways the Workspaces stand beside the camera: the window next to the one in front lies out
+     * there unseen, and stood in the tint as a hole beside the camera.
+     */
+    @Test public void aWindowPastTheWorkspacesSideIsNoHoleBesideTheCamera() {
+        TilingDesktop desktop = start();
+        FrameLayout.LayoutParams beside = new FrameLayout.LayoutParams(1000, 2000);
+        beside.leftMargin = 136;
+        desktop.view().setLayoutParams(beside);
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        int[] at = new int[2];
+        desktop.view().getLocationOnScreen(at);
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        assertNotNull(page);
+        page.swipeBegin();
+        page.swipeTo(500f);
+        assertEquals("both on the way", 2, desktop.windowOutlinesOnScreen(outlines));
+        assertEquals("the one coming in starts where the room does", at[0] + 16,
+            Math.min(outlines[0], outlines[TilingDesktopView.OUTLINE_STRIDE]), 0.5f);
+
+        page.swipeTo(0f);
+        assertEquals("back in front, it alone", 1, desktop.windowOutlinesOnScreen(outlines));
+    }
+
+    /**
      * With the keyboard up and the panes shortened above it, the gap between them still drags,
      * from where it shows: the render once gave the page no edges while the keyboard was up, so
      * a finger on the gap did nothing.
