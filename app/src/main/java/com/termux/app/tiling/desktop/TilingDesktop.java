@@ -3016,8 +3016,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float half = viewport().width / 2f;
         boolean slidFar = !Float.isNaN(scroll)
             && (Float.isNaN(mNavRenderedScroll) || Math.abs(scroll - mNavRenderedScroll) > half);
-        // Laid out again only when the view nears places or columns that hold no views yet.
-        if (centre != mNavRenderedCentre || slidFar) render();
+        // Laid out again only when the view nears places or columns that hold no views yet, or a
+        // landing left some of the next place's for later.
+        if (centre != mNavRenderedCentre || slidFar || mOpensOwed) render();
     }
 
     @Override
@@ -3362,7 +3363,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * left at once, so no pane comes in empty.
      */
     private boolean mOpensHeld;
-    /** How many this render may open while they are held. */
+    /** How many this render may open while they are held: spent by one that opens, not by one that cannot. */
     private int mOpensLeft;
     /** The last render left one out. */
     private boolean mOpensOwed;
@@ -3391,10 +3392,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** Whether tile {@code id}'s terminal waits for its turn ({@link #mOpensHeld}). */
     private boolean opensLater(long id) {
         if (!mOpensHeld || inGesture() || !mLandingLevels.isEmpty() || !mTilesAhead.contains(id)) return false;
-        if (mOpensLeft > 0) {
-            mOpensLeft--;
-            return false;
-        }
+        if (mOpensLeft > 0) return false;
         mOpensOwed = true;
         return true;
     }
@@ -5460,6 +5458,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     changed = true;
                 }
                 hosted = panes.openHostedFloat(shell, owner);
+                if (mOpensLeft > 0) mOpensLeft--;
             }
             frame.setNotReady(null);
             panes.attachHostedFloat(hosted, frame);

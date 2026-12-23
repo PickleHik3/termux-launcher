@@ -3744,6 +3744,12 @@ public final class TerminalRenderer {
         }
     }
 
+    /** Lets go of the rows' image recordings and the pixels they hold; a row shown again records its own. */
+    void dropRowImages() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || mRowNodes == null) return;
+        for (int slot = 0; slot < mRowNodes.size(); slot++) mRowNodes.images(slot).discardDisplayList();
+    }
+
     /** Whether any row's recording is still held: one the window's renderer dropped is not. */
     boolean holdsRows() {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || mRowNodes == null) return false;

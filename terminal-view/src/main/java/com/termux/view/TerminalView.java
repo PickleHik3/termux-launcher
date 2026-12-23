@@ -5997,6 +5997,9 @@ public final class TerminalView extends View {
                 onDraw(into);
             } finally {
                 scratch.endRecording();
+                // Pixels stay within the image store's budget only while drawn (drawKeptRows).
+                mRenderer.dropRowImages();
+                scratch.discardDisplayList();
             }
         } finally {
             mRecordingAhead = false;

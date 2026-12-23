@@ -1443,7 +1443,8 @@ public final class ControlBarLayout {
     /**
      * Whether the room is a Workspace's told ahead: Home is in front and no Workspace has been since
      * the start. Home's Dock is taller, so standing on it until the first visit resized every pane
-     * in the middle of that slide (pong 12-23). A rail is one width in both places: nothing to tell.
+     * in the middle of that slide (pong 12-23). Beside a rail they follow Home as they stand: a
+     * phone's Workspaces have the same rail, a wide screen's a row, laid out on the first visit.
      */
     private boolean workspaceAhead(@NonNull ControlBarForm form) {
         return !mWorkspacesLaidOut && homeAnywhere() && !form.isRail();

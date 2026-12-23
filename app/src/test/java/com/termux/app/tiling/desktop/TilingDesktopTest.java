@@ -7226,6 +7226,28 @@ public class TilingDesktopTest {
         idle();
     }
 
+    /** Navigation mode's pan goes past the landing's place too, by its own way in. */
+    @Test public void aNavigationPanOpensTheTerminalsALandingLeftForLater() throws Exception {
+        TilingDesktop desktop = landedBesideAColdWorkspace();
+        assertTrue(desktop.onTabHeld(desktop.stack().focusedPaneId()));
+        desktop.onNavigationMoved();
+        assertEquals("no pane comes in empty", 3, host.panes.hostedFloats().size());
+        idle();
+    }
+
+    /** Terminals that cannot start (no shell yet, or too many open) are asked for once, not on every turn. */
+    @Test public void terminalsThatCannotStartAreNotAskedForAgainAndAgain() throws Exception {
+        TilingDesktop desktop = landedBesideAColdWorkspace();
+        host.refused = 0;
+        host.refuseShells = true;
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(45L));
+        assertEquals("both asked for", 2, host.refused);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2L));
+        assertEquals("and left at that", 2, host.refused);
+        host.refuseShells = false;
+        idle();
+    }
+
     @Test public void aStepOpensTheTerminalsOfThePlaceItGoesTo() throws Exception {
         TilingDesktop desktop = landedBesideAColdWorkspace();
         desktop.run(TilingInput.Command.DOWN);
@@ -7428,8 +7450,13 @@ public class TilingDesktopTest {
         boolean refuseShells;
         /** Shells still given while {@link #refuseShells}. */
         int shellsLeft;
+        /** Shells asked for and not given. */
+        int refused;
         @Override @Nullable public TerminalSession createShell(@Nullable String cwd) {
-            if (refuseShells && shellsLeft-- <= 0) return null;
+            if (refuseShells && shellsLeft-- <= 0) {
+                refused++;
+                return null;
+            }
             TerminalSession shell = newShell();
             created.add(shell);
             cwds.add(cwd);
