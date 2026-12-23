@@ -1307,6 +1307,11 @@ public final class ControlBarLayout {
         // Floating, it ends beside the rail, a margin's air short of it, in a layer of its own.
         int railRoom = rail && topSheet == 0 ? topLayerGapPx(onLeft) + edge + thickness + side : 0;
         mBar.setTopBarBeside(onLeft ? railRoom : 0, rail && !onLeft ? railRoom : 0);
+        int lineRoom = rail && !mFullScreen ? topLayerGapPx(onLeft) + edge + thickness : 0;
+        int lineAhead = !mBar.homeInFront() ? lineRoom : !workspaceForm().isRail() ? 0
+            : topLayerGapPx(railLeft()) + railInsetPx(px(mBar.workspaceLayoutDp(mBar.typing())));
+        mBar.setTitleLineBeside(onLeft ? lineRoom : 0, onLeft ? 0 : lineRoom,
+            railLeft() ? lineAhead : 0, railLeft() ? 0 : lineAhead);
         if (mBar.homeInFront()) {
             // Where a Workspace's will end: its rail has its own width, or a wide screen's is a row.
             int beside = !workspaceForm().isRail() || mBar.workspaceTopIsSheet() ? 0

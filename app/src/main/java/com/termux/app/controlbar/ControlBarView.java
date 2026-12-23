@@ -872,7 +872,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
     };
 
-    /** The Pinned apps item's Reflection and Outline switches of the layout in front. */
+    /** The Pinned apps item's Reflection and Background switches of the layout in front. */
     @NonNull private com.termux.app.controlbar.dock.PinnedLook mPinnedLook =
         com.termux.app.controlbar.dock.PinnedLook.DEFAULT;
 
@@ -1063,14 +1063,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 if (mTopSpot != null) {
                     // The top spot wears Global's Corners, half its height at most; Docked, its
                     // top runs square behind Android's status bar.
-                    if (mFlush == ControlBarPlacement.FlushEdge.NONE && !mLineBelow) {
+                    if (mFlush == ControlBarPlacement.FlushEdge.NONE && !mLineBelowLeft && !mLineBelowRight) {
                         outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), topCornerPx());
                     } else {
                         float[] radii = mOutlineRadii;
                         java.util.Arrays.fill(radii, topCornerPx());
                         mFlush.squareIn(radii);
-                        // A bare window's title line is joined under it: the two meet square.
-                        if (mLineBelow) ControlBarPlacement.FlushEdge.BOTTOM.squareIn(radii);
+                        // A bare window's title line is joined under it: the two meet square, on
+                        // each side the line runs to (it ends beside a rail).
+                        if (mLineBelowRight) radii[4] = radii[5] = 0f;
+                        if (mLineBelowLeft) radii[6] = radii[7] = 0f;
                         mOutlinePath.reset();
                         mOutlinePath.addRoundRect(0, 0, view.getWidth(), view.getHeight(), radii,
                             android.graphics.Path.Direction.CW);
@@ -5418,8 +5420,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mTopInsetPx;
     }
 
-    /** Whether a bare window's title line is joined under the top spot (spec bare-single-window 2026-12-16). */
-    private boolean mLineBelow;
+    /** Whether a bare window's title line is joined under the top spot's left and right ends (spec bare-single-window 2026-12-16). */
+    private boolean mLineBelowLeft;
+    private boolean mLineBelowRight;
     /** Whether a bare window's title line stands on the Dock's top. */
     private boolean mLineAbove;
 
@@ -5456,15 +5459,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /**
-     * A title line is joined under the top spot, or no longer: its bottom corners go square, and
-     * its glass runs on past its bottom edge where the outline cuts it. Compares first.
+     * A title line is joined under the top spot's {@code left} and {@code right} ends, or no longer:
+     * its bottom corner there goes square, the outline cutting its glass ({@link TopSpot#dressGlass}).
+     * Compares first.
      */
-    void setLineBelow(boolean below) {
-        if (below == mLineBelow) return;
-        mLineBelow = below;
+    void setLineBelow(boolean left, boolean right) {
+        if (left == mLineBelowLeft && right == mLineBelowRight) return;
+        mLineBelowLeft = left;
+        mLineBelowRight = right;
         invalidateOutline();
         if (mTopSpot != null) {
-            mTopSpot.setLineBelow(below);
+            mTopSpot.setLineBelow(left, right);
             mTopSpot.dressGlass();
         }
     }

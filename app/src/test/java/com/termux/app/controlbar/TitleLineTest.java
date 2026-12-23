@@ -84,6 +84,22 @@ public class TitleLineTest {
             TitleLine.cutoutOverPx(null, false, 1080, 24, LINE, 136, 0f, DENSITY));
     }
 
+    /** Turned on its side, the Dock beside the windows starts under the top row: the line's glass lay over its first icons. */
+    @Test
+    public void besideTheDockItEndsWhereTheWindowsDo() {
+        TitleLine.Place row = TitleLine.underRow(0, 2400, 137, LINE, 40f);
+        TitleLine.Place right = TitleLine.besideDock(row, 0, 378, 2400);
+        assertEquals(0, right.left);
+        assertEquals(2400 - 378, right.right);
+        assertEquals(row.top, right.top);
+        assertEquals(row.bottom, right.bottom);
+        assertTrue(right.joined);
+        assertEquals(378, TitleLine.besideDock(row, 378, 0, 2400).left);
+        TitleLine.Place floating = TitleLine.underRow(20, 1980, 137, LINE, 40f);
+        assertEquals("a row that ends beside the Dock already keeps its line", floating,
+            TitleLine.besideDock(floating, 0, 378, 2400));
+    }
+
     @Test
     public void onTheDockItStandsOnItsTopSquareBelow() {
         TitleLine.Place p = TitleLine.onDock(20, 1060, 2000, LINE, 30f);

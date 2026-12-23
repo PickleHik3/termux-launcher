@@ -3617,6 +3617,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             place = titleLineAloneAtTop(layer, density, false);
             if (place == null) return;
         }
+        int rowLeft = place.left;
+        int rowRight = place.right;
+        place = TitleLine.besideDock(place, mLineLeftClearPx, mLineRightClearPx, layer.getWidth());
         line.setPlace(place);
         line.setInk(bar.inkColour());
         if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
@@ -3647,7 +3650,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean shown = !mTitleLineContents.isEmpty() && mTitleLineShare > 0f && !mTitleLineAtBottom
             && mDockKind != DockLayoutKind.HOME;
         line.show(shown);
-        bar.setLineBelow(shown && place.joined && bar.getVisibility() == View.VISIBLE);
+        boolean below = shown && place.joined && bar.getVisibility() == View.VISIBLE;
+        bar.setLineBelow(below && place.left == rowLeft, below && place.right == rowRight);
         // Home's own row is not where a Workspace's line stands: the band told last stays the
         // Workspaces', so the one their row gives on the way back is told whenever it differs. Before
         // any was in front it is worked out for the row they will have, or a lone pane is laid out
@@ -3656,6 +3660,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (mTitleLineSeen) return;
             place = workspaceLineAhead(bar, layer, density);
             if (place == null) return;
+            place = TitleLine.besideDock(place, mWorkspaceLineLeftClearPx, mWorkspaceLineRightClearPx,
+                layer.getWidth());
         } else if (mDockKind != null) {
             mTitleLineSeen = true;
         }
@@ -3878,6 +3884,28 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         params.leftMargin = mTopBarSidePx + left;
         params.rightMargin = mTopBarSidePx + right;
         bar.setLayoutParams(params);
+    }
+
+    /** How far in from each side of its layer a title line under the top row ends: a rail's room there. */
+    private int mLineLeftClearPx;
+    private int mLineRightClearPx;
+    /** The same as a Workspace's own rail will have it, while Home is in front. */
+    private int mWorkspaceLineLeftClearPx;
+    private int mWorkspaceLineRightClearPx;
+
+    /**
+     * A title line ends beside the rail in front ({@code leftPx}, {@code rightPx}: its room on that
+     * side, 0 elsewhere), and beside a Workspace's ({@code workspaceLeftPx}, {@code workspaceRightPx}).
+     * Compares first.
+     */
+    void setTitleLineBeside(int leftPx, int rightPx, int workspaceLeftPx, int workspaceRightPx) {
+        if (leftPx == mLineLeftClearPx && rightPx == mLineRightClearPx
+            && workspaceLeftPx == mWorkspaceLineLeftClearPx && workspaceRightPx == mWorkspaceLineRightClearPx) return;
+        mLineLeftClearPx = leftPx;
+        mLineRightClearPx = rightPx;
+        mWorkspaceLineLeftClearPx = workspaceLeftPx;
+        mWorkspaceLineRightClearPx = workspaceRightPx;
+        placeTitleLine();
     }
 
     /** {@link #mTopBarLeftClearPx} and the right one as a Workspace's own rail will have them. */

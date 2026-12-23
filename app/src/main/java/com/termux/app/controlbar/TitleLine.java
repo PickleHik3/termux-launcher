@@ -115,6 +115,20 @@ public final class TitleLine {
     }
 
     /**
+     * {@code place} ending where the windows do, {@code leftPx} and {@code rightPx} in from the sides
+     * of a layer {@code layerWidth} wide: the Dock beside them in landscape starts under the top
+     * row, level with a framed window, and the line's glass must not lie over it.
+     */
+    @NonNull
+    static Place besideDock(@NonNull Place place, int leftPx, int rightPx, int layerWidth) {
+        int left = Math.max(place.left, leftPx);
+        int right = Math.min(place.right, layerWidth - rightPx);
+        if (left == place.left && right == place.right) return place;
+        return new Place(left, place.top, right, place.bottom, place.bandTop, place.squareTop,
+            place.squareBottom, place.cornerPx, place.joined);
+    }
+
+    /**
      * Joined on top of the Dock, whose outline runs from {@code dockLeft} to {@code dockRight} with
      * its top at {@code dockTop}: as wide as the Dock, square at the bottom, round on top with the
      * Dock's corner ({@code dockCornerPx}), held to the line's height.
