@@ -4290,10 +4290,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * Bares {@code bare}'s panes ({@link PaneFrame#setBare}), reaching {@code reachPx} under the
          * top row, and pane {@code belowPane} alone (folded, the one in front) {@code belowPx} under
          * the fold's capsules; {@code line} is where a title line stands over a bare pane, null for
-         * none.
+         * none; {@code clears} is what each pane under the camera keeps clear, bare or framed.
          */
         void setBare(@NonNull Set<Long> bare, int reachPx, long belowPane, int belowPx, boolean history,
-                     @Nullable BareLine line) {
+                     @Nullable BareLine line, @NonNull Map<Long, TopClear> clears) {
             LandingSlide slide = slideOn(this);
             for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) {
                 PaneFrame frame = e.getValue();
@@ -4302,12 +4302,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 int below = e.getKey() == belowPane ? belowPx : 0;
                 // A frame turning bare or framed in a split's motion keeps its look until it lands.
                 long pane = e.getKey();
+                TopClear clear = clears.get(pane);
                 if (slide != null && frame.mBare != wears && slide.holdBare(frame, () -> {
-                    frame.setBare(wears, reachPx, below, history, line);
+                    frame.setBare(wears, reachPx, below, history, line, clear);
                     java.util.function.ObjLongConsumer<PaneFrame> landed = mSplitLanded;
                     if (landed != null) landed.accept(frame, pane);
                 })) continue;
-                frame.setBare(wears, reachPx, below, history, line);
+                frame.setBare(wears, reachPx, below, history, line, clear);
             }
         }
 
@@ -5016,7 +5017,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** {@link #woreGround}: the terminal's ground as worn, 0 before it is dressed. */
         private int mWornGround;
 
-        /** How far a bare pane reaches above its room, under the Workspace's top row, px; 0 when framed. */
+        /**
+         * How far a pane's ground reaches above its content, px: a bare pane's under the Workspace's
+         * top row, any pane's behind the camera in Full screen ({@link #mClear}).
+         */
         private int mBareReachPx;
         /** How far a bare pane folded alone reaches down under the fold's capsules, px; 0 otherwise. */
         private int mBareBelowPx;
@@ -5028,18 +5032,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * under the Workspace's top row, its ground behind the row, its grid and anything else below
          * it; {@code history} shows a terminal's scrolled-away lines there. Folded alone it reaches
          * {@code belowPx} down under the capsules, its grid above them, where a transcript scrolled
-         * back shows the lines below the screen. Only a change restyles.
+         * back shows the lines below the screen. {@code clear} is what it keeps clear of the camera,
+         * null for nothing. Only a change restyles.
          */
-        void setBare(boolean bare, int reachPx, int belowPx, boolean history, @Nullable BareLine line) {
+        void setBare(boolean bare, int reachPx, int belowPx, boolean history, @Nullable BareLine line,
+                     @Nullable TopClear clear) {
             if (mInFloat) return;
-            int reach = bare ? Math.max(0, reachPx) : 0;
+            int reach = Math.max(bare ? Math.max(0, reachPx) : 0, clear == null ? 0 : clear.reachPx);
             int below = bare ? Math.max(0, belowPx) : 0;
             boolean shows = bare && history;
             BareLine spec = bare ? line : null;
             boolean restyle = mBare != bare;
             if (!restyle && reach == mBareReachPx && below == mBareBelowPx && shows == mBareHistory
-                && java.util.Objects.equals(spec, mBareLine)) return;
+                && java.util.Objects.equals(spec, mBareLine) && java.util.Objects.equals(clear, mClear)) return;
             mBare = bare;
+            mClear = clear;
             mBareReachPx = reach;
             mBareBelowPx = below;
             mBareHistory = shows;
@@ -5070,6 +5077,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mBare ? TilingDesktopView.this : null;
         }
 
+        /** What this pane keeps clear of the camera in Full screen; null for nothing. */
+        @Nullable private TopClear mClear;
+
+        /** Whether this pane's own top bar stands beside the camera, its text starting below both. */
+        private boolean barBesideCamera() {
+            return mClear != null && mClear.barTopPx >= 0;
+        }
+
         /** Where a title line stands over this bare pane; null when framed or none stands. */
         @Nullable private BareLine mBareLine;
         /** The chrome's line that draws this pane's bar while it is one ({@link #watchLine}). */
@@ -5094,7 +5109,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mTabBar == null) return false;
             boolean line = lineWanted();
             boolean changed = mTabBar.setLine(line, line ? mBareLine.left : 0, line ? mBareLine.right : 0);
-            changed |= mTabBar.setTopOffset(line && !mBareLine.atBottom ? mBareLine.top : mBareReachPx);
+            boolean beside = barBesideCamera();
+            changed |= mTabBar.setTopOffset(line && !mBareLine.atBottom ? mBareLine.top
+                : beside ? mClear.barTopPx : mBareReachPx);
+            boolean gap = beside && !mTabBar.atBottom();
+            changed |= mTabBar.setCameraGap(gap ? mClear.gapFromPx : 0f, gap ? mClear.gapToPx : 0f);
             changed |= mTabBar.setLook(barCornerPx(), mLook.glassOpacity(), paneTint(this));
             return changed;
         }
@@ -5971,7 +5990,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // A bare pane's reach under the top row holds only its ground, and a terminal's old
             // lines: a Linux app, a card, or a terminal under its own top bar starts below it.
             int reach = reachPx();
-            if (reach > 0 && !terminalReachesUp()) top += reach;
+            if (bar > 0 && !bottom && barBesideCamera()) top = Math.max(reach, mClear.barTopPx + bar);
+            else if (reach > 0 && !terminalReachesUp()) top += reach;
             // Its reach under the capsules likewise: only a terminal's lines pass under them.
             if (mBareBelowPx > 0 && !terminalReachesDown()) below += mBareBelowPx;
             if (getPaddingTop() != top || getPaddingBottom() != below) {

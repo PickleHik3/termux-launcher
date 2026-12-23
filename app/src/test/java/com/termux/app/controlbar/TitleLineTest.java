@@ -71,6 +71,18 @@ public class TitleLineTest {
     }
 
     @Test
+    public void inFullScreenALoneLineRisesPastACameraWithRoomEitherSide() {
+        int[] middle = {480, 0, 625, 136};
+        assertEquals(0, TitleLine.cutoutOverPx(middle, false, 24, 1056, 21, LINE, 136, DENSITY));
+        assertEquals("under a corner camera, which would hide its name", 136,
+            TitleLine.cutoutOverPx(new int[] {20, 0, 160, 136}, false, 24, 1056, 21, LINE, 136, DENSITY));
+        assertEquals("Docked, under the band", 136,
+            TitleLine.cutoutOverPx(middle, true, 24, 1056, 21, LINE, 136, DENSITY));
+        assertEquals("out of Full screen", 136,
+            TitleLine.cutoutOverPx(null, false, 24, 1056, 21, LINE, 136, DENSITY));
+    }
+
+    @Test
     public void onTheDockItStandsOnItsTopSquareBelow() {
         TitleLine.Place p = TitleLine.onDock(20, 1060, 2000, LINE, 30f);
         assertEquals(2000 - LINE, p.top);

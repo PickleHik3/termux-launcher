@@ -6456,6 +6456,64 @@ public class TilingDesktopTest {
         assertNotNull(frameOrNull(desktop, 1));
     }
 
+    /** The camera in the middle of the test's 1000 px wide window. */
+    private static final int[] CAMERA = {430, 0, 570, 136};
+
+    @Test public void aFullScreenPanesGroundRunsToTheScreensEdgesWithItsTextUnderTheCamera() {
+        TilingDesktop desktop = start();
+        boolean[] bare = {false};
+        desktop.setBareGroundSink((ground, isBare) -> bare[0] = isBare);
+        desktop.setFullScreenTop(true, CAMERA, 0f);
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        idle();
+        long focused = desktop.stack().focusedPaneId();
+        assertFalse("split: framed", bare[0]);
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        idle();
+        TilingDesktopView.PaneFrame full = frame(desktop, focused);
+        assertTrue("no rim or corners, its ground told to the screen's edges", full.bare() && bare[0]);
+        assertEquals(0, bounds(full)[1]);
+        assertEquals("text clear of the camera", 136, textTop(full));
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        idle();
+        assertFalse("framed again", frame(desktop, focused).bare() || bare[0]);
+    }
+
+    @Test public void inFullScreenSplitPanesRunUpToTheScreensTopWithTheirNameBesideTheCamera() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        idle();
+        long lower = desktop.stack().focusedPaneId();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        int underBars = textTop(top);
+
+        desktop.setFullScreenTop(true, CAMERA, 0f);
+        idle();
+        assertEquals("text clear of the camera", 136, screenTop(top) + textTop(top));
+        TilingTabStrip bar = (TilingTabStrip) fieldOf(top, "mTabBar");
+        assertEquals("the name beside it, at the pane's own top", 0f, bar.topOffset(), 0f);
+        assertEquals("the pane below keeps its text", underBars, textTop(frame(desktop, lower)));
+
+        desktop.setFullScreenTop(false, null, 0f);
+        idle();
+        assertEquals("as it was", underBars, textTop(top));
+    }
+
+    /** How far down the frame its text starts, px. */
+    private static int textTop(TilingDesktopView.PaneFrame frame) {
+        return frame.getPaddingTop() + frame.textTopInsetPx();
+    }
+
+    private static int screenTop(View view) {
+        int[] at = new int[2];
+        view.getLocationInWindow(at);
+        return at[1];
+    }
+
     @Test public void aFloatInFullScreenFillsTheRoomWithoutAFloatFrameAndComesBack() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

@@ -4604,14 +4604,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareIds.add(p.paneId);
                 }
             }
+            // A full-screen pane is bare too: its ground runs on to the screen's edges, behind the camera.
+            if (fullScreen != null) bareIds.add(fullScreen.id());
             // Folded alone, a bare window's pane reaches down under the capsules too.
-            page.setBare(bareIds, mBareReachPx, state.focused, Math.round(shownNow.bareBelow), mTopRowShowsHistory,
-                bareLine);
+            page.setBare(bareIds, fullScreen != null ? 0 : mBareReachPx, state.focused,
+                Math.round(shownNow.bareBelow), fullScreen != null || mTopRowShowsHistory,
+                fullScreen != null ? null : bareLine,
+                topClears(shown, fullScreen != null, windowed ? arranged.windows : null, bareIds,
+                    bareLine));
             // The Floating chrome stands on the front window's glass, bare or split (2026-12-18):
             // the focused tile's, or with a Float focused the tile focused last while it is held,
             // else the first held tile on screen (none known after a restart, or the last one closed).
             if (state.focused != TilingStack.NO_PANE) mLastFocusedTile.put(number, state.focused);
-            if (number == current && fullScreen == null && !fills) {
+            if (number == current && fullScreen != null) {
+                frontWindow = frontLined = fullScreen.id();
+            } else if (number == current && !fills) {
                 frontWindow = state.focused;
                 Long last = mLastFocusedTile.get(number);
                 if (frontWindow == TilingStack.NO_PANE && last != null && live.contains(last)) frontWindow = last;
@@ -5041,17 +5048,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (width <= 0 || height <= 0 || mRoom.isEmpty()) return FloatGeometry.Room.of(0f, 0f, 0f, 0f, 0f, 0f);
         float clearLeft = mRoom.left;
         float clearRight = width - mRoom.right;
+        // A Float keeps its whole frame under the camera, wherever it stands.
+        float clearTop = mRoom.top;
         WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(mView);
         if (insets != null) {
             androidx.core.graphics.Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
             int[] at = new int[2];
             mView.getLocationOnScreen(at);
             int screenWidth = mView.getRootView().getWidth();
+            if (mFullScreenTop && mCameraBoxPx != null) clearTop = Math.max(clearTop, mCameraBoxPx[3] - at[1]);
             clearLeft = Math.max(clearLeft, cutout.left - at[0]);
             clearRight = Math.max(clearRight, cutout.right - Math.max(0, screenWidth - (at[0] + width)));
         }
         float d = mDensity;
-        return FloatGeometry.Room.of(width / d, height / d, clearLeft / d, mRoom.top / d, clearRight / d,
+        return FloatGeometry.Room.of(width / d, height / d, clearLeft / d, clearTop / d, clearRight / d,
             (height - mRoom.bottom) / d);
     }
 
@@ -5843,7 +5853,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private int mBareFrontPage;
     /** Each page's tile focused last: the chrome's window while a Float holds the focus. */
     @NonNull private final Map<Integer, Long> mLastFocusedTile = new HashMap<>();
-    /** The focused pane of the window in front, bare or split; none in full screen or on a Display. */
+    /** The focused pane of the window in front, bare or split, or the full-screen pane; none on a Display. */
     private long mWindowFront = TilingStack.NO_PANE;
     @Nullable private BareGround mBareGroundTold;
     private boolean mBareTold;
@@ -5901,10 +5911,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float[] rect = mBareCurveRect;
         float bend = mBareTold ? mView.curveOf(mBareFrontPage, mBareFront, rect) : 0f;
         if (bend > 0f) {
-            // A bare pane stands at the bare room's corner; a swipe moves it, not where it belongs.
+            // A bare pane stands at the bare room's corner, a full-screen one at the full room's; a
+            // swipe moves it, not where it belongs.
+            RectF room = mView.pageAt(mBareFrontPage).mFullScreen ? mFullRoom : mBareRoom;
             mView.getLocationOnScreen(mBareCurveAt);
-            float x = mBareCurveAt[0] + mBareRoom.left;
-            float y = mBareCurveAt[1] + mBareRoom.top;
+            float x = mBareCurveAt[0] + room.left;
+            float y = mBareCurveAt[1] + room.top;
             rect[0] += x;
             rect[1] += y;
             rect[2] += x;
@@ -6046,6 +6058,67 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** How far a bare window reaches above the room, under the top row to Android's status bar, px. */
     private int mBareReachPx;
 
+    /** Whether the Full screen setting is on: the panes' room then starts at the screen's top. */
+    private boolean mFullScreenTop;
+    /** The camera's keep-out box in the window, px, in Full screen; null for none. */
+    @Nullable private int[] mCameraBoxPx;
+    /** The screen's larger top corner radius, px; 0 for square or unknown. */
+    private float mScreenCornerPx;
+
+    /**
+     * Full screen is on or not, with the camera's box ({@link
+     * com.termux.app.chrome.CameraHoleGeometry#keepOutBox}) and the screen's top corners: the panes
+     * then run up to the screen's top, or to the top bar risen there, their text clear of the camera.
+     */
+    public void setFullScreenTop(boolean fullScreen, @Nullable int[] cameraBox, float screenCornerPx) {
+        int[] box = fullScreen && cameraBox != null ? cameraBox.clone() : null;
+        float corner = fullScreen ? Math.max(0f, screenCornerPx) : 0f;
+        if (fullScreen == mFullScreenTop && corner == mScreenCornerPx
+            && java.util.Arrays.equals(box, mCameraBoxPx)) return;
+        mFullScreenTop = fullScreen;
+        mCameraBoxPx = box;
+        mScreenCornerPx = corner;
+        mView.post(this::render);
+    }
+
+    /**
+     * What each pane of {@code shown} keeps clear of the camera ({@link TopClear}); empty outside
+     * Full screen. A pane is measured where its window rests ({@code windows}, null where one pane
+     * takes the whole room), so scrolling the row never moves its text; a bare one's bar where its
+     * title {@code line} stands.
+     */
+    @NonNull
+    private Map<Long, TopClear> topClears(@NonNull ScrollingLayoutPolicy.Layout shown, boolean fullScreen,
+                                          @Nullable List<Windows.Box> windows, @NonNull Set<Long> bareIds,
+                                          @Nullable TilingDesktopView.BareLine line) {
+        if (!mFullScreenTop || mCameraBoxPx == null && mTopBarBandPx > 0) return Collections.emptyMap();
+        int[] at = new int[2];
+        mView.getLocationInWindow(at);
+        RectF room = fullScreen ? mFullRoom : mRoom;
+        boolean anywhere = windows != null
+            && Windows.windowsShown(mRoom.width(), mDensity, mLook.gapDp() * mDensity) != 1;
+        // A pane at the very screen's edge keeps its name out of the screen's round corner.
+        int bareBarTop = Math.max(Math.round(mRoom.top - mBareRoom.top),
+            com.termux.app.chrome.FullScreenCornerPolicy.cornerClearGapPx(
+                Math.round(TitleBar.NAME_PAD_DP * mDensity), 0f, mScreenCornerPx));
+        if (line != null && !line.atBottom) bareBarTop = line.top;
+        Map<Long, TopClear> out = new HashMap<>();
+        for (ScrollingLayoutPolicy.Placement p : shown.placements) {
+            float left = at[0] + room.left;
+            float right = left + room.width();
+            if (windows != null && p.column >= 0 && p.column < windows.size()) {
+                float stop = windows.get(p.column).stop;
+                right = left + p.right - stop;
+                left += p.left - stop;
+            }
+            TopClear clear = TopClear.of(mCameraBoxPx, Math.round(left), Math.round(at[1] + room.top + p.top),
+                Math.round(right), bareIds.contains(p.paneId) ? bareBarTop : 0, titleLineHeightPx(), anywhere,
+                mDensity);
+            if (clear != null) out.put(p.paneId, clear);
+        }
+        return out;
+    }
+
     /** See {@link #mTopBarBandPx}: the panes are laid out again when it changes. */
     public void setTopBarBandPx(int px) {
         int band = Math.max(0, px);
@@ -6121,6 +6194,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mView.getLocationOnScreen(at);
             int screenHeight = mView.getRootView().getHeight();
             int bars = WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout();
+            // In Full screen the panes run up to the screen's top: each clears the camera itself.
+            if (mFullScreenTop) bars = WindowInsetsCompat.Type.statusBars();
             top = Math.max(0, insets.getInsets(bars).top - at[1]);
             int below = Math.max(0, screenHeight - (at[1] + height));
             bottom = Math.max(0, insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom - below);
@@ -6128,6 +6203,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float edge = TilingDesktopView.EDGE_DP * mDensity;
         // Under the Workspace's own top status bar while it stands: the band already holds its gap.
         float roomTop = top + edge;
+        if (mFullScreenTop && mTopBarBandPx <= 0) {
+            roomTop = Math.max(roomTop, com.termux.app.chrome.FullScreenCornerPolicy.cornerClearGapPx(
+                Math.round(edge), mLook.cornerDp() * mDensity, mScreenCornerPx));
+        }
         // Where the air over the room ends: Android's status bar, or the top bar's bottom edge. A bare
         // window's ground reaches up to Android's status bar, behind that bar; its content starts at
         // this end, without the bar's gap (the reach).

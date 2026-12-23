@@ -3679,6 +3679,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
             && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
         layer.getLocationInWindow(mTitleLineLayerAt);
+        cutout = TitleLine.cutoutOverPx(mTopBarCameraBox, mTopBarDocked, mTitleLineLayerAt[0] + mTopBarSidePx,
+            mTitleLineLayerAt[0] + layer.getWidth() - mTopBarSidePx, StatusPlacement.topBarTopPx(status, 0, density),
+            mTitleLineHeightPx, cutout, density);
         return TitleLine.aloneAtTop(mTopBarDocked, layer.getWidth(), mTopBarSidePx, status, cutout,
             mTitleLineLayerAt[1], mTitleLineHeightPx, mHost.cornerRadiusPx(), density);
     }
@@ -3934,6 +3937,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mTopBarCameraBox = box == null ? null : box.clone();
         TopSpot spot = mTopBar == null ? null : mTopBar.topSpot();
         if (spot != null) spot.setCameraBox(mTopBarCameraBox);
+        placeTitleLine();
     }
 
     /** Whether the top bar stands at the screen's top past the camera rather than under it. */

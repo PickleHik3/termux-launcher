@@ -750,4 +750,15 @@ public class TilingTabStripLookTest {
         strip.drawnTabBox(i, box);
         return bitmap.getPixel(Math.round(box.left) + 3, Math.round(strip.barBox().top) + 2);
     }
+
+    @Test public void aLongNameEndsBeforeTheCamera() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabs("a very long name of a program that runs in this pane"), 1, false);
+        String whole = strip.barName();
+        assertTrue(strip.setCameraGap(250f, 350f));
+        String cut = strip.barName();
+        assertTrue("shorter beside the camera: " + cut, cut != null && cut.length() < whole.length());
+        assertTrue(strip.setCameraGap(0f, 0f));
+        assertEquals(whole, strip.barName());
+    }
 }
