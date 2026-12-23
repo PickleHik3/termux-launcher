@@ -172,7 +172,7 @@
     <string name="dock_frequent_menu">Menu do app</string>
     <string name="dock_frequent_hidden_notice">%s oculto dos apps frequentes</string>
     <string name="dock_apps_reflection">Reflexo</string>
-    <string name="dock_apps_outline">Contorno</string>
+    <string name="dock_apps_background">Fundo</string>
     <string name="dock_editor_wider">Alargar</string>
     <string name="dock_editor_narrower">Estreitar</string>
     <string name="dock_editor_taller">Aumentar a altura</string>

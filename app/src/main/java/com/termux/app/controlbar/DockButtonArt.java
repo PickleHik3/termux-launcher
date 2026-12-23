@@ -94,7 +94,7 @@ final class DockButtonArt {
 
     @NonNull private final Resources mResources;
     /** The side of each icon's own copy, px. */
-    private final int mIconPx;
+    private int mIconPx;
     /** What the icons held may cost together, bytes. */
     private int mBudgetBytes;
     /** What the icons held cost now, bytes ({@code DrawablePixels.heldBytes} of each). */
@@ -138,6 +138,15 @@ final class DockButtonArt {
         mWorker = worker;
         mMain = main;
         mChanged = changed;
+    }
+
+    /** The density the buttons are drawn at, the largest they come to: icons of another size are read again. */
+    void setDensity(float density) {
+        int iconPx = iconPx(density);
+        if (iconPx == mIconPx) return;
+        mIconPx = iconPx;
+        mBudgetBytes = budgetBytes(iconPx);
+        refresh();
     }
 
     /** Tests: where misses load and where they are published. */

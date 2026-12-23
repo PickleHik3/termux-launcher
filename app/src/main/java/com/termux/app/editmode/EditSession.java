@@ -189,6 +189,14 @@ public final class EditSession {
 
         void setRailSide(@NonNull String side);
 
+        /** The side Dock's size in landscape, in percent of its own ({@code RailSize}): 100 is today's. */
+        default int railSize() {
+            return 100;
+        }
+
+        /** Writes {@link #railSize} and has the bar follow at once. */
+        default void setRailSize(int percent) {}
+
         /** Every tool {@code place} may hold, as names, in the bar's own order. */
         @NonNull
         List<String> toolOptions(@NonNull String place);
@@ -444,7 +452,7 @@ public final class EditSession {
     public static final class Setting {
         private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, EDGE_WIDTH, GRAIN, READABLE_GLASS, LOOK, ICON_PACK, THEME, DIM, HOME_DIM, DRIFT,
             COLOURS,
-            COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, NUMERALS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
+            COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, NUMERALS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_RAIL_SIZE, BAR_TOOLS_HOME,
             BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_APPS, BAR_ICON_SIZE, BAR_GAP, BAR_DETAIL,
             BAR_READINGS }
 
@@ -504,6 +512,8 @@ public final class EditSession {
         static final Setting AZ_EDGE = new Setting(Kind.AZ_EDGE, null, null);
         static final Setting BAR_READING = new Setting(Kind.BAR_READING, null, null);
         static final Setting BAR_RAIL = new Setting(Kind.BAR_RAIL, null, null);
+        /** The side Dock's size in landscape, in percent. */
+        public static final Setting BAR_RAIL_SIZE = new Setting(Kind.BAR_RAIL_SIZE, null, null);
         static final Setting BAR_TOOLS_HOME = new Setting(Kind.BAR_TOOLS_HOME, null, null);
         static final Setting BAR_TOOLS_TERMINAL = new Setting(Kind.BAR_TOOLS_TERMINAL, null, null);
         static final Setting BAR_TOOLS_LINUX = new Setting(Kind.BAR_TOOLS_LINUX, null, null);
@@ -596,7 +606,8 @@ public final class EditSession {
                 || kind == Kind.EDGE_WIDTH || kind == Kind.GRAIN
                 || kind == Kind.DIM || kind == Kind.HOME_DIM || kind == Kind.COLUMNS || kind == Kind.ROWS
                 || kind == Kind.LANDSCAPE_COLUMNS || kind == Kind.LANDSCAPE_ROWS
-                || kind == Kind.BAR_APPS || kind == Kind.BAR_ICON_SIZE || kind == Kind.BAR_GAP;
+                || kind == Kind.BAR_APPS || kind == Kind.BAR_ICON_SIZE || kind == Kind.BAR_GAP
+                || kind == Kind.BAR_RAIL_SIZE;
         }
 
         /** The setting as text, for {@link EditSession#save()}. */
@@ -646,6 +657,7 @@ public final class EditSession {
                     case AZ_EDGE: return AZ_EDGE;
                     case BAR_READING: return BAR_READING;
                     case BAR_RAIL: return BAR_RAIL;
+                    case BAR_RAIL_SIZE: return BAR_RAIL_SIZE;
                     case BAR_TOOLS_HOME: return BAR_TOOLS_HOME;
                     case BAR_TOOLS_TERMINAL: return BAR_TOOLS_TERMINAL;
                     case BAR_TOOLS_LINUX: return BAR_TOOLS_LINUX;
@@ -1410,6 +1422,7 @@ public final class EditSession {
             case AZ_EDGE: return mHome != null && mHome.available();
             case BAR_READING:
             case BAR_RAIL:
+            case BAR_RAIL_SIZE:
             case BAR_TOOLS_HOME:
             case BAR_TOOLS_TERMINAL:
             case BAR_TOOLS_LINUX:
@@ -1458,6 +1471,7 @@ public final class EditSession {
             case AZ_EDGE: return mHome == null ? null : mHome.azEdge();
             case BAR_READING: return mBar == null ? null : (mBar.reading() ? 1 : 0);
             case BAR_RAIL: return mBar == null ? null : mBar.railSide();
+            case BAR_RAIL_SIZE: return mBar == null ? null : mBar.railSize();
             case BAR_TOOLS_HOME: return mBar == null ? null : mBar.tools(Bar.PLACE_HOME);
             case BAR_TOOLS_TERMINAL: return mBar == null ? null : mBar.tools(Bar.PLACE_TERMINAL);
             case BAR_TOOLS_LINUX: return mBar == null ? null : mBar.tools(Bar.PLACE_LINUX);
@@ -1511,6 +1525,7 @@ public final class EditSession {
             case AZ_EDGE: if (mHome != null) mHome.setAzEdge((String) value); break;
             case BAR_READING: if (mBar != null) mBar.setReading((Integer) value != 0); break;
             case BAR_RAIL: if (mBar != null) mBar.setRailSide((String) value); break;
+            case BAR_RAIL_SIZE: if (mBar != null) mBar.setRailSize((Integer) value); break;
             case BAR_TOOLS_HOME: if (mBar != null) mBar.setTools(Bar.PLACE_HOME, (String) value); break;
             case BAR_TOOLS_TERMINAL:
                 if (mBar != null) mBar.setTools(Bar.PLACE_TERMINAL, (String) value);

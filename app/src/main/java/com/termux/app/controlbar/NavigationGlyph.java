@@ -54,7 +54,7 @@ final class NavigationGlyph extends Drawable {
         {JoystickSteps.Dir.UP, JoystickSteps.Dir.RIGHT, JoystickSteps.Dir.DOWN, JoystickSteps.Dir.LEFT};
 
     @NonNull private final NavigationMotion mMotion;
-    private final float mDensity;
+    private float mDensity;
     @NonNull private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Path mPath = new Path();
@@ -71,6 +71,10 @@ final class NavigationGlyph extends Drawable {
         mStroke.setStyle(Paint.Style.STROKE);
         mStroke.setStrokeCap(Paint.Cap.ROUND);
         mStroke.setStrokeJoin(Paint.Join.ROUND);
+    }
+
+    void setDensity(float density) {
+        mDensity = density;
     }
 
     /** One line in place of the four arrows; whether that changed anything. */

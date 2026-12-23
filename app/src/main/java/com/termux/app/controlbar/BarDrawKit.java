@@ -10,12 +10,15 @@ import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 
 /**
- * What the control bar's drawers share: the density, the two paints and scratch objects (allocated
+ * What the control bar's drawers share: the size they draw at, the two paints and scratch objects (allocated
  * once, never per frame), and the ink, accent and form the view sets. The view owns the values; a
  * drawer only reads them.
  */
 final class BarDrawKit {
-    final float density;
+    /** The screen's density. */
+    final float screenDensity;
+    /** The density everything here is drawn at: the screen's, times the side Dock's size on a rail ({@link #setScale}). */
+    float density;
     /** The user's font scale, as the bar's type was sized with. */
     float fontScale = 1f;
     @NonNull final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -42,9 +45,20 @@ final class BarDrawKit {
     @NonNull ControlBarForm form = ControlBarForm.TWO_ROWS;
 
     BarDrawKit(float density) {
+        screenDensity = density;
         this.density = density;
         capsule = new CapsuleGlass(density);
         card = new DockCard(density);
+    }
+
+    /** Draws everything at {@code scale} of its size from now on; whether that changed it. */
+    boolean setScale(float scale) {
+        float scaled = screenDensity * scale;
+        if (scaled == density) return false;
+        density = scaled;
+        capsule.setDensity(scaled);
+        card.setDensity(scaled);
+        return true;
     }
 
     /** {@link #pageLight} and what it was worked out from. */

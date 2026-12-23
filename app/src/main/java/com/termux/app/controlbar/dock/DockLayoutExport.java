@@ -59,7 +59,7 @@ public final class DockLayoutExport {
             if (kind == DockLayoutKind.HOME && !all.containsKey(prefix + ".top")) append(text, prefix + ".top", DEFAULT);
             // A Dock that follows the keyboard takes a reader's steady away.
             if (!layout.steady()) append(text, prefix + ".keyboard", DEFAULT);
-            // Reflection and Outline on: a reader's switched off goes back on (off writes its own line).
+            // Reflection and Background on: a reader's switched off goes back on (off writes its own line).
             if (layout.look().reflection()) append(text, prefix + ".reflection", DEFAULT);
             if (layout.look().outline()) append(text, prefix + ".outline", DEFAULT);
             // The usual Frequent apps: a reader's own choice goes back to it.

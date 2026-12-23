@@ -722,11 +722,32 @@ final class ReadingDrawer {
         mClockArt = art;
     }
 
+    /**
+     * The time on its own, whole in {@code cell}: shrunk to it, and without its AM or PM where the
+     * two do not fit at the least size a reading stands at (a column of the side Dock).
+     */
+    private void drawPlainClock(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull String clock) {
+        float room = cell.width() - 2f * dp(ITEM_PAD_DP);
+        float most = mKit.sp(BarType.READING_SP);
+        if (!clock.equals(mClockWritten)) {
+            mClockWritten = clock;
+            mClockFigures = StatusClock.figures(clock);
+        }
+        String shown = tabularWidth(clock, leastPx(), mKit.readingFace) <= room ? clock : mClockFigures;
+        float fit = WordsFit.scale(tabularWidth(shown, most, mKit.readingFace), room, 1f, leastScale());
+        drawValueAt(canvas, shown, cell.centerX(),
+            cell.centerY() - wordsHeight(most * fit, mKit.readingFace) / 2f, fit);
+    }
+
+    /** The time last drawn on its own, and its figures. */
+    @NonNull private String mClockWritten = "";
+    @NonNull private String mClockFigures = "";
+
     /** One line, four cells: the time, then the date in the caption's size, centred as a pair. */
     private void drawClockDateLine(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull String clock) {
         DockClockArt art = mClockArt;
         if (art == null) {
-            drawValue(canvas, clock, cell.centerX(), cell.centerY() - textHeight() / 2f);
+            drawPlainClock(canvas, cell, clock);
             return;
         }
         art.setTime(System.currentTimeMillis(), false);
@@ -793,7 +814,7 @@ final class ReadingDrawer {
         float faceWidth = Math.min(width, faceHeight * art.widthOverHeight());
         if (faceWidth < dp(CLOCK_FACE_LEAST_DP)) {
             // Too small for a face to read: the plain time stands in.
-            drawValue(canvas, clock, cell.centerX(), cell.centerY() - textHeight() / 2f);
+            drawPlainClock(canvas, cell, clock);
             return;
         }
         float top = cell.centerY() - (faceHeight + gap + wordsLine) / 2f;
@@ -838,7 +859,7 @@ final class ReadingDrawer {
                 drawItemGlyph(canvas, block, cx, cy, glyph, glyphs);
                 break;
             case CLOCK:
-                drawValue(canvas, clock, cx, cy - textHeight / 2f);
+                drawPlainClock(canvas, cell, clock);
                 break;
             case MEDIA: {
                 float pad = dp(ITEM_PAD_DP);

@@ -221,6 +221,19 @@ public class DockSizedItemsRenderTest {
         }
     }
 
+    /** A narrow clock stood with both ends cut off (":40 P" down the side Dock): it drops the AM or PM instead. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void aNarrowClockKeepsItsFigures() {
+        org.robolectric.shadows.ShadowSettings.set24HourTimeFormat(false);
+        String written = new StatusClock(view).text();
+        StatusItemCells.Cell cell = show(DockBlock.CLOCK, 1, 1);
+        Words canvas = new Words(Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888));
+        view.draw(canvas);
+        String figures = StatusClock.figures(written);
+        assertTrue(cell.drawn.width() + " px: " + canvas.texts, canvas.texts.contains(figures));
+        org.junit.Assert.assertNotEquals("the phone writes a half of the day", written, figures);
+    }
+
     /** A canvas that keeps the words drawn on it. */
     private static final class Words extends Canvas {
         final List<String> texts = new ArrayList<>();
