@@ -1248,7 +1248,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return;
         }
         if (row instanceof com.termux.app.AzScrubRowView) {
-            ((com.termux.app.AzScrubRowView) row).setLetterScale(RailSize.letterScale(mView.drawnScale()));
+            ((com.termux.app.AzScrubRowView) row).setLetterScale(
+                RailSize.letterScale(mView.drawnScale()), mView.drawnScale());
         }
         int w = Math.round(item.width());
         int h = Math.round(item.height());

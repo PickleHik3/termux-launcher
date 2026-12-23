@@ -210,12 +210,22 @@ public final class AzScrubRowView extends AppCompatTextView {
 
     /** The letters' size of their own, 1 for full: the side Dock's ({@code RailSize}). */
     private float mLetterScale = 1f;
+    /** How far the wave carries them, 1 for full: the columns beside them stand closer on a smaller side Dock. */
+    private float mLiftScale = 1f;
 
-    /** Draws the letters at {@code scale} of their size. Redraws only: it is told while the Dock is laid out. */
-    public void setLetterScale(float scale) {
-        if (scale == mLetterScale) return;
-        mLetterScale = scale;
+    /**
+     * Draws the letters at {@code size} of their size, lifted {@code lift} as far under a finger.
+     * Redraws only: it is told while the Dock is laid out.
+     */
+    public void setLetterScale(float size, float lift) {
+        if (size == mLetterScale && lift == mLiftScale) return;
+        mLetterScale = size;
+        mLiftScale = lift;
         invalidate();
+    }
+
+    private float liftPx() {
+        return dp(ScrubWave.LIFT_DP) * mLiftScale;
     }
 
     private float letterSizePx() {
@@ -396,7 +406,7 @@ public final class AzScrubRowView extends AppCompatTextView {
         float trackLength = letterTrackLengthPx();
         float slot = letterSlotSizePx();
         float anchorAlong = activeTouchAlong < 0f ? (trackLength * 0.5f) : activeTouchAlong;
-        float waveAmplitude = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK ? 0f : (dp(ScrubWave.LIFT_DP) * waveStrength);
+        float waveAmplitude = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK ? 0f : (liftPx() * waveStrength);
         int activeIndex = resolveActiveIndex(anchorAlong);
         boolean hasInlineFocus = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK
             && waveStrength > 0.01f
@@ -798,7 +808,7 @@ public final class AzScrubRowView extends AppCompatTextView {
         float envelope = ScrubWave.envelope(distance);
         float waveLift = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK
             ? 0f
-            : ScrubWave.lift(envelope) * (dp(ScrubWave.LIFT_DP) * waveStrength);
+            : ScrubWave.lift(envelope) * (liftPx() * waveStrength);
         if (activeFocus && interactionMode != InteractionMode.INLINE_EMPHASIS_TRACK) {
             waveLift *= ScrubWave.FOCUS_LIFT_GAIN;
             waveLift = Math.max(waveLift, dp(6));
