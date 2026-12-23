@@ -3556,10 +3556,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         line.setInk(bar.inkColour());
         if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
         if (line.getTranslationY() != place.top) line.setTranslationY(place.top);
+        // It draws at its new size in this frame already, and again after any pass its old params
+        // had a say in: taller than its place, it stood over the first lines of text. A leaf, so
+        // nothing else is laid out by this.
+        if (!line.isInLayout() && (line.getWidth() != place.width() || line.getHeight() != place.height())) {
+            line.layout(line.getLeft(), line.getTop(), line.getLeft() + place.width(),
+                line.getTop() + place.height());
+        }
         android.view.ViewGroup.LayoutParams params = line.getLayoutParams();
         if (params != null && (params.width != place.width() || params.height != place.height())
             && !mTitleLineSizePosted) {
-            // Inside a layout pass: the new size goes on in the next step.
+            // Its layout params ask for a pass, so they follow in the next step.
             mTitleLineSizePosted = true;
             line.post(() -> {
                 mTitleLineSizePosted = false;
