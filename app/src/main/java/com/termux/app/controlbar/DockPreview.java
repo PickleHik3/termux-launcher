@@ -137,6 +137,7 @@ final class DockPreview {
         switch (outcome) {
             case PUTS_BACK: return new DockPreview(R.string.dock_hint_float_back);
             case NO_CHANGE: return new DockPreview(R.string.dock_hint_popped_out_already);
+            case REFUSED: return new DockPreview(R.string.dock_hint_cannot_float);
             case NO_PANE: return new DockPreview(R.string.dock_hint_no_target);
             default: return pair(held, R.string.dock_hint_float, DockScene.FLOAT, R.string.tool_pane_float,
                 R.string.dock_hint_pop_out, DockScene.POP_OUT, R.string.tool_pane_pop_out);
@@ -149,7 +150,8 @@ final class DockPreview {
         switch (outcome) {
             case PUTS_BACK: return new DockPreview(held ? R.string.dock_hint_maximise_back
                 : R.string.dock_hint_full_screen_back);
-            case NO_CHANGE: return new DockPreview(R.string.dock_hint_maximise_floating);
+            case NO_CHANGE:
+            case REFUSED: return new DockPreview(R.string.dock_hint_maximise_floating);
             case NO_PANE: return new DockPreview(R.string.dock_hint_no_target);
             default: return pair(held, R.string.dock_hint_maximise, DockScene.MAXIMISE, R.string.tool_pane_maximise,
                 R.string.dock_hint_full_screen, DockScene.FULL_SCREEN, R.string.tool_pane_fullscreen);

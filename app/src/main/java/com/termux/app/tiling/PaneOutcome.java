@@ -6,8 +6,10 @@ public enum PaneOutcome {
     DOES,
     /** It is that already, and goes back to what it was. */
     PUTS_BACK,
-    /** The pane in front stays as it is: popped out already, or a Float, which has no maximised size. */
+    /** The pane in front stays as it is: it is popped out already. */
     NO_CHANGE,
-    /** No pane in front takes it (Home, the Display place). */
+    /** The pane in front cannot be that: a Float has no maximised size, and the Display's pane does not float. */
+    REFUSED,
+    /** No pane is in front (Home). */
     NO_PANE
 }

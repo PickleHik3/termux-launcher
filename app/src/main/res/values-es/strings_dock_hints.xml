@@ -30,6 +30,7 @@
     <string name="dock_hint_full_screen">Llena la pantalla con este panel y oculta el Dock.</string>
     <string name="dock_hint_float_back">Devuelve el panel al mosaico.</string>
     <string name="dock_hint_popped_out_already">Este panel ya está en todos los Workspaces.</string>
+    <string name="dock_hint_cannot_float">Este panel no puede flotar.</string>
     <string name="dock_hint_maximise_back">Devuelve al panel su propio tamaño.</string>
     <string name="dock_hint_full_screen_back">Sale de la pantalla completa.</string>
     <string name="dock_hint_maximise_floating">Un panel flotante no se puede maximizar.</string>

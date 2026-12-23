@@ -30,6 +30,7 @@
     <string name="dock_hint_full_screen">Füllt den Bildschirm mit diesem Bereich und blendet das Dock aus.</string>
     <string name="dock_hint_float_back">Setzt den Bereich zurück ins Layout.</string>
     <string name="dock_hint_popped_out_already">Dieser Bereich ist schon auf jedem Workspace.</string>
+    <string name="dock_hint_cannot_float">Dieser Bereich kann nicht schweben.</string>
     <string name="dock_hint_maximise_back">Gibt dem Bereich seine eigene Größe zurück.</string>
     <string name="dock_hint_full_screen_back">Beendet den Vollbildmodus.</string>
     <string name="dock_hint_maximise_floating">Ein schwebender Bereich lässt sich nicht maximieren.</string>

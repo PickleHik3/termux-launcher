@@ -2874,7 +2874,8 @@ public class TilingDesktopTest {
             desktop.run(command);
             idle();
             String step = i + " " + command + " said " + said;
-            assertEquals(step, said == PaneOutcome.NO_CHANGE, before.equals(paneState(desktop)));
+            assertEquals(step, said == PaneOutcome.NO_CHANGE || said == PaneOutcome.REFUSED,
+                before.equals(paneState(desktop)));
             if (said == PaneOutcome.DOES) assertTrue(step, !was && is(desktop, command));
             if (said == PaneOutcome.PUTS_BACK) assertTrue(step, was && !is(desktop, command));
         }

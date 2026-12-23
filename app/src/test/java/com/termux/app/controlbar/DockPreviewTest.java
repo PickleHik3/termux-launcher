@@ -74,7 +74,8 @@ public class DockPreviewTest {
     }
 
     @Test public void aPaneThatWouldGoBackOrStayIsNotPicturedChanging() {
-        for (PaneOutcome outcome : new PaneOutcome[] {PaneOutcome.PUTS_BACK, PaneOutcome.NO_CHANGE, PaneOutcome.NO_PANE}) {
+        for (PaneOutcome outcome : new PaneOutcome[] {PaneOutcome.PUTS_BACK, PaneOutcome.NO_CHANGE,
+            PaneOutcome.REFUSED, PaneOutcome.NO_PANE}) {
             for (String action : new String[] {"pane.float", "pane.pop_out", "pane.maximise", "pane.fullscreen"}) {
                 assertTrue(action + " " + outcome, of(action, outcome).pictures.isEmpty());
             }

@@ -1567,12 +1567,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         boolean tiled = workspace != null && workspace.isDisplayPlace();
         switch (command) {
             case FLOAT:
-                return pane.isFloat() ? PaneOutcome.PUTS_BACK : tiled ? PaneOutcome.NO_PANE : PaneOutcome.DOES;
+                return pane.isFloat() ? PaneOutcome.PUTS_BACK : tiled ? PaneOutcome.REFUSED : PaneOutcome.DOES;
             case POP_OUT:
                 return pane.isFloat() && pane.isPinned() ? PaneOutcome.NO_CHANGE
-                    : tiled && !pane.isFloat() ? PaneOutcome.NO_PANE : PaneOutcome.DOES;
+                    : tiled && !pane.isFloat() ? PaneOutcome.REFUSED : PaneOutcome.DOES;
             case MAXIMISE:
-                return pane.isFloat() ? PaneOutcome.NO_CHANGE : pane.isMaximised() ? PaneOutcome.PUTS_BACK
+                return pane.isFloat() ? PaneOutcome.REFUSED : pane.isMaximised() ? PaneOutcome.PUTS_BACK
                     : pane.isMinimised() ? PaneOutcome.NO_PANE : PaneOutcome.DOES;
             case TOGGLE_FULLSCREEN:
                 return frontFullScreen() ? PaneOutcome.PUTS_BACK : PaneOutcome.DOES;

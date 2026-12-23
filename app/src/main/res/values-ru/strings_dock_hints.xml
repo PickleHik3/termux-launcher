@@ -30,6 +30,7 @@
     <string name="dock_hint_full_screen">Разворачивает панель на весь экран и убирает Dock.</string>
     <string name="dock_hint_float_back">Возвращает панель в раскладку.</string>
     <string name="dock_hint_popped_out_already">Эта панель уже видна на каждом Workspace.</string>
+    <string name="dock_hint_cannot_float">Эта панель не может быть плавающей.</string>
     <string name="dock_hint_maximise_back">Возвращает панели её размер.</string>
     <string name="dock_hint_full_screen_back">Выходит из полноэкранного режима.</string>
     <string name="dock_hint_maximise_floating">Плавающую панель нельзя развернуть на всё окно.</string>

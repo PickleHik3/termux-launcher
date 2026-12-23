@@ -3,6 +3,8 @@ package com.termux.app.controlbar;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -177,13 +179,25 @@ public class DockHintTouchTest {
         assertEquals("Ctrl+Left arrow", view.nameOf(DockAct.key("ctrl+left")).toString());
     }
 
+    private DockHintText fitHint() {
+        DockAct fit = DockAct.action("pane.fit");
+        return DockHintText.of(view.getContext(), DockButton.of(fit), "Fit panes", null, true,
+            DockPreview.of(fit, DockModes.NONE, way -> SplitOutcome.BESIDE, command -> PaneOutcome.DOES, true));
+    }
+
+    @Test public void aCardWithNoRoomForItsPicturesShowsItsWordsAlone() {
+        DockHintCard card = new DockHintCard(view, hint -> { });
+        assertTrue(card.show(fitHint(), new Rect(20, 700, 60, 740), false));
+        assertNotNull(card.pictures());
+        // Little of the screen is free over the button or under it.
+        assertTrue(card.show(fitHint(), new Rect(20, 160, 60, 640), false));
+        assertNull(card.pictures());
+    }
+
     @Test public void theCardsPicturesPlayAgainAndRunNothing() {
         List<DockHintText> chosen = new ArrayList<>();
         DockHintCard card = new DockHintCard(view, chosen::add);
-        DockAct fit = DockAct.action("pane.fit");
-        card.show(DockHintText.of(view.getContext(), DockButton.of(fit), "Fit panes", null, true,
-            DockPreview.of(fit, DockModes.NONE, way -> SplitOutcome.BESIDE,
-                command -> PaneOutcome.DOES, true)), new Rect(20, 700, 60, 740), false);
+        card.show(fitHint(), new Rect(20, 700, 60, 740), false);
         DockPreviewView pictures = card.pictures();
         ShadowLooper.idleMainLooper();
         int[] at = new int[2];

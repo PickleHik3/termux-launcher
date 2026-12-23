@@ -36,6 +36,7 @@
     <!-- The same four buttons when the pane in front is that already, or cannot be. -->
     <string name="dock_hint_float_back">Puts the pane back in the layout.</string>
     <string name="dock_hint_popped_out_already">This pane is already on every Workspace.</string>
+    <string name="dock_hint_cannot_float">This pane cannot float.</string>
     <string name="dock_hint_maximise_back">Puts the pane back to its own size.</string>
     <string name="dock_hint_full_screen_back">Leaves full screen.</string>
     <string name="dock_hint_maximise_floating">A floating pane cannot be maximised.</string>
