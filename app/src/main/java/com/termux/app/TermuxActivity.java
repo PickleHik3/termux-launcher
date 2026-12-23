@@ -16794,11 +16794,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         String depthMake = intent.getStringExtra(com.termux.app.chrome.wallpaper.DepthEffects.EXTRA_MAKE);
         intent.removeExtra(com.termux.app.chrome.wallpaper.DepthEffects.EXTRA_MAKE);
         com.termux.app.chrome.wallpaper.DepthEffects.offerResume(depthMake);
-        com.termux.app.editmode.EditModeController.Card card =
-            extra == null ? null : com.termux.app.editmode.EditModeDoor.cardOf(extra);
         // A cold start delivers the intent before the window's layers are built.
         View root = findViewById(R.id.activity_termux_root_view);
-        Runnable open = () -> mEditMode.open(card);
+        Runnable open = () -> mEditMode.openAt(extra);
         if (root != null) root.post(open);
         else open.run();
     }

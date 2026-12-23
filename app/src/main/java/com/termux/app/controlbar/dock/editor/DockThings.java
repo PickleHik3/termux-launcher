@@ -1381,6 +1381,22 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         controller.setTyping(typing);
     }
 
+    @Nullable
+    @Override
+    public String pinnedApps() {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return null;
+        for (DockEditorStage.Row row : geometry().rows) {
+            for (Item item : row.items) {
+                DockItem held = controller.itemAt(item.spot);
+                if (held != null && held.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
+                    return itemId(item.spot);
+                }
+            }
+        }
+        return null;
+    }
+
     @Override
     public int totalRoom() {
         DockEditorController controller = mController;

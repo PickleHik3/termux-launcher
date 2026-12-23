@@ -789,6 +789,86 @@ public final class EditModeController {
         openOn(card == null ? null : EditModeDoor.thingOf(card));
     }
 
+    /**
+     * Opens edit mode where a door's {@code extra} says ({@link EditModeDoor}): on its card and, when it
+     * names a control (a Settings search hit), on the tab and at the row that hold it.
+     */
+    public void openAt(@Nullable String extra) {
+        open(extra == null ? null : EditModeDoor.cardOf(extra));
+        EditModeControls.Control control = EditModeDoor.controlOf(extra);
+        if (control != null && isOpen()) showControl(control);
+    }
+
+    /** Brings {@code control}'s row into view on its card, which is open: its tab, then the row itself. */
+    private void showControl(@NonNull EditModeControls.Control control) {
+        if (mOpenCard != control.card) return;
+        View row = rowOf(control);
+        if (row == null && control.card == Card.BAR) {
+            // The app icons' rows are on the Pinned apps' own card, in Edit Dock.
+            openDockLayout();
+            DockBoard board = board();
+            String apps = board == null ? null : board.pinnedApps();
+            if (apps != null) selectThing(apps, false, false);
+            return;
+        }
+        EditCardTabs tabs = mTabs[control.card.ordinal()];
+        // A tab may be named as the control it opens with (Look): it has no row of that name.
+        int tab = tabs == null ? -1 : row != null ? tabs.holding(row)
+            : tabs.named(mHost.context().getString(control.titleRes));
+        if (tab >= 0) restoreTab(control.card, tab);
+        if (row != null && mEffectsBox != null && !mEffectsShown && isUnder(row, mEffectsBox)) {
+            mEffectsShown = true;
+            showEffects();
+        }
+        refresh();
+        place();
+        View card = cardView(control.card);
+        if (row != null && card instanceof ScrollView) {
+            // Once the sheet has the height this tab gives it.
+            card.post(() -> card.post(() -> scrollTo((ScrollView) card, row)));
+        }
+    }
+
+    /** {@code control}'s row on its card, or a view in it: a slider's by its setting, any other by its label. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View rowOf(@NonNull EditModeControls.Control control) {
+        View card = cardView(control.card);
+        for (RowViews row : mRows) {
+            if (row.setting.equals(control.setting) && isUnder(row.slider, card)) return row.slider;
+        }
+        EditCardTabs tabs = mTabs[control.card.ordinal()];
+        return labelled(card, mHost.context().getString(control.titleRes), tabs == null ? null : tabs.row());
+    }
+
+    /** The first line of text in {@code view} that reads {@code words}, {@code but} aside. */
+    @Nullable
+    private static View labelled(@NonNull View view, @NonNull String words, @Nullable View but) {
+        if (view == but) return null;
+        if (view instanceof TextView && words.contentEquals(((TextView) view).getText())) return view;
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View found = labelled(group.getChildAt(i), words, but);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    static boolean isUnder(@NonNull View view, @NonNull View above) {
+        for (Object at = view; at instanceof View; at = ((View) at).getParent()) if (at == above) return true;
+        return false;
+    }
+
+    /** Scrolls {@code card} only as far as it takes to show {@code row} with a row's air under it. */
+    private void scrollTo(@NonNull ScrollView card, @NonNull View row) {
+        if (!row.isShown() || !isUnder(row, card)) return;
+        android.graphics.Rect at = new android.graphics.Rect(0, 0, row.getWidth(), row.getHeight());
+        card.offsetDescendantRectToMyCoords(row, at);
+        int below = at.bottom + dp(TOUCH_DP) - (card.getScrollY() + card.getHeight());
+        if (below > 0) card.scrollBy(0, below);
+    }
+
     /** Selects {@code card}'s thing, which raises the card; a surface that is not on screen comes up. */
     public void openCard(@NonNull Card card) {
         selectThing(EditModeDoor.thingOf(card), false, false);

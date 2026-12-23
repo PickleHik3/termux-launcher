@@ -217,6 +217,13 @@ public final class EditModeControls {
         return null;
     }
 
+    /** The control whose setting reads {@code name} as text ({@link EditSession.Setting#encode}); null for none. */
+    @Nullable
+    static Control named(@NonNull String name) {
+        for (Control control : ALL) if (control.setting.encode().equals(name)) return control;
+        return null;
+    }
+
     /**
      * The registry id of the control a card row titled {@code titleRes} changes (a row's label: Tint,
      * Rim colour, Contrast…); null for a title no control has, or one with no id.

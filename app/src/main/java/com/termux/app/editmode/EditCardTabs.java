@@ -149,6 +149,18 @@ public final class EditCardTabs {
         return mChips.length;
     }
 
+    /** The tab whose rows hold {@code view}, or -1. */
+    int holding(@NonNull View view) {
+        for (int i = 0; i < mGroups.length; i++) if (EditModeController.isUnder(view, mGroups[i])) return i;
+        return -1;
+    }
+
+    /** The tab that reads {@code words}, or -1. */
+    int named(@NonNull String words) {
+        for (int i = 0; i < mChips.length; i++) if (words.contentEquals(mChips[i].getText())) return i;
+        return -1;
+    }
+
     /** Shows tab {@code index} without telling the listener (a restore). */
     public void select(int index) {
         show(Math.max(0, Math.min(index, mChips.length - 1)));

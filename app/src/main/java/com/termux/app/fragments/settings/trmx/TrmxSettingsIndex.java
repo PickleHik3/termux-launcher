@@ -142,7 +142,7 @@ final class TrmxSettingsIndex {
             if (FontSizeSettingsAdapter.FONT_SIZE.equals(control.key)) continue;
             String card = EditModeDoor.extraOf(control.screenClass);
             boolean door = control.key == null && EditModeDoor.AT_REST.equals(card);
-            String trail = homeOff && EditModeController.Card.HOME.name().equals(card)
+            String trail = homeOff && EditModeDoor.cardOf(card) == EditModeController.Card.HOME
                 ? context.getString(R.string.trmx_settings_home_off_note, control.breadcrumb)
                 : control.breadcrumb;
             entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.EDIT_MODE, control.title,

@@ -609,9 +609,9 @@ public final class EditSession {
                 || kind == Kind.BAR_APPS || kind == Kind.BAR_ICON_SIZE || kind == Kind.BAR_GAP;
         }
 
-        /** The setting as text, for {@link EditSession#save()}. */
+        /** The setting as text, for {@link EditSession#save()} and a search hit's door. */
         @NonNull
-        private String encode() {
+        String encode() {
             return kind.name() + (surface == null ? "" : ":" + surface.name())
                 + (property == null ? "" : ":" + property.name()) + (key == null ? "" : ":" + key);
         }
