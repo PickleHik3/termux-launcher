@@ -197,7 +197,8 @@
     <string name="edit_mode_title_bar_top">Top</string>
     <string name="edit_mode_title_bar_bottom">Bottom</string>
     <string name="edit_mode_title_bar_off">Off</string>
-    <string name="edit_mode_frame_single_pane">Frame a single pane</string>
+    <string name="edit_mode_frame_single_terminal">Frame a single terminal</string>
+    <string name="edit_mode_frame_single_display">Frame a single Display</string>
     <!-- Under the Workspace card's rows a window of one pane wears none of (rim, tint, dim, corners, padding). -->
     <string name="edit_mode_split_windows_only">Shows on split windows.</string>
     <string name="edit_mode_workspaces_place">Workspaces</string>

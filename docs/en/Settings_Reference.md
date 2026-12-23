@@ -40,7 +40,8 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Gap | `windows.tile_gap` | 0 to 24 | 4 | The air between windows, in dp. |
 | Corners | `windows.corners` | -1 to 24 | -1 | How round the windows' corners are, in dp; -1 follows Global's Corners. |
 | Title bar | `windows.title_bar` | top, bottom, off | top | Whether each window's title bar sits at its top or its bottom edge, or is off. |
-| Frame a single pane | `windows.frame_single_pane` | false, true | false | Show the border and title bar when a window holds one pane. |
+| Frame a single terminal | `windows.frame_single_pane` | false, true | false | Show the border and title bar when a window holds one terminal. |
+| Frame a single Display | `windows.frame_single_display` | false, true | false | Show the border and title bar when a window holds one Linux app or the Display. |
 | Rim | `windows.rim` | false, true | true | A line round the window that has the keys. |
 | Border colour | `windows.rim_colour` | primary, secondary, tertiary | primary | The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode. |
 | Dim other windows | `windows.unfocused_dim` | 0 to 60 | 0 | How much the windows you are not typing in are darkened, in percent. |

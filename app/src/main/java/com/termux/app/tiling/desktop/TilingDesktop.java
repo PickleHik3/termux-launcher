@@ -1601,10 +1601,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         Windows.Metrics metrics = new Windows.Metrics(viewport.width, viewport.height, viewport.gap, mDensity,
             MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]).withLinuxAlone(mLook.linuxAppsAlone())
             .withPassing(laidSearchGrowthPx());
-        if (mLook.frameSinglePane()) return metrics;
+        boolean terminals = mLook.frameSinglePane();
+        boolean displays = mLook.frameSingleDisplay();
+        if (terminals && displays) return metrics;
         // A window of one tile fills the screen: it reaches past the room to the bare room.
         return metrics.withBare(mRoom.left - mBareRoom.left, mRoom.top - mBareRoom.top,
-            mBareRoom.right - mRoom.right, TilingDesktopView.EDGE_DP * mDensity);
+            mBareRoom.right - mRoom.right, TilingDesktopView.EDGE_DP * mDensity,
+            terminals == displays ? null : id -> showsDisplay(id) ? displays : terminals);
+    }
+
+    /** Whether pane {@code id} shows a Linux app or the X11 Display, not a terminal. */
+    private boolean showsDisplay(long id) {
+        TilingPane pane = mStack.pane(id);
+        return pane != null && (pane.kind() == PaneKind.LINUX_APP || pane.kind() == PaneKind.DISPLAY);
     }
 
     /** {@link #metrics()} with {@code workspace}'s Fit panes: what every resize of its panes goes by. */
@@ -5735,7 +5744,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private TilingDesktopView.BareLine bareLine() {
         boolean bottom = mLook.titleBarAtBottom();
         android.graphics.Rect band = bottom ? mDockLineBand : mTitleLineBand;
-        if (band == null || mLook.frameSinglePane() || mLook.titleBarOff()) return null;
+        if (band == null || mLook.titleBarOff() || mLook.frameSinglePane() && mLook.frameSingleDisplay()) return null;
         int[] at = new int[2];
         mView.getLocationInWindow(at);
         return new TilingDesktopView.BareLine(Math.round(band.top - (mBareRoom.top + at[1])),

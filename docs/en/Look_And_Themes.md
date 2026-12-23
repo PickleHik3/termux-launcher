@@ -115,8 +115,16 @@ terminal; tap one to use it.
 - **Composite signal** (CRT only, off by default): blends neighbouring pixels sideways so dithering
   and pixel art read as shades; text gets a little softer.
 
-The panes' own glass (**Opacity**, **Blur**, the gap, **Rim colour** and the dim on unfocused panes)
-is on the **Pane** tab. Fonts are on [Terminal fonts](Terminal_Fonts.md).
+## A border round a single window
+<!-- asked: how do I put a border around one window | my Linux app has no border | the CRT effect looks better with a border | hide the border of a single terminal -->
+
+A terminal or Linux app alone in its window fills the screen with no border or title bar. To give
+it both, turn on, on the Workspace card:
+
+- **Frame a single terminal**, on the **Shape** tab, for terminals;
+- **Frame a single Display**, on the **Display** tab, for Linux apps and the X11 Display.
+
+The **Minimal** Look leaves a single window without a border either way.
 
 ## Icon pack
 <!-- asked: how do I install a new icon pack | all my icons turned grey | change icon pack -->

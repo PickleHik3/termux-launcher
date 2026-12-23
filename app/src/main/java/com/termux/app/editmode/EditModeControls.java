@@ -149,7 +149,7 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.TITLE_BAR), win,
             "windows.title_bar", R.string.edit_mode_title_bar));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FRAME_SINGLE_PANE), win,
-            "windows.frame_single_pane", R.string.edit_mode_frame_single_pane));
+            "windows.frame_single_pane", R.string.edit_mode_frame_single_terminal));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.WORKSPACES_PLACE), win,
             "workspaces.place", R.string.edit_mode_workspaces_place));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.FOLD_TABS), win,
@@ -181,9 +181,11 @@ public final class EditModeControls {
             "motion.idle_animations", R.string.edit_mode_idle_animations));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.IDLE_TEAR_RATE), win,
             "motion.idle_tear_rate", R.string.edit_mode_glitch_rate));
-        // The Display tab: the Display's scale, then its touch and keyboard.
+        // The Display tab: the Display's scale and frame, then its touch and keyboard.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.DISPLAY_SCALE), win, null,
             R.string.edit_mode_display_scale));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FRAME_SINGLE_DISPLAY), win,
+            "windows.frame_single_display", R.string.edit_mode_frame_single_display));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.TOUCH_MODE), win, null,
             R.string.settings_x11_touch_mode_title));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD), win,

@@ -1253,6 +1253,18 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE, on, false);
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY}. */
+    public boolean isTrmxWindowsFrameSingleDisplay() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY);
+    }
+
+    public void setTrmxWindowsFrameSingleDisplay(boolean on) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY, on, false);
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_UNFOCUSED_DIM}. */
     public int getTrmxWindowsUnfocusedDim() {
         int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_UNFOCUSED_DIM,

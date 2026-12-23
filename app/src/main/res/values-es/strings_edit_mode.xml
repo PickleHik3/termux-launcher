@@ -160,7 +160,8 @@
     <string name="edit_mode_title_bar_top">Arriba</string>
     <string name="edit_mode_title_bar_bottom">Abajo</string>
     <string name="edit_mode_title_bar_off">No</string>
-    <string name="edit_mode_frame_single_pane">Marco con un solo panel</string>
+    <string name="edit_mode_frame_single_terminal">Marco con un solo terminal</string>
+    <string name="edit_mode_frame_single_display">Marco con una sola pantalla de Linux</string>
     <string name="edit_mode_split_windows_only">Se ve en las ventanas divididas.</string>
     <string name="edit_mode_workspaces_place">Workspaces</string>
     <string name="edit_mode_fold_tabs">Plegar los paneles en pestañas</string>

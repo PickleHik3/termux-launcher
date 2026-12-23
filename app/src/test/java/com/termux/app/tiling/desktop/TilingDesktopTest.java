@@ -985,6 +985,40 @@ public class TilingDesktopTest {
             page.mStrip.getTranslationX(), 1f);
     }
 
+    /** Frame a single Display on, a single terminal off: each kind alone in its window goes by its own switch. */
+    @Test public void aLinuxAppAloneKeepsItsFrameWhereATerminalAloneGoesBare() {
+        TilingDesktop desktop = start();
+        PaneLook.Source bare = bareLook(shorteningLook());
+        boolean[] displays = {true};
+        PaneLook.Source look = new PaneLook.Source() {
+            @Override public int gapDp() { return bare.gapDp(); }
+            @Override public int cornerDp() { return bare.cornerDp(); }
+            @Override public int glassOpacity() { return bare.glassOpacity(); }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return bare.rimColour(); }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return !displays[0]; }
+            @Override public boolean frameSingleDisplay() { return displays[0]; }
+            @Override public boolean linuxAppsAlone() { return true; }
+        };
+        desktop.setPaneLook(look);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        idle();
+        long app = desktop.paneOfLinux(70);
+        assertTrue("the terminal is bare", fieldOf(frame(desktop, 1), "mBare") == Boolean.TRUE);
+        assertTrue("the app is framed", fieldOf(frame(desktop, app), "mBare") == Boolean.FALSE);
+
+        displays[0] = false;
+        desktop.setPaneLook(look);
+        idle();
+        assertTrue("the terminal is framed", fieldOf(frame(desktop, 1), "mBare") == Boolean.FALSE);
+        assertTrue("the app is bare", fieldOf(frame(desktop, app), "mBare") == Boolean.TRUE);
+    }
+
     /** {@code look} with Frame a single pane off: a window of one tile goes bare. */
     @NonNull private static PaneLook.Source bareLook(@NonNull PaneLook.Source look) {
         return new PaneLook.Source() {

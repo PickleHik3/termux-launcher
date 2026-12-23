@@ -236,6 +236,7 @@ public abstract class SweepBase {
             keyedOthers.put(EditSession.Keyed.WORKSPACES_PLACE, "below");
             keyedOthers.put(EditSession.Keyed.FOLD_TABS, 1);
             keyedOthers.put(EditSession.Keyed.FRAME_SINGLE_PANE, EditSession.OFF);
+            keyedOthers.put(EditSession.Keyed.FRAME_SINGLE_DISPLAY, EditSession.OFF);
             keyedOthers.put(EditSession.Keyed.RIM_COLOUR, "accent");
             keyedOthers.put(EditSession.Keyed.UNFOCUSED_DIM, 0);
             keyedOthers.put(EditSession.Keyed.CONTRAST, "default");

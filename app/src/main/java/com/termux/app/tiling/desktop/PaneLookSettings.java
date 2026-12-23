@@ -77,6 +77,10 @@ public final class PaneLookSettings implements PaneLook.Source {
         return mPreferences.isTrmxWindowsFrameSinglePane() && titleOfLonePane();
     }
 
+    @Override public boolean frameSingleDisplay() {
+        return mPreferences.isTrmxWindowsFrameSingleDisplay() && titleOfLonePane();
+    }
+
     @Override public boolean linuxAppsAlone() { return mPreferences.isLinuxAppsAlone(); }
 
     @Override public boolean titleOfLonePane() {

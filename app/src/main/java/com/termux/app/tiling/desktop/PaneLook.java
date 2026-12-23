@@ -38,8 +38,11 @@ public final class PaneLook {
         /** Whether no pane wears a title bar (Title bar position Off). */
         default boolean titleBarOff() { return false; }
 
-        /** Whether a window of one tile keeps its frame (Frame a single pane); off leaves it bare. */
+        /** Whether a terminal alone in its window keeps its frame (Frame a single terminal); off leaves it bare. */
         default boolean frameSinglePane() { return true; }
+
+        /** {@link #frameSinglePane} for a Linux app or the X11 Display (Frame a single Display). */
+        default boolean frameSingleDisplay() { return frameSinglePane(); }
 
         /** Whether Linux apps open in a window of their own (One Linux app at a time); no look, so not in {@link #fingerprint}. */
         default boolean linuxAppsAlone() { return false; }
@@ -172,6 +175,7 @@ public final class PaneLook {
         return look.gapDp() + "/" + look.cornerDp() + "/" + look.titleBarAtBottom() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.floatGlassBlurDp() + "/" + look.rimOn() + "/"
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
             + look.keyboardMode() + "/" + look.tintKey() + "/" + look.materialKey() + "/" + look.titleBarOff() + "/" + look.frameSinglePane()
+            + "/" + look.frameSingleDisplay()
             + "/" + look.titleOfLonePane()
             + "/" + look.floorGeneration();
     }

@@ -69,9 +69,10 @@ Cards, by thing. The cards named Global, Wallpaper, Home, Workspace, Dock and Ke
 Corners, Tint colour, the icon pack and text size. The Keyboard card holds Opacity, Blur, Height and
 the extra-keys row; the launcher keyboard has one docked form (floating and split retire). The Workspace
 card has Global's sections (2026-12-16): Look (Opacity, Blur, Border colour, Wallpaper tint, Dim other
-windows), Shape (Corner radius, which follows **Global** until moved, Padding between panes, Title
-bar position, where the Workspaces stand), Terminal (font, size, cursor and effects, for every
-terminal) and Display (the Display's scale, touch and keyboard).
+windows, and the screen effect over every pane), Shape (Corner radius, which follows **Global** until
+moved, Padding between panes, Title bar position, Frame a single terminal, where the Workspaces stand),
+Terminal (font, size, cursor and its trail, for every terminal) and Display (the Display's scale, Frame
+a single Display, touch and keyboard).
 The Wallpaper card holds the picker itself (Photo, Video and Shader, recent thumbnails, the Android
 picker, a crop glyph for framing on the live screen), Wallpaper tint, Parallax and the **Depth effects**
 switch (the theme and Colours from wallpaper are on the Global card's Colour tab). The live screen is the preview. A picked photo, video or shader,

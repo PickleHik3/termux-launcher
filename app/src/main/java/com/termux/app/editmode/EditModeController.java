@@ -5790,11 +5790,12 @@ public final class EditModeController {
     /**
      * The Workspace card (#451, the Windows card until #482), one card for every pane kind, its tabs
      * named as the Global card's are. Look: Opacity and Blur (the panes' own, with Follow Global),
-     * Rim colour, Wallpaper tint and Unfocused dim. Shape: Corner radius (the panes' own, with Follow
-     * Global), Padding between panes (Global's Margin is the air at the screen's edges), the Title
-     * bar's side and where the Workspaces stand. Terminal: the terminals' text size, font, cursor
-     * and screen effect, written where Settings writes them, so every terminal wears them as the
-     * card changes. Display: the Display's scale, touch and keyboard.
+     * Rim colour, Wallpaper tint, Unfocused dim, and the Screen effect, which lies over every pane
+     * and the bars. Shape: Corner radius (the panes' own, with Follow Global), Padding between panes
+     * (Global's Margin is the air at the screen's edges), the Title bar's side and where the
+     * Workspaces stand. Terminal: the terminals' text size, font and cursor, written where Settings
+     * writes them, so every terminal wears them as the card changes. Display: the Display's scale,
+     * frame, touch and keyboard.
      */
     @NonNull
     private View buildPanesCard(@NonNull Context context) {
@@ -5824,8 +5825,8 @@ public final class EditModeController {
             R.string.edit_mode_percent, R.string.edit_mode_unfocused_dim,
             () -> keyedNumber(keyed, EditSession.Keyed.UNFOCUSED_DIM)));
         splitOnlyNote(context, look);
-
         if (com.termux.app.terminal.PaneRetroEffect.available()) addEffectRows(context, look, keyed);
+
         LinearLayout shape = tabGroup(context);
         LinearLayout framesShape = splitOnlyGroup(context, shape);
         // The windows' Corners follow Global's until moved; the marker puts them back.
@@ -5857,8 +5858,8 @@ public final class EditModeController {
                     context.getString(R.string.edit_mode_title_bar_top),
                     context.getString(R.string.edit_mode_title_bar_bottom),
                     context.getString(R.string.edit_mode_title_bar_off)}));
-        // A window of one tile goes bare unless this is on (2026-12-16).
-        keyedSwitch(context, shape, R.string.edit_mode_frame_single_pane, EditSession.Keyed.FRAME_SINGLE_PANE, true);
+        // A terminal alone in its window goes bare unless this is on (2026-12-16); a Display's is on its tab.
+        keyedSwitch(context, shape, R.string.edit_mode_frame_single_terminal, EditSession.Keyed.FRAME_SINGLE_PANE, true);
         // Where the Workspaces stand against Home: the setting Settings has, switched here too.
         if (keyed.get(EditSession.Keyed.WORKSPACES_PLACE) != null) {
             labelled(context, shape, R.string.edit_mode_workspaces_place,
@@ -5970,9 +5971,10 @@ public final class EditModeController {
     }
 
     /**
-     * The Workspace card's Display tab (developer, 2026-12-12): the Display's scale, touch and
-     * keyboard, written where Settings › Linux apps › Display writes them. A row
-     * whose setting has nothing to show (Auto keyboard before Linux apps are set up) is left out.
+     * The Workspace card's Display tab (developer, 2026-12-12): the Display's scale, whether it
+     * keeps its frame alone in a window, its touch and keyboard, these written where Settings ›
+     * Linux apps › Display writes them. A row whose setting has nothing to show (Auto keyboard
+     * before Linux apps are set up) is left out.
      */
     @NonNull
     private LinearLayout displayTab(@NonNull Context context, @NonNull EditSession.Keyed keyed) {
@@ -5985,6 +5987,7 @@ public final class EditModeController {
                 R.string.edit_mode_display_scale,
                 () -> keyedNumber(keyed, EditSession.Keyed.DISPLAY_SCALE)));
         }
+        keyedSwitch(context, tab, R.string.edit_mode_frame_single_display, EditSession.Keyed.FRAME_SINGLE_DISPLAY, true);
         if (keyed.get(EditSession.Keyed.TOUCH_MODE) != null) {
             labelled(context, tab, R.string.settings_x11_touch_mode_title,
                 choiceRow(context, mDisplayChips, EditSession.Keyed.TOUCH_MODE,

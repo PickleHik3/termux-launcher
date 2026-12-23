@@ -160,7 +160,8 @@
     <string name="edit_mode_title_bar_top">Haut</string>
     <string name="edit_mode_title_bar_bottom">En bas</string>
     <string name="edit_mode_title_bar_off">Désactivé</string>
-    <string name="edit_mode_frame_single_pane">Encadrer un panneau seul</string>
+    <string name="edit_mode_frame_single_terminal">Encadrer un terminal seul</string>
+    <string name="edit_mode_frame_single_display">Encadrer un affichage seul</string>
     <string name="edit_mode_split_windows_only">S’affiche sur les fenêtres divisées.</string>
     <string name="edit_mode_workspaces_place">Workspaces</string>
     <string name="edit_mode_fold_tabs">Réunir les panneaux en onglets</string>

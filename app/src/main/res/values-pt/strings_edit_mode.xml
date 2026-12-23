@@ -160,7 +160,8 @@
     <string name="edit_mode_title_bar_top">Topo</string>
     <string name="edit_mode_title_bar_bottom">Embaixo</string>
     <string name="edit_mode_title_bar_off">Desligado</string>
-    <string name="edit_mode_frame_single_pane">Emoldurar um painel único</string>
+    <string name="edit_mode_frame_single_terminal">Emoldurar um terminal único</string>
+    <string name="edit_mode_frame_single_display">Emoldurar um display único</string>
     <string name="edit_mode_split_windows_only">Aparece em janelas divididas.</string>
     <string name="edit_mode_workspaces_place">Workspaces</string>
     <string name="edit_mode_fold_tabs">Juntar painéis em abas</string>
