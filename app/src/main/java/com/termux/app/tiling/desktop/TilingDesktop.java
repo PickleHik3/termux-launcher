@@ -5438,19 +5438,24 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * Whether the pane showing {@code shell} is in front: a tile of the window in front, or a Float
-     * over what is in front. False in another window or place, under another tab, minimised, or
-     * with no pane.
+     * over what is in front. False in another window or place, under another tab, beside the one
+     * pane a folded, maximised or full-screen window shows, minimised, or with no pane.
      */
     public boolean shellInFront(@NonNull TerminalSession shell) {
         long id = paneOfShell(shell);
         TilingPane pane = id == TilingStack.NO_PANE ? null : mStack.pane(id);
         if (pane == null || pane.isMinimised()) return false;
         com.termux.app.tiling.Place place = mStack.current();
+        TilingPane fullScreen = place.isHome() ? null : mStack.fullScreenPane(currentLevel());
+        if (fullScreen != null) return fullScreen.id() == id;
         if (pane.isFloat())
             return mStack.pinnedFloats().contains(pane) || panesAt(place).contains(pane);
         if (place.isHome() || !panesAt(place).contains(pane) || shownTabOf(id) != id) return false;
-        Windows.State state = mWindows.get(mStack.workspace(place.workspaceNumber()));
-        return state == null || state.windowOf(id) == state.windowOf(state.focused);
+        TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
+        Windows.State state = mWindows.get(workspace);
+        if (state == null) return true;
+        boolean oneShown = maximisedOf(workspace) != TilingStack.NO_PANE || !frontFoldTabs().isEmpty();
+        return oneShown ? id == state.focused : state.windowOf(id) == state.windowOf(state.focused);
     }
 
     /** Whether the pane showing {@code shell} is a Float (a tile is not); null when no pane shows it. */

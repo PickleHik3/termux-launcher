@@ -4310,6 +4310,20 @@ public class TilingDesktopTest {
         assertFalse("Home", desktop.shellInFront(other));
     }
 
+    @Test public void aShellUnderAnotherPanesFoldIsNotInFront() {
+        TilingDesktop desktop = twoRows();
+        TerminalSession second = desktop.paneShell(2);
+        assertTrue(desktop.shellInFront(second));
+        desktop.focusPane(1);
+        idle();
+        assertTrue("side by side both show", desktop.shellInFront(second));
+        desktop.setPaneLook(foldingLook());
+        idle();
+        assertFalse("folded", desktop.frontFoldTabs().isEmpty());
+        assertFalse(desktop.shellInFront(second));
+        assertTrue(desktop.shellInFront(desktop.paneShell(1)));
+    }
+
     @Test public void goToShellGoesToItsOwnPaneNotTheLastWorkspace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

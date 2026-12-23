@@ -610,6 +610,7 @@ public final class ControlBarLayout {
      * rail it runs from the screen's other side to the rail. Null when the search ends.
      */
     public void setSearch(@Nullable View strip, int heightPx, int gapPx) {
+        if (strip == null && mSearch != null && workspacesHeld()) giveSearchRoomBack();
         if (mSearch != null) mSearch.removeOnLayoutChangeListener(mRelaidListener);
         if (strip != null) strip.addOnLayoutChangeListener(mRelaidListener);
         mSearch = strip;
@@ -620,6 +621,27 @@ public final class ControlBarLayout {
         mRelaid = true;
         mHost.requestLayout();
     }
+
+    /**
+     * The search ended with Home already in front, which holds the Workspaces as they were left:
+     * they get the Dock's room back now, so coming back to them resizes nothing.
+     */
+    private void giveSearchRoomBack() {
+        View held = mWorkspaces;
+        View room = mRoom;
+        if (held == null || !(held.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) held.getLayoutParams();
+        if (params.getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0) {
+            params.bottomMargin = Math.max(0, params.bottomMargin - searchRoomPx());
+            held.setLayoutParams(params);
+        } else if (room != null && mWorkspaceRoomPx > 0) {
+            room.getLayoutParams().height = mWorkspaceRoomPx;
+            room.requestLayout();
+        }
+    }
+
+    /** The Dock's room above the Workspaces' foot as last laid out for one, search or not, px. */
+    private int mWorkspaceRoomPx;
 
     /** What a row's Dock, or the strip in its place, takes above the bar's bottom, px. */
     private int rowRoomPx(@NonNull ControlBarForm form) {
@@ -1350,6 +1372,7 @@ public final class ControlBarLayout {
         mRestRoomPx = form.isRail() ? 0 : thicknessPx(form);
         int height = form.isRail() ? 0 : rowRoomPx(form);
         if (workspacesHeld()) return;
+        mWorkspaceRoomPx = mRestRoomPx;
         int side = marginPx();
         // A launcher keyboard on its way down counts at the rest it is going to, as the stack's
         // own stand does (stoodOnPx): the Workspaces take the room it gives back as it starts to

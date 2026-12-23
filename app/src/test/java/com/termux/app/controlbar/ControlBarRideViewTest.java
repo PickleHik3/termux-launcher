@@ -236,6 +236,19 @@ public class ControlBarRideViewTest {
         settle();
         assertEquals(before, workspaces.getBottom());
         assertEquals(View.VISIBLE, bar.view().getVisibility());
+
+        // Home came in front first, and holds the panes as they were left.
+        bar.setSearchShown(true, null);
+        layout.setSearch(strip, 40, 10);
+        settle();
+        assertTrue(workspaces.getBottom() > before);
+        homeFront = true;
+        bar.onFrontChanged();
+        layout.sync();
+        bar.setSearchShown(false, null);
+        layout.setSearch(null, 0, 0);
+        settle();
+        assertEquals("the panes come back as they stood", before, workspaces.getBottom());
     }
 
     /** With no Dock the panes leave behind the keyboard, and end where the navigation cuts it. */
