@@ -13,10 +13,11 @@ ARM, and for a buffer whose mapping is a dma-buf. An emulator's buffer is copied
 unlock, and is unlocked and locked as before.
 
 The walk also drops what the CPU's caches hold of a buffer the GPU wrote to. So after a Present copy
-into the root ran on the GPU (rootGpuWritten), the next frame unlocks and locks once more.
+into the root ran on the GPU (rootGpuWritten), frames unlock and lock again until one starts with no
+copy left in the renderer's queue.
 
 diff --git i/lorie/src/main/cpp/lorie/InitOutput.c w/lorie/src/main/cpp/lorie/InitOutput.c
-index ba0f017..07abfa2 100644
+index ba0f017..b5f61b3 100644
 --- i/lorie/src/main/cpp/lorie/InitOutput.c
 +++ w/lorie/src/main/cpp/lorie/InitOutput.c
 @@ -93,6 +93,8 @@ typedef struct {
@@ -28,7 +29,7 @@ index ba0f017..07abfa2 100644
  } lorieScreenInfo;
  
  ScreenPtr pScreenPtr;
-@@ -740,11 +742,15 @@ static Bool lorieRedraw(__unused ClientPtr pClient, __unused void *closure) {
+@@ -740,11 +742,18 @@ static Bool lorieRedraw(__unused ClientPtr pClient, __unused void *closure) {
          // and this is not needed. But according to docs we should do it for any case.
          // Also according to AHardwareBuffer docs simultaneous reading in rendering thread and
          // locking for writing in other thread is fine.
@@ -37,15 +38,18 @@ index ba0f017..07abfa2 100644
 +        // just the lines that were drawn go to memory.
 +        RegionPtr drawn = DamageRegion(pvfb->damage);
 +        if (priv->locked && (pvfb->rootGpuWritten || !LorieBuffer_flush(priv->buffer, RegionRects(drawn), RegionNumRects(drawn)))) {
++            // Read before the buffer is locked, and from the queue: Present gives up on a copy that
++            // stalled without a surface, and the renderer still makes it later.
++            const bool copying = !lorieGpuCopyIsDone(pvfb->gpuCopySerialCounter);
              LorieBuffer_unlock(priv->buffer);
              status = LorieBuffer_lock(priv->buffer, &priv->locked);
              if (status)
                  FatalError("Failed to lock the surface: %d\n", status);
-+            pvfb->rootGpuWritten = pvfb->rootGpuCopyPending != 0;
++            pvfb->rootGpuWritten = copying;
          }
  
          // Before drawRequested: the renderer clears that first and takes the damage after it.
-@@ -1251,6 +1257,7 @@ Bool lorieTryScheduleGpuCopy(PixmapPtr pixmap, PixmapPtr dst, RegionPtr update,
+@@ -1251,6 +1260,7 @@ Bool lorieTryScheduleGpuCopy(PixmapPtr pixmap, PixmapPtr dst, RegionPtr update,
          // Tracked so CPU reads of the screen pixmap only pay for the GPU lock (see
          // lorieNeedsGpuLock) while a GPU write into it can actually be in flight.
          pvfb->rootGpuCopyPending++;
