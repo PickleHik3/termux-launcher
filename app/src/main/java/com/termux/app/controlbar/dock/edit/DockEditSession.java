@@ -102,6 +102,11 @@ public final class DockEditSession {
             return (steps != null ? steps.undo() : undo()) == null;
         }
 
+        @Override public boolean revertAsStep() {
+            JournalSteps steps = mJournalSteps;
+            return (steps != null ? steps.revert() : revert()) == null;
+        }
+
         @Override public boolean revertAll() {
             JournalSteps steps = mJournalSteps;
             // The journal's Revert ends the Dock's history at the start: it is no step of its own.

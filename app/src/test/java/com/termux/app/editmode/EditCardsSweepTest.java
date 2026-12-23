@@ -77,6 +77,29 @@ public class EditCardsSweepTest extends SweepBase {
         org.junit.Assert.assertEquals(EditModeController.Card.WINDOWS, workspace.controller.openCard());
     }
 
+    // ------------------------------------------------------------------------------ Settings search
+
+    /** A Settings search hit opens its control's card on the tab that holds the control's row. */
+    @Test public void aSearchHitOpensTheTabItsRowIsOn() {
+        Rig rig = newRig(0);
+        for (String key : new String[] {EditSession.Keyed.DISPLAY_SCALE, EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD,
+                EditSession.Keyed.DISPLAY_AUTO_KEYBOARD}) rig.keyedOthers.put(key, 100);
+        rig.keyedOthers.put(EditSession.Keyed.TOUCH_MODE, com.termux.app.x11.X11AppSettings.TOUCH_TOUCH);
+        rig.keyedOthers.put(EditSession.Keyed.DISPLAY_KEYBOARD_MODE, com.termux.app.x11.DisplayInputSettings.MODE_RESIZE);
+        for (EditModeControls.Control control : EditModeControls.all()) {
+            String name = control.card + " " + rig.activity.getString(control.titleRes);
+            rig.controller.openAt(EditModeDoor.extraOf(control));
+            rig.idle();
+            org.junit.Assert.assertEquals(name, control.card, rig.controller.openCard());
+            EditCardTabs tabs = rig.controller.tabsOf(control.card);
+            if (tabs == null) continue;
+            View row = rig.controller.rowOf(control);
+            // The Look row is the strip of Looks, which its tab names.
+            int tab = control.setting.equals(EditSession.Setting.LOOK) ? 0 : row == null ? -1 : tabs.holding(row);
+            org.junit.Assert.assertEquals(name, tab, tabs.selected());
+        }
+    }
+
     // ------------------------------------------------------------------------------ Workspace taps and list
 
     /** What a tap the desktop reports does: the selection and the card that follows. */

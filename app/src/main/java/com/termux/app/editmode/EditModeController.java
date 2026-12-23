@@ -788,6 +788,86 @@ public final class EditModeController {
         openOn(card == null ? null : EditModeDoor.thingOf(card));
     }
 
+    /**
+     * Opens edit mode where a door's {@code extra} says ({@link EditModeDoor}): on its card and, when it
+     * names a control (a Settings search hit), on the tab and at the row that hold it.
+     */
+    public void openAt(@Nullable String extra) {
+        open(extra == null ? null : EditModeDoor.cardOf(extra));
+        EditModeControls.Control control = EditModeDoor.controlOf(extra);
+        if (control != null && isOpen()) showControl(control);
+    }
+
+    /** Brings {@code control}'s row into view on its card, which is open: its tab, then the row itself. */
+    private void showControl(@NonNull EditModeControls.Control control) {
+        if (mOpenCard != control.card) return;
+        View row = rowOf(control);
+        if (row == null && control.card == Card.BAR) {
+            // The app icons' rows are on the Pinned apps' own card, in Edit Dock.
+            openDockLayout();
+            DockBoard board = board();
+            String apps = board == null ? null : board.pinnedApps();
+            if (apps != null) selectThing(apps, false, false);
+            return;
+        }
+        EditCardTabs tabs = mTabs[control.card.ordinal()];
+        // A tab may be named as the control it opens with (Look): it has no row of that name.
+        int tab = tabs == null ? -1 : row != null ? tabs.holding(row)
+            : tabs.named(mHost.context().getString(control.titleRes));
+        if (tab >= 0) restoreTab(control.card, tab);
+        if (row != null && mEffectsBox != null && !mEffectsShown && isUnder(row, mEffectsBox)) {
+            mEffectsShown = true;
+            showEffects();
+        }
+        refresh();
+        place();
+        View card = cardView(control.card);
+        if (row != null && card instanceof ScrollView) {
+            // Once the sheet has the height this tab gives it.
+            card.post(() -> card.post(() -> scrollTo((ScrollView) card, row)));
+        }
+    }
+
+    /** {@code control}'s row on its card, or a view in it: a slider's by its setting, any other by its label. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View rowOf(@NonNull EditModeControls.Control control) {
+        View card = cardView(control.card);
+        for (RowViews row : mRows) {
+            if (row.setting.equals(control.setting) && isUnder(row.slider, card)) return row.slider;
+        }
+        EditCardTabs tabs = mTabs[control.card.ordinal()];
+        return labelled(card, mHost.context().getString(control.titleRes), tabs == null ? null : tabs.row());
+    }
+
+    /** The first line of text in {@code view} that reads {@code words}, {@code but} aside. */
+    @Nullable
+    private static View labelled(@NonNull View view, @NonNull String words, @Nullable View but) {
+        if (view == but) return null;
+        if (view instanceof TextView && words.contentEquals(((TextView) view).getText())) return view;
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View found = labelled(group.getChildAt(i), words, but);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    static boolean isUnder(@NonNull View view, @NonNull View above) {
+        for (Object at = view; at instanceof View; at = ((View) at).getParent()) if (at == above) return true;
+        return false;
+    }
+
+    /** Scrolls {@code card} only as far as it takes to show {@code row} with a row's air under it. */
+    private void scrollTo(@NonNull ScrollView card, @NonNull View row) {
+        if (!row.isShown() || !isUnder(row, card)) return;
+        android.graphics.Rect at = new android.graphics.Rect(0, 0, row.getWidth(), row.getHeight());
+        card.offsetDescendantRectToMyCoords(row, at);
+        int below = at.bottom + dp(TOUCH_DP) - (card.getScrollY() + card.getHeight());
+        if (below > 0) card.scrollBy(0, below);
+    }
+
     /** Selects {@code card}'s thing, which raises the card; a surface that is not on screen comes up. */
     public void openCard(@NonNull Card card) {
         selectThing(EditModeDoor.thingOf(card), false, false);
@@ -991,7 +1071,7 @@ public final class EditModeController {
     public boolean hasChanges() {
         EditSession session = mSession;
         EditJournal journal = mJournal;
-        return (session != null && session.changeCount() > 0) || (journal != null && journal.size() > 0);
+        return (session != null && session.changeCount() > 0) || (journal != null && journal.changes() > 0);
     }
 
     /** How Back's question is put: {@code keep}, {@code discard} or {@code stay}, one of them once. */
@@ -1212,7 +1292,6 @@ public final class EditModeController {
         mDockLookRows = null;
         mDockAppearanceRows = null;
         mDockAppsRows = null;
-        mDockTitle = null;
         mDockColumn = null;
         mPanesCard = null;
         java.util.Arrays.fill(mCardTab, 0);
@@ -1222,9 +1301,9 @@ public final class EditModeController {
         mKeyboardSplitRows = null;
         mKeyboardOwnLookRows = null;
         mKeyboardBarLookRows = null;
-        mSplitOnlyGroups.clear();
-        mSplitOnlyNotes.clear();
-        mSplitOnlyDimmed = null;
+        mFramedOnlyGroups.clear();
+        mFramedOnlyNotes.clear();
+        mFramedOnlyDimmed = null;
         mRimDots.clear();
         mRimCustomDot = null;
         mRimField = null;
@@ -1556,17 +1635,19 @@ public final class EditModeController {
         if (mHost instanceof PanesHost && paneSettings() != null) {
             ((PanesHost) mHost).onPaneTap(() -> tapThing(ThingIds.WORKSPACE));
         }
-        for (ThingProvider provider : mThings.providers()) {
-            provider.attach(mJournal);
-            provider.listen(mThingsChanged);
-        }
+        mJournal.joining(() -> {
+            for (ThingProvider provider : mThings.providers()) {
+                provider.attach(mJournal);
+                provider.listen(mThingsChanged);
+            }
+        });
         return true;
     }
 
 
     /**
      * The Keyboard card, in two tabs. Layout: its Form (Docked alone under Trmx,
-     * {@link #keyboardFormRow}), then Size: Height, Key spacing and Bottom padding, with Width and
+     * {@link #keyboardFormRow}), then its sizes: Height, Key spacing and Bottom padding, with Width and
      * Floating height for Floating and Split gap for Split. Appearance: Opacity and Blur (the
      * keyboard's own, with Follow Global; the Dock's while Docked) and a way to the keyboard's style
      * page (theme, per-key colours, typeface). The keys' corners follow Global's Corner radius, so the
@@ -1581,9 +1662,7 @@ public final class EditModeController {
         card.setPadding(pad, pad, pad, pad / 2);
         scroll.addView(card);
 
-        TextView title = text(context, R.string.edit_mode_card_keyboard, 18,
-            com.google.android.material.R.attr.colorOnSurface);
-        card.addView(title);
+        nameCard(scroll, R.string.edit_mode_card_keyboard);
         // Appearance: Opacity and Blur (the keyboard's own, or on Docked, where the keyboard wears
         // the Control bar's look (one sheet), the bar's: KeyboardCardRules.wearsBarLook), then its style.
         LinearLayout appearance = tabGroup(context);
@@ -1606,31 +1685,19 @@ public final class EditModeController {
         setVisible(barLook, false);
         if (mHost instanceof KeyboardHost) {
             KeyboardHost links = (KeyboardHost) mHost;
-            // Keyboard style is a row whose end column holds the glyph that opens it.
-            LinearLayout style = new LinearLayout(context);
-            style.setOrientation(LinearLayout.HORIZONTAL);
-            style.setGravity(Gravity.CENTER_VERTICAL);
-            style.setMinimumHeight(dp(TOUCH_DP + 8));
-            style.addView(text(context, R.string.edit_mode_keyboard_style, 15,
-                com.google.android.material.R.attr.colorOnSurface),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            style.addView(endColumn(context, glyphButton(context, R.drawable.ic_ms_palette,
-                R.string.edit_mode_keyboard_style, view -> links.openKeyboardStyle())));
-            appearance.addView(style);
+            EditRows.KIT.door(context, appearance, R.string.edit_mode_keyboard_style)
+                .setOnClickListener(view -> links.openKeyboardStyle());
         }
         EditSession.Keyed keyed = paneSettings();
         if (keyed == null) {
             card.addView(appearance);
             return scroll;
         }
-        // Layout: Form, then the Size rows; what each form adds stands only while that form is worn.
+        // Layout: Form, then the sizes; what each form adds stands only while that form is worn.
         LinearLayout layout = tabGroup(context);
         if (keyed.get(EditSession.Keyed.KEYBOARD_FORM) != null) {
             labelled(context, layout, R.string.edit_mode_keyboard_form, keyboardFormRow(context, keyed));
         }
-        TextView size = sectionLabel(context, R.string.edit_mode_keyboard_size);
-        copyable(size, EditModeControls.idOfTitle(R.string.edit_mode_keyboard_size));
-        layout.addView(size);
         mRows.add(addSliderRow(context, layout,
             EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_HEIGHT), null, null,
             KEYBOARD_HEIGHT_MIN, KEYBOARD_HEIGHT_MAX, 5, R.string.edit_mode_percent,
@@ -1856,17 +1923,16 @@ public final class EditModeController {
         card.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(16);
         card.setPadding(pad, pad, pad, pad / 2);
-        card.addView(text(context, R.string.edit_mode_card_global, 18,
-            com.google.android.material.R.attr.colorOnSurface));
+        nameCard(scroll, R.string.edit_mode_card_global);
         EditSession.Keyed keyed = paneSettings();
 
         // Look: the filmstrip and its ask, Custom's rows while it is worn, then Depth and Shine.
         LinearLayout lookTab = tabGroup(context);
         View film = buildFilmstrip(context);
-        LinearLayout.LayoutParams filmParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        filmParams.topMargin = dp(CARD_FIRST_CONTROL_GAP_DP);
-        lookTab.addView(film, filmParams);
+        // The air over the tiles is inside their box, as much as under their names.
+        film.setPadding(0, dp(8), 0, dp(4));
+        lookTab.addView(film, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
         mAsk = buildAsk(context);
         lookTab.addView(mAsk);
         setVisible(mAsk, false);
@@ -1906,8 +1972,9 @@ public final class EditModeController {
         mRefractionRows = refraction;
         setVisible(refraction, refractionTunable());
 
-        // Shape (#499): Corner radius, the one Margin and Form, which belong to every Look; no pick
-        // moves them. This is the one place they are edited (spec one-bar-geometry-2026-12-13).
+        // Shape (#499): Corner radius and the one Margin, which belong to every Look; no pick moves
+        // them. This is the one place they are edited (spec one-bar-geometry-2026-12-13); the Dock's
+        // Form stands on the Dock's card.
         LinearLayout shapeTab = tabGroup(context);
         mRows.add(addSliderRow(context, shapeTab, EditSession.Setting.CORNERS, null, null, 0,
             CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
@@ -1917,11 +1984,6 @@ public final class EditModeController {
                 null, null, com.termux.app.controlbar.ControlBarPlacement.MIN_MARGIN_DP,
                 com.termux.app.controlbar.ControlBarPlacement.MAX_MARGIN_DP, 1, R.string.edit_mode_dp,
                 R.string.edit_mode_margin, () -> keyedNumber(keyed, EditSession.Keyed.MARGIN)));
-            labelled(context, shapeTab, R.string.dock_things_form, choiceRow(context, mFormChips,
-                EditSession.Keyed.DOCK_FORM,
-                new String[] {EditSession.Keyed.DOCK_DOCKED, EditSession.Keyed.DOCK_FLOATING},
-                new String[] {context.getString(R.string.appearance_form_docked),
-                    context.getString(R.string.appearance_form_floating)}));
             // Full screen hides Android's bars, so the top bar and the panes take their row.
             keyedSwitch(context, shapeTab, R.string.edit_mode_full_screen, EditSession.Keyed.FULL_SCREEN, false);
         }
@@ -1997,6 +2059,14 @@ public final class EditModeController {
         return scroll;
     }
 
+    /**
+     * The name of one of edit mode's own cards: spoken as the card opens, and nowhere on the card,
+     * whose lit icon in the strip already shows it. What a title took goes to the first row.
+     */
+    private static void nameCard(@NonNull View card, int nameRes) {
+        androidx.core.view.ViewCompat.setAccessibilityPaneTitle(card, card.getContext().getString(nameRes));
+    }
+
     /** An empty vertical group of rows: one tab's content ({@link #addTabs}). */
     @NonNull
     private static LinearLayout tabGroup(@NonNull Context context) {
@@ -2006,8 +2076,8 @@ public final class EditModeController {
     }
 
     /**
-     * Puts the tab row under {@code card}'s title (its first child) and {@code groups} after it, the
-     * tab {@link #mCardTab} holds for {@code which} standing. A tap switches the groups in place,
+     * Puts the tab row at {@code card}'s top and {@code groups} after it, the tab
+     * {@link #mCardTab} holds for {@code which} standing. A tap switches the groups in place,
      * writes the tab down for the carry, and asks the sheet to fit the new height.
      */
     @NonNull
@@ -2020,7 +2090,7 @@ public final class EditModeController {
             refresh();
             place();
         });
-        EditCardTabs.addTo(card, 1, tabs, dp(CARD_FIRST_CONTROL_GAP_DP));
+        EditCardTabs.addTo(card, 0, tabs, 0);
         for (View group : groups) card.addView(group);
         mTabs[which.ordinal()] = tabs;
         return tabs;
@@ -2192,8 +2262,7 @@ public final class EditModeController {
         card.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(16);
         card.setPadding(pad, pad, pad, pad / 2);
-        card.addView(text(context, R.string.edit_mode_card_wallpaper, 18,
-            com.google.android.material.R.attr.colorOnSurface));
+        nameCard(scroll, R.string.edit_mode_card_wallpaper);
         EditSession.Wallpaper wallpaper = mHost.wallpaper();
         if (wallpaper == null) return scroll;
 
@@ -2218,7 +2287,7 @@ public final class EditModeController {
         pictureRow.addView(picture);
 
         addWallpaperLooks(context, card);
-        panelFrom(context, card, 1);
+        panelFrom(context, card, 0);
         scroll.addView(card);
         return scroll;
     }
@@ -2360,8 +2429,7 @@ public final class EditModeController {
         card.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(16);
         card.setPadding(pad, pad, pad, pad / 2);
-        card.addView(text(context, R.string.edit_mode_card_home, 18,
-            com.google.android.material.R.attr.colorOnSurface));
+        nameCard(scroll, R.string.edit_mode_card_home);
         scroll.addView(card);
         EditSession.Home home = mHost.home();
         if (home == null) return scroll;
@@ -2671,7 +2739,7 @@ public final class EditModeController {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setBaselineAligned(false);
         ChipFit.even(row, false);
-        List<String> ids = com.termux.app.look.TrmxLooks.listed(mHost.looks().lookIds());
+        List<String> ids = mHost.looks().lookIds();
         for (int i = 0; i < ids.size(); i++) {
             String id = ids.get(i);
             LinearLayout cell = new LinearLayout(context);
@@ -2882,7 +2950,7 @@ public final class EditModeController {
             @Override public void onRevert() {
                 mSettle.restart();
                 EditJournal journal = mJournal;
-                if (journal != null && journal.revert() == EditJournal.RevertResult.REFUSED) {
+                if (journal != null && journal.revertAsStep() == EditJournal.RevertResult.REFUSED) {
                     android.widget.Toast.makeText(mHost.context(), R.string.edit_mode_revert_refused,
                         android.widget.Toast.LENGTH_SHORT).show();
                 }
@@ -4670,7 +4738,7 @@ public final class EditModeController {
             else showCardFor(mSelection.primary(), false);
         }
         EditJournal journal = mJournal;
-        int steps = journal == null ? 0 : journal.size();
+        int steps = journal == null ? 0 : journal.changes();
         int changes = Math.max(session.changeCount(), steps);
         bar.setChanges(changes, journal != null && journal.canUndo(), changes > 0);
         if (mThingStrip != null) {
@@ -4764,7 +4832,13 @@ public final class EditModeController {
         // Every ring stands wholly inside the miniature's rounded rect, its stroke too, except the bar's and
         // the status row's, which keep their gap outside a Dock flush with the screen.
         float edge = dp(OUTLINE_STROKE_DP) / 2f + dp(MiniatureGeometry.RING_EDGE_DP);
-        view.setOutlines(EditOutlines.insideOf(EditOutlines.ringsOnly(EditOutlines.of(scene, labels, mOpenCard)),
+        List<EditOutlines.Outline> outlines = EditOutlines.of(scene, labels, mOpenCard);
+        // Docked together the Dock and the keyboard are one sheet, and the keyboard's Appearance is
+        // the Dock's too: both are ringed, so a change to both is no surprise.
+        if (mOpenCard == Card.KEYBOARD && mKeyboardBarLookRows != null && mKeyboardBarLookRows.isShown()) {
+            outlines = EditOutlines.dockWithKeyboard(outlines);
+        }
+        view.setOutlines(EditOutlines.insideOf(EditOutlines.ringsOnly(outlines),
             screen, edge, pose.radiusPx, out));
         view.setAvoid(mOutlineAvoid, 0);
     }
@@ -5509,12 +5583,10 @@ public final class EditModeController {
     // ---------------------------------------------------------------- the Dock card
 
     /**
-     * The Dock card (the control bar, shown as Dock since #482), in two tabs, its title line and tab row
-     * made by the Dock things' section. Appearance: Opacity and Blur (the bar's own, with Follow Global;
-     * its Margin is Global's one Margin since #499), Form and the Dock's side in landscape. Layout: Cells across, Rows, Row
-     * height, Apps per page, the rail's side and the tools each place holds (tap to switch
-     * one on or off, hold and drag to reorder), then Reset and Copy. The rows this card builds stand in
-     * the section's groups ({@link com.termux.app.controlbar.dock.editor.DockThings.EditMode}).
+     * The Dock card (the control bar, shown as Dock since #482), one run of rows the Dock things'
+     * section lays out ({@link com.termux.app.controlbar.dock.editor.DockThings.EditMode}): the way to
+     * Edit Dock, Opacity and Blur (the bar's own, with Follow Global; its Margin is Global's one Margin
+     * since #499), Form, and the Dock's side and size in landscape.
      * Where status stands, how it looks and what it shows are the Status bar's card.
      */
     @NonNull
@@ -5524,15 +5596,13 @@ public final class EditModeController {
         card.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(16);
         card.setPadding(pad, pad, pad, pad / 2);
-        TextView title = text(context, R.string.edit_mode_card_control_bar, 18,
-            com.google.android.material.R.attr.colorOnSurface);
-        card.addView(title);
+        nameCard(scroll, R.string.edit_mode_card_control_bar);
         scroll.addView(card);
         EditSession.Bar bar = barSettings();
         if (bar == null) return scroll;
 
-        // Opacity and Blur are one view: the Dock section stands it under its own title line, and
-        // with no section (or while it is bare) it stands here under this title.
+        // Opacity and Blur are one view: the Dock section stands it under the way to Edit Dock, and
+        // with no section (or while it is bare) it stands here on its own.
         LinearLayout look = new LinearLayout(context);
         look.setOrientation(LinearLayout.VERTICAL);
         mRows.add(addOwnRow(context, look, TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY,
@@ -5540,17 +5610,22 @@ public final class EditModeController {
         mRows.add(addOwnRow(context, look, TrmxSurface.CONTROL_BAR, TrmxProperty.BLUR,
             R.string.edit_mode_blur));
         mDockLookRows = look;
-        mDockTitle = title;
         mDockColumn = card;
 
-        // Appearance goes on after Form with the Dock's side in landscape. Apps per page and
-        // the icons' rows are the Pinned apps item's: its form stands them. All are kept here and moved into
+        // Form and the Dock's side in landscape go under them. Apps per page and the icons' rows are the Pinned apps item's: its form stands them. All are kept here and moved into
         // each rebuild of the Dock's cards.
         LinearLayout appearanceExtras = tabGroup(context);
+        if (paneSettings() != null) {
+            labelled(context, appearanceExtras, R.string.dock_things_form, choiceRow(context, mFormChips,
+                EditSession.Keyed.DOCK_FORM,
+                new String[] {EditSession.Keyed.DOCK_DOCKED, EditSession.Keyed.DOCK_FLOATING},
+                new String[] {context.getString(R.string.appearance_form_docked),
+                    context.getString(R.string.appearance_form_floating)}));
+        }
         LinearLayout rail = new LinearLayout(context);
         rail.setOrientation(LinearLayout.HORIZONTAL);
-        String[] sides = {EditSession.Bar.RAIL_RIGHT, EditSession.Bar.RAIL_LEFT};
-        int[] sideNames = {R.string.edit_mode_rail_right, R.string.edit_mode_rail_left};
+        String[] sides = {EditSession.Bar.RAIL_LEFT, EditSession.Bar.RAIL_RIGHT};
+        int[] sideNames = {R.string.edit_mode_rail_left, R.string.edit_mode_rail_right};
         for (int i = 0; i < sides.length; i++) {
             String side = sides[i];
             mRailChips.add(new Chip(side, addChip(context, rail, context.getString(sideNames[i]),
@@ -5600,7 +5675,6 @@ public final class EditModeController {
 
         Thing dockThing = mThings.find(ThingIds.DOCK);
         if (mDockSection != null && dockThing != null) {
-            title.setVisibility(View.GONE);
             card.addView(mDockSection.build(context, dockThing), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
@@ -5610,8 +5684,8 @@ public final class EditModeController {
     }
 
     /**
-     * Opacity and Blur stand under the Dock card's title: when the Dock section left them out (it is
-     * bare, with no Dock to arrange) they stand under the card's own title instead.
+     * When the Dock section left Opacity and Blur out (it is bare, with no Dock to arrange) they
+     * stand on the card itself instead.
      */
     private void standLookRowsIfBare() {
         LinearLayout look = mDockLookRows;
@@ -5620,18 +5694,16 @@ public final class EditModeController {
     }
 
     /**
-     * The Dock card with no grid section (no Dock to arrange): its own tab row under the card's
-     * title, Appearance holding Opacity, Blur and the Dock's side in landscape, Layout the rows edit mode keeps.
+     * The Dock card with no grid section (no Dock to arrange): its own tab row, Appearance holding
+     * Opacity, Blur, Form and the Dock's side in landscape, Layout the rows edit mode keeps.
      */
     private void standBareDockTabs() {
         LinearLayout look = mDockLookRows;
-        View title = mDockTitle;
         LinearLayout column = mDockColumn;
         LinearLayout appearanceExtras = mDockAppearanceRows;
         LinearLayout layoutExtras = mDockAppsRows;
-        if (look == null || title == null || column == null || appearanceExtras == null
+        if (look == null || column == null || appearanceExtras == null
             || layoutExtras == null || look.getParent() != null) return;
-        title.setVisibility(View.VISIBLE);
         // The apps rows may still stand in a Pinned apps form put away since.
         if (layoutExtras.getParent() instanceof ViewGroup) ((ViewGroup) layoutExtras.getParent()).removeView(layoutExtras);
         if (appearanceExtras.getParent() instanceof ViewGroup) ((ViewGroup) appearanceExtras.getParent()).removeView(appearanceExtras);
@@ -5647,13 +5719,13 @@ public final class EditModeController {
             R.string.edit_mode_tab_layout}, appearance, layout);
     }
 
-    /** The Dock's own look rows (Opacity, Blur) for the Dock section's title line to stand them under, or null. */
+    /** The Dock's own look rows (Opacity, Blur) for the Dock section to stand, or null. */
     @Nullable
     public View dockLookRows() {
         return mDockLookRows;
     }
 
-    /** The Dock card's side-in-landscape row, kept for the Dock's cards to stand. */
+    /** The Dock card's Form and side-in-landscape rows, kept for the Dock's cards to stand. */
     @Nullable public View dockAppearanceRows() {
         return mDockAppearanceRows;
     }
@@ -5699,15 +5771,16 @@ public final class EditModeController {
     @Nullable private LinearLayout mDockLookRows;
     @Nullable private LinearLayout mDockAppearanceRows;
     @Nullable private LinearLayout mDockAppsRows;
-    @Nullable private View mDockTitle;
     @Nullable private LinearLayout mDockColumn;
 
-    /** The Dock card as the settings hold it: the rail's side and the apps per page. */
+    /** The Dock card as the settings hold it: its Form, the rail's side and the apps per page. */
     private void refreshBar(int accent) {
         EditSession.Bar bar = barSettings();
         if (bar == null) return;
         if (mOpenCard == Card.BAR) {
             for (Chip chip : mRailChips) showChip(chip.view, chip.value.equals(bar.railSide()), accent);
+            EditSession.Keyed keyed = paneSettings();
+            if (keyed != null) for (Chip chip : mFormChips) showKeyedChip(chip, keyed, accent);
         }
         // The Pinned apps item's rows stand in its form on the Layout tab, where no card is open:
         // they are kept true whenever the Dock is what is worked on.
@@ -5737,10 +5810,10 @@ public final class EditModeController {
      * named as the Global card's are. Look: Opacity and Blur (the panes' own, with Follow Global),
      * Rim colour, Wallpaper tint, Unfocused dim, and the Screen effect, which lies over every pane
      * and the bars. Shape: Corner radius (the panes' own, with Follow Global), Padding between panes
-     * (Global's Margin is the air at the screen's edges), the Title bar's side and where the
-     * Workspaces stand. Terminal: the terminals' text size, font and cursor, written where Settings
+     * (Global's Margin is the air at the screen's edges), the Title bar's side, whether a terminal or a
+     * Display alone in its window keeps its frame, and where the Workspaces stand. Terminal: the terminals' text size, font and cursor, written where Settings
      * writes them, so every terminal wears them as the card changes. Display: the Display's scale,
-     * frame, touch and keyboard.
+     * touch and keyboard.
      */
     @NonNull
     private View buildPanesCard(@NonNull Context context) {
@@ -5749,8 +5822,7 @@ public final class EditModeController {
         card.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(16);
         card.setPadding(pad, pad, pad, pad / 2);
-        card.addView(text(context, R.string.edit_mode_card_windows, 18,
-            com.google.android.material.R.attr.colorOnSurface));
+        nameCard(scroll, R.string.edit_mode_card_windows);
         scroll.addView(card);
         EditSession.Keyed keyed = paneSettings();
         if (keyed == null) return scroll;
@@ -5762,18 +5834,22 @@ public final class EditModeController {
         mRows.add(addOwnRow(context, look, TrmxSurface.WINDOWS, TrmxProperty.BLUR,
             R.string.edit_mode_blur));
         // What a bare window wears none of: dimmed while one stands in front, still movable.
-        LinearLayout framesLook = splitOnlyGroup(context, look);
+        LinearLayout framesLook = framedOnlyGroup(context, look);
         addRimColourRow(context, framesLook);
         addWorkspaceTint(context, framesLook);
         mRows.add(addSliderRow(context, framesLook,
             EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), null, null, 0, 60, 5,
             R.string.edit_mode_percent, R.string.edit_mode_unfocused_dim,
             () -> keyedNumber(keyed, EditSession.Keyed.UNFOCUSED_DIM)));
-        splitOnlyNote(context, look);
+        framedOnlyNote(context, look);
         if (com.termux.app.terminal.PaneRetroEffect.available()) addEffectRows(context, look, keyed);
 
+        // A terminal alone in its window goes bare unless its switch is on (2026-12-16), a Linux app
+        // or the Display likewise: both stand over the rows only a framed window wears.
         LinearLayout shape = tabGroup(context);
-        LinearLayout framesShape = splitOnlyGroup(context, shape);
+        keyedSwitch(context, shape, R.string.edit_mode_frame_single_terminal, EditSession.Keyed.FRAME_SINGLE_PANE, true);
+        keyedSwitch(context, shape, R.string.edit_mode_frame_single_display, EditSession.Keyed.FRAME_SINGLE_DISPLAY, true);
+        LinearLayout framesShape = framedOnlyGroup(context, shape);
         // The windows' Corners follow Global's until moved; the marker puts them back.
         EditSession.Setting paneCorners = EditSession.Setting.keyedNumber(EditSession.Keyed.PANE_CORNERS);
         Follow paneCornersFollow = new Follow() {
@@ -5796,15 +5872,13 @@ public final class EditModeController {
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_TILE_GAP,
             1, R.string.edit_mode_dp, R.string.edit_mode_gap,
             () -> keyedNumber(keyed, EditSession.Keyed.TILE_GAP)));
-        splitOnlyNote(context, shape);
+        framedOnlyNote(context, shape);
         labelled(context, shape, R.string.edit_mode_title_bar,
             choiceRow(context, mTitleBarChips, EditSession.Keyed.TITLE_BAR,
                 new String[] {"top", "bottom", "off"}, new String[] {
                     context.getString(R.string.edit_mode_title_bar_top),
                     context.getString(R.string.edit_mode_title_bar_bottom),
                     context.getString(R.string.edit_mode_title_bar_off)}));
-        // A terminal alone in its window goes bare unless this is on (2026-12-16); a Display's is on its tab.
-        keyedSwitch(context, shape, R.string.edit_mode_frame_single_terminal, EditSession.Keyed.FRAME_SINGLE_PANE, true);
         // Where the Workspaces stand against Home: the setting Settings has, switched here too.
         if (keyed.get(EditSession.Keyed.WORKSPACES_PLACE) != null) {
             labelled(context, shape, R.string.edit_mode_workspaces_place,
@@ -5856,28 +5930,28 @@ public final class EditModeController {
         return scroll;
     }
 
-    /** The Workspace card's rows for frames, which a bare window wears none of ({@link #refreshSplitOnly}). */
-    @NonNull private final List<View> mSplitOnlyGroups = new ArrayList<>();
+    /** The Workspace card's rows for frames, which a bare window wears none of ({@link #refreshFramedOnly}). */
+    @NonNull private final List<View> mFramedOnlyGroups = new ArrayList<>();
     /** The line under them that says so, shown while they are dimmed. */
-    @NonNull private final List<View> mSplitOnlyNotes = new ArrayList<>();
+    @NonNull private final List<View> mFramedOnlyNotes = new ArrayList<>();
     /** Whether they show dimmed now; null before the first refresh. */
-    @Nullable private Boolean mSplitOnlyDimmed;
+    @Nullable private Boolean mFramedOnlyDimmed;
 
-    /** A group in {@code tab} for rows only framed (split) windows wear. */
+    /** A group in {@code tab} for rows only framed windows wear. */
     @NonNull
-    private LinearLayout splitOnlyGroup(@NonNull Context context, @NonNull LinearLayout tab) {
+    private LinearLayout framedOnlyGroup(@NonNull Context context, @NonNull LinearLayout tab) {
         LinearLayout group = new LinearLayout(context);
         group.setOrientation(LinearLayout.VERTICAL);
         tab.addView(group, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        mSplitOnlyGroups.add(group);
+        mFramedOnlyGroups.add(group);
         return group;
     }
 
-    /** "Shows on split windows.", under a {@link #splitOnlyGroup}; gone until they dim. */
-    private void splitOnlyNote(@NonNull Context context, @NonNull LinearLayout tab) {
+    /** "Shows on windows with a frame.", under a {@link #framedOnlyGroup}; gone until they dim. */
+    private void framedOnlyNote(@NonNull Context context, @NonNull LinearLayout tab) {
         TextView note = new TextView(context);
-        note.setText(R.string.edit_mode_split_windows_only);
+        note.setText(R.string.edit_mode_framed_windows_only);
         note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         note.setTextColor(MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFB0B0B0));
@@ -5885,21 +5959,21 @@ public final class EditModeController {
         note.setVisibility(View.GONE);
         tab.addView(note, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        mSplitOnlyNotes.add(note);
+        mFramedOnlyNotes.add(note);
     }
 
     /**
      * Dims the rows for frames while a bare window stands in front (spec bare-window-glass
-     * 2026-12-17): still movable, for split windows, the line under them saying so. A change while
+     * 2026-12-17): still movable, for framed windows, the line under them saying so. A change while
      * the card shows fades them over the window's own change; the first refresh sets them.
      */
-    private void refreshSplitOnly() {
+    private void refreshFramedOnly() {
         boolean dim = mHost instanceof PanesHost && ((PanesHost) mHost).bareWindowInFront();
-        if (mSplitOnlyDimmed != null && mSplitOnlyDimmed == dim) return;
-        boolean fade = mSplitOnlyDimmed != null;
-        mSplitOnlyDimmed = dim;
+        if (mFramedOnlyDimmed != null && mFramedOnlyDimmed == dim) return;
+        boolean fade = mFramedOnlyDimmed != null;
+        mFramedOnlyDimmed = dim;
         float alpha = dim ? DISABLED_ALPHA : 1f;
-        for (View group : mSplitOnlyGroups) {
+        for (View group : mFramedOnlyGroups) {
             group.animate().cancel();
             if (fade && group.isAttachedToWindow()) {
                 group.animate().alpha(alpha).setDuration(com.termux.app.tiling.desktop.StackMotion.MOVE_MS).start();
@@ -5907,19 +5981,18 @@ public final class EditModeController {
                 group.setAlpha(alpha);
             }
         }
-        for (View note : mSplitOnlyNotes) setVisible(note, dim);
+        for (View note : mFramedOnlyNotes) setVisible(note, dim);
     }
 
     /** The window in front turned bare or framed: the Workspace card's rows follow. */
     public void bareWindowChanged() {
-        if (mOpenCard == Card.WINDOWS) refreshSplitOnly();
+        if (mOpenCard == Card.WINDOWS) refreshFramedOnly();
     }
 
     /**
-     * The Workspace card's Display tab (developer, 2026-12-12): the Display's scale, whether it
-     * keeps its frame alone in a window, its touch and keyboard, these written where Settings ›
-     * Linux apps › Display writes them. A row whose setting has nothing to show (Auto keyboard
-     * before Linux apps are set up) is left out.
+     * The Workspace card's Display tab (developer, 2026-12-12): the Display's scale, its touch and
+     * keyboard, these written where Settings › Linux apps › Display writes them. A row whose setting
+     * has nothing to show (Auto keyboard before Linux apps are set up) is left out.
      */
     @NonNull
     private LinearLayout displayTab(@NonNull Context context, @NonNull EditSession.Keyed keyed) {
@@ -5932,7 +6005,6 @@ public final class EditModeController {
                 R.string.edit_mode_display_scale,
                 () -> keyedNumber(keyed, EditSession.Keyed.DISPLAY_SCALE)));
         }
-        keyedSwitch(context, tab, R.string.edit_mode_frame_single_display, EditSession.Keyed.FRAME_SINGLE_DISPLAY, true);
         if (keyed.get(EditSession.Keyed.TOUCH_MODE) != null) {
             labelled(context, tab, R.string.settings_x11_touch_mode_title,
                 choiceRow(context, mDisplayChips, EditSession.Keyed.TOUCH_MODE,
@@ -5969,39 +6041,10 @@ public final class EditModeController {
     private void addFontRow(@NonNull Context context, @NonNull LinearLayout group,
                             @NonNull EditSession.Keyed keyed) {
         if (keyed.get(EditSession.Keyed.FONT) == null) return;
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(TOUCH_DP + 8));
-        row.setBackgroundResource(selectableBorderless(context));
-        row.addView(text(context, R.string.edit_mode_font, 15,
-            com.google.android.material.R.attr.colorOnSurface),
-            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView name = new TextView(context);
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        name.setTextColor(MaterialColors.getColor(context,
-            androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8));
-        name.setSingleLine(true);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        name.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-        android.graphics.drawable.Drawable chevron = androidx.core.content.ContextCompat.getDrawable(
-            context, R.drawable.ic_editor_chevron_right);
-        if (chevron != null) {
-            chevron = chevron.mutate();
-            chevron.setTint(name.getCurrentTextColor());
-            int size = dp(18);
-            chevron.setBounds(0, 0, size, size);
-            name.setCompoundDrawablesRelative(null, null, chevron, null);
-            name.setCompoundDrawablePadding(dp(2));
-        }
-        row.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        row.setContentDescription(context.getString(R.string.edit_mode_font));
-        row.setOnClickListener(view -> {
+        TextView name = EditRows.KIT.valueDoor(context, group, context.getString(R.string.edit_mode_font), view -> {
             if (mHost instanceof PanesHost) ((PanesHost) mHost).openFonts();
         });
-        copyable(row, EditModeControls.idOfTitle(R.string.edit_mode_font));
-        group.addView(row);
+        copyable((View) name.getParent(), EditModeControls.idOfTitle(R.string.edit_mode_font));
         mFontName = name;
         mFontNames.clear();
         if (mHost instanceof PanesHost) {
@@ -6020,7 +6063,7 @@ public final class EditModeController {
         String shown = id instanceof String && !((String) id).isEmpty()
             ? (mFontNames.containsKey(id) ? mFontNames.get(id) : (String) id)
             : name.getContext().getString(R.string.edit_mode_font_default);
-        setText(name, shown);
+        EditRows.KIT.showValue(name, shown);
     }
 
     // ---- Rim colour: three theme roles and a custom colour
@@ -6286,7 +6329,7 @@ public final class EditModeController {
         EditSession.Keyed keyed = paneSettings();
         if (keyed == null || mOpenCard != Card.WINDOWS) return;
         refreshRimDots(mHost.context(), keyed, accent);
-        refreshSplitOnly();
+        refreshFramedOnly();
         refreshFontName(keyed);
         for (Chip chip : mTitleBarChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mDisplayChips) showKeyedChip(chip, keyed, accent);
@@ -6579,7 +6622,6 @@ public final class EditModeController {
         EditSession.Keyed keyed = paneSettings();
         if (keyed != null) {
             for (Chip chip : mContrastChips) showKeyedChip(chip, keyed, accent);
-            for (Chip chip : mFormChips) showKeyedChip(chip, keyed, accent);
             for (Chip chip : mSchemeChips) showKeyedChip(chip, keyed, accent);
             refreshKeyedSwitches(keyed);
         }
@@ -6661,7 +6703,6 @@ public final class EditModeController {
             case TrmxLooks.TINTED: return context.getString(R.string.termux_surface_preset_stock);
             case TrmxLooks.SOLID: return context.getString(R.string.termux_surface_preset_solid);
             case TrmxLooks.PRISM: return context.getString(R.string.edit_mode_look_prism);
-            case TrmxLooks.MINIMAL: return context.getString(R.string.edit_mode_look_minimal);
             case TrmxLookStore.CUSTOM: return context.getString(R.string.termux_surface_preset_custom);
             default: return lookId;
         }

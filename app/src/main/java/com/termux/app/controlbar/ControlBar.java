@@ -16,7 +16,6 @@ import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
-import com.termux.app.controlbar.dock.MinimalDock;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -67,10 +66,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         long frontFocusedPaneId();
 
-        /** How many panes the Workspace right after Home holds, whichever place is in front. */
-        default int nextWorkspacePanes() {
-            return 0;
-        }
 
         /** The windows of the Workspace in front, as its miniatures draw them; empty on Home. */
         @NonNull default List<com.termux.app.tiling.Windows.Shape> frontWindows() {
@@ -381,7 +376,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             @NonNull @Override public Place front() { return desktop.front(); }
             @NonNull @Override public List<TilingPane> frontPanes() { return desktop.frontPanes(); }
-            @Override public int nextWorkspacePanes() { return desktop.nextWorkspacePanes(); }
             @Nullable @Override public TilingPane frontMainPane() { return desktop.frontMainPane(); }
             @Override public long frontFocusedPaneId() { return desktop.frontFocusedPaneId(); }
             @Nullable @Override public String frontName() { return desktop.frontName(); }
@@ -1763,21 +1757,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncButtonRows();
     }
 
-    /** Minimal is worn: a Workspace's layouts are drawn as {@link MinimalDock} says. */
-    private boolean mMinimal;
-    /** The Workspace last in front held one pane at most; before one was, the Workspace Home leads to. */
-    private boolean mAlone;
-    /** A Workspace has been in front, so {@link #mAlone} is its own answer. */
-    private boolean mAloneSeen;
-
-    /** Whether the Minimal Look is worn; the layouts themselves stay as they are stored. */
-    public void setMinimal(boolean minimal) {
-        if (mMinimal == minimal) return;
-        mMinimal = minimal;
-        syncButtonRows();
-        syncAzRow();
-    }
-
     /** A keyboard is up (the launcher's or the phone's own), or none is: which rows show. */
     public void setTyping(boolean typing) {
         mView.setTyping(typing);
@@ -2151,14 +2130,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void syncStage() {
         DockLayoutKind kind = mStageKind;
         if (kind == null) return;
-        DockLayout staged = mStagePreview != null ? mStagePreview : storedLayout(kind);
+        DockLayout staged = mStagePreview != null ? mStagePreview : dockLayout(kind);
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME);
         // A steady layout stands keyboard-down: the rows it shows at rest, at their stored indices
         // (the editor's spots name the stored rows, so the miniature is not built from atRest()).
         boolean typing = mStageTyping && (staged == null || !staged.steady());
         DockButtonRows rows = stagedRows(staged, typing, place);
         // The Dock stands still under a carry: a row does not shrink because its tallest item is held.
-        if (mStagePreview != null) rows.takeHeights(stagedRows(storedLayout(kind), typing, place));
+        if (mStagePreview != null) rows.takeHeights(stagedRows(dockLayout(kind), typing, place));
         mView.setStaged(true, stageRows(kind));
         mView.setPinnedLook(staged == null ? PinnedLook.DEFAULT : staged.look());
         syncFrequentApps(false);
@@ -2326,16 +2305,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (kind == mDockKind) mView.setDockPage(sDockPages[kind.ordinal()]);
     }
 
-    /** {@code kind}'s layout as the Dock draws it, or null while there is none to read. */
     @Nullable
-    public DockLayout dockLayout(@NonNull DockLayoutKind kind) {
-        DockLayout stored = storedLayout(kind);
-        return stored == null || !mMinimal || kind == DockLayoutKind.HOME ? stored
-            : MinimalDock.of(stored, mAlone);
-    }
-
-    @Nullable
-    private DockLayout storedLayout(@NonNull DockLayoutKind kind) {
+    private DockLayout dockLayout(@NonNull DockLayoutKind kind) {
         DockLayouts layouts = mDockLayouts;
         try {
             return layouts == null ? null : layouts.of(kind);
@@ -2756,13 +2727,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.modes.refresh();
         ControlBarFront front = front();
         syncPills(front);
-        // On Home the last Workspace's answer stands; before any was in front, the next one's.
-        if (!front.home) {
-            mAlone = front.panes.size() <= 1;
-            mAloneSeen = true;
-        } else if (!mAloneSeen) {
-            mAlone = mDesktop.nextWorkspacePanes() <= 1;
-        }
         ControlBarRows rows = ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
         // Full screen: the pane's menu (with Leave full screen) first, whatever the form keeps.
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);
@@ -3024,7 +2988,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         java.util.Map<DockLayoutKind, List<LauncherAppEntry>> ranked = new java.util.EnumMap<>(DockLayoutKind.class);
         if (mFrequentHost == null) return ranked;
         for (DockLayoutKind kind : DockLayoutKind.values()) {
-            DockLayout layout = storedLayout(kind);
+            DockLayout layout = dockLayout(kind);
             if (layout == null) continue;
             boolean holds = false;
             for (com.termux.app.controlbar.dock.DockRow row : layout.rows()) {

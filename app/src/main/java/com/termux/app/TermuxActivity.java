@@ -3031,6 +3031,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logDebug(LOG_TAG, "onStart");
     
         if (mIsInvalidState) return;
+        if (mLiveWallpaperHost != null) mLiveWallpaperHost.onWindowBack();
         // Clears what the removed live wallpaper left behind: a stored choice, a black lock screen.
         com.termux.app.chrome.wallpaper.WallpaperSlots.dropRetiredLiveWallpapers(this);
 
@@ -16503,11 +16504,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         String depthMake = intent.getStringExtra(com.termux.app.chrome.wallpaper.DepthEffects.EXTRA_MAKE);
         intent.removeExtra(com.termux.app.chrome.wallpaper.DepthEffects.EXTRA_MAKE);
         com.termux.app.chrome.wallpaper.DepthEffects.offerResume(depthMake);
-        com.termux.app.editmode.EditModeController.Card card =
-            extra == null ? null : com.termux.app.editmode.EditModeDoor.cardOf(extra);
         // A cold start delivers the intent before the window's layers are built.
         View root = findViewById(R.id.activity_termux_root_view);
-        Runnable open = () -> mEditMode.open(card);
+        Runnable open = () -> mEditMode.openAt(extra);
         if (root != null) root.post(open);
         else open.run();
     }
@@ -18288,10 +18287,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // the sheets' glass is built with: read again first (nothing when they did not
                 // move); the rest of the chrome redresses with the apply asked for below, once a frame.
                 if (mChrome != null) syncFancierGlassLook();
-                if (mControlBar != null) {
-                    mControlBar.setMinimal(wearsMinimal());
-                    mControlBar.restyle();
-                }
+                if (mControlBar != null) mControlBar.restyle();
                 if (mTilingDesktop != null) applyPaneLook();
                 if (mChrome == null) return;
                 // A fixed scheme's text stands on the windows' own Opacity and Tint.
@@ -19539,15 +19535,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private boolean azJoinsBarIn(@NonNull com.termux.app.controlbar.dock.DockLayoutKind kind) {
-        com.termux.app.controlbar.dock.DockLayout drawn = mControlBar == null ? null : mControlBar.dockLayout(kind);
         return mPreferences != null && mAzJoinedRowView != null
             && com.termux.app.controlbar.dock.AzEdgeMigration.BOTTOM.equals(
-                com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(drawn != null ? drawn
-                    : com.termux.app.controlbar.dock.DockLayoutStore.shared(this).current().of(kind)));
-    }
-
-    private boolean wearsMinimal() {
-        return com.termux.app.look.TrmxLooks.MINIMAL.equals(trmxLooks().look());
+                com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(
+                    com.termux.app.controlbar.dock.DockLayoutStore.shared(this).current().of(kind)));
     }
 
     /**
@@ -22234,6 +22225,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * open on its card, so Back from Settings lands where it left. Cleared when the window starts again.
      */
     private boolean mEditSettingsTrip;
+
+    /** The Wallpaper card's Live blur row: its setting, under Settings › System. */
+    private void openLiveBlurSetting() {
+        mEditSettingsTrip = ActivityUtils.startActivity(this, SettingsActivity.createFragmentIntent(this,
+            com.termux.app.fragments.settings.trmx.TrmxSettingsGroupFragment.SystemGroup.class,
+            R.string.trmx_settings_group_system, null, com.termux.app.settings.LiveBlurSettingAdapter.ID)) == null;
+    }
 
     private void openSettingsHome() {
         ActivityUtils.startActivity(this, com.termux.app.activities.SettingsDoor.plain(this));
@@ -25761,7 +25759,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // video or shader preview is one Undo step.
                 if (bare) {
                     picker.forCard();
-                    liveHost.forCard();
+                    liveHost.forCard(com.termux.app.editmode.EditRows.KIT, TermuxActivity.this::openLiveBlurSetting);
                     // A photo that came back while this page was loading is its pick.
                     com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState waiting = mWaitingPhoto;
                     mWaitingPhoto = null;
@@ -32031,6 +32029,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             (com.termux.app.launcher.widget.WidgetPaneView) view, mWidgetHostController,
             new com.termux.app.launcher.widget.WidgetPaneController.Host() {
                 @Override public boolean reducedMotion() { return isReducedMotionEnabled(); }
+                @Nullable @Override public com.termux.app.overview.PagesJournal visitPages() {
+                    return mPagesSheet == null ? null : mPagesSheet.journal();
+                }
                 // Over the dock the page offers no cell: an app from the drawer let go there is
                 // pinned by the dock's row (dockDrop), never put on the page.
                 @Override public boolean isOverDock(float rawX, float rawY) {
@@ -32313,7 +32314,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home's widgets are one edit mode's first things (registered once; edit mode attaches them while open).
         mEditMode.registerProvider(mWidgetPaneController.thingProvider());
         // The pinch in: the pages view over edit mode (reorder, add, go in, hold), its steps in the journal.
-        final com.termux.app.overview.PagesSheet pagesSheet = new com.termux.app.overview.PagesSheet(this,
+        final com.termux.app.overview.PagesSheet pagesSheet = mPagesSheet = new com.termux.app.overview.PagesSheet(this,
             new PagesHost(), new com.termux.app.overview.PagesSheet.Layer() {
                 @Override public boolean add(@NonNull View view) { return mEditMode.addPagesLayer(view); }
                 @Override public void remove(@NonNull View view) { mEditMode.removePagesLayer(view); }
@@ -35949,6 +35950,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         refreshPageGlyphs();
     }
 
+    /** The pages view over edit mode; null before Home's widgets are set up. */
+    @Nullable private com.termux.app.overview.PagesSheet mPagesSheet;
     @Nullable private com.termux.app.things.PinchWatch mPagesPinch;
 
     /** What the pinch pages view reads and changes: Home's pages through the wall, Workspaces through the desktop. */
@@ -36513,7 +36516,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }, apps::warmAsync);
         // A Dock key on Home goes to the floating terminal holding the focus there.
         mControlBar.setHomeKeyTarget(() -> mPaneController != null && mPaneController.focusedHomeFloat() != null);
-        mControlBar.setMinimal(wearsMinimal());
         mControlBar.setDockLayouts(dockLayouts.current());
         // Dock buttons send through the old extra-keys strip's sender and open apps as pins do.
         mControlBar.setDockSender(new com.termux.app.controlbar.ControlBar.DockSender() {

@@ -66,7 +66,7 @@ public class HomeItemUndoTest {
         assertEquals(1, repository.pageCount());
     }
 
-    /** Its cell and its key taken since: the nearest free cell, under a new key. */
+    /** Its cell taken since: the nearest free cell, under its own key, which nothing else was given. */
     @Test
     public void aTakenCellSendsItToTheNearestFreeOne() {
         LauncherWidgetRepository repository = home();
@@ -74,18 +74,18 @@ public class HomeItemUndoTest {
         assertTrue(repository.removeRecord(-2));
         LauncherWidgetRecord mail = repository.addAppAt(MAIL, 0, cell(1, 0), label("Mail"));
         assertNotNull(mail);
-        assertEquals(-2, mail.appWidgetId);
+        assertEquals(-3, mail.appWidgetId);
 
         HomeItemUndo.Result result = HomeItemUndo.restore(repository,
             new HomeItemUndo.Snapshot(clock, false));
 
         assertNotNull(result);
-        assertEquals(-3, result.record.appWidgetId);
-        LauncherWidgetRecord back = repository.get(-3);
+        assertEquals(-2, result.record.appWidgetId);
+        LauncherWidgetRecord back = repository.get(-2);
         assertNotNull(back);
         assertEquals(cell(2, 0), back.cell);
         assertEquals(CLOCK.packageName, back.appRef().packageName);
-        assertEquals("Mail", repository.get(-2).appLabel());
+        assertEquals("Mail", repository.get(-3).appLabel());
     }
 
     @Test

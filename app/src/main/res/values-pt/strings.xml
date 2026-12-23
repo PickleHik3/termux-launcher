@@ -3032,10 +3032,10 @@
     <string name="help_topic_appearance_title">Modo de edição</string>
     <string name="help_topic_appearance_summary">O modo de edição muda a aparência do launcher na própria tela.</string>
     <string name="help_topic_appearance_action">Segure um ponto vazio do Início, toque em Editar e toque no que quer mudar.</string>
-    <string name="help_topic_appearance_step1">Em Global, toque em Mínimo, Cristal, Fosco, Tingido, Sólido, Prisma ou Próprio.</string>
+    <string name="help_topic_appearance_step1">Em Global, toque em Cristal, Fosco, Tingido, Sólido, Prisma ou Próprio.</string>
     <string name="help_topic_appearance_step2">Opacidade, Desfoque e Tom ficam abaixo de cada Look.</string>
     <string name="help_topic_appearance_back">Desfazer volta uma mudança, Reverter descarta todas, e Concluído as mantém.</string>
-    <string name="help_topic_appearance_aliases">modo de edição, editar, aparência, look, mínimo, minimalista, transparente, fosco, tingido, sólido, prisma, personalizado, vidro, desfoque, cores, editor, personalizar</string>
+    <string name="help_topic_appearance_aliases">modo de edição, editar, aparência, look, transparente, fosco, tingido, sólido, prisma, personalizado, vidro, desfoque, cores, editor, personalizar</string>
     <string name="help_topic_themes_title">Cores, fontes e papel de parede</string>
     <string name="help_topic_themes_summary">Escolha as cores, o papel de parede e as fontes do launcher.</string>
     <string name="help_topic_themes_action">Cores, papel de parede e ícones ficam no modo de edição; as fontes do terminal, em Configurações, Workspace, Fontes do terminal.</string>
@@ -3174,7 +3174,7 @@
     <string name="help_term_keyboard_swipe_title">Alça do teclado</string>
     <string name="help_term_keyboard_swipe_definition">Toque ou arraste a alça no topo do teclado para fechá-lo; puxe para cima a borda visível para trazê-lo de volta.</string>
     <string name="help_term_look_title">Look</string>
-    <string name="help_term_look_definition">Como o vidro aparece: Mínimo, Cristal, Fosco, Tingido, Sólido, Prisma ou o seu Próprio.</string>
+    <string name="help_term_look_definition">Como o vidro aparece: Cristal, Fosco, Tingido, Sólido, Prisma ou o seu Próprio.</string>
     <string name="help_term_style_title">Encaixado ou Flutuante</string>
     <string name="help_term_style_definition">Encaixado encosta o Dock nas laterais e na base da tela; Flutuante faz dele um cartão com margem em volta.</string>
     <string name="help_term_dictation_title">Ditado</string>

@@ -760,6 +760,11 @@ public final class DepthEffects implements ThingProvider, AddTarget, EditWallpap
         mDraft.change(next, mSteps);
     }
 
+    @Override public void putOpeningBack() {
+        DepthDraft.Values saved = mDraft.saved();
+        if (saved != null) change(saved);
+    }
+
     /** A slider moving: shows {@code next}; {@link #settle} makes the step. */
     @MainThread
     void preview(@NonNull DepthDraft.Values next) {

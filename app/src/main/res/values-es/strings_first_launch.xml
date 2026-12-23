@@ -8,7 +8,6 @@
     <string name="first_launch_look_name">Apariencia</string>
     <string name="first_launch_done">Listo</string>
     <string name="first_launch_look_title">Hazlo tuyo</string>
-    <string name="first_launch_look_minimal_line">Mínimo deja cortos el Dock y la fila superior alrededor de una terminal. Otro Look lo devuelve todo.</string>
     <string name="first_launch_look_line_updater">Esto reemplaza el aspecto que tienes ahora. El cristal, las esquinas y el tinte parten del Look que elijas. Tu fondo de pantalla, tus páginas y tus diseños se quedan.</string>
     <string name="first_launch_look_wallpaper">Desenfocar tu fondo de pantalla</string>
     <string name="first_launch_look_wallpaper_line">Android pide antes acceso al almacenamiento. Sin él, las barras se ven lisas.</string>

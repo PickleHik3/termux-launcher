@@ -11,6 +11,9 @@ import android.os.Build;
 
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 
+import com.termux.app.editmode.EditModeController;
+import com.termux.app.editmode.EditModeDoor;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -131,18 +134,18 @@ public class TrmxSettingsIndexTest {
     @Test
     public void opacityFindsTheBarsKeyboardsAndWindowsControlsEachWithItsCard() {
         List<TrmxSettingsSearch.Entry> hits = TrmxSettingsIndex.build(context).search("opacity", 40);
-        java.util.Map<String, String> cards = new java.util.HashMap<>();
+        java.util.Map<String, EditModeController.Card> cards = new java.util.HashMap<>();
         for (TrmxSettingsSearch.Entry hit : hits) {
-            if (hit.kind == TrmxSettingsSearch.Kind.EDIT_MODE) cards.put(hit.id, hit.card);
+            if (hit.kind == TrmxSettingsSearch.Kind.EDIT_MODE) cards.put(hit.id, EditModeDoor.cardOf(hit.card));
         }
-        assertEquals("BAR", cards.get("look.control-bar.opacity"));
-        assertEquals("KEYBOARD", cards.get("look.keyboard.opacity"));
-        assertEquals("WINDOWS", cards.get("look.windows.opacity"));
+        assertEquals(EditModeController.Card.BAR, cards.get("look.control-bar.opacity"));
+        assertEquals(EditModeController.Card.KEYBOARD, cards.get("look.keyboard.opacity"));
+        assertEquals(EditModeController.Card.WINDOWS, cards.get("look.windows.opacity"));
         for (TrmxSettingsSearch.Entry hit : hits) {
             if (hit.kind != TrmxSettingsSearch.Kind.EDIT_MODE) continue;
             assertTrue(hit.breadcrumb, hit.breadcrumb.startsWith("Edit mode"));
             // A hit opens the launcher's edit mode on that card, through the one door.
-            assertEquals(com.termux.app.editmode.EditModeController.Card.valueOf(hit.card),
+            assertEquals(EditModeDoor.cardOf(hit.card),
                 com.termux.app.editmode.EditModeControls.cardOf(hit.id));
         }
     }

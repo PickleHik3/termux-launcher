@@ -935,12 +935,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return workspace == null ? Collections.emptyList() : workspace.panes();
     }
 
-    /** How many panes the Workspace a slide from Home comes to holds, whichever place is in front. */
-    public int nextWorkspacePanes() {
-        TilingWorkspace next = mStack.workspace(1);
-        return next == null ? 0 : next.panes().size();
-    }
-
     /**
      * The minimised panes of the place in front, in the order they stand: a Workspace's, or the
      * Floats of the Home page shown. Each waits as a pill above the Dock.
@@ -4702,10 +4696,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // and none with Title bar position Off.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills || mLook.titleBarOff()
                 ? Collections.<ScrollingColumns.TabStrip>emptyList() : headersOf(live, tabbed.strips);
-            // Minimal: a bare pane alone in its Workspace says nothing over itself; a tab group keeps its tabs.
-            if (!mLook.titleOfLonePane() && layout.placements.size() == 1) {
-                headers.removeIf(header -> header.panes.length == 1 && bareIds.contains(header.shown));
-            }
             mHeaders.put(number, headers);
             // Maximize shows only where it would change the pane's bounds by more than the
             // pane gap (the room is the same viewport over() fills); a maximised pane shows Restore.

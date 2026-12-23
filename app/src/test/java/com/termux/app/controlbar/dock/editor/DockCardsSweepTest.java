@@ -614,13 +614,20 @@ public class DockCardsSweepTest extends SweepBase {
                 WidgetEditBar bar = stripOf(rig);
                 if (bar == null) throw new AssertionError("no strip after the rebuild");
                 if (revert) {
+                    Map<String, String> edited = rig.snapshot();
                     Map<String, String[]> left = revertTo(rig, s0);
                     gesture(section, name, left.isEmpty() ? "restored" : "NOT restored: " + describe(left),
                         left.isEmpty());
-                    // One Revert ends the visit's history: nothing counted, nothing to Undo.
-                    gesture(section, "Revert after the rebuild leaves the counter at 0",
+                    // Nothing is counted any more, and one Undo brings the whole visit back.
+                    gesture(section, "Revert after the rebuild leaves the counter at 0, with an Undo",
                         "badge '" + bar.doneBadge() + "', undo " + bar.canUndo(),
-                        bar.doneBadge().length() == 0 && !bar.canUndo());
+                        bar.doneBadge().length() == 0 && bar.canUndo());
+                    bar.undoButton().performClick();
+                    rig.idle();
+                    Map<String, String[]> lost = diff(edited, rig.snapshot());
+                    gesture(section, "Undo after that Revert brings every edit back",
+                        "lost " + describe(lost) + ", badge '" + bar.doneBadge() + "'",
+                        lost.isEmpty() && bar.doneBadge().length() > 0);
                     return;
                 }
                 int clicks = 0;

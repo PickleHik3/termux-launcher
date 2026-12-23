@@ -12,7 +12,7 @@ arranged in edit mode; see [The Dock](Dock.md).)
 ## The Dock's form
 <!-- asked: how do i make the dock float instead of docked | my dock is stuck to the bottom of the screen | dock form floating -->
 
-On the **Global** card in edit mode, **Form** chooses:
+On the **Dock** card in edit mode, **Form** chooses:
 
 - **Docked**: the Dock runs flush to the screen's sides and bottom, square at rest.
 - **Floating**: the Dock is a card with a margin of air around it.
@@ -31,8 +31,8 @@ own on the Workspace card. A small pane rounds its corners less, so its content 
 <!-- asked: how do i make the keyboard shorter | the keyboard covers too much of my screen | keyboard height -->
 
 Its height is on edit mode's Keyboard card; **Settings → Keyboard & input → Height and key
-spacing** opens the same card. The launcher keyboard has one form, docked along the bottom; the
-floating and split keyboards of 1.x are gone. See [Keyboard](Keyboard.md).
+spacing** opens the same card. **Form**, on the same card, docks the keyboard along the
+bottom or lets it float; the split keyboard of 1.x is gone. See [Keyboard](Keyboard.md).
 
 ## Landscape
 <!-- asked: how do i put the dock on the left in landscape | in landscape my dock is on the wrong side | landscape dock side | the dock is too big in landscape | smaller dock icons when my phone is sideways -->

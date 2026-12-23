@@ -47,9 +47,6 @@ public final class PaneLook {
         /** Whether Linux apps open in a window of their own (One Linux app at a time); no look, so not in {@link #fingerprint}. */
         default boolean linuxAppsAlone() { return false; }
 
-        /** Whether a pane alone in its Workspace, without a frame, still says its title over it. */
-        default boolean titleOfLonePane() { return true; }
-
         /** The Panes glass's opacity in percent (Opacity of the Trmx look). */
         int glassOpacity();
 
@@ -176,7 +173,6 @@ public final class PaneLook {
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
             + look.keyboardMode() + "/" + look.tintKey() + "/" + look.materialKey() + "/" + look.titleBarOff() + "/" + look.frameSinglePane()
             + "/" + look.frameSingleDisplay()
-            + "/" + look.titleOfLonePane()
             + "/" + look.floorGeneration();
     }
 

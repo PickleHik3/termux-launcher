@@ -92,7 +92,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   docked); it switches the orientation the phone is in, and each orientation keeps its own. If an
   older version left the display making room in portrait without you choosing it, the update
   puts it back to floating once; the same button switches it back.
-  Settings → Keyboard & input → Input → Keyboard behavior (Overlay or Resize display) sets both orientations
+  Settings → Keyboard & input → Input → Keyboard behaviour (Overlay or Resize display) sets both orientations
   at once.
 - **The controls.** Hold a corner of the display and a small tab of buttons drops out of it: power
   starts or stops the display, the cog opens its settings, and the others open edit mode and

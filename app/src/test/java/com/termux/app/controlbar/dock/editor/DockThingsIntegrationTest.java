@@ -1056,17 +1056,6 @@ public class DockThingsIntegrationTest {
         return null;
     }
 
-    /** Form shapes both bars: it stands on Global, not the Dock card (spec one-bar-geometry-2026-12-13). */
-    @Test
-    public void theDockCardHasNoForm() {
-        open();
-        ThingCard section = things.dockSection();
-        Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
-        View view = section.build(activity, dock);
-        section.shown(dock);
-        assertNull(labelled(view, activity.getString(R.string.dock_things_form)));
-    }
-
     /** The Status card's Position is where status stands: the Dock card has no Status row, and no keyboard glyph. */
     @Test
     public void theDockCardHasNoStatusRowAndNoKeyboardGlyph() {

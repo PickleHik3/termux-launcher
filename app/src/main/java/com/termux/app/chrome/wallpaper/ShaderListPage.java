@@ -180,6 +180,8 @@ public final class ShaderListPage {
         mRatio = WallpaperPickerPage.GRID_TILE_RATIO;
         for (View tile : mTiles) shapeTile(tile);
         fitTiles();
+        com.termux.app.surfaces.EditSurfaceLook.cardButton(mRoot.findViewById(R.id.shader_new));
+        com.termux.app.surfaces.EditSurfaceLook.cardButton(mRoot.findViewById(R.id.shader_from_photo));
     }
 
     /** Runs when {@link #contentHeightPx} may have changed; null stops it. */

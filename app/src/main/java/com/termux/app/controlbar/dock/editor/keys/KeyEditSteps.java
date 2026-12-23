@@ -110,6 +110,11 @@ public final class KeyEditSteps implements EditJournal.Domain {
         return true;
     }
 
+    @Override public boolean revertAsStep() {
+        change(mOpened);
+        return true;
+    }
+
     @Override public boolean revertAll() {
         mSteps.clear();
         if (!mStore.read().equals(mOpened)) mStore.write(mOpened);

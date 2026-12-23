@@ -106,6 +106,10 @@ public class EditWallpaperTest {
             return true;
         }
 
+        @Override public boolean revertAsStep() {
+            return true;
+        }
+
         @Override public boolean revertAll() {
             steps.clear();
             return true;
@@ -434,6 +438,109 @@ public class EditWallpaperTest {
         env.drain();
         assertEquals(0, journal.size());
         assertEquals("committed", port.onScreen);
+    }
+
+    @Test public void undoAfterRevertShowsTheTriedPhotoAndLockAgain() throws IOException {
+        InnerSlots inner = new InnerSlots();
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        wallpaper.show(picked("b.png"), false, null);
+        wallpaper.slots(inner).apply(WallpaperSlots.Slot.LOCK, WallpaperSlots.Choice.photo(picked("l.png")), null);
+        env.drain();
+        String b = engine.candidate().getName();
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        env.drain();
+        assertEquals("committed", port.onScreen);
+        assertFalse(engine.isPending());
+        assertEquals("nothing left that Done would keep", 0, journal.changes());
+
+        while (journal.changes() == 0) {
+            journal.undo();
+            env.drain();
+        }
+        assertEquals("the photo in view before the Revert", b, port.onScreen);
+        assertEquals("both photos and the Lock are steps again", 3, journal.changes());
+        close(true);
+        env.drain();
+        assertEquals(b, port.phone);
+        assertEquals(1, env.lockSets.size());
+        assertEquals(0, copies());
+    }
+
+    @Test public void theFirstPhotoLandingUnderARevertLeavesNothingToKeep() throws IOException {
+        OtherDomain other = new OtherDomain();
+        journal.register(other);
+        journal.recorded(other, other.steps.push("move"));
+        wallpaper.show(picked("a.png"), false, null);
+        journal.revertAsStep();
+        env.drain();
+
+        assertEquals("committed", port.onScreen);
+        assertTrue("no photo is left as a change", journal.changes() <= 1);
+        close(true);
+        env.drain();
+        assertEquals("Done sets nothing", 0, port.phoneSets);
+    }
+
+    @Test public void aPhotoLandingUnderARevertLeavesNothingToKeep() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        // The next one's success is waiting on the main thread as Revert is pressed.
+        wallpaper.show(picked("b.png"), false, null);
+        env.runWorkerOne();
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        env.drain();
+
+        assertEquals("committed", port.onScreen);
+        assertEquals(0, journal.changes());
+    }
+
+    @Test public void doneAfterRevertSetsNothing() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        journal.revertAsStep();
+        env.drain();
+
+        close(true);
+        env.drain();
+
+        assertEquals("committed", port.onScreen);
+        assertEquals(0, port.phoneSets);
+        assertFalse(engine.isPending());
+        assertEquals("no tried copy is left behind", 0, copies());
+    }
+
+    @Test public void aPhotoTriedAfterARevertIsTheOneDoneSets() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        journal.revertAsStep();
+        env.drain();
+        wallpaper.show(picked("b.png"), false, null);
+        env.drain();
+        String b = engine.candidate().getName();
+        assertEquals(1, journal.changes());
+
+        close(true);
+        env.drain();
+
+        assertEquals(b, port.phone);
+    }
+
+    @Test public void aWindowRebuiltAfterARevertCarriesNoTry() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        journal.revertAsStep();
+        env.drain();
+        wallpaper.park();
+        wallpaper.release();
+        EditJournal restored = new EditJournal();
+        new EditWallpaper(engine, env, () -> { }).attach(restored);
+        env.drain();
+
+        assertEquals(0, restored.size());
+        assertEquals("committed", port.onScreen);
+        assertEquals(0, copies());
     }
 
     @Test public void launcherOnlyPhotoCanBeReverted() throws IOException {

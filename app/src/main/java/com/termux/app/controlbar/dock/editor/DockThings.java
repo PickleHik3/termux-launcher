@@ -95,7 +95,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
         /**
          * The Dock's own look rows (Opacity, Blur) edit mode keeps, or null: the Dock card stands
-         * them under its title line. They are one view, moved into each rebuild of the card.
+         * them under Edit Dock. They are one view, moved into each rebuild of the card.
          */
         @Nullable
         default android.view.View lookRows() {
@@ -103,7 +103,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         }
 
         /**
-         * The Dock card's rows that edit mode keeps and the Appearance tab ends with (Rail side, Reflection),
+         * The Dock card's rows that edit mode keeps and the card ends with (Form, its side in landscape),
          * or null. One view, moved into each rebuild of the card, like {@link #lookRows}.
          */
         @Nullable
@@ -1378,6 +1378,22 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return;
         controller.setTyping(typing);
+    }
+
+    @Nullable
+    @Override
+    public String pinnedApps() {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return null;
+        for (DockEditorStage.Row row : geometry().rows) {
+            for (Item item : row.items) {
+                DockItem held = controller.itemAt(item.spot);
+                if (held != null && held.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
+                    return itemId(item.spot);
+                }
+            }
+        }
+        return null;
     }
 
     @Override
