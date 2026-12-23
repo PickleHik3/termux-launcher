@@ -34,8 +34,8 @@ final class FullScreenHandleView extends FrameLayout {
     private float mDownY;
     private boolean mTracking;
     private boolean mFired;
-    /** Whether the pill wears the look's glass rather than the plain ink. */
-    private boolean mPillGlass;
+    /** Whether the pill wears its own dress, the look's glass or the plain pill, rather than the ink. */
+    private boolean mPillDressed;
 
     FullScreenHandleView(@NonNull Context context, @NonNull Listener listener) {
         super(context);
@@ -51,11 +51,27 @@ final class FullScreenHandleView extends FrameLayout {
 
     /** The pill in the scheme's ink at half strength, until glass cut for its size is ready. */
     void setPillInk(int ink) {
-        if (mPillGlass) return;
-        GradientDrawable plain = new GradientDrawable();
-        plain.setColor((ink & 0x00FFFFFF) | 0x99000000);
-        plain.setCornerRadius(FullScreenHandle.PILL_HEIGHT_DP * mDensity / 2f);
+        if (mPillDressed) return;
+        mPill.setBackground(pill((ink & 0x00FFFFFF) | 0x99000000));
+    }
+
+    /**
+     * The pill over a Linux window: light with a dark edge, one of which reads on any picture. The
+     * scheme's ink is measured on the launcher's own ground and says nothing of the window.
+     */
+    void setPillPlain() {
+        mPillDressed = true;
+        GradientDrawable plain = pill(0xB3F2F2F2);
+        plain.setStroke(Math.max(1, Math.round(mDensity / 2f)), 0x80000000);
         mPill.setBackground(plain);
+    }
+
+    @NonNull
+    private GradientDrawable pill(int color) {
+        GradientDrawable pill = new GradientDrawable();
+        pill.setColor(color);
+        pill.setCornerRadius(FullScreenHandle.PILL_HEIGHT_DP * mDensity / 2f);
+        return pill;
     }
 
     /** The pill, for the bar to dress with glass. */
@@ -67,7 +83,7 @@ final class FullScreenHandleView extends FrameLayout {
     /** Dresses the pill: {@code glass} cut for its size, or null to keep what it had. */
     void setPillGlass(@Nullable Drawable glass) {
         if (glass == null) return;
-        mPillGlass = true;
+        mPillDressed = true;
         mPill.setBackground(glass);
     }
 
