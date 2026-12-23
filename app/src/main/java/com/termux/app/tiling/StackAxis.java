@@ -62,11 +62,16 @@ public enum StackAxis {
         return (Math.min(level, 1) - Math.min(position, 1f)) * widthPx;
     }
 
-    /** Where the place at {@code level} stands along y, in px, at {@code position}. */
+    /**
+     * Where the place at {@code level} stands along y, in px, at {@code position}. Between
+     * Workspaces it is a whole pixel, and the next one starts where it ends: a row each of them
+     * half covers would show the wallpaper through as a line.
+     */
     public float offsetYPx(int level, float position, float heightPx) {
-        if (!sideways()) return TilingLivePolicy.offsetPx(level, position, heightPx);
-        // Home and Workspace 1 share row 0; Workspace n stands n - 1 rows down.
-        return (Math.max(level - 1, 0) - Math.max(position - 1f, 0f)) * heightPx;
+        // Rows below Workspace 1's. Beside, Home and Workspace 1 share row 0.
+        int row = sideways() ? Math.max(level - 1, 0) : level - 1;
+        if (position >= 1f) return Math.round(row * heightPx) - Math.round((position - 1f) * heightPx);
+        return sideways() ? row * heightPx : TilingLivePolicy.offsetPx(level, position, heightPx);
     }
 
     /** How far one place is from the next between {@code from} and {@code to}, in px: the screen's width or height. */

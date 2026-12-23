@@ -5838,7 +5838,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mTitleLineBand = copy;
             mTitleLineCornerPx = cornerPx;
         }
-        render();
+        // Only the end the title bars stand at is laid out against ({@link #bareLine}); a change of
+        // ends lays out by itself. The Dock's top moves on every step into and out of Home.
+        if (atBottom == mLook.titleBarAtBottom()) render();
     }
 
     /** A pane's title bar's height, px: the title line's too. */

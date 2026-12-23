@@ -5207,6 +5207,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         } finally {
             node.endRecording();
         }
+        // Its alpha is all that changes from here: held as one picture, or every icon, shadow and
+        // plate in it is blended on its own for each frame of the fade. It goes with the node.
+        node.setUseCompositingLayer(true, null);
         mSnapRoomPx = room;
         mSnapShown = true;
     }
@@ -7698,6 +7701,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     private final float[] mAnchorOutline = new float[4];
+
+    /** Whether a finger at ({@code rawX}, {@code rawY}) on screen is on the bar as it is drawn now. */
+    boolean isUnder(float rawX, float rawY) {
+        if (!isShown() || getWidth() <= 0 || getHeight() <= 0) return false;
+        getLocationOnScreen(mDropAt);
+        float x = rawX - mDropAt[0];
+        float y = rawY - mDropAt[1];
+        return x >= 0f && x < getWidth() && y >= drawnTopPx() && y < getHeight();
+    }
 
     /** Pin {@code index}'s cell in the bar, as a hold reports it; false when it is not on screen. */
     boolean pinnedCell(int index, @NonNull Rect out) {

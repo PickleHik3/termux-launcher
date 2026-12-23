@@ -1175,11 +1175,24 @@ public final class TerminalView extends View {
         }
     }
 
+    /** The screen changed and was not drawn, since nobody could see it ({@link #noteScreenMissed}). */
+    private boolean mScreenMissed;
+
+    /** The screen changed while this view was out of sight: {@link #onScreenUpdated} is still owed. */
+    public void noteScreenMissed() {
+        mScreenMissed = true;
+    }
+
+    public boolean isScreenMissed() {
+        return mScreenMissed;
+    }
+
     public void onScreenUpdated() {
         onScreenUpdated(false);
     }
 
     public void onScreenUpdated(boolean skipScrolling) {
+        mScreenMissed = false;
         if (mEmulator == null)
             return;
         TerminalContent content = mEmulator.getContent();
@@ -5675,6 +5688,9 @@ public final class TerminalView extends View {
                 mTerminalCursorBlinkerHandler = new Handler(Looper.getMainLooper());
             mTerminalCursorBlinkerRunnable = new TerminalCursorBlinkerRunnable(mEmulator, mTerminalCursorBlinkerRate);
             mEmulator.setCursorBlinkingEnabled(true);
+            // Every blinker starts with the cursor shown; one started under a hold would not say so
+            // itself, and the cursor would stay off where the last one left it.
+            if (mBlinkHeld) mEmulator.setCursorBlinkState(true);
             mTerminalCursorBlinkerRunnable.run();
         }
     }
@@ -5688,6 +5704,14 @@ public final class TerminalView extends View {
                 mClient.logVerbose(LOG_TAG, "Stopping cursor blinker");
             mTerminalCursorBlinkerHandler.removeCallbacks(mTerminalCursorBlinkerRunnable);
         }
+    }
+
+    /** Whether the cursor keeps the state it is in ({@link #holdBlink}). */
+    private boolean mBlinkHeld;
+
+    /** Holds the cursor as it is while the view moves: a blink draws the whole view again. */
+    public void holdBlink(boolean held) {
+        mBlinkHeld = held;
     }
 
     private class TerminalCursorBlinkerRunnable implements Runnable {
@@ -5710,7 +5734,7 @@ public final class TerminalView extends View {
 
         public void run() {
             try {
-                if (mEmulator != null) {
+                if (mEmulator != null && !mBlinkHeld) {
                     // Toggle the blink state and then invalidate() the view so
                     // that onDraw() is called, which then calls TerminalRenderer.render()
                     // which checks with TerminalEmulator.shouldCursorBeVisible() to decide whether
@@ -5993,7 +6017,10 @@ public final class TerminalView extends View {
      * frame give one report.
      */
     private void reportVisibility(boolean visible) {
+        boolean comesIn = visible && !mVisibleNow;
         mVisibleNow = visible;
+        // Whatever brings it in, a slide, a finger or its app, its first frame is up to date.
+        if (comesIn && mScreenMissed) onScreenUpdated();
         if (visible) {
             if (mHiddenReportPending) {
                 removeCallbacks(mReportHidden);

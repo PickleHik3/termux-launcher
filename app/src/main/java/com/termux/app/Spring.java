@@ -48,6 +48,16 @@ public final class Spring {
         return Math.max(MIN_DT, Math.min(MAX_DT, dt));
     }
 
+    /** The furthest the value can still get from its target, critically damped or slacker by little. */
+    public float reach() {
+        return Math.abs(target - value) + Math.abs(vel) / (float) Math.sqrt(stiffness);
+    }
+
+    /** Lands on the target now. */
+    public void settle() {
+        reset(target);
+    }
+
     /** @return true if the spring is still in motion and needs another frame. */
     public boolean tick(boolean reduced, float dt) {
         if (reduced) {

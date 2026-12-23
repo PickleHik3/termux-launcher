@@ -901,6 +901,35 @@ public class TilingDesktopTest {
         assertEquals("and finds it as it left it", grid, frame(desktop, 1).textTopInsetPx());
     }
 
+    /**
+     * The line at the end title bars don't stand at is nobody's: the Dock changing shape through
+     * a slide from Home laid the whole desktop out again three times (emulator, 12-23).
+     */
+    @Test public void onlyTheLineAtTheTitleBarsEndLaysTheDesktopOut() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int[] passes = {0};
+        desktop.setFrontListener(() -> passes[0]++);
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 1700, 1000, 1740), 0f, true);
+        idle();
+        assertEquals("nothing on screen stands by it", 0, passes[0]);
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        idle();
+        assertTrue("the panes stand under the top one", passes[0] > 0);
+
+        desktop.setPaneLook(solidLook(12, true));
+        idle();
+        passes[0] = 0;
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 80, 1000, 120), 0f, false);
+        idle();
+        assertEquals("with the bars at the bottom the top line is nobody's", 0, passes[0]);
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 1600, 1000, 1640), 0f, true);
+        idle();
+        assertTrue("and the panes stand on the Dock's", passes[0] > 0);
+    }
+
     /** A window of one tile stands bare, edge to edge, as on a new install. */
     @NonNull private static PaneLook.Source bareLook() {
         return new PaneLook.Source() {
@@ -7128,6 +7157,38 @@ public class TilingDesktopTest {
 
         assertEquals(-1, drag(desktop, 0f, 300f));
         assertEquals(Place.home(0), desktop.stack().current());
+    }
+
+    /** A terminal that printed out of sight comes in up to date under the finger, not at the landing. */
+    @Test public void aDragBringsInATerminalWithTheOutputItMissed() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        com.termux.view.TerminalView terminal =
+            host.panes().getViewForSession(desktop.paneShell(desktop.stack().workspace(1).panes().get(0).id()));
+        assertNotNull(terminal);
+        terminal.noteScreenMissed();
+
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(false, 1));
+        screen.follow(-500f, screen.commitPx());
+
+        assertFalse("drawn as it comes in", terminal.isScreenMissed());
+        screen.cancel();
+        idle();
+
+        // A window beside the one in front, the same.
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertFalse("the first window left the screen", terminal.isPaneOnScreen());
+        terminal.noteScreenMissed();
+        assertTrue(screen.begin(true, -1));
+        screen.follow(500f, screen.commitPx());
+        assertFalse(terminal.isScreenMissed());
+        screen.cancel();
+        idle();
     }
 
     /** The stack stands under the finger while it drags, whoever else touches a bar. */

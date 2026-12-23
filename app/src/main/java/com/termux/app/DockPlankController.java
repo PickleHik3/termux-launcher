@@ -54,6 +54,10 @@ public final class DockPlankController implements Choreographer.FrameCallback {
     private static final float DEFAULT_PRESS_DIP = 0.013f;
     /** No cap on how far the dip may travel; the dock's own slab keeps its proportional dip. */
     private static final float NO_DIP_TRAVEL_CAP = 0f;
+    /** The perspective's eye distance, px, for the camera distance every plank is given. */
+    private static final float EYE_PX = 2600f / 160f * 72f;
+    /** A slab none of whose edges has further than this to go, px, has landed. */
+    private static final float STILL_PX = 0.25f;
     private static final View[] NO_LAYERS = new View[0];
     private static final boolean[] NO_FLAGS = new boolean[0];
 
@@ -441,6 +445,17 @@ public final class DockPlankController implements Choreographer.FrameCallback {
         moving |= mGlowLevel.tick(mReducedMotion, dt);
         moving |= mLightX.tick(mReducedMotion, dt);
         moving |= mLightY.tick(mReducedMotion, dt);
+        if (!moving || slabStill()) {
+            // Exactly on the target: a hair of tilt left over would keep a pane in its own layer
+            // ({@code PaneTiltClip}) for as long as it stands.
+            moving = false;
+            mRx.settle();
+            mRy.settle();
+            mPress.settle();
+            mGlowLevel.settle();
+            mLightX.settle();
+            mLightY.settle();
+        }
         applyToViews();
         if (moving) {
             kick();
@@ -454,6 +469,28 @@ public final class DockPlankController implements Choreographer.FrameCallback {
                 mSpecular.setVisibility(View.GONE);
             }
         }
+    }
+
+    /**
+     * Whether a plank that is only a slab (no light, no glow) has nothing left to show: its springs
+     * go on for twice as long as anything on it moves by a pixel, each frame a whole redraw.
+     */
+    private boolean slabStill() {
+        if (mPlank == null || mGlow != null || mSpecular != null || mContentLayers.length > 0) return false;
+        return edgeTravelPx(mPlank.getWidth(), mPlank.getHeight(), mRx.reach(), mRy.reach(),
+            mPress.reach()) < STILL_PX;
+    }
+
+    /** The most an edge of the slab moves, px, for so much tilt (degrees) and press. */
+    private float edgeTravelPx(float width, float height, float rx, float ry, float press) {
+        float longest = Math.max(width, height);
+        // The corner furthest from the pivot, whichever way the slab turns.
+        float down = mHingeMode ? height : height * PIVOT_BELOW_CENTRE;
+        float perDegree = (float) Math.toRadians(1d) * Math.max(width, down) / EYE_PX;
+        float dip = press * mPressDip * longest / 2f;
+        if (mMaxDipTravelPx > 0f) dip = Math.min(dip, mMaxDipTravelPx * press);
+        return perDegree * (rx * down + ry * width)
+            + (rx + ry) / mMaxTiltDeg * mDensity * mShiftDp + dip;
     }
 
     private void applyToViews() {
