@@ -120,11 +120,9 @@ public class WindowLayoutTest {
         Element body = byId(root(), "activity_termux_root_relative_layout");
         List<String> ids = ids(children(body));
         assertTrue(ids.indexOf("floating_keyboard_host") < ids.indexOf("terminal_find_bar_host"));
-        assertTrue(ids.indexOf("terminal_find_bar_host")
-            < ids.indexOf("surface_tuning_gesture_overlay"));
         // The A-Z scrub's labels drew over everything in the body (Z 80), so they are the last child.
         assertEquals(ids.size() - 1, ids.indexOf("apps_bar_az_label_overlay"));
-        assertEquals(ids.size() - 2, ids.indexOf("surface_tuning_gesture_overlay"));
+        assertEquals(ids.size() - 2, ids.indexOf("terminal_find_bar_host"));
     }
 
     @Test

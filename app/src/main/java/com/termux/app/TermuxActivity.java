@@ -8940,8 +8940,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 container.setPadding(container.getPaddingLeft(), container.getPaddingTop(),
                     container.getPaddingRight(), kept);
         }
-        for (int id : new int[] {R.id.place_az_tab_layer, R.id.floating_keyboard_host,
-                R.id.surface_tuning_gesture_overlay}) {
+        for (int id : new int[] {R.id.place_az_tab_layer, R.id.floating_keyboard_host}) {
             View layer = findViewById(id);
             if (layer == null || !(layer.getLayoutParams() instanceof ViewGroup.MarginLayoutParams))
                 continue;
