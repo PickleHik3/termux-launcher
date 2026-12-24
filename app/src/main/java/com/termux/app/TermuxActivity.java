@@ -2946,8 +2946,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public boolean dispatchTouchEvent(MotionEvent ev) {
         Trace.beginSection("Touch.dispatch");
         try {
-            // Edit mode's window-level look for a pinch in on bare space; it only watches.
-            if (mEditMode.isOpen() && mPagesPinch != null) mPagesPinch.onTouch(ev, mEditMode.touchClaimed());
             // A press on a popup in the layer, or anywhere while a modal one is up, is the popups'
             // whole stream, ahead of every window-level claim below (LayerPopups).
             boolean popupClaimed = mLayerPopupStream.claims(getWindow().peekDecorView(), ev);
@@ -25837,7 +25835,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The doors Edit pages had (a pinch on Home, Home's sheet, Settings) open Overview (#354);
      * Settings' Back returns to Settings › Home. Refused, as Edit pages was, while the layout is
      * locked. They edit the Home pages, so they open the wall's Overview also under the Trmx
-     * switch, whose own Overview (the stack's, #430) has no page controls.
+     * switch, whose own Overview is the stack's (#430).
      */
     private void openOverviewDoor(boolean fromSettings) {
         if (mWidgetPaneController == null || mPaneWallController == null) return;
@@ -26613,7 +26611,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public boolean reducedMotion() { return isReducedMotionEnabled(); }
                 @Override public void onPickerGone() { syncTrackpadSheet(); }
                 @Nullable @Override public com.termux.app.overview.PagesJournal visitPages() {
-                    return mPagesSheet == null ? null : mPagesSheet.journal();
+                    return mPageAdds == null ? null : mPageAdds.journal();
                 }
                 // Over the dock the page offers no cell: an app from the drawer let go there is
                 // pinned by the dock's row (dockDrop), never put on the page.
@@ -26818,7 +26816,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (mPages.isCommitted(com.termux.app.page.PageKind.HOME)) runHomeGesture(
                         com.termux.app.launcher.home.HomeGestures.Gesture.DOUBLE_TAP);
                 }
-                // Edit mode's miniature: the pinch is the pages view's, never the Overview's too.
                 @Override public void onHomePinchIn() {
                     if (mPages.isCommitted(com.termux.app.page.PageKind.HOME) && !mEditMode.isOpen()) {
                         openOverviewDoor(false);
@@ -26887,28 +26884,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             });
         // Home's widgets are one edit mode's first things (registered once; edit mode attaches them while open).
         mEditMode.registerProvider(mWidgetPaneController.thingProvider());
-        // The pinch in: the pages view over edit mode (reorder, add, go in, hold), its steps in the journal.
-        final com.termux.app.overview.PagesSheet pagesSheet = mPagesSheet = new com.termux.app.overview.PagesSheet(this,
-            new PagesHost(), new com.termux.app.overview.PagesSheet.Layer() {
-                @Override public boolean add(@NonNull View view) { return mEditMode.addPagesLayer(view); }
-                @Override public void remove(@NonNull View view) { mEditMode.removePagesLayer(view); }
-            });
-        mEditMode.setPagesView(pagesSheet::open);
-        // The Display place is the desktop's, which may be made after the pages and made again.
-        pagesSheet.setDisplayPlaceEdit(new com.termux.app.tiling.DisplayPlaceEdit() {
-            @Override public int addDisplayPlace(int number) {
-                return mTilingDesktop == null ? 0 : mTilingDesktop.addDisplayPlace(number);
-            }
-            @Override public boolean removeDisplayPlace() {
-                return mTilingDesktop != null && mTilingDesktop.removeDisplayPlace();
-            }
-        });
-        // The pages' steps join edit mode's history as it opens and are parked over a rebuild.
-        mEditMode.registerProvider(pagesSheet.provider());
-        mPagesPinch = new com.termux.app.things.PinchWatch(pagesSheet::open);
-        // The Add sheet's pages go through the pages' path and journal step; PageAddTarget stays its fallback.
-        mAddSheet.setPagesTarget(pagesSheet.addTarget());
-        mEditMode.setPagesHooks(pagesSheet::back, pagesSheet::close, pagesSheet::refresh);
+        // The pages the Add sheet puts in: their steps join edit mode's history as it opens and are
+        // parked over a rebuild. PageAddTarget stays the sheet's fallback.
+        mPageAdds = new com.termux.app.overview.PageAdds(new PagesHost());
+        mEditMode.registerProvider(mPageAdds.provider());
+        mAddSheet.setPagesTarget(mPageAdds.addTarget());
         // The grid preference was applied in onCreate, before this controller existed, straight
         // to the host; now the pane can hold it to what the wall fits, and re-cap on layout.
         applyWidgetGridPreference();
@@ -29731,71 +29711,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPaneWallController != null) mPaneWallController.refreshPages();
     }
 
-    /** The pages view over edit mode; null before Home's widgets are set up. */
-    @Nullable private com.termux.app.overview.PagesSheet mPagesSheet;
-    @Nullable private com.termux.app.things.PinchWatch mPagesPinch;
+    /** The pages added in edit mode; null before Home's widgets are set up. */
+    @Nullable private com.termux.app.overview.PageAdds mPageAdds;
 
-    /** What the pinch pages view reads and changes: Home's pages through the wall, Workspaces through the desktop. */
-    private final class PagesHost implements com.termux.app.overview.PagesSheet.Host {
-        @NonNull @Override public com.termux.app.tiling.TilingStack stack() {
-            return mTilingDesktop != null ? mTilingDesktop.snapshot()
-                : com.termux.app.tiling.TilingStack.empty(0);
-        }
-        @Nullable @Override public String pageName(int page) {
-            com.termux.app.wall.WallPages.Page home = wallPages().page(homePageId(page));
-            return home == null ? null : home.name;
-        }
+    /** What adding a page in edit mode, and its Undo, reads and changes: Home's pages through the wall, Workspaces through the desktop. */
+    private final class PagesHost implements com.termux.app.overview.PageAdds.Host {
         @Override public boolean homePagesShown() { return useAs().showsHomePage(); }
-        @Override public boolean refusesHomePageEdit() {
-            return mWidgetPaneController != null
-                && mWidgetPaneController.refusedWhileLocked(com.termux.app.launcher.home.HomeLayoutLock.Edit.EDIT_PAGES);
-        }
-        @NonNull @Override public com.termux.app.tiling.StackAxis axis() { return mStackAxis; }
-        @Override public boolean goTo(@NonNull com.termux.app.tiling.Place place) {
-            if (mTilingDesktop == null) return false;
-            if (place.isHome() && mPaneWallController != null) {
-                boolean onHome = !mTilingDesktop.isWorkspaceInFront();
-                mPaneWallController.goToHomePageAt(place.homePage(), onHome && !isReducedMotionEnabled());
-                if (onHome) return true;
-            }
-            return mTilingDesktop.goTo(place);
-        }
-        @Override public boolean offersHome(@NonNull com.termux.app.tiling.Place place) {
-            return offersHomePlace(place);
-        }
-        @Override public void setHome(@NonNull com.termux.app.tiling.Place place) {
-            setHomePlace(place);
-        }
-        @Override public void renameHomePage(int page, @NonNull Runnable done) {
-            int id = homePageId(page);
-            if (id >= 0) renameWallPage(id, done);
-        }
-        @Override public void renameWorkspace(long uid, @NonNull Runnable done) {
-            if (mTilingDesktop == null) return;
-            com.termux.app.tiling.TilingStack now = mTilingDesktop.snapshot();
-            com.termux.app.tiling.TilingWorkspace workspace = now.workspace(now.numberOfUid(uid));
-            if (workspace == null) return;
-            promptPageRename(workspace.name(), text -> {
-                // Where the Workspace stands as the dialog is answered, or nothing when it has gone.
-                int number = mTilingDesktop == null ? 0 : mTilingDesktop.snapshot().numberOfUid(uid);
-                if (number <= 0) return;
-                mTilingDesktop.renameWorkspace(number, text);
-                done.run();
-            });
-        }
         @Override public int homePageContents(int page) { return TermuxActivity.this.homePageContents(homePageId(page)); }
-        @Override public boolean removeHomePage(int page) {
-            int id = homePageId(page);
-            return id >= 0 && mWidgetPaneController != null && mWidgetPaneController.removePage(id);
-        }
-        @Override public void closeWorkspace(int number) {
-            if (mTilingDesktop == null) return;
-            com.termux.app.tiling.TilingWorkspace workspace = mTilingDesktop.snapshot().workspace(number);
-            if (workspace == null) return;
-            for (com.termux.app.tiling.TilingPane pane : new java.util.ArrayList<>(workspace.panes())) {
-                mTilingDesktop.closePaneAsked(pane.id());
-            }
-        }
         @Override public int addWorkspace() {
             com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
             if (desktop == null) return 0;
@@ -29807,13 +29729,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // A new terminal on a Workspace joins it; the Workspace is made by sending it on.
                 desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_SEND_PREFIX + desktop.workspaceCount());
             }
-            // The user stays where they were: the new Workspace shows in the pages view, a tap goes in.
+            // The user stays where they were: the button beside the miniature steps to the new one.
             if (!stay.equals(desktop.snapshot().current())) desktop.goTo(stay);
             return desktop.snapshot().workspaceCount() > before ? before : 0;
         }
-        @NonNull @Override public com.termux.app.surfaces.EditSurfaceLook.Dresser dresser() { return mEditMode.dresser(); }
-
-        // The journal's side: the same moves the view makes, by index.
         @Override public int homePageCount() { return wallPages().homePageIdsForRepository().size(); }
         @Override public int homePageId(int index) { return TermuxActivity.this.homePageId(index); }
         @Override public int homePageIndex(int id) { return wallPages().homePageIdsForRepository().indexOf(id); }
@@ -29824,16 +29743,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public long workspaceKey(int number) {
             com.termux.app.tiling.TilingWorkspace workspace = mTilingDesktop == null ? null
                 : mTilingDesktop.snapshot().workspace(number);
-            // The Display place is someone while empty too: its moves are steps.
-            return workspace == null || (workspace.isEmpty() && !workspace.isDisplayPlace()) ? 0 : workspace.uid();
+            return workspace == null || workspace.isEmpty() ? 0 : workspace.uid();
         }
         @Override public int workspaceNumber(long key) {
             return mTilingDesktop == null || key == 0 ? 0 : mTilingDesktop.snapshot().numberOfUid(key);
-        }
-        // Home's layout lock holds for the pages view's moves and their Undo, as for Edit pages'.
-        @Override public boolean moveHomePage(int from, int to) {
-            if (mWidgetPaneController != null && mWidgetPaneController.isLayoutLocked()) return false;
-            return wallPagesStore().edit(pages -> pages.moveHomePage(from, to)).ok();
         }
         @Override public boolean moveWorkspace(int from, int to) {
             return mTilingDesktop != null && mTilingDesktop.moveWorkspace(from, to);
@@ -29876,24 +29789,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Nullable @Override public Object keepHomePage(int index) {
             int id = homePageId(index);
-            if (id < 0 || mWidgetPaneController == null || mPreferences == null) return null;
-            java.util.List<com.termux.app.launcher.widget.LauncherWidgetRecord> records =
-                mWidgetPaneController.recordsOfPage(id);
-            for (com.termux.app.launcher.widget.LauncherWidgetRecord record : records) {
-                // An app's widget gives its id back to Android as it goes: the page cannot come back whole.
-                if (record.kind == com.termux.app.launcher.widget.LauncherWidgetRecord.Kind.APP_WIDGET) return null;
-            }
+            if (id < 0 || mPreferences == null) return null;
             com.termux.app.wall.WallPages.Page page = wallPages().page(id);
             return new KeptHomePage(page == null ? null : page.name,
                 com.termux.app.look.PageLook.overridesOf(
-                    new com.termux.app.look.PrefsLookStore(mPreferences.getSharedPreferences()), id),
-                records, mTilingDesktop == null ? new long[0]
-                    : com.termux.app.overview.HomePageFloats.on(mTilingDesktop.snapshot(), index),
-                mTilingDesktop == null ? new long[0]
-                    : com.termux.app.overview.HomePageFloats.hiddenOn(mTilingDesktop.snapshot(), index));
+                    new com.termux.app.look.PrefsLookStore(mPreferences.getSharedPreferences()), id));
         }
         @Override public int putBackHomePage(@NonNull Object kept, int at) {
-            if (!(kept instanceof KeptHomePage) || mPreferences == null || mWidgetPaneController == null) return -1;
+            if (!(kept instanceof KeptHomePage) || mPreferences == null) return -1;
             KeptHomePage page = (KeptHomePage) kept;
             int index = addHomePage(at);
             int id = homePageId(index);
@@ -29902,48 +29805,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 new com.termux.app.look.PrefsLookStore(mPreferences.getSharedPreferences()), id, page.look);
             refreshGroundStrip();
             if (page.name != null) editWallPages(pages -> pages.rename(id, page.name));
-            if (!mWidgetPaneController.putBackOnPage(id, page.records)) {
-                // Its contents could not come back: the blank page goes again and the step stands.
-                removeEmptyHomePage(homePageIndex(id));
-                return -1;
-            }
-            // Its floating windows, moved to another page as it went, come back to it.
-            if (mTilingDesktop != null && page.floats.length > 0) {
-                mTilingDesktop.onHomePagesChanged();
-                final com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
-                com.termux.app.overview.HomePageFloats.putBack(desktop.snapshot(),
-                    new com.termux.app.overview.HomePageFloats.Mover() {
-                        @Override public boolean movePane(long windowId, @NonNull com.termux.app.tiling.Place place) {
-                            return desktop.movePane(windowId, place);
-                        }
-                        @Override public boolean setPaneMinimised(long windowId, boolean minimised) {
-                            return desktop.setPaneMinimised(windowId, minimised);
-                        }
-                    }, page.floats, page.hiddenFloats, homePageIndex(id));
-            }
             return id;
         }
     }
 
-    /** A Home page as the pages view kept it before removing it, for its Undo. */
+    /** An empty Home page as it was before the Undo of its add took it away, to be made again. */
     private static final class KeptHomePage {
         @Nullable final String name;
         @NonNull final java.util.Map<String, Object> look;
-        @NonNull final java.util.List<com.termux.app.launcher.widget.LauncherWidgetRecord> records;
 
-        /** The floating windows it held, by window id. */
-        @NonNull final long[] floats;
-        /** Those of them that were minimised. */
-        @NonNull final long[] hiddenFloats;
-
-        KeptHomePage(@Nullable String name, @NonNull java.util.Map<String, Object> look,
-                     @NonNull java.util.List<com.termux.app.launcher.widget.LauncherWidgetRecord> records,
-                     @NonNull long[] floats, @NonNull long[] hiddenFloats) {
+        KeptHomePage(@Nullable String name, @NonNull java.util.Map<String, Object> look) {
             this.name = name;
             this.look = look;
-            this.records = records;
-            this.floats = floats;
-            this.hiddenFloats = hiddenFloats;
         }
     }
 

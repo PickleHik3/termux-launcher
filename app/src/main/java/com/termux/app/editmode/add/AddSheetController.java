@@ -87,9 +87,9 @@ public final class AddSheetController implements EditModeController.AddSheet {
     }
 
     private final Host mHost;
-    /** Extra targets beyond the providers that implement {@link AddTarget} (the pages view, for one). */
+    /** Extra targets beyond the providers that implement {@link AddTarget}. */
     private final List<AddTarget> mExtraTargets = new ArrayList<>();
-    /** The pages view's own add, asked before any other target while it is registered. */
+    /** What adds pages as steps of edit mode's Undo, asked before any other target while it is registered. */
     @Nullable private AddTarget mPagesTarget;
     /** The entry a hold carried out of the sheet, and the target that has it under the finger. */
     @Nullable private AddItem mCarried;
@@ -134,8 +134,8 @@ public final class AddSheetController implements EditModeController.AddSheet {
     }
 
     /**
-     * The pages view's add (a Home page or a Workspace, journalled as the pages view journals its
-     * own +); null goes back to the targets registered with {@link #addTarget}.
+     * What adds a Home page or a Workspace as a step of edit mode's Undo; null goes back to the
+     * targets registered with {@link #addTarget}.
      */
     public void setPagesTarget(@Nullable AddTarget target) {
         mPagesTarget = target;

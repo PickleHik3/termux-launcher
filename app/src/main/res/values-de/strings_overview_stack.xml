@@ -21,18 +21,9 @@
     <string name="overview_stack_awake">Hält das Telefon wach</string>
     <string name="overview_stack_trash_description">Zum Schließen hier loslassen</string>
     <string name="overview_stack_move_to">Zu %1$s verschieben</string>
-    <string name="pages_view_workspaces">Workspaces</string>
-    <string name="pages_view_add_home_page">Seite hinzufügen</string>
-    <string name="pages_view_add_workspace">Workspace hinzufügen</string>
-    <string name="pages_view_kind_home_page">Home-Seite</string>
-    <string name="pages_view_kind_workspace">Workspace</string>
     <string name="display_place_name">Display</string>
     <string name="display_place_empty">Öffne eine Linux-App</string>
     <string name="overview_place_ai_page">KI-Seite hinzufügen</string>
     <string name="overview_place_display">Display hinzufügen</string>
     <string name="overview_ai_page_hide">Ausblenden</string>
-    <string name="pages_view_close_workspace">%1$s schließen?</string>
-    <string name="pages_view_close_workspace_message">Seine Fenster schließen, und was darin läuft, endet. „Rückgängig“ holt sie nicht zurück.</string>
-    <string name="pages_view_remove_page_undoable">Ihre Apps und Ordner verschwinden mit. „Rückgängig“ holt sie zurück.</string>
-    <string name="pages_view_remove_page_final">Ihre Widgets sind endgültig weg, samt Apps und Ordnern. „Rückgängig“ holt sie nicht zurück.</string>
 </resources>

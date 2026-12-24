@@ -54,7 +54,6 @@ public class TouchDispatchTest {
             }
             @Override public void size(@NonNull ThingRegistry.Hit hit, float x, float y) { hit.provider.size(x, y); }
             @Override public void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled) { hit.provider.endSize(canceled); }
-            @Override public void pinchIn() { said.add("pinch"); }
         }, 10f);
     }
 
@@ -125,7 +124,6 @@ public class TouchDispatchTest {
             @Override public boolean beginSize(@NonNull ThingRegistry.Hit hit, float x, float y) { return false; }
             @Override public void size(@NonNull ThingRegistry.Hit hit, float x, float y) { }
             @Override public void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled) { }
-            @Override public void pinchIn() { }
             @Override public void releasedAt(@NonNull ThingRegistry.Hit hit, float x, float y) {
                 hit.provider.releasedAt(x - 100f, y);
             }
@@ -295,21 +293,13 @@ public class TouchDispatchTest {
         assertEquals("[select widget:1]", said.toString());
     }
 
-    @Test public void twoFingersClosingArePinchIn() {
+    @Test public void twoFingersOnAThingAreNothing() {
         touch.down(50, 50);
         touch.secondDown(400f);
         touch.span(250f);
         touch.up();
-        assertEquals("[pinch]", said.toString());
-        assertTrue("a pinch selects nothing", selection.isEmpty());
-    }
-
-    @Test public void twoFingersThatBarelyCloseAreNothing() {
-        touch.down(50, 50);
-        touch.secondDown(400f);
-        touch.span(380f);
-        touch.up();
         assertTrue(said.isEmpty());
+        assertTrue("and select nothing", selection.isEmpty());
     }
 
     @Test public void aCanceledPressDoesNothing() {
@@ -376,7 +366,6 @@ public class TouchDispatchTest {
         touch.span(50f);
         touch.up(500, 450);
         assertEquals("[begin clock, scale 1.5, scale 0.5, end]", scaler.told.toString());
-        assertFalse("a scale is no pinch in", said.contains("pinch"));
     }
 
     @Test public void aMoveUnderWayHandsOverToTheScale() {
@@ -392,16 +381,9 @@ public class TouchDispatchTest {
         assertEquals("[begin clock, scale 1.2, cancel]", scaler.told.toString());
     }
 
-    @Test public void aThingThatDoesNotScaleLeavesTwoFingersToThePinch() {
+    @Test public void aMovingThingThatDoesNotScaleKeepsMoving() {
         Scaler scaler = scaler();
         scaler.scales = false;
-        touch.down(500, 450);
-        touch.secondDown(100f);
-        assertEquals(TouchDispatch.State.PINCHING, touch.state());
-        touch.span(60f);
-        touch.up();
-        assertTrue(said.contains("pinch"));
-        // A moving thing that does not scale keeps moving.
         selection.select("clock");
         touch.down(500, 450);
         touch.secondDown(100f);

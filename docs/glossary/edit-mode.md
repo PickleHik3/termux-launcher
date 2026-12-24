@@ -51,14 +51,14 @@ edit mode covers what were four: surface cards, widget editing, the **Dock edito
 wallpaper picker. Its rule is **tap the thing**: a tap selects the smallest thing under the finger
 and raises its **card** low on the screen, in thumb reach; a drag moves it; its handles size it; a
 hold on a second thing adds it to the selection. Nothing in the desktop runs while editing (see
-**Miniature**): the buttons beside it change the page, and the **pages view** reaches every one.
+**Miniature**): the buttons beside it change the page. A tap on the lit one steps to the next Home page
+or Workspace, and its dots say which is shown. **Overview** adds, moves, renames and removes them.
 One bar, always the same: Back, the selection, Undo, Revert, Done. The selection names the path
 (`Dock > Esc`); a tap on a parent's name selects the parent, and a tap on the selection opens a list
 of everything, on this screen and then everywhere (Global, Workspace, Home...), with search.
-Pinching in shows the **pages view**.
 Every change applies at once and goes into one **edit journal**: Undo steps back one change and
 Revert drops everything since edit mode opened, itself a step Undo takes back. One slider drag is one
-step, and so are a Revert, a Look pick, a page move and a newly picked wallpaper picture. A setting changed from outside
+step, and so are a Revert, a Look pick, an added page and a newly picked wallpaper picture. A setting changed from outside
 (terl.conf, launcherctl, the Assistant) after the session last changed it stays as the outside set
 it: Undo and Revert leave it alone. A card whose thing is hidden brings it up while the card is open.
 Doors, each opening on the thing it came from: holding empty Home (Edit, Add widget, Wallpaper | Float
@@ -115,10 +115,9 @@ The mark of an **own value** on a card row: a link while the row follows **Globa
 when the value is the surface's own; a tap on the broken link follows Global again.
 _Avoid_: own-value dot (its look until 2026-12-23), marker (in copy)
 
-**Pages view** (edit mode, ADR 0052):
-What pinching in shows inside **edit mode**: the stack of Home pages and **Workspaces** over its one
-wallpaper. Drag a page to reorder, tap + to add, tap a page to go in, hold for its kind, name and
-delete. Moving and adding a page are Undo steps. **Overview** keeps going to a page or session.
+**Pages view** (edit mode, retired 2026-12-24):
+Pinching in showed the Home pages and **Workspaces** over the wallpaper, to reorder, add and remove.
+**Overview** does all of that.
 _Avoid_: Edit pages (retired in #360), page manager
 
 **Quick add** (retired 2026-12-08):

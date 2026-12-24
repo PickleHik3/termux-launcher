@@ -57,10 +57,10 @@ The X11 Display is a **pane**, held full size in the **Display place** (ADR 0055
 Display page kind. The Assistant is no pane either: it is the **AI page** (ADR 0043).
 
 **Display place**:
-A place of its own in the stack for Linux apps' screen (ADR 0055): added from the pages
-view's + (Workspace or Display), it stands among the Workspaces wherever it is dragged, is passed as
+A place of its own in the stack for Linux apps' screen (ADR 0055): added from its **place glyph** in
+**Overview**, it stands among the Workspaces wherever it is dragged, is passed as
 one more stop by the moves through the stack (up and down Below Home, sideways Beside it), and has a
-row in Overview and a card in the pages view, both removed from their menu. It is named Display and
+row in Overview, whose menu removes it. It is named Display and
 never numbered: the Workspaces keep the numbers they are shown with around it, so Workspace 1 (home's
 Workspace) is the first Workspace, never the Display place. One at most, none until the user adds
 it. It holds one pane at most, full size and with no title bar: the X11 display, or under
@@ -120,7 +120,10 @@ _Avoid_: pan mode, map mode, overview
 
 **Overview**:
 The stack seen whole: one row each for Home and every **Workspace**, a small card per pane. A card
-dragged to another row moves the pane there; dropped onto another card, the two become tabs.
+dragged to another row moves the pane there; dropped onto another card, the two become tabs. A held
+Home page or Workspace row is carried to another place in the order, a **Workspace** is renamed or
+closed whole from its row's menu, and a + after Home's last page adds one (2026-12-24, the jobs of edit
+mode's pages view, which is gone).
 Opened by holding the **control bar**. Its header holds a **place glyph** for the **AI page** and the
 **Display place** while each is out of the layout. A hold opens the launcher's rounded menu card,
 the one an app's hold opens.
@@ -217,7 +220,7 @@ nearest preset.
 Where the **Workspaces** sit against Home: Below Home (the default) or Beside Home. Below, up and
 down moves between places and sideways moves among a Workspace's windows and panes. Beside, the stack turns on
 its side: the next Workspace is to the right, past Home's last page, and the wallpaper drifts
-sideways. A Workspace can also be moved in the **pages view**; the waiting one stays last.
+sideways. A Workspace is moved by dragging its row in **Overview**; the waiting one stays last.
 _Avoid_: Workspace axis, orientation (the phone's)
 
 **Workspace Trackpad mode**:

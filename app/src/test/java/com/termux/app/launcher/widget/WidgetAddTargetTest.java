@@ -51,7 +51,7 @@ public class WidgetAddTargetTest {
         Fixture f = new Fixture();
         AddTarget target = f.target();
         assertTrue(target.canPlace(clock(2, 1, 1, 1), null));
-        assertFalse("pages are the pages view's", target.canPlace(
+        assertFalse("pages are PageAdds'", target.canPlace(
             new AddItem(AddItem.KIND_PAGE, "home", "Home page", null), null));
         assertFalse("a dock entry is not Home's", target.canPlace(
             new AddItem(AddItem.KIND_DOCK, "key:esc", "Esc", null), null));

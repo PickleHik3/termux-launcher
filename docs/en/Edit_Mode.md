@@ -32,10 +32,10 @@ Holding a widget picks it up where it stands without opening edit mode; see
   **Drag** a widget to move it, and use its handles to size it. **Hold** a second one to add it to the
   selection.
 - The miniature is for picking what to change, not for using: apps, buttons and windows in it do
-  nothing, and a swipe does not turn the page. Switch between Home and your Workspace with the
-  buttons beside it.
-- **Pinch in** for the pages view: every Home page and Workspace over the wallpaper. Drag a page to
-  reorder it, tap **+** to add one, tap a page to go in, hold it for its kind, name and delete.
+  nothing, and a swipe does not turn the page. Switch between Home and your Workspaces with the
+  buttons beside it; tap the lit one again for the next page. Its dots show which page you see.
+- To add, move, rename or remove Home pages and Workspaces, use
+  [Overview](Panes_Windows_And_Sessions.md#overview).
 
 ## The bar
 <!-- asked: how do I undo changes in edit mode | I want to cancel my edits | undo revert done -->

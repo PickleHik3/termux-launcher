@@ -22,9 +22,8 @@ them.
   [Floating panes](Panes_Windows_And_Sessions.md#floating-panes).
 - **Settings**.
 
-Add, reorder and remove Home pages in edit mode's pages view (pinch in), or with **+** in
-[Overview](Panes_Windows_And_Sessions.md#overview). Removing a page that holds something can be
-undone from the notice.
+Add, move, rename and remove Home pages in [Overview](Panes_Windows_And_Sessions.md#overview): tap
+**+** after the last page, hold a page and drag it, or hold it for its menu.
 
 With **Settings → System → Use Trmx as → Terminal**, Home leaves the stack and its settings are
 hidden.

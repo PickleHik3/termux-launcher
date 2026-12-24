@@ -18,9 +18,9 @@ import androidx.annotation.Nullable;
  * unanswering: a press it does not claim is not its own, and Back always leaves.
  *
  * <p>While a view below it takes the gestures ({@link #setTwoFingerTarget}, the wallpaper's crop),
- * every gesture goes to that view from its first finger: no thing is pressed under it, and no
- * pinch opens the pages view. A gesture that began before it was set hands over at its second
- * finger, and nothing the first began is kept.</p>
+ * every gesture goes to that view from its first finger: no thing is pressed under it. A gesture
+ * that began before it was set hands over at its second finger, and nothing the first began is
+ * kept.</p>
  */
 @SuppressLint("ViewConstructor")
 public final class ThingTouchView extends View {
@@ -37,11 +37,6 @@ public final class ThingTouchView extends View {
         mDispatch = new TouchDispatch(target, ViewConfiguration.get(context).getScaledTouchSlop());
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-    }
-
-    /** Whether a gesture this view claimed is running (its pinch and moves are its own). */
-    public boolean claims() {
-        return !mSpent && mActiveId >= 0;
     }
 
     private void onHold() {

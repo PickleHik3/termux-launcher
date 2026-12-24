@@ -22,18 +22,9 @@
     <string name="overview_stack_awake">Garde le téléphone éveillé</string>
     <string name="overview_stack_trash_description">Déposer ici pour fermer</string>
     <string name="overview_stack_move_to">Déplacer vers %1$s</string>
-    <string name="pages_view_workspaces">Workspaces</string>
-    <string name="pages_view_add_home_page">Ajouter une page</string>
-    <string name="pages_view_add_workspace">Ajouter un Workspace</string>
-    <string name="pages_view_kind_home_page">Page d’accueil</string>
-    <string name="pages_view_kind_workspace">Workspace</string>
     <string name="display_place_name">Display</string>
     <string name="display_place_empty">Ouvrir une appli Linux</string>
     <string name="overview_place_ai_page">Ajouter la page IA</string>
     <string name="overview_place_display">Ajouter le Display</string>
     <string name="overview_ai_page_hide">Masquer</string>
-    <string name="pages_view_close_workspace">Fermer %1$s ?</string>
-    <string name="pages_view_close_workspace_message">Ses fenêtres se ferment et ce qui y tourne s’arrête. Annuler ne les rétablit pas.</string>
-    <string name="pages_view_remove_page_undoable">Ses applis et dossiers partent avec. Annuler les rétablit.</string>
-    <string name="pages_view_remove_page_final">Ses widgets disparaissent pour de bon, avec ses applis et dossiers. Annuler ne les rétablit pas.</string>
 </resources>

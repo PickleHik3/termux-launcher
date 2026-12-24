@@ -100,8 +100,8 @@ and raises its card, with its own options and replace and bin glyphs.
 <!-- asked: how do I add a new home page? | I cannot swipe to the next home page | add home page -->
 
 - Swipe sideways anywhere on a Home page to move between pages.
-- Add, reorder and remove pages in edit mode's pages view (pinch in), or with **+** in
-  [Overview](Panes_Windows_And_Sessions.md#overview).
+- Add, move and remove pages in [Overview](Panes_Windows_And_Sessions.md#overview): tap **+** after
+  the last page, or hold a page to drag it or open its menu.
 
 ## Grid size
 <!-- asked: how do I change the home screen grid size? | my widgets moved to another page after I shrunk the grid | change grid size -->

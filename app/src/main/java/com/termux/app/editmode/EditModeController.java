@@ -1017,14 +1017,13 @@ public final class EditModeController {
     }
 
     /**
-     * Back, one layer at a time: the pages layer, the wallpaper picker, the Add sheet, the list of
+     * Back, one layer at a time: the wallpaper picker, the Add sheet, the list of
      * everything, a palette or keyboard the preview buttons raised, a mode the selected thing's card
      * opened ({@link ThingProvider#back}), up one card ({@link ThingProvider#backTo}), then edit mode. Back never closes
      * the card: something is always selected. False when edit mode is not open.
      */
     public boolean onBack() {
         if (!isOpen()) return false;
-        if (mPagesBack != null && mPagesBack.getAsBoolean()) return true;
         if (mHost instanceof PickerHost && ((PickerHost) mHost).pickerBack()) return true;
         if (mArranging) {
             // The bar's Back and the system's take one path: a form or sheet of the Dock's goes first.
@@ -1133,7 +1132,6 @@ public final class EditModeController {
             if (journal != null && journal.revert() == EditJournal.RevertResult.REFUSED) {
                 android.widget.Toast.makeText(mHost.context(), R.string.edit_mode_revert_refused,
                     android.widget.Toast.LENGTH_SHORT).show();
-                if (mPagesChanged != null) mPagesChanged.run();
                 refresh();
                 return;
             }
@@ -1209,7 +1207,6 @@ public final class EditModeController {
         if ((mPreviewKeyboard || mCardKeyboard) && mHost.isKeyboardShown()) mHost.hideKeyboard();
         mPreviewKeyboard = false;
         mCardKeyboard = false;
-        if (mPagesLeave != null) mPagesLeave.run();
         if (mHost instanceof PickerHost) ((PickerHost) mHost).closePicker();
         if (mAddSheet != null) mAddSheet.close();
         dismissCopyMenu();
@@ -2337,7 +2334,7 @@ public final class EditModeController {
     /**
      * Puts a view under edit mode's touch owner, over the live screen, or takes it away (null): a
      * press the touch owner does not claim reaches it, and every two-finger gesture does, also
-     * one begun on a thing (the crop's move and zoom; no pinch opens the pages view meanwhile).
+     * one begun on a thing (the crop's move and zoom).
      * Dropped when edit mode closes.
      */
     public void setUnderTouch(@Nullable View view) {
@@ -2973,7 +2970,6 @@ public final class EditModeController {
                 mSettle.restart();
                 EditJournal journal = mJournal;
                 if (journal != null) journal.undo();
-                if (mPagesChanged != null) mPagesChanged.run();
                 refresh();
             }
             @Override public void onRevert() {
@@ -2983,7 +2979,6 @@ public final class EditModeController {
                     android.widget.Toast.makeText(mHost.context(), R.string.edit_mode_revert_refused,
                         android.widget.Toast.LENGTH_SHORT).show();
                 }
-                if (mPagesChanged != null) mPagesChanged.run();
                 refresh();
             }
             @Override public void onDone() {
@@ -3065,8 +3060,6 @@ public final class EditModeController {
     @Nullable private EditJournal mJournal;
     @Nullable private ThingTouchView mTouch;
     @Nullable private AddSheet mAddSheet;
-    /** The pages view's door: two fingers closing on a thing; null until its slice registers. */
-    @Nullable private Runnable mPagesView;
     /** The list of everything, its rows and its search; made the first time it opens in a visit. */
     @Nullable private LinearLayout mList;
     @Nullable private LinearLayout mListRows;
@@ -3172,54 +3165,6 @@ public final class EditModeController {
     /** The one Add sheet; null goes back to the host's Add. */
     public void setAddSheet(@Nullable AddSheet sheet) {
         mAddSheet = sheet;
-    }
-
-    /** The pages view's door (a pinch in on a thing); null takes it away. */
-    public void setPagesView(@Nullable Runnable pinchIn) {
-        mPagesView = pinchIn;
-    }
-
-    @Nullable private java.util.function.BooleanSupplier mPagesBack;
-    @Nullable private Runnable mPagesLeave;
-    @Nullable private Runnable mPagesChanged;
-
-    /**
-     * The pages view's hooks: {@code back} runs first on Back and says whether the view took it;
-     * {@code leave} runs as edit mode closes, so the view goes with it; {@code changed} runs after Undo or Revert. Null takes them away.
-     */
-    public void setPagesHooks(@Nullable java.util.function.BooleanSupplier back, @Nullable Runnable leave,
-                              @Nullable Runnable changed) {
-        mPagesBack = back;
-        mPagesLeave = leave;
-        mPagesChanged = changed;
-    }
-
-    /** Whether edit mode's touch owner has a gesture claimed now. */
-    public boolean touchClaimed() {
-        return mTouch != null && mTouch.claims();
-    }
-
-    /** The one Dresser every edit surface wears its glass through. */
-    @NonNull
-    public com.termux.app.surfaces.EditSurfaceLook.Dresser dresser() {
-        return look();
-    }
-
-    /**
-     * Puts {@code view} in edit mode's overlay above its things and cards and under the bar, so the
-     * bar's Undo, Revert and Done stay in reach. False when edit mode is not open.
-     */
-    public boolean addPagesLayer(@NonNull View view) {
-        FrameLayout overlay = mOverlay;
-        if (overlay == null) return false;
-        int at = mStrip == null ? -1 : overlay.indexOfChild(mStrip);
-        overlay.addView(view, at, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT));
-        return true;
-    }
-
-    public void removePagesLayer(@NonNull View view) {
-        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
     }
 
     /** What is selected now; read only. */
@@ -4411,9 +4356,6 @@ public final class EditModeController {
         @Override public void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled) {
             hit.provider.endSize(canceled);
             refresh();
-        }
-        @Override public void pinchIn() {
-            if (mPagesView != null) mPagesView.run();
         }
         @Override public boolean beginScale(@NonNull ThingRegistry.Hit hit) {
             if (mArranging || !hit.provider.beginScale(hit.thing)) return false;
