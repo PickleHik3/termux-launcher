@@ -30,12 +30,8 @@
     <string name="settings_home_labels_title">Libellés</string>
     <string name="settings_home_labels_summary">Affiche les noms sous les icônes et dossiers de l’accueil.</string>
     <string name="settings_home_layout_locked_summary">Empêche de déplacer icônes et widgets par accident. Un appui les ouvre toujours.</string>
-    <string name="home_actions_lock_layout">Verrouiller la disposition</string>
-    <string name="home_actions_unlock_layout">Déverrouiller la disposition</string>
-    <string name="home_actions_locked_note">Disposition verrouillée. Déverrouillez-la pour ajouter ou modifier des éléments.</string>
     <string name="home_layout_locked_refusal">L’accueil est verrouillé. Appuyez longuement sur un endroit vide pour le déverrouiller.</string>
     <string name="home_layout_locked_refusal_editing">L’accueil est verrouillé. Déverrouillez-le dans Paramètres › Accueil.</string>
-    <string name="home_actions_edit_widgets">Modifier les widgets</string>
     <string name="assistant_page_added">Page Assistant ajoutée</string>
     <string name="tai_chats_category_title">Chats</string>
     <string name="tai_delete_all_chats_title">Supprimer tous les chats</string>

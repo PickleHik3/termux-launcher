@@ -46,6 +46,25 @@ public class LivePictureReachTest {
         @Override public int liveReachPx() {
             return reach;
         }
+
+        int over;
+
+        @Override public int liveReachTopPx() {
+            return over;
+        }
+    }
+
+    /** A title line under the top bar bends in at its corner what lies under the bar: the picture starts above it. */
+    @Test
+    public void aSurfaceThatReachesOverItsTopIsRecordedFromThere() {
+        Growing surface = new Growing(org.robolectric.RuntimeEnvironment.getApplication());
+        LivePicture picture = new LivePicture(surface, 4f);
+        assertEquals(0, picture.reachTopPx());
+        surface.over = 30;
+        assertEquals(30, picture.reachTopPx());
+        picture.setReachTop(50);
+        assertEquals("a second glass over it reaches further", 50, picture.reachTopPx());
+        assertEquals("the sides as before", 4, picture.marginPx());
     }
 
     @Test

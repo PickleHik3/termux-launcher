@@ -3146,23 +3146,40 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * The Dock's glass at {@code radius}. Flush, it reaches a radius past that edge and the outline
-     * clips it square; with a title line on its top, past the top as well.
+     * clips it square; with a title line on its top, past the top as well, in the corner the two
+     * show as one card.
      */
     private void dressDockGlass(float radius) {
         if (mView.getWidth() <= 0 || mView.getHeight() <= 0) return;
-        Drawable glass = mHost.glass(radius, mView);
         boolean above = mView.lineAbove();
+        if (above) radius = Math.min(radius, mView.outlineCornerPx());
+        Drawable glass = mHost.glass(radius, mView);
         if (glass == null || (mFlush == ControlBarPlacement.FlushEdge.NONE && !above)) {
             mView.setBackground(glass);
             return;
         }
         int extra = Math.round(radius) + 1;
+        mDockGlassOverPx = extra;
         int flush = extra + mFootReachPx;
         mView.setBackground(new FlushGlass(glass,
             mFlush == ControlBarPlacement.FlushEdge.LEFT ? flush : 0,
             above || mFlush == ControlBarPlacement.FlushEdge.TOP ? extra : 0,
             mFlush == ControlBarPlacement.FlushEdge.RIGHT ? flush : 0,
             mFlush == ControlBarPlacement.FlushEdge.BOTTOM ? flush : 0));
+        joinDock();
+    }
+
+    /** How far past its top the Dock's glass is laid under a title line, px. */
+    private int mDockGlassOverPx;
+
+    /** The Dock meets as much of the line on it as shows: its glass goes on that far, or past its corner. */
+    private void joinDock() {
+        TitleLineView line = mDockLine;
+        if (line == null || !mView.lineAbove()) return;
+        mView.setLineAbove(true, line.shownPx());
+        if (!(mView.getBackground() instanceof FlushGlass)) return;
+        ((FlushGlass) mView.getBackground()).cut(
+            Math.max(0, mDockGlassOverPx - line.shownPx()), 0);
     }
 
     /** The pills took a new size: only those are dressed again. */
@@ -3717,17 +3734,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * How much of the screen the line's windows cover, 0 to 1, told on every move of the row: the
-     * line is cut to as much of its height, from the bar it joins, and draws its parts where their
-     * windows stand now. None hides it. A clip and a redraw: nothing is laid out.
+     * How much of the screen the line's windows cover, 0 to 1, told on every move of the row, and as
+     * a window's title comes to it or leaves it: the line draws in to as much of its height, towards
+     * the bar it joins, and draws its parts where their windows stand now. None hides it, with no
+     * fade when {@code atOnce}: a window's title goes with it. Nothing is laid out.
      */
-    public void followTitleLine(float share) {
+    public void followTitleLine(float share, boolean atOnce) {
         float now = Math.max(0f, Math.min(1f, share));
         boolean crossed = (now > 0f) != (mTitleLineShare > 0f);
         mTitleLineShare = now;
         if (mTitleLine != null) mTitleLine.setShare(now);
         if (mDockLine != null) mDockLine.setShare(now);
+        if (crossed) mTitleLineAtOnce |= atOnce;
         if (crossed) placeTitleLine();
+        else {
+            joinRow(mTitleLine, mTopBar);
+            joinDock();
+        }
         TitleLineView line = mTitleLineAtBottom ? mDockLine : mTitleLine;
         if (line != null && line.getVisibility() == View.VISIBLE) line.invalidate();
         if (!mTitleLinePosted) mTitleLineAtOnce = false;
@@ -3798,7 +3821,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (shown || !line.leaving()) standTitleLine(line, bar.inkColour(), place);
         line.show(shown, mTitleLineAtOnce);
         boolean below = shown && place.joined && bar.standsOnTop();
-        bar.setLineBelow(below && place.left == rowLeft, below && place.right == rowRight);
+        mLineUnderLeft = below && place.left == rowLeft;
+        mLineUnderRight = below && place.right == rowRight;
+        joinRow(line, bar);
         // Home's own row is not where a Workspace's line stands: the band told last stays the
         // Workspaces', so the one their row gives on the way back is told whenever it differs. Before
         // any was in front it is worked out for the row they will have, or a lone pane is laid out
@@ -3816,11 +3841,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         android.graphics.Rect band = new android.graphics.Rect(place.left + mTitleLineLayerAt[0],
             place.bandTop + mTitleLineLayerAt[1], place.right + mTitleLineLayerAt[0],
             place.bottom + mTitleLineLayerAt[1]);
-        if (band.equals(mTitleLineBand) && place.cornerPx == mTitleLineCorner) return;
+        float corner = TitleLine.cornerPx(place.cornerPx, mTitleLineHeightPx);
+        if (band.equals(mTitleLineBand) && corner == mTitleLineCorner) return;
         mTitleLineBand = band;
-        mTitleLineCorner = place.cornerPx;
+        mTitleLineCorner = corner;
         TitleLineListener listener = mTitleLineListener;
-        if (listener != null) listener.onTitleLine(band, place.cornerPx, false);
+        if (listener != null) listener.onTitleLine(band, corner, false);
+    }
+
+    /** Whether the line shown is joined under the top bar's left end and its right one. */
+    private boolean mLineUnderLeft;
+    private boolean mLineUnderRight;
+
+    /** The top bar meets as much of the line as shows. */
+    private void joinRow(@Nullable TitleLineView line, @Nullable ControlBarView bar) {
+        if (line != null && bar != null) bar.setLineBelow(mLineUnderLeft, mLineUnderRight, line.shownPx());
     }
 
     /** Puts {@code line} at {@code place}, at its size in this frame already. */
@@ -3951,10 +3986,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             sizeLine(line, place);
         }
         line.show(shown, mTitleLineAtOnce);
-        if (mView.lineAbove() != shown) {
-            mView.setLineAbove(shown);
-            dressDockGlass(mHost.cornerRadiusPx());
-        }
+        boolean was = mView.lineAbove();
+        mView.setLineAbove(shown, line.shownPx());
+        if (was != shown) dressDockGlass(mHost.cornerRadiusPx());
+        else joinDock();
         TitleLineListener listener = mTitleLineListener;
         if (place == null) {
             if (mDockLineToldNone) return;
@@ -3967,11 +4002,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         android.graphics.Rect band = new android.graphics.Rect(place.left + mTitleLineLayerAt[0],
             place.bandTop + mTitleLineLayerAt[1], place.right + mTitleLineLayerAt[0],
             place.bottom + mTitleLineLayerAt[1]);
-        if (!mDockLineToldNone && band.equals(mDockLineBand) && place.cornerPx == mDockLineCorner) return;
+        float corner = TitleLine.cornerPx(place.cornerPx, mTitleLineHeightPx);
+        if (!mDockLineToldNone && band.equals(mDockLineBand) && corner == mDockLineCorner) return;
         mDockLineToldNone = false;
         mDockLineBand = band;
-        mDockLineCorner = place.cornerPx;
-        if (listener != null) listener.onTitleLine(band, place.cornerPx, true);
+        mDockLineCorner = corner;
+        if (listener != null) listener.onTitleLine(band, corner, true);
     }
 
     /** Gives {@code line} {@code place}'s size in a posted step, outside the layout pass that placed it. */

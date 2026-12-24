@@ -8,7 +8,6 @@ import android.view.ContextThemeWrapper;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
-import androidx.annotation.NonNull;
 import androidx.core.graphics.Insets;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -25,8 +24,8 @@ import org.robolectric.util.ReflectionHelpers;
 /** The card's bottom padding is its own plus the band under the pill, from one setter. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, qualifiers = "w411dp-h918dp-420dpi", application = Application.class)
-public class HomeActionsSheetBandTest {
-    private HomeActionsSheet sheet;
+public class ActionSheetBandTest {
+    private ActionSheet sheet;
     private ViewGroup card;
     private int ownPadBottom;
     private int ownPadLeft;
@@ -37,9 +36,7 @@ public class HomeActionsSheetBandTest {
             R.style.Theme_TermuxActivity_DayNight_NoActionBar);
         FrameLayout content = new FrameLayout(themed);
         activity.setContentView(content, new ViewGroup.LayoutParams(1080, 2412));
-        sheet = new HomeActionsSheet(themed, new HomeActionsSheet.Listener() {
-            @Override public void onHomeAction(@NonNull HomeActionsSheetPolicy.Item item) { }
-        });
+        sheet = new ActionSheet(themed, new ActionSheet.Listener() { });
         content.addView(sheet, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         card = ReflectionHelpers.getField(sheet, "card");

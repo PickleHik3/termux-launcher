@@ -6106,7 +6106,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * windows (spec 2026-12-16, a swipe between a bare and a split window).
      */
     public interface TitleLineShare {
-        void follow(float share);
+        /** {@code atOnce}: a window's own bar goes to the line or leaves it, which then doesn't fade. */
+        void follow(float share, boolean atOnce);
     }
 
     @Nullable private TitleLineSink mTitleLineSink;
@@ -6138,8 +6139,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void tellTitleLineShare() {
         TitleLineShare share = mTitleLineShare;
         if (share == null) return;
-        share.follow(mTitleLineShown.isEmpty() || !mView.hasPage(mBareFrontPage) ? 0f
-            : mView.pageAt(mBareFrontPage).lineShare());
+        TilingDesktopView.Page page = mTitleLineShown.isEmpty() || !mView.hasPage(mBareFrontPage) ? null
+            : mView.pageAt(mBareFrontPage);
+        share.follow(page == null ? 0f : page.lineShare(), page != null && page.barOnItsWay());
     }
 
     /**

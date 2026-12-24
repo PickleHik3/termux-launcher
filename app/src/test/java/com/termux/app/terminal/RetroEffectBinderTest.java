@@ -101,6 +101,50 @@ public class RetroEffectBinderTest {
     }
 
     /**
+     * A pane on its way to another size has its lines on the screen's rows all the way, and still
+     * has them as it lands: it is never held as a moving pane is, whose lines are not on them.
+     */
+    @Test
+    public void aPaneChangingSizeKeepsItsLinesOnTheScreensRows() {
+        RetroVeilView veil = veil();
+        veil.setLook(PaneRetroStyle.CRT, 1f);
+        veil.setShare(1f);
+        float[] shown = new float[4];
+        boolean[] on = {false};
+        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
+            @Override public float card(@NonNull View view, @NonNull float[] rect) {
+                whole.card(view, rect);
+                if (on[0]) rect[2] = shown[2] - shown[0];
+                if (on[0]) rect[3] = rect[4] = shown[3] - shown[1];
+                return 0f;
+            }
+
+            @Override public boolean shownBox(@NonNull float[] box) {
+                if (on[0]) System.arraycopy(shown, 0, box, 0, 4);
+                return on[0];
+            }
+        });
+        binder.setStyle(PaneRetroStyle.CRT);
+        float period = binder.mOnScreen.period;
+        on[0] = true;
+        for (int i = 1; i <= 10; i++) {
+            shown[1] = -7f * i;
+            shown[2] = 200f;
+            shown[3] = 300f + 5f * i;
+            binder.refresh();
+            assertEquals("as large as it is shown", 300f + 12f * i, binder.mOnScreen.height, 0f);
+            assertEquals("not held", 0f, binder.mOnScreen.moving, 0f);
+            assertEquals("on its rows", RetroUniforms.phase(-7f * i, period), binder.mOnScreen.phaseY, 0.01f);
+        }
+        on[0] = false;
+        pane.layout(0, -71, 200, 279);
+        binder.refresh();
+        assertEquals("landed", 0f, binder.mOnScreen.moving, 0f);
+        assertEquals(350f, binder.mOnScreen.height, 0f);
+        assertEquals(RetroUniforms.phase(-71f, period), binder.mOnScreen.phaseY, 0.01f);
+    }
+
+    /**
      * Only a bare pane's ground goes on past it, whichever window of its page it is; a split's pane
      * is its own card at the same edge.
      */

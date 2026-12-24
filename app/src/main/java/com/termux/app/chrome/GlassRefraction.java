@@ -585,6 +585,18 @@ public final class GlassRefraction {
     }
 
     /**
+     * {@link #rimRect(float[], float, float, float, float, float, int)} with the edge on its way
+     * ({@link GlassEdge}): {@code edgeOut} of the reach outside on every side, whatever the seams;
+     * {@link GlassEdge#AS_DRESSED} leaves it to them.
+     */
+    static void rimRect(@NonNull float[] out, float left, float top, float right, float bottom,
+                        float reachPx, int seams, float edgeOut) {
+        if (edgeOut < 0f) rimRect(out, left, top, right, bottom, reachPx, seams);
+        else rimRect(out, left, top, right, bottom, reachPx * edgeOut,
+            SEAM_LEFT | SEAM_TOP | SEAM_RIGHT | SEAM_BOTTOM);
+    }
+
+    /**
      * The corner radius the program draws a rim rect at: {@code cornerRadiusPx}, held to half the
      * rect's shorter side, the most a rounded rect can take. The program's distance field
      * ({@code sdRoundRect}) does not hold it itself, and past half the height it goes wrong in a

@@ -103,21 +103,30 @@ public final class TitleLine {
     }
 
     /**
+     * The corner of a line that makes one card with its bar: the bar's own, whose arc runs on into the
+     * bar where the line is lower ({@link JoinedCorner}), or held to the line where Android can't cut that.
+     */
+    private static float joinedCornerPx(float barCornerPx, int lineHeightPx) {
+        return JoinedCorner.CUTS ? Math.max(0f, barCornerPx) : cornerPx(barCornerPx, lineHeightPx);
+    }
+
+    /**
      * Joined under the top row standing from {@code barLeft} to {@code barRight}, its bottom at
      * {@code barBottom}: as wide as the row, square on top, round below with the row's own corner
-     * ({@code rowCornerPx}, none when the row's corners are square), held to the line's height.
+     * ({@code rowCornerPx}, none when the row's corners are square).
      */
     @NonNull
     public static Place underRow(int barLeft, int barRight, int barBottom, int lineHeightPx, float rowCornerPx) {
         int height = Math.max(0, lineHeightPx);
         return new Place(barLeft, barBottom, barRight, barBottom + height, barBottom, true,
-            cornerPx(rowCornerPx, height), true);
+            joinedCornerPx(rowCornerPx, height), true);
     }
 
     /**
      * {@code place} ending where the windows do, {@code leftPx} and {@code rightPx} in from the sides
      * of a layer {@code layerWidth} wide: the Dock beside them in landscape starts under the top
-     * row, level with a framed window, and the line's glass must not lie over it.
+     * row, level with a framed window, and the line's glass must not lie over it. The row goes on
+     * square past that end, so the line's corner keeps to the line.
      */
     @NonNull
     static Place besideDock(@NonNull Place place, int leftPx, int rightPx, int layerWidth) {
@@ -125,19 +134,19 @@ public final class TitleLine {
         int right = Math.min(place.right, layerWidth - rightPx);
         if (left == place.left && right == place.right) return place;
         return new Place(left, place.top, right, place.bottom, place.bandTop, place.squareTop,
-            place.squareBottom, place.cornerPx, place.joined);
+            place.squareBottom, cornerPx(place.cornerPx, place.height()), place.joined);
     }
 
     /**
      * Joined on top of the Dock, whose outline runs from {@code dockLeft} to {@code dockRight} with
      * its top at {@code dockTop}: as wide as the Dock, square at the bottom, round on top with the
-     * Dock's corner ({@code dockCornerPx}), held to the line's height.
+     * Dock's corner ({@code dockCornerPx}).
      */
     @NonNull
     public static Place onDock(int dockLeft, int dockRight, int dockTop, int lineHeightPx, float dockCornerPx) {
         int height = Math.max(0, lineHeightPx);
         return new Place(dockLeft, dockTop - height, dockRight, dockTop, dockTop - height, false, true,
-            cornerPx(dockCornerPx, height), true);
+            joinedCornerPx(dockCornerPx, height), true);
     }
 
     /** The least room the line's name and its pill need on either side of the camera, dp. */

@@ -40,7 +40,8 @@ import java.util.List;
  * a {@link CoordinatorLayout} that fills the widget pane, so the stock bottom-sheet drag, swipe
  * to dismiss and nested scroll apply without the sheet taking a window (and with it, the
  * keyboard). It opens and closes by {@link ModalSheetSlide} in {@link ModalSheetMotion}'s time and
- * curves, the same as Home's sheet; the behavior stays expanded and only the drag is its own.
+ * curves, the same as the terminal's More sheet; the behavior stays expanded and only the drag is
+ * its own.
  *
  * <p>It carries one text field, for searching the catalog, and it refuses to be the thing that
  * takes the keyboard: the field is not focusable until it is tapped, and when it is, the focus is
