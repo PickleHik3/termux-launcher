@@ -175,11 +175,6 @@ public final class DockRow {
         return DockCells.at(mPages.get(page), line, cell);
     }
 
-    /** Whether {@code cell} on {@code line} of the row's own {@code page} is a cell of the row that nothing covers. */
-    public boolean isFree(int page, int line, int cell) {
-        return line >= 0 && line < mLines && itemAt(page, line, cell) == null;
-    }
-
     /**
      * This row and {@code below} as one band: this row's lines on top, {@code below}'s under them,
      * page by page (the shorter row's missing pages are empty). Show and every page are this row's;

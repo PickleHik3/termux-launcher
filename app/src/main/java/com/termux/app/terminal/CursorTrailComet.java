@@ -49,7 +49,6 @@ public final class CursorTrailComet implements CursorTrailEffect {
         mGlowPaint.setStyle(Paint.Style.FILL);
     }
 
-    @Override
     public void reset() {
         mShape.reset();
     }
@@ -58,10 +57,6 @@ public final class CursorTrailComet implements CursorTrailEffect {
     @Override
     public boolean alive(long nowMs) {
         return mShape.alive(nowMs);
-    }
-
-    public boolean active() {
-        return mShape.active();
     }
 
     /** The box the last started comet can paint inside, glow included. */

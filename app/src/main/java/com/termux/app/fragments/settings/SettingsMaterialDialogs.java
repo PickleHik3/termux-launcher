@@ -1,8 +1,6 @@
 package com.termux.app.fragments.settings;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
-import android.graphics.Typeface;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -19,7 +17,6 @@ import androidx.preference.EditTextPreference;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 
-import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 /**

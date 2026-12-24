@@ -7,6 +7,7 @@ import android.app.Application;
 import android.os.Build;
 
 import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
@@ -36,13 +37,13 @@ public class ShippedExtraKeySetsTest {
     }
 
     @Test
-    public void everyToolInTheShippedSetsExists() {
+    public void everyToolInTheShippedSetsExists() throws Exception {
         for (String row : SHIPPED) {
-            for (java.util.List<ExtraKeysLayoutModel.Key> line : ExtraKeysLayoutModel.parse(row).rows()) {
-                for (ExtraKeysLayoutModel.Key key : line) {
-                    check(key.key);
-                    if (key.popup != null) check(key.popup.key);
-                }
+            ExtraKeysInfo info = new ExtraKeysInfo(row, TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE,
+                ExtraKeysConstants.CONTROL_CHARS_ALIASES);
+            for (ExtraKeyButton key : info.getMatrix()[0]) {
+                check(key.getKey());
+                if (key.getPopup() != null) check(key.getPopup().getKey());
             }
         }
     }

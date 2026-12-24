@@ -13,9 +13,6 @@ import com.termux.app.look.TrmxLookStore;
 
 import org.junit.Test;
 
-import java.util.Arrays;
-import java.util.List;
-
 /** The Dock card's settings in the edit session: each applies at once and is one Undo step. */
 public class EditSessionBarTest {
 
@@ -30,9 +27,6 @@ public class EditSessionBarTest {
         @Override public void setReading(boolean on) { reading = on; }
         @NonNull @Override public String railSide() { return rail; }
         @Override public void setRailSide(@NonNull String side) { rail = side; }
-        @NonNull @Override public List<String> toolOptions(@NonNull String place) {
-            return Arrays.asList(tools(place).split(","));
-        }
         @NonNull @Override public String tools(@NonNull String place) {
             return PLACE_HOME.equals(place) ? home : PLACE_TERMINAL.equals(place) ? terminal : linux;
         }

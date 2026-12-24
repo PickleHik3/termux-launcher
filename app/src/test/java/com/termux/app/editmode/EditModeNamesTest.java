@@ -55,8 +55,7 @@ public class EditModeNamesTest {
     private static List<Path> roots() {
         List<Path> out = new ArrayList<>();
         for (String candidate : new String[] {"src/main/res/values", "app/src/main/res/values"}) {
-            for (String file : new String[] {"strings_edit_mode.xml", "strings.xml",
-                "strings_editor_chips.xml"}) {
+            for (String file : new String[] {"strings_edit_mode.xml", "strings.xml"}) {
                 Path path = Paths.get(candidate, file);
                 if (Files.isRegularFile(path)) out.add(path);
             }

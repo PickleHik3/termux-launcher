@@ -47,7 +47,6 @@
         <item quantity="other">Les %d chats sont supprimés de ce téléphone. C’est irréversible.</item>
     </plurals>
     <string name="tai_delete_all_chats_confirm">Tout supprimer</string>
-    <string name="page_overview_undo">Annuler</string>
     <string name="page_overview_menu_set_home">Définir comme accueil</string>
     <string name="page_overview_menu_rename">Renommer</string>
     <string name="page_overview_menu_remove">Retirer</string>

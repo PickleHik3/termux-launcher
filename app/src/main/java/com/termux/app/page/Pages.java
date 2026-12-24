@@ -158,11 +158,6 @@ public final class Pages {
         return mFrontId;
     }
 
-    @Nullable
-    public PageKind frontKind() {
-        return mFrontKind;
-    }
-
     /** The registered page for the recorded front, or null for a page not behind the contract. */
     @Nullable
     public Page front() {

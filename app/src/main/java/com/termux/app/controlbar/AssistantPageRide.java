@@ -51,7 +51,4 @@ public final class AssistantPageRide {
 
     /** The last {@link #step}'s cut, px. */
     public int cutPx() { return cutPx; }
-
-    /** Whether the room last stepped stands for a ride. */
-    public boolean riding() { return riding; }
 }

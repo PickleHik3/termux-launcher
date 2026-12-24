@@ -583,13 +583,6 @@ public class TaiBenchResultFragment extends Fragment {
     }
 
     @NonNull
-    private static LinearLayout.LayoutParams pillParams(@NonNull Context context) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMarginStart(TaiBenchViews.dp(context, 4));
-        return params;
-    }
-
-    @NonNull
     private static LinearLayout.LayoutParams padded(@NonNull Context context) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         int pad = TaiBenchViews.dp(context, 22);

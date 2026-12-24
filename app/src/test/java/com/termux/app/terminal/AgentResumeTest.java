@@ -58,20 +58,6 @@ public class AgentResumeTest {
     }
 
     @Test
-    public void setupIsOfferedOnlyForRunningAgentsWithoutHooks() {
-        List<List<String>> panes = Arrays.asList(
-            Arrays.asList("claude"), Arrays.asList("claude", "-c"),
-            Arrays.asList("codex"), Arrays.asList("nvim"), Collections.<String>emptyList());
-        assertEquals(Arrays.asList("claude", "codex"),
-            AgentResume.agentsNeedingSetup(panes, agent -> false));
-        assertEquals(Arrays.asList("codex"),
-            AgentResume.agentsNeedingSetup(panes, agent -> agent.equals("claude")));
-        assertTrue(AgentResume.agentsNeedingSetup(panes, agent -> true).isEmpty());
-        assertTrue(AgentResume.agentsNeedingSetup(
-            Arrays.asList(Arrays.asList("nvim")), agent -> false).isEmpty());
-    }
-
-    @Test
     public void aFreshStartDropsTheConversationTheSavedCommandResumedAndKeepsTheRest() {
         AgentResume.Row claude = AgentResume.forAgent("claude");
         assertEquals(Arrays.asList("claude", "--model", "x"),

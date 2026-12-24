@@ -75,10 +75,6 @@ public final class AzRail {
         mHost = host;
     }
 
-    public boolean isOpen() {
-        return mView != null;
-    }
-
     /**
      * A finger pressed on search at {@code downRawX} slid up from {@code bar}: the rail rises on its
      * side. On a rail-form bar it stands against the bar's inner edge instead of over it. False

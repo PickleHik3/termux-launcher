@@ -60,41 +60,6 @@ final class CapsuleGlass {
         canvas.drawRoundRect(rect, radius, radius, mFill);
     }
 
-    /** {@link #draw} with {@code card}'s corners as {@link DockCard#corners} last worked them out. */
-    void draw(@NonNull Canvas canvas, @NonNull RectF rect, @NonNull DockCard card, @ColorInt int backing,
-              @ColorInt int ink, @NonNull CapsuleLook.Role role) {
-        drawFill(canvas, rect, card, backing);
-        drawFinish(canvas, rect, card, ink, role);
-    }
-
-    /** {@link #drawFill} with {@code card}'s corners. */
-    void drawFill(@NonNull Canvas canvas, @NonNull RectF rect, @NonNull DockCard card, @ColorInt int backing) {
-        mFill.setColor(backing);
-        card.draw(canvas, rect, 0f, mFill);
-    }
-
-    /** {@link #drawFinish} with {@code card}'s corners. */
-    void drawFinish(@NonNull Canvas canvas, @NonNull RectF rect, @NonNull DockCard card, @ColorInt int ink,
-                    @NonNull CapsuleLook.Role role) {
-        float stroke = mBorder.getStrokeWidth();
-        int alpha = CapsuleLook.sheenAlpha(role, mSheenOn);
-        float band = CapsuleLook.sheenBandPx(rect.height(), mDensity);
-        if (alpha > 0 && band > 0f) {
-            sheenShader(band);
-            mSheen.setAlpha(alpha);
-            mInner.set(rect.left + stroke, rect.top + stroke, rect.right - stroke, rect.bottom - stroke);
-            int saved = canvas.save();
-            canvas.clipPath(card.path(mInner, stroke));
-            canvas.translate(mInner.left, mInner.top);
-            canvas.drawRect(0f, 0f, mInner.width(), band, mSheen);
-            canvas.restoreToCount(saved);
-        }
-        mBorder.setColor(ColorUtils.setAlphaComponent(ink, CapsuleLook.borderAlpha()));
-        mInner.set(rect.left + stroke / 2f, rect.top + stroke / 2f, rect.right - stroke / 2f,
-            rect.bottom - stroke / 2f);
-        card.draw(canvas, mInner, stroke / 2f, mBorder);
-    }
-
     /** The sheen's gradient for a band {@code band} deep, built again only when the depth moves. */
     private void sheenShader(float band) {
         if (mShader == null || band != mShaderBand) {

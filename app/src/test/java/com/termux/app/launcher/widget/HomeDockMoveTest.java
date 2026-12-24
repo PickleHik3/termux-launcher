@@ -304,7 +304,7 @@ public class HomeDockMoveTest {
             return ItemTargets.Kind.DOCK;
         }
 
-        @Override public boolean accepts(@NonNull Payload p) {
+        public boolean accepts(@NonNull Payload p) {
             return ItemTargets.takes(kind(), p);
         }
 

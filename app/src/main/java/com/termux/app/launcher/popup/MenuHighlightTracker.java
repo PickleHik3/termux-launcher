@@ -60,10 +60,6 @@ public final class MenuHighlightTracker {
         this.tintBase = tintBase;
     }
 
-    public int tintBase() {
-        return tintBase;
-    }
-
     @Nullable
     public MenuRow highlighted() {
         return highlighted;

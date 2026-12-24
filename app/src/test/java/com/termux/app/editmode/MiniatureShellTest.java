@@ -747,7 +747,6 @@ public class MiniatureShellTest {
         }
         @Override public void drawBoard(float scale, float pivotX, float pivotY, float tx, float ty) { }
         @Override public boolean typingShown() { return typing; }
-        @Override public void showTyping(boolean shown) { typing = shown; }
         boolean railed;
         @Override public boolean railed() { return railed; }
         int link = DockBoard.LINK_NONE;

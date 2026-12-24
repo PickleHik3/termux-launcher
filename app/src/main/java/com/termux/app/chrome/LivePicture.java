@@ -207,9 +207,6 @@ public final class LivePicture implements GlassPicture {
     /** Where the page layer stands in the wall's coordinates, and what it was recorded to hold. */
     @NonNull final Rect mPageRect = new Rect();
     @NonNull final android.graphics.RectF mPageReach = new android.graphics.RectF();
-    /** The views drawn around the page layer, and the wall's place, as the record node has them. */
-    @NonNull final ArrayList<View> mRecordedExpand = new ArrayList<>();
-    @NonNull final Matrix mRecordedWallMatrix = new Matrix();
     /** What the recorder's walks found for this picture, kept while the wall moves. */
     @NonNull final LiveBackdrop.MotionPlan mMotionPlan = new LiveBackdrop.MotionPlan();
     /** Recycles {@link #mRetiredFrozen} a frame after the record node stopped drawing it. */
@@ -616,12 +613,6 @@ public final class LivePicture implements GlassPicture {
     /** One software Snapshot's bitmap at most: a budget screen at a quarter, as one live layer. */
     static final long SOFTWARE_SNAPSHOT_MAX_BITMAP_BYTES = LiveBackdrop.MAX_LAYER_BYTES;
 
-    /**
-     * One open panel's software Snapshot at most: its bitmap, and RenderScript's input and output
-     * allocations of the same size, all three held while the panel is open and given back on close.
-     */
-    public static final long SOFTWARE_SNAPSHOT_BUDGET_BYTES = 3 * SOFTWARE_SNAPSHOT_MAX_BITMAP_BYTES;
-
     /** A bound on {@link #softwareScale}'s search; nothing real comes near it. */
     static final int MAX_SOFTWARE_SCALE = 64;
 
@@ -775,11 +766,6 @@ public final class LivePicture implements GlassPicture {
         // A slot is captured as it is, with no effect: the blur, colours and frost run on the page
         // node each frame ({@link #pageNode}), so a change reaches the frozen layer at once.
         return node;
-    }
-
-    /** How many slots the last capture laid out. */
-    int slotCount() {
-        return mLaid.count;
     }
 
     /**
@@ -1386,21 +1372,9 @@ public final class LivePicture implements GlassPicture {
         }
     }
 
-    /** Bytes the scene ground's blur layer holds now, 0 with none: it counts in this picture's share. */
-    long sceneGroundBytes() {
-        return mSceneGround == null || mSceneRegion.isEmpty() ? 0L
-            : LiveBackdrop.layerBytes(mSceneRegion.width(), mSceneRegion.height());
-    }
-
     /** Whether the page layer holds a picture the record node can draw. */
     boolean hasPageLayer() {
         return mPage != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && mPage.hasDisplayList();
-    }
-
-    /** The node the record node draws in the wall's place; null with no page layer. */
-    @Nullable
-    RenderNode pageLayer() {
-        return hasPageLayer() ? mPage : null;
     }
 
     /**

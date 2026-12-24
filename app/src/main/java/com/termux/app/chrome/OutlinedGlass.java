@@ -34,11 +34,6 @@ public final class OutlinedGlass extends DrawableWrapper {
         return Math.max(0f, Math.min(radiusPx, Math.min(width, height) / 2f));
     }
 
-    /** The radius asked for, before it is fitted to the bounds. */
-    float radiusPx() {
-        return mRadiusPx;
-    }
-
     @Override
     protected void onBoundsChange(@NonNull Rect bounds) {
         super.onBoundsChange(bounds);

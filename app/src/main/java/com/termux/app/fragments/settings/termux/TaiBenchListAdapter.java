@@ -82,11 +82,6 @@ final class TaiBenchListAdapter extends RecyclerView.Adapter<TaiBenchListAdapter
         diff.dispatchUpdatesTo(this);
     }
 
-    @NonNull
-    Item item(int position) {
-        return items.get(position);
-    }
-
     @Override
     public int getItemCount() {
         return items.size();

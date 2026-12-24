@@ -738,52 +738,6 @@ public final class TilingStack {
 
     // ---- focus -----------------------------------------------------------------------------------
 
-    /**
-     * Puts pane {@code id}'s tile group {@code step} places along its Workspace's row (-1 left,
-     * 1 right), swapping with the group there. False for a Float, a pane on Home, or the end.
-     */
-    public boolean reorder(long id, int step) {
-        Place place = placeOf(id);
-        TilingPane pane = pane(id);
-        if (pane == null || place == null || place.isHome() || pane.floating
-            || (step != -1 && step != 1)) return false;
-        TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
-        int at = groupIndexOf(workspace, pane);
-        int to = at + step;
-        if (at < 0 || to < 0 || to >= workspace.groups.size()) return false;
-        Collections.swap(workspace.groups, at, to);
-        return true;
-    }
-
-    /**
-     * Leader+Shift+left or right (round 3, decision 7): pane {@code id} stacked in a column with
-     * another joins the column on that side when that column has room for it (under its pane
-     * going left, over it going right), else leaves its own as a column of its own on that side
-     * ({@link #moveWithin}); any other tile (alone, or a tab group as one) swaps with the tile
-     * beside it ({@link #reorder}). False for a Float, a pane on Home, or a swap past the end.
-     */
-    public boolean moveSideways(long id, int step) {
-        Place place = placeOf(id);
-        TilingPane pane = pane(id);
-        if (pane == null || place == null || place.isHome() || pane.floating
-            || (step != -1 && step != 1)) return false;
-        TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
-        int at = groupIndexOf(workspace, pane);
-        if (at < 0) return false;
-        TileGroup group = workspace.groups.get(at);
-        if (group.mode == TileGroup.Mode.STACK && group.panes.size() > 1) {
-            int to = at + step;
-            TileGroup beside = to >= 0 && to < workspace.groups.size() ? workspace.groups.get(to) : null;
-            if (beside != null && beside.mode == TileGroup.Mode.STACK
-                && beside.panes.size() < MAX_STACKED && !beside.active().minimised) {
-                return step < 0 ? stack(id, beside.panes.get(beside.panes.size() - 1).id())
-                    : stackAbove(id, beside.panes.get(0).id());
-            }
-            return moveWithin(id, step < 0 ? at : at + 1);
-        }
-        return reorder(id, step);
-    }
-
     /** Leader+Home and leader+End (K9): the first or last shown tile of the Workspace in front takes the focus. */
     public boolean focusEnd(boolean last) {
         if (current < 0) return false;

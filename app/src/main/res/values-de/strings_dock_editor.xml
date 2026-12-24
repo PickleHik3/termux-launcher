@@ -156,7 +156,6 @@
     <string name="dock_refusal_top_one_page">Die obere Reihe zeigt eine Seite.</string>
     <string name="dock_refusal_too_big_for_top">Oben passt nur eine Reihe mit einer Zeile und einer Seite.</string>
     <string name="dock_refusal_button_twice">Diese Taste ist schon im Dock.</string>
-    <string name="dock_things_height">Höhe</string>
     <string name="dock_things_row">Reihe %1$d</string>
     <string name="dock_things_layout">Anordnung: %1$s</string>
     <string name="dock_things_form">Form</string>

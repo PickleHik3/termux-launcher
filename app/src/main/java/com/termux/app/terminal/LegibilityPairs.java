@@ -50,10 +50,6 @@ public final class LegibilityPairs {
             this.fixed = fixed;
         }
 
-        public double floor(@NonNull TerminalContrastLevel level) {
-            return floor(level, false);
-        }
-
         /**
          * The floor on glass or off it. On glass (kitty parity, decided 2026-10-27) the normal
          * accents, slots 1-6, hold the level's {@code glassAnsiRatio}; everything else, and the

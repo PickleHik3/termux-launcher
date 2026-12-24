@@ -63,11 +63,6 @@ public final class TaiModelRegistry {
     }
 
     @NonNull
-    public JSONObject toJson(@NonNull TaiSettings settings) throws JSONException {
-        return toJson(settings, new LinkedHashMap<>());
-    }
-
-    @NonNull
     public JSONObject toJson(@NonNull TaiSettings settings, @NonNull Map<String, TaiModelSpec> userModels) throws JSONException {
         JSONObject data = new JSONObject();
         data.put("ok", true);

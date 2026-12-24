@@ -9,10 +9,8 @@
     <string name="msg_select_url_copied_to_clipboard">Adres URL skopiowany do schowka</string>
     <string name="error_termux_service_start_failed_general">Nie udało się uruchomić usługi TermuxService. Sprawdź komunikat wyjątku w logcat.</string>
     <string name="action_reset_terminal">Resetuj</string>
-    <string name="termux_debugging_preferences_title">Debugowanie</string>
     <string name="title_confirm_kill_process">Czy na pewno zakończyć sesję\?</string>
     <string name="notification_action_wake_lock">Uzyskaj wakelock</string>
-    <string name="termux_debugging_preferences_summary">Preferencje dotyczące debugowania</string>
     <string name="bootstrap_installer_body">Instalowanie pakietów bootstrap…</string>
     <string name="msg_terminal_reset">Terminal został zresetowany</string>
     <string name="msg_max_terminals_reached">Zamknij istniejące przed utworzeniem nowych.</string>
@@ -20,22 +18,17 @@
     <string name="action_open_settings">Ustawienia</string>
     <string name="action_file_received_open_directory">Otwórz katalog</string>
     <string name="action_new_session_failsafe">Tryb awaryjny</string>
-    <string name="action_toggle_soft_keyboard">Klawiatura</string>
     <string name="title_select_url_dialog">Kliknij adres URL, aby skopiować lub naciśnij i przytrzymaj, aby otworzyć</string>
     <string name="notification_action_wake_unlock">Zwolnij wakelock</string>
     <string name="title_activity_termux_settings">Ustawienia &TERMUX_APP_NAME;</string>
     <string name="action_select_url">Wybierz adres URL</string>
     <string name="title_share_transcript">Zawartość terminala</string>
     <string name="termux_log_level_title">Poziom logowania</string>
-    <string name="action_set_background_image">Ustaw obraz tła</string>
     <string name="title_share_selected_text_with">Wyślij zaznaczony tekst do:</string>
-    <string name="msg_add_termux_debug_info">Dodać do raportu informacje debugowania\?</string>
     <string name="permission_run_command_label">Uruchom polecenia w środowisku &TERMUX_APP_NAME;</string>
     <string name="action_share_transcript">Udostępnij zawartość</string>
-    <string name="termux_logging_header">Logowanie</string>
     <string name="action_new_session">Nowa sesja</string>
     <string name="title_max_terminals_reached">Osiągnięto maks. liczbę sesji</string>
-    <string name="msg_generating_report">Tworzenie raportu</string>
     <string name="error_termux_service_start_failed_bg">Nie udało się uruchomić usługi TermuxService, gdy aplikacja działa w tle z powodu ograniczeń Androida.</string>
     <string name="title_share_transcript_with">Wyślij zawartość do:</string>
     <string name="action_rename_session_confirm">Ustaw</string>
@@ -53,7 +46,6 @@
     <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; może być uruchomiony tylko jako główny użytkownik.
 \nPliki binarne Bootstrap skompilowane dla &TERMUX_APP_NAME; mają zakodowaną ścieżkę $PREFIX i nie mogą być instalowane pod żadną inną ścieżką niż:
 \n%1$s.</string>
-    <string name="title_rename_session">Ustaw nazwę sesji</string>
     <string name="shared_user_label">Użytkownik &TERMUX_APP_NAME;</string>
     <string name="action_kill_process">Zakończ sesję (%d)</string>
     <string name="donate_preference_title">Przekaż darowiznę</string>

@@ -57,11 +57,6 @@ public final class HomeFloatLayer extends FrameLayout implements WidgetPaneView.
         mListener = listener;
     }
 
-    /** The Home page last shown here, counting from 0. */
-    public int page() {
-        return mPage;
-    }
-
     @Override
     public void onHomePageShown(int page) {
         mPage = Math.max(0, page);

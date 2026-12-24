@@ -24,8 +24,6 @@ import java.util.List;
  * with its apps given time to close, killing it, tearing its window down, and following its
  * controller and the list of apps open on it. What the activity does about a display coming or
  * going (chrome, page, keyboard) goes through {@link Host}.
- *
- * <p>The page contract reads {@link #isRunning}, {@link #isStarting} and {@link #sendBack}.
  */
 public final class DisplayServer {
     private static final String LOG_TAG = "DisplayServer";
@@ -78,16 +76,6 @@ public final class DisplayServer {
     /** Whether a display server is up and connected to the display window. */
     public boolean isRunning() {
         return controller != null && controller.isRunning();
-    }
-
-    /** A display was asked for and has not come up yet. */
-    public boolean isStarting() {
-        return requested && !isRunning();
-    }
-
-    /** Send Back to the app in front on the display; false when there is no display. */
-    public boolean sendBack() {
-        return controller != null && controller.sendBackKey();
     }
 
     // ---- State the activity reads and sets ------------------------------------------------
@@ -319,16 +307,6 @@ public final class DisplayServer {
         for (X11WindowList.Window window : new ArrayList<>(windows)) {
             windowList.close(window.id);
         }
-    }
-
-    /**
-     * Seam for a Display window's close: ask the app at {@code index} of the chip row to close.
-     * False when there is no such window.
-     */
-    public boolean closeWindow(int index) {
-        if (windowList == null || index < 0 || index >= windows.size()) return false;
-        windowList.close(windows.get(index).id);
-        return true;
     }
 
     /**

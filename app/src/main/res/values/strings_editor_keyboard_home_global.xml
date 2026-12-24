@@ -2,31 +2,8 @@
 <!-- The Keyboard, Home and Global cards of the Appearance editor (editor-redesign §2), and the
      Home icon size presets they share with Settings › Home (§6). -->
 <resources>
-
-    <string name="editor_st_hours_24">24 h</string>
-    <string name="editor_st_unit_c">°C</string>
-    <!-- Link rows (overhaul §4): a one-fact line for a card (›), the page's path for Settings (↗). -->
-    <string name="editor_link_font_summary">Settings › Terminal › Font</string>
-    <string name="editor_link_camera_cutout_summary">Settings › Status bar</string>
-
     <!-- Keyboard card. -->
     <string name="editor_row_bottom_padding">Bottom padding</string>
 
-    <!-- Home icon size presets: the Home card's glyphs name them on long-press, and Settings ›
-         Home lists them. Sizes from AOSP Launcher3's grid profiles. -->
-    <string name="editor_home_icon_small">Small (48 dp)</string>
-    <string name="editor_home_icon_default">Default (54 dp)</string>
-    <string name="editor_home_icon_large">Large (60 dp)</string>
     <!-- Settings › Home › Icon size: a step, and its size. -->
-    <!-- Settings › Home › Icon size while the pinned apps cap it: the step drawn, then why. -->
-    <string-array name="editor_home_icon_size_entries">
-        <item>@string/editor_home_icon_small</item>
-        <item>@string/editor_home_icon_default</item>
-        <item>@string/editor_home_icon_large</item>
-    </string-array>
-    <string-array name="editor_home_icon_size_values" translatable="false">
-        <item>small</item>
-        <item>default</item>
-        <item>large</item>
-    </string-array>
 </resources>

@@ -101,9 +101,4 @@ public final class WidgetAddTransaction {
         return new WidgetAddTransaction(token, appWidgetId, provider, profileSerial, stage,
             cell, value, gridRevision, originToken, requestedOptions, startedAtMillis, replacesId);
     }
-
-    @NonNull public WidgetAddTransaction withReplaces(int value) {
-        return new WidgetAddTransaction(token, appWidgetId, provider, profileSerial, stage,
-            cell, page, gridRevision, originToken, requestedOptions, startedAtMillis, value);
-    }
 }

@@ -98,10 +98,6 @@ public final class GlassStack {
             return copy;
         }
 
-        public boolean chromeGround() {
-            return chromeGround;
-        }
-
         /** This glass cut to its own rounded outline, for a view that does not clip it. */
         @NonNull public Spec withOwnOutline(boolean on) {
             Spec copy = carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim,

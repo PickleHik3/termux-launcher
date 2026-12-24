@@ -21,7 +21,6 @@ import com.termux.app.controlbar.dock.StatusItems;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -52,21 +51,17 @@ public final class DockEdit {
     /** The widest a button replacing a block comes out: a standard item's, never a stretched block's. */
     static final int REPLACING_BUTTON_MAX_WIDTH = DockLayout.STANDARD_WIDTH;
 
-    static final String LINKED = DockRefusal.LINKED.english;
     /** The refusal when an edit would leave a block on a later page, where its row stops turning and hides it. */
     public static final String BLOCK_FIRST_PAGE = DockRefusal.BLOCK_FIRST_PAGE.english;
     /** {@link #move}'s line for "where it was": its own line in its row, the first line in another. */
     public static final int KEEP_LINE = -1;
     /** Why rows that show or turn apart take no group across them. */
     public static final String GROUP_ROWS_APART = DockRefusal.GROUP_ROWS_APART.english;
-    public static final String GROUP_NOT_THERE = DockRefusal.GROUP_NOT_THERE.english;
     public static final String GROUPS_OVERLAP = DockRefusal.GROUPS_OVERLAP.english;
     public static final String GROUP_TOO_SMALL = DockRefusal.GROUP_TOO_SMALL.english;
-    public static final String NOT_GROUPED = DockRefusal.NOT_GROUPED.english;
     public static final String NO_DIVIDER_THERE = DockRefusal.NO_DIVIDER_THERE.english;
     public static final String TOP_ONE_PAGE = DockRefusal.TOP_ONE_PAGE.english;
     public static final String TOO_BIG_FOR_TOP = DockRefusal.TOO_BIG_FOR_TOP.english;
-    public static final String BLOCK_TWICE_HERE = DockRefusal.BLOCK_TWICE_HERE.english;
     public static final String AZ_NOT_ON_TOP = DockRefusal.AZ_NOT_ON_TOP.english;
 
     /** A tall item dropped where its lines run past the row's last line. */
@@ -75,14 +70,6 @@ public final class DockEdit {
     public static final String NO_ROW_UNDER = DockRefusal.NO_ROW_UNDER.english;
     /** Stretching down into a row that shows or turns differently. */
     public static final String ROWS_SHOW_APART = DockRefusal.ROWS_SHOW_APART.english;
-
-    private static final Comparator<DockItem> BY_FIRST_CELL = new Comparator<DockItem>() {
-        @Override
-        public int compare(DockItem a, DockItem b) {
-            int byLine = Integer.compare(a.line(), b.line());
-            return byLine != 0 ? byLine : Integer.compare(a.first(), b.first());
-        }
-    };
 
     private DockEdit() {}
 
@@ -97,10 +84,6 @@ public final class DockEdit {
         public final int first;
         /** The line inside the row (a band of lines), 0-based; 0 for a one-line row. */
         public final int line;
-
-        public Spot(int row, int page, int first) {
-            this(row, page, first, 0);
-        }
 
         public Spot(int row, int page, int first, int line) {
             this.row = row;
@@ -298,16 +281,6 @@ public final class DockEdit {
         if (button == null || at == null) return Result.refused(DockRefusal.NO_LAYOUT);
         DockButtonNaming.Named named = DockButtonNaming.named(layouts, button);
         return addItemAt(named.layouts, kind, at, DEFAULT_BUTTON_WIDTH, DockItem.button(named.button, 0));
-    }
-
-    /** Adds {@code block} at {@code at}, at its smallest width; refused when those cells are not free. */
-    @NonNull
-    public static Result addAt(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot at,
-                               @Nullable DockBlock block) {
-        Result guard = guard(layouts, kind);
-        if (guard != null) return guard;
-        if (block == null || at == null) return Result.refused(DockRefusal.NO_LAYOUT);
-        return addItemAt(layouts, kind, at, block.addWidth(), DockItem.block(block, 0, block.addWidth()));
     }
 
     /**
@@ -968,20 +941,6 @@ public final class DockEdit {
             return setRow(layout, row, at.withTrim(page, trim.withGroups(groups)));
         }
         return layout;
-    }
-
-    /**
-     * The item at {@code spot} as {@link #move} would land it at {@code toFirst} on line
-     * {@code toLine} of row {@code toRow} ({@link #KEEP_LINE} resolved): the cells and lines it
-     * would take there, for a caller weighing the drop first. Null when nothing is at {@code spot}.
-     */
-    @Nullable
-    public static DockItem landing(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot,
-                                   int toRow, int toFirst, int toLine) {
-        if (layouts == null || kind == null) return null;
-        int at = indexOf(layouts.of(kind), spot);
-        if (at < 0) return null;
-        return landing(pageOf(layouts.of(kind), spot.row, spot.page).get(at), spot, toRow, toFirst, toLine);
     }
 
     @NonNull

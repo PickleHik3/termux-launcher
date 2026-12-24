@@ -46,10 +46,6 @@ final class LayoutsMigration {
     /** The first Terminal page; -1 when there is none or the wall is unknown. */
     final int terminalPageId;
 
-    LayoutsMigration(@NonNull Map<String, ?> all, @Nullable String wallPagesJson) {
-        this(all, wallPagesJson, 0);
-    }
-
     LayoutsMigration(@NonNull Map<String, ?> all, @Nullable String wallPagesJson, int widthDp) {
         // widthDp is no longer read: the icon size is stored uncapped (developer, 2026-11-02).
         mAll = all;

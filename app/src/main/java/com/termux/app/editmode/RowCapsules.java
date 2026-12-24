@@ -48,9 +48,6 @@ public final class RowCapsules extends Drawable {
     static final float GAP_DP = 3f;
     /** The rows' content inset from a capsule's sides, dp. */
     static final int SIDE_DP = 16;
-    /** The air between two tabs' groups and above the first, dp. */
-    static final int GROUP_AIR_DP = 6;
-
     @NonNull private final LinearLayout mGroup;
     private final float mOuter;
     private final float mInner;

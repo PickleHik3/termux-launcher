@@ -39,30 +39,4 @@ public final class Sparkline {
         float t = Math.max(0f, Math.min(1f, (value - lo) / span));
         return height - t * height;
     }
-
-    /**
-     * The range a line of values that are not percents is drawn over (the weather's temperatures):
-     * its lowest and highest values, widened to at least {@code minSpan} about their middle so a
-     * nearly flat line stays nearly flat. Written as {@code out[0]} (low) and {@code out[1]} (high).
-     */
-    public static void range(float[] values, int count, float minSpan, float[] out) {
-        if (count <= 0) {
-            out[0] = 0f;
-            out[1] = minSpan;
-            return;
-        }
-        float lo = values[0];
-        float hi = values[0];
-        for (int i = 1; i < count; i++) {
-            lo = Math.min(lo, values[i]);
-            hi = Math.max(hi, values[i]);
-        }
-        if (hi - lo < minSpan) {
-            float mid = (lo + hi) / 2f;
-            lo = mid - minSpan / 2f;
-            hi = mid + minSpan / 2f;
-        }
-        out[0] = lo;
-        out[1] = hi;
-    }
 }

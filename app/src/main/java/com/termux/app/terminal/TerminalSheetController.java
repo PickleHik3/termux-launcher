@@ -224,13 +224,6 @@ public final class TerminalSheetController
             return CENTERED;
         }
 
-        /** A compact menu at a touch point, clamped inside the plane. */
-        @NonNull
-        public static Placement at(@Nullable PointF screenPoint) {
-            return screenPoint == null ? CENTERED
-                : new Placement(screenPoint, false, false, false, false);
-        }
-
         /**
          * A thin strip whose bottom edge lands at the touch point, with no backdrop.
          *
@@ -541,14 +534,6 @@ public final class TerminalSheetController
             Placement.centered());
     }
 
-    /** @param anchor screen point to open at, or null to centre. */
-    public boolean show(@NonNull CharSequence title, @NonNull View content, boolean fillHeight,
-                        @Nullable TextSink sink, @Nullable Runnable onDismiss,
-                        boolean coverPrevious, @Nullable PointF anchor) {
-        return show(title, content, fillHeight, sink, onDismiss, coverPrevious,
-            Placement.at(anchor));
-    }
-
     /**
      * @param anchor screen coordinates the card should appear at, or null for a centred card. An
      *               anchored card is compact: it wraps its rows, is capped at
@@ -630,26 +615,6 @@ public final class TerminalSheetController
         if (sheet.onDismiss != null) sheet.onDismiss.run();
         applyBackdropMaterial();
         return true;
-    }
-
-    /**
-     * Drops the {@code count} oldest cards and leaves everything above them alone.
-     *
-     * <p>For a menu whose row opens a card of its own: the menu has to go, but the card the row just
-     * opened must not go with it. {@link #dismissAll()} took both down, which is how Select URL and
-     * the kill-process confirmation ended up showing nothing at all.
-     */
-    public void dismissUnder(int count) {
-        if (count <= 0) return;
-        int limit = Math.min(count, mStack.size());
-        for (int i = limit - 1; i >= 0; i--) {
-            Sheet sheet = mStack.remove(i);
-            animateOut(sheet.card, sheet.foot, sheet.leading, sheet.scrim);
-            if (sheet.onDismiss != null) sheet.onDismiss.run();
-        }
-        // Whatever is left is on top now, so nothing may still be hidden behind a card that went.
-        for (Sheet sheet : mStack) sheet.card.setVisibility(View.VISIBLE);
-        if (mStack.isEmpty()) onEmptied();
     }
 
     /** Pops everything, for an action that has left the surfaces behind the stack meaningless. */
@@ -791,14 +756,6 @@ public final class TerminalSheetController
             applyLeadingParams(sheet.card, leadingBounds());
             if (sheet.scrim != null) applyScrimParams(sheet.scrim);
         }
-    }
-
-    /** True while a drawer is on the plane, so a second trigger can close the one that is open. */
-    public boolean isLeadingDrawerOpen() {
-        for (Sheet sheet : mStack) {
-            if (sheet.leading) return true;
-        }
-        return false;
     }
 
     /**

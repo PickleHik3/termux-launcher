@@ -78,13 +78,6 @@ public final class AppDrawerCategoryTileAdapter
     @Nullable public AppDrawerCategoryBucket bucketAt(int position) {
         return position >= 0 && position < buckets.size() ? buckets.get(position) : null;
     }
-    @Nullable public AppDrawerCategoryBucket bucketForId(@Nullable String id) {
-        if (id == null) return null;
-        for (AppDrawerCategoryBucket bucket : buckets)
-            if (bucket.category.slug.equals(id)) return bucket;
-        return null;
-    }
-
     /** Stable per category: the slug's own id, so a category made today keeps its tile's identity. */
     @Override public long getItemId(int position) { return stableId(buckets.get(position).category.slug); }
 

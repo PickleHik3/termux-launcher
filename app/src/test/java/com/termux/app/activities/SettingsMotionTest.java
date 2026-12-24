@@ -13,7 +13,6 @@ import android.provider.Settings;
 
 import androidx.fragment.app.Fragment;
 
-import com.google.android.material.transition.MaterialFadeThrough;
 import com.google.android.material.transition.MaterialSharedAxis;
 import com.termux.R;
 import com.termux.app.fragments.settings.termux.TerminalPreferencesFragment;
@@ -65,18 +64,6 @@ public class SettingsMotionTest {
         assertTrue(text.getReturnTransition() instanceof MaterialSharedAxis);
         assertTrue(terminal.getExitTransition() instanceof MaterialSharedAxis);
         assertTrue(terminal.getReenterTransition() instanceof MaterialSharedAxis);
-    }
-
-    @Test
-    public void aSearchResultFadesThroughAndKeepsTheSlideForBack() {
-        SettingsActivity activity = openOnTerminal();
-        Fragment terminal = shown(activity);
-        activity.openSearchResult("com.termux.app.fragments.settings.termux.StatusBarPreferencesFragment",
-            "status_widget_weather_location");
-        Fragment status = shown(activity);
-        assertTrue(status.getEnterTransition() instanceof MaterialFadeThrough);
-        assertTrue("Back from it walks up the tree", status.getReturnTransition() instanceof MaterialSharedAxis);
-        assertTrue(terminal.getExitTransition() instanceof MaterialFadeThrough);
     }
 
     @Test

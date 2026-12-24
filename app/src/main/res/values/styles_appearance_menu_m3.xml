@@ -4,7 +4,4 @@
 <resources>
     <!-- The bar over the wallpaper picker when it stands over the editor. -->
     <dimen name="appearance_page_bar_height">64dp</dimen>
-
-    <!-- The sliders' length: one for every strip, so a strip is one height on every card. -->
-    <dimen name="appearance_editor_slider_length">120dp</dimen>
 </resources>

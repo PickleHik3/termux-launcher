@@ -4,9 +4,7 @@ import android.os.Bundle;
 
 import androidx.annotation.Nullable;
 
-
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import com.termux.app.page.PageKind;
 
@@ -39,14 +37,6 @@ public final class HelpNavigation {
         Frame(Screen screen, String id) {
             this.screen = screen;
             this.id = id;
-        }
-
-        Frame copy() {
-            Frame copy = new Frame(screen, id);
-            copy.query = query;
-            copy.scroll = scroll;
-            copy.openTermId = openTermId;
-            return copy;
         }
 
         @Override public String toString() { return id == null ? screen.name() : screen + ":" + id; }
@@ -174,9 +164,6 @@ public final class HelpNavigation {
 
     /** How deep the back stack is; 1 means Back closes help. */
     public int depth() { return stack.size(); }
-
-    /** The stack, oldest first, for a test or a state dump. */
-    public List<Frame> frames() { return Collections.unmodifiableList(new ArrayList<>(stack)); }
 
     // ---- saving and restoring -----------------------------------------------------------------
 

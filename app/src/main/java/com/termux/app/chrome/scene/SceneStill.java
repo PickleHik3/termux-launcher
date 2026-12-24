@@ -42,18 +42,6 @@ public final class SceneStill {
         return new int[] {w, h};
     }
 
-    /**
-     * The still of the active choice ({@link ShaderStore#readMotion}): for a video or GIF a frame
-     * through {@link VideoStill}; null when it is neither a stored shader nor a video, the device cannot run shaders (below API 29), or the shader does not build.
-     *
-     * @throws IllegalStateException when the GPU could not draw it
-     */
-    @WorkerThread
-    @Nullable
-    public static Bitmap renderActive(@NonNull Context context, int widthPx, int heightPx) {
-        return renderActive(context, widthPx, heightPx, null);
-    }
-
     /** As above, with the look the caller resolved (from an activity); null resolves from {@code context}. */
     @WorkerThread
     @Nullable
@@ -68,38 +56,6 @@ public final class SceneStill {
             ShaderStore.readVideoRate(prefs.getSharedPreferences()), meta);
         if (source == null) return null;
         return source.still(widthPx, heightPx, look != null ? look : ShaderLook.resolve(context));
-    }
-
-    /**
-     * @param channel0 the iChannel0 image (the photo), or null for none
-     * @param channel1 the iChannel1 image (its depth image), or null for none
-     * @param look     tlDark and tlColor0..2, or null to leave them 0
-     * @return a mutable software ARGB_8888 bitmap, or null below API 29 or when the shader does not build
-     * @throws IllegalStateException when the GPU could not draw it
-     */
-    @WorkerThread
-    @Nullable
-    public static Bitmap render(@NonNull String source, @Nullable File channel0, @Nullable File channel1, int widthPx, int heightPx,
-                                @Nullable ShaderLook look) {
-        return render(source, channel0, channel1, null, widthPx, heightPx, look);
-    }
-
-    /** As above, with the photo's framed home view (fractions of the photo) for {@code tlPhotoHome}; null is the centre cover. */
-    @WorkerThread
-    @Nullable
-    public static Bitmap render(@NonNull String source, @Nullable File channel0, @Nullable File channel1,
-                                @Nullable float[] photoHome, int widthPx, int heightPx,
-                                @Nullable ShaderLook look) {
-        return render(source, channel0, channel1, null, photoHome, widthPx, heightPx, look);
-    }
-
-    /** As above, with the photo's subject mask for {@code iChannel2}; null leaves the channel zero. */
-    @WorkerThread
-    @Nullable
-    public static Bitmap render(@NonNull String source, @Nullable File channel0, @Nullable File channel1,
-                                @Nullable File channel2, @Nullable float[] photoHome, int widthPx,
-                                int heightPx, @Nullable ShaderLook look) {
-        return render(source, channel0, channel1, channel2, photoHome, widthPx, heightPx, look, ShaderKnobs.DEFAULT);
     }
 
     /** As above, with the shader's knobs (its own knobs at their declared defaults when unset). */

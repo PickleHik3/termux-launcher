@@ -250,16 +250,6 @@ public final class TaiRemoteClient {
         }
     }
 
-    /**
-     * A streamed chat completion: each server-sent {@code data:} chunk goes to {@code sink} as it
-     * arrives, then {@link TaiManager.OpenAiStreamSink#onDone}. A failure before or during the
-     * stream is one {@link TaiManager#openAiError} event followed by {@code onDone}.
-     */
-    public void chatCompletionsStream(@NonNull String body, long timeoutMs, @NonNull TaiManager.OpenAiStreamSink sink)
-        throws JSONException, IOException {
-        chatCompletionsStream(body, timeoutMs, sink, new Cancel());
-    }
-
     /** As above, stoppable like {@link #chatCompletions(String, long, Cancel)}; a cancel ends with one error event and done. */
     public void chatCompletionsStream(@NonNull String body, long timeoutMs, @NonNull TaiManager.OpenAiStreamSink sink,
                                       @NonNull Cancel cancel) throws JSONException, IOException {

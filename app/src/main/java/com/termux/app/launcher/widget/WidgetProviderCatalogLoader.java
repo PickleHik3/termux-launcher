@@ -297,8 +297,6 @@ public final class WidgetProviderCatalogLoader implements WidgetPickerAdapter.Pr
     int previewExtentPx() { return previewExtentPx; }
 
     public void cancel() { generation++; }
-    public long generation() { return generation; }
-
     /** Receives the app rows as soon as enumeration has them, before the per-provider pass. */
     private interface SectionSink { void onSections(@NonNull List<WidgetAppGroup> sections); }
 

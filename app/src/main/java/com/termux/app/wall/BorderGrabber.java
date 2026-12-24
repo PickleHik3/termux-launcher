@@ -174,11 +174,6 @@ public final class BorderGrabber {
             Math.min(255, Math.round(alpha * android.graphics.Color.alpha(mHomeColor))));
     }
 
-    /** The Home grabber's colour at rest, alpha included, for tests. */
-    int homeColor() {
-        return mHomeColor;
-    }
-
     /**
      * A finger is on the band ({@code pressed}) and has moved {@code dyPx} since it landed. The
      * emphasis eases to where the press puts it, unless motion is reduced, where nothing moves.
@@ -248,11 +243,6 @@ public final class BorderGrabber {
     public static int accent(@NonNull Context context) {
         return MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
             ContextCompat.getColor(context, com.termux.R.color.termux_primary));
-    }
-
-    /** Whether it marks the top border. */
-    boolean isTop() {
-        return mTop;
     }
 
     /**

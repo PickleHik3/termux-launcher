@@ -11,10 +11,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Looper;
-import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
-import android.widget.TextView;
 
 import androidx.fragment.app.Fragment;
 
@@ -92,11 +90,9 @@ public class TrmxSettingsRootLandingTest {
     }
 
     @Test
-    public void theRootHasNoChangedChipAndTheFieldTakesTheFullWidth() {
+    public void theSearchFieldTakesTheFullWidth() {
         SettingsActivity activity = open();
         Fragment root = shown(activity);
-        View chip = root.getView().findViewById(R.id.settings_search_chip);
-        assertTrue("no Changed chip", chip == null || chip.getVisibility() == View.GONE);
         androidx.preference.PreferenceFragmentCompat page = (androidx.preference.PreferenceFragmentCompat) root;
         assertEquals(null, page.findPreference("terl_changed"));
         assertEquals(null, page.findPreference("terl_filters"));
@@ -156,16 +152,4 @@ public class TrmxSettingsRootLandingTest {
         assertFalse(page.findPreference("terl_finish_setting_up").isVisible());
     }
 
-    /** With the switch off v1's root shows no chip. */
-    @Test
-    public void v1sRootShowsNoChip() {
-        trmx(false);
-        SettingsActivity activity = open();
-        SettingsSearchPreference search = ((androidx.preference.PreferenceFragmentCompat) shown(activity))
-            .findPreference("settings_search");
-        assertNotNull(search);
-        assertEquals(null, search.getChipTap());
-        View chip = shown(activity).getView().findViewById(R.id.settings_search_chip);
-        assertTrue(chip == null || chip.getVisibility() == View.GONE);
-    }
 }

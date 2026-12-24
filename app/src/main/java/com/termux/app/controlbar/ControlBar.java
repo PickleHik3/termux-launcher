@@ -360,12 +360,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         };
     }
 
-    /** The tiling desktop as the bar reads it, with no Save. */
-    @NonNull
-    public static Desktop of(@NonNull TilingDesktop desktop) {
-        return of(desktop, () -> { });
-    }
-
     /** The tiling desktop as the bar reads it; the Workspace menu's Save runs {@code saveFront}. */
     @NonNull
     public static Desktop of(@NonNull TilingDesktop desktop, @NonNull Runnable saveFront) {
@@ -1381,19 +1375,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.paletteOpen();
     }
 
-    /** The palette's part of the bar's outline drawn on this frame, px. */
-    public float paletteDrawnPx() {
-        return mView.paletteDrawnPx();
-    }
-
     /** The bounds the morph asks the layout for, px; -1 for a rail. */
     int morphBoundsPx() {
         return mView.morphBoundsPx();
-    }
-
-    /** Whether the bar's outline is morphing on this frame. */
-    public boolean morphing() {
-        return mView.morphing();
     }
 
     /** The bar's row (its room, without the palette's part) in the view, px from its top. */
@@ -1547,11 +1531,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Calls {@code moved} after each write of the bar's translation; null stops. */
     public void setDrawnListener(@Nullable Runnable moved) {
         mDrawnListener = moved;
-    }
-
-    /** The bar's last ride on the stack, px from where it is laid out ({@link #ride}). */
-    public float rideTyPx() {
-        return mRideTyPx;
     }
 
     /** Edit mode lifts the bar {@code px} so it stands above the strip (round 3); 0 puts it back. */
@@ -2483,11 +2462,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setEditing(editing);
     }
 
-    /** The bar is out of sight, as full screen keeps it (#426), or back. */
-    public void setHidden(boolean hidden) {
-        setFullScreen(hidden);
-    }
-
     /** Whether the pane in front is full screen: the bar is a handle or raised over it. */
     public boolean isFullScreen() {
         return mFull.fullScreen();
@@ -2688,11 +2662,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public static boolean underSheetAt(float sheetShown) {
         return sheetShown >= 1f;
-    }
-
-    /** Whether the bar stands under the drawer's sheet now. */
-    public boolean underSheet() {
-        return mUnderSheet;
     }
 
     private void showForState() {
@@ -4760,11 +4729,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (asker != null) asker.ask(shape.name, inWindow, name -> mDesktop.renameFrontWindow(pane, name));
     }
 
-    /** Opens pane {@code pane}'s menu just below {@code screen}, a rect on screen (a pane header's ⋯). */
-    public void openPaneMenuOnScreen(long pane, @NonNull android.graphics.Rect screen) {
-        openPaneMenu(mView, pane, screen, true);
-    }
-
     /** Opens pane {@code pane}'s menu over {@code cell} (bar coordinates). */
     void openPaneMenu(@NonNull ControlBarView from, long pane, @NonNull android.graphics.Rect cell) {
         openPaneMenu(from, pane, cell, false);
@@ -4777,7 +4741,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         PaneMenu.Subject subject = actions == null ? null : actions.menuOf(pane);
         if (subject == null) return;
         if (mPaneMenu == null) {
-            mPaneMenu = new PaneMenuView(mView.getContext(), sheetStyle(), new PaneMenuView.Listener() {
+            mPaneMenu = new PaneMenuView(mView.getContext(), style(), new PaneMenuView.Listener() {
                 @Override public void onRow(@NonNull PaneMenu.Row row) {
                     PaneMenuView card = mPaneMenu;
                     PaneMenu.Subject shown = card == null ? null : card.subject();
@@ -4819,40 +4783,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return PaneMenuView.paneName(mView.getContext(), null, null);
     }
 
-    /** Where a sheet the bar opens over the panes (a held mark's menu) takes its glass. */
-    public interface SheetGlass {
-        /** The sheets' glass at {@code radiusPx}, cut for {@code anchor}; null for the plain fill. */
-        @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
-    }
-
-    @Nullable private SheetGlass mSheetGlass;
-
-    /** The sheets' glass (the Look's, legible over panes) for the pane menu; null keeps the bar's. */
-    public void setSheetGlass(@Nullable SheetGlass glass) {
-        mSheetGlass = glass;
-    }
-
-    /** {@link #style()} wearing the sheets' glass when the activity gave it. */
-    @NonNull
-    private ReadingCardView.Style sheetStyle() {
-        ReadingCardView.Style bar = style();
-        return new ReadingCardView.Style() {
-            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                SheetGlass sheet = mSheetGlass;
-                return sheet != null ? sheet.glass(radiusPx, anchor) : bar.glass(radiusPx, anchor);
-            }
-            @Override public float cornerRadiusPx() { return bar.cornerRadiusPx(); }
-            @Override public int ink() { return bar.ink(); }
-            @Override public int accent() { return bar.accent(); }
-        };
-    }
-
     @NonNull
     private ReadingCardView.Style style() {
         return new ReadingCardView.Style() {
-            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                return mHost.glass(radiusPx, anchor);
-            }
             @Override public float cornerRadiusPx() { return mHost.cornerRadiusPx(); }
             @Override public int ink() { return mHost.ink(); }
             @Override public int accent() { return mHost.accent(); }

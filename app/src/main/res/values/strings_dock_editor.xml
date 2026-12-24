@@ -7,8 +7,6 @@
     <string name="dock_editor_home">Home</string>
     <string name="dock_editor_terminal">Terminal</string>
     <string name="dock_editor_linux_apps">Display</string>
-    <string name="dock_editor_show_typing">Show the Dock while typing</string>
-    <string name="dock_editor_show_down">Show the Dock with the keyboard down</string>
 
     <!-- The context row with something selected. -->
     <!-- An item's width as a share of the Dock's width, beside the label Width: "30%". -->
@@ -200,8 +198,6 @@
     <string name="dock_refusal_button_twice">That button already stands in the Dock.</string>
 
     <!-- The Dock edited in edit mode, like widgets. -->
-    <string name="dock_things_height">Height</string>
-    <string name="dock_things_add">Add to the Dock</string>
     <string name="dock_things_row">Row %1$d</string>
     <string name="dock_things_layout">%1$s layout</string>
     <string name="dock_things_form">Form</string>

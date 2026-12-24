@@ -69,8 +69,6 @@ final class HomeAppIconView extends ViewGroup implements
         setContentDescription(text);
     }
 
-    @NonNull CharSequence labelText() { return label.getText(); }
-
     /** The package this icon opens, for the home handoff; null for a shortcut. */
     @Nullable private String launchPackage;
 
@@ -113,10 +111,6 @@ final class HomeAppIconView extends ViewGroup implements
         super.onSizeChanged(w, h, oldw, oldh);
         HomeIconLabels.fitLines(this, label, w, h, style, density, true);
     }
-
-    boolean labelShown() { return label.getVisibility() == VISIBLE; }
-
-    int iconSizePx() { return metrics.iconPx; }
 
     @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);

@@ -3,7 +3,6 @@ package com.termux.app.fragments.settings.trmx;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
@@ -98,11 +97,5 @@ public final class TrmxSettingsRoot {
     /** The root's view went away: a query a hit was opened from is spent. */
     public void onViewDestroyed() {
         mSearch.onViewDestroyed();
-    }
-
-    /** The search under the field, for tests. */
-    @Nullable
-    TrmxSearchResults search() {
-        return mSearch;
     }
 }

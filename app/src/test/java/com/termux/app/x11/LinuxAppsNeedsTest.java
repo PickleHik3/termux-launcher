@@ -163,12 +163,7 @@ public class LinuxAppsNeedsTest {
         assertEquals(0, runWithMesaInstalled("pkg() { return 0; }\n" + command, true));
     }
 
-    @Test public void theCataloguesVersionFitsTheInstalledRelease() {
-        String catalogue = "# tlstore catalog\tserial=1\n"
-            + "mesa-wayland-egl\tarchive\t26.3.1+tl.2\tcom.termux\tbinaries:x\n"
-            + "pulse-aaudio-sink\tarchive\t17.0+tl.1\tcom.termux\n";
-        assertEquals("26.3.1+tl.2", LinuxAppsNeeds.catalogueVersion("mesa-wayland-egl", null, catalogue));
-        assertNull(LinuxAppsNeeds.catalogueVersion("mesa", catalogue));
+    @Test public void anAddOnFitsTheReleaseItWasBuiltFor() {
         assertTrue(LinuxAppsNeeds.fits("17.0+tl.1", "17.0-4"));
         assertFalse(LinuxAppsNeeds.fits("17.0+tl.1", "18.0-0"));
         assertFalse(LinuxAppsNeeds.fits(null, "17.0"));

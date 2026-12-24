@@ -6,13 +6,11 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.app.Application;
 import android.graphics.Rect;
-import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
@@ -35,7 +33,6 @@ public class PaneMenuViewTest {
 
     private static PaneMenuView card(Activity activity, List<String> chosen) {
         return new PaneMenuView(activity, new ReadingCardView.Style() {
-            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
             @Override public float cornerRadiusPx() { return 0f; }
             @Override public int ink() { return 0xFFFFFFFF; }
         }, new PaneMenuView.Listener() {

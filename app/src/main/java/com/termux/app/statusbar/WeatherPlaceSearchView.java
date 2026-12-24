@@ -88,8 +88,6 @@ public final class WeatherPlaceSearchView extends LinearLayout {
     @Nullable private Future<?> mPending;
     /** Bumped by every keystroke and by detaching; an answer for an older one is dropped. */
     private int mGeneration;
-    /** Set while the text is changed from code, so that change does not go out as a search. */
-    private boolean mSettingText;
     /** Set when fresh results are in, so the first one is scrolled into view once laid out. */
     private boolean mRevealResults;
 
@@ -142,7 +140,6 @@ public final class WeatherPlaceSearchView extends LinearLayout {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override public void afterTextChanged(Editable s) {
-                if (mSettingText) return;
                 mGeneration++;
                 mMainHandler.removeCallbacks(mSearch);
                 mMainHandler.postDelayed(mSearch, DEBOUNCE_MS);
@@ -169,31 +166,10 @@ public final class WeatherPlaceSearchView extends LinearLayout {
         return mInput;
     }
 
-    /** The two colours the field, the status line and the matches are drawn in. */
-    public void setInk(@ColorInt int ink, @ColorInt int secondaryInk) {
-        if (mInk == ink && mSecondaryInk == secondaryInk) return;
-        mInk = ink;
-        mSecondaryInk = secondaryInk;
-        applyInk();
-    }
-
     /** Says something on the status line; empty takes the line away. */
     public void showStatus(@NonNull CharSequence text) {
         mStatus.setText(text);
         mStatus.setVisibility(text.length() == 0 ? GONE : VISIBLE);
-    }
-
-    /** Back to an empty field with nothing under it, and no search left running. */
-    public void reset() {
-        cancelSearch();
-        mSettingText = true;
-        try {
-            mInput.setText("");
-        } finally {
-            mSettingText = false;
-        }
-        mResults.removeAllViews();
-        showStatus("");
     }
 
     /** Drops whatever search is waiting or on the wire; its answer will not be shown. */

@@ -8,8 +8,6 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.util.Collections;
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -359,10 +357,6 @@ public class PrivilegedBackendManager {
         return true;
     }
 
-    public PrivilegedBackend getBackend() {
-        return currentBackend;
-    }
-
     public BackendState getBackendState() {
         synchronized (stateLock) {
             return backendState;
@@ -471,34 +465,6 @@ public class PrivilegedBackendManager {
         return false;
     }
 
-    public CompletableFuture<List<String>> getInstalledPackages() {
-        if (!ensureShizukuPermissionBeforeOperation("getInstalledPackages")) {
-            return CompletableFuture.completedFuture(Collections.emptyList());
-        }
-        return currentBackend.getInstalledPackages();
-    }
-
-    public CompletableFuture<Boolean> installPackage(String apkPath) {
-        if (!ensureShizukuPermissionBeforeOperation("installPackage")) {
-            return CompletableFuture.completedFuture(false);
-        }
-        return currentBackend.installPackage(apkPath);
-    }
-
-    public CompletableFuture<Boolean> uninstallPackage(String packageName) {
-        if (!ensureShizukuPermissionBeforeOperation("uninstallPackage")) {
-            return CompletableFuture.completedFuture(false);
-        }
-        return currentBackend.uninstallPackage(packageName);
-    }
-
-    public CompletableFuture<Boolean> setComponentEnabled(String packageName, String componentName, boolean enabled) {
-        if (!ensureShizukuPermissionBeforeOperation("setComponentEnabled")) {
-            return CompletableFuture.completedFuture(false);
-        }
-        return currentBackend.setComponentEnabled(packageName, componentName, enabled);
-    }
-
     public CompletableFuture<String> executeCommand(String command) {
         if (!ensureShizukuPermissionBeforeOperation("executeCommand")) {
             if (!isMasterEnabled()) {
@@ -539,15 +505,6 @@ public class PrivilegedBackendManager {
         return builder.toString();
     }
 
-    public void cleanup() {
-        if (currentBackend != null) {
-            currentBackend.cleanup();
-        }
-        executorService.shutdown();
-        applyBackend(new NoOpBackend(), BackendState.UNAVAILABLE, StatusReason.UNAVAILABLE,
-            "Resources cleaned up");
-    }
-
     @NonNull private synchronized Handler mainHandler() {
         if (mainHandler == null) mainHandler = new Handler(Looper.getMainLooper());
         return mainHandler;
@@ -583,11 +540,6 @@ public class PrivilegedBackendManager {
 
     private static class NoOpBackend implements PrivilegedBackend {
         @Override
-        public CompletableFuture<Boolean> initialize(Context context) {
-            return CompletableFuture.completedFuture(false);
-        }
-
-        @Override
         public boolean isAvailable() {
             return false;
         }
@@ -603,43 +555,8 @@ public class PrivilegedBackendManager {
         }
 
         @Override
-        public boolean requestPermission(int requestCode) {
-            return false;
-        }
-
-        @Override
-        public CompletableFuture<List<String>> getInstalledPackages() {
-            return CompletableFuture.completedFuture(Collections.emptyList());
-        }
-
-        @Override
-        public CompletableFuture<Boolean> installPackage(String apkPath) {
-            return CompletableFuture.completedFuture(false);
-        }
-
-        @Override
-        public CompletableFuture<Boolean> uninstallPackage(String packageName) {
-            return CompletableFuture.completedFuture(false);
-        }
-
-        @Override
-        public CompletableFuture<Boolean> setComponentEnabled(String packageName, String componentName, boolean enabled) {
-            return CompletableFuture.completedFuture(false);
-        }
-
-        @Override
         public CompletableFuture<String> executeCommand(String command) {
             return CompletableFuture.completedFuture("No privileged backend available");
-        }
-
-        @Override
-        public boolean isOperationSupported(PrivilegedOperation operation) {
-            return false;
-        }
-
-        @Override
-        public String getStatusDescription() {
-            return "No privileged backend available";
         }
 
         @Override

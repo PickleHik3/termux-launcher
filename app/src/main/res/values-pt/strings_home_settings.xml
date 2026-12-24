@@ -47,7 +47,6 @@
         <item quantity="other">Todos os %d chats são removidos deste celular. Isso não pode ser desfeito.</item>
     </plurals>
     <string name="tai_delete_all_chats_confirm">Excluir tudo</string>
-    <string name="page_overview_undo">Desfazer</string>
     <string name="page_overview_menu_set_home">Definir como inicial</string>
     <string name="page_overview_menu_rename">Renomear</string>
     <string name="page_overview_menu_remove">Remover</string>

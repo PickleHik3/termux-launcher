@@ -303,10 +303,6 @@ public final class WindowCard extends FrameLayout {
         if (mAwake != null) mAwake.setColorFilter(tint);
     }
 
-    public boolean isLit() {
-        return mLit;
-    }
-
     /** A pane kind's glyph. */
     public static int kindIcon(@NonNull PaneKind kind) {
         switch (kind) {

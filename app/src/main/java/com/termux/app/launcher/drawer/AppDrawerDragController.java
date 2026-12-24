@@ -34,7 +34,6 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
         boolean claimPickupDrag(@NonNull String stableId);
         void armTerminalDispatchDragLatch();
         void onDragStateChanged(boolean dragging);
-        void onDragLocation(@NonNull View target, float localX, float localY);
         void onDragTargetExited();
         void onAcceptedDrop();
         boolean canDropOnCurrentTarget();
@@ -446,7 +445,6 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
         final long revision;
         final Rect frozenSourceBounds;
         final AppDrawerViewType sourceViewType;
-        final String sourceSurface = "drawer";
         /** A folder tile on the move; its stable id is the folder id, not an app's. */
         final boolean folderSource;
         /**

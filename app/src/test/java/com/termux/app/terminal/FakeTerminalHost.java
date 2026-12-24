@@ -326,10 +326,6 @@ class FakeTerminalHost implements TerminalHost {
         return true;
     }
 
-    @Override public void runOnUiThread(@NonNull Runnable runnable) {
-        runnable.run();
-    }
-
     // --- Font size ---
 
     @Override public int activePaneFontSize() {

@@ -43,10 +43,6 @@ public final class X11WindowList {
          */
         @NonNull public final String wmClass;
 
-        Window(int id, @NonNull String label) {
-            this(id, label, "");
-        }
-
         Window(int id, @NonNull String label, @NonNull String wmClass) {
             this.id = id;
             this.label = label;

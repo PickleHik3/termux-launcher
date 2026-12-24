@@ -489,9 +489,6 @@ public final class ClockFaceDrawer {
     // ----- for tests and the view -------------------------------------------------------------
 
     @NonNull public ClockFace face() { return face; }
-    boolean showsSeconds() { return seconds; }
-    boolean is24Hour() { return is24; }
-
     /** The dial laid out for a {@code width}×{@code height} box. */
     @VisibleForTesting @NonNull StationDial.Geometry dialGeometry(int width, int height) {
         return StationDial.layout(Math.min(width, height), density, scaledDensity, oneByOne,

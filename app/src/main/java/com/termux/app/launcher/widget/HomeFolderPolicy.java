@@ -19,9 +19,9 @@ import java.util.List;
  *   <li>An app icon dropped on a folder joins it at the end ({@link #add}).</li>
  *   <li>A folder holds at most {@link #MAX_APPS} apps, never the same app twice.</li>
  *   <li>Taking an app out leaves a folder while two or more remain, the last app's own icon when
- *   one does, and nothing when none does ({@link #remove}).</li>
+ *   one does, and nothing when none does.</li>
  *   <li>An app held in an open folder moves to the slot under the finger, the others closing up
- *   behind it ({@link #slotAt}, {@link #move}); the order is the folder's own and is kept.</li>
+ *   behind it ({@link #slotAt}); the order is the folder's own and is kept.</li>
  *   <li>A name is trimmed and capped at the dock's {@link FolderRenameModel#MAX_CODE_POINTS}; a
  *   blank one falls back ({@link #name}).</li>
  *   <li>In edit mode the drop counts as a merge only after the dragged icon has rested over the
@@ -65,36 +65,6 @@ public final class HomeFolderPolicy {
         Contents(@NonNull String name, @NonNull List<FolderApp> apps) {
             this.name = name;
             this.apps = Collections.unmodifiableList(new ArrayList<>(apps));
-        }
-    }
-
-    /** What taking one app out of a folder leaves behind. */
-    public static final class Removal {
-        public enum Outcome {
-            /** Two or more apps remain: still a folder, {@link #remaining} holds them. */
-            FOLDER,
-            /** One app remains: the folder becomes {@link #lastApp}'s own icon in its cell. */
-            ICON,
-            /** None remains: the folder goes. */
-            GONE,
-            /** The app was not in the folder; nothing changes. */
-            MISSING
-        }
-
-        @NonNull public final Outcome outcome;
-        /** The apps left in order: two or more for FOLDER, empty otherwise. */
-        @NonNull public final List<FolderApp> remaining;
-        /** The one app left for ICON; null otherwise. */
-        @Nullable public final FolderApp lastApp;
-        /** The app taken out; null for MISSING. */
-        @Nullable public final FolderApp taken;
-
-        Removal(@NonNull Outcome outcome, @NonNull List<FolderApp> remaining,
-                @Nullable FolderApp lastApp, @Nullable FolderApp taken) {
-            this.outcome = outcome;
-            this.remaining = Collections.unmodifiableList(new ArrayList<>(remaining));
-            this.lastApp = lastApp;
-            this.taken = taken;
         }
     }
 
@@ -167,81 +137,6 @@ public final class HomeFolderPolicy {
             }
         }
         return best;
-    }
-
-    /** A stored cap, read leniently: unset or not a number is {@link #MAX_APPS}. */
-    public static int parseCapacity(@Nullable String stored) {
-        if (stored == null) return MAX_APPS;
-        try {
-            return clampCapacity(Integer.parseInt(stored.trim()));
-        } catch (NumberFormatException e) {
-            return MAX_APPS;
-        }
-    }
-
-    /** What taking the app {@code stableId} out of {@code apps} leaves. */
-    @NonNull
-    public static Removal remove(@NonNull List<FolderApp> apps, @NonNull String stableId) {
-        int index = indexOf(apps, stableId);
-        if (index < 0) {
-            return new Removal(Removal.Outcome.MISSING, Collections.<FolderApp>emptyList(), null,
-                null);
-        }
-        List<FolderApp> next = new ArrayList<>(apps);
-        FolderApp taken = next.remove(index);
-        if (next.isEmpty()) {
-            return new Removal(Removal.Outcome.GONE, Collections.<FolderApp>emptyList(), null,
-                taken);
-        }
-        if (next.size() == 1) {
-            return new Removal(Removal.Outcome.ICON, Collections.<FolderApp>emptyList(),
-                next.get(0), taken);
-        }
-        return new Removal(Removal.Outcome.FOLDER, next, null, taken);
-    }
-
-    /**
-     * Whether the folder {@code before} can come back as it was, with the app {@code stableId}
-     * in its old place, given what now stands under the folder's key: what taking that app out
-     * left ({@link #remove}) and nothing since. FOLDER: a folder holding exactly the remaining
-     * apps in order; ICON: the last app's own icon; GONE: nothing. In each case in the folder's
-     * cell and page. Used to fly an app carried out of a folder back in when its drop lands
-     * nowhere.
-     */
-    public static boolean canPutBack(@NonNull LauncherWidgetRecord before,
-                                     @Nullable LauncherWidgetRecord now,
-                                     @NonNull String stableId) {
-        if (!before.isFolder()) return false;
-        Removal removal = remove(before.folderApps(), stableId);
-        switch (removal.outcome) {
-            case GONE:
-                return now == null;
-            case ICON: {
-                if (now == null || !samePlace(before, now)) return false;
-                FolderApp app = entryOf(now);
-                return app != null && removal.lastApp != null
-                    && app.stableId().equals(removal.lastApp.stableId());
-            }
-            case FOLDER: {
-                if (now == null || !now.isFolder() || !samePlace(before, now)) return false;
-                List<FolderApp> apps = now.folderApps();
-                if (apps.size() != removal.remaining.size()) return false;
-                for (int i = 0; i < apps.size(); i++) {
-                    if (!apps.get(i).stableId().equals(removal.remaining.get(i).stableId())) {
-                        return false;
-                    }
-                }
-                return true;
-            }
-            case MISSING:
-            default:
-                return false;
-        }
-    }
-
-    private static boolean samePlace(@NonNull LauncherWidgetRecord a,
-                                     @NonNull LauncherWidgetRecord b) {
-        return a.page == b.page && a.cell.equals(b.cell);
     }
 
     /**
@@ -317,20 +212,6 @@ public final class HomeFolderPolicy {
         int column = Math.max(0, Math.min(columns - 1, (int) Math.floor(x / cellWidth)));
         int row = Math.max(0, Math.min(rows - 1, (int) Math.floor(y / cellHeight)));
         return Math.min(count - 1, row * columns + column);
-    }
-
-    /**
-     * {@code apps} with the app at {@code from} moved to {@code to}, the apps between closing up;
-     * the same list when either index is out of range or they are the same.
-     */
-    @NonNull
-    public static List<FolderApp> move(@NonNull List<FolderApp> apps, int from, int to) {
-        if (from == to || from < 0 || to < 0 || from >= apps.size() || to >= apps.size()) {
-            return apps;
-        }
-        List<FolderApp> next = new ArrayList<>(apps);
-        next.add(to, next.remove(from));
-        return Collections.unmodifiableList(next);
     }
 
     /** Where the app {@code stableId} sits in {@code apps}, or -1 when it is not there. */

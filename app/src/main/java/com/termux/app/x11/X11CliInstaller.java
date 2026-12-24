@@ -55,8 +55,6 @@ public final class X11CliInstaller {
     private static final String LOADER_ASSET = "x11/loader.apk";
     private static final String GPU_SETUP_ASSET = "x11/x11-gpu-setup.sh";
 
-    static final String SERVER_SCRIPT_PATH = BIN_DIR + "/termux-x11";
-    static final String PREFERENCE_SCRIPT_PATH = BIN_DIR + "/termux-x11-preference";
     /** The script that tries every GPU profile on this phone and keeps the best. */
     public static final String GPU_SETUP_SCRIPT_PATH = BIN_DIR + "/termux-x11-gpu-setup";
     /**
@@ -158,12 +156,6 @@ public final class X11CliInstaller {
             Result result = installer.install();
             main.post(() -> onResult.accept(result));
         });
-    }
-
-    /** Take the commands back out, for a user who switches the display off. */
-    public static void uninstallAsync(@NonNull Context context) {
-        X11CliInstaller installer = forPrefix(context);
-        EXECUTOR.execute(installer::uninstall);
     }
 
     /**
@@ -465,28 +457,6 @@ public final class X11CliInstaller {
         }
     }
 
-    void uninstall() {
-        removeDiversions();
-        if (isForeignCommand()) return;
-        File prefixDir = binDir.getParentFile();
-        if (prefixDir != null && isOurKeyboardDataLink(prefixDir)) {
-            File link = keyboardDataLink(prefixDir);
-            try {
-                Files.delete(link.toPath());
-            } catch (IOException e) {
-                Logger.logWarn(LOG_TAG, "Failed to remove " + link);
-            }
-        }
-        for (File file : new File[]{serverScript(), preferenceScript(), gpuSetupScript(),
-                imFocusScript(), wmScript(), loaderFile(), openboxRc(), markerFile()}) {
-            if (!file.exists() && !Files.isSymbolicLink(file.toPath())) continue;
-            file.setWritable(true, true);
-            if (!file.delete()) {
-                Logger.logWarn(LOG_TAG, "Failed to remove " + file);
-            }
-        }
-    }
-
     /** The package name our dpkg diversions are filed under. */
     static final String DIVERSION_PACKAGE = "termux-launcher";
 
@@ -541,27 +511,6 @@ public final class X11CliInstaller {
         }
     }
 
-    /** Remove exactly our two diversion entries; every other entry stays. */
-    private void removeDiversions() {
-        if (!isAptPrefix()) return;
-        File file = diversionsFile();
-        try {
-            List<String> lines = readDiversionLines(file);
-            boolean changed = false;
-            for (File command : divertedCommands()) {
-                String path = command.getAbsolutePath();
-                int at = diversionIndex(lines, path);
-                if (at >= 0 && DIVERSION_PACKAGE.equals(lines.get(at + 2))) {
-                    for (int i = 0; i < 3; i++) lines.remove(at);
-                    changed = true;
-                }
-            }
-            if (changed) writeDiversions(file, lines);
-        } catch (IOException e) {
-            Logger.logWarn(LOG_TAG, "Failed to remove our diversions: " + e.getMessage());
-        }
-    }
-
     /** The index of the entry that diverts {@code path}, or -1. Entries come in threes. */
     private static int diversionIndex(@NonNull List<String> lines, @NonNull String path) {
         for (int i = 0; i + 2 < lines.size(); i += 3) {
@@ -602,16 +551,6 @@ public final class X11CliInstaller {
         if (!script.exists()) return false;
         String content = read(script);
         return content == null || !content.contains(MARKER_PREAMBLE);
-    }
-
-    /**
-     * Upstream's {@code termux-x11.in} with our ids. The environment dance is upstream's and
-     * matters: the X server must not inherit the shell's linker environment, and an xstartup
-     * command has to be able to get it back.
-     */
-    @NonNull
-    static String serverScript(@NonNull String applicationId) {
-        return serverScript(applicationId, BIN_DIR + "/bash");
     }
 
     /**
@@ -784,16 +723,6 @@ public final class X11CliInstaller {
             + "done\n"
             + "TERMUX_X11_NICE_NAME=\"termux-x11 " + applicationId + " $*\"\n"
             + "[ -z \"$TERMUX_X11_FONT_PATH\" ] || set -- -fp \"$TERMUX_X11_FONT_PATH\" \"$@\"\n";
-    }
-
-    /**
-     * Upstream's {@code termux-x11-preference.in}, kept to its {@code app_process} path only. The
-     * {@code am broadcast} fallback it uses below sdk 34 cannot reach a receiver that is not
-     * exported, and the launcher's is not.
-     */
-    @NonNull
-    static String preferenceScript(@NonNull String applicationId) {
-        return preferenceScript(applicationId, BIN_DIR + "/bash");
     }
 
     /** {@link #preferenceScript(String)} with the shell spelled out; see the server script's. */

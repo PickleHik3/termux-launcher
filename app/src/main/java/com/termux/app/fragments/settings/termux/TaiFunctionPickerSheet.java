@@ -27,7 +27,6 @@ import com.termux.ai.TaiFunctionModels;
 import com.termux.ai.TaiGpuVerdict;
 import com.termux.ai.TaiModelCatalog;
 import com.termux.ai.TaiModelSpec;
-import com.termux.ai.TaiModelStore;
 import com.termux.ai.TaiPlatformCaps;
 import com.termux.ai.TaiSettings;
 import com.termux.ai.TaiSpeechModels;
@@ -40,7 +39,6 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -72,11 +70,6 @@ public final class TaiFunctionPickerSheet {
         thread.setDaemon(true);
         return thread;
     });
-
-    /** Opens the picker for {@code function}. */
-    public static void show(@NonNull FragmentActivity activity, @NonNull TaiFunction function) {
-        show(activity, function, null);
-    }
 
     /** Opens the picker for {@code function}; {@code listener} hears each change. */
     public static void show(@NonNull FragmentActivity activity, @NonNull TaiFunction function, @Nullable Listener listener) {

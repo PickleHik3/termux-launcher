@@ -16,11 +16,6 @@
     <string name="title_confirm_kill_process">Дійсно завершити цей сеанс\?</string>
     <string name="notification_action_wake_unlock">Відпустити засинання</string>
     <string name="error_run_command_service_api_help">Відвідайте %1$s для додаткової інформації про використання виконання RUN_COMMAND.</string>
-    <string name="termux_debugging_preferences_title">Налагоджування</string>
-    <string name="termux_debugging_preferences_summary">Параметри для налагодження</string>
-    <string name="termux_logging_header">Логування</string>
-    <string name="termux_crash_report_notifications_enabled_off">Вимкнути сповіщення для звітів про збої.</string>
-    <string name="termux_crash_report_notifications_enabled_on">Показуються сповіщення про збої. (За замовчуванням)</string>
     <string name="donate_preference_title">Пожертвувати</string>
     <string name="shared_user_label">&TERMUX_APP_NAME; користувач</string>
     <string name="permission_run_command_label">Запуск команд у середовищі &TERMUX_APP_NAME;</string>
@@ -39,9 +34,7 @@
     <string name="action_new_session">Новий сеанс</string>
     <string name="action_new_session_failsafe">Безаварійності</string>
     <string name="title_max_terminals_reached">Досягнуто максимум терміналів</string>
-    <string name="title_rename_session">Встановити назву сеансу</string>
     <string name="action_select_url">Вибрати URL</string>
-    <string name="action_toggle_soft_keyboard">Клавіатура</string>
     <string name="error_run_command_service_invalid_intent_action">Недійсне значення дії в RunCommandService: `%1$s`</string>
     <string name="title_select_url_dialog">Торкніться URL, щоб скопіювати або потримайте, щоб відкрити</string>
     <string name="title_select_url_none_found">Не знайдено URL в терміналі.</string>
@@ -54,10 +47,7 @@
     <string name="msg_terminal_reset">Скидання терміналу</string>
     <string name="action_kill_process">Завершити процес (%d)</string>
     <string name="action_style_terminal">Стиль</string>
-    <string name="action_set_background_image">Встановити фонове зображення</string>
-    <string name="msg_generating_report">Формування звіту</string>
     <string name="action_open_settings">Налаштування</string>
-    <string name="msg_add_termux_debug_info">Додати &TERMUX_APP_NAME; налагоджувальну інформацію до звіту\?</string>
     <string name="notification_action_exit">Вийти</string>
     <string name="error_run_command_service_invalid_execution_command_runner">Недійсне виконання переходу команди в RunCommandService: `%1$s`</string>
     <string name="notification_action_wake_lock">Утримувати засинання</string>
@@ -66,12 +56,5 @@
     <string name="error_termux_service_start_failed_bg">Не вдалося запустити TermuxService у фоні через фонові обмеження Android.</string>
     <string name="title_activity_termux_settings">&TERMUX_APP_NAME; Налаштування</string>
     <string name="termux_log_level_title">Рівень логу</string>
-    <string name="termux_terminal_view_key_logging_enabled_off">У логах не буде записів для клавіш терміналу. (За замовчуванням)</string>
-    <string name="termux_terminal_view_key_logging_enabled_title">Логування клавіші терміналу</string>
     <string name="error_display_over_other_apps_permission_not_granted_to_start_terminal">&TERMUX_APP_NAME; потребує дозволу \"Показувати поверх інших додатків\" для запуску сеансів терміналу у фоні на Android &gt;= 10. Надайте його у додаткових налаштуваннях -&gt; додатку -&gt; &TERMUX_APP_NAME; -&gt;</string>
-    <string name="termux_terminal_view_key_logging_enabled_on">До логів Logcat буде внесено записи для клавіш терміналу. Вони дуже багатослівні і їх слід вимкнути за звичайних обставин, інакше це призведе до проблем продуктивності.</string>
-    <string name="termux_plugin_error_notifications_enabled_title">Сповіщення помилки плагіна</string>
-    <string name="termux_plugin_error_notifications_enabled_off">Вимкнуто повідомлення та сповіщення про помилки плагіна.</string>
-    <string name="termux_plugin_error_notifications_enabled_on">Показуються повідомлення та сповіщення про помилки плагіна. (За замовчуванням)</string>
-    <string name="termux_crash_report_notifications_enabled_title">Сповіщення про збій</string>
 </resources>

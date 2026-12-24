@@ -158,7 +158,6 @@
     <string name="dock_refusal_top_one_page">La fila superior muestra una página.</string>
     <string name="dock_refusal_too_big_for_top">Arriba solo cabe una fila de una línea y una página.</string>
     <string name="dock_refusal_button_twice">Ese botón ya está en el Dock.</string>
-    <string name="dock_things_height">Altura</string>
     <string name="dock_things_row">Fila %1$d</string>
     <string name="dock_things_layout">Diseño de %1$s</string>
     <string name="dock_things_form">Forma</string>

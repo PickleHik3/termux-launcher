@@ -45,7 +45,6 @@
         <item quantity="other">Alle %d Chats werden von diesem Handy entfernt. Das lässt sich nicht rückgängig machen.</item>
     </plurals>
     <string name="tai_delete_all_chats_confirm">Alle löschen</string>
-    <string name="page_overview_undo">Rückgängig</string>
     <string name="page_overview_menu_set_home">Als Hauptseite festlegen</string>
     <string name="page_overview_menu_rename">Umbenennen</string>
     <string name="page_overview_menu_remove">Entfernen</string>

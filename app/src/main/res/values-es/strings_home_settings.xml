@@ -47,7 +47,6 @@
         <item quantity="other">Los %d chats se quitan de este teléfono. No se puede deshacer.</item>
     </plurals>
     <string name="tai_delete_all_chats_confirm">Eliminar todos</string>
-    <string name="page_overview_undo">Deshacer</string>
     <string name="page_overview_menu_set_home">Usar como página principal</string>
     <string name="page_overview_menu_rename">Cambiar nombre</string>
     <string name="page_overview_menu_remove">Quitar</string>

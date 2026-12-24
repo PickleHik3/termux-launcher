@@ -142,10 +142,6 @@ public final class GhosttyCrashGuard {
         return mDisabled;
     }
 
-    boolean armed() {
-        return mArmed;
-    }
-
     void checkOnStart() {
         String record = safeRead(true);
         if (record != null) {

@@ -763,7 +763,10 @@ final class LandingSlide {
         slide.addUpdateListener(a -> {
             float t = (float) a.getAnimatedValue();
             for (int i = 0; i < mFrames.size(); i++) step(mFrames.get(i), mRects.get(i), t);
-            for (int i = 0; i < mLeaving.size(); i++) box(mLeaving.get(i), mLeavingRects.get(i), t);
+            for (int i = 0; i < mLeaving.size(); i++) {
+                mLeaving.get(i).fadeOffLine(a.getAnimatedFraction());
+                box(mLeaving.get(i), mLeavingRects.get(i), t);
+            }
         });
         slide.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
@@ -897,11 +900,6 @@ final class LandingSlide {
             return true;
         }
         return false;
-    }
-
-    /** How many frames slide; for tests. */
-    int sliding() {
-        return mFrames.size();
     }
 
     /** Frame {@code at}'s end place, strip coordinates (left, top, right, bottom). */

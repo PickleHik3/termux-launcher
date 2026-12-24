@@ -280,12 +280,6 @@ public final class SharedFrameDrawable extends Drawable
         invalidateSelf();
     }
 
-    /** The clearer frame last set, or null. */
-    @Nullable
-    public Bitmap clearFrame() {
-        return mClearFrame;
-    }
-
     /** Hands the program the clear frame at its pixel size against the frame's, or nothing. */
     private void syncClarity() {
         mPrograms.setClarity(mFrame, mClearFrame, mClearShader);
@@ -378,11 +372,6 @@ public final class SharedFrameDrawable extends Drawable
     @VisibleForTesting
     public float refractionRadiusPx() {
         return mRimRadiusPx;
-    }
-
-    @VisibleForTesting
-    int refractionSeams() {
-        return mSeams;
     }
 
     /**

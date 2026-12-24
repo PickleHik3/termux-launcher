@@ -33,8 +33,6 @@ public final class CardGeometry {
             this.floating = floating;
         }
 
-        public float width() { return right - left; }
-        public float height() { return bottom - top; }
     }
 
     /**

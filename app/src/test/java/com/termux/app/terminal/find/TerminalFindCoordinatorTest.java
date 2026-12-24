@@ -339,7 +339,6 @@ public class TerminalFindCoordinatorTest {
         @Nullable String copied;
 
         @Override public ViewGroup findBarHost() { return mBar; }
-        @Override public TerminalView terminalView() { return null; }
         @Override public void placeBar(@NonNull ViewGroup strip, int heightPx) { }
         @Override public void giveBackDock() { }
         @Override public void releaseBar(@NonNull ViewGroup strip) { }

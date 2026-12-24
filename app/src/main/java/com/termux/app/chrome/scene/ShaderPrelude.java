@@ -42,10 +42,6 @@ public final class ShaderPrelude {
         public boolean es3() {
             return this == ES3_MAIN_IMAGE || this == ES3_MAIN;
         }
-
-        public boolean wrapped() {
-            return this == ES3_MAIN_IMAGE || this == ES1_MAIN_IMAGE;
-        }
     }
 
     /** One uniform the prelude may declare: its GLSL type, name and array length (0 for none). */

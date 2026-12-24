@@ -11,7 +11,8 @@ import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
-import com.termux.app.controlbar.dock.DockLayoutExport;
+import com.termux.app.controlbar.dock.DockLayoutText;
+import com.termux.app.controlbar.dock.DockNames;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayouts;
@@ -185,9 +186,7 @@ public class DockCardsSweepTest extends SweepBase {
             DockEditorController editor = things.controller();
             com.termux.app.controlbar.dock.DockLayouts layouts = editor == null
                 ? DockLayoutStore.shared(activity).current() : editor.layouts();
-            for (DockLayoutKind each : DockLayoutKind.values()) {
-                m.put("dock.layout." + each, DockLayoutExport.lines(layouts, each));
-            }
+            m.put("dock.layouts", DockLayoutText.format(layouts, DockNames.INSTANCE).toString());
             android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
                 activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
             android.content.ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();

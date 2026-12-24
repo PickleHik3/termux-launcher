@@ -2,8 +2,6 @@ package com.termux.app.place.layout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import com.termux.app.page.PageKind;
-
 
 /**
  * The layouts a page can wear (ADR 0020 §1, ADR 0025): Home's, the Terminal's, and
@@ -47,17 +45,6 @@ public enum LayoutKind {
     @NonNull
     public LayoutKind live() {
         return retired() ? TERMINAL : this;
-    }
-
-    /** The page kind whose visibility and shipped values this layout starts from. */
-    @NonNull
-    public PageKind pageKind() {
-        switch (this) {
-            case HOME: return PageKind.HOME;
-            case DISPLAY: return PageKind.DISPLAY;
-            case ASSISTANT: return PageKind.ASSISTANT;
-            default: return PageKind.TERMINAL;
-        }
     }
 
     /** The kind named {@code key} ({@code home}, {@code terminal}, ...), or null. */
