@@ -3072,6 +3072,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return new EditSnapshot(repository.records(), pageIds, own);
     }
 
+    /** The layout before a drag's item lands: the page the drag made is not of it, and goes with the item. */
+    @NonNull private EditSnapshot layoutBefore(@NonNull PageTurn turn) {
+        EditSnapshot now = layoutNow();
+        int made = turn.createdPage;
+        if (made < 0 || made >= now.pageIds.size()) return now;
+        return new EditSnapshot(now.records, now.pageIds.subList(0, made), now.freshPages);
+    }
+
     /** A move or resize begins: remember the layout it starts from. */
     private void markGesture() {
         if (gestureMark == null) gestureMark = layoutNow();
@@ -4940,7 +4948,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // The page under the finger was taken away while the widget was in the air.
         if (state.turn.page < 0 || state.turn.page >= repository.pageCount()) return false;
         // Under edit mode the add (the neighbours it pushed aside with it) is one Undo step.
-        EditSnapshot addMark = editModeVisit ? layoutNow() : null;
+        EditSnapshot addMark = editModeVisit ? layoutBefore(state.turn) : null;
         List<LauncherWidgetRecord> restore = Collections.emptyList();
         if (!candidate.displaced.isEmpty()) {
             List<LauncherWidgetRecord> batch = new ArrayList<>();
@@ -5991,7 +5999,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         sheetDrop = null;
         HomeAppDrop.Follower follower = drop == null ? null : drop.follower();
         if (follower == null) return null;
-        EditSnapshot mark = layoutNow();
+        EditSnapshot mark = appDrop == null ? layoutNow() : layoutBefore(appDrop.turn);
         if (!follower.releaseAt(rawX, rawY)) return null;
         int added = addedSince(mark);
         if (added == NO_THING_WIDGET) return com.termux.app.things.ThingIds.HOME;

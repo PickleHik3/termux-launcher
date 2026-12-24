@@ -738,6 +738,22 @@ public class WidgetAddReplaceUndoTest {
         assertEquals(f.pages.homePageNow(first), (int) f.repository.pageIdAt(0));
     }
 
+    /** The page an app was carried onto was made by the carry, and goes with the app. */
+    @Test public void undoOfAnAppCarriedOntoANewPageTakesThePageToo() {
+        Fixture f = new Fixture();
+        f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        f.renderAndLayout();
+        f.open();
+
+        f.carryAppToANewPage();
+        assertEquals(2, f.repository.pageCount());
+        assertEquals(1, f.repository.recordsOnPage(1).size());
+
+        assertTrue(f.journal.undo());
+        f.renderAndLayout();
+        assertEquals(1, f.repository.pageCount());
+    }
+
     /** The page added after the Revert stayed when it was taken back, Home having no other; now it has. */
     @Test public void undoOfARevertTakesThePageThatStoodInSince() {
         Fixture f = new Fixture();
@@ -1247,6 +1263,18 @@ public class WidgetAddReplaceUndoTest {
             @Override public long freshPane(int number) { return 0; }
             @Override public long newestPaneId() { return 0; }
             @Override public boolean removeFreshWorkspace(int number, long paneId) { return false; }
+        }
+
+        /** An app from the Add sheet, turned past Home's last page and let go on the page that made. */
+        void carryAppToANewPage() {
+            com.termux.app.launcher.model.LauncherAppEntry app = new com.termux.app.launcher.model.LauncherAppEntry(
+                new com.termux.app.launcher.model.AppRef("com.example.notes", ".Main"), "Notes",
+                new android.graphics.drawable.ColorDrawable(0));
+            AddItem item = new AddItem(AddItem.KIND_APP, "app:notes", app.label, app);
+            controller.setCurrentPage(repository.pageCount() - 1);
+            assertTrue(target().carryOver(item, 300, 400));
+            assertTrue(controller.swipeDragPage(1));
+            assertNotNull(target().dropAt(item, 300, 400));
         }
 
         @NonNull AddTarget target() {
