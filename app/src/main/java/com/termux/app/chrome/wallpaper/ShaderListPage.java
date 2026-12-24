@@ -168,15 +168,28 @@ public final class ShaderListPage {
         mRoot.findViewById(R.id.shader_new).setOnClickListener(v -> mListener.onNew());
         mRoot.findViewById(R.id.shader_from_photo).setOnClickListener(v -> mListener.onFromPhoto());
         mBack.setOnClickListener(v -> mListener.onBackToPhoto());
+        inset(context.getResources().getDimensionPixelSize(R.dimen.settings_gutter));
         // A height that arrives or changes later resizes the tiles (posted: no layout from layout).
         mRoot.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if ((mCard ? r - l : b - t) != mFitRoom && !mTiles.isEmpty()) v.post(this::fitTiles);
         });
     }
 
-    /** The page as edit mode's Wallpaper card holds it: its tiles match the Photo page's. */
+    /** How far the buttons and the row's first and last tiles stay from the page's sides. */
+    private void inset(int side) {
+        ViewGroup.MarginLayoutParams buttons = (ViewGroup.MarginLayoutParams)
+            mRoot.findViewById(R.id.shader_list_buttons).getLayoutParams();
+        buttons.setMarginStart(side);
+        buttons.setMarginEnd(side);
+        // A tile ends in its own gap.
+        int gap = Math.round(TILE_GAP_DP * mContext.getResources().getDisplayMetrics().density);
+        mGrid.setPaddingRelative(side, 0, Math.max(0, side - gap), 0);
+    }
+
+    /** The page as edit mode's Wallpaper card holds it, on the card's own inset: its tiles match the Photo page's. */
     void forCard() {
         mCard = true;
+        inset(0);
         mRatio = WallpaperPickerPage.GRID_TILE_RATIO;
         for (View tile : mTiles) shapeTile(tile);
         fitTiles();

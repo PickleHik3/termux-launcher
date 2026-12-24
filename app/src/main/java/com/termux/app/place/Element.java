@@ -38,15 +38,6 @@ public enum Element {
     }
 
     /**
-     * Whether a user may put this element away entirely. Every one of them: the status bar was
-     * the one exception while the wall's pager rode its swipe, and that gesture is the border
-     * drag now, so a layout with no status bar is a layout like any other.
-     */
-    public boolean hideAllowed() {
-        return true;
-    }
-
-    /**
      * Whether this element may stand under the keyboard, on the bottom edge's far side of it: the
      * dock's own rows may — the pinned apps and the alphabets index. The status bar
      * may not; along the bottom it is the band that touches the canvas or one of the dock's, never

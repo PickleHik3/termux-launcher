@@ -17,7 +17,7 @@ import java.util.Set;
 
 /**
  * The launcher's preference store behind the Settings pages that write the style keys (Home,
- * Dock, General, Notifications, Performance and the Appearance editor's own rows).
+ * Dock, General, Notifications, Performance and edit mode's own rows).
  */
 class TermuxStylePreferencesDataStore extends PreferenceDataStore {
 

@@ -91,10 +91,10 @@ public class HoldTest {
     public void theTimeBackstopEndsAHoldThatIsAskedAboutAFrameLater() {
         Hold hold = take("x", 160L, 0);
         now += 159L;
-        assertTrue(hold.pollBackstop());
+        assertTrue(hold.onFrame());
         now += 1L;
 
-        assertFalse(hold.pollBackstop());
+        assertFalse(hold.onFrame());
 
         assertEquals(Hold.BACKSTOP, hold.releaseReason());
         assertEquals(160L, hold.heldMs());

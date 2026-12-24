@@ -119,6 +119,15 @@ public final class PlaceLayout {
         }
 
         /**
+         * The type the keyboard wears: the stored one, Docked when there is none. A stored Split,
+         * which no control offers, is worn as Docked and never rewritten.
+         */
+        @NonNull
+        public static KeyboardForm worn(@Nullable KeyboardForm stored) {
+            return stored == null || stored == SPLIT ? DOCKED : stored;
+        }
+
+        /**
          * The type {@code delta} steps along the cycle — docked, floating, split, and round again.
          * A backward cycle key is the same call with {@code -1}.
          */

@@ -91,20 +91,6 @@ public final class IconSizeCap {
         return chosen.dp <= cap.dp ? chosen : cap;
     }
 
-    /**
-     * The most icons, up to {@code upTo}, that stand in the row at {@code step} with the least
-     * gap in the style the dock wears; 0 when none does. The
-     * Dock card's Apps in the dock stops there.
-     */
-    public static int mostFitting(@NonNull IconSize step, int upTo, int widthDp,
-                                  float gridEdgeDp, int gridColumns, boolean floating) {
-        for (int count = upTo; count > 0; count--) {
-            if (fits(step, count, widthDp, gridEdgeDp, gridColumns, floating))
-                return count;
-        }
-        return 0;
-    }
-
     /** What the launcher last measured the fit on; no width before it measured. */
     private static volatile int sFitWidthDp;
     private static volatile float sFitEdgeDp;
@@ -115,15 +101,6 @@ public final class IconSizeCap {
         sFitWidthDp = widthDp;
         sFitEdgeDp = gridEdgeDp;
         sFitColumns = gridColumns;
-    }
-
-    /**
-     * {@link #mostFitting} on what the launcher last measured, in the style {@code floating};
-     * {@code upTo} before it measured anything.
-     */
-    public static int publishedMostFitting(@NonNull IconSize step, boolean floating, int upTo) {
-        if (sFitWidthDp <= 0) return upTo;
-        return mostFitting(step, upTo, sFitWidthDp, sFitEdgeDp, sFitColumns, floating);
     }
 
     /** The cap the launcher last measured, and the pinned count it measured it for. */

@@ -44,16 +44,6 @@ public final class KeyboardCardRules {
         return FORMS.clone();
     }
 
-    /**
-     * The form the keyboard wears: the stored form (Docked when none). A stored Split, which the
-     * Form row does not offer, is worn as Docked and never rewritten.
-     */
-    @NonNull
-    public static KeyboardForm worn(@Nullable KeyboardForm stored) {
-        if (stored == null || stored == KeyboardForm.SPLIT) return KeyboardForm.DOCKED;
-        return stored;
-    }
-
     /** Width and Floating height stand only for the Floating form. */
     public static boolean showsFloatingRows(@Nullable KeyboardForm form) {
         return form == KeyboardForm.FLOATING;

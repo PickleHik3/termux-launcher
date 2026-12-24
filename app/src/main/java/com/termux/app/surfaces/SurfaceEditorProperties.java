@@ -1,7 +1,7 @@
 package com.termux.app.surfaces;
 
 /**
- * The Appearance editor's live-preview scopes.
+ * Edit mode's live-preview scopes.
  *
  * <p>A control's ticks fire far faster than a full re-apply fits in a frame, so each write
  * declares only what it actually touches and the editor coalesces the requests to one apply per

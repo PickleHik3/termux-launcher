@@ -1160,17 +1160,6 @@ public final class TermuxInAppKeyboard {
         applyKeyCornerRadiusDp(radiusDp, true);
     }
 
-    /**
-     * Key-cap opacity preview (Look › Custom's Keys). Deliberately cheap: it repaints only the
-     * keyboard view itself — no geometry sync, no accessory glass re-render — and re-chooses
-     * the legends on the caps as drawn, handing the view a palette only when one moved.
-     */
-    public void previewSurfaceEditorKeyOpacity(int opacityPercent) {
-        if (!mEnabled || mDestroyed)
-            return;
-        applyKeyOpacity(opacityPercent);
-    }
-
     public void confirmHeightAdjustment() {
         if (!mHeightAdjusting || mDestroyed)
             return;

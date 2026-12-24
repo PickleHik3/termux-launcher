@@ -24,22 +24,20 @@ import com.termux.app.surfaces.EditorDoor;
  * a search hit on a row the editor holds (SettingsTree's Appearance door) opens it too. The launcher
  * comes forward growing out of the row that opened it (the window's scale-up from the row's
  * bounds: the container transform's equivalent across two activities), or at once under reduced
- * motion. Every one of these marks its Intent {@code EXTRA_APPEARANCE_FROM_SETTINGS}, so closing
- * the editor comes back to Settings.
+ * motion.
  */
 public final class SettingsEditorDoors {
 
     private SettingsEditorDoors() {}
 
     /**
-     * The Intent that opens the Appearance editor on {@code card} (null: at rest), marked as coming
-     * from Settings and naming {@code door}, whose line the launcher logs. Every Settings door into
-     * the editor is built here.
+     * The Intent that opens edit mode on {@code card} (null: the Global look), naming {@code door},
+     * whose line the launcher logs. Every Settings door into the looks is built here.
      */
     @NonNull
     public static Intent editorIntent(@NonNull Context context, @Nullable EditorCard card,
                                       @NonNull EditorDoor door) {
-        return AppearanceEditorEntry.intent(context, card, true, door);
+        return AppearanceEditorEntry.intent(context, card, door);
     }
 
     /**

@@ -80,25 +80,15 @@ public class HomeActionsSheetDoorTest {
     }
 
     @Test
-    public void onlyTheWallpaperDoorsPrepareThePicker() {
-        assertTrue(HomeActionsSheetPolicy.preparesWallpaper(HomeActionsSheetPolicy.Item.WALLPAPER));
-        assertFalse(HomeActionsSheetPolicy.preparesWallpaper(HomeActionsSheetPolicy.Item.APPEARANCE));
-        assertFalse(HomeActionsSheetPolicy.preparesWallpaper(HomeActionsSheetPolicy.Item.ADD_WIDGET));
-        assertTrue(TerminalActionsSheet.Action.SET_WALLPAPER.preparesWallpaper());
-        assertFalse(TerminalActionsSheet.Action.APPEARANCE.preparesWallpaper());
-    }
-
-    @Test
-    public void theWallpaperRowIsArmedAtTheTapAndTheSheetIsGoneOnlyAfterItsDoor() {
+    public void theSheetIsGoneOnlyAfterItsDoor() {
         HomeActionsSheet sheet = openSheet();
         View row = sheet.rowFor(HomeActionsSheetPolicy.Item.WALLPAPER);
         assertNotNull(row);
         row.performClick();
-        assertEquals("armed in the tap, while the card slides",
-            Arrays.asList("armed WALLPAPER"), steps);
+        assertEquals("the card still slides", Arrays.asList(), steps);
 
         idle(2000);
-        assertEquals(Arrays.asList("armed WALLPAPER", "door WALLPAPER", "gone"), steps);
+        assertEquals(Arrays.asList("door WALLPAPER", "gone"), steps);
     }
 
     @Test
@@ -108,7 +98,7 @@ public class HomeActionsSheetDoorTest {
         assertNotNull(row);
         row.performClick();
         sheet.closeImmediately();
-        assertEquals(Arrays.asList("armed WALLPAPER", "gone"), steps);
+        assertEquals(Arrays.asList("gone"), steps);
     }
 
     private final List<String> steps = new ArrayList<>();
@@ -119,10 +109,6 @@ public class HomeActionsSheetDoorTest {
             @Override public void onHomeAction(@NonNull HomeActionsSheetPolicy.Item item) {
                 told.add(item);
                 steps.add("door " + item);
-            }
-
-            @Override public void onActionArmed(@NonNull HomeActionsSheetPolicy.Item item) {
-                steps.add("armed " + item);
             }
 
             @Override public void onSheetGone() {

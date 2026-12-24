@@ -33,8 +33,7 @@ import com.google.android.material.color.MaterialColors;
 import com.google.android.material.imageview.ShapeableImageView;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.termux.R;
-import com.termux.app.layouteditor.EditorM3;
-import com.termux.app.surfaces.AppearanceSurfaceController;
+import com.termux.app.material.M3;
 import com.termux.shared.logger.Logger;
 
 import java.io.File;
@@ -60,7 +59,7 @@ import java.util.function.Supplier;
  * slot's pending choice. The surface's Done applies each card's own pending choice to its own slot
  * ({@link #commit}); Back and HOME ask first when one is pending.</p>
  *
- * <p>It is a page of the surface ({@link AppearanceSurfaceController.OverviewPage}), not a
+ * <p>It is a page of the surface ({@link PickerPage}), not a
  * window: built once per session, hidden (not destroyed) while Look, Layout or Icons shows, and
  * released when the surface closes. What it reads from disk (the slots, the recent photos) is read
  * off the main thread ({@link #load}, then {@link Io}). Look, Layout and Icon pack go to
@@ -84,7 +83,7 @@ import java.util.function.Supplier;
  * {@link #WallpaperPickerPage(Context, Slots, Listener, Runnable, ReturnState)}, which loads
  * synchronously.</p>
  */
-public final class WallpaperPickerPage implements AppearanceSurfaceController.OverviewPage {
+public final class WallpaperPickerPage implements PickerPage {
 
     /** The page's one door to the slots. The app's is {@link #systemSlots}; tests pass a fake. */
     public interface Slots {
@@ -180,14 +179,6 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
             return new ReturnState(slot, home, lock);
         }
 
-        /**
-         * A fresh page centred on {@code slot}, with nothing pending: where the Appearance surface
-         * reopens when it remembers the card the person last had in the middle.
-         */
-        @NonNull
-        public static ReturnState centredOn(@NonNull WallpaperSlots.Slot slot, @NonNull Loaded loaded) {
-            return new ReturnState(slot, loaded.state.home, loaded.state.lock);
-        }
     }
 
     /** {@link WallpaperSlots} for this activity. */
@@ -423,8 +414,6 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     private boolean mShown = true;
     /** Out for Photo…: a page let go meanwhile keeps its pending photos for the next one. */
     private boolean mHandedOff;
-    /** Held busy by the surface after its apply, while the new colours land. */
-    private boolean mHeld;
     private final WallpaperPreviewView[] mCards = new WallpaperPreviewView[2];
     /**
      * Per pager position: the card's picture has arrived, or there is none to wait for (no file,
@@ -555,12 +544,6 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
 
     // --- the surface's page ---
 
-    @NonNull
-    @Override
-    public CharSequence title() {
-        return mContext.getString(R.string.wallpaper_picker_title);
-    }
-
     /** On screen again (or for the first time). */
     @Override
     public void onShown() {
@@ -654,18 +637,6 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     @NonNull
     public View root() {
         return mRoot;
-    }
-
-    /** The card standing in the middle: the one Photo… and the strip act on. */
-    @NonNull
-    public WallpaperSlots.Slot centredSlot() {
-        return mCentred;
-    }
-
-    @Nullable
-    @Override
-    public String centredSlotName() {
-        return mCentred.name();
     }
 
     /** The photo picker for the centred card: the Photo button, or a tap on an empty card. */
@@ -946,18 +917,9 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
 
     private void setBusy(boolean busy) {
         mBusy = busy;
-        boolean shown = busy || mHeld;
         // In the card the live screen shows the try: no progress line under the segments.
-        mProgress.setVisibility(mApplyAtOnce ? View.GONE : shown ? View.VISIBLE : View.INVISIBLE);
-        mStrip.setAlpha(shown ? 0.5f : 1f);
-    }
-
-    /** The surface holds the page busy after its apply, until the new colours have landed. */
-    @Override
-    public void holdBusy(boolean held) {
-        if (mReleased) return;
-        mHeld = held;
-        setBusy(held);
+        mProgress.setVisibility(mApplyAtOnce ? View.GONE : busy ? View.VISIBLE : View.INVISIBLE);
+        mStrip.setAlpha(busy ? 0.5f : 1f);
     }
 
     // --- apply, photo, shortcuts ---
@@ -1337,7 +1299,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     /** The photo row's last tile: Android's picker, as Choose photo opens it. */
     private void addPlusTile() {
         ShapeableImageView plus = new ShapeableImageView(mContext);
-        plus.setShapeAppearanceModel(EditorM3.shape(mContext,
+        plus.setShapeAppearanceModel(M3.shape(mContext,
             com.google.android.material.R.attr.shapeAppearanceCornerMedium));
         plus.setBackgroundColor(MaterialColors.getColor(mContext,
             com.google.android.material.R.attr.colorSurfaceContainerHighest, 0));
@@ -1483,7 +1445,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     private Tile addTile(@NonNull WallpaperSlots.Choice choice, @NonNull String label, boolean link) {
         FrameLayout cell = mApplyAtOnce ? new GridCell(mContext) : new FrameLayout(mContext);
         ShapeableImageView image = new ShapeableImageView(mContext);
-        image.setShapeAppearanceModel(EditorM3.shape(mContext,
+        image.setShapeAppearanceModel(M3.shape(mContext,
             com.google.android.material.R.attr.shapeAppearanceCornerMedium));
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setBackgroundColor(MaterialColors.getColor(mContext,
@@ -1506,9 +1468,9 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
             blp.bottomMargin = dp(6);
             cell.addView(badge, blp);
-            badge.setBackground(EditorM3.surface(badge,
+            badge.setBackground(M3.surface(mContext,
                 com.google.android.material.R.attr.shapeAppearanceCornerExtraLarge,
-                com.google.android.material.R.attr.colorSecondaryContainer));
+                MaterialColors.getColor(badge, com.google.android.material.R.attr.colorSecondaryContainer)));
             badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
         cell.setContentDescription(label);

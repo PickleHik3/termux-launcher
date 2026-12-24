@@ -93,8 +93,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         /** Asks for POST_NOTIFICATIONS; the host calls {@link #onNotificationPermissionResult}. */
         void requestNotificationPermission();
 
-        /** The Appearance editor is open, or coming back after a relaunch: the card sheet waits for the next start. */
-        boolean isAppearanceEditorOpen();
+        /** The wallpaper picker is open, or coming back after a relaunch: the card sheet waits for the next start. */
+        boolean isWallpaperPickerOpen();
 
         /** The activity, for a step's permission request or system page. */
         @NonNull android.app.Activity activity();
@@ -214,9 +214,12 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         return mOpen;
     }
 
-    /** As {@link #resumeRun}, at once, for a run whose own pages are up and not the wallpaper picker. */
+    /**
+     * As {@link #resumeRun}, at once, for a run whose own pages are the next thing on the screen:
+     * the wallpaper picker comes back by itself, unless its Done was already pressed.
+     */
     public void resumePage() {
-        if (!FlowResume.isPicking())
+        if (!FlowResume.isPicking() || !mHost.isWallpaperPickerOpen())
             resumeRun();
     }
 
@@ -343,7 +346,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         show(false);
         // The activity was rebuilt under the picker, which comes back by itself: the flow waits again.
         if (resumed && FlowResume.isPicking()) {
-            if (mHost.isAppearanceEditorOpen()) stepAside();
+            if (mHost.isWallpaperPickerOpen()) stepAside();
             else {
                 FlowResume.picking(false);
                 settlePickerTrip();
@@ -471,7 +474,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
 
     // ------------------------------------------------------------------------- wallpaper picker
 
-    /** The picker takes the screen: the flow steps out of sight, its state and page kept. */
+    /** The picker takes the screen: it rises over the flow, whose state and page are kept. */
     private void suspendForPicker() {
         if (!mOpen || mSuspended)
             return;
@@ -485,11 +488,22 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         if (mState != null && mState.picks().wallpaperMark == null)
             mState.picks().wallpaperMark = SetupWallpaper.mark(mHost.context());
         FlowResume.picking(true);
+        reachable(false);
+    }
+
+    /**
+     * Whether TalkBack and a hardware keyboard reach the flow. It stays drawn under the picker, so
+     * the launcher never shows between the two.
+     */
+    private void reachable(boolean reachable) {
         FrameLayout layer = mLayer;
-        if (layer != null)
-            layer.setVisibility(View.GONE);
-        showLauncher();
-        mHost.holdPaneWall(false);
+        if (layer == null) return;
+        layer.setImportantForAccessibility(reachable ? View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        layer.setDescendantFocusability(reachable ? ViewGroup.FOCUS_BEFORE_DESCENDANTS
+            : ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        if (!reachable) layer.clearFocus();
+        else if (mFlow != null) mFlow.requestFocus();
     }
 
     /** The picker is done: the flow comes back on the same page. */
@@ -499,12 +513,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         mSuspended = false;
         FlowResume.picking(false);
         mHost.holdPaneWall(true);
-        FrameLayout layer = mLayer;
-        if (layer != null)
-            layer.setVisibility(View.VISIBLE);
-        ViewGroup content = com.termux.app.window.WindowLayers.windowRoot(mHost::findView);
-        if (content != null)
-            hideLauncher(content);
+        reachable(true);
+        relayout();
         settlePickerTrip();
         show(true);
     }
@@ -973,7 +983,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         mCardsOfferPending = false;
         if (mOpen)
             return true;
-        if (mHost.isAppearanceEditorOpen())
+        if (mHost.isWallpaperPickerOpen())
             return false;
         if (!isCardSheetDue())
             return false;
@@ -982,7 +992,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
     }
 
     /**
-     * The Appearance editor is opening: a card sheet that is up steps aside for this start. No
+     * Edit mode is opening: a card sheet that is up steps aside for this start. No
      * card is marked dismissed; it was already marked seen when it opened, so it does not return by itself. The
      * wizard's own sheet is left alone.
      */

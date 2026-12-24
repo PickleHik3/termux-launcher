@@ -35,20 +35,6 @@ import org.robolectric.util.ReflectionHelpers;
 public class TermuxActivityBackOrderTest {
 
     @Test
-    public void theDrawerConsumesBackBeforeTheSurfaceEditor() {
-        TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
-        AppDrawerController controller = openDrawer(activity);
-        Object editor = ReflectionHelpers.getField(activity, "mSurfaceEditor");
-        ReflectionHelpers.setField(editor, "mOpen", true);
-
-        activity.onBackPressed();
-
-        assertFalse(controller.isOpen());
-        boolean editorOpen = ReflectionHelpers.getField(editor, "mOpen");
-        assertTrue("the surface editor must not consume a back press aimed at the drawer", editorOpen);
-    }
-
-    @Test
     public void thePaletteStillConsumesBackBeforeTheDrawer() {
         TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
         activity.setContentView(R.layout.activity_termux);

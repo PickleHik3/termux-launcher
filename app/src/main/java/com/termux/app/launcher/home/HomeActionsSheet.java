@@ -5,7 +5,6 @@ import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -49,8 +48,8 @@ import java.util.function.Function;
  * app's light or dark theme. A tap on the dim, a swipe down or Back puts it away; a row puts it away
  * and tells the {@link Listener} which action was chosen.
  *
- * <p>The card runs down under the navigation bar and pads its rows above it, as the Appearance
- * editor's sheet and the drawer plane do. The activity hands it the window's insets ({@link
+ * <p>The card runs down under the navigation bar and pads its rows above it, as edit
+ * mode's sheet and the drawer plane do. The activity hands it the window's insets ({@link
  * #applyInsets}): the shell's root fits the system windows and consumes them, so a dispatch never
  * reaches an overlay standing after it in the content frame.
  */
@@ -59,8 +58,8 @@ public final class HomeActionsSheet extends CoordinatorLayout {
     /** Told which row was tapped; the sheet is already on its way down. */
     public interface Listener {
         /**
-         * A row was tapped. A row that opens a surface over the whole screen (the Appearance
-         * editor's doors, {@link HomeActionsSheetPolicy#opensEditor}) is told once the sheet has
+         * A row was tapped. A row that opens a surface over the whole screen (edit
+         * mode's doors, {@link HomeActionsSheetPolicy#opensEditor}) is told once the sheet has
          * settled hidden, so nothing of that surface draws over the closing card.
          */
         void onHomeAction(@NonNull Item item);
@@ -71,20 +70,7 @@ public final class HomeActionsSheet extends CoordinatorLayout {
         /** The sheet has settled away, by a row, the dim, a swipe down or Back. */
         default void onSheetClosed() { }
 
-        /**
-         * Home's row {@code item} was tapped and the sheet starts sliding away: what its action
-         * needs can start loading now ({@link HomeActionsSheetPolicy#preparesWallpaper}). The
-         * action itself follows in {@link #onHomeAction}.
-         */
-        default void onActionArmed(@NonNull Item item) { }
-
-        /** {@link #onActionArmed} for a row a caller other than Home filled the sheet with. */
-        default void onRowArmed(@NonNull ActionSheetRow row) { }
-
-        /**
-         * The sheet has gone and the tapped row's action, if any, has run: whatever an armed row
-         * started loading and no action took is let go now.
-         */
+        /** The sheet has gone and the tapped row's action, if any, has run. */
         default void onSheetGone() { }
     }
 
@@ -499,7 +485,6 @@ public final class HomeActionsSheet extends CoordinatorLayout {
                 close();
                 return;
             }
-            listener.onRowArmed(item);
             closeThen(item.afterClose, () -> picked.accept(item));
         });
         return row;
@@ -536,7 +521,6 @@ public final class HomeActionsSheet extends CoordinatorLayout {
 
     private void select(@NonNull Item item) {
         if (!open) return;
-        listener.onActionArmed(item);
         closeThen(HomeActionsSheetPolicy.opensEditor(item), () -> listener.onHomeAction(item));
     }
 

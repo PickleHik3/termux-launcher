@@ -1539,7 +1539,7 @@ public class TerminalPaneController {
      * resolver on every focus change, which is every tap on a pane.
      */
     private boolean arePaneAnimationsEnabled() {
-        return PaneRim.animationsEnabled();
+        return ValueAnimator.areAnimatorsEnabled();
     }
 
     // --- Movement: niri's render-offset model, as FLIP ---
@@ -2024,12 +2024,12 @@ public class TerminalPaneController {
 
     /**
      * How wide the border a pane paints is — the line a corner tab lines up against, not the
-     * bounding box behind it. Glass wears {@link com.termux.app.GlassRimRenderer}'s rim; a plain
+     * bounding box behind it. Glass wears its lit rim; a plain
      * pane that shares the wall wears {@code R.drawable.pane_active_border}, a 1dp stroke; a lone
      * plain pane paints no border at all and there is nothing to line up against.
      */
     public static float paneBorderStrokePx(boolean glass, boolean rounded, float density) {
-        if (glass) return com.termux.app.GlassRimRenderer.strokePx(density);
+        if (glass) return PaneRim.glassStrokePx(density);
         return rounded ? density * STOCK_PANE_BORDER_DP : 0f;
     }
 

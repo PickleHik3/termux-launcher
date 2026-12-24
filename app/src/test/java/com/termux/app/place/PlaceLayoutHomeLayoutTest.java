@@ -11,7 +11,6 @@ import android.os.Build;
 
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceLayout.Edge;
-import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.app.place.PlaceLayout.RowPlacement;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -111,7 +110,7 @@ public class PlaceLayoutHomeLayoutTest {
         }
         assertEquals(5, prefs.getInt("layout.home.portrait.widget_columns", 0));
         // Minimal mode never re-cuts the grid.
-        store.setMinimal(true);
+        KindFixtures.storeMinimal(store, true);
         assertEquals(6, store.resolve(PORTRAIT).widgetRows);
     }
 
@@ -129,7 +128,7 @@ public class PlaceLayoutHomeLayoutTest {
             LayoutVariant.HOME, store.variantFor(PageKind.HOME));
         assertEquals(KindFixtures.HOME_PAGE, store.variantFor(PageKind.HOME));
         assertEquals(LayoutVariant.NORMAL, store.variantFor(PageKind.TERMINAL));
-        store.setMinimal(true);
+        KindFixtures.storeMinimal(store, true);
         assertEquals(KindFixtures.HOME_PAGE, store.variantFor(PageKind.HOME));
         assertEquals(LayoutVariant.MINIMAL, store.variantFor(PageKind.TERMINAL));
         assertEquals("the Terminal's variant is still what the store stands in",
@@ -146,17 +145,6 @@ public class PlaceLayoutHomeLayoutTest {
         assertFalse(again.slot(Element.APPS).hidden);
         assertEquals(Edge.TOP, again.slot(Element.APPS).edge);
         assertTrue(store.resolve(PORTRAIT, LayoutVariant.NORMAL).slot(Element.APPS).hidden);
-    }
-
-    @Test
-    public void theEditorsDraftOfHomeKeepsAlwaysOn() {
-        PlaceLayoutStore store = store();
-        store.layouts().beginDraft();
-        store.forVariant(LayoutVariant.HOME).setKeyboardShown(true);
-        assertTrue(store.isHomeKeyboardAlwaysOn());
-        store.layouts().discardDraft();
-        assertFalse("Discard puts always on back", store.isHomeKeyboardAlwaysOn());
-        assertFalse("and never touches the switch", launcher.isKeyboardTurnedOff());
     }
 
     /** Reads and writes of layout keys go where the store keeps them now: the documents (ADR 0020). */

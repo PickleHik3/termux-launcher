@@ -137,10 +137,4 @@ public class WindowLayoutTest {
         assertTrue(keyboard < ids.indexOf("apps_bar_az_fx_overlay"));
         assertTrue(ids.indexOf("apps_bar_az_fx_overlay") < ids.indexOf("floating_keyboard_host"));
     }
-
-    @Test
-    public void theEditorHostHoldsThePanelHostFirstSoThePickerStandsOverIt() throws Exception {
-        Element editor = byId(root(), "window_layer_editor");
-        assertEquals(Arrays.asList("editor_panel_host"), ids(children(editor)));
-    }
 }

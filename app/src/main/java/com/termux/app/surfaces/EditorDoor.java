@@ -10,7 +10,7 @@ import java.util.Locale;
 import com.termux.app.page.PageKind;
 
 /**
- * Every door into the Appearance editor, and the card each one opens (editor-redesign §5, the
+ * Every door into edit mode, and the card each one opens (editor-redesign §5, the
  * Door · Today · After table). The rule: a screen's door opens that screen's card, and Global (the
  * palette's card, {@link EditorCard#APPEARANCE}) is always one tap further; the exception is the
  * Home sheet's Appearance, which names Global itself.
@@ -167,23 +167,6 @@ public enum EditorDoor {
     @NonNull
     static EditorCard screenCard(@NonNull PageKind page) {
         return EditorCard.forScreen(page);
-    }
-
-    /**
-     * The page the editor opens on. A card that stands on one screen only (Home's, the
-     * Terminal's, the terminal's) opens on that screen when the page on screen is the other; else
-     * {@code place}, null for the page on screen.
-     */
-    @Nullable
-    public static PageKind placeFor(@Nullable EditorCard card, @Nullable PageKind place,
-                                        @Nullable PageKind onScreen) {
-        if (place != null || card == null)
-            return place;
-        if (onScreen != null && card.standsOn(onScreen))
-            return null;
-        if (card == EditorCard.HOME) return PageKind.HOME;
-        if (card == EditorCard.TERMINAL) return PageKind.TERMINAL;
-        return null;
     }
 
     /**

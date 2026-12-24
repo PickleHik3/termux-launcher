@@ -1,8 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="icon_pack_page_title">Paquete de iconos</string>
-    <string name="icon_pack_page_default_system">Predeterminado</string>
-    <string name="icon_pack_page_default_global">Sistema</string>
-    <string name="icon_pack_page_pinned_only">Solo los iconos de las apps fijadas</string>
-    <string name="icon_pack_page_tile_selected">%1$s, seleccionado</string>
 </resources>

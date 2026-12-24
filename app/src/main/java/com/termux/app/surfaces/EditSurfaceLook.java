@@ -25,7 +25,7 @@ import com.termux.app.material.M3;
  * host's {@link Glass} (TermuxActivity's {@code trmxGlass(SHEETS, ...)}, the path Overview uses;
  * the glass registers itself with the glass service for the view it is worn by and lets go when
  * that view detaches). Only when the host gives none (Trmx off, no control bar, no glass service)
- * does a sheet wear the Appearance editor's solid sheet fill, outlined in dark themes.</li>
+ * does a sheet wear edit mode's solid sheet fill, outlined in dark themes.</li>
  * <li>{@link Role#RAISED}: size chips, pills and notes wear the Physical surface's fill and rim
  * (flat here: no shadow, so a view's size and padding stay what its layout gave).</li>
  * <li>{@link Role#STROKE}: rings, handles, outlines wear the accent or the ink, as strokes.</li>
@@ -233,7 +233,7 @@ public final class EditSurfaceLook {
         return MaterialColors.getColor(context, EditorSheetFill.fill(EditorSheetFill.dark(context)), 0);
     }
 
-    /** The solid sheet fill: the Appearance editor's, from the theme's roles. */
+    /** The solid sheet fill: edit mode's, from the theme's roles. */
     @NonNull
     public static Drawable solidSheet(@NonNull Context context, float radiusPx, boolean topOnly) {
         boolean dark = EditorSheetFill.dark(context);

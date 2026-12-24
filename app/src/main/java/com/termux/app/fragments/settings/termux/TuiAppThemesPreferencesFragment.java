@@ -28,7 +28,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Terminal › TUI app themes: which tools wear the terminal's colours. The Appearance editor's
+ * Terminal › TUI app themes: which tools wear the terminal's colours. Edit mode's
  * Global card links here. The row's key and store are the ones the old Look page used.
  */
 @Keep

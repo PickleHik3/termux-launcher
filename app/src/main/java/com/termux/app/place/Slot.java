@@ -81,11 +81,6 @@ public final class Slot {
         return new Slot(nowHidden, edge, order, underKeyboard);
     }
 
-    @NonNull
-    public Slot withUnderKeyboard(boolean under) {
-        return new Slot(hidden, edge, order, under);
-    }
-
     @Override
     public boolean equals(@Nullable Object other) {
         if (this == other) return true;

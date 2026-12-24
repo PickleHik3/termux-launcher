@@ -11,7 +11,6 @@ import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Looper;
 import android.text.Layout;
-import android.view.Gravity;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -221,16 +220,9 @@ public abstract class WallpaperPickerPageTestBase {
     @Test
     public void thePageHasNoBarOfItsOwnAndEachCardCarriesItsOwnLabel() {
         WallpaperPickerPage page = open();
-        assertEquals("the page opens on Home", WallpaperSlots.Slot.HOME, page.centredSlot());
         // The bar (back and Done) is the frame the editor stands the picker in, not the page's.
         assertNull(page.root().findViewById(R.id.appearance_wallpaper_back));
         assertNull(page.root().findViewById(R.id.appearance_wallpaper_done));
-        assertEquals("Appearance", mThemed.getString(R.string.wallpaper_picker_title));
-        assertEquals("Appearance", page.title().toString());
-        page.centre(WallpaperSlots.Slot.LOCK);
-        assertEquals("the heading does not follow the centred slot", "Appearance", page.title().toString());
-        page.centre(WallpaperSlots.Slot.HOME);
-        settle();
         TextView home = page.cardLabel(WallpaperSlots.Slot.HOME);
         TextView lock = page.cardLabel(WallpaperSlots.Slot.LOCK);
         assertTrue("both cards are bound", home != null && lock != null);
@@ -447,7 +439,6 @@ public abstract class WallpaperPickerPageTestBase {
             WallpaperPickerPage.ReturnState.withPhoto(back, WallpaperSlots.Slot.HOME, cropped, mSlots.state);
         mSlots.keptPhoto = photoFile("exact.png");
         WallpaperPickerPage again = open(restore);
-        assertEquals(WallpaperSlots.Slot.HOME, again.centredSlot());
         assertEquals(cropped, again.pending(WallpaperSlots.Slot.HOME).photoFile);
         assertTrue("previewed, not applied", mSlots.calls.isEmpty());
         assertTrue("a pending photo is a pending change", again.hasPendingChanges());
@@ -612,7 +603,6 @@ public abstract class WallpaperPickerPageTestBase {
         WallpaperSlots.Slot expected = page.launcherOnly() ? WallpaperSlots.Slot.HOME : WallpaperSlots.Slot.LOCK;
         page.takePhoto(WallpaperSlots.Slot.LOCK, photo);
         settle();
-        assertEquals(expected, page.centredSlot());
         assertEquals(photo, page.pending(expected).photoFile);
         assertTrue(page.hasPendingChanges());
     }
@@ -625,18 +615,6 @@ public abstract class WallpaperPickerPageTestBase {
         page.takePhoto(WallpaperSlots.Slot.HOME, null);
         assertEquals(before, page.pending(WallpaperSlots.Slot.HOME));
         assertFalse(page.hasPendingChanges());
-    }
-
-    @Test
-    public void aHeldPageShowsItsProgressAndTakesNoChoice() {
-        WallpaperPickerPage page = open();
-        View progress = page.root().findViewById(R.id.wallpaper_picker_progress);
-        page.holdBusy(true);
-        assertEquals(View.VISIBLE, progress.getVisibility());
-        page.choose(WallpaperSlots.Choice.photo(photoFile("held.png")));
-        assertFalse("no choice while held", page.hasPendingChanges());
-        page.holdBusy(false);
-        assertEquals(View.INVISIBLE, progress.getVisibility());
     }
 
     // ---- The framing step ----

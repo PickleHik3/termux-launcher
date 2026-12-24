@@ -10,9 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.termux.shared.android.PackageUtils;
 import com.termux.shared.settings.preferences.AppSharedPreferences;
-import com.termux.shared.settings.preferences.PreferenceDraft;
 import com.termux.shared.settings.preferences.SharedPreferenceUtils;
-import com.termux.shared.settings.preferences.SharedPreferencesPreview;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.data.DataUtils;
@@ -67,27 +65,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         mDisplayIdSuffix = displayIdSuffix;
         sTerminalPageId = sharedPreferences.getInt(PageLookKeys.KEY_TERMINAL_PAGE_ID, -1);
         setFontVariables(context);
-    }
-
-    /**
-     * What a direct read of the store asks: the store, or the editing session's draft over it
-     * ({@link SharedPreferencesPreview}). The getters reach it through {@link SharedPreferenceUtils}.
-     */
-    @Nullable
-    private SharedPreferences reads() {
-        return SharedPreferencesPreview.readsFor(mSharedPreferences);
-    }
-
-    /**
-     * These preferences writing into {@code draft}, an editing session's {@link PreferenceDraft}:
-     * {@link #over} with the per-place sizes kept, so the dock's and the keyboard's heights are
-     * still the layout store's, which has its own session.
-     */
-    @NonNull
-    public TermuxAppSharedPreferences overDraft(@NonNull PreferenceDraft draft) {
-        TermuxAppSharedPreferences out = over(draft);
-        out.mPlaceSizes = mPlaceSizes;
-        return out;
     }
 
     /** These preferences over {@code sharedPreferences} instead, for the same context and display. */
@@ -378,16 +355,14 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     /**
-     * Global's Corners in dp, 0 to {@link TERMUX_APP#MAX_LOOK_CORNERS_DP}, as an editing session's
-     * draft holds them while one is open. Never the old "follow the style" -1.
+     * Global's Corners in dp, 0 to {@link TERMUX_APP#MAX_LOOK_CORNERS_DP}.
+     * Never the old "follow the style" -1.
      */
     public int getLookCornersDp() {
-        SharedPreferences reads = SharedPreferencesPreview.readsFor(mSharedPreferences);
-        if (reads == null) reads = mSharedPreferences;
-        if (reads == null) return TERMUX_APP.DEFAULT_LOOK_CORNERS_DP;
+        if (mSharedPreferences == null) return TERMUX_APP.DEFAULT_LOOK_CORNERS_DP;
         int dp;
         try {
-            dp = reads.getInt(TERMUX_APP.KEY_LOOK_CORNERS, TERMUX_APP.DEFAULT_LOOK_CORNERS_DP);
+            dp = mSharedPreferences.getInt(TERMUX_APP.KEY_LOOK_CORNERS, TERMUX_APP.DEFAULT_LOOK_CORNERS_DP);
         } catch (ClassCastException e) {
             dp = TERMUX_APP.DEFAULT_LOOK_CORNERS_DP;
         }
@@ -816,66 +791,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     public void setTerminalPaneGap(int value) {
         SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_PANE_GAP,
             DataUtils.clamp(value, 0, TERMUX_APP.MAX_TERMINAL_PANE_GAP), false);
-    }
-
-    public String getTerminalPaneBorderColour() {
-        return SharedPreferenceUtils.getString(mSharedPreferences,
-            TERMUX_APP.KEY_TERMINAL_PANE_BORDER_COLOUR, TERMUX_APP.DEFAULT_TERMINAL_PANE_BORDER_COLOUR, true);
-    }
-
-    public void setTerminalPaneBorderColour(String value) {
-        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_PANE_BORDER_COLOUR, value, false);
-    }
-
-    public int getTerminalPaneBorderCustom() {
-        return SharedPreferenceUtils.getInt(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_PANE_BORDER_CUSTOM, 0);
-    }
-
-    public void setTerminalPaneBorderCustom(int value) {
-        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_PANE_BORDER_CUSTOM, value, false);
-    }
-
-    public String getTerminalPaneFocusColour() {
-        return SharedPreferenceUtils.getString(mSharedPreferences,
-            TERMUX_APP.KEY_TERMINAL_PANE_FOCUS_COLOUR, TERMUX_APP.DEFAULT_TERMINAL_PANE_FOCUS_COLOUR, true);
-    }
-
-    public void setTerminalPaneFocusColour(String value) {
-        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_PANE_FOCUS_COLOUR, value, false);
-    }
-
-    public int getTerminalPaneFocusCustom() {
-        return SharedPreferenceUtils.getInt(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_PANE_FOCUS_CUSTOM, 0);
-    }
-
-    public void setTerminalPaneFocusCustom(int value) {
-        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_PANE_FOCUS_CUSTOM, value, false);
-    }
-
-    public boolean getTerminalPaneGlow() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TERMUX_APP.KEY_TERMINAL_PANE_GLOW, TERMUX_APP.DEFAULT_TERMINAL_PANE_GLOW);
-    }
-
-    public void setTerminalPaneGlow(boolean value) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_PANE_GLOW, value, false);
-    }
-
-    public String getTerminalPaneGlowColour() {
-        return SharedPreferenceUtils.getString(mSharedPreferences,
-            TERMUX_APP.KEY_TERMINAL_PANE_GLOW_COLOUR, TERMUX_APP.DEFAULT_TERMINAL_PANE_GLOW_COLOUR, true);
-    }
-
-    public void setTerminalPaneGlowColour(String value) {
-        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_PANE_GLOW_COLOUR, value, false);
-    }
-
-    public int getTerminalPaneGlowCustom() {
-        return SharedPreferenceUtils.getInt(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_PANE_GLOW_CUSTOM, 0);
-    }
-
-    public void setTerminalPaneGlowCustom(int value) {
-        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_PANE_GLOW_CUSTOM, value, false);
     }
 
     public static int clampSurfaceHorizontalInset(int value) {
@@ -1562,7 +1477,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
      */
     @Nullable
     public Boolean getLiveBlurStored() {
-        if (mSharedPreferences == null || !reads().contains(TERMUX_APP.KEY_LIVE_BLUR)) return null;
+        if (mSharedPreferences == null || !mSharedPreferences.contains(TERMUX_APP.KEY_LIVE_BLUR)) return null;
         return isLiveBlurEnabled();
     }
 
@@ -1700,30 +1615,8 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_STATUS_WIDGET_FONT_TOGGLE, value, false);
     }
 
-    /** The status bar row's order as stored ({@link TERMUX_APP#KEY_STATUS_ROW_ORDER}). */
-    public String getStatusRowOrder() {
-        return SharedPreferenceUtils.getString(mSharedPreferences,
-            TERMUX_APP.KEY_STATUS_ROW_ORDER, TERMUX_APP.DEFAULT_STATUS_ROW_ORDER, false);
-    }
-
-    public void setStatusRowOrder(String value) {
-        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_STATUS_ROW_ORDER, value, false);
-    }
-
-    /** How the status bar marks the pages, as stored ({@link TERMUX_APP#KEY_PAGE_BAR_LOOK}). */
-    public String getPageBarLook() {
-        return SharedPreferenceUtils.getString(mSharedPreferences,
-            TERMUX_APP.KEY_PAGE_BAR_LOOK, TERMUX_APP.DEFAULT_PAGE_BAR_LOOK, false);
-    }
-
     public void setPageBarLook(String value) {
         SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_PAGE_BAR_LOOK, value, false);
-    }
-
-    /** Where the status bar stands, as stored ({@link TERMUX_APP#KEY_STATUS_PLACE}). */
-    public String getStatusPlace() {
-        return SharedPreferenceUtils.getString(mSharedPreferences,
-            TERMUX_APP.KEY_STATUS_PLACE, TERMUX_APP.DEFAULT_STATUS_PLACE, false);
     }
 
     public void setStatusPlace(String value) {
@@ -1773,34 +1666,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     public void setStatusWidgetWeatherFahrenheit(boolean value) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_STATUS_WIDGET_WEATHER_FAHRENHEIT, value, false);
-    }
-
-    public boolean isStatusWidgetNotificationsEnabled() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TERMUX_APP.KEY_STATUS_WIDGET_NOTIFICATIONS, TERMUX_APP.DEFAULT_STATUS_WIDGET_NOTIFICATIONS);
-    }
-
-    public void setStatusWidgetNotificationsEnabled(boolean value) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_STATUS_WIDGET_NOTIFICATIONS, value, false);
-    }
-
-    public boolean isStatusClockSecondsEnabled() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TERMUX_APP.KEY_STATUS_CLOCK_SECONDS, TERMUX_APP.DEFAULT_STATUS_CLOCK_SECONDS);
-    }
-
-    public void setStatusClockSecondsEnabled(boolean value) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_STATUS_CLOCK_SECONDS, value, false);
-    }
-
-    /** Whether the status bar shows its clock; shown unless the Status bar card turned it off. */
-    public boolean isStatusClockShown() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TERMUX_APP.KEY_STATUS_CLOCK_SHOWN, TERMUX_APP.DEFAULT_STATUS_CLOCK_SHOWN);
-    }
-
-    public void setStatusClockShown(boolean value) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_STATUS_CLOCK_SHOWN, value, false);
     }
 
     /** Whose box the status row's camera gap follows: auto, custom or off; unknown reads as auto. */
@@ -1901,7 +1766,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     @Nullable
     public Integer getLegacyStatusBarCutoutCenter() {
         return mSharedPreferences != null
-            && reads().contains(TERMUX_APP.KEY_STATUS_BAR_CUTOUT_CENTER)
+            && mSharedPreferences.contains(TERMUX_APP.KEY_STATUS_BAR_CUTOUT_CENTER)
             ? Integer.valueOf(SharedPreferenceUtils.getInt(mSharedPreferences,
                 TERMUX_APP.KEY_STATUS_BAR_CUTOUT_CENTER, 0)) : null;
     }
@@ -1910,7 +1775,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     @Nullable
     public Integer getLegacyStatusBarCutoutWidth() {
         return mSharedPreferences != null
-            && reads().contains(TERMUX_APP.KEY_STATUS_BAR_CUTOUT_WIDTH)
+            && mSharedPreferences.contains(TERMUX_APP.KEY_STATUS_BAR_CUTOUT_WIDTH)
             ? Integer.valueOf(SharedPreferenceUtils.getInt(mSharedPreferences,
                 TERMUX_APP.KEY_STATUS_BAR_CUTOUT_WIDTH, 32)) : null;
     }
@@ -2141,15 +2006,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     public void setAppLauncherPinnedIconPackPackage(String value) {
         SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_PINNED_ICON_PACK_PACKAGE, value == null ? "" : value, true);
-    }
-
-    public boolean isAppLauncherIconPackPinnedOnly() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_ICON_PACK_PINNED_ONLY,
-            TERMUX_APP.DEFAULT_APP_LAUNCHER_ICON_PACK_PINNED_ONLY);
-    }
-
-    public void setAppLauncherIconPackPinnedOnly(boolean value) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_ICON_PACK_PINNED_ONLY, value, false);
     }
 
     public String getAppLauncherPinnedItemsV2() {
@@ -2505,7 +2361,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     /** Whether the user has ever set the display's text size; unset reads as the default 0. */
     public boolean hasX11DisplayDpi() {
-        return mSharedPreferences != null && reads().contains(TERMUX_APP.KEY_X11_DISPLAY_DPI);
+        return mSharedPreferences != null && mSharedPreferences.contains(TERMUX_APP.KEY_X11_DISPLAY_DPI);
     }
 
     /** One of termux, arch, ubuntu, debian, fedora; anything else reads as termux. */
@@ -2655,7 +2511,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     private void migrateAppLauncherAzLockMethodIfNeeded() {
-        if (mSharedPreferences == null || reads().contains(TERMUX_APP.KEY_APP_LAUNCHER_AZ_LOCK_METHOD)) {
+        if (mSharedPreferences == null || mSharedPreferences.contains(TERMUX_APP.KEY_APP_LAUNCHER_AZ_LOCK_METHOD)) {
             return;
         }
         boolean legacyEnabled = SharedPreferenceUtils.getBoolean(
@@ -2746,7 +2602,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         if (migrationDone)
             return;
 
-        boolean hasStoredValue = reads().contains(TERMUX_APP.KEY_TERMINAL_MARGIN_ADJUSTMENT);
+        boolean hasStoredValue = mSharedPreferences.contains(TERMUX_APP.KEY_TERMINAL_MARGIN_ADJUSTMENT);
         boolean currentEnabled = isTerminalMarginAdjustmentEnabled();
         if (shouldEnableTerminalMarginAdjustmentOnMigration(migrationDone, hasStoredValue, currentEnabled)) {
             SharedPreferenceUtils.setBoolean(
@@ -2891,7 +2747,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     /** Whether the speech engine was ever picked; unpicked, the app goes on-device once a speech model is installed. */
     public boolean isInAppKeyboardVoiceEngineChosen() {
-        return reads().contains(TERMUX_APP.KEY_IN_APP_KEYBOARD_VOICE_ENGINE);
+        return mSharedPreferences.contains(TERMUX_APP.KEY_IN_APP_KEYBOARD_VOICE_ENGINE);
     }
 
     /** {@code auto} or an ISO 639-1 code, lowercased. */
@@ -3464,17 +3320,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             clampInAppKeyboardKeyOpacity(value), false);
     }
 
-    public boolean isInAppKeyboardOpacityLinked() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TERMUX_APP.KEY_IN_APP_KEYBOARD_OPACITY_LINKED,
-            TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_OPACITY_LINKED);
-    }
-
-    public void setInAppKeyboardOpacityLinked(boolean linked) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences,
-            TERMUX_APP.KEY_IN_APP_KEYBOARD_OPACITY_LINKED, linked, false);
-    }
-
     /** Negative values collapse to the -1 "theme-defined" sentinel. */
     public static int clampInAppKeyboardKeyOpacity(int value) {
         if (value < 0) return TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_KEY_OPACITY;
@@ -3720,12 +3565,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         mFontRange = fontRange(context);
     }
 
-    /** The display's key suffix for the per-display settings: "" for the default display. */
-    @NonNull
-    public String getDisplaySuffix() {
-        return mDisplayIdSuffix;
-    }
-
     private String getDisplayIdAsString() {
         return mDisplayIdSuffix;
     }
@@ -3792,7 +3631,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
      */
     public int getScratchpadFontSize() {
         String key = TERMUX_APP.KEY_FONTSIZE + "_scratchpad" + getDisplayIdAsString();
-        if (!reads().contains(key)) {
+        if (!mSharedPreferences.contains(key)) {
             SharedPreferenceUtils.setIntStoredAsString(mSharedPreferences, key, getFontSize(), false);
         }
         return mFontRange.clamp(SharedPreferenceUtils.getIntStoredAsString(
@@ -4198,7 +4037,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
      * shipped one's.
      */
     public boolean isFreshInstall() {
-        for (String key : reads().getAll().keySet()) {
+        for (String key : mSharedPreferences.getAll().keySet()) {
             if (!TERMUX_APP.KEY_LOG_LEVEL.equals(key))
                 return false;
         }
@@ -4238,7 +4077,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     private void pinPreShippedDefaults(@NonNull Object[][] defaults) {
         for (Object[] entry : defaults) {
             String key = (String) entry[0];
-            if (reads().contains(key))
+            if (mSharedPreferences.contains(key))
                 continue;
             Object value = entry[1];
             if (value instanceof Boolean)
@@ -4639,15 +4478,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             setSurfaceInheriting(slot, property, true);
     }
 
-    /**
-     * The editor's Reset on one half: every property of the surface back on that half's Look
-     * (its Global). The other half keeps what it has. A surface not held per half resets on both.
-     */
-    public void resetSurfaceToLook(@NonNull SurfaceSlot slot, int pageId) {
-        for (SurfaceProperty property : SurfaceProperty.values())
-            setSurfaceInheriting(slot, property, pageId, true);
-    }
-
     /** The Terminal's Global value for a property, before any surface's clamp is applied to it. */
     public int getSurfaceGlobalValue(SurfaceProperty property) {
         return getSurfaceGlobalValue(property, sTerminalPageId);
@@ -4726,7 +4556,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     // ---- the half keys' plumbing
 
     private boolean containsKey(@NonNull String key) {
-        return mSharedPreferences != null && reads().contains(key);
+        return mSharedPreferences != null && mSharedPreferences.contains(key);
     }
 
     /** {@code key}'s value for a half: the half's own once written, else the shared one. */
@@ -4748,7 +4578,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     private void removePageKeys(@NonNull SharedPreferences.Editor editor, @NonNull String key) {
         if (mSharedPreferences == null || !PageLookKeys.everHeld().contains(key)) return;
         String prefix = key + PageLookKeys.PAGE_SEPARATOR;
-        for (String stored : reads().getAll().keySet()) {
+        for (String stored : mSharedPreferences.getAll().keySet()) {
             if (stored.startsWith(prefix) && isPageId(stored, prefix.length()))
                 editor.remove(stored);
         }
@@ -4826,7 +4656,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
      */
     public int getSurfaceGlassPosition(@Nullable SurfaceSlot slot) {
         String key = surfaceGlassPositionKey(slot);
-        if (mSharedPreferences == null || !reads().contains(key)) return -1;
+        if (mSharedPreferences == null || !mSharedPreferences.contains(key)) return -1;
         return DataUtils.clamp(SharedPreferenceUtils.getInt(mSharedPreferences, key, -1),
             TERMUX_APP.MIN_SURFACE_GLASS_POSITION, TERMUX_APP.MAX_SURFACE_GLASS_POSITION);
     }
@@ -5281,18 +5111,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     /** Whether Use as was ever stored: false on an install that never chose. */
     public boolean isUseAsStored() {
-        return mSharedPreferences != null && reads().contains(TERMUX_APP.KEY_USE_AS);
-    }
-
-    /** Whether the Appearance editor's theme hint has been dismissed for good. */
-    public boolean isAppearanceThemeHintSeen() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TERMUX_APP.KEY_APPEARANCE_THEME_HINT_SEEN, TERMUX_APP.DEFAULT_APPEARANCE_THEME_HINT_SEEN);
-    }
-
-    public void setAppearanceThemeHintSeen(boolean seen) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences,
-            TERMUX_APP.KEY_APPEARANCE_THEME_HINT_SEEN, seen, true);
+        return mSharedPreferences != null && mSharedPreferences.contains(TERMUX_APP.KEY_USE_AS);
     }
 
     public boolean isLauncherCtlRootRebootEnabled() {

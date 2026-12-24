@@ -4,8 +4,6 @@
   Apply. One hint line, shown only while the launcher's own wallpaper is not on screen.
 -->
 <resources>
-    <!-- The Overview's fixed heading: the entry is Appearance, not a wallpaper changer. -->
-    <string name="wallpaper_picker_title">Appearance</string>
     <string name="wallpaper_picker_slot_lock">Lock screen</string>
     <string name="wallpaper_picker_slot_home">Home screen</string>
     <string name="wallpaper_picker_back">Back</string>
