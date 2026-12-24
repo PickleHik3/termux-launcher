@@ -27,7 +27,7 @@ import java.time.ZonedDateTime;
 public class BauhausDialTest {
     private static final int SIZE = 360;
 
-    /** The half-disc's middle is at the hour, half way on at half past, and the bar at the minute. */
+    /** The half-disc's notch is at the hour, half way on at half past, and the bar at the minute. */
     @Test public void theHalfDiscPointsAtTheHourAndTheBarAtTheMinute() {
         for (int[] time : new int[][] {{3, 0}, {9, 0}, {15, 0}, {10, 24}, {18, 10}, {0, 45}}) {
             Bitmap dial = draw(time[0], time[1], 0, false);
@@ -40,6 +40,8 @@ public class BauhausDialTest {
                 assertColour(at + "past its edge", minute, BauhausDial.PAPER, dial,
                     hour + Math.signum(turn) * 100f, 0.5f);
             }
+            assertColour(at + "the notch", minute, BauhausDial.PAPER, dial, hour, 0.6f);
+            assertColour(at + "under the notch", minute, BauhausDial.HOUR, dial, hour, 0.5f);
             assertEquals(at + "the bar", BauhausDial.MINUTE, pixel(dial, minute, 0.7f));
             assertEquals(at + "the hub", BauhausDial.HUB, pixel(dial, 0f, 0f));
         }
