@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import android.app.Application;
 import android.content.Context;
 import android.os.Build;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -126,6 +127,29 @@ public class BottomInsetFrameLayoutTest {
         BottomInsetFrameLayout container = new BottomInsetFrameLayout(context);
         container.setPadding(0, 0, 0, KEPT);
         return container;
+    }
+
+    /** A hold that opens edit mode leaves its finger down as the shell shrinks under it. */
+    @Test
+    public void aGestureDownAsTheMiniatureStandsEndsForTheViewUnderIt() {
+        Context context = RuntimeEnvironment.getApplication();
+        BottomInsetFrameLayout container = container(context);
+        java.util.List<Integer> heard = new java.util.ArrayList<>();
+        fill(container, context).setOnTouchListener((view, event) -> heard.add(event.getActionMasked()));
+        layout(container);
+        touch(container, MotionEvent.ACTION_DOWN);
+        container.setContentTransform(0.5f, 0f, 0f, 0f, 0f, 0f);
+        touch(container, MotionEvent.ACTION_MOVE);
+        touch(container, MotionEvent.ACTION_UP);
+        touch(container, MotionEvent.ACTION_DOWN);
+        touch(container, MotionEvent.ACTION_UP);
+        assertEquals(java.util.Arrays.asList(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_CANCEL), heard);
+    }
+
+    private static void touch(BottomInsetFrameLayout container, int action) {
+        MotionEvent event = MotionEvent.obtain(0L, 0L, action, 50f, 50f, 0);
+        container.dispatchTouchEvent(event);
+        event.recycle();
     }
 
     private static View fill(BottomInsetFrameLayout container, Context context) {

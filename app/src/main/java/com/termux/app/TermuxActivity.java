@@ -2987,6 +2987,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (streamAction == MotionEvent.ACTION_UP || streamAction == MotionEvent.ACTION_CANCEL)
                 mHandleStream = false;
             if (handleStream) return super.dispatchTouchEvent(ev);
+            // Edit mode draws the desktop small: a press that begins under it is on no bar, seam or
+            // pane where those stand at full size. The wallpaper's shader still wakes for it.
+            if (streamAction == MotionEvent.ACTION_DOWN) mEditModeStream = mEditMode.isOpen();
+            if (mEditModeStream) {
+                if (mScene != null) mScene.onWindowTouch(ev);
+                return super.dispatchTouchEvent(ev);
+            }
             if (mSurfaceLongPress.onWindowTouch(ev)) return true;
             if (routeDockSeamTouch(ev)) return true;
             return dispatchTouchToViews(ev);
@@ -2997,6 +3004,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** True from a down on full screen's handle to its lift: the stream goes to the views alone. */
     private boolean mHandleStream;
+
+    /** The stream now on the window began while edit mode was up: the views and the shader alone hear it. */
+    private boolean mEditModeStream;
 
     /** True from a down on the notice pill to its lift: the stream goes to the views alone. */
     private boolean mNoticePillStream;
@@ -13866,6 +13876,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mLinuxWindows != null) mLinuxWindows.holdInViews(held);
             // Every blur level the person tries while choosing a Look stays until they leave.
             if (mChrome != null) mChrome.blurCache().holdLevels("edit-mode", held);
+            // Edit mode stands in its own layer, which the cursor's count does not watch: counted
+            // on every way in and out, once it is open or gone.
+            View root = mTermuxActivityRootView;
+            if (root != null) root.post(mTrackpadSheetSync);
         }
 
         @Override public void previewKeyboard(boolean shown) {
@@ -20737,8 +20751,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Workspace Trackpad's cursor hides while any layer is up (a sheet, the palette, the drawer,
      * Overview, the Appearance editor). Called wherever a layer opens or closes: the typing claim
      * and the palette's and terminal sheet's doors, the palette's and the drawer's close landings,
-     * the actions sheets' open and close, the Add widget card's close, the editor's open and close,
-     * and the sheets layer's children.
+     * the actions sheets' open and close, the Add widget card's close, edit mode and the Appearance
+     * editor's open and close, and the sheets layer's children.
      */
     private void syncTrackpadSheet() {
         if (mTilingDesktop == null) return;
@@ -21312,8 +21326,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.surfaces.EditorCard.forKey(section);
             // There is one look editor: edit mode, on the card that matches.
             mEditMode.open(com.termux.app.editmode.AppearanceDoorMap.cardFor(card));
-            // The editor stands in its own layer, which the cursor's count does not watch.
-            syncTrackpadSheet();
         };
         if (root != null) root.post(open);
         else open.run();
@@ -21346,8 +21358,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // A photo's return state is the picker's to open on; a fresh door has none.
             mEditModePickerRestore = restore;
             mEditMode.open(com.termux.app.editmode.EditModeController.Card.WALLPAPER);
-            // The card stands in the editor layer, which the cursor's count does not watch.
-            syncTrackpadSheet();
         };
         if (root != null) root.post(open);
         else open.run();
@@ -23363,11 +23373,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return insets.getInsets(android.view.WindowInsets.Type.statusBars()).top;
     }
 
-    /**
-     * Runs what {@code gesture} on a Home page is set to. In edit mode's miniature only the move
-     * down to the Workspace runs: the drawer, the palette, the shade and an app stay shut.
-     */
+    /** Runs what {@code gesture} on a Home page is set to; nothing while edit mode is up. */
     private void runHomeGesture(@NonNull com.termux.app.launcher.home.HomeGestures.Gesture gesture) {
+        if (mEditMode.isOpen()) return;
         if (mTilingDesktop != null) {
             com.termux.app.launcher.home.HomeGestures.Action action =
                 com.termux.app.launcher.home.HomeSettings.gestureAction(this, gesture);
@@ -23379,7 +23387,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return;
             }
         }
-        if (mEditMode.isOpen()) return;
         com.termux.app.launcher.home.HomeGestureActions.run(this,
             com.termux.app.launcher.home.HomeSettings.gestureAction(this, gesture),
             com.termux.app.launcher.home.HomeSettings.gestureApp(this, gesture),

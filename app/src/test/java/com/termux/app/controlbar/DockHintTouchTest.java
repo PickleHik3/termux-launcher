@@ -181,23 +181,23 @@ public class DockHintTouchTest {
 
     private DockHintText fitHint() {
         DockAct fit = DockAct.action("pane.fit");
-        return DockHintText.of(view.getContext(), DockButton.of(fit), "Fit panes", null, true,
+        return DockHintText.of(view.getContext(), DockButton.of(fit), "Fit panes", null, true, false,
             DockPreview.of(fit, DockModes.NONE, way -> SplitOutcome.BESIDE, command -> PaneOutcome.DOES, true));
     }
 
     @Test public void aCardWithNoRoomForItsPicturesShowsItsWordsAlone() {
         DockHintCard card = new DockHintCard(view, hint -> { });
-        assertTrue(card.show(fitHint(), new Rect(20, 700, 60, 740), false));
+        assertTrue(card.show(fitHint(), new Rect(20, 700, 60, 740), false, null));
         assertNotNull(card.pictures());
         // Little of the screen is free over the button or under it.
-        assertTrue(card.show(fitHint(), new Rect(20, 160, 60, 640), false));
+        assertTrue(card.show(fitHint(), new Rect(20, 160, 60, 640), false, null));
         assertNull(card.pictures());
     }
 
     @Test public void theCardsPicturesPlayAgainAndRunNothing() {
         List<DockHintText> chosen = new ArrayList<>();
         DockHintCard card = new DockHintCard(view, chosen::add);
-        card.show(fitHint(), new Rect(20, 700, 60, 740), false);
+        card.show(fitHint(), new Rect(20, 700, 60, 740), false, null);
         DockPreviewView pictures = card.pictures();
         ShadowLooper.idleMainLooper();
         int[] at = new int[2];
@@ -213,6 +213,20 @@ public class DockHintTouchTest {
         assertTrue("and the card stays for them", card.isShowing());
         assertEquals("its row was not chosen", Collections.emptyList(), chosen);
         assertEquals("nor was the button pressed", Collections.emptyList(), heard);
+    }
+
+    @Test public void aClosedCardHandsTheScreenReaderBackUnlessItWentOn() {
+        List<String> back = new ArrayList<>();
+        DockHintCard card = new DockHintCard(view, hint -> { });
+        card.show(fitHint(), new Rect(20, 700, 60, 740), false, () -> back.add("back"));
+        card.dismiss();
+        ShadowLooper.idleMainLooper();
+        assertEquals(Collections.singletonList("back"), back);
+        card.show(fitHint(), new Rect(20, 700, 60, 740), false, () -> back.add("again"));
+        card.leave();
+        ShadowLooper.idleMainLooper();
+        assertFalse(card.isShowing());
+        assertEquals(Collections.singletonList("back"), back);
     }
 
     @Test public void theCardStandsClearOfItsButton() {

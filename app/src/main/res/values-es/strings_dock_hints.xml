@@ -8,6 +8,8 @@
     <string name="dock_hint_no_target">Funciona con una terminal o una app de Linux delante.</string>
     <string name="dock_hint_up">Desliza hacia arriba para %1$s.</string>
     <string name="dock_hint_lock">Desliza hasta aquí para dejarlo activado</string>
+    <string name="dock_hint_keep_on">Dejar activado</string>
+    <string name="dock_hint_see">Ver qué hace</string>
     <string name="dock_hint_repeat">Desliza hasta aquí para repetir</string>
     <string name="dock_hint_edit">Editar Dock</string>
     <string name="dock_hint_locked">%1$s queda activado</string>
