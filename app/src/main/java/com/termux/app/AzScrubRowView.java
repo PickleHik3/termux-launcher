@@ -137,8 +137,6 @@ public final class AzScrubRowView extends AppCompatTextView {
      * rim, which is where the row stands once the user orders it outside the letters.
      */
     private boolean previewTrackOutward;
-    /** Touchable air beside the letters, on the side away from the rim the bar stands on. */
-    private int crownPaddingPx;
     /**
      * True while the letters are not what the finger is choosing — it has climbed off this row and
      * is picking an icon out of the apps row, which ticks for itself.
@@ -243,24 +241,23 @@ public final class AzScrubRowView extends AppCompatTextView {
         return barEdge.isOnSide();
     }
 
-    /** The 1dp of air the letters keep, plus the chin and the crown, on the bar's two sides. */
+    /** The 1dp of air the letters keep on the bar's two sides, plus the chin on its own. */
     private void applyEdgePadding() {
         int air = dp(1);
         int chin = air + chinPaddingPx;
-        int crown = air + crownPaddingPx;
         switch (barEdge) {
             case TOP:
-                setPadding(0, chin, 0, crown);
+                setPadding(0, chin, 0, air);
                 break;
             case LEFT:
-                setPadding(chin, 0, crown, 0);
+                setPadding(chin, 0, air, 0);
                 break;
             case RIGHT:
-                setPadding(crown, 0, chin, 0);
+                setPadding(air, 0, chin, 0);
                 break;
             case BOTTOM:
             default:
-                setPadding(0, crown, 0, chin);
+                setPadding(0, air, 0, chin);
                 break;
         }
     }
@@ -277,9 +274,9 @@ public final class AzScrubRowView extends AppCompatTextView {
         previewTrackOutward = outward;
     }
 
-    /** The band the letters are drawn in: the bar's thickness without the chin and crown beside them. */
+    /** The band the letters are drawn in: the bar's thickness without the chin beside them. */
     public int letterBandThicknessPx() {
-        return Math.max(0, (isVerticalBar() ? getWidth() : getHeight()) - chinPaddingPx - crownPaddingPx);
+        return Math.max(0, (isVerticalBar() ? getWidth() : getHeight()) - chinPaddingPx);
     }
 
     private int dp(int value) {

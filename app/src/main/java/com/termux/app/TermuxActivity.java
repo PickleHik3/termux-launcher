@@ -2063,7 +2063,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The keyboard's own backdrop may be the shared frame itself; recycling it under the
             // keyboard crashes its next draw exactly like recycling it under a frost would.
             return frame != null
-                && (frame == mInAppKeyboardBackdropBitmap || frame == mUnderKeyboardBackdropBitmap
+                && (frame == mInAppKeyboardBackdropBitmap
                     || frame == mKeyboardSheetBackdropBitmap
                     || frame == mFrameGutterBackdropBitmap
                     || (mChromeGlass != null && mChromeGlass.madeWear() != null
@@ -6717,9 +6717,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.terminal.TerminalSurfacePolicy.showsTerminalSurface(
             shouldUseWallpaperPassthroughMode(), mPreferences.getTerminalBackgroundOpacity());
     }
-
-    /** The shared frame the under-keyboard card is drawing, for the blur cache's in-use scan. */
-    @Nullable private Bitmap mUnderKeyboardBackdropBitmap;
 
     /**
      * Fancier Glass's edge clarity for a surface frosted at {@code blurRadiusDp}: the blur cache's
@@ -23410,11 +23407,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mKeyboardSwipeFromOpen;
     /** How much more room the content has with the keyboard where the swipe is taking it. */
     private int mKeyboardSwipeRoomChangePx;
-    /**
-     * The padding a swipe closing the keyboard lands with: the settle's pass takes it from the
-     * terminal, so the rows are drawn toward the height left after it. 0 for a swipe opening it.
-     */
-    private int mKeyboardSwipeLandingPaddingPx;
     /** The reveal the travel last drew, 0 to 1; for the motion log's drag lines. */
     private float mKeyboardSwipeShown;
 
@@ -23441,7 +23433,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The room the content has now, read before anything moves; the other end is read once
         // the keyboard it depends on has been measured.
         int fromReservationPx = keyboardSwipeReservationPx(up);
-        mKeyboardSwipeLandingPaddingPx = 0;
         if (opening) {
             preRollTravelKeyboard(mLastWallPage);
             mKeyboardSwipeRoomChangePx = fromReservationPx - keyboardSwipeReservationPx(true);
@@ -23552,7 +23543,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void finishKeyboardSwipeTravel(boolean open) {
         if (!mKeyboardSwipeTravel) return;
         mKeyboardSwipeTravel = false;
-        mKeyboardSwipeLandingPaddingPx = 0;
         mChromeTravelMoved = false;
         // The hold lets go in one step (Crossing#releaseHold): the content's room, the pre-rolls,
         // the stack's translation and the cover on the window in front.

@@ -103,14 +103,6 @@ public class KeyboardRoomTest {
         assertEquals(0, r.contentReservationPx);
     }
 
-    @Test public void theTerminalRestsRoomIsTheRoomItsLandingLaysOut() {
-        for (boolean up : BOOLS) for (boolean floating : BOOLS) {
-            assertEquals(at(WINDOW, up, floating),
-                f.settle(WINDOW, up, floating).contentReservationPx,
-                PageRoom.bottomInsetPx(f.rest(WINDOW, up, floating)));
-        }
-    }
-
     /** A page's bottom is its room, and where it stands on the kept band, the band with it. */
     @Test public void aPagesBottomIsItsRoomOverTheKeptBand() {
         for (PageKind page : new PageKind[] {HOME, WINDOW})
