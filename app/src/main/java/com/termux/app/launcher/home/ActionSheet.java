@@ -7,6 +7,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.Space;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -16,6 +17,7 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.shape.CornerFamily;
@@ -75,6 +77,7 @@ public final class ActionSheet extends CoordinatorLayout {
     @NonNull private final View scrim;
     @NonNull private final LinearLayout card;
     @NonNull private final TextView titleView;
+    @NonNull private final NestedScrollView scroll;
     @NonNull private final View firstGroup;
     @NonNull private final LinearLayout firstRows;
     @NonNull private final View secondGroup;
@@ -100,6 +103,7 @@ public final class ActionSheet extends CoordinatorLayout {
         scrim = findViewById(R.id.action_sheet_scrim);
         card = findViewById(R.id.action_sheet_card);
         titleView = findViewById(R.id.action_sheet_title);
+        scroll = findViewById(R.id.action_sheet_scroll);
         firstGroup = findViewById(R.id.action_sheet_first_group);
         firstRows = findViewById(R.id.action_sheet_first_group_rows);
         secondGroup = findViewById(R.id.action_sheet_second_group);
@@ -206,6 +210,7 @@ public final class ActionSheet extends CoordinatorLayout {
         setTitle(title);
         fill(firstGroup, firstRows, rows, 0);
         fill(secondGroup, secondRows, rows, 1);
+        scroll.scrollTo(0, 0);
         processLimitNotice.refreshIfShown();
         boolean wasOpen = open;
         open = true;
@@ -365,7 +370,8 @@ public final class ActionSheet extends CoordinatorLayout {
                 if (i + column < mine.size()) {
                     lineView.addView(row(inflater, lineView, mine.get(i + column)));
                 } else {
-                    lineView.addView(new View(getContext()),
+                    // A Space takes no height of its own, so the row beside it sets the line's.
+                    lineView.addView(new Space(getContext()),
                         new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
                 }
             }

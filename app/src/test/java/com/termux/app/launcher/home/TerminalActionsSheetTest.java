@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.view.ContextThemeWrapper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -27,6 +28,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import android.app.Application;
+import android.content.res.Configuration;
+import android.graphics.Rect;
 
 /** The terminal's More menu: its rows, and the sheet that draws them. */
 @RunWith(RobolectricTestRunner.class)
@@ -97,6 +100,46 @@ public class TerminalActionsSheetTest {
         reset.performClick();
         assertEquals(Arrays.<Object>asList(Action.RESET), picked);
         assertEquals(false, sheet.isOpen());
+    }
+
+    @Test public void theLastRowIsReachedByScrollingInLandscape() {
+        ActionSheet sheet = sheet();
+        sheet.open("Terminal", TerminalActionsSheet.rows(themed, false, true, 7), row -> { });
+        sheet.measure(View.MeasureSpec.makeMeasureSpec(2274, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1006, View.MeasureSpec.EXACTLY));
+        sheet.layout(0, 0, 2274, 1006);
+        ViewGroup card = sheet.findViewById(R.id.action_sheet_card);
+        View last = sheet.rowFor(Action.SETTINGS);
+        assertNotNull(last);
+        last.requestRectangleOnScreen(new Rect(0, 0, last.getWidth(), last.getHeight()), true);
+        Rect inCard = new Rect(0, 0, last.getWidth(), last.getHeight());
+        card.offsetDescendantRectToMyCoords(last, inCard);
+        assertTrue("a whole row: " + last.getHeight(), last.getHeight() >= last.getMinimumHeight());
+        assertTrue("inside the card: " + inCard + " of " + card.getHeight(),
+            inCard.bottom <= card.getHeight() - card.getPaddingBottom());
+    }
+
+    @Test public void everyLabelIsWholeInItsRowWithLargeText() {
+        Configuration large = new Configuration(themed.getResources().getConfiguration());
+        large.fontScale = 1.5f;
+        themed = new ContextThemeWrapper(themed.createConfigurationContext(large),
+            R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        ActionSheet sheet = sheet();
+        sheet.open("Terminal", TerminalActionsSheet.rows(themed, false, true, 13452), row -> { });
+        sheet.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2264, View.MeasureSpec.EXACTLY));
+        sheet.layout(0, 0, 1080, 2264);
+        for (Action action : Action.values()) {
+            View row = sheet.rowFor(action);
+            assertNotNull(action.name(), row);
+            TextView label = row.findViewById(R.id.action_sheet_row_label);
+            assertEquals(action + " is cut short", 0,
+                label.getLayout().getEllipsisCount(label.getLineCount() - 1));
+            assertTrue(action + " fills its row: " + label.getHeight() + " of " + row.getHeight(),
+                label.getHeight() < row.getHeight());
+        }
+        assertEquals("two rows on a line stand equally tall",
+            sheet.rowFor(Action.SHARE_TRANSCRIPT).getHeight(), sheet.rowFor(Action.RESET).getHeight());
     }
 
     @Test public void theWallpaperRowSaysWhatTheTapWillDo() {

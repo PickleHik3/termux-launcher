@@ -1,16 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One row of ActionSheet: a leading icon and its label, half a group's width. -->
+<!--
+    One row of ActionSheet: a leading icon and its label, half a group's width. It grows with a
+    label that wraps in large text, and the row beside it grows with it.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="0dp"
-    android:layout_height="56dp"
+    android:layout_height="match_parent"
     android:layout_weight="1"
     android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true"
     android:gravity="center_vertical"
+    android:minHeight="56dp"
     android:orientation="horizontal"
     android:paddingLeft="16dp"
-    android:paddingRight="16dp">
+    android:paddingTop="4dp"
+    android:paddingRight="16dp"
+    android:paddingBottom="4dp">
 
     <ImageView
         android:id="@+id/action_sheet_row_icon"
@@ -26,7 +32,7 @@
         android:layout_marginLeft="12dp"
         android:layout_weight="1"
         android:ellipsize="end"
-        android:maxLines="2"
+        android:maxLines="3"
         android:textAppearance="?attr/textAppearanceBodyLarge"
         android:textColor="?attr/colorOnSurface" />
 </LinearLayout>
