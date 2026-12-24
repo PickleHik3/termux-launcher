@@ -26,6 +26,7 @@ public class RepathToolTest {
     public void stockPrefix() throws IOException {
         prefix = folder.newFolder("usr");
         write("bin/dpkg-deb", "stock dpkg-deb");
+        write("etc/termux-login.sh", "stock login hook");
         write("var/lib/dpkg/diversions", "");
     }
 
@@ -33,14 +34,19 @@ public class RepathToolTest {
     public void anUpdateReplacesBothCopiesAndKeepsTheStockDpkgDeb() throws IOException {
         RepathTool.place(prefix, name -> bytes("tool 1"));
         RepathTool.divert(prefix, PREFIX, name -> bytes("tool 1"), "installed 1");
+        assertTrue(read("etc/termux-login.sh").contains(". " + PREFIX + "/libexec/tl-repath/login.sh"));
+        write("etc/termux-login.sh", "edited");
 
         assertTrue(RepathTool.refresh(prefix, "installed 2", name -> bytes("tool 2")));
 
         assertEquals("tool 2", read("libexec/tl-repath/tl-repath"));
         assertEquals("tool 2", read("bin/dpkg-deb"));
         assertTrue(new File(prefix, "bin/dpkg-deb").canExecute());
+        assertEquals("tool 2", read("bin/as-termux"));
         assertEquals("stock dpkg-deb", read("bin/dpkg-deb.distrib"));
-        assertEquals(PREFIX + "/bin/dpkg-deb\n" + PREFIX + "/bin/dpkg-deb.distrib\n:\n", read("var/lib/dpkg/diversions"));
+        assertEquals("an edited login hook is the user's", "edited", read("etc/termux-login.sh"));
+        assertEquals(PREFIX + "/bin/dpkg-deb\n" + PREFIX + "/bin/dpkg-deb.distrib\n:\n"
+            + PREFIX + "/etc/termux-login.sh\n" + PREFIX + "/etc/termux-login.sh.distrib\n:\n", read("var/lib/dpkg/diversions"));
         assertFalse("the next start has nothing to do",
             RepathTool.refresh(prefix, "installed 2", name -> { throw new IOException("read again"); }));
     }

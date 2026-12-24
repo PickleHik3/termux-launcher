@@ -1,0 +1,63 @@
+#!/data/data/@APP_ID@/files/usr/bin/bash
+# as-termux COMMAND [ARGUMENT...]
+#
+# Runs a script or command written for the Termux app. For it alone, this app's files are also at
+# /data/data/com.termux; what it installs is then moved to this app's paths, so it needs no
+# as-termux afterwards. Managed by Trmx Launcher: replaced on app updates.
+new=/data/data/@APP_ID@ old=/data/data/com.termux
+new_user=/data/user/0/@APP_ID@ old_user=/data/user/0/com.termux
+
+auto=
+[ "$1" = --auto ] && { auto=1; shift; }
+case "$1" in
+    ''|-h|--help)
+        echo "Usage: as-termux COMMAND [ARGUMENT...]"
+        echo "Runs a script or command that was written for the Termux app."
+        [ $# -gt 0 ]; exit $((2 * $?)) ;;
+esac
+# Already in com.termux's place.
+[ -z "$TL_AS_TERMUX" ] || exec "$@"
+export TL_AS_TERMUX=1
+
+say() { [ ! -t 2 ] || printf '\033[2m%s\033[0m\n' "$1" >&2; }
+
+if ! proot=$(command -v proot); then
+    say 'Getting proot, needed once'
+    get() { DEBIAN_FRONTEND=noninteractive apt-get install -y proot; }
+    { get || { apt-get update && get; }; } </dev/null >/dev/null 2>&1
+    hash -r
+    if ! proot=$(command -v proot); then
+        echo "as-termux could not get proot. Check your connection, then run: pkg install proot" >&2
+        [ -n "$auto" ] || exit 127
+        exec "$@"
+    fi
+fi
+
+stamp=$(mktemp) || exit 1
+trap 'rm -f "$stamp"' EXIT
+# Ctrl+C is for the command; what it already installed still gets moved.
+trap : INT
+
+run=()
+for a in "$@"; do a=${a//"$new/"/"$old/"}; run+=("${a//"$new_user/"/"$old_user/"}"); done
+vars=()
+while IFS= read -r -d '' pair; do
+    name=${pair%%=*} value=${pair#*=}
+    case "$name" in LD_PRELOAD|_) continue ;; esac
+    moved=${value//"$new/"/"$old/"}
+    [ "$moved" = "$value" ] || vars+=("$name=$moved")
+done < <(env -0)
+vars+=(TERMUX_APP__PACKAGE_NAME=com.termux "TERMUX_APP__DATA_DIR=$old_user")
+
+# Scripts that start a proot of their own refuse to run under a program of that name. Theirs is
+# started outside this one (as-termux-run.c), so the reason for it does not apply.
+runner=$new/files/usr/libexec/tl-repath/tl-as-termux
+ln -sfn "$proot" "$runner" 2>/dev/null || runner=$proot
+
+say 'Running as Termux'
+tool=$new/files/usr/libexec/tl-repath/tl-repath
+env "${vars[@]}" "$tool" --run "$runner" -b "$new:$old" -b "$new:$old_user" -w "${PWD/#"$new/"/"$old/"}" \
+    "$tool" --child "${run[@]}"
+code=$?
+"$tool" --since "$stamp" "$new/files/usr" "$new/files/home"
+exit $code

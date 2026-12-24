@@ -1,6 +1,10 @@
-// Prototype: moves stock Termux packages to another application id of the same length.
+// Moves stock Termux packages to another application id of the same length.
 //
 //   tl-repath --tree DIR     rewrite every regular file under DIR in place
+//   tl-repath --since STAMP PREFIX HOME
+//                            the same for what changed after STAMP, as as-termux leaves it
+//   tl-repath --run|--child|--outside PROGRAM...
+//                            as-termux's runner, in as-termux-run.c
 //   tl-repath --tar          rewrite a tar stream, stdin to stdout
 //   dpkg-deb ...             (this binary under that name) the stock dpkg-deb, with what it hands
 //                            dpkg rewritten; every apt, pkg and dpkg -i install goes through it
@@ -9,7 +13,9 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <fts.h>
 #include <ftw.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -121,11 +127,22 @@ static void put(int fd, const unsigned char *b, size_t n) {
     }
 }
 
+/** Set for --since: one busy program must not leave the rest of an install unfinished. */
+static int keep_going;
+
+/** This edition's own files, which mean com.termux when they say it; one of them is running. */
+static int means_it(const char *path) {
+    const char *name = strrchr(path, '/');
+    name = name ? name + 1 : path;
+    return strstr(name, "as-termux") || !strcmp(name, "tl-repath");
+}
+
 static int tree_file(const char *path, const struct stat *st, int type, struct FTW *f) {
+    if (means_it(path)) return 0;
     (void) f;
     if (type != FTW_F || !S_ISREG(st->st_mode) || !st->st_size) return 0;
     int fd = open(path, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) die(path);
+    if (fd < 0) { if (keep_going) return 0; die(path); }
     size_t n = st->st_size, out_n = n;
     unsigned char *b = xmalloc(n), *out = 0;
     need(fd, b, n);
@@ -134,10 +151,15 @@ static int tree_file(const char *path, const struct stat *st, int type, struct F
     else if (rewrite(b, n, is_text(b, n))) out = b;
     if (out) {
         if (!(st->st_mode & S_IWUSR)) chmod(path, st->st_mode | S_IWUSR);
-        fd = open(path, O_WRONLY | O_TRUNC | O_CLOEXEC);
-        if (fd < 0) die(path);
-        put(fd, out, out_n);
-        if (close(fd)) die(path);
+        // Not truncated first: a shell still reading this script finds the same lines in place.
+        fd = open(path, O_WRONLY | O_CLOEXEC);
+        if (fd < 0) {
+            if (!keep_going) die(path);
+            fprintf(stderr, "tl-repath: %s: %s\n", path, strerror(errno));
+        } else {
+            put(fd, out, out_n);
+            if ((out_n != n && ftruncate(fd, out_n)) || close(fd)) die(path);
+        }
         if (!(st->st_mode & S_IWUSR)) chmod(path, st->st_mode);
     }
     if (out != b) free(out);
@@ -145,6 +167,63 @@ static int tree_file(const char *path, const struct stat *st, int type, struct F
     return 0;
 }
 static int tree(const char *dir) { if (nftw(dir, tree_file, 32, FTW_PHYS)) die(dir); return 0; }
+
+/** Folders whose files are data, caches or another program's records, never something installed. */
+static int skipped_dir(const FTSENT *e) {
+    static const char *const names[] = { ".cache", ".npm", "_cacache", "registry", ".gradle", "tmp", "var", 0 };
+    char git[PATH_MAX];
+    if (e->fts_level > 0) for (int i = 0; names[i]; i++) if (!strcmp(e->fts_name, names[i])) return 1;
+    // A checkout updates itself with git, which refuses once its files differ.
+    snprintf(git, sizeof(git), "%s/.git", e->fts_accpath);
+    return !access(git, F_OK);
+}
+
+/**
+ * Rewrites what a run in com.termux's place left under the prefix and, in the home folder, in dot
+ * files, dot folders and bin: the files changed after STAMP. The user's own documents stay as written.
+ */
+/** A start script an installer wrote into home; any other visible file there is the user's own. */
+static int is_script(const FTSENT *e) {
+    char head[2] = {0};
+    int fd = e->fts_info == FTS_F ? open(e->fts_accpath, O_RDONLY | O_CLOEXEC) : -1;
+    if (fd < 0) return 0;
+    int yes = read(fd, head, 2) == 2 && head[0] == '#' && head[1] == '!';
+    close(fd);
+    return yes;
+}
+
+static int since(const char *stamp, char *prefix, char *home) {
+    struct stat st;
+    if (stat(stamp, &st)) die(stamp);
+    keep_going = 1;
+    char *roots[] = { prefix, home, 0 };
+    FTS *fts = fts_open(roots, FTS_PHYSICAL | FTS_NOCHDIR, 0);
+    if (!fts) die(prefix);
+    size_t home_n = strlen(home);
+    for (FTSENT *e; (e = fts_read(fts));) {
+        int in_home = !strncmp(e->fts_path, home, home_n);
+        if (e->fts_info == FTS_D) {
+            if (skipped_dir(e) || (in_home && e->fts_level == 1 && e->fts_name[0] != '.' && strcmp(e->fts_name, "bin")))
+                fts_set(fts, e, FTS_SKIP);
+            continue;
+        }
+        if ((e->fts_info != FTS_F && e->fts_info != FTS_SL && e->fts_info != FTS_SLNONE)
+            || (in_home && e->fts_level == 1 && e->fts_name[0] != '.' && !is_script(e))) continue;
+        // The change time: unpacking an archive sets the modified time to the archive's.
+        const struct timespec *c = &e->fts_statp->st_ctim, *t = &st.st_ctim;
+        if (c->tv_sec < t->tv_sec || (c->tv_sec == t->tv_sec && c->tv_nsec <= t->tv_nsec)) continue;
+        if (e->fts_info == FTS_F) { tree_file(e->fts_accpath, e->fts_statp, FTW_F, 0); continue; }
+        if (means_it(e->fts_path)) continue;
+        char to[PATH_MAX];
+        ssize_t n = readlink(e->fts_accpath, to, sizeof(to) - 1);
+        if (n <= 0) continue;
+        to[n] = 0;
+        if (rewrite((unsigned char *) to, n, 1) && (unlink(e->fts_accpath) || symlink(to, e->fts_accpath)))
+            fprintf(stderr, "tl-repath: %s: %s\n", e->fts_path, strerror(errno));
+    }
+    fts_close(fts);
+    return 0;
+}
 
 static uint64_t tar_num(const unsigned char *p, int n) {
     uint64_t v = 0;
@@ -244,12 +323,16 @@ static int dpkg_deb(int argc, char **argv) {
     return 2;
 }
 
+int as_termux(int argc, char **argv);  // as-termux-run.c
+
 int main(int argc, char **argv) {
     const char *name = strrchr(argv[0], '/');
     name = name ? name + 1 : argv[0];
     if (!strcmp(name, "dpkg-deb")) return dpkg_deb(argc, argv);
     if (argc == 3 && !strcmp(argv[1], "--tree")) return tree(argv[2]);
+    if (argc == 5 && !strcmp(argv[1], "--since")) return since(argv[2], argv[3], argv[4]);
+    if (argc > 2 && (!strcmp(argv[1], "--run") || !strcmp(argv[1], "--child") || !strcmp(argv[1], "--outside"))) return as_termux(argc, argv);
     if (argc == 2 && !strcmp(argv[1], "--tar")) return tar(0, 1);
-    fprintf(stderr, "usage: tl-repath --tree DIR | --tar\n");
+    fprintf(stderr, "usage: tl-repath --tree DIR | --since STAMP PREFIX HOME | --tar\n");
     return 2;
 }

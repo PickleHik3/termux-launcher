@@ -42,10 +42,17 @@ final class RepathTool {
     private static final String STAMP = "libexec/tl-repath/from-app";
     private static final String DPKG_DEB = "bin/dpkg-deb";
     private static final String STOCK_DPKG_DEB = DPKG_DEB + ".distrib";
+    /** Sourced by login before it starts whichever shell; the user's to edit, so written only once. */
+    private static final String LOGIN_HOOK = "etc/termux-login.sh";
 
     /** Asset name, place in the prefix. No package owns any of these places. */
     private static final String[][] FILES = {
         {TOOL_ASSET, TOOL},
+        {"libtl-as-termux.so", "lib/libtl-as-termux.so"},
+        {"as-termux", "bin/as-termux"},
+        {"login.sh", "libexec/tl-repath/login.sh"},
+        {"tl-as-termux.sh", "etc/profile.d/tl-as-termux.sh"},
+        {"tl-as-termux.fish", "share/fish/vendor_conf.d/tl-as-termux.fish"},
     };
 
     private RepathTool() {}
@@ -60,7 +67,7 @@ final class RepathTool {
     static void moveBootstrap(@NonNull Context context, @NonNull File staging, @NonNull String prefixPath) throws Exception {
         long started = android.os.SystemClock.elapsedRealtime();
         Bundled assets = assets(context);
-        place(staging, assets);
+        replace(new File(staging, TOOL), assets.read(TOOL_ASSET));
         run(new File(staging, TOOL).getPath(), "--tree", staging.getPath());
         // After the rewrite, which would take com.termux out of the scripts that mean it.
         place(staging, assets);
@@ -98,7 +105,7 @@ final class RepathTool {
      * its own back over them, or from asking about a config file the user never touched.
      */
     static void divert(@NonNull File staging, @NonNull String prefixPath, @NonNull Bundled bundled, @NonNull String stamp) throws IOException {
-        for (String path : new String[]{DPKG_DEB}) {
+        for (String path : new String[]{DPKG_DEB, LOGIN_HOOK}) {
             Files.move(new File(staging, path).toPath(), new File(staging, path + ".distrib").toPath());
             String diverted = prefixPath + "/" + path;
             try (FileOutputStream out = new FileOutputStream(new File(staging, "var/lib/dpkg/diversions"), true)) {
@@ -106,6 +113,9 @@ final class RepathTool {
             }
         }
         replace(new File(staging, DPKG_DEB), bundled.read(TOOL_ASSET));
+        Files.write(new File(staging, LOGIN_HOOK).toPath(), ("##\n## This script is sourced by " + prefixPath
+            + "/bin/login before executing shell.\n##\n. " + prefixPath + "/libexec/tl-repath/login.sh\n")
+            .getBytes(StandardCharsets.UTF_8));
         writeStamp(staging, stamp);
     }
 
