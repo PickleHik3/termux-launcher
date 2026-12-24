@@ -69,12 +69,12 @@ final class LandingSlide {
      * the lines that scrolled away, from and to (16); then how far outside it the glass's edge stands,
      * from and to (18), the room its terminal has short of its top and bottom, from (20) and to (22),
      * how much of itself it was shown at last ({@link #solid}, less 1, at 24), and the size under which
-     * it is see-through (25), 0 for one that neither opens nor closes.
+     * it is see-through, from and to (25), 0 for one that neither opens nor closes.
      */
     @NonNull private final List<float[]> mRects = new ArrayList<>();
 
     /** How many numbers {@link #mRects} holds for a frame. */
-    private static final int WAY = 26;
+    private static final int WAY = 27;
 
     /**
      * Below this a pane opening from nothing or closing to it is see-through, the more the thinner:
@@ -182,7 +182,8 @@ final class LandingSlide {
             frame.contentShift(shift);
             frame.roomNow(room);
             into.put(frame, new float[] {left, top, r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT,
-                shift[0], shift[1], r[16] + (r[17] - r[16]) * mT, frame.edgeOut(), room[0], room[1], r[25]});
+                shift[0], shift[1], r[16] + (r[17] - r[16]) * mT, frame.edgeOut(), room[0], room[1],
+                r[25] + (r[26] - r[25]) * mT});
         }
         for (int i = 0; i < mLeaving.size(); i++) {
             float[] r = mLeavingRects.get(i);
@@ -314,7 +315,7 @@ final class LandingSlide {
             r[2] = from == null ? lp.width : from[2];
             r[3] = from == null ? lp.height : from[3];
             // One that was still opening, or closing already, goes on as see-through as it was.
-            r[25] = from == null || from[10] == 0f ? solidFrom(r[2], r[3]) : from[10];
+            r[25] = r[26] = from == null || from[10] == 0f ? solidFrom(r[2], r[3]) : from[10];
             r[8] = lp.leftMargin;
             r[9] = lp.topMargin;
             int taker = mostOver(r[0], r[1], r[0] + r[2], r[1] + r[3], 4, -1);
@@ -565,6 +566,8 @@ final class LandingSlide {
             r[25] = from[10];
         }
         if (mSplit && carried && r[25] == 0f) r[25] = solidFrom(r[6], r[7]);
+        // Split again as it opens, a pane may end smaller than it was to be: whole there all the same.
+        r[26] = Math.min(r[25], solidFrom(r[6], r[7]));
         r[18] = r[19] = from == null ? frame.edgeOut() : from[7];
         float[] room = new float[2];
         frame.roomNow(room);
@@ -792,7 +795,7 @@ final class LandingSlide {
         int right = Math.round(r[0] + r[2] + (r[4] + r[6] - r[0] - r[2]) * t);
         int bottom = Math.round(r[1] + r[3] + (r[5] + r[7] - r[1] - r[3]) * t);
         frame.setDragBox(left - r[8], top - r[9], right - left, bottom - top);
-        if (r[25] > 0f) showSolid(frame, r, solid(right - left, bottom - top, r[25]));
+        if (r[25] > 0f) showSolid(frame, r, solid(right - left, bottom - top, r[25] + (r[26] - r[25]) * t));
     }
 
     private static void showSolid(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float share) {

@@ -906,6 +906,30 @@ public class TilingDesktopTest {
         assertEquals("nor dim as it begins to close", 1f, opened.getAlpha(), 0f);
     }
 
+    /** Split again as it opens, a pane that ends low is whole there, and goes on from what it showed at. */
+    @Test public void aPaneSplitAsItOpensIsWholeAtItsEnd() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        // Letters small enough for a pane this low.
+        paneHost.textSizePx = 8;
+        paneHost.configurePaneView(host.panes.getActivePaneView());
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 220));
+        idle();
+        assertTrue(desktop.splitFocused(true));
+        TilingDesktopView.PaneFrame opened = frame(desktop, desktop.frontFocusedPaneId());
+        holdAt(desktop, 0.08f);
+        float shown = opened.getAlpha();
+        assertTrue("see-through: " + shown, shown > 0f && shown < 1f);
+        assertTrue(desktop.splitFocused(false));
+        holdAt(desktop, 0f);
+        assertEquals(shown, opened.getAlpha(), 0.02f);
+        holdAt(desktop, 1f);
+        assertTrue("low: " + opened.dragHeight(), opened.dragHeight() < 96f);
+        assertEquals(1f, opened.getAlpha(), 0f);
+    }
+
     /** So is the room of one that closes over two side by side: none of them covers its middle. */
     @Test public void aPaneClosedOverTwoStaysTillTheyHaveItsRoom() {
         host.motion = true;
@@ -1184,7 +1208,6 @@ public class TilingDesktopTest {
         desktop.onGapDrag(edge, 0f, 100f);
         assertTrue("the lines above come into the room", top.terminal().linesAbovePx() > 0);
         desktop.onGapDragEnd();
-        assertEquals("and end with the drag", 0, top.terminal().linesAbovePx());
         assertEquals(0f, top.getChildAt(0).getTranslationY(), 0f);
     }
 
@@ -1209,12 +1232,18 @@ public class TilingDesktopTest {
             touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
             touch(android.view.MotionEvent.ACTION_MOVE, now, now + 16, x, y + slop + 1f);
             touch(android.view.MotionEvent.ACTION_MOVE, now, now + 32, x, y + slop + line * 2.5f);
+            assertTrue("the lines above come into the room", top.terminal().linesAbovePx() > 0);
             touch(android.view.MotionEvent.ACTION_UP, now, now + 48, x, y + slop + line * 2.5f);
+            assertEquals("and end with the drag", 0, top.terminal().linesAbovePx());
             float left = Math.abs(top.getChildAt(0).getTranslationY());
             assertTrue("part of a line: " + left, left >= 1f && left < line);
             if (split) {
                 desktop.focusPane(1);
                 desktop.split();
+                holdAt(desktop, 0.5f);
+                float stands = top.getChildAt(0).getTranslationY();
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(StackMotion.FADE_MS + 50L));
+                assertEquals("the split alone moves the text", stands, top.getChildAt(0).getTranslationY(), 0f);
             }
             landSlides();
             idle();
@@ -1242,8 +1271,12 @@ public class TilingDesktopTest {
             holdAt(desktop, 1f);
             com.termux.view.TerminalView terminal = window.terminal();
             float from = gridAt(window)[1] - terminal.getVerticalContentOffset() + terminal.getClipBounds().top;
+            // The bare look lands with them still there: gone by then, they would fade in from nothing.
+            int[] landed = {-1};
+            ((TilingDesktopView) desktop.view()).setSplitLanded((frame, pane) -> landed[0] = terminal.linesAbovePx());
             landSlides();
             idle();
+            if (shown) assertTrue("there as it lands: " + landed[0], landed[0] > 0);
             float top = 0f;
             for (View v = window; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) top += v.getY();
             float[] text = new float[3];
