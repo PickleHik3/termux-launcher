@@ -326,7 +326,7 @@
     <string name="settings_gui_apps_addon_update">Actualízalo para que coincida con tus paquetes de gráficos.</string>
     <string name="settings_gui_apps_addon_packages">Instala los paquetes de gráficos que las apps de Linux necesitan para dibujar con el chip gráfico.</string>
     <string name="settings_gui_apps_addon_installed">Instalado.</string>
-    <string name="settings_gui_apps_addon_unavailable">Aún no disponible. Llegará con una actualización de la tienda.</string>
+    <string name="settings_gui_apps_addon_unavailable">Aún no disponible. Llegará con una actualización.</string>
     <string name="settings_gui_apps_back">Atrás</string>
     <string name="settings_gui_apps_next">Siguiente</string>
     <string name="settings_gui_apps_done">Listo</string>

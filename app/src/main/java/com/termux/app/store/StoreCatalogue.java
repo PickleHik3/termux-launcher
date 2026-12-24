@@ -5,46 +5,64 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.BuildConfig;
+import com.termux.privileged.lane.PrivilegedCatalog;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 /**
- * Which build of an item the store's list has for this launcher, read as the {@code tlstore} script
- * reads it (its {@code rows()}), so the launcher never offers what the store would refuse. An item
- * may have several rows; the first one this launcher is new enough for counts
- * ({@code min-launcher=} among its options). Pure.
+ * Which build of an item the store has for this launcher, read as the {@code tlstore} script reads
+ * its list (its {@code pick_catalog} and {@code rows()}), so the launcher never offers what the
+ * store would refuse. An item may have several rows; the first one that fits this processor and
+ * that this launcher is new enough for ({@code min-launcher=} among its options) counts.
  */
 public final class StoreCatalogue {
 
-    /** The columns read here: name, version and options. */
-    private static final int NAME = 0, VERSION = 2, OPTIONS = 8;
+    private static final int NAME = 0, KIND = 1, VERSION = 2, OPTIONS = 8;
     private static final String MIN_LAUNCHER = "min-launcher=";
 
     private StoreCatalogue() {}
 
-    /**
-     * The version of {@code item} for this launcher, or null when it has none. The first of
-     * {@code catalogues} that names the item answers: the refreshed list, then the shipped one.
-     */
+    /** The version of {@code item} for this launcher, or null when the store has none for it. Reads files. */
     @Nullable
-    public static String version(@NonNull String item, @Nullable String... catalogues) {
-        return versionFor(BuildConfig.VERSION_NAME, item, catalogues);
+    public static String version(@NonNull String item) {
+        String list = current(TlstoreInstaller.shippedCatalogFile(), TlstoreInstaller.refreshedCatalogFile());
+        // The kernel's name for the processor, as uname -m gives it to the script.
+        return list == null ? null : version(list, BuildConfig.VERSION_NAME, System.getProperty("os.arch", ""), item);
+    }
+
+    /** The text of the newer of the two lists, or null when there is none to read. */
+    @VisibleForTesting
+    @Nullable
+    static String current(@NonNull File shipped, @NonNull File refreshed) {
+        try {
+            File list = PrivilegedCatalog.pick(shipped, refreshed);
+            return list == null ? null : new String(Files.readAllBytes(list.toPath()), StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     @VisibleForTesting
     @Nullable
-    static String versionFor(@NonNull String launcher, @NonNull String item, @Nullable String... catalogues) {
-        for (String text : catalogues) {
-            if (text == null) continue;
-            boolean named = false;
-            for (String line : text.split("\n")) {
-                if (!line.startsWith(item + "\t")) continue;
-                String[] row = line.split("\t", -1);
-                if (row.length <= VERSION || !row[NAME].equals(item) || row[VERSION].trim().isEmpty()) continue;
-                named = true;
-                if (row.length <= OPTIONS || newEnough(launcher, row[OPTIONS])) return row[VERSION].trim();
-            }
-            if (named) return null;
+    static String version(@NonNull String list, @NonNull String launcher, @NonNull String processor, @NonNull String item) {
+        for (String line : list.split("\n")) {
+            if (!line.startsWith(item + "\t")) continue;
+            String[] row = line.split("\t", -1);
+            if (row.length > OPTIONS && row[NAME].equals(item) && !row[VERSION].trim().isEmpty()
+                && builtFor(processor, row[KIND], row[OPTIONS]) && newEnough(launcher, row[OPTIONS])) return row[VERSION].trim();
         }
         return null;
+    }
+
+    /** A row's own columns are its aarch64 build; the x86_64 one is named among the options. */
+    private static boolean builtFor(@NonNull String processor, @NonNull String kind, @NonNull String options) {
+        boolean npm = kind.startsWith("npm-");
+        if (!npm && !kind.equals("archive") && !kind.equals("binary") && !kind.equals("skill")) return true;
+        if (processor.equals("aarch64")) return true;
+        return processor.equals("x86_64") && (";" + options).contains(npm ? ";x86_64:source=" : ";x86_64:digest=");
     }
 
     private static boolean newEnough(@NonNull String launcher, @NonNull String options) {

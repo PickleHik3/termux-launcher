@@ -95,7 +95,7 @@ public final class PrivilegedCatalog {
      * base has none or the user's is greater; the base is the fallback; null when neither exists.
      */
     @Nullable
-    static File pick(@NonNull File baseCatalog, @NonNull File userCatalog) throws IOException {
+    public static File pick(@NonNull File baseCatalog, @NonNull File userCatalog) throws IOException {
         Long userSerial = userCatalog.isFile() ? serialOf(userCatalog) : null;
         Long baseSerial = baseCatalog.isFile() ? serialOf(baseCatalog) : null;
         if (userSerial != null && (baseSerial == null || userSerial > baseSerial)) return userCatalog;
