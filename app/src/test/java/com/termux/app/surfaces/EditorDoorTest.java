@@ -103,29 +103,6 @@ public class EditorDoorTest {
     }
 
     @Test
-    public void aHomeDoorFromTheTerminalPageEndsOnHomeWithTheHomeCard() {
-        EditorCard card = EditorDoor.SETTINGS_HOME.cardFor(null, null);
-        assertEquals(EditorCard.HOME, card);
-        assertEquals(PageKind.HOME,
-            EditorDoor.placeFor(card, null, PageKind.TERMINAL));
-        assertEquals(PageKind.HOME,
-            EditorDoor.placeFor(card, null, PageKind.DISPLAY));
-        assertNull(EditorDoor.placeFor(card, null, PageKind.HOME));
-    }
-
-    @Test
-    public void aTerminalCardFromHomeEndsOnTheTerminalPage() {
-        assertEquals(PageKind.TERMINAL,
-            EditorDoor.placeFor(EditorCard.TERMINAL, null, PageKind.HOME));
-        assertNull("the display stays", EditorDoor.placeFor(EditorCard.TERMINAL, null,
-            PageKind.DISPLAY));
-        assertEquals("an explicit place wins", PageKind.DISPLAY,
-            EditorDoor.placeFor(EditorCard.HOME, PageKind.DISPLAY, PageKind.TERMINAL));
-        assertNull(EditorDoor.placeFor(EditorCard.APPEARANCE, null, PageKind.TERMINAL));
-        assertNull(EditorDoor.placeFor(null, null, PageKind.TERMINAL));
-    }
-
-    @Test
     public void theNamingDoorsOpenWhatTheyName() {
         for (EditorDoor door : new EditorDoor[] {EditorDoor.EDITOR_OUTLINE,
                 EditorDoor.SETTINGS_SEARCH,

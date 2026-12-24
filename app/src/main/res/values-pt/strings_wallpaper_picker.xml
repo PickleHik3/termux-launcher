@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="wallpaper_picker_title">Aparência</string>
     <string name="wallpaper_picker_slot_lock">Bloquear a tela</string>
     <string name="wallpaper_picker_slot_home">Tela inicial</string>
     <string name="wallpaper_picker_back">Voltar</string>

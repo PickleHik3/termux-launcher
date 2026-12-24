@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="editor_layout_cancel">Cancelar</string>
-    <string name="editor_reset_everything">Redefinir tudo</string>
-    <string name="editor_reset_everything_title">Redefinir tudo?</string>
-    <string name="editor_reset_everything_line">Vidro e cores voltam ao padrão, com a predefinição Cristal. Layouts, papel de parede, ícones e layouts do teclado ficam.</string>
-    <string name="editor_reset_everything_confirm">Redefinir</string>
     <string name="glass_reset_nudge_title">Opções do vidro</string>
     <string name="glass_reset_nudge_line">É recomendável redefinir as opções do vidro para migrar com segurança para a nova versão. Escolha uma opção abaixo.</string>
     <string name="glass_reset_nudge_decline">Recusar</string>

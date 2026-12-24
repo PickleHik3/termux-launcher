@@ -761,8 +761,9 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_STATUS_WIDGET_FONT_TOGGLE = false;
 
         /**
-         * The order the status bar's row draws its items in: a comma list of item keys
-         * ({@code StatusRowOrder}). Empty, the default, is the shipped order.
+         * The order the status bar's row draws its items in: a comma list of item keys.
+         * Empty, the default, is the shipped order. Read by nothing since the row went; kept for the
+         * migrations and the appearance reset.
          */
         public static final String KEY_STATUS_ROW_ORDER = "status_row_order";
         public static final String DEFAULT_STATUS_ROW_ORDER = "";
@@ -771,7 +772,7 @@ public final class TermuxPreferenceConstants {
          * How the status bar marks the pages: {@link #PAGE_BAR_LOOK_GLYPHS} (the window chips) or
          * {@link #PAGE_BAR_LOOK_MARKS} (a line of marks, one per page). One global value. Absent
          * reads Glyphs, which is what every existing install keeps; a new install is written Marks
-         * by the shipped-defaults step ({@code PageBarLook} in the app).
+         * by the shipped-defaults step.
          */
         public static final String KEY_PAGE_BAR_LOOK = "page_bar_look";
         public static final String PAGE_BAR_LOOK_GLYPHS = "glyphs";
@@ -782,7 +783,7 @@ public final class TermuxPreferenceConstants {
          * Where the status bar stands: {@link #STATUS_PLACE_STRIP} (its own strip) or
          * {@link #STATUS_PLACE_PANE} (a thin row inside the top pane). One global value; absent
          * reads the strip, which an existing install keeps. A new install, and the appearance
-         * reset, write the pane ({@code adoptShippedSurfaceDefaults}; {@code StatusPlace}).
+         * reset, write the pane ({@code adoptShippedSurfaceDefaults}).
          */
         public static final String KEY_STATUS_PLACE = "status_place";
         public static final String STATUS_PLACE_STRIP = "strip";

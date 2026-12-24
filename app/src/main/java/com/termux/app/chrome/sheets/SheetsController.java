@@ -14,7 +14,6 @@ import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.folder.FolderRenameController;
 import com.termux.app.launcher.folder.FolderRenameModel;
 import com.termux.app.launcher.folder.FolderRenameTitleView;
-import com.termux.app.surfaces.SurfaceEditorController;
 import com.termux.app.terminal.ClipboardText;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
 import com.termux.shared.view.KeyboardUtils;
@@ -43,8 +42,8 @@ public final class SheetsController {
 
         /** What the terminal is wearing, which the notice pill reads through. */
         @NonNull TerminalDress.Source terminalDressSource();
-        /** The surface editor, whose being open holds Always on's notice back. */
-        SurfaceEditorController surfaceEditor();
+        /** The wallpaper picker, whose being open holds Always on's notice back. */
+        boolean isWallpaperPickerOpen();
         /** Raises a transient notice on the pill (quiet while notices are suppressed). */
         void showToast(String text, boolean longDuration);
 
@@ -104,9 +103,6 @@ public final class SheetsController {
 
         /** The session in front; null when there is none. */
         @Nullable com.termux.terminal.TerminalSession currentSession();
-        /** The wallpaper door a row may open, made ready on arm and let go when the sheet is gone. */
-        void prepareWallpaperDoor();
-        void releasePreparedWallpaper();
         /**
          * The actions sheet has come up or has gone. It stays in its layer and only hides, so whoever
          * asks what is up there hears it here.
@@ -147,9 +143,6 @@ public final class SheetsController {
 
     // ================================================================== notices
 
-    /** Always on's notice, held while the editor that turned it on is still up. */
-    private final com.termux.app.place.HomeAlwaysOnNotice mAlwaysOnNotice =
-        new com.termux.app.place.HomeAlwaysOnNotice();
     /** Height the in-app notice chip is occupying above the background stack; 0 when not showing. */
     private int mAppNoticeOccupancyPx;
     /**
@@ -160,12 +153,6 @@ public final class SheetsController {
     private int mNoticeSuppressionDepth;
     /** A rebuild put the arrangement back and its notice waits for the window to be in front. */
     private boolean mWindowsRestoredNoticeOwed;
-
-    /** Always on's notice. */
-    @NonNull
-    public com.termux.app.place.HomeAlwaysOnNotice alwaysOnNotice() {
-        return mAlwaysOnNotice;
-    }
 
     /** Height the notice pill occupies now, px; 0 while none is up. */
     public int appNoticeOccupancyPx() {
@@ -225,10 +212,7 @@ public final class SheetsController {
             text = activity.getResources().getQuantityString(R.plurals.home_always_on_moved,
                 report.movedCount(), report.movedCount());
         }
-        // Turned on from the Layout editor, it waits for the editor to close (onClosed), so it
-        // never stands over the editor's controls.
-        String now = mAlwaysOnNotice.offer(text, mHost.surfaceEditor().isActive());
-        if (now != null) mHost.showToast(now, false);
+        mHost.showToast(text, false);
     }
 
     /**
@@ -779,7 +763,7 @@ public final class SheetsController {
         return mHost.isActivityVisible()
             && mHost.hasAppShelf()
             && mHost.hasPreferences()
-            && !mHost.surfaceEditor().isActive()
+            && !mHost.isWallpaperPickerOpen()
             && !isCommandPaletteOpen()
             && !isAppDrawerEngaged()
             && !isAppDrawerOpen();
@@ -854,15 +838,7 @@ public final class SheetsController {
                         TerminalView terminalView = mHost.terminalView();
                         if (terminalView != null) terminalView.onContextMenuClosed(null);
                     }
-                    @Override public void onRowArmed(
-                            @NonNull com.termux.app.launcher.home.ActionSheetRow row) {
-                        if (row.token instanceof com.termux.app.launcher.home.TerminalActionsSheet.Action
-                            && ((com.termux.app.launcher.home.TerminalActionsSheet.Action) row.token)
-                                .preparesWallpaper())
-                            mHost.prepareWallpaperDoor();
-                    }
                     @Override public void onSheetGone() {
-                        mHost.releasePreparedWallpaper();
                         mHost.onActionsSheetChanged();
                     }
                 });

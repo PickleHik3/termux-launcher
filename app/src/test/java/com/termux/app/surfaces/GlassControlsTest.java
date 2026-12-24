@@ -49,29 +49,6 @@ public class GlassControlsTest {
         assertEquals("Solid's no-frost pair reads at the clear end", 0, GlassControls.glassFor(0, 0));
     }
 
-    @Test
-    public void glassZeroIsNoFrostAndReadsBackAtEveryStop() {
-        assertEquals(0, GlassControls.glassFor(0, 0));
-        assertEquals(0, GlassControls.readBack(0, 0, 0));
-        assertEquals(1, GlassControls.readBack(1, 4, 2));
-        assertEquals("position memory", 0, GlassControls.readBack(0, 0, 0));
-        assertEquals("a stale 0 over a curve pair reads the pair", 1, GlassControls.readBack(0, 4, 2));
-        for (int g : new int[] {0, 1, 20, 40, 75, 100}) {
-            int blur = GlassControls.blurForGlass(g);
-            int grain = GlassControls.grainForGlass(g);
-            assertEquals("stored " + g, g, GlassControls.readBack(g, blur, grain));
-            assertTrue("on curve " + g, GlassControls.onCurve(blur, grain));
-            assertArrayEquals("snapped " + g, new int[] {blur, grain},
-                GlassControls.snapped(blur, grain));
-        }
-        assertEquals(20, GlassControls.glassFor(7, 3));
-        assertEquals(40, GlassControls.glassFor(12, 4));
-        assertEquals(75, GlassControls.glassFor(25, 7));
-        assertEquals("no blur stays no blur", 0, GlassControls.blurWithGrain(0, 0));
-        assertEquals("a wanted blur never lands on 0", 25, GlassControls.blurWithGrain(25, 7));
-        assertTrue(GlassControls.blurWithGrain(20, 0) > 0);
-    }
-
     /** Every position's pair reads back as a position that writes the same pair. */
     @Test
     public void readingBackNeverMovesThePair() {
@@ -117,21 +94,6 @@ public class GlassControlsTest {
         return (long) v * v;
     }
 
-    /** The slider reads back where it was left while the pair is still that position's. */
-    @Test
-    public void aReleaseAtFiveStaysAtFive() {
-        int blur = GlassControls.blurForGlass(5);
-        int grain = GlassControls.grainForGlass(5);
-        assertEquals("1 to 7 write this pair", blur, GlassControls.blurForGlass(1));
-        assertEquals(5, GlassControls.readBack(5, blur, grain));
-        assertEquals("none stored: the nearest", GlassControls.glassFor(blur, grain),
-            GlassControls.readBack(-1, blur, grain));
-        assertEquals("a pair something else wrote: the nearest", 40,
-            GlassControls.readBack(5, 12, 4));
-        assertEquals("out of range: the nearest", GlassControls.glassFor(blur, grain),
-            GlassControls.readBack(140, blur, grain));
-    }
-
     /** A blur put back on its own lands on the curve beside the grain it will be worn with. */
     @Test
     public void aBlurBesideAGrainLandsOnTheCurve() {
@@ -145,11 +107,4 @@ public class GlassControlsTest {
         assertEquals("no blur stays no blur", 0, GlassControls.blurWithGrain(0, 5));
     }
 
-    @Test
-    public void clearWithNoGrainStillReadsBackAsGlass20() {
-        // Clear ships blur 7 with grain 0 since generation 6, off the curve; the slider reads 20.
-        assertEquals(GlassControls.CLEAR, GlassControls.readBack(-1, GlassControls.blurForGlass(GlassControls.CLEAR), 0));
-        assertEquals(GlassControls.CLEAR, GlassControls.readBack(GlassControls.CLEAR,
-            GlassControls.blurForGlass(GlassControls.CLEAR), 0));
-    }
 }

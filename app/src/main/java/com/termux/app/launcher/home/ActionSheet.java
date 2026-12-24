@@ -45,8 +45,8 @@ import java.util.function.Consumer;
  * app's light or dark theme. A tap on the dim, a swipe down or Back puts it away; a row puts it away
  * and is handed back to whoever opened the sheet.
  *
- * <p>The card runs down under the navigation bar and pads its rows above it, as the Appearance
- * editor's sheet and the drawer plane do. The activity hands it the window's insets ({@link
+ * <p>The card runs down under the navigation bar and pads its rows above it, as edit
+ * mode's sheet and the drawer plane do. The activity hands it the window's insets ({@link
  * #applyInsets}): the shell's root fits the system windows and consumes them, so a dispatch never
  * reaches an overlay standing after it in the content frame.
  */
@@ -57,16 +57,7 @@ public final class ActionSheet extends CoordinatorLayout {
         /** The sheet has settled away, by a row, the dim, a swipe down or Back. */
         default void onSheetClosed() { }
 
-        /**
-         * {@code row} was tapped and the sheet starts sliding away: what its action needs can start
-         * loading now. The action itself follows when the row is handed back ({@link #open}).
-         */
-        default void onRowArmed(@NonNull ActionSheetRow row) { }
-
-        /**
-         * The sheet has gone and the tapped row's action, if any, has run: whatever an armed row
-         * started loading and no action took is let go now.
-         */
+        /** The sheet has gone and the tapped row's action, if any, has run. */
         default void onSheetGone() { }
     }
 
@@ -398,7 +389,6 @@ public final class ActionSheet extends CoordinatorLayout {
                 close();
                 return;
             }
-            listener.onRowArmed(item);
             closeThen(item.afterClose, () -> picked.accept(item));
         });
         return row;

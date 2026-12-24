@@ -224,7 +224,7 @@ public final class ExtraKeysLayoutModel {
     /**
      * Paints keys by their position in the page, counting across the rows in the order they are
      * drawn. That flat index is what the live row hands back — its children are built in the same
-     * order — so the Appearance editor can colour the key the user actually tapped without the row
+     * order — so edit mode can colour the key the user actually tapped without the row
      * and the stored page having to agree on anything else. A null value clears a key's colour, and
      * an index past the end of the page is ignored.
      *

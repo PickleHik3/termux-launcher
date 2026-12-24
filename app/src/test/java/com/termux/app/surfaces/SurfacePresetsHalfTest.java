@@ -7,8 +7,6 @@ import android.os.Build;
 
 import com.termux.app.page.PageKind;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceProperty;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -20,8 +18,6 @@ import org.robolectric.annotation.Config;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 /**
  * Looks across the two halves of the wall (ADR 0013): a saved look carries both halves where they
@@ -52,30 +48,6 @@ public class SurfacePresetsHalfTest {
     private static SurfacePresets.Preset saved(Map<String, Object> look) {
         return new SurfacePresets.Preset(SurfacePresets.CUSTOM_ID, 0,
             SurfacePresets.deserialize(SurfacePresets.serialize(look)));
-    }
-
-    @Test
-    public void equalHalves_saveOneLook() {
-        preferences.setSurfaceGlobalValue(SurfaceProperty.OPACITY, 33);
-        Map<String, Object> look = SurfacePresets.captureLook(preferences);
-        assertFalse(look.containsKey(SurfacePresets.KEY_HOME_LOOK));
-        for (String key : look.keySet())
-            assertFalse(key, key.endsWith("_home"));
-    }
-
-    @Test
-    public void oneHalfsLook_appliesToBoth() {
-        // Global is wall-wide: the Terminal's 2 is replaced by Home's 40 on the one wall value.
-        preferences.setSurfaceGlobalValue(SurfaceProperty.GRAIN, TermuxAppSharedPreferences.terminalPageId(), 2);
-        preferences.setSurfaceGlobalValue(SurfaceProperty.GRAIN, TermuxAppSharedPreferences.PAGE_WALL, 40);
-        SurfacePresets.Preset home = saved(SurfacePresets.captureLook(preferences, PageKind.HOME));
-        assertFalse(SurfacePresets.hasHomeLook(home));
-
-        SurfacePresets.apply(preferences, home);
-
-        assertEquals(40, preferences.getSurfaceGlobalValue(SurfaceProperty.GRAIN, TermuxAppSharedPreferences.PAGE_WALL));
-        assertEquals(40, preferences.getSurfaceGlobalValue(SurfaceProperty.GRAIN,
-            TermuxAppSharedPreferences.terminalPageId()));
     }
 
     @Test

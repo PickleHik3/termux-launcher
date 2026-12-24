@@ -42,7 +42,7 @@ import com.termux.app.wall.PaneWallLayout;
  *       sheet, the drawer plane, the under-pill strip.</li>
  * </ul>
  *
- * <p>Transforms above the wall are left out of all three: the Appearance editor scales the
+ * <p>Transforms above the wall are left out of all three: edit mode scales the
  * container the wallpaper backdrop shares with the wall, so glass and backdrop already move
  * together there, and composing that scale would pull the glass off the backdrop beside it.</p>
  */

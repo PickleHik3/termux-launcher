@@ -568,6 +568,8 @@ pub struct Toplevel {
     shown: Rect,
     /// The size last reported to Java.
     reported_size: (i32, i32),
+    /// The least size last reported to Java (`tell_least_size`).
+    told_least: (i32, i32),
     /// The size limit was hit; logged once per toplevel.
     clamp_logged: bool,
     /// The buffer kinds the log has named for this window.
@@ -609,6 +611,11 @@ impl Toplevel {
     /// The class the window was announced with; the X11 resize path reads it.
     pub fn class(&self) -> WindowClass {
         self.class
+    }
+
+    /// `own` cut to `view` as far as the client can draw itself (`geometry::kept_size`), in its own units.
+    pub fn kept_size(&self, own: (i32, i32), view: (i32, i32)) -> (i32, i32) {
+        crate::geometry::kept_size(own, view, self.shell.size_limits().0)
     }
 
     /// The size the client last gave itself (xdg window geometry, logical; X11 geometry, px),
@@ -1539,8 +1546,8 @@ impl State {
         t.scale = scale;
         let activated = self.focused == Some(t.id);
         let size = if t.shell.is_x11() { (width, height) } else { logical_size((width, height), scale) };
-        // Only a Main window is told the pane; the others keep their own size, cut to the pane.
-        let own = if t.class == WindowClass::Main { Some(size) } else { t.own_size().map(|o| (o.0.min(size.0), o.1.min(size.1))) };
+        // Only a Main window is told the pane; the others keep their own size, cut to the pane as far as they can be.
+        let own = if t.class == WindowClass::Main { Some(size) } else { t.own_size().map(|o| t.kept_size(o, size)) };
         t.shell.configure(own, size, activated);
         if scale_changed {
             self.apply_scale(i);
@@ -2230,6 +2237,9 @@ impl State {
             }
             Ok(_) => self.tell_layer_bytes(i),
         }
+        if self.toplevels[i].announced {
+            self.tell_least_size(i);
+        }
         let t = &mut self.toplevels[i];
         // A frame of an older configure is not reported: the launcher would lay the view out for
         // a size the client is about to leave.
@@ -2245,6 +2255,18 @@ impl State {
             self.events.window_changed(id, &title, &app_id, size.0, size.1);
         }
         taken
+    }
+
+    /// Tells the launcher the least size window `i`'s app says it can draw itself at, when that changed.
+    fn tell_least_size(&mut self, i: usize) {
+        let t = &mut self.toplevels[i];
+        let (w, h) = t.shell.size_limits().0;
+        let least = (w.max(0), h.max(0));
+        if least != t.told_least {
+            t.told_least = least;
+            let id = t.id;
+            self.events.window_least_size(id, least.0, least.1);
+        }
     }
 
     /// The bytes the windows' own layers hold together.
@@ -3069,6 +3091,9 @@ impl State {
             self.output.enter(&surface);
         }
         self.apply_scale(i);
+        // First, so the launcher finds the window a place it fits in.
+        self.toplevels[i].told_least = (0, 0);
+        self.tell_least_size(i);
         self.events.window_created(id, &title, &app_id, pid, flags, parent);
         if layer {
             self.report_layer(i);
@@ -3294,6 +3319,7 @@ impl State {
             buffer_size: (0, 0),
             shown: (0, 0, 0, 0),
             reported_size: (0, 0),
+            told_least: (0, 0),
             clamp_logged: false,
             kinds_named: Default::default(),
             paced: Paced::new(),

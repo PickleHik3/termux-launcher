@@ -16,7 +16,6 @@ import com.termux.app.notice.AppNotice;
 import com.termux.app.notice.AppNoticeHostView;
 import com.termux.app.notice.AppNoticeItem;
 import com.termux.app.notice.TerminalDress;
-import com.termux.app.surfaces.SurfaceEditorController;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardHost;
 import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
@@ -437,7 +436,7 @@ public class SheetsControllerTest {
                 @Override public int terminalFillColor() { return 0; }
             };
         }
-        @Override public SurfaceEditorController surfaceEditor() { return null; }
+        @Override public boolean isWallpaperPickerOpen() { return false; }
         @Override public void showToast(String text, boolean longDuration) { }
         @Nullable @Override public LauncherConfigRepository launcherConfigRepository() { return null; }
         @Override public void restoreInAppKeyboardTypingClaim() { typingClaimRestores++; }
@@ -470,8 +469,6 @@ public class SheetsControllerTest {
             return proxy(com.termux.app.launcher.drawer.AppDrawerController.Host.class);
         }
         @Nullable @Override public com.termux.terminal.TerminalSession currentSession() { return session; }
-        @Override public void prepareWallpaperDoor() { }
-        @Override public void releasePreparedWallpaper() { }
         @Override public void onActionsSheetChanged() { onActionsSheetChanged.run(); }
         @Override public boolean shouldUseWallpaperPassthroughMode() { return false; }
         @Override public boolean isTerminalStylingAvailable() { return false; }

@@ -2,14 +2,10 @@ package com.termux.app.wall;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.page.PageKind;
-import com.termux.app.surfaces.EditorCard;
-import com.termux.app.surfaces.UseAsCards;
-import com.termux.app.surfaces.EditorRows;
 
 import org.junit.Test;
 
@@ -19,7 +15,7 @@ import java.util.List;
 
 /**
  * Use as (editor-redesign §1): what Terminal only takes away (the Home page, Home's settings,
- * Home in Start in, the Home card and both Match rows) and what it leaves, and that an install
+ * Home in Start in) and what it leaves, and that an install
  * which never answered is Home screen.
  */
 public class UseAsTest {
@@ -39,9 +35,6 @@ public class UseAsTest {
         assertTrue(home.showsHomePage());
         assertTrue(home.showsHomeSettings());
         assertTrue(home.offersHomeStartIn());
-        for (EditorCard card : EditorCard.values()) assertTrue(card.name(), UseAsCards.reaches(home, card));
-        assertSame(EditorCard.HOME, UseAsCards.doorCard(home, EditorCard.HOME));
-        assertSame(PageKind.HOME, home.editorPlace(PageKind.HOME));
         assertSame(PageKind.HOME, home.homePage());
     }
 
@@ -58,7 +51,6 @@ public class UseAsTest {
         assertFalse(UseAs.TERMINAL.opensOnWorkspace());
         assertEquals(UseAs.HOME.rowPages(), mode.rowPages());
         assertSame(UseAs.HOME.homePage(), mode.homePage());
-        for (EditorCard card : EditorCard.values()) assertTrue(card.name(), UseAsCards.reaches(mode, card));
     }
 
     @Test public void terminalOnlyTakesHomeAway() {
@@ -93,31 +85,4 @@ public class UseAsTest {
             Arrays.asList(WallRow.START_IN_HOME, WallRow.START_IN_TERMINAL)));
     }
 
-    @Test public void terminalOnlyHasNoHomeCard() {
-        UseAs terminal = UseAs.TERMINAL;
-        assertFalse(UseAsCards.reaches(terminal, EditorCard.HOME));
-        assertTrue("the editor at rest is always reachable", UseAsCards.reaches(terminal, null));
-        for (EditorCard card : EditorCard.values()) {
-            if (card != EditorCard.HOME) assertTrue(card.name(), UseAsCards.reaches(terminal, card));
-        }
-    }
-
-    @Test public void terminalOnlyHomeDoorsOpenTheEditorAtRest() {
-        UseAs terminal = UseAs.TERMINAL;
-        assertNull(UseAsCards.doorCard(terminal, EditorCard.HOME));
-        assertSame(EditorCard.TERMINAL, UseAsCards.doorCard(terminal, EditorCard.TERMINAL));
-        assertSame(EditorCard.APPEARANCE, UseAsCards.doorCard(terminal, EditorCard.APPEARANCE));
-        assertNull("never stands the editor on a Home page", terminal.editorPlace(PageKind.HOME));
-        assertSame(PageKind.TERMINAL, terminal.editorPlace(PageKind.TERMINAL));
-        assertEquals("settings-home hidden by terminal -> REST", terminal.doorLine("settings-home"));
-    }
-
-    @Test public void theTerminalCardHasTheSameRowsWithOrWithoutHome() {
-        // No Pages link anywhere (#354): Terminal only changes nothing on this card.
-        List<EditorRows.Spec> home = EditorRows.rows(EditorCard.TERMINAL,
-            new EditorRows.Offers(true, true, true));
-        List<EditorRows.Spec> terminal = EditorRows.rows(EditorCard.TERMINAL,
-            new EditorRows.Offers(true, true, false));
-        assertEquals(home.size(), terminal.size());
-    }
 }

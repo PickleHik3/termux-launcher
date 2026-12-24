@@ -58,7 +58,7 @@ public final class BorderGrabber {
      * stroke, which is painted just inside the outline, so the pill sits on the line it pulls.
      */
     public static float rimCentreInsetPx(float density) {
-        return com.termux.app.GlassRimRenderer.strokePx(density) / 2f;
+        return com.termux.app.terminal.PaneRim.glassStrokePx(density) / 2f;
     }
     static final float REST_ALPHA = 0.3f;
     /**

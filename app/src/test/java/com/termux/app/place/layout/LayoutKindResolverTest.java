@@ -6,7 +6,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceOrientation;
 
 import org.junit.Test;
@@ -16,22 +15,6 @@ import java.util.Map;
 
 /** Which layout a page wears (ADR 0020 §1, spec §9 point 3; ADR 0025). */
 public class LayoutKindResolverTest {
-
-    @Test
-    public void homeWearsItsOwnAndEveryTerminalPageTheTerminals() {
-        assertEquals(LayoutKind.HOME, LayoutKind.of(PageKind.HOME, false));
-        assertEquals(LayoutKind.TERMINAL, LayoutKind.of(PageKind.TERMINAL, false));
-        assertEquals(LayoutKind.TERMINAL, LayoutKind.of(PageKind.DISPLAY, false));
-        assertEquals(LayoutKind.TERMINAL, LayoutKind.of(PageKind.ASSISTANT, false));
-    }
-
-    @Test
-    public void minimalDressesTheWholeTerminalButNeverHome() {
-        assertEquals(LayoutKind.HOME, LayoutKind.of(PageKind.HOME, true));
-        assertEquals(LayoutKind.TERMINAL_MINIMAL, LayoutKind.of(PageKind.TERMINAL, true));
-        assertEquals(LayoutKind.TERMINAL_MINIMAL, LayoutKind.of(PageKind.DISPLAY, true));
-        assertEquals(LayoutKind.TERMINAL_MINIMAL, LayoutKind.of(PageKind.ASSISTANT, true));
-    }
 
     @Test
     public void keysNameTheDocuments() {
@@ -58,7 +41,6 @@ public class LayoutKindResolverTest {
         Layouts layouts = Layouts.shipped().withKind(LayoutKind.TERMINAL, terminal);
         assertEquals(terminal, layouts.kind(LayoutKind.DISPLAY));
         assertEquals(terminal, layouts.kind(LayoutKind.ASSISTANT));
-        assertEquals(terminal, layouts.forPage(PageKind.ASSISTANT, false));
         KindLayout edited = terminal.with(PlaceOrientation.PORTRAIT, "bar_order", "b,a");
         assertEquals(edited,
             layouts.withKind(LayoutKind.ASSISTANT, edited).kind(LayoutKind.TERMINAL));
@@ -85,9 +67,9 @@ public class LayoutKindResolverTest {
             @Override public void write(Map<String, String> documents) { file.putAll(documents); }
         }, false);
         Layouts layouts = store.current();
-        for (PageKind kind : new PageKind[]{PageKind.TERMINAL, PageKind.DISPLAY,
-                PageKind.ASSISTANT}) {
-            KindLayout worn = layouts.forPage(kind, false);
+        for (LayoutKind kind : new LayoutKind[]{LayoutKind.TERMINAL, LayoutKind.DISPLAY,
+                LayoutKind.ASSISTANT}) {
+            KindLayout worn = layouts.kind(kind);
             assertEquals(kind.name(), "terminal", worn.portrait().string("bar_order"));
             assertFalse(kind.name(), worn.portrait().has("dress.extra_keys"));
         }

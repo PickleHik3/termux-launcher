@@ -6,9 +6,8 @@ import androidx.annotation.AttrRes;
 import androidx.annotation.NonNull;
 
 /**
- * The Appearance editor's sheet colours for cards drawn outside this package (edit mode's card and
- * strip), so they follow light, dark, black, Material You and the launcher's scheme exactly as the
- * editor's own sheet does.
+ * The fill of edit mode's card and strip, which follows light, dark, black, Material You and the
+ * launcher's scheme.
  */
 public final class EditorSheetFill {
 
@@ -16,12 +15,14 @@ public final class EditorSheetFill {
 
     /** Whether the theme's surface is dark. */
     public static boolean dark(@NonNull Context context) {
-        return EditorCardSheet.darkSurface(context);
+        return !com.google.android.material.color.MaterialColors.isColorLight(
+            EditorViews.color(context, com.google.android.material.R.attr.colorSurface));
     }
 
-    /** The sheet's fill role for that theme. */
+    /** The sheet's fill role for that theme: low in light themes, lowest in dark ones. */
     @AttrRes
     public static int fill(boolean dark) {
-        return EditorCardSheet.sheetFill(dark);
+        return dark ? com.google.android.material.R.attr.colorSurfaceContainerLowest
+            : com.google.android.material.R.attr.colorSurfaceContainerLow;
     }
 }

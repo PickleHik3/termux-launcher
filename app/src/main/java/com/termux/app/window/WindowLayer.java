@@ -7,7 +7,7 @@ import com.termux.R;
  * layers: each layer has one host, hosts stand in the table's order, and elevation only draws a
  * shadow. Inside a layer, order is its host's child order.
  *
- * <p>Ground, pages and chrome stand in the launcher's shell, which the Appearance editor and the
+ * <p>Ground, pages and chrome stand in the launcher's shell, which edit mode and the
  * setup sheet scale to a miniature; the editor and the notices stand beside the shell in the window
  * root, so the miniature never scales them. The shell's body (the relative layout) holds the pages
  * and, until the stacks move out of it, the chrome that is laid out against them; the chrome host
@@ -22,7 +22,7 @@ public enum WindowLayer {
     CHROME(R.id.window_layer_chrome),
     /** The drawer, the palette, the terminal sheet, its action sheet and the rename chip. */
     SHEETS(R.id.window_layer_sheets),
-    /** The Appearance editor and the setup sheet: the card, the bar, the picker. */
+    /** Edit mode and the setup sheet: the card, the bar, the picker. */
     EDITOR(R.id.window_layer_editor),
     /** Notices, the reset cards, the help overlay and the transient popups over the keyboard. */
     NOTICES(R.id.window_layer_notices);

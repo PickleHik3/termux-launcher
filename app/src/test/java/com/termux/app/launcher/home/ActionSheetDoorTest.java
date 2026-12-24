@@ -69,22 +69,15 @@ public class ActionSheetDoorTest {
     }
 
     @Test
-    public void onlyTheWallpaperDoorsPrepareThePicker() {
-        assertTrue(TerminalActionsSheet.Action.SET_WALLPAPER.preparesWallpaper());
-        assertFalse(TerminalActionsSheet.Action.APPEARANCE.preparesWallpaper());
-    }
-
-    @Test
-    public void theWallpaperRowIsArmedAtTheTapAndTheSheetIsGoneOnlyAfterItsDoor() {
+    public void theSheetIsGoneOnlyAfterItsDoor() {
         ActionSheet sheet = openSheet();
         View row = sheet.rowFor(TerminalActionsSheet.Action.SET_WALLPAPER);
         assertNotNull(row);
         row.performClick();
-        assertEquals("armed in the tap, while the card slides",
-            Arrays.asList("armed SET_WALLPAPER"), steps);
+        assertEquals("the card still slides", Arrays.asList(), steps);
 
         idle(2000);
-        assertEquals(Arrays.asList("armed SET_WALLPAPER", "door SET_WALLPAPER", "gone"), steps);
+        assertEquals(Arrays.asList("door SET_WALLPAPER", "gone"), steps);
     }
 
     @Test
@@ -94,7 +87,7 @@ public class ActionSheetDoorTest {
         assertNotNull(row);
         row.performClick();
         sheet.closeImmediately();
-        assertEquals(Arrays.asList("armed SET_WALLPAPER", "gone"), steps);
+        assertEquals(Arrays.asList("gone"), steps);
     }
 
     private final List<String> steps = new ArrayList<>();
@@ -102,10 +95,6 @@ public class ActionSheetDoorTest {
     @NonNull
     private ActionSheet openSheet() {
         ActionSheet sheet = new ActionSheet(themed, new ActionSheet.Listener() {
-            @Override public void onRowArmed(@NonNull ActionSheetRow row) {
-                steps.add("armed " + row.token);
-            }
-
             @Override public void onSheetGone() {
                 steps.add("gone");
             }

@@ -38,10 +38,10 @@ public class KeyboardCardRulesTest {
 
     @Test
     public void theKeyboardWearsTheStoredFormExceptSplit() {
-        assertEquals(KeyboardForm.DOCKED, KeyboardCardRules.worn(KeyboardForm.DOCKED));
-        assertEquals(KeyboardForm.FLOATING, KeyboardCardRules.worn(KeyboardForm.FLOATING));
-        assertEquals(KeyboardForm.DOCKED, KeyboardCardRules.worn(KeyboardForm.SPLIT));
-        assertEquals(KeyboardForm.DOCKED, KeyboardCardRules.worn(null));
+        assertEquals(KeyboardForm.DOCKED, KeyboardForm.worn(KeyboardForm.DOCKED));
+        assertEquals(KeyboardForm.FLOATING, KeyboardForm.worn(KeyboardForm.FLOATING));
+        assertEquals(KeyboardForm.DOCKED, KeyboardForm.worn(KeyboardForm.SPLIT));
+        assertEquals(KeyboardForm.DOCKED, KeyboardForm.worn(null));
     }
 
     @Test

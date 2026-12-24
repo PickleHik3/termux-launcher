@@ -26,22 +26,12 @@ public enum LayoutKind {
 
     /** The document's key in the {@code layouts} file, and its name on the command line. */
     @NonNull public final String key;
-    /** What the Appearance editor's title calls it. */
+    /** What edit mode's title calls it. */
     @NonNull public final String title;
 
     LayoutKind(@NonNull String key, @NonNull String title) {
         this.key = key;
         this.title = title;
-    }
-
-    /**
-     * The layout a page of {@code kind} wears, minimal mode being {@code minimal}: Home's on a Home
-     * page, the Terminal's (or Terminal-minimal) on every other page (ADR 0025).
-     */
-    @NonNull
-    public static LayoutKind of(@NonNull PageKind kind, boolean minimal) {
-        if (kind == PageKind.HOME) return HOME;
-        return minimal ? TERMINAL_MINIMAL : TERMINAL;
     }
 
     /** Whether this is a document no page wears any more ({@link #DISPLAY}, {@link #ASSISTANT}). */

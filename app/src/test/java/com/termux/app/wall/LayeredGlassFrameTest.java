@@ -81,40 +81,38 @@ public class LayeredGlassFrameTest {
     public void withoutLayersPartedThePhotoIsServedAndNothingIsCut() {
         for (boolean moving : new boolean[] {false, true}) {
             for (boolean flatReady : new boolean[] {false, true}) {
-                assertEquals(0, LayeredGlassFrame.decide(FLAT, moving, false, FLAT, flatReady,
-                    false));
+                assertEquals(0, LayeredGlassFrame.decide(FLAT, moving, false, FLAT, flatReady));
             }
         }
     }
 
     @Test
     public void aRestWithTheRightComposedFrameServesIt() {
-        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(42L, false, true, 42L, true, false));
-        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(42L, true, true, 42L, false, false));
+        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(42L, false, true, 42L, true));
+        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(42L, true, true, 42L, false));
     }
 
     @Test
     public void aRestWithNoComposedFrameServesThePhotoAndCutsOne() {
-        assertEquals(RECUT, LayeredGlassFrame.decide(42L, false, false, FLAT, true, false));
+        assertEquals(RECUT, LayeredGlassFrame.decide(42L, false, false, FLAT, true));
     }
 
     @Test
     public void aStaleComposedFrameIsKeptWhileTheNewOneIsCut() {
         assertEquals(SERVE_COMPOSED | RECUT,
-            LayeredGlassFrame.decide(42L, false, true, 7L, true, false));
+            LayeredGlassFrame.decide(42L, false, true, 7L, true));
     }
 
     @Test
     public void duringASlideGlassKeepsWhatItHasAndNothingIsCut() {
-        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(42L, true, true, 7L, true, false));
-        assertEquals(0, LayeredGlassFrame.decide(42L, true, false, FLAT, true, false));
-        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(FLAT, true, true, 7L, true, false));
+        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(42L, true, true, 7L, true));
+        assertEquals(0, LayeredGlassFrame.decide(42L, true, false, FLAT, true));
+        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(FLAT, true, true, 7L, true));
     }
 
     @Test
-    public void nothingIsCutBeforeThePhotosOwnFrameIsInHandOrWhileADragHoldsTheBakes() {
-        assertEquals(0, LayeredGlassFrame.decide(42L, false, false, FLAT, false, false));
-        assertEquals(0, LayeredGlassFrame.decide(42L, false, false, FLAT, true, true));
+    public void nothingIsCutBeforeThePhotosOwnFrameIsInHand() {
+        assertEquals(0, LayeredGlassFrame.decide(42L, false, false, FLAT, false));
     }
 
     @Test
@@ -158,9 +156,9 @@ public class LayeredGlassFrameTest {
         long nine = LayeredGlassFrame.keyFor(restAt(0f, true), true, LayeredGlassFrame.behindStamp(true, 9));
         long ten = LayeredGlassFrame.keyFor(restAt(0f, true), true, LayeredGlassFrame.behindStamp(true, 10));
         assertTrue(LayeredGlassFrame.isStale(nine, ten));
-        assertEquals(SERVE_COMPOSED | RECUT, LayeredGlassFrame.decide(ten, false, true, nine, true, false));
-        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(ten, true, true, nine, true, false));
-        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(ten, false, true, ten, true, false));
+        assertEquals(SERVE_COMPOSED | RECUT, LayeredGlassFrame.decide(ten, false, true, nine, true));
+        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(ten, true, true, nine, true));
+        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(ten, false, true, ten, true));
     }
 
     @Test
@@ -173,8 +171,8 @@ public class LayeredGlassFrameTest {
 
     @Test
     public void backOnHomePageOneTheComposedFrameGoesOnceThePhotosIsInHand() {
-        assertEquals(DROP_COMPOSED, LayeredGlassFrame.decide(FLAT, false, true, 42L, true, false));
+        assertEquals(DROP_COMPOSED, LayeredGlassFrame.decide(FLAT, false, true, 42L, true));
         assertEquals(SERVE_COMPOSED,
-            LayeredGlassFrame.decide(FLAT, false, true, 42L, false, false));
+            LayeredGlassFrame.decide(FLAT, false, true, 42L, false));
     }
 }

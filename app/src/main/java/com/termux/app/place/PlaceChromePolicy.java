@@ -17,20 +17,10 @@ public final class PlaceChromePolicy {
 
     private PlaceChromePolicy() {}
 
-    /** Whether the pinned apps are on screen at all, wherever they stand. */
-    public static boolean appsShown(@NonNull PlaceLayout layout) {
-        return EdgeStackPolicy.isShown(layout, Element.APPS);
-    }
-
-    /** The edge the pinned apps stand on. Only meaningful while {@link #appsShown} holds. */
+    /** The edge the pinned apps stand on. */
     @NonNull
     public static Edge appsEdge(@NonNull PlaceLayout layout) {
         return EdgeStackPolicy.edgeOf(layout, Element.APPS);
-    }
-
-    /** The pinned apps as the dock's own horizontal row along the bottom. */
-    public static boolean appsRowShown(@NonNull PlaceLayout layout) {
-        return appsShown(layout) && appsEdge(layout) == Edge.BOTTOM;
     }
 
     /**
@@ -69,21 +59,4 @@ public final class PlaceChromePolicy {
         return layout.slot(Element.AZ).edge;
     }
 
-    /**
-     * The alphabets bar riding the dock's own row. Every place does but one that stands the bar on
-     * another edge, where it gets a host and a glass sheet of its own and the dock never knows.
-     */
-    public static boolean azRowOnDock(@NonNull PlaceLayout layout) {
-        return azRowShown(layout) && azBarEdge(layout) == Edge.BOTTOM;
-    }
-
-    /** The pinned apps as a column on a screen edge — the rail. */
-    public static boolean appsRailShown(@NonNull PlaceLayout layout) {
-        return appsShown(layout) && appsEdge(layout).isOnSide();
-    }
-
-    /** Whether anything at all lands on the dock, which is what decides it is drawn. */
-    public static boolean dockShown(@NonNull PlaceLayout layout) {
-        return appsRowShown(layout) || azRowOnDock(layout);
-    }
 }

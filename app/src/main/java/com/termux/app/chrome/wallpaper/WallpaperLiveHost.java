@@ -15,7 +15,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -49,7 +48,6 @@ import com.termux.app.chrome.scene.VideoVariants;
 import com.termux.app.chrome.scene.ShaderLook;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.shared.logger.Logger;
-import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.io.ByteArrayOutputStream;
@@ -739,9 +737,16 @@ public final class WallpaperLiveHost {
         IO.execute(() -> VideoStaging.drop(visit));
     }
 
+    /** The visit ends with this page still drawing: its tries are undone unless Done set them. */
+    @MainThread
+    public void onLeaving() {
+        if (mSupported && !mCommitted && !mReleased) revertPreview();
+    }
+
     public void release() {
         Logger.logInfo(LOG_TAG, "release (supported " + mSupported + ", committed " + mCommitted
             + ", released " + mReleased + ")");
+        // Again after onLeaving: an import may have finished on the way down.
         if (mSupported && !mCommitted && !mReleased) revertPreview();
         else if (!mCommitted) ScenePreview.clear(this);
         mReleased = true;
@@ -879,16 +884,7 @@ public final class WallpaperLiveHost {
         return mPage == Page.EDITOR ? mListScrollX : mList.scrollX();
     }
 
-    /**
-     * The side a relaunch carried: Video or Shader ({@code live}; the stored kind, Shader when
-     * none) with the list scrolled to {@code gridScrollY} once laid out, or Photo. Where they are
-     * not offered, nothing.
-     */
-    public void restoreSide(boolean live, int gridScrollY) {
-        restoreSide(live, 0, gridScrollY);
-    }
-
-    /** {@link #restoreSide(boolean, int)} with the shader row's own offset, from its leading edge. */
+    /** Shows the page as it stood: the Shader side or not, and how far each way its list was scrolled. */
     public void restoreSide(boolean live, int gridScrollX, int gridScrollY) {
         if (mReleased || !mSupported) return;
         WallpaperMotion.Kind kind = WallpaperMotion.Kind.PHOTO;

@@ -130,7 +130,7 @@ public final class ChromePolicy {
      * that was a switch of the mode itself. Only a switch changes the window theme (the wallpaper
      * theme shows the system wallpaper through the window), so only a switch needs the activity
      * recreated. A new wallpaper set while the mode is already on re-styles in place: a recreate
-     * there closes an open Look editor and rebuilds the views an X11 display pane is drawn into.
+     * there rebuilds the views an X11 display pane is drawn into.
      */
     public static boolean applyWallpaperModePreferences(@NonNull TermuxAppSharedPreferences preferences,
                                                         boolean enabled) {

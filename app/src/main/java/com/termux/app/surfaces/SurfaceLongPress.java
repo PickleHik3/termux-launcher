@@ -24,15 +24,14 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.AzScrubRowView;
-import com.termux.app.fragments.settings.MiniatureDragPolicy;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.launcher.popup.AnchoredMenu;
 import com.termux.app.launcher.popup.AnchoredMenuTheme;
 import com.termux.app.launcher.popup.AppMenuCard;
 import com.termux.app.launcher.popup.MenuRowFactory;
-import com.termux.app.layouteditor.LayoutEditorPlan;
 import com.termux.app.material.M3;
 import com.termux.app.page.PageKind;
+import com.termux.app.place.PageArrangement;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.Element;
 import com.termux.app.place.PlaceLayoutStore;
@@ -473,20 +472,20 @@ public final class SurfaceLongPress {
     // ------------------------------------------------------------------------ the actions
 
     /**
-     * Puts the target away through the editor's own write (the card's eye): the bar or the status
-     * bar dropped in the tray, or the keyboard's switch turned off. The editor's tray and the
-     * card's eye are the way back.
+     * Puts the target away: the bar off its edge, or the keyboard's switch turned off. The card's
+     * eye is the way back.
      */
     private void hide(@NonNull Target target, @Nullable Element bar) {
-        LayoutEditorPlan plan = plan();
-        if (plan == null) return;
+        PlaceLayoutStore places = mHost.places();
+        if (places == null) return;
+        PageArrangement page = new PageArrangement(places, mHost.page(), mHost.orientation());
         Element element = SurfaceLongPressRoute.hides(target, bar);
         if (element == null) {
-            plan.setKeyboardShown(false);
+            page.hideKeyboard();
             Keyboard keyboard = mHost.keyboard();
             if (keyboard != null) keyboard.hide();
         } else {
-            plan.drop(MiniatureDragPolicy.Bar.of(element), null);
+            page.hide(element);
         }
         mHost.applyArrangement();
     }
@@ -501,14 +500,6 @@ public final class SurfaceLongPress {
         Keyboard keyboard = mHost.keyboard();
         if (keyboard == null || keyboard.form() == form) return;
         keyboard.setForm(form);
-    }
-
-    /** A one-write plan on the page on screen: the editor's own path into the store. */
-    @Nullable
-    private LayoutEditorPlan plan() {
-        PlaceLayoutStore places = mHost.places();
-        return places == null ? null
-            : LayoutEditorPlan.enter(places, mHost.page(), mHost.orientation());
     }
 
     // ------------------------------------------------------------------------ the material

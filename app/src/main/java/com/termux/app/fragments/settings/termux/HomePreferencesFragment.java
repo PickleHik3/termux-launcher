@@ -9,7 +9,7 @@ import androidx.preference.Preference;
 import com.termux.R;
 
 /**
- * Home: the section for the Home half — the Appearance editor first, then every gesture, widgets
+ * Home: the section for the Home half — edit mode first, then every gesture, widgets
  * and the pages. Use as Terminal only hides it (Start in lives in General). Reuses {@link LauncherPreferencesFragment}'s
  * store and listeners (every row writes the key it always did); only the XML and title differ.
  */
@@ -31,23 +31,10 @@ public class HomePreferencesFragment extends LauncherPreferencesFragment {
         super.onCreatePreferences(savedInstanceState, rootKey);
         Preference layout = findPreference("home_layout_editor");
         if (layout != null) layout.setOnPreferenceClickListener(row -> {
-            if (openedFromEditor()) {
-                // The editor that opened this page is still open under it, on the Home card:
-                // going back lands there instead of opening a second one over Settings.
-                if (getActivity() != null) getActivity().finish();
-                return true;
-            }
             SettingsEditorDoors.openEditor(this, row, com.termux.app.surfaces.EditorDoor.SETTINGS_HOME);
             return true;
         });
         HomeGesturesRows.bind(this);
-    }
-
-    /** Whether the Appearance editor opened this page (its Gestures chip). */
-    private boolean openedFromEditor() {
-        Bundle arguments = getArguments();
-        return arguments != null && arguments.getBoolean(
-            com.termux.app.activities.SettingsActivity.EXTRA_FROM_EDITOR, false);
     }
 
     @Override

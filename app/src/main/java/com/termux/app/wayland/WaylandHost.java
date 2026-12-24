@@ -56,6 +56,8 @@ public final class WaylandHost {
         void onWindowOpaque(long id, boolean opaque);
         /** The side, in view pixels, of the corner squares the window's posted pixels leave see-through. */
         void onWindowClearCorner(long id, int px);
+        /** The least size the app can draw itself at; before onWindowCreated when it says one, then on a change. */
+        void onWindowLeastSize(long id, int width, int height);
         /**
          * The window's first and last row are each one solid opaque colour ({@code 0xFFRRGGBB}) or
          * not (0): what a titlebar facing the row may wear. Told on a change only.
@@ -342,6 +344,15 @@ public final class WaylandHost {
         MAIN.post(() -> {
             Listener l = sListener;
             if (l != null && generation == sGeneration) l.onWindowClearCorner(id, px);
+        });
+    }
+
+    @Keep
+    static void onWindowLeastSize(long id, int width, int height) {
+        final int generation = sGeneration;
+        MAIN.post(() -> {
+            Listener l = sListener;
+            if (l != null && generation == sGeneration) l.onWindowLeastSize(id, width, height);
         });
     }
 

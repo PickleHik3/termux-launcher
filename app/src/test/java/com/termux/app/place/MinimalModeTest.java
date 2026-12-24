@@ -39,7 +39,6 @@ public class MinimalModeTest {
                 assertEquals(element.name(), layout.slot(element).order,
                     minimal.slot(element).order);
             }
-            assertFalse(PlaceChromePolicy.dockShown(minimal));
             // The keyboard's own type, its on/off switch and the grid are not the mode's
             // business: minimal puts the keyboard down on entry, it does not switch it off.
             assertEquals(layout.keyboardForm, minimal.keyboardForm);

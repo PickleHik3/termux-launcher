@@ -25,7 +25,6 @@ import com.termux.app.haptics.Haptics;
 import com.termux.app.terminal.PaneContentFrame;
 import com.termux.app.terminal.PaneGlass;
 import com.termux.app.terminal.PaneGlassBackdropView;
-import com.termux.app.terminal.PaneBorderStyle;
 import com.termux.app.terminal.PaneRim;
 import com.termux.app.terminal.PaneSurfaceStyle;
 import com.termux.view.HoldTiming;
@@ -108,14 +107,14 @@ public final class WidgetPaneFrame extends PaneContentFrame
             : prefs.getSharedPreferences();
         mWidgetsOnGlass = prefs != null && prefs.isWidgetsOnGlassEnabled();
         if (store == null) return;
-        com.termux.shared.settings.preferences.PreferenceDraft.listen(store, mWidgetsOnGlassListener);
+        store.registerOnSharedPreferenceChangeListener(mWidgetsOnGlassListener);
         mWidgetsOnGlassStore = store;
         mWidgetsOnGlassWatched = true;
     }
 
     private void unwatchWidgetsOnGlass() {
         if (mWidgetsOnGlassStore != null)
-            com.termux.shared.settings.preferences.PreferenceDraft.unlisten(mWidgetsOnGlassStore, mWidgetsOnGlassListener);
+            mWidgetsOnGlassStore.unregisterOnSharedPreferenceChangeListener(mWidgetsOnGlassListener);
         mWidgetsOnGlassStore = null;
         mWidgetsOnGlassWatched = false;
     }
@@ -125,9 +124,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
         mGlassWidgets.add(widget);
         syncLookWorn();
     }
-
-    /** The page bar's pill holds the blur frame while it is dressed in glass. */
-    private boolean mBarGlassWanted;
 
     @Override public void removeGlassWidget(
             @NonNull com.termux.app.launcher.widget.builtin.BuiltinWidgetView widget) {
@@ -211,9 +207,8 @@ public final class WidgetPaneFrame extends PaneContentFrame
     private void syncLookWorn() {
         com.termux.app.chrome.LookGlassStyle look = mStyle == null ? null : mStyle.lookGlass();
         if (look == null) return;
-        boolean worn = mBarGlassWanted;
+        boolean worn = false;
         for (com.termux.app.launcher.widget.builtin.BuiltinWidgetView widget : mGlassWidgets) {
-            if (worn) break;
             if (widget.wantsGlassFrame()) {
                 worn = true;
                 break;
@@ -232,7 +227,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
         default void showHelpOverlay() {}
         /** The sheets' glass the edit bar wears; null wears the solid sheet fill. */
         @Nullable default com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() { return null; }
-        /** The sliders: open the Appearance editor on this place, as every corner tab does. */
+        /** The sliders: open edit mode on this place, as every corner tab does. */
         default void openSurfaceEditor() {}
         /** The columns the grid is showing now. */
         int widgetGridColumns();
@@ -253,7 +248,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
     private static final int ACTION_HELP = 3;
     /** The plus: another widgets page, which the pane turns to. */
     private static final int ACTION_ADD_PAGE = 8;
-    /** "Appearance": the Appearance editor on Home's card, as every corner tab opens it. */
+    /** "Appearance": edit mode on Home's card, as every corner tab opens it. */
     private static final int ACTION_APPEARANCE = 9;
 
     private final PaneRim mRim = new PaneRim();
@@ -531,11 +526,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
             // No minimal button: minimal mode is the Terminal's, and a Home page never enters it.
             PaneControlsView.Action.label(ACTION_HELP, CornerTabGlyphs.help(getContext()),
                 getContext().getString(R.string.pane_controls_help)));
-    }
-
-    /** Redraws the tab, whose minimal-mode glyph follows the launcher's state. */
-    public void invalidateControls() {
-        if (mControls != null) mControls.invalidate();
     }
 
     /** The tick, in the same hand-drawn family the panes' own close and maximise marks use. */
@@ -861,7 +851,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
         // (BorderDrag) has the same line to find here as on the terminal. Off both, no line.
         boolean border = framed && (glass || PaneRim.plainBorderWanted(style));
         float radiusPx = border ? requestedRadiusPx : 0f;
-        float strokePx = glass ? com.termux.app.GlassRimRenderer.strokePx(density)
+        float strokePx = glass ? PaneRim.glassStrokePx(density)
             : border ? PaneRim.stockStrokePx(density) : 0f;
         // The tab is part of the page's own outline: it sits flush in the corner it came out of,
         // inside the rim's line, and that line is its outer edge. Its material is its own fixed
@@ -877,7 +867,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
         setPaneShape(radiusPx, border);
         // The page is alone on screen while it shows, so it wears the shared rim, the same
         // border as the status bar, dock and keyboard, never the focus colour.
-        if (border) mRim.apply(this, glass, radiusPx, PaneBorderStyle.lone(), style);
+        if (border) mRim.apply(this, glass, radiusPx, style);
         else mRim.clear(this);
         // The widgets take the Look this pass hands out, in the same pass as every pane, so none
         // of them is left drawing a frame the cache has let go. A copy: a widget whose card
@@ -936,6 +926,5 @@ public final class WidgetPaneFrame extends PaneContentFrame
             ((android.view.ViewGroup) mEditBar.getParent()).removeView(mEditBar);
             mEditBar = null;
         }
-        mRim.cancel();
     }
 }

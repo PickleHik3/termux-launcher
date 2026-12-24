@@ -1,15 +1,10 @@
 package com.termux.app.dock;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import com.termux.app.place.layout.IconSize;
 
 import org.junit.Test;
-
-import java.util.Collection;
-import java.util.EnumSet;
 
 /**
  * The pinned-app count caps the one icon size (ADR 0020 §3, developer 2026-11-01): a step is
@@ -47,24 +42,6 @@ public class IconSizeCapTest {
         assertEquals(IconSize.M, IconSizeCap.effective(chosen, cap(7, 412, false)));
         // A smaller choice is never raised by a roomier cap.
         assertEquals(IconSize.S, IconSizeCap.effective(IconSize.S, cap(4, 412, false)));
-    }
-
-    @Test
-    public void theMostThatFitShrinksAsTheIconsGrowAndAgreesWithTheCap() {
-        int small = IconSizeCap.mostFitting(IconSize.S, 10, 412,
-            GRID_EDGE_DP, GRID_COLUMNS, false);
-        int large = IconSizeCap.mostFitting(IconSize.XL, 10,
-            412, GRID_EDGE_DP, GRID_COLUMNS, false);
-        assertTrue(small + " at S, " + large + " at XL", small >= large);
-        assertTrue(large > 0);
-        assertTrue("no pins always fit", IconSizeCap.fits(IconSize.XL, 0, 412, GRID_EDGE_DP, GRID_COLUMNS, false));
-        // The most that fit at a step fits it; one more is the cap's step down.
-        assertTrue(IconSizeCap.fits(IconSize.XL,
-            large, 412, GRID_EDGE_DP, GRID_COLUMNS, false));
-        if (large < 10)
-            assertFalse(IconSizeCap.fits(
-                IconSize.XL, large + 1, 412, GRID_EDGE_DP,
-                GRID_COLUMNS, false));
     }
 
     @Test

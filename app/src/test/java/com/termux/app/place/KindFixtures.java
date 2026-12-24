@@ -26,14 +26,15 @@ public final class KindFixtures {
      */
     public static PlaceLayoutStore.ShownPages pages(final int homeInFront, final int terminal,
                                                     final Integer... homes) {
-        final java.util.List<Integer> ids = java.util.Arrays.asList(homes);
         return new PlaceLayoutStore.ShownPages() {
             @Override public int homePageInFront() { return homeInFront; }
             @Override public int terminalPage() { return terminal; }
-            @androidx.annotation.NonNull @Override public java.util.List<Integer> homePageIds() {
-                return ids;
-            }
         };
+    }
+
+    /** Minimal mode as an older version left it stored; nothing turns it on any more. */
+    public static void storeMinimal(PlaceLayoutStore store, boolean minimal) {
+        store.layoutPreferences().edit().putBoolean(PlaceLayoutStore.minimalKey(), minimal).commit();
     }
 
     /** Home page 2 in front, the Terminal page 1. */

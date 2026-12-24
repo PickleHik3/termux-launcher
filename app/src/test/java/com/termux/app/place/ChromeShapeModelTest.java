@@ -717,62 +717,6 @@ public class ChromeShapeModelTest {
     // ---------------------------------------------------------------- the drop query
 
     @Test
-    public void theShapeAnElementWouldHaveIfDroppedOnAnEdge() {
-        PlaceLayout layout = layout(Slot.on(Edge.TOP, Element.STATUS),
-            Slot.on(Edge.BOTTOM, Element.APPS), Slot.hiddenFrom(Edge.TOP, 1),
-            KeyboardForm.DOCKED, false);
-
-        // The hidden A-Z dropped under the status bar: its own card under Floating...
-        Piece floating = ChromeShapeModel.shapeIfDropped(input(layout, LayoutStyle.FLOATING)
-            .build(), Element.AZ, Edge.TOP, 1, false);
-        assertEquals(PieceId.AZ, floating.id);
-        assertBox(floating.box, 8, 56, 392, 86);
-        assertCorners(floating, 12, 12, 12, 12);
-        assertEquals(EdgeKind.RIM, floating.kind(Edge.TOP));
-
-        // ...and joined to the status bar under Docked: the top card's last row, so its bottom
-        // corners round and its inner edge wears the rim.
-        Piece docked = ChromeShapeModel.shapeIfDropped(input(layout, LayoutStyle.DOCKED)
-            .build(), Element.AZ, Edge.TOP, 1, false);
-        assertBox(docked.box, 0, 40, 400, 70);
-        assertCorners(docked, 0, 0, 12, 12);
-        assertEquals(EdgeKind.JOIN, docked.kind(Edge.TOP));
-        assertEquals(EdgeKind.RIM, docked.kind(Edge.BOTTOM));
-    }
-
-    @Test
-    public void aDropNextToARowSharesItsCardUnderFloatingAndTakesTheCardsInnerCornersUnderDocked() {
-        PlaceLayout layout = layout(Slot.on(Edge.TOP, Element.STATUS),
-            Slot.on(Edge.BOTTOM, Element.APPS), Slot.hiddenFrom(Edge.TOP, 1),
-            KeyboardForm.DOCKED, false);
-
-        // The A-Z dropped beside the apps row, farther in: the row below it keeps the corners.
-        Piece floating = ChromeShapeModel.shapeIfDropped(input(layout, LayoutStyle.FLOATING)
-            .build(), Element.AZ, Edge.BOTTOM, 1, false);
-        assertBox(floating.box, 8, 702, 392, 732);
-        assertCorners(floating, 12, 12, 0, 0);
-
-        // The status bar dropped on the bottom edge's outermost position is square at the screen.
-        Piece status = ChromeShapeModel.shapeIfDropped(input(layout, LayoutStyle.DOCKED)
-            .build(), Element.STATUS, Edge.BOTTOM, 0, false);
-        assertBox(status.box, 0, 760, 400, 800);
-        assertCorners(status, 0, 0, 0, 0);
-        assertEquals(EdgeKind.SCREEN, status.kind(Edge.BOTTOM));
-        assertEquals(EdgeKind.JOIN, status.kind(Edge.TOP));
-    }
-
-    @Test
-    public void theDropQueryLeavesTheInputAlone() {
-        PlaceLayout layout = bottomStack();
-        ChromeShapeModel.Input in = input(layout, LayoutStyle.DOCKED).build();
-        ChromeShape before = ChromeShapeModel.shape(in);
-        ChromeShapeModel.shapeIfDropped(in, Element.STATUS, Edge.LEFT, 0, false);
-        ChromeShape after = ChromeShapeModel.shape(in);
-        assertEquals(before.piece(PieceId.STATUS).box, after.piece(PieceId.STATUS).box);
-        assertEquals(layout, in.layout());
-    }
-
-    @Test
     public void theKeyboardsCardIsKnownWithoutBuildingTheShape() {
         for (LayoutStyle style : LayoutStyle.values()) for (KeyboardForm form : KeyboardForm.values())
             for (Edge status : Edge.values()) for (Edge apps : Edge.values())

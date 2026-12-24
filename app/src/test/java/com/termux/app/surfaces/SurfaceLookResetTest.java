@@ -24,10 +24,8 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /**
- * Choosing a Look on the editor's slider ({@link SurfacePresets#applyLook}) puts every surface
- * back on it: the keyboard card's Glass, Opacity, Tint and Keys included, and every Glass slider
- * position. Custom's contract is unchanged: this visit's Custom values come back on the move to
- * Custom ({@link SurfaceEditorController.SessionCustom}).
+ * Choosing a Look ({@link SurfacePresets#applyLook}) puts every surface back on it: the
+ * keyboard's Glass, Opacity, Tint and Keys included, and every Glass slider position.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -61,9 +59,7 @@ public class SurfaceLookResetTest {
     public void clearResetsEveryKeyboardOverrideToClears() {
         SurfacePresets.applyLook(preferences, mist);
         overrideTheKeyboardAndTheDock();
-        SurfaceEditorController.SessionCustom session = new SurfaceEditorController.SessionCustom();
 
-        session.leave(preferences);
         SurfacePresets.applyLook(preferences, clear);
 
         assertOnClear();
@@ -81,25 +77,6 @@ public class SurfaceLookResetTest {
         batch.applyToStore();
 
         assertOnClear();
-    }
-
-    @Test
-    public void customBringsThisVisitsOverridesBack() {
-        SurfacePresets.applyLook(preferences, clear);
-        overrideTheKeyboardAndTheDock();
-        String custom = AppearanceSnapshot.signatureOf(preferences);
-        SurfaceEditorController.SessionCustom session = new SurfaceEditorController.SessionCustom();
-
-        session.leave(preferences);
-        SurfacePresets.applyLook(preferences, clear);
-        assertOnClear();
-        session.enter(preferences);
-
-        assertEquals(custom, AppearanceSnapshot.signatureOf(preferences));
-        assertEquals(KEYS, preferences.getInAppKeyboardKeyOpacity());
-        assertEquals(KEYBOARD_GLASS, preferences.getSurfaceGlassPosition(SurfaceSlot.KEYBOARD));
-        assertFalse(preferences.isSurfaceInheriting(SurfaceSlot.KEYBOARD, SurfaceProperty.OPACITY));
-        assertEquals(KEYBOARD_OPACITY, preferences.getInAppKeyboardBackgroundOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
     }
 
     @Test
@@ -155,10 +132,6 @@ public class SurfaceLookResetTest {
             preferences.getInAppKeyboardKeyOpacity());
         assertEquals(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_BLUR_RADIUS,
             preferences.getInAppKeyboardBlurRadiusRaw());
-        // The Glass sliders read Clear's position back from the glass they now draw.
-        assertEquals(GlassControls.CLEAR, GlassControls.readBack(
-            preferences.getSurfaceGlassPosition(SurfaceSlot.KEYBOARD),
-            preferences.getInAppKeyboardBlurRadius(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()), preferences.getInAppKeyboardGrain(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId())));
         assertEquals(clear.values.get(TERMUX_APP.KEY_SURFACE_GLASS_VIBRANCY),
             preferences.getSurfaceGlassVibrancy());
         assertEquals(clear.values.get(TERMUX_APP.KEY_SURFACE_GLASS_SHINE),

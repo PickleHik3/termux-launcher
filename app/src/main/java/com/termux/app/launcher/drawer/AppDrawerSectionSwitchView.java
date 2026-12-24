@@ -19,7 +19,6 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
-import com.termux.app.surfaces.LegendSlider;
 
 /**
  * The Default drawer's section switch: a glass capsule holding the labels "Apps" and "Categories",
@@ -64,6 +63,8 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
     /** The label that is not selected: the ink at 65%. */
     private static final int OTHER_LABEL_ALPHA = 0xA6;
     private static final int OPAQUE = 255;
+    /** The launcher's disabled alpha, of 255. */
+    private static final int DISABLED_ALPHA = 97;
 
     private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -192,7 +193,7 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
      * launcher's disabled alpha, and taps do nothing.
      */
     public void setPagesActive(boolean active) {
-        float alpha = active ? 1f : LegendSlider.DISABLED_ALPHA / (float) OPAQUE;
+        float alpha = active ? 1f : DISABLED_ALPHA / (float) OPAQUE;
         if (isEnabled() != active) setEnabled(active);
         if (getAlpha() != alpha) setAlpha(alpha);
     }

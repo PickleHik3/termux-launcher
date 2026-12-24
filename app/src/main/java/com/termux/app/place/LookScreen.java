@@ -17,7 +17,7 @@ public final class LookScreen {
     }
 
     /**
-     * The page whose look the Appearance editor shows over {@code page}: Home for Home and for the
+     * The page whose look edit mode shows over {@code page}: Home for Home and for the
      * AI page, which wears Home's look (ADR 0025), while Home is shown ({@code homeShown}). With
      * no Home page (Use as Terminal only) the AI page stays {@link PageKind#ASSISTANT}: the look
      * it wears is the Global one, which no page card edits, so a page-led door opens the

@@ -17,7 +17,6 @@ import android.content.pm.ResolveInfo;
 import android.content.pm.ShortcutInfo;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -94,7 +93,6 @@ import com.termux.app.place.PlaceSizePreferences;
 import com.termux.app.place.ResolvedArrangement;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.SettingsRefreshScreen;
-import com.termux.app.surfaces.SurfaceEditorController;
 import com.termux.app.launcher.animation.LauncherTransitionController;
 import com.termux.app.launcher.az.AzBarHostGeometry;
 import com.termux.app.launcher.az.AzTabPolicy;
@@ -216,8 +214,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public static final String EXTRA_SURFACE_EDITOR_SECTION =
         "com.termux.app.extra.DOCK_TUNING_SECTION";
     /** Opens the wallpaper picker page over the live launcher: Settings' one "Appearance" door. */
-    /** With {@link #EXTRA_WALLPAPER_STYLE}: the launch came from Settings, so closing the surface returns there. */
-    public static final String EXTRA_APPEARANCE_FROM_SETTINGS = "com.termux.app.extra.APPEARANCE_FROM_SETTINGS";
     public static final String EXTRA_WALLPAPER_STYLE =
         "com.termux.app.extra.WALLPAPER_STYLE";
     /** Opens the extra-keys row editor over the live terminal, from Settings. */
@@ -969,13 +965,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private float mInAppKeyboardHeightDragStartY;
     private float mInAppKeyboardHeightDragStartScale;
     private float mInAppKeyboardUnscaledDragHeight;
-    /**
-     * The surface editor overlay. All of its UI, gestures and dirty tracking live in the
-     * controller; the activity lends it {@link SurfaceEditorHost} and keeps only the entry points.
-     */
-    private final SurfaceEditorController mSurfaceEditor =
-        new SurfaceEditorController(new SurfaceEditorHost(), LauncherSettings::applier);
-
     /** The Settings applier's way onto this screen while it is resumed ({@link LauncherSettings}). */
     private final SettingsRefreshScreen mSettingsScreen =
         new SettingsRefreshScreen(new SettingsRefreshHost());
@@ -1008,34 +997,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.surfaces.SurfaceLongPress mSurfaceLongPress =
         new com.termux.app.surfaces.SurfaceLongPress(new SurfaceLongPressHost());
 
-    /**
-     * The one Appearance surface (appearance-round-2026-10-04.md): Overview, Look, Layout and Icons
-     * as pages of a host view in the content, with the editor above lent to it. Every door opens
-     * it through {@link #openAppearanceSurface}.
-     */
-    private final com.termux.app.surfaces.AppearanceSurfaceController mAppearance =
-        new com.termux.app.surfaces.AppearanceSurfaceController(new AppearanceSurfaceHost(), mSurfaceEditor);
+    /** The first launch's wallpaper picker, on a page of its own. Edit mode's card builds its own. */
+    private final com.termux.app.chrome.wallpaper.WallpaperPickerSurface mPicker =
+        new com.termux.app.chrome.wallpaper.WallpaperPickerSurface(new PickerSurfaceHost());
 
     /**
-     * What the Overview opens with when the surface is opened again after Photo…: the centred slot
-     * and both pending choices, the framed photo among them. Read once, by the next Overview.
+     * What the picker opens with when it is built again after Photo…: the centred slot and both
+     * pending choices, the framed photo among them. Read once, by the next picker.
      */
-    @Nullable private com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState mOverviewRestore;
+    @Nullable private com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState mPickerRestore;
 
     /**
-     * The Appearance surface handed across a configuration relaunch (new wallpaper colours, the
-     * theme, the font scale), which Android does whether or not the surface is open.
+     * The first launch's picker handed across a configuration relaunch (new wallpaper colours, the
+     * theme, the font scale), which Android does whether or not it is open.
      */
-    private final com.termux.app.surfaces.AppearanceRelaunchHandover mAppearanceHandover =
-        new com.termux.app.surfaces.AppearanceRelaunchHandover();
-
-    /**
-     * Layout mode of the one editor: where a place's elements sit rather than how its surfaces
-     * look. {@link #mSurfaceEditor} hosts it, lending it the frame's canvas and the bottom area's
-     * tray; its session opens and closes with that editor.
-     */
-    private final com.termux.app.layouteditor.LayoutEditorController mLayoutEditor =
-        new com.termux.app.layouteditor.LayoutEditorController(new LayoutEditorHost());
+    private final com.termux.app.chrome.wallpaper.PickerHandover mPickerHandover =
+        new com.termux.app.chrome.wallpaper.PickerHandover();
 
     /**
      * Termux app shared preferences manager.
@@ -2092,7 +2069,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mIsActivityRecreated = savedInstanceState.getBoolean(ARG_ACTIVITY_RECREATED, false);
             mSetupCardsWereShowing = savedInstanceState.getBoolean(ARG_SETUP_CARDS_SHOWING, false);
             mPendingWallState = savedInstanceState;
-            mAppearanceHandover.take(savedInstanceState);
+            mPickerHandover.take(savedInstanceState);
             mVideoFramingTrip.restore(savedInstanceState);
         }
         // Delete ReportInfo serialized object files from cache older than 14 days
@@ -2130,10 +2107,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mEditWallpaper, mEditMode::wallpaperLooks);
         mEditMode.registerProvider(mWallpaperCard);
         mEditMode.registerCard(com.termux.app.things.ThingIds.WALLPAPER, mWallpaperCard);
-        // A draft an Appearance editor session left open is dropped before anything reads the
-        // look, unless a relaunch carries that session on.
-        com.termux.app.surfaces.AppearanceDraft.dropUnowned(mPreferences,
-            mAppearanceHandover.pending() != null);
         // Apply wallpaper or normal theme based on preference
         setActivityThemeAndWindow();
         super.onCreate(savedInstanceState);
@@ -2224,15 +2197,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The window's content root holds the shell and every overlay placed over it by absolute
         // geometry (the layout editor's frame, the hide zone, the dictation pill), so it stays left
         // to right in every locale. Reading-order overlays added here (help, tour, notices, the
-        // first-run card, the Appearance editor's panel) set the locale's direction on themselves.
+        // first-run card, edit mode's panel) set the locale's direction on themselves.
         View contentRoot = findViewById(android.R.id.content);
         if (contentRoot != null) contentRoot.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         // Load termux shared preferences
         // This will also fail if TermuxConstants.TERMUX_PACKAGE_NAME does not equal applicationId
         if (mPreferences == null) {
             mPreferences = buildPlaceScopedPreferences(true);
-            com.termux.app.surfaces.AppearanceDraft.dropUnowned(mPreferences,
-                mAppearanceHandover.pending() != null);
         }
         if (mPreferences == null) {
             // An AlertDialog should have shown to kill the app, so we don't continue running activity code
@@ -2810,9 +2781,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         refreshAppsIfLauncherCatalogChanged();
         getWindow().getDecorView().post(() -> LauncherCtlApiServer.getInstance().ensureStartedAsync(getApplicationContext()));
-        // An editor left open under another activity (the Keyboard theme page it opened) is the
-        // same session on the way back: restated, never closed or reverted.
-        mSurfaceEditor.onActivityStarted();
     }
 
     /**
@@ -3006,9 +2974,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The glass, the panes' lift and edit mode's Reading line hear it as a look change.
             if (mPreferences != null) trmxLooks().floorMoved();
         }
-        reopenAppearanceAfterRelaunch();
+        reopenPickerAfterRelaunch();
         reopenFramedVideoAfterRelaunch();
-        mNoticeSequence.onResume(mAppearance.isOpen() || mEditMode.isOpen());
+        mNoticeSequence.onResume(mPicker.isOpen() || mEditMode.isOpen());
         View nudgeContent = findViewById(android.R.id.content);
         if (nudgeContent != null && com.termux.app.setup.GlassResetNudgeCard.isDue(mPreferences))
             nudgeContent.post(this::showGlassResetNudgeIfDue);
@@ -3187,8 +3155,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             }
                         };
                     }
-                    @Override public boolean isAppearanceEditorOpen() {
-                        return mAppearance.isOpen() || mAppearanceHandover.pending() != null;
+                    @Override public boolean isWallpaperPickerOpen() {
+                        return mPicker.isOpen() || mPickerHandover.pending() != null;
                     }
                     @Override public android.app.Activity activity() {
                         return TermuxActivity.this;
@@ -3296,15 +3264,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mSetupPickerPhotoTrip;
 
     /**
-     * The wizard's Set an in-app wallpaper: the Appearance surface opens on the wallpaper picker.
-     * When the surface closes (and no photo pick is under way) the wizard comes back.
+     * The first launch's Photo: the picker opens on its own page. When it closes (and no photo
+     * pick is under way) the wizard comes back.
      */
     private void openWallpaperPickerForSetup() {
-        mAppearanceFromSettings = false;
-        mOverviewRestore = null;
-        // The wizard's trip comes back to the wizard, so it keeps the Appearance editor's picker
-        // whose close resumes it, Trmx or not.
-        resumeAppearanceWallpaper(null);
+        mPickerRestore = null;
+        View root = findViewById(R.id.activity_termux_root_view);
+        Runnable open = () -> {
+            if (isFinishing() || isDestroyed()) return;
+            mPicker.open();
+            if (!mPicker.isOpen()) resumeSetupWizardAfterPicker();
+        };
+        if (root != null) root.post(open);
+        else open.run();
     }
 
     /** Brings the wizard back from the picker once nothing of the picker trip is still running. */
@@ -3312,7 +3284,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mSetupWizard == null || !mSetupWizard.isSuspended() || mSetupPickerPhotoTrip) return;
         View root = findViewById(R.id.activity_termux_root_view);
         Runnable resume = () -> {
-            if (mSetupWizard != null && !mAppearance.isOpen()) mSetupWizard.resumeFromPicker();
+            if (mSetupWizard != null && !mPicker.isOpen()) mSetupWizard.resumeFromPicker();
         };
         if (root != null) root.post(resume);
         else resume.run();
@@ -3396,7 +3368,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void showExtraKeysMovedNoticeIfDue() {
         if (isFinishing() || isDestroyed() || mPreferences == null) return;
         if (mNoticeSequence.extraKeysBlockedByDockEditor(mDockThings.isOpen())) return;
-        if (mNoticeSequence.extraKeysBlocked(mAppearance.isOpen() || mEditMode.isOpen())) return;
+        if (mNoticeSequence.extraKeysBlocked(mPicker.isOpen() || mEditMode.isOpen())) return;
         if (!com.termux.app.settings.ExtraKeysMoved.mayShowNow(
                 com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences),
                 currentWallPage() == com.termux.app.page.PageKind.HOME,
@@ -4052,10 +4024,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private List<Object> mFrameGutterKey;
     /** Whether the terminal's backdrop view currently carries the Docked gutter glass. */
     private boolean mFrameGutterShown;
-    /**
-     * Whether the appearance editor holds the window opaque behind its scaled frame; the window
-     * background reset leaves the decor alone while it does.
-     */
     /** The glass drawable the gutter was last given, so a reset to a plain colour is told apart. */
     @Nullable private android.graphics.drawable.Drawable mFrameGutterDrawable;
 
@@ -4364,10 +4332,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override @Nullable public Drawable paneRimDrawable(float radiusPx) {
                 return mChrome.glass().rimDrawable(radiusPx);
-            }
-
-            @Override public boolean paneAttentionPulses() {
-                return !isLazyModeEnabled() && !ReducedMotion.isEnabled(TermuxActivity.this);
             }
 
             @Override @Nullable public Drawable paneGlassGrainLayer() {
@@ -5313,7 +5277,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void feedTerminalPlank(MotionEvent ev) {
         if (mPaneController == null || !isTerminalPaneGlassActive()) return;
-        if (mSheets.isAppDrawerEngaged() || mSurfaceEditor.isActive() || mSheets.isCommandPaletteOpen()) {
+        if (mSheets.isAppDrawerEngaged() || mPicker.isOpen() || mSheets.isCommandPaletteOpen()) {
             mPaneController.cancelPaneGlassTouch();
             return;
         }
@@ -5923,8 +5887,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if ((which & WallpaperManager.FLAG_SYSTEM) != 0) {
                     LifecycleTrail.activity("wallpaper-colours", "system wallpaper colours changed");
                     readSystemWallpaperHint(colors);
-                    // A relaunch for the new theme may follow: the wallpaper page's Done waits for it.
-                    mAppearance.onWallpaperColoursChanged();
+                    // A relaunch for the new theme may follow.
                 }
                 // The new id first, so nothing that runs from here on cuts a frame for the old one.
                 com.termux.app.chrome.WallpaperSourceFacts facts = refreshWallpaperSourceFacts();
@@ -6427,7 +6390,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Corners in dp as stored for the chrome on screen (-1 is the auto token). */
     private int chromeCornersDp() {
-        // Global's Corners as the Appearance editor sets them; the v1 store no longer moves.
+        // Global's Corners as edit mode sets them; the v1 store no longer moves.
         return mPreferences == null
             ? com.termux.app.look.StoredTrmxLookStore.DEFAULT_CORNER_DP
             : trmxLooks().cornerRadiusDp();
@@ -6443,7 +6406,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * A settle from {@code from} onto {@code to} that crosses between the halves of the wall while
      * Home's Style, Corners or Margin differ from the Terminal's: the chrome is dressed again as
-     * the Appearance editor dresses it for a Style change (a launch's dress, the dock and terminal
+     * edit mode dresses it for a Style change (a launch's dress, the dock and terminal
      * heights, the status bar, the keyboard and the dock's styling), now that every read above
      * answers for the arriving half. Nothing happens while the halves agree, which is every
      * install until the user sets Home apart.
@@ -7233,15 +7196,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mKeyboardBandAskedThisPass;
 
     /**
-     * True while the Look editor's Frost, Opacity or Tint thumb is down and its ticks are in
-     * flight ({@code SurfaceEditorController.Host#setGlassDragPreview}). Each tick then dresses
-     * the layers already up (their tint, opacity and grain) and nothing a tick cannot afford: no
-     * backdrop re-cut or refraction rebuild, no keyboard face sampling or palette, no full window
-     * bar refresh. The release clears it and asks for the full pass, which settles all of that once.
-     */
-    private boolean mGlassDragPreview;
-
-    /**
      * Whether the crossing under way has judged the keyboard's legends (KeyboardFaceJudging): on
      * its first frame that measured the keyboard's band, and again when a layout moves the band.
      * Cleared by any apply at rest, the landing's included.
@@ -7271,8 +7225,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.endSection();
         TermuxInAppKeyboard keyboard = mInAppKeyboard;
         if (keyboard == null || mChrome == null) return;
-        // Mid-drag the legends keep the inks they have: re-chosen per tick, every one re-sampled
-        // the band's rows and rebuilt the palette. The release's full pass chooses them once.
         // A crossing judges them once, on its first frame that measured the band, and again only
         // when a layout moves the band (its first frame can stand on the page it left), so a
         // keyboard it brings up rises in the inks it lands in; the landing's apply re-judges at
@@ -7288,13 +7240,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (crossing) {
             // No judging here: a look-only crossing drifts the legends between the two kept
             // palettes (beginLegendBlend); any other crossing takes the arriving page's once.
-            if (!mGlassDragPreview && !mKeyboardBlendOn) pushStoredKeyboardGlassFaces(keyboard);
+            if (!mKeyboardBlendOn) pushStoredKeyboardGlassFaces(keyboard);
             return;
         }
         boolean bandMoved = mKeyboardBandAskedThisPass
             && !mKeyboardBandRect.equals(mKeyboardFacesJudgedRect);
-        if (!com.termux.app.terminal.inappkeyboard.KeyboardFaceJudging.due(mGlassDragPreview,
-            crossing, mKeyboardFacesJudgedThisCrossing, bandMoved)) return;
+        if (!com.termux.app.terminal.inappkeyboard.KeyboardFaceJudging.due(crossing,
+            mKeyboardFacesJudgedThisCrossing, bandMoved)) return;
         if (!mKeyboardBandAskedThisPass) {
             if (com.termux.app.terminal.inappkeyboard.KeyboardFaceJudging.clearsWithoutBand(crossing))
                 keyboard.setGlassFaces(new int[0]);
@@ -7403,8 +7355,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean crossing = mPageSlide.running();
         if (!crossing) mKeyboardFacesJudgedThisCrossing = false;
         // Mid-crossing too: the ink names each stand-in reading once, so this is one judgment.
-        if (!com.termux.app.terminal.inappkeyboard.KeyboardFaceJudging.rejudgeDue(
-            mGlassDragPreview)) return;
         pushKeyboardGlassFaces(keyboard);
         if (crossing) mKeyboardFacesJudgedThisCrossing = true;
     }
@@ -9447,7 +9397,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mControlBarLayout != null) mControlBarLayout.ride(translationPx);
         }
         @Override public boolean othersOwnContainer() {
-            return mSheets.isAppDrawerEngaged() || mSurfaceEditor.isActive();
+            return mSheets.isAppDrawerEngaged() || mPicker.isOpen();
         }
     });
 
@@ -10061,7 +10011,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (sLiveActivity != null && sLiveActivity.get() == this) sLiveActivity = null;
         // The surface was handed on at the save; this activity's callbacks must not close it,
         // write its return place or end its session now.
-        mAppearance.onHostDestroyed();
+        mPicker.onHostDestroyed();
         mLiveWallpaperPage = null;
         mLiveWallpaperHost = null;
         mArrangementAutosaveHandler.removeCallbacks(mArrangementAutosave);
@@ -10174,18 +10124,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         savedInstanceState.putBoolean(ARG_SETUP_CARDS_SHOWING,
             mSetupWizard != null && mSetupWizard.isCardSheetShowing());
         if (mPaneWallController != null) mPaneWallController.onSaveInstanceState(savedInstanceState);
-        saveAppearanceRelaunch(savedInstanceState);
+        savePickerRelaunch(savedInstanceState);
         mVideoFramingTrip.save(savedInstanceState);
     }
 
     /**
-     * Hands the Appearance surface over to the activity a configuration relaunch builds next, if
+     * Hands the first launch's picker over to the activity a configuration relaunch builds next, if
      * it is open; else withdraws this activity's earlier handover. Every save does this, the one
      * at a stop included: a relaunch of a stopped activity (new wallpaper colours applied at
      * screen off) reuses the state saved at the stop.
      */
-    private void saveAppearanceRelaunch(@NonNull Bundle out) {
-        mAppearanceHandover.save(mAppearance.carry(), mAppearanceFromSettings, out);
+    private void savePickerRelaunch(@NonNull Bundle out) {
+        mPickerHandover.save(mPicker.carry(), out);
     }
 
     /**
@@ -10195,8 +10145,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void reopenFramedVideoAfterRelaunch() {
         if (!com.termux.app.chrome.wallpaper.VideoFramingTrip.reopenOnRestore(
-                mVideoFramingTrip.hasWaiting(), mAppearanceHandover.pending() != null,
-                mAppearance.isOpen())) return;
+                mVideoFramingTrip.hasWaiting(), mPickerHandover.pending() != null,
+                mPicker.isOpen())) return;
         View root = findViewById(R.id.activity_termux_root_view);
         Runnable open = () -> {
             if (isFinishing() || isDestroyed() || !mVideoFramingTrip.hasWaiting()) return;
@@ -10207,31 +10157,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The surface a relaunch interrupted opens again where it stood, its editor session
-     * continued, once the wall is built: on the first resume, since a stopped window is never
-     * laid out for the editor's frame. The handover stays this activity's until the open runs,
-     * so a relaunch that comes first passes it on.
+     * The picker a relaunch interrupted opens again where it stood, once the wall is built. The
+     * handover stays this activity's until the open runs, so a relaunch that comes first passes
+     * it on.
      */
-    private void reopenAppearanceAfterRelaunch() {
-        final com.termux.app.surfaces.AppearanceSurfaceController.Relaunch carried =
-            mAppearanceHandover.pending();
+    private void reopenPickerAfterRelaunch() {
+        final com.termux.app.chrome.wallpaper.WallpaperPickerSurface.Carried carried =
+            mPickerHandover.pending();
         if (carried == null)
             return;
-        final boolean fromSettings = mAppearanceHandover.pendingFromSettings();
         View root = findViewById(R.id.activity_termux_root_view);
-        // The first frame drawn is the editor as it stood, not the plain home with the editor
+        // The first frame drawn is the picker as it stood, not the plain home with the picker
         // cut in after: the window waits for it, with a time and a frame backstop.
         final com.termux.app.window.Hold reveal =
             com.termux.app.surfaces.RelaunchReveal.hold(mFrames, true);
         Runnable open = () -> {
-            if (isFinishing() || isDestroyed() || mAppearance.isOpen()
-                || !mAppearanceHandover.claim(carried)) {
+            if (isFinishing() || isDestroyed() || mPicker.isOpen() || !mPickerHandover.claim(carried)) {
                 if (reveal != null) reveal.signal();
                 return;
             }
-            if (mAppearance.reopen(carried, reveal == null ? null : reveal::signal))
-                mAppearanceFromSettings = fromSettings;
-            else {
+            if (!mPicker.reopen(carried, reveal == null ? null : reveal::signal)) {
                 if (reveal != null) reveal.signal();
                 resumeSetupWizardAfterPicker();
             }
@@ -10293,8 +10238,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mWallpaperFactsFile != null && !mWallpaperFactsFile.equals(getManagedWallpaperExactFile()))
             refreshWallpaperSourceFacts();
         mChrome.onConfigurationChanged();
-        // Layout mode's canvas defaults to the orientation the phone is in, so it turns with it.
-        mSurfaceEditor.onPlaceOrientationChanged();
         // The Home card edits the orientation in hand (ADR 0020 §13): its steppers turn with it.
         mEditMode.refreshFromOutside();
         scheduleOrientationGeometryPass();
@@ -10759,13 +10702,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTermuxTerminalViewClient.onReloadProperties();
     }
 
-    /**
-     * The theme this window wears: the stored {@code night-mode}, or the one the Appearance
-     * editor is previewing until its Done.
-     */
+    /** The theme this window wears: the stored {@code night-mode}, the phone's when there is none. */
     @NonNull
     private String effectiveNightMode() {
-        return com.termux.app.surfaces.ThemePreview.effective(mProperties.getNightMode());
+        String stored = mProperties.getNightMode();
+        return stored == null || stored.isEmpty()
+            ? com.termux.shared.termux.settings.properties.TermuxPropertyConstants.IVALUE_NIGHT_MODE_SYSTEM : stored;
     }
 
     private void setActivityThemeAndWindow() {
@@ -11501,7 +11443,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Whether the bar stands as Home's own: Home in front, no drawer or editor holding it. */
     private boolean azHomeAtRest() {
         return mControlBar != null && mControlBar.homeInFront()
-            && !mSheets.isAppDrawerEngaged() && !mSurfaceEditor.isActive()
+            && !mSheets.isAppDrawerEngaged() && !mPicker.isOpen()
             && !mDockThings.isOpen();
     }
 
@@ -11709,26 +11651,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private static long mixKey(long key, long value) {
         return key * 1_000_003L + value;
-    }
-
-    /**
-     * The Look editor's glass pass for one tick of a Frost, Opacity or Tint drag
-     * ({@link #mGlassDragPreview}): the dock's styling and one chrome apply, run now, in the
-     * frame's animation phase the editor's pass runs in, so the frame's own layout takes it.
-     * Left to the full pass the release asks for: marking the backdrops for a re-cut (the bakes
-     * are held, so a re-cut is a stand-in and a new refraction effect per tick) and the
-     * post-layout accessory render, a second whole apply for crops no tick moves.
-     */
-    private void applyGlassDragPreview() {
-        if (mChrome == null) return;
-        Trace.beginSection("Editor.glassDragTick");
-        try {
-            applyAppShelfStyling();
-            mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-            mFrames.flush("editor glass drag");
-        } finally {
-            Trace.endSection();
-        }
     }
 
     /** The glass the app menus and folder popups open on, by the dock's opacity, blur and tint. */
@@ -12633,7 +12555,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         intent.removeExtra(com.termux.app.surfaces.AppearanceEditorEntry.EXTRA_SHADER);
         intent.removeExtra(EXTRA_SURFACE_EDITOR);
         intent.removeExtra(EXTRA_SURFACE_EDITOR_SECTION);
-        intent.removeExtra(EXTRA_APPEARANCE_FROM_SETTINGS);
         intent.removeExtra(com.termux.app.surfaces.AppearanceEditorEntry.EXTRA_DOOR);
         // The door that sent it (a Settings row) names itself; anything else is the section intent.
         com.termux.app.surfaces.EditorDoor
@@ -12641,8 +12562,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .log(com.termux.app.surfaces.EditorCard.forKey(initialSection));
         // A shader door: the picker comes up and its live host opens that shader's editor.
         boolean shaderDoor = com.termux.app.chrome.wallpaper.ShaderEditorRequest.send(shader);
-        if (shaderDoor) resumeWallpaper(null);
-        else openAppearanceSurface(initialSection, null, null);
+        if (shaderDoor) openEditModeWallpaper(null);
+        else openSurfaceEditor(com.termux.app.surfaces.EditorCard.forKey(initialSection));
     }
 
     /** Settings' "Appearance" row: the launcher comes forward with the Appearance surface open. */
@@ -12650,7 +12571,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (intent == null || !intent.getBooleanExtra(EXTRA_WALLPAPER_STYLE, false))
             return;
         intent.removeExtra(EXTRA_WALLPAPER_STYLE);
-        intent.removeExtra(EXTRA_APPEARANCE_FROM_SETTINGS);
         com.termux.app.surfaces.EditorDoor.SECTION_INTENT.log(null);
         openAppearanceSurface();
     }
@@ -13207,7 +13127,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean showKeyboard() {
             // The in-app keyboard only: no path here reaches the system IME. One switched off
-            // stays off, as for the Appearance editor.
+            // stays off, as for edit mode.
             return raiseKeyboardForEditor();
         }
 
@@ -13253,10 +13173,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void onLeft() {
             sEditModeCarry = null;
             releaseRecreateGateAfterWallpaper();
+            if (mWidgetPaneController != null) mWidgetPaneController.onEditModeLeft();
             // The extra-keys notice the reset card's Open or the Dock's editing held back comes now.
             if (mNoticeSequence.onEditModeLeft()) retryExtraKeysMovedNotice();
             // Icon packs were applied live in edit mode (the dock followed, nothing else
-            // restyled): the one full restyle comes now, as the Appearance editor's does.
+            // restyled): the one full restyle comes now.
             if (mEditModeIconPackAppliedLive) {
                 mEditModeIconPackAppliedLive = false;
                 requestTermuxActivityStylingOnNextResume(TermuxActivity.this, false);
@@ -13317,7 +13238,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void changePicture() {
-                resumeWallpaper(null);
+                openEditModeWallpaper(null);
             }
 
             @Override public void setTheme(@NonNull String theme) {
@@ -13540,7 +13461,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * The Windows card's settings, written where Settings writes them: the pane look through its
      * preferences (the panes' listener dresses every pane again), the terminals' text look
-     * through the paths the Appearance editor takes, so every terminal follows at once.
+     * through the paths edit mode takes, so every terminal follows at once.
      */
     private final com.termux.app.editmode.CursorAndColours mEditModePanes =
         new com.termux.app.editmode.CursorAndColours(new com.termux.app.editmode.CursorAndColours.Host() {
@@ -13814,7 +13735,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         applyAppShelfPreferences();
                         break;
                     case DOCK_FORM:
-                        // As the Appearance editor's Style: stored, then the chrome dressed again from it.
+                        // As edit mode's Style: stored, then the chrome dressed again from it.
                         mPreferences.setLayoutStyle(DOCK_FLOATING.equals(value)
                             ? com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.FLOATING
                             : com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.DOCKED);
@@ -14053,49 +13974,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         };
 
-    /** The activity's half of the layout session's seam: the places and the chrome pass. */
-    private final class LayoutEditorHost
-            implements com.termux.app.layouteditor.LayoutEditorController.Host {
-        @NonNull @Override public Context context() {
-            return TermuxActivity.this;
-        }
-
-        @Nullable @Override public PlaceLayoutStore places() {
-            return placeLayoutStore();
-        }
-
-        @NonNull @Override public com.termux.app.page.PageKind placeOnScreen() {
-            return currentWallPlace();
-        }
-
-        @NonNull @Override public PlaceOrientation placeOrientation() {
-            return currentPlaceOrientation();
-        }
-
-        @Override public void applyPlaceArrangement() {
-            // The same pass a Layout page write comes back through: the layout is resolved once
-            // and every surface re-reads its part of it, with nothing recreated, so the editor
-            // stays open over the chrome it has just moved.
-            syncPlaceLayout();
-            mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-        }
-
-        @Override public void holdPaneWallOnPlace(
-                @NonNull com.termux.app.page.PageKind place, boolean held) {
-            if (mPaneWallController == null) return;
-            if (held) mPaneWallController.goTo(place, false);
-            mPaneWallController.setGesturesEnabled(!held);
-        }
-
-        // The editor's half slide: the wall slides inside the scaled container, gestures held.
-        @Override public void slidePaneWallToPlace(@NonNull com.termux.app.page.PageKind place) {
-            if (mPaneWallController == null) return;
-            startFirstShellWithoutHome();
-            mPaneWallController.goTo(place, true);
-            mPaneWallController.setGesturesEnabled(false);
-        }
-    }
-
     /** The activity's half of the long-press popup's seam: its views, its doors, its place. */
     private final class SurfaceLongPressHost
             implements com.termux.app.surfaces.SurfaceLongPress.Host {
@@ -14118,7 +13996,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean pressBlocked(float rawX, float rawY) {
             com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
-            return mSurfaceEditor.isActive() || isAppDrawerOpen()
+            return mPicker.isOpen() || isAppDrawerOpen()
                 || (mAzTabLayer != null && mAzTabLayer.isOnTab(rawX, rawY))
                 || (popups != null && popups.blocksPress(rawX, rawY));
         }
@@ -14129,8 +14007,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void openCard(@NonNull com.termux.app.surfaces.EditorDoor door,
                                        @Nullable Element bar) {
-            if (door.cardFor(null, null) == com.termux.app.surfaces.EditorCard.DOCK)
-                mSurfaceEditor.expandDockBar(bar);
             openSurfaceEditor(door.route(editorDoorPlace(), null));
         }
 
@@ -14207,407 +14083,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     }
 
-    /** The activity's half of the surface editor's seam: its views, its prefs, its render pipeline. */
-    private final class SurfaceEditorHost implements SurfaceEditorController.Host {
-        @NonNull @Override public Context context() {
-            return TermuxActivity.this;
-        }
-
-        @Nullable @Override public <T extends View> T findView(int viewId) {
-            return findViewById(viewId);
-        }
-
-        @Nullable @Override public TermuxAppSharedPreferences preferences() {
-            return mPreferences;
-        }
-
-        @NonNull @Override public PlaceLayout placeLayout() {
-            return arrangement().layout();
-        }
-
-        @NonNull @Override public com.termux.app.page.PageKind pageOnScreen() {
-            // The same page the Layout editor's session opens on for an unnamed place.
-            return currentWallPlace();
-        }
-
-        @Nullable @Override public java.util.List<com.termux.app.wall.WallPages.Page> wallPages() {
-            // The pages the scope chip counts (ADR 0015 §6).
-            return TermuxActivity.this.wallPages().pages();
-        }
-
-        @Override public int pageIdOnScreen() {
-            // The page in front: the Home page shown, or the Terminal's.
-            if (currentWallPlace() == com.termux.app.page.PageKind.HOME)
-                return mHomeSeam.pageInFront();
-            com.termux.app.wall.WallPages.Page terminal = TermuxActivity.this.wallPages().terminal();
-            return terminal == null ? -1 : terminal.id;
-        }
-
-        @Nullable @Override public com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard inAppKeyboard() {
-            return mInAppKeyboard;
-        }
-
-        @Override public boolean isInAppKeyboardShown() {
-            return TermuxActivity.this.isInAppKeyboardShown();
-        }
-
-        @Override public boolean showInAppKeyboardForEditor() {
-            // The editor's frame offers the keyboard as a tap target, so it is raised for the
-            // session as the editor's own (KeyboardOwner.Raiser.EDITOR); one switched off stays
-            // off, as it does for every other door.
-            return raiseKeyboardForEditor();
-        }
-
-        @Override public void hideInAppKeyboardForEditor() {
-            // Its eye in the Elements list: you put the keyboard away.
-            if (mInAppKeyboard != null)
-                mInAppKeyboard.hide(
-                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
-        }
-
-        @Override public void endInAppKeyboardForEditor() {
-            // At the session's end, Home with always on keeps it: it is the keyboard Home wants.
-            PlaceLayoutStore store = placeLayoutStore();
-            if (store != null && com.termux.app.place.PlaceKeyboard.editorEndKeepsKeyboard(mLastWallPage,
-                    store.isHomeKeyboardAlwaysOn()))
-                return;
-            endEditorKeyboard();
-        }
-
-        @Override public boolean isFloatingDock() {
-            return TermuxActivity.this.arrangement().floating();
-        }
-
-        @Override public int statusBarInsetTop() {
-            return mLastStatusBarInsetTop;
-        }
-
-        @Override public int themeColor(int attr, int fallbackRes) {
-            return getTermuxThemeColor(attr, fallbackRes);
-        }
-
-        @Override public void holdPaneWall(boolean held) {
-            if (mPaneWallController == null) return;
-            mPaneWallController.setGesturesEnabled(!held);
-        }
-
-        @Override public void onSystemImeRequested() {
-            dialogTakesSystemIme(true);
-        }
-
-        @Override public void onSystemImeReleased() {
-            dialogTakesSystemIme(false);
-        }
-
-        @Override public void applyTerminalSurfaceAppearance() {
-            TermuxActivity.this.applyTerminalSurfaceAppearance();
-        }
-
-        @Override public void editorSessionEnded() {
-            if (mWidgetPaneController != null) mWidgetPaneController.onEditorSessionEnded();
-            // The editor let go of the bar: the A–Z column reads Home's bar again.
-            placeAzColumnOverBar();
-        }
-
-        @Override public boolean isMinimalMode() {
-            return TermuxActivity.this.isMinimalMode();
-        }
-
-        @Override public void setMinimalMode(boolean minimal) {
-            TermuxActivity.this.setMinimalMode(minimal);
-        }
-
-        @Nullable @Override
-        public com.termux.app.surfaces.SurfaceEditorController.WidgetGlassDraft widgetGlassDraft() {
-            com.termux.app.launcher.widget.WidgetPaneController widgets = mWidgetPaneController;
-            if (widgets == null) return null;
-            return new com.termux.app.surfaces.SurfaceEditorController.WidgetGlassDraft() {
-                @Override public void followPage() { widgets.draftBuiltinGlassFollowsPage(); }
-                @Override public boolean isDirty() { return widgets.isBuiltinGlassDraftDirty(); }
-                @Override public void commit() { widgets.commitBuiltinGlassDraft(); }
-                @Override public void discard() { widgets.discardBuiltinGlassDraft(); }
-            };
-        }
-
-        @Override public void applyHomeSettings() {
-            TermuxActivity.this.applyHomeSettings();
-        }
-
-        @Override public void previewTheme(@NonNull String mode) {
-            TermuxThemeUtils.setAppNightMode(mode);
-            // On this activity, not by a recreate: AppCompat relaunches it only when the day or
-            // night it shows changes, and hands the mode to the next one, which then pins the
-            // same mode in its onCreate instead of relaunching a second time.
-            AppCompatActivityUtils.setNightMode(TermuxActivity.this, mode, true);
-        }
-
-        @Override public void commitTheme(@NonNull String mode) {
-            // The window wears it already: stored as Settings' row stores it, then an in-place
-            // restyle (shells' theme, the scheme) rather than another relaunch.
-            com.termux.app.settings.TermuxPropertiesFile.write(
-                com.termux.shared.termux.settings.properties.TermuxPropertyConstants.KEY_NIGHT_MODE,
-                mode);
-            requestTermuxActivityStylingOnNextResume(TermuxActivity.this, false);
-        }
-
-        @Override public void redressChrome() {
-            TermuxActivity.this.redressChromeFromState();
-            // Icon packs were applied live while the surface was open (the dock followed, nothing
-            // else restyled): the one full restyle comes now, the container back at full size.
-            if (mIconPackAppliedLive) {
-                mIconPackAppliedLive = false;
-                requestTermuxActivityStylingOnNextResume(TermuxActivity.this, false);
-            }
-        }
-
-        /**
-         * Icons mode's sheet content: the pack tiles and "Pinned app icons only". A pack applies
-         * to the preference and the artwork at once (the real dock in the frame shows it); the
-         * activity's restyle waits for the end of the session.
-         */
-        @Nullable @Override public com.termux.app.surfaces.AppearanceSurfaceController.Page createIconsContent() {
-            // The editor's listener for a tile row that changed height, set after the page exists.
-            final Runnable[] contentChanged = {null};
-            final com.termux.app.chrome.appearance.IconPackPage page =
-                new com.termux.app.chrome.appearance.IconPackPage(TermuxActivity.this,
-                    new com.termux.app.chrome.appearance.IconPackPage.Host() {
-                        @Override public void onApplied() {
-                            mIconPackAppliedLive = true;
-                        }
-
-                        @Override public void onContentChanged() {
-                            Runnable changed = contentChanged[0];
-                            if (changed != null) changed.run();
-                        }
-                    });
-            return new com.termux.app.surfaces.AppearanceSurfaceController.Page() {
-                // The page loaded itself when it was built: the mode's first onShown is that.
-                private boolean mFirstShown = true;
-
-                @NonNull @Override public View root() { return page.root(); }
-                @NonNull @Override public CharSequence title() { return page.title(); }
-                @Override public void onShown() {
-                    if (mFirstShown) {
-                        mFirstShown = false;
-                        return;
-                    }
-                    page.onShown();
-                }
-                @Override public void onHidden() { page.onHidden(); }
-                @Override public void release() { page.release(); }
-                @Override public void setOnContentChanged(@Nullable Runnable changed) {
-                    contentChanged[0] = changed;
-                }
-                @Override public int scrollPosition() { return page.tileScrollX(); }
-                @Override public void restoreScrollPosition(int px) { page.restoreTileScrollX(px); }
-            };
-        }
-
-        @Override public void refreshSurfaces() {
-            // A Frost, Opacity or Tint drag's tick: the release's full pass runs it once.
-            if (!mGlassDragPreview) TermuxActivity.this.refreshSurfaces();
-        }
-
-        @Override public void applyTerminalMotionLook() {
-            TermuxActivity.this.applyTrailStyleAndRetroEffect();
-            TermuxActivity.this.applyCursorTrailEnabledToPanes();
-        }
-
-        @Override public void refreshTerminalPalette() {
-            if (mTermuxTerminalSessionActivityClient != null)
-                mTermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded();
-        }
-
-        @Override public void applyGeometryPreview(boolean commit) {
-            // Home's Margin is the widget grid's rim: it moves with the slider, the caps settle
-            // with the release.
-            pushHomeMarginToWidgetGrid(commit);
-            // Without commit the dock/keyboard visuals still track the drag live; only the
-            // terminal resize (a SIGWINCH into the shell per reflow) waits for the release.
-            applyKeyboardGeometry(commit);
-            // Inner gap is the dividers' thickness: re-laid once, on the release.
-            mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-        }
-
-        @Override public void applyGlassPreview() {
-            if (mGlassDragPreview) {
-                applyGlassDragPreview();
-                return;
-            }
-            // A radius the editor settled on is simply a new key in the blur cache: obtain() fills
-            // it in the background without touching the radii already resident, so releasing a
-            // blur slider re-blurs only the one radius that moved rather than every surface's.
-            mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
-            // Styling only: this runs once per frame of a drag, and the full preference apply
-            // rebuilds the dock's whole app row.
-            applyAppShelfStyling();
-            mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
-        }
-
-        @Override public void setGlassDragPreview(boolean light) {
-            mGlassDragPreview = light;
-        }
-
-        @Override public void holdGlassFrameBakes(boolean held) {
-            if (mChrome != null) mChrome.blurCache().holdFrameBakes(held);
-        }
-
-        @Override public void retainGlassCapture(boolean retain) {
-            if (mChrome != null) mChrome.blurCache().retainCapture(retain);
-        }
-
-        @Override public boolean isGlassRefractionActive() {
-            return currentFancierGlassLook() != null;
-        }
-
-        @Override @NonNull
-        public com.termux.app.chrome.FancierGlassPolicy.Off glassRefractionOff() {
-            if (currentFancierGlassLook() != null)
-                return com.termux.app.chrome.FancierGlassPolicy.Off.NONE;
-            com.termux.app.chrome.FancierGlassPolicy.Off off =
-                com.termux.app.chrome.FancierGlassPolicy.off(Build.VERSION.SDK_INT,
-                    mPreferences != null && mPreferences.isFancierGlassEnabled(),
-                    shouldUseManagedWallpaperBlurSource(), isLazyModeEnabled());
-            // Off for none of the reasons a setting answers: say the phone.
-            return off == com.termux.app.chrome.FancierGlassPolicy.Off.NONE
-                ? com.termux.app.chrome.FancierGlassPolicy.Off.PHONE : off;
-        }
-
-        @Override @Nullable public int[] terminalFrameRectInRoot() {
-            View host = findViewById(R.id.terminal_surface_host);
-            View root = findViewById(R.id.terminal_root_container);
-            if (host == null || root == null || host.getVisibility() != View.VISIBLE
-                || host.getWidth() <= 0 || host.getHeight() <= 0)
-                return null;
-            // In the root container's own unscaled space: the editor scales that container, and a
-            // window location would fold the scale into a rect laid out without it.
-            int[] location = new int[2];
-            if (!com.termux.app.surfaces.SurfaceEditorController.offsetInRoot(host, root, location))
-                return null;
-            // The same two numbers the border overlay and the pane host are laid out with, so the
-            // editor's outline cannot disagree with the frame about where the frame is.
-            terminalFrameInsetsPx(mTmpFrameInsets);
-            int horizontal = mTmpFrameInsets[0];
-            int vertical = mTmpFrameInsets[1];
-            return new int[] {
-                location[0] + horizontal,
-                location[1] + vertical,
-                location[0] + host.getWidth() - horizontal,
-                location[1] + host.getHeight() - frontPageRoomPx() - vertical};
-        }
-
-        @Override public float terminalFrameCornerRadiusPx() {
-            return terminalEdgeCornerRadiusPx();
-        }
-
-        @Override public float keyboardSurfaceCornerRadiusPx() {
-            // The same call applyInAppKeyboardSurfaceState clips the surface with, uncapped by
-            // height for the same reason it is there: the keyboard is never short enough to need it.
-            return isInAppKeyboardCapsule()
-                ? resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE) : 0f;
-        }
-
-        @Nullable @Override
-        public com.termux.app.layouteditor.LayoutEditorController layoutEditor() {
-            return mLayoutEditor;
-        }
-
-        // Passthrough mode leaves the wallpaper to the system, outside the editor's scaled frame;
-        // for the editor's lifetime the frame paints it itself. Off the main thread.
-        @Nullable @Override public Drawable readEditorWallpaper() {
-            boolean passthrough = shouldUseWallpaperPassthroughMode();
-            Logger.logDebug(LOG_TAG, "Editor wallpaper: passthrough=" + passthrough);
-            if (!passthrough) return null;
-            Context context = TermuxActivity.this;
-            java.io.File exact =
-                com.termux.app.chrome.WallpaperPictureReader.managedWallpaperExactFile(context);
-            boolean managedOnScreen = com.termux.app.chrome.WallpaperPictureReader
-                .managedPictureOnScreen(context, mPreferences);
-            Logger.logDebug(LOG_TAG, "Editor wallpaper: managedOnScreen=" + managedOnScreen
-                + " exact=" + exact.isFile());
-            if (managedOnScreen) {
-                Drawable managed = decodeEditorWallpaper(exact);
-                if (managed != null) return managed;
-            }
-            try {
-                WallpaperManager manager = WallpaperManager.getInstance(context);
-                // A live wallpaper has no still to stand in for it; the system's stays.
-                if (manager.getWallpaperInfo() == null) {
-                    Drawable system = manager.getDrawable();
-                    Logger.logDebug(LOG_TAG, "Editor wallpaper: system drawable="
-                        + (system != null));
-                    if (system != null) {
-                        // Own the pixels, then let the manager drop its cached copy: a stale
-                        // cache is what made the lock screen's picture flash on later reads.
-                        Drawable owned = copyEditorWallpaper(system);
-                        manager.forgetLoadedWallpaper();
-                        return owned;
-                    }
-                }
-            } catch (Exception e) {
-                // No permission to read it, or no wallpaper service: try the launcher's own copy.
-                Logger.logDebug(LOG_TAG, "Editor wallpaper: system read failed: " + e);
-            }
-            Drawable fallback = exact.isFile() ? decodeEditorWallpaper(exact) : null;
-            Logger.logDebug(LOG_TAG, "Editor wallpaper: exact fallback=" + (fallback != null));
-            return fallback;
-        }
-
-        @NonNull
-        private Drawable copyEditorWallpaper(@NonNull Drawable source) {
-            try {
-                Bitmap from = source instanceof android.graphics.drawable.BitmapDrawable
-                    ? ((android.graphics.drawable.BitmapDrawable) source).getBitmap() : null;
-                if (from != null) {
-                    Bitmap copy = from.copy(Bitmap.Config.ARGB_8888, false);
-                    if (copy != null)
-                        return new android.graphics.drawable.BitmapDrawable(getResources(), copy);
-                }
-            } catch (RuntimeException | OutOfMemoryError e) {
-                // Keep the drawable as read.
-            }
-            return source;
-        }
-
-        @Nullable
-        private Drawable decodeEditorWallpaper(@NonNull java.io.File file) {
-            if (!file.isFile()) return null;
-            try {
-                BitmapFactory.Options bounds = new BitmapFactory.Options();
-                bounds.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
-                android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
-                int longSide = Math.max(metrics.widthPixels, metrics.heightPixels);
-                int sample = 1;
-                while (Math.max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= longSide)
-                    sample *= 2;
-                BitmapFactory.Options options = new BitmapFactory.Options();
-                options.inSampleSize = sample;
-                Bitmap bitmap = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
-                return bitmap == null ? null
-                    : new android.graphics.drawable.BitmapDrawable(getResources(), bitmap);
-            } catch (Exception | OutOfMemoryError e) {
-                return null;
-            }
-        }
-
-        @Override public int editorWallpaperDimColor() {
-            return wallGroundColor();
-        }
-
-        // Without storage permission the system's wallpaper cannot be read; its description is
-        // what the editor's page label stands on then, as Home's labels do.
-        @Override public int editorWallpaperHintColor() {
-            return resolveWallpaperHintColor();
-        }
-
-        // True where the system draws the wallpaper behind a translucent window (passthrough): the
-        // frame then paints a copy of it. Otherwise the container's own backdrop scales with it.
-        @Override public boolean editorPaintsWallpaper() {
-            return shouldUseWallpaperPassthroughMode();
-        }
-    }
-
     /**
      * Trmx's look model over the main preferences, built on first use; its changes (edit mode, an
      * outside write) re-dress the keyboard while the Trmx desktop is on.
@@ -14682,7 +14157,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mTrmxCornersWorn = corners;
                     if (mInAppKeyboard != null) mInAppKeyboard.onKeyCornersChanged();
                 }
-                // As the Appearance editor's glass preview: the keyboard's crop at its new blur,
+                // As edit mode's glass preview: the keyboard's crop at its new blur,
                 // then its material, before the next frame.
                 mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
                 mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME
@@ -15970,17 +15445,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.wall.WallPages.Page page = wallPages().assistant();
                 return page == null ? -1 : page.id;
             }
-
-            @NonNull @Override public java.util.List<Integer> homePageIds() {
-                refreshShownPageIds();
-                return mShownHomePageIds;
-            }
-
-            @Nullable @Override public String pageName(int pageId) {
-                com.termux.app.wall.WallPages pages = wallPages();
-                com.termux.app.wall.WallPages.Page page = pages.page(pageId);
-                return page == null ? null : com.termux.app.wall.PageNames.of(TermuxActivity.this, pages, page);
-            }
         });
     }
 
@@ -16260,7 +15724,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } else {
             widgets.restoreGridRows();
             store.setHomeKeyboardRows(0);
-            mSheets.alwaysOnNotice().withdraw();
         }
         if (mWidgetPaneController != null) mWidgetPaneController.redraw();
         return true;
@@ -16775,7 +16238,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         new java.util.concurrent.atomic.AtomicBoolean();
     private final Runnable mLayoutsRelayout = () -> {
         mLayoutsRelayoutPosted.set(false);
-        if (isFinishing() || isDestroyed() || mSurfaceEditor.isOpen()) return;
+        if (isFinishing() || isDestroyed()) return;
         applyKeyboardGeometry(true);
         mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
     };
@@ -16942,9 +16405,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     discardPendingVideoFraming();
                     return;
                 }
-                // Rebuilt with the Appearance surface handed on: its reopen builds the picker,
+                // Rebuilt with the first launch's picker handed on: its reopen builds the picker,
                 // which takes the answer.
-                if (mAppearanceHandover.pending() != null && !mAppearance.isOpen()) return;
+                if (mPickerHandover.pending() != null && !mPicker.isOpen()) return;
                 // Posted by the opener: results arrive while the activity is still coming back.
                 reopenPickerForFramedVideo();
                 return;
@@ -16956,7 +16419,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Opens the picker for a waiting framed video, through the door the step was entered by. */
     private void reopenPickerForFramedVideo() {
         mWallpaperDoorFromEditMode = mVideoFramingTrip.waitingFromEditMode();
-        resumeWallpaper(null);
+        openEditModeWallpaper(null);
     }
 
     /** The next Trmx picker opens over edit mode's Wallpaper card though edit mode is closed now. */
@@ -17056,8 +16519,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         }
         com.termux.app.chrome.wallpaper.WallpaperPickerPage live = mLiveWallpaperPage;
-        // The picker stayed up under the photo pick: the Appearance editor's, or edit mode's.
-        if (live != null && (mAppearance.isOpen() || mEditMode.isOpen())) {
+        // The picker stayed up under the photo pick: the first launch's, or edit mode's.
+        if (live != null && (mPicker.isOpen() || mEditMode.isOpen())) {
             live.takePhoto(slot != null ? slot : com.termux.app.chrome.wallpaper.WallpaperSlots.Slot.HOME,
                 photo);
             return;
@@ -17070,6 +16533,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             resumeSetupWizardAfterPicker();
             return;
         }
+        // Rebuilt during the framing with the first launch's picker handed on: its reopen (posted
+        // at the resume that follows this result) builds the page with the photo.
+        if (mPickerHandover.pending() != null && !mPicker.isOpen()) {
+            mPickerRestore = restore;
+            return;
+        }
         // The picker is edit mode's Wallpaper card, carried over a rebuild: the card's
         // picker takes the photo as its pick when it is built (the carried visit reopens first).
         if (photo != null) {
@@ -17077,14 +16546,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             openEditModeWallpaper(null);
             return;
         }
-        // Rebuilt during the framing with the surface handed on: its reopen (posted at the resume
-        // that follows this result) builds the page with the photo, the session continued.
-        if (mAppearanceHandover.pending() != null && !mAppearance.isOpen()) {
-            mOverviewRestore = restore;
-            return;
-        }
         // Posted by the opener: results arrive while the activity is still coming back to the front.
-        resumeWallpaper(restore);
+        openEditModeWallpaper(restore);
     }
 
     private int getCurrentSystemWallpaperId() {
@@ -17154,13 +16617,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Recreate only when the mode switched: the window theme changes with it. A wallpaper
         // applied while the mode is already on (the picker's Apply, `launcherctl wallpaper set`)
-        // re-styles in place; a recreate there closed an open Look editor and dropped a running
-        // X11 display pane.
+        // re-styles in place; a recreate there dropped a running X11 display pane.
         boolean modeSwitched = ChromePolicy.applyWallpaperModePreferences(preferences, enabled);
         requestTermuxActivityStylingOnNextResume(context, modeSwitched);
     }
 
-    /** The palette's Look and Termux:Styling's fallback: the Appearance editor, on the Global card. */
+    /** The palette's Look and Termux:Styling's fallback: edit mode, on the Global card. */
     private void openLookAndFeelSettings() {
         openSurfaceEditor(com.termux.app.surfaces.EditorCard.APPEARANCE);
     }
@@ -17200,11 +16662,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mTermuxTerminalViewClient.shareSessionTranscript();
                 return true;
             case CONTEXT_MENU_APPEARANCE_ID:
-                // The Terminal's card, on the Terminal half: the terminal is the thing held.
-                openSurfaceEditorOn(com.termux.app.surfaces.EditorDoor.TERMINAL_SHEET_APPEARANCE
-                        .route(currentWallPlace(), null),
-                    com.termux.app.surfaces.AppearanceEditorEntry
-                        .terminalMenuPlace(currentWallPlace()));
+                // The Terminal's card: the terminal is the thing held.
+                openSurfaceEditor(com.termux.app.surfaces.EditorDoor.TERMINAL_SHEET_APPEARANCE
+                    .route(currentWallPlace(), null));
                 return true;
             case CONTEXT_MENU_REMOVE_WALLPAPER_ID:
                 setWallpaperModeEnabled(this, !shouldUseWallpaperPassthroughMode());
@@ -18453,40 +17913,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                // Icons to Overview, an editor to Overview (after its unsaved-changes question),
-                // Overview to the launcher; spent on a hop that is playing.
-                return mAppearance.onBack();
+                return mPicker.onBack();
             }
             @Override public boolean isOpen() {
-                return mAppearance.isOpen();
+                return mPicker.isOpen();
             }
             @Override public boolean holdsUnsavedChanges() {
-                return mAppearance.holdsUnsavedChanges();
+                return mPicker.holdsUnsavedChanges();
             }
             @Override public void exitViews(@NonNull java.util.List<View> out) {
-                mAppearance.exitViews(out);
-            }
-            @Override public void exitStarted(long durationMs) {
-                mAppearance.exitStarted(durationMs);
+                mPicker.exitViews(out);
             }
             @Override public void askBeforeLeaving(@NonNull Runnable leave, @NonNull Runnable stay) {
-                mAppearance.askBeforeLeaving(leave, stay);
+                mPicker.askBeforeLeaving(leave, stay);
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                switch (reason) {
-                    case STOP:
-                        // The surface survives a stop; only the editor's borrowed status-pane
-                        // shape goes back.
-                        mAppearance.onStop();
-                        break;
-                    case HOME:
-                        // Back to the home screen means leaving the surface; a draft was asked
-                        // about first (askBeforeLeaving), so this closes without asking again.
-                        mAppearance.exitAnswered();
-                        break;
-                    default:
-                        break;
-                }
+                // It survives a stop (Android's photo picker is one). Home leaves it, a pending
+                // choice asked about first (askBeforeLeaving).
+                if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.HOME) mPicker.closeNow();
             }
         });
         // Last, so every surface above has had the stroke: on Home with always on, a typed
@@ -19742,10 +19186,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Workspace Trackpad's cursor hides while any layer is up (a sheet, the palette, the drawer,
-     * Overview, the Appearance editor). Called wherever a layer opens or closes: the typing claim
+     * Overview, edit mode). Called wherever a layer opens or closes: the typing claim
      * and the palette's and terminal sheet's doors, the palette's and the drawer's close landings,
-     * the actions sheet's open and close, the Add widget card's close, edit mode and the Appearance
-     * editor's open and close, and the sheets layer's children.
+     * the actions sheet's open and close, the Add widget card's close, edit
+     * mode's open and close, and the sheets layer's children.
      */
     private void syncTrackpadSheet() {
         if (mTilingDesktop == null) return;
@@ -20282,43 +19726,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * wraps a private handler that the terminal action sheet already invokes, so
      * the palette, a keybind, and a remote caller reach the same code.
      */
-    // Opens the Appearance editor, the one page every door leads to: the Settings row, the
-    // terminal menu, the corner tabs, a deep link, and the remote appearance.* actions. The
-    // wallpaper picker is no door of its own; the Appearance card's Wallpaper row raises it.
+    // Opens the one look editor, edit mode, which every door leads to: the Settings row, the
+    // terminal menu, a deep link, and the remote appearance.* actions.
     void openAppearanceSurface() {
-        mAppearanceFromSettings = false;
-        openAppearanceSurface(null, null, null);
-    }
-
-    private void openAppearanceSurface(@Nullable String section,
-            @Nullable com.termux.app.page.PageKind place,
-            @Nullable com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState restore) {
-        mOverviewRestore = restore;
-        // The wall has to be built before the editor can be held on a place, and a cold start
-        // delivers the intent while the root view is still being laid out.
-        View root = findViewById(R.id.activity_termux_root_view);
-        Runnable open = () -> {
-            if (isFinishing() || isDestroyed()) return;
-            // The setup cards and the editor's card sheet never stand over each other.
-            if (mSetupWizard != null) mSetupWizard.stepAsideForEditor();
-            com.termux.app.surfaces.EditorCard card =
-                com.termux.app.surfaces.EditorCard.forKey(section);
-            // There is one look editor: edit mode, on the card that matches.
-            mEditMode.open(com.termux.app.editmode.AppearanceDoorMap.cardFor(card));
-        };
-        if (root != null) root.post(open);
-        else open.run();
-    }
-
-    /**
-     * The editor opens on the Global card with the picker over it: for a Wallpaper door
-     * ({@code restore} null), or when the picker's Photo… came back and the session it interrupted
-     * could not be carried ({@code restore} as its pending choice).
-     */
-    private void resumeWallpaper(
-            @Nullable com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState restore) {
-        // Every Wallpaper door is edit mode's Wallpaper card with the picker over it.
-        openEditModeWallpaper(restore);
+        openSurfaceEditor((com.termux.app.surfaces.EditorCard) null);
     }
 
     /**
@@ -20328,8 +19739,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void openEditModeWallpaper(
             @Nullable com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState restore) {
-        mAppearanceFromSettings = false;
-        mAppearance.releasePrepared();
         View root = findViewById(R.id.activity_termux_root_view);
         Runnable open = () -> {
             if (isFinishing() || isDestroyed()) return;
@@ -20352,17 +19761,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final class WallpaperCardHost
             implements com.termux.app.chrome.wallpaper.WallpaperCard.Host {
         @Override public void buildPicker(
-                @NonNull com.termux.app.surfaces.AppearanceSurfaceController.Navigator navigator,
-                @NonNull java.util.function.Consumer<com.termux.app.surfaces.AppearanceSurfaceController.OverviewPage> ready) {
-            // The page the Appearance editor hosts, built the same way and bare (no frame of its own).
-            mOverviewRestore = mEditModePickerRestore;
+                @NonNull com.termux.app.chrome.wallpaper.PickerNavigator navigator,
+                @NonNull java.util.function.Consumer<com.termux.app.chrome.wallpaper.PickerPage> ready) {
+            mPickerRestore = mEditModePickerRestore;
             mEditModePickerRestore = null;
             // A photo waiting for the card's picker: the page opens on it and tries it.
-            if (mOverviewRestore == null && mWaitingPhoto != null) {
-                mOverviewRestore = mWaitingPhoto;
+            if (mPickerRestore == null && mWaitingPhoto != null) {
+                mPickerRestore = mWaitingPhoto;
                 mWaitingPhoto = null;
             }
-            new AppearanceSurfaceHost().createOverview(navigator, null, true, ready);
+            buildWallpaperPicker(navigator, true, ready);
         }
 
         @Override public void mount(@Nullable View view) {
@@ -20384,306 +19792,202 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override @NonNull public com.termux.app.chrome.wallpaper.CardRows rows() { return com.termux.app.editmode.EditRows.KIT; }
     }
 
-    /** The Appearance editor's picker, for the setup wizard's own trip. */
-    private void resumeAppearanceWallpaper(
-            @Nullable com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState restore) {
-        mAppearanceFromSettings = false;
-        // A picker prepared for a fresh door has no pending photo to restore.
-        if (restore != null)
-            mAppearance.releasePrepared();
-        mOverviewRestore = restore;
-        View root = findViewById(R.id.activity_termux_root_view);
-        Runnable open = () -> {
-            if (!isFinishing() && !isDestroyed())
-                mAppearance.resumeWallpaper();
-        };
-        if (root != null) root.post(open);
-        else open.run();
-    }
-
     /** The wallpaper picker's sides, as a relaunch carries them. */
     private static final String WALLPAPER_SIDE_PHOTO = "PHOTO";
     private static final String WALLPAPER_SIDE_LIVE = "LIVE";
 
     /**
-     * A menu has gone: a picker its Wallpaper row prepared and no door took is let go. Posted on
-     * the root like {@link #resumeWallpaper}'s open, so the door the row ran is served first.
+     * Builds the wallpaper picker, reading what it needs off the main thread. {@code bare}: edit
+     * mode's Wallpaper card holds it, with no bar of its own.
      */
-    private void releasePreparedWallpaper() {
-        View root = findViewById(R.id.activity_termux_root_view);
-        if (root != null) root.post(mAppearance::releasePrepared);
-        else mAppearance.releasePrepared();
+    private void buildWallpaperPicker(
+            @NonNull com.termux.app.chrome.wallpaper.PickerNavigator navigator, boolean bare,
+            @NonNull java.util.function.Consumer<com.termux.app.chrome.wallpaper.PickerPage> ready) {
+        final com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState restore = mPickerRestore;
+        mPickerRestore = null;
+        final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Slots systemSlots =
+            com.termux.app.chrome.wallpaper.WallpaperPickerPage.systemSlots(TermuxActivity.this);
+        // Under edit mode a Home photo previews on the live screen and is set on Done.
+        final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Slots slots =
+            mEditMode.isOpen() && mEditWallpaper != null
+                ? mEditWallpaper.slots(TermuxActivity.this, systemSlots) : systemSlots;
+        final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Io io =
+            com.termux.app.chrome.wallpaper.WallpaperPickerPage.Io.background();
+        // Everything the page opens with is read here, off the main thread: the slots (binder
+        // calls) and the recent photos.
+        io.run(() -> {
+            // A fresh page has no pending photo: any left were from a return that never came.
+            if (restore == null) {
+                com.termux.app.chrome.wallpaper.WallpaperSlots.clearPendingPhotos(TermuxActivity.this);
+            }
+            return com.termux.app.chrome.wallpaper.WallpaperPickerPage.load(slots);
+        }, loaded -> {
+            // A build the picker has since replaced or closed touches nothing shared.
+            if (!navigator.isLive()) {
+                io.shutdown();
+                return;
+            }
+            if (loaded == null || isFinishing() || isDestroyed()) {
+                io.shutdown();
+                navigator.close();
+                return;
+            }
+            final com.termux.app.chrome.wallpaper.WallpaperPickerPage picker =
+                new com.termux.app.chrome.wallpaper.WallpaperPickerPage(TermuxActivity.this,
+                    slots, overviewListener(), navigator::close,
+                    restore, new com.termux.app.chrome.wallpaper.WallpaperThumbs(), loaded, io);
+            // Photo | Video | Shader above the picker where motion can run; the sheet frames the host.
+            final com.termux.app.chrome.wallpaper.WallpaperLiveHost liveHost =
+                new com.termux.app.chrome.wallpaper.WallpaperLiveHost(TermuxActivity.this, picker,
+                    () -> applyHomeWallpaperInPlace(true));
+            liveHost.setHeldReasonSource(() -> mScene == null ? null : mScene.heldReason());
+            liveHost.setPageLeftOfHomeSource(
+                () -> mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0);
+            liveHost.setVideoFramingDoor(TermuxActivity.this::launchVideoFraming);
+            liveHost.setVideoSource(new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource() {
+                @Override
+                public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result importFile(android.content.Context c, android.net.Uri u) {
+                    return importFile(c, u, f -> { });
+                }
+
+                @Override
+                public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result importFile(android.content.Context c, android.net.Uri u,
+                        com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Progress p) {
+                    com.termux.app.chrome.scene.VideoImport.Result r = com.termux.app.chrome.scene.VideoImport.importFile(c, u, p::onProgress);
+                    return new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result(r.ok, r.name, r.hint, r.error);
+                }
+
+                @Override
+                public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result importInto(android.content.Context c, android.net.Uri u,
+                        com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Progress p, File into) {
+                    com.termux.app.chrome.scene.VideoImport.Result r = com.termux.app.chrome.scene.VideoImport.importFile(c, u, p::onProgress, into);
+                    return new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result(r.ok, r.name, r.hint, r.error);
+                }
+
+                @Override
+                public com.termux.app.chrome.scene.VideoVariants.State state(android.content.Context c) {
+                    return com.termux.app.chrome.scene.VideoVariants.state(c);
+                }
+
+                @Override
+                public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result prepareRate(android.content.Context c, int hz,
+                        com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Progress p,
+                        java.util.concurrent.atomic.AtomicBoolean cancel) {
+                    com.termux.app.chrome.scene.VideoVariants.Result r =
+                        com.termux.app.chrome.scene.VideoVariants.prepare(c, hz, p::onProgress, cancel);
+                    return new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result(r.ok, null, null, r.error);
+                }
+            });
+            // The shader's Colours field asks for the system keyboard as the cards' fields do.
+            liveHost.setImeHooks(() -> dialogTakesSystemIme(true), () -> dialogTakesSystemIme(false));
+            // In the card: the live screen is the preview, so a pick is tried at once and each
+            // video or shader preview is one Undo step.
+            if (bare) {
+                picker.forCard();
+                liveHost.forCard(com.termux.app.editmode.EditRows.KIT, TermuxActivity.this::openLiveBlurSetting);
+                // A photo that came back while this page was loading is its pick.
+                com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState waiting = mWaitingPhoto;
+                mWaitingPhoto = null;
+                if (waiting != null) {
+                    com.termux.app.chrome.wallpaper.WallpaperSlots.Choice picked =
+                        waiting.centred == com.termux.app.chrome.wallpaper.WallpaperSlots.Slot.LOCK
+                            ? waiting.pendingLock : waiting.pendingHome;
+                    // A return state without a pending photo for its slot has nothing to try.
+                    if (picked != null && picked.photoFile != null) {
+                        picker.takePhoto(waiting.centred, picked.photoFile);
+                    }
+                }
+                if (mEditWallpaper != null) {
+                    liveHost.setStepRecorder(mEditWallpaper::recordMotion);
+                    mEditWallpaper.setPhotoTries(liveHost.photoTries());
+                }
+            }
+            final com.termux.app.chrome.wallpaper.WallpaperSheet shell = bare ? null
+                : new com.termux.app.chrome.wallpaper.WallpaperSheet(TermuxActivity.this, navigator,
+                    liveHost.root());
+            mLiveWallpaperPage = picker;
+            mLiveWallpaperHost = liveHost;
+            // A framed video whose picker was let go meanwhile: this one takes it, on Video.
+            takeWaitingFramedVideo(liveHost);
+            ready.accept(new com.termux.app.chrome.wallpaper.PickerPage() {
+                @NonNull @Override public View root() { return bare ? liveHost.root() : shell.root(); }
+                @Override public void onShown() { picker.onShown(); liveHost.onShown(); }
+                @Override public void onHidden() { picker.onHidden(); }
+                @Override public void onLeaving() { liveHost.onLeaving(); }
+                @Override public void release() {
+                    if (mLiveWallpaperPage == picker) {
+                        mLiveWallpaperPage = null;
+                        // The visit is over: the next one asks its own page.
+                        mFramedForLauncherAlone = false;
+                    }
+                    if (mLiveWallpaperHost == liveHost) mLiveWallpaperHost = null;
+                    liveHost.release();
+                    picker.release();
+                }
+                @Override public boolean consumeBack() { return liveHost.consumeBack(); }
+                // Opened onto Live (a scene in use), the Photo picker is GONE and its centred
+                // card never sizes: waiting on it left the sheet invisible over the editor.
+                @Override public void whenReady(@NonNull Runnable ready) {
+                    if (liveHost.showingLive()) ready.run();
+                    else picker.whenReady(ready);
+                }
+                // Photo | Live and the scenes' scroll, carried over a recolour relaunch.
+                @Nullable @Override public String shownSide() {
+                    return liveHost.showingLive() ? WALLPAPER_SIDE_LIVE : WALLPAPER_SIDE_PHOTO;
+                }
+                @Override public int sideScrollY() { return liveHost.gridScrollY(); }
+                @Override public int sideScrollX() { return liveHost.gridScrollX(); }
+                @Override public void restoreSide(@NonNull String side, int scrollX, int scrollY) {
+                    liveHost.restoreSide(WALLPAPER_SIDE_LIVE.equals(side), scrollX, scrollY);
+                }
+                // In the card a photo is tried at once and set by the wallpaper's Done, so only the
+                // previewed video, shader or Back to Photo is the page's to commit.
+                @Override public boolean hasPendingChanges() {
+                    return (!bare && picker.hasPendingChanges()) || liveHost.hasPendingChanges();
+                }
+                // The Photo picker's choice first, then the previewed video or shader; both finish before done.
+                @Override public void commit(@NonNull Runnable done, @NonNull Runnable failed) {
+                    if (bare) liveHost.commit(done, failed);
+                    else picker.commit(() -> liveHost.commit(done, failed), failed);
+                }
+                @Override public int contentHeightPx(int widthPx) { return liveHost.contentHeightPx(widthPx); }
+                @Override public boolean showsPhoto() { return !liveHost.showingLive(); }
+                @Nullable @Override public View trailingRow() { return bare ? liveHost.trailingRow() : null; }
+                @Override public void setContentChangedListener(@Nullable Runnable listener) {
+                    liveHost.setContentChangedListener(listener);
+                }
+                @Override public boolean awaitingResult() { return liveHost.awaitingResult(); }
+                @Override public boolean tookFramedVideo() { return liveHost.tookFramedVideo(); }
+            });
+        });
     }
 
-    /** The activity's half of the Appearance surface's seam: its content, its backdrop, its pages. */
-    private final class AppearanceSurfaceHost
-            implements com.termux.app.surfaces.AppearanceSurfaceController.Host {
+    /** The first launch's picker stands in this window. */
+    private final class PickerSurfaceHost
+            implements com.termux.app.chrome.wallpaper.WallpaperPickerSurface.Host {
         @NonNull @Override public Context context() {
             return TermuxActivity.this;
-        }
-
-        @Override public boolean pickerStandsAlone() {
-            return mSetupWizard != null && mSetupWizard.isSuspended();
         }
 
         @Nullable @Override public ViewGroup content() {
             return com.termux.app.window.WindowLayers.windowRoot(TermuxActivity.this);
         }
 
-        @Override public void createOverview(
-                @NonNull com.termux.app.surfaces.AppearanceSurfaceController.Navigator navigator,
-                @Nullable String centredSlot,
-                @NonNull java.util.function.Consumer<com.termux.app.surfaces.AppearanceSurfaceController.OverviewPage> ready) {
-            createOverview(navigator, centredSlot, false, ready);
+        @Override public void build(@NonNull com.termux.app.chrome.wallpaper.PickerNavigator navigator,
+                @NonNull java.util.function.Consumer<com.termux.app.chrome.wallpaper.PickerPage> ready) {
+            buildWallpaperPicker(navigator, false, ready);
         }
 
-        /** {@code bare}: edit mode's Wallpaper card holds the picker, with no frame or bar of its own. */
-        void createOverview(
-                @NonNull com.termux.app.surfaces.AppearanceSurfaceController.Navigator navigator,
-                @Nullable String centredSlot, boolean bare,
-                @NonNull java.util.function.Consumer<com.termux.app.surfaces.AppearanceSurfaceController.OverviewPage> ready) {
-            final com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState restore = mOverviewRestore;
-            mOverviewRestore = null;
-            final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Slots systemSlots =
-                com.termux.app.chrome.wallpaper.WallpaperPickerPage.systemSlots(TermuxActivity.this);
-            // Under edit mode a Home photo previews on the live screen and is set on Done.
-            final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Slots slots =
-                mEditMode.isOpen() && mEditWallpaper != null
-                    ? mEditWallpaper.slots(TermuxActivity.this, systemSlots) : systemSlots;
-            final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Io io =
-                com.termux.app.chrome.wallpaper.WallpaperPickerPage.Io.background();
-            // Everything the page opens with is read here, off the main thread: the slots (binder
-            // calls) and the recent photos.
-            io.run(() -> {
-                // A fresh page has no pending photo: any left were from a return that never came.
-                if (restore == null) {
-                    com.termux.app.chrome.wallpaper.WallpaperSlots.clearPendingPhotos(TermuxActivity.this);
-                }
-                return com.termux.app.chrome.wallpaper.WallpaperPickerPage.load(slots);
-            }, loaded -> {
-                // A build the picker has since replaced or closed touches nothing shared.
-                if (!navigator.isLive()) {
-                    io.shutdown();
-                    return;
-                }
-                if (loaded == null || isFinishing() || isDestroyed()) {
-                    io.shutdown();
-                    navigator.close();
-                    return;
-                }
-                // A photo's return state wins; else the card the surface remembers, nothing pending.
-                com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState start = restore;
-                com.termux.app.chrome.wallpaper.WallpaperSlots.Slot remembered =
-                    wallpaperSlotNamed(centredSlot);
-                if (start == null && remembered != null) {
-                    start = com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState
-                        .centredOn(remembered, loaded);
-                }
-                final com.termux.app.chrome.wallpaper.WallpaperPickerPage picker =
-                    new com.termux.app.chrome.wallpaper.WallpaperPickerPage(TermuxActivity.this,
-                        slots, overviewListener(), navigator::close,
-                        start, new com.termux.app.chrome.wallpaper.WallpaperThumbs(), loaded, io);
-                // The picker's frame over the editor: back to the editor, and the editor's Done.
-                // Photo | Video | Shader above the picker where motion can run; the sheet frames the host.
-                final com.termux.app.chrome.wallpaper.WallpaperLiveHost liveHost =
-                    new com.termux.app.chrome.wallpaper.WallpaperLiveHost(TermuxActivity.this, picker,
-                        () -> applyHomeWallpaperInPlace(true));
-                liveHost.setHeldReasonSource(() -> mScene == null ? null : mScene.heldReason());
-                liveHost.setPageLeftOfHomeSource(
-                    () -> mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0);
-                liveHost.setVideoFramingDoor(TermuxActivity.this::launchVideoFraming);
-                liveHost.setVideoSource(new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource() {
-                    @Override
-                    public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result importFile(android.content.Context c, android.net.Uri u) {
-                        return importFile(c, u, f -> { });
-                    }
-
-                    @Override
-                    public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result importFile(android.content.Context c, android.net.Uri u,
-                            com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Progress p) {
-                        com.termux.app.chrome.scene.VideoImport.Result r = com.termux.app.chrome.scene.VideoImport.importFile(c, u, p::onProgress);
-                        return new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result(r.ok, r.name, r.hint, r.error);
-                    }
-
-                    @Override
-                    public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result importInto(android.content.Context c, android.net.Uri u,
-                            com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Progress p, File into) {
-                        com.termux.app.chrome.scene.VideoImport.Result r = com.termux.app.chrome.scene.VideoImport.importFile(c, u, p::onProgress, into);
-                        return new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result(r.ok, r.name, r.hint, r.error);
-                    }
-
-                    @Override
-                    public com.termux.app.chrome.scene.VideoVariants.State state(android.content.Context c) {
-                        return com.termux.app.chrome.scene.VideoVariants.state(c);
-                    }
-
-                    @Override
-                    public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result prepareRate(android.content.Context c, int hz,
-                            com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Progress p,
-                            java.util.concurrent.atomic.AtomicBoolean cancel) {
-                        com.termux.app.chrome.scene.VideoVariants.Result r =
-                            com.termux.app.chrome.scene.VideoVariants.prepare(c, hz, p::onProgress, cancel);
-                        return new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result(r.ok, null, null, r.error);
-                    }
-                });
-                // The editor's Colours field asks for the system keyboard as the cards' fields do.
-                final SurfaceEditorHost ime = new SurfaceEditorHost();
-                liveHost.setImeHooks(ime::onSystemImeRequested, ime::onSystemImeReleased);
-                // In the card: the live screen is the preview, so a pick is tried at once and each
-                // video or shader preview is one Undo step.
-                if (bare) {
-                    picker.forCard();
-                    liveHost.forCard(com.termux.app.editmode.EditRows.KIT, TermuxActivity.this::openLiveBlurSetting);
-                    // A photo that came back while this page was loading is its pick.
-                    com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState waiting = mWaitingPhoto;
-                    mWaitingPhoto = null;
-                    if (waiting != null) {
-                        com.termux.app.chrome.wallpaper.WallpaperSlots.Choice picked =
-                            waiting.centred == com.termux.app.chrome.wallpaper.WallpaperSlots.Slot.LOCK
-                                ? waiting.pendingLock : waiting.pendingHome;
-                        // A return state without a pending photo for its slot has nothing to try.
-                        if (picked != null && picked.photoFile != null) {
-                            picker.takePhoto(waiting.centred, picked.photoFile);
-                        }
-                    }
-                    if (mEditWallpaper != null) {
-                        liveHost.setStepRecorder(mEditWallpaper::recordMotion);
-                        mEditWallpaper.setPhotoTries(liveHost.photoTries());
-                    }
-                }
-                final com.termux.app.surfaces.WallpaperSheet shell = bare ? null
-                    : new com.termux.app.surfaces.WallpaperSheet(TermuxActivity.this, navigator,
-                        liveHost.root());
-                mLiveWallpaperPage = picker;
-                mLiveWallpaperHost = liveHost;
-                // A framed video whose picker was let go meanwhile: this one takes it, on Video.
-                takeWaitingFramedVideo(liveHost);
-                ready.accept(new com.termux.app.surfaces.AppearanceSurfaceController.OverviewPage() {
-                    @NonNull @Override public View root() { return bare ? liveHost.root() : shell.root(); }
-                    @NonNull @Override public CharSequence title() { return picker.title(); }
-                    @Override public void onShown() { picker.onShown(); liveHost.onShown(); }
-                    @Override public void onHidden() { picker.onHidden(); }
-                    @Override public void release() {
-                        if (mLiveWallpaperPage == picker) {
-                            mLiveWallpaperPage = null;
-                            // The visit is over: the next one asks its own page.
-                            mFramedForLauncherAlone = false;
-                        }
-                        if (mLiveWallpaperHost == liveHost) mLiveWallpaperHost = null;
-                        liveHost.release();
-                        picker.release();
-                    }
-                    @Override public boolean consumeBack() { return liveHost.consumeBack(); }
-                    @Override public void holdBusy(boolean held) { picker.holdBusy(held); }
-                    @Nullable @Override public String centredSlotName() { return picker.centredSlot().name(); }
-                    // Opened onto Live (a scene in use), the Photo picker is GONE and its centred
-                    // card never sizes: waiting on it left the sheet invisible over the editor.
-                    @Override public void whenReady(@NonNull Runnable ready) {
-                        if (liveHost.showingLive()) ready.run();
-                        else picker.whenReady(ready);
-                    }
-                    // Photo | Live and the scenes' scroll, carried over a recolour relaunch.
-                    @Nullable @Override public String shownSide() {
-                        return liveHost.showingLive() ? WALLPAPER_SIDE_LIVE : WALLPAPER_SIDE_PHOTO;
-                    }
-                    @Override public int sideScrollY() { return liveHost.gridScrollY(); }
-                    @Override public int sideScrollX() { return liveHost.gridScrollX(); }
-                    @Override public void restoreSide(@NonNull String side, int scrollX, int scrollY) {
-                        liveHost.restoreSide(WALLPAPER_SIDE_LIVE.equals(side), scrollX, scrollY);
-                    }
-                    @Override public void restoreSide(@NonNull String side, int scrollY) {
-                        liveHost.restoreSide(WALLPAPER_SIDE_LIVE.equals(side), scrollY);
-                    }
-                    // In the card a photo is tried at once and set by the wallpaper's Done, so only the
-                    // previewed video, shader or Back to Photo is the page's to commit.
-                    @Override public boolean hasPendingChanges() {
-                        return (!bare && picker.hasPendingChanges()) || liveHost.hasPendingChanges();
-                    }
-                    // The Photo picker's choice first, then the previewed video or shader; both finish before done.
-                    @Override public void commit(@NonNull Runnable done, @NonNull Runnable failed) {
-                        if (bare) liveHost.commit(done, failed);
-                        else picker.commit(() -> liveHost.commit(done, failed), failed);
-                    }
-                    @Override public int contentHeightPx(int widthPx) { return liveHost.contentHeightPx(widthPx); }
-                    @Override public boolean showsPhoto() { return !liveHost.showingLive(); }
-                    @Nullable @Override public View trailingRow() { return bare ? liveHost.trailingRow() : null; }
-                    @Override public void setContentChangedListener(@Nullable Runnable listener) {
-                        liveHost.setContentChangedListener(listener);
-                    }
-                    @Override public boolean awaitingResult() { return liveHost.awaitingResult(); }
-                    @Override public boolean tookFramedVideo() { return liveHost.tookFramedVideo(); }
-                });
-            });
+        @Override public void holdPaneWall(boolean held) {
+            if (mPaneWallController != null) mPaneWallController.setGesturesEnabled(!held);
         }
 
         @Override public void onClosed() {
-            mOverviewRestore = null;
+            mPickerRestore = null;
             syncTrackpadSheet();
             resumeSetupWizardAfterPicker();
-            // The extra-keys notice the reset card's Open held back comes now.
-            if (mNoticeSequence.onEditorClosed()) retryExtraKeysMovedNotice();
-            // Always on turned on in the editor: the keyboard Home wants is up now, whatever the
-            // editor did with the one it raised, and the notice the editor held back follows on
-            // the arrangement after the close.
-            if (mLastWallPage == com.termux.app.page.PageKind.HOME
-                && restWantsKeyboard(mLastWallPage))
-                applyPlaceKeyboard(mLastWallPage);
-            String notice = mSheets.alwaysOnNotice().onEditorClosed();
-            if (notice != null) {
-                if (mTermuxActivityRootView != null)
-                    mTermuxActivityRootView.post(() -> showToast(notice, false));
-                else
-                    showToast(notice, false);
-            }
-        }
-
-        /** In the default preferences, as Settings keeps its own place, so a killed launcher keeps it. */
-        @Nullable @Override public String readReturnState() {
-            try {
-                return appearanceReturnPreferences().getString(
-                    com.termux.app.surfaces.AppearanceReturnState.PREFS_KEY, null);
-            } catch (RuntimeException e) {
-                return null;
-            }
-        }
-
-        @Override public void writeReturnState(@NonNull String state) {
-            appearanceReturnPreferences().edit()
-                .putString(com.termux.app.surfaces.AppearanceReturnState.PREFS_KEY, state).apply();
-        }
-
-        @NonNull
-        private android.content.SharedPreferences appearanceReturnPreferences() {
-            return getApplicationContext().getSharedPreferences(
-                TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
-                Context.MODE_PRIVATE);
-        }
-
-        @Nullable
-        private com.termux.app.chrome.wallpaper.WallpaperSlots.Slot wallpaperSlotNamed(
-                @Nullable String name) {
-            if (name == null) return null;
-            for (com.termux.app.chrome.wallpaper.WallpaperSlots.Slot slot
-                    : com.termux.app.chrome.wallpaper.WallpaperSlots.Slot.values()) {
-                if (slot.name().equals(name)) return slot;
-            }
-            return null;
-        }
-
-        @Override public void onClosedByUser() {
-            if (!mAppearanceFromSettings) return;
-            mAppearanceFromSettings = false;
-            // Opened from Settings' Appearance page: Back returns to Settings, not the launcher (the
-            // row's CLEAR_TOP launch closed Settings underneath the surface; its saved stack brings
-            // the page back).
-            startActivity(com.termux.app.activities.SettingsDoor.plain(TermuxActivity.this));
         }
     }
-
-    /** The open surface came from Settings' Appearance row; a close by the person goes back there. */
-    private boolean mAppearanceFromSettings;
-    /** An icon pack was applied live while the Appearance surface was open: a restyle is owed at its end. */
-    private boolean mIconPackAppliedLive;
 
     /**
      * The picker's Look and Icon pack shortcuts: edit mode's Global card, which holds
@@ -21016,7 +20320,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Push the cursor trail style and the terminal effect into the pane controller (kitty.conf
      * {@code custom_shaders} still wins for the trail inside it), and the effect's screen over the
      * whole Workspace ({@link com.termux.app.chrome.RetroVeilView}). Called when the controller is
-     * created, from the Appearance editor's live preview and from {@link #reloadActivityStyling}.
+     * created, from edit mode's live preview and from {@link #reloadActivityStyling}.
      */
     private void applyTrailStyleAndRetroEffect() {
         if (mPreferences == null)
@@ -21080,27 +20384,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.surfaces.EditorCard card = door.route(editorDoorPlace(), null);
         if (door.opensWallpaperPicker()) {
             // The picker over that card, as the wizard opens it; its Done closes the editor.
-            resumeWallpaper(null);
+            openEditModeWallpaper(null);
             return;
         }
         openSurfaceEditor(card);
     }
 
-    /** Opens the editor with {@code card} up, or at rest for null. */
+    /** Opens edit mode, the one look editor, on the card that holds what {@code card} names. */
     void openSurfaceEditor(@Nullable com.termux.app.surfaces.EditorCard card) {
-        mAppearanceFromSettings = false;
-        openAppearanceSurface(card == null ? null : card.key, null, null);
-    }
-
-    /**
-     * Opens the editor on {@code place}'s half with {@code card} up, or at rest for null. Naming
-     * the place also skips the card a recent visit left up, which a door with neither card nor
-     * place reopens.
-     */
-    private void openSurfaceEditorOn(@Nullable com.termux.app.surfaces.EditorCard card,
-                                     @NonNull com.termux.app.page.PageKind place) {
-        mAppearanceFromSettings = false;
-        openAppearanceSurface(card == null ? null : card.key, place, null);
+        View root = findViewById(R.id.activity_termux_root_view);
+        // A cold start delivers the intent while the root view is still being laid out.
+        Runnable open = () -> {
+            if (isFinishing() || isDestroyed()) return;
+            // The setup cards and edit mode's card never stand over each other.
+            if (mSetupWizard != null) mSetupWizard.stepAsideForEditor();
+            mEditMode.open(com.termux.app.editmode.AppearanceDoorMap.cardFor(card));
+        };
+        if (root != null) root.post(open);
+        else open.run();
     }
 
     void openSettings() {
@@ -21432,7 +20733,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean hasPreferences() { return mPreferences != null; }
         // -------------------------------------------------------------- notices
         @Override public @NonNull TerminalDress.Source terminalDressSource() { return TermuxActivity.this.terminalDressSource(); }
-        @Override public SurfaceEditorController surfaceEditor() { return mSurfaceEditor; }
+        @Override public boolean isWallpaperPickerOpen() { return mPicker.isOpen(); }
         @Override public void showToast(String text, boolean longDuration) { TermuxActivity.this.showToast(text, longDuration); }
         // -------------------------------------------------------------- folder rename
         @Override public @Nullable LauncherConfigRepository launcherConfigRepository() { return mLauncherConfigRepository; }
@@ -21460,8 +20761,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer) { TermuxActivity.this.applyInAppKeyboardTypingClaim(palette, sheet, drawer); }
         // -------------------------------------------------------------- the actions sheet
         @Override public @Nullable TerminalSession currentSession() { return TermuxActivity.this.getCurrentSession(); }
-        @Override public void prepareWallpaperDoor() { }
-        @Override public void releasePreparedWallpaper() { TermuxActivity.this.releasePreparedWallpaper(); }
         @Override public void onActionsSheetChanged() { syncTrackpadSheet(); }
         @Override public boolean shouldUseWallpaperPassthroughMode() { return TermuxActivity.this.shouldUseWallpaperPassthroughMode(); }
         @Override public boolean isTerminalStylingAvailable() { return TermuxActivity.this.isTerminalStylingAvailable(); }
@@ -21519,7 +20818,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @NonNull @Override public com.termux.app.page.PageKind front() { return mLastWallPage; }
         @Override public boolean mayMove() {
             return !mKeyboardSwipeTravel && !isReducedMotionEnabled() && !mSheets.isAppDrawerEngaged()
-                && !mSurfaceEditor.isActive() && appliedContentReservationPx() >= 0;
+                && !mPicker.isOpen() && appliedContentReservationPx() >= 0;
         }
         @Override public boolean moved() { return mChromeTravelMoved; }
         @Override public void setMoved() { mChromeTravelMoved = true; }
@@ -21700,79 +20999,35 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     // ---- Minimal mode ------------------------------------------------------------------------
 
     /**
-     * Turns minimal mode (Classic glossary) on or off for the whole launcher, from the corner tab of
-     * whichever place is on screen: the only door in or out, so the mode never ends on its own.
-     * Minimal mode is a second saved layout and nothing more: on, the place's keyboard memory is
-     * kept as it was, the keyboard goes away and the chrome is arranged by the minimal layout;
-     * off, the normal layout comes back, keyboard included. Everything else, the panes included,
-     * works as it does in the normal layout.
-     */
-    /** The minimal mode the window was last dressed for; null until a change is applied. */
-    @Nullable private Boolean mMinimalApplied;
-
-    void setMinimalMode(boolean minimal) {
-        PlaceLayoutStore store = placeLayoutStore();
-        if (store == null) return;
-        // The mode the window shows can differ from the stored one while the Appearance editor's
-        // draft is dropped under it: Discard puts the stored value back, and the window follows.
-        Boolean applied = mMinimalApplied;
-        if (store.isMinimal() == minimal && (applied == null || applied == minimal)) return;
-        mMinimalApplied = minimal;
-        com.termux.app.page.PageKind place = mLastWallPage;
-        // Home ignores minimal mode (it is the windows' alone), so from Home only the flag moves:
-        // Home's keyboard is its own, and the window's memory stays as it was left.
-        boolean onHome = place == com.termux.app.page.PageKind.HOME;
-        // Recorded before the mode is on, since minimal mode records nothing.
-        if (minimal && !onHome) rememberPlaceKeyboard(place);
-        store.setMinimal(minimal);
-        if (minimal && !onHome && mInAppKeyboard != null && mInAppKeyboard.isVisible()) {
-            mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                .HideReason.KEYBOARD_ACTION);
-        }
-        syncChromeArrangement();
-        if (!minimal && !onHome) applyPlaceKeyboard(place);
-        invalidateMinimalModeGlyphs();
-    }
-
-    /** The corner tabs draw the glyph from the state, so a change only has to redraw them. */
-    private void invalidateMinimalModeGlyphs() {
-        if (mPaneWallController != null && mPaneWallController.displayWindow() != null)
-            mPaneWallController.displayWindow().invalidateControls();
-        if (mPaneWallController != null && mPaneWallController.widgetsPage() != null)
-            mPaneWallController.widgetsPage().invalidateControls();
-    }
-
-    /**
      * The layout the keyboard on screen wears, to read and write its type: the committed page's,
      * the one {@link #arrangement()} resolves (under Trmx that is Home's while a Workspace is in
-     * front, since the wall stays on Home under the Workspaces), through the editor's own path
-     * into the store. The handle's pills, the surface popup's segment and edit mode's card all go
+     * front, since the wall stays on Home under the Workspaces). The handle's pills, the surface popup's segment and edit mode's card all go
      * through it, so what they offer, write and show is the type the keyboard wears. Null before
      * there are preferences.
      */
     @Nullable
-    private com.termux.app.layouteditor.LayoutEditorPlan keyboardFormPlan() {
+    private com.termux.app.place.PageArrangement keyboardArrangement() {
         PlaceLayoutStore store = placeLayoutStore();
-        return store == null ? null : com.termux.app.layouteditor.LayoutEditorPlan.enter(store,
+        return store == null ? null : new com.termux.app.place.PageArrangement(store,
             mLastWallPage, currentPlaceOrientation());
     }
 
-    /** The keyboard type of the layout the keyboard on screen wears ({@link #keyboardFormPlan}). */
+    /** The keyboard type of the layout the keyboard on screen wears ({@link #keyboardArrangement}). */
     @NonNull
     private PlaceLayout.KeyboardForm keyboardFormForCurrentPlace() {
-        com.termux.app.layouteditor.LayoutEditorPlan plan = keyboardFormPlan();
-        return plan == null ? PlaceLayout.KeyboardForm.DOCKED : plan.keyboardForm();
+        com.termux.app.place.PageArrangement page = keyboardArrangement();
+        return page == null ? PlaceLayout.KeyboardForm.DOCKED : page.keyboardForm();
     }
 
     /**
      * Writes a keyboard type into the layout the keyboard on screen wears
-     * ({@link #keyboardFormPlan}) and re-runs the arrangement, which is what tells the keyboard the
+     * ({@link #keyboardArrangement}) and re-runs the arrangement, which is what tells the keyboard the
      * type moved. False before there are preferences to write it to.
      */
     private boolean setKeyboardFormForCurrentPlace(@NonNull PlaceLayout.KeyboardForm form) {
-        com.termux.app.layouteditor.LayoutEditorPlan plan = keyboardFormPlan();
-        if (plan == null) return false;
-        plan.setKeyboardForm(form);
+        com.termux.app.place.PageArrangement page = keyboardArrangement();
+        if (page == null) return false;
+        page.setKeyboardForm(form);
         syncPlaceLayout();
         mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         return true;
@@ -22223,7 +21478,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             || mKeyboardTravel.broughtUpFor() != null || mChromeTravelMoved;
         ask.reducedMotion = isReducedMotionEnabled();
         ask.drawerEngaged = mSheets.isAppDrawerEngaged();
-        ask.editorActive = mSurfaceEditor.isActive();
+        ask.editorActive = mPicker.isOpen();
         ask.roomUnsettled = appliedContentReservationPx() < 0;
         ask.docked = canPreRollTravelKeyboard();
         ask.turnedOff = mInAppKeyboard.isTurnedOff();
@@ -23379,7 +22634,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean closeKeyboardForBack() {
         // The wallpaper picker covers the keyboard: a press spent on it would seem to do nothing.
-        if (mAppearance.isWallpaperShown()) return false;
+        if (mPicker.isOpen()) return false;
         boolean onHome = homeInFrontNow();
         // A keyboard the drawer is already sliding out is going: the next press is the drawer's.
         com.termux.app.launcher.drawer.AppDrawerController drawer = drawerHoldingKeyboard();
@@ -23387,6 +22642,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean touchpad = mTouchpad.isDisplayTouchpadFrame() && !mFrameContent.isKeyboardContent();
         boolean keyboardUp = committedKeyboardVisible() && !touchpad
             && (drawer == null || !drawer.isKeyboardGoingDown());
+        // Its height being set holds the keyboard up: Back is that panel's Cancel.
+        if (keyboardUp && mInAppKeyboard != null && mInAppKeyboard.isHeightAdjusting()) {
+            mInAppKeyboard.cancelHeightAdjustment();
+            return true;
+        }
         if (!com.termux.app.chrome.TrmxBackPolicy.keyboardTakesBack(
                 keyboardUp, onHome, isHomeKeyboardAlwaysOn())) return false;
         hideKeyboardByHand();
@@ -23936,7 +23196,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             if (mTilingDesktop != null) mTilingDesktop.setStartIn(trmxStartIn());
         };
-        com.termux.shared.settings.preferences.PreferenceDraft.listen(store, mStartInListener);
+        store.registerOnSharedPreferenceChangeListener(mStartInListener);
         // Home moved (Settings, Overview, another holder of the store): the marker follows.
         mWallPagesListener = new com.termux.app.wall.WallPagesStore.Listener() {
             /** The page kinds of the last page list this listener saw: the wall keys it put on the row. */
@@ -24004,7 +23264,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.content.SharedPreferences store =
             mPreferences == null ? null : mPreferences.getSharedPreferences();
         if (store != null && mStartInListener != null) {
-            com.termux.shared.settings.preferences.PreferenceDraft.unlisten(store, mStartInListener);
+            store.unregisterOnSharedPreferenceChangeListener(mStartInListener);
         }
         mStartInListener = null;
         if (mWallPagesListener != null && mWallPagesStore != null) {
@@ -25001,7 +24261,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.wall.PaneWallLayout wall =
                     mPaneWallController == null ? null : mPaneWallController.wall();
                 return wall == null || wall.isMoving() || wall.isRevealingKeyboard()
-                    || mGeometry.isSettling() || mLayoutEditor.isActive();
+                    || mGeometry.isSettling();
             }
             @Override public void armBeforeDraw(boolean on) {
                 mFrames.arm(com.termux.app.window.FrameStep.LINUX_LAYER, on);
@@ -25040,8 +24300,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Asks before closing a window that is still working, on a card a layer above the rest
      * ({@link com.termux.app.launcher.popup.ConfirmCard}): it stands over {@code over}, the window
      * on screen (null: the screen's middle), on the glass every popup wears, and covers nothing
-     * else. Where something stands over the popups' layer (Overview, edit mode, the Appearance
-     * editor: a Close from Overview's hold menu or edit mode's Close workspace) or there is no
+     * else. Where something stands over the popups' layer (Overview or edit
+     * mode: a Close from Overview's hold menu or edit mode's Close workspace) or there is no
      * view to stand it in yet, it asks in a dialog instead.
      */
     void confirmCloseRunning(@NonNull String title, @Nullable Rect over, @NonNull Runnable close) {
@@ -25052,14 +24312,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Asks {@code title} (with {@code message}, which may be empty) on a confirm card standing over
      * {@code over} (null: the screen's middle); {@code confirmLabel} runs {@code onConfirm}, Cancel,
-     * Back or a tap outside does nothing. Where a layer stands over the popups' (Overview, edit mode,
-     * the Appearance editor) or there is no view to stand the card in yet, it asks in a dialog.
+     * Back or a tap outside does nothing. Where a layer stands over the popups' (Overview, edit
+     * mode) or there is no view to stand the card in yet, it asks in a dialog.
      */
     void confirmOnCard(@NonNull String title, @NonNull String message, @NonNull String confirmLabel,
                        @Nullable Rect over, @NonNull Runnable onConfirm) {
         View owner = findViewById(R.id.activity_termux_root_relative_layout);
         if (owner != null && owner.isAttachedToWindow() && askOnSheetPlane(mEditMode.isOpen(),
-                mOverview != null && mOverview.isOpen(), mAppearance.isOpen())) {
+                mOverview != null && mOverview.isOpen(), mPicker.isOpen())) {
             if (mConfirmCard == null) {
                 mConfirmCard = new com.termux.app.launcher.popup.ConfirmCard(owner, this::raisedInk);
             }
@@ -26052,8 +25312,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public boolean drawerUp() { return mSheets.isAppDrawerEngaged(); }
                 @Override public boolean paletteUp() { return mSheets.isCommandPaletteOpen(); }
                 @Override public boolean editorUp() {
-                    return mEditMode.isOpen()
-                        || mSurfaceEditor.isActive() || mAppearance.isOpen();
+                    return mEditMode.isOpen() || mPicker.isOpen();
                 }
                 @Override public boolean overviewUp() { return isSessionsPanelShowing(); }
                 @Override public boolean behindWidgetUp() {
@@ -26663,6 +25922,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTilingDesktop.setFailedSetup(() -> TermuxInstaller.hasFailed() && !mFailsafeRequest.isAsked()
             ? this::explainFailedSetup : null);
         mTilingDesktop.setMarkSource(new TrmxMarks());
+        mTilingDesktop.setLinuxLeastWidth(id -> mLinuxWindows == null ? 0f : mLinuxWindows.leastWidthPx(id));
         mTilingDesktop.setHomePages(() -> {
             if (mHomePagesDrag == null && mPaneWallController != null) {
                 mHomePagesDrag = mPaneWallController.homePagesDrag(() -> mWidgetPaneController);
@@ -27386,6 +26646,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE.equals(key)) {
                 mArrangementAutosaveHandler.post(() -> {
+                    // And the rim of Home's widgets, which stand as far in as the bar does.
+                    pushHomeMarginToWidgetGrid(true);
                     if (mControlBarLayout == null || mControlBar == null) return;
                     applyBarDeck();
                     mControlBarLayout.sync();
@@ -29017,7 +28279,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The Appearance editor or edit mode's keyboard card raises the keyboard it edits, as its own
+     * Edit mode's keyboard card raises the keyboard it edits, as its own
      * (KeyboardOwner.Raiser.EDITOR): its end lowers only that, and it never outlives a restart.
      * One switched off stays off. True when the keyboard is up.
      */
@@ -30351,9 +29613,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         }
         mSheets.showWindowsRestoredNoticeIfDue();
-        // The Appearance surface's own dialogs and sheets take and return focus: the backdrops are
-        // not re-rendered for them (a re-render under the scaled editor frame showed as a flash).
-        if (!mAppearance.isOpen())
+        // The wallpaper picker covers them, and its own dialogs take and return focus.
+        if (!mPicker.isOpen())
             mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
         // Returning from another app: the panes are measured again only if the Terminal's rest
         // changed while away.

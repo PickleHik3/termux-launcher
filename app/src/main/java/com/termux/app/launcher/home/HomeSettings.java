@@ -7,7 +7,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.shared.termux.TermuxConstants;
-import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 /**
  * The Settings › Home rows added with the settings restructure's second wave, stored in the
@@ -44,7 +43,7 @@ public final class HomeSettings {
     public static final String KEY_LABELS_SHOWN =
         com.termux.shared.termux.settings.registry.SettingDeclarations.HOME_LABELS.key;
 
-    /** Settings › Home › Page indicator: a {@link HomePageIndicator} value. */
+    /** Settings › Home › Page indicator. */
     public static final String KEY_PAGE_INDICATOR = "app_launcher_home_page_indicator";
 
     /** Settings › Home › Lock Home layout. Off: Home as it was. */
@@ -103,11 +102,6 @@ public final class HomeSettings {
 
     public static void setLayoutLocked(@NonNull Context context, boolean locked) {
         putBoolean(context, KEY_LAYOUT_LOCKED, locked);
-    }
-
-    @NonNull
-    public static HomePageIndicator pageIndicator(@NonNull Context context) {
-        return HomePageIndicator.fromValue(getString(context, KEY_PAGE_INDICATOR, null));
     }
 
     /** How Home's app icons and folders are drawn (Settings › Home › Icons and labels). */
