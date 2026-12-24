@@ -15,8 +15,7 @@ public final class KeyboardFaceJudging {
     private KeyboardFaceJudging() {}
 
     /**
-     * Whether this apply judges the legends: never under a held thumb, always at rest, and in a
-     * crossing only until it has judged once ({@code judgedThisCrossing}) at the band's present
+     * Whether this apply judges the legends: always at rest, and in a crossing only until it has judged once ({@code judgedThisCrossing}) at the band's present
      * laid-out rect ({@code bandMovedSinceJudged} false).
      *
      * <p>The band's rect is its layout, not the stack's travel, so it moves only when a layout
@@ -26,20 +25,9 @@ public final class KeyboardFaceJudging {
      * the landed rect's 0xE1 only at landing. A crossing that kept that first judgment kept the
      * old layout's inks.</p>
      */
-    public static boolean due(boolean glassDragPreview, boolean crossing,
-                              boolean judgedThisCrossing, boolean bandMovedSinceJudged) {
-        if (glassDragPreview) return false;
+    public static boolean due(boolean crossing, boolean judgedThisCrossing,
+                              boolean bandMovedSinceJudged) {
         return !crossing || !judgedThisCrossing || bandMovedSinceJudged;
-    }
-
-    /**
-     * Whether a band whose rows were read off a stand-in is judged again now that its own frame
-     * has landed ({@code ChromeInk#onBlurFrameReady}): crossing or not, but never under a held
-     * thumb. The ink names each stand-in reading once, so this is one judgment, never one per
-     * frame.
-     */
-    public static boolean rejudgeDue(boolean glassDragPreview) {
-        return !glassDragPreview;
     }
 
     /**

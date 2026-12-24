@@ -34,6 +34,7 @@ import java.time.Duration;
 public class SetupRunTest {
 
     private TermuxAppSharedPreferences mPrefs;
+    private boolean mPickerOpen;
 
     @Before
     public void finishedBefore() {
@@ -142,6 +143,43 @@ public class SetupRunTest {
         assertTrue(run.isOpen());
     }
 
+    /** The picker takes a moment to build and rise: the page stands until it covers it. */
+    @Test
+    public void thePageStaysUnderTheWallpaperPicker() {
+        Activity activity = activity();
+        SetupWizardController run = controller(activity);
+        run.open(true);
+        for (int label : new int[] {R.string.first_launch_showcase_continue, R.string.setup_continue}) {
+            pause();
+            press(activity, label);
+        }
+        View name = find(activity.findViewById(R.id.window_layers_root),
+            activity.getString(R.string.flow_wallpaper_photo));
+        ((View) name.getParent()).performClick();
+        assertTrue("the picker has the screen", run.isSuspended());
+        assertTrue(shows(activity, "3 / 5"));
+        run.resumeFromPicker();
+        assertTrue(run.isActive());
+        assertTrue(shows(activity, "3 / 5"));
+    }
+
+    /** Setting the wallpaper changes the colours, which can start a new activity under the picker. */
+    @Test
+    public void aRunRebuiltUnderThePickerShowsItsPageUnlessThePickerComesBack() {
+        controller(activity()).open(true);
+        FlowResume.picking(true);
+
+        mPickerOpen = true;
+        SetupWizardController waits = controller(activity());
+        waits.resumePage();
+        assertFalse("the picker is the first frame", waits.isOpen());
+
+        mPickerOpen = false;
+        SetupWizardController run = controller(activity());
+        run.resumePage();
+        assertTrue("Done was pressed: the page is the first frame", run.isActive());
+    }
+
     @Test
     public void aDoubleTapAnswersOnePage() {
         Activity activity = activity();
@@ -192,6 +230,7 @@ public class SetupRunTest {
                     case "terminalSetup": return terminal;
                     case "wallpaper": return wallpaper;
                     case "preferences": return mPrefs;
+                    case "isWallpaperPickerOpen": return mPickerOpen;
                     default: return method.getReturnType() == boolean.class ? false : null;
                 }
             }));

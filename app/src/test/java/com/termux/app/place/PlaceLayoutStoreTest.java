@@ -77,9 +77,6 @@ public class PlaceLayoutStoreTest {
             @Override public int homePageInFront() { return HOME_ID; }
             @Override public int terminalPage() { return 1; }
             @Override public int displayPage() { return 5; }
-            @androidx.annotation.NonNull @Override public java.util.List<Integer> homePageIds() {
-                return Arrays.asList(HOME_ID);
-            }
         });
         assertEquals(5, store.shownPageId(PageKind.DISPLAY));
         assertEquals(1, store.shownPageId(PageKind.TERMINAL));
@@ -350,10 +347,10 @@ public class PlaceLayoutStoreTest {
         PlaceLayoutStore view = store.forVariant(LayoutVariant.NORMAL);
         assertFalse(store.isMinimal());
         assertFalse(view.isMinimal());
-        store.setMinimal(true);
+        KindFixtures.storeMinimal(store, true);
         assertTrue("a variant view reads the root's write", view.isMinimal());
         // Another store over the same preferences, as the settings screens keep.
-        store().setMinimal(false);
+        KindFixtures.storeMinimal(store(), false);
         assertFalse(store.isMinimal());
         // And a write to the preferences themselves.
         prefs.edit().putBoolean("place.minimal", true).commit();
@@ -367,7 +364,7 @@ public class PlaceLayoutStoreTest {
         assertFalse(store.isMinimal());
 
         store.setKeyboardOpen(PageKind.TERMINAL, true);
-        store.setMinimal(true);
+        KindFixtures.storeMinimal(store, true);
         assertTrue(store.isMinimal());
         assertTrue("one key, no place's", prefs.contains("place.minimal"));
         for (PageKind place : PageKind.values())
@@ -377,7 +374,7 @@ public class PlaceLayoutStoreTest {
         assertFalse(MinimalMode.keyboardOnEnter(store.wasKeyboardOpen(PageKind.TERMINAL),
             store.isMinimal()));
 
-        store.setMinimal(false);
+        KindFixtures.storeMinimal(store, false);
         assertFalse(store.isMinimal());
         assertTrue("off again, the keyboard comes back as it was",
             MinimalMode.keyboardOnEnter(store.wasKeyboardOpen(PageKind.TERMINAL),
@@ -960,21 +957,19 @@ public class PlaceLayoutStoreTest {
     @Test
     public void appsAddedToTheMinimalLayoutAreShownWhileMinimal() {
         PlaceLayoutStore store = store();
-        store.setMinimal(true);
+        KindFixtures.storeMinimal(store, true);
         PlaceLayout seeded = store.resolve(PlaceOrientation.PORTRAIT);
-        assertFalse(PlaceChromePolicy.appsShown(seeded));
-        assertFalse(PlaceChromePolicy.dockShown(seeded));
+        assertFalse(EdgeStackPolicy.isShown(seeded, Element.APPS));
 
         store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
 
         PlaceLayout edited = store.resolve(PlaceOrientation.PORTRAIT);
-        assertTrue(PlaceChromePolicy.appsShown(edited));
-        assertTrue(PlaceChromePolicy.dockShown(edited));
+        assertTrue(EdgeStackPolicy.isShown(edited, Element.APPS));
         // Out of minimal mode the normal layout answers, untouched by it.
-        store.setMinimal(false);
-        assertTrue(PlaceChromePolicy.appsShown(store.resolve(PlaceOrientation.PORTRAIT)));
-        store.setMinimal(true);
-        assertTrue(PlaceChromePolicy.appsShown(store.resolve(PlaceOrientation.PORTRAIT)));
+        KindFixtures.storeMinimal(store, false);
+        assertTrue(EdgeStackPolicy.isShown(store.resolve(PlaceOrientation.PORTRAIT), Element.APPS));
+        KindFixtures.storeMinimal(store, true);
+        assertTrue(EdgeStackPolicy.isShown(store.resolve(PlaceOrientation.PORTRAIT), Element.APPS));
     }
 
     // ------------------------------------------------------------------ one layout (ADR 0009)
@@ -1004,7 +999,7 @@ public class PlaceLayoutStoreTest {
     @Test
     public void minimalModeDoesNotDressHome() {
         PlaceLayoutStore store = store();
-        store.setMinimal(true);
+        KindFixtures.storeMinimal(store, true);
         assertEquals(LayoutVariant.MINIMAL, store.variantFor(PageKind.TERMINAL));
         assertEquals("Home keeps its own layout", HOME_PAGE,
             store.variantFor(PageKind.HOME));
@@ -1045,51 +1040,8 @@ public class PlaceLayoutStoreTest {
             assertEquals(retired, DockStyle.GLASS_TRAY,
                 store().forVariant(LayoutVariant.HOME).dockStyle());
         }
-        store.setMinimal(true);
+        KindFixtures.storeMinimal(store, true);
         assertEquals("the store follows minimal mode", DockStyle.GLASS_TRAY, store.dockStyle());
-    }
-
-    /** The Search field is a toggle of its own beside the design, with any design (#96). */
-    @Test
-    public void theSearchFieldIsAToggleIndependentOfTheDesign() {
-        PlaceLayoutStore store = store();
-        assertFalse(store.searchField());
-
-        store.setSearchField(true);
-        assertTrue(store.searchField());
-        assertTrue(prefs.getBoolean("layout.home.search_field", false));
-        store.setSearchField(false);
-        assertFalse(store.searchField());
-        assertEquals("the toggle leaves the design", DockStyle.GLASS_TRAY, store.dockStyle());
-
-        store.setSearchField(true);
-        assertTrue("every layout reads the one toggle",
-            store.forVariant(LayoutVariant.HOME).searchField());
-        assertTrue(store.forVariant(LayoutVariant.MINIMAL).searchField());
-    }
-
-    /** The Drawer tile is a toggle of its own beside the design, with any design (#97). */
-    @Test
-    public void theDrawerTileIsAToggleIndependentOfTheDesign() {
-        PlaceLayoutStore store = store();
-        assertFalse(store.drawerTile());
-
-        store.setDrawerTile(true);
-        assertTrue(prefs.getBoolean("layout.drawer_tile", false));
-        assertTrue(store.drawerTile());
-        assertTrue("read back by a fresh store", store().drawerTile());
-        assertFalse("the field is not the tile's", store.searchField());
-        store.setSearchField(true);
-        assertTrue("the field leaves the tile", store.drawerTile());
-        store.setDrawerTile(false);
-        assertFalse(store.drawerTile());
-        assertTrue("the tile leaves the field", store.searchField());
-        assertEquals("the toggle leaves the design", DockStyle.GLASS_TRAY, store.dockStyle());
-
-        store.setDrawerTile(true);
-        assertTrue("every layout reads the one toggle",
-            store.forVariant(LayoutVariant.HOME).drawerTile());
-        assertTrue(store.forVariant(LayoutVariant.MINIMAL).drawerTile());
     }
 
     /** Taskbar users land on the Tray with the Drawer tile on, where they had dragged it (#97). */

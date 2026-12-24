@@ -1673,7 +1673,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float[] cell = cellSize();
         Windows.Metrics metrics = new Windows.Metrics(viewport.width, viewport.height, viewport.gap, mDensity,
             MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]).withLinuxAlone(mLook.linuxAppsAlone())
-            .withPassing(laidSearchGrowthPx());
+            .withPassing(laidSearchGrowthPx()).withLeast(this::leastWidthOf);
         boolean terminals = mLook.frameSinglePane();
         boolean displays = mLook.frameSingleDisplay();
         if (terminals && displays) return metrics;
@@ -1681,6 +1681,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return metrics.withBare(mRoom.left - mBareRoom.left, mRoom.top - mBareRoom.top,
             mBareRoom.right - mRoom.right, edgePx(),
             terminals == displays ? null : id -> showsDisplay(id) ? displays : terminals);
+    }
+
+    /** The least width, in px, a Linux host window's app can be shown in, by its id, 0 when it says none; null: not known. */
+    @Nullable private java.util.function.LongToDoubleFunction mLinuxLeastWidth;
+
+    public void setLinuxLeastWidth(@Nullable java.util.function.LongToDoubleFunction leastWidth) {
+        mLinuxLeastWidth = leastWidth;
+    }
+
+    /** The least width, in px, pane {@code id}'s Linux app can be shown in; 0 for any other pane. */
+    private double leastWidthOf(long id) {
+        Long linuxId = mLinux.get(id);
+        return linuxId == null || mLinuxLeastWidth == null ? 0d : mLinuxLeastWidth.applyAsDouble(linuxId);
     }
 
     /** Whether pane {@code id} shows a Linux app or the X11 Display, not a terminal. */

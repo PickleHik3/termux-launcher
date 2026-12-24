@@ -1770,12 +1770,12 @@ public final class EditModeController {
         }
     }
 
-    /** The form the keyboard wears now ({@link KeyboardCardRules#worn}); null while none is stored. */
+    /** The form the keyboard wears now ({@link PlaceLayout.KeyboardForm#worn}); null while none is stored. */
     @Nullable
     private static PlaceLayout.KeyboardForm wornKeyboardForm(@NonNull EditSession.Keyed keyed) {
         Object form = keyed.get(EditSession.Keyed.KEYBOARD_FORM);
         if (!(form instanceof String)) return null;
-        return KeyboardCardRules.worn(PlaceLayout.KeyboardForm.parse((String) form,
+        return PlaceLayout.KeyboardForm.worn(PlaceLayout.KeyboardForm.parse((String) form,
             PlaceLayout.KeyboardForm.DOCKED));
     }
 
@@ -1934,8 +1934,8 @@ public final class EditModeController {
             () -> mHost.looks().grainStop()));
         lookTab.addView(custom);
 
-        // Refraction (#500): Depth and Shine are app-wide (ADR 0033), written where the Appearance
-        // editor writes them, and there only while Glass refraction is on (absent, not disabled).
+        // Refraction (#500): Depth and Shine are app-wide (ADR 0033), written where edit
+        // mode writes them, and there only while Glass refraction is on (absent, not disabled).
         LinearLayout refraction = new LinearLayout(context);
         refraction.setOrientation(LinearLayout.VERTICAL);
         refraction.addView(sectionLabel(context, R.string.edit_mode_section_refraction));

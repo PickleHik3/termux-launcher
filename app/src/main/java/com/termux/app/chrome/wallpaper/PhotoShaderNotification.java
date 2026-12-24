@@ -51,7 +51,7 @@ import java.util.concurrent.Executors;
  * saved into its folder and made the wallpaper as the editor's Apply and Done would; one that
  * does not shows its first error with Copy error and the reply field again.
  *
- * <p>This is the one apply outside the Appearance editor's Done, and only on the user's paste.
+ * <p>This is the one apply outside edit mode's Done, and only on the user's paste.
  * An open wallpaper picker learns of it through its {@link Watcher}, so its own Done or discard
  * keeps the new wallpaper instead of writing back the one it opened with. While the notification
  * asks, it holds the shader's folder ({@link #holds}); closing it without an apply drops the

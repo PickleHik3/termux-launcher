@@ -57,6 +57,22 @@ named commits are in HEAD, builds, fails on a build error, installs through `ad`
 confirms the phone's update time changed and restarts the phone's sshd. Use it instead of a
 hand-written chain. `BUILD_TYPE=debug` builds and installs the debug APK instead of staging.
 
+### An older version
+
+`gradle-slot` keeps each debug or staging APK it builds from a clean commit in `apk-store` (claude-setup),
+and `scripts/merge-gated.sh` builds every merge, so the "before" of a comparison is normally on disk already:
+
+```
+scripts/app-driver.sh update "$(apk-store get v2-redesign^1)"       # emulator: swap it in, data kept
+ad -s pong install "$(apk-store get abc1234 --abi arm64-v8a)"       # phone; --type staging for that tier
+apk-store ls                                                        # what is there
+```
+
+`get` takes any commit git knows. When it has no such build it names the nearest one before it; build the
+commit in a worktree of its own only if that will not do, and that build is stored too. A patched build or a
+signed release goes in by hand with `apk-store put FILE NAME`, so the next session can `get NAME`. An older
+build over a newer one keeps the app's data: a setting a newer version migrated stays migrated.
+
 `adb -s <serial> shell run-as <pkg> …` reads and edits the app's files on a debug or staging build.
 
 ## What runs on pong

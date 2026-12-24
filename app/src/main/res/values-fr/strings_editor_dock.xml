@@ -1,25 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="editor_dock_row_options">Afficher/masquer</string>
-    <string name="editor_dock_appearance">Apparence</string>
     <string name="editor_dock_bar_az">A–Z</string>
-    <string name="editor_dock_icon_pack">Pack d’icônes</string>
-    <string name="editor_dock_icon_pack_global">Comme l’accueil</string>
-    <string name="editor_dock_apps_in_dock">Applis dans le Dock</string>
-    <string name="editor_dock_apps_fit_hint">Au plus %1$d à la taille %2$s.</string>
-    <string name="editor_dock_icon_pack_row">Pack d’icônes du Dock</string>
-    <string name="editor_link_icon_pack_summary">Packs pour les applis de l’accueil</string>
-    <string name="editor_dock_az_glass">Fond en verre</string>
-    <string name="editor_dock_az_show">Afficher</string>
-    <string name="editor_dock_az_shown">Visible</string>
-    <string name="editor_dock_az_faint">Discret</string>
-    <string name="editor_dock_az_pull_tab">Languette</string>
-    <string name="editor_dock_option_search_field">Barre de recherche</string>
-    <string name="editor_dock_option_drawer_icon">Icône du tiroir</string>
-    <string name="editor_dock_option_command_palette">Palette de commandes</string>
-    <string name="editor_dock_option_float_terminal">Nouveau terminal flottant</string>
-    <string name="editor_dock_option_notification_dots">Pastilles de notification</string>
-    <string name="editor_dock_option_quick_reply">Réponse rapide</string>
-    <string name="editor_dock_option_quick_reply_hint">Balayer vers le haut une icône à point pour répondre</string>
-    <string name="editor_dock_option_monochrome">Icônes monochromes</string>
 </resources>

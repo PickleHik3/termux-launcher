@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.LongPredicate;
+import java.util.function.LongToDoubleFunction;
 
 /**
  * A Workspace's layout as a row of windows (spec "The tiling wall", ADR 0048), pure. A window is one
@@ -98,14 +99,16 @@ public final class Windows {
          * ({@link #withPassing}): which way the trees lie is decided without it.
          */
         final float passing;
+        /** The least width a pane's content can be shown in, in px, 0 for any ({@link #withLeast}); null when none says one. */
+        @Nullable final LongToDoubleFunction least;
 
         public Metrics(float width, float height, float gap, float density, float minWidth, float minHeight) {
-            this(width, height, gap, density, minWidth, minHeight, null, null, false, false, 0f);
+            this(width, height, gap, density, minWidth, minHeight, null, null, false, false, 0f, null);
         }
 
         private Metrics(float width, float height, float gap, float density, float minWidth, float minHeight,
                         @Nullable float[] bleed, @Nullable LongPredicate framed, boolean linuxAlone, boolean fits,
-                        float passing) {
+                        float passing, @Nullable LongToDoubleFunction least) {
             this.width = Math.max(0f, width);
             this.height = Math.max(0f, height);
             this.gap = Math.max(0f, gap);
@@ -117,34 +120,46 @@ public final class Windows {
             this.linuxAlone = linuxAlone;
             this.fits = fits;
             this.passing = passing;
+            this.least = least;
+        }
+
+        /** The same room for panes of which {@code least} knows the least width (px, 0 for any) a new one is placed at. */
+        @NonNull
+        public Metrics withLeast(@Nullable LongToDoubleFunction least) {
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least);
+        }
+
+        /** The least width pane {@code id} is placed at: what its content needs, as far as a window can give it. */
+        float leastWidth(long id) {
+            return least == null ? 0f : Math.min((float) least.applyAsDouble(id), windowWidth());
         }
 
         /** The same room, {@code px} of whose height is there for a moment only: it turns no window's panes. */
         @NonNull
         public Metrics withPassing(float px) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, px);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, px, least);
         }
 
         @NonNull
         public Metrics withMinimum(float minWidth, float minHeight) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least);
         }
 
         @NonNull
         public Metrics withHeight(float height) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least);
         }
 
         @NonNull
         public Metrics withLinuxAlone(boolean linuxAlone) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least);
         }
 
         /** The same room for a Workspace whose Fit panes is {@code fits}. */
         @NonNull
         public Metrics withFits(boolean fits) {
             return fits == this.fits ? this
-                : new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing);
+                : new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least);
         }
 
         /** Whether the edge at {@code path} trades space between its two sides: any inside a part of a window, and all when panes fit. */
@@ -168,7 +183,7 @@ public final class Windows {
         public Metrics withBare(float left, float top, float right, float bottom, @Nullable LongPredicate framed) {
             if (windowsShown(width, density, gap) != 1) return this;
             return new Metrics(width, height, gap, density, minWidth, minHeight, new float[] {
-                Math.max(0f, left), Math.max(0f, top), Math.max(0f, right), Math.max(0f, bottom)}, framed, linuxAlone, fits, passing);
+                Math.max(0f, left), Math.max(0f, top), Math.max(0f, right), Math.max(0f, bottom)}, framed, linuxAlone, fits, passing, least);
         }
 
         /** The space between two windows side by side: the tiles' gap, or a bare window's reach both ways. */
@@ -626,7 +641,7 @@ public final class Windows {
             long at = window == null ? NONE : splitting != NONE && find(window.root, splitting) ? splitting : lastLeaf(window.root);
             boolean alone = metrics.linuxAlone && (linux.contains(id) || window != null && holdsAny(window, linux));
             WindowPlacement.Kind kind = alone ? WindowPlacement.Kind.NEW_WINDOW
-                : placementIn(window, at, autoTile, metrics);
+                : placementIn(window, at, id, autoTile, metrics);
             if (kind == WindowPlacement.Kind.NEW_WINDOW) {
                 target = target < 0 ? 0 : target + 1;
                 windows.add(Math.min(target, windows.size()), new Window(new Leaf(id), new long[0]));
@@ -711,16 +726,22 @@ public final class Windows {
         return false;
     }
 
-    /** Where a new window goes when pane {@code at} of {@code window} (null for none) is the one it would split. */
+    /** Where new pane {@code id} goes when pane {@code at} of {@code window} (null for none) is the one it would split. */
     @NonNull
-    private static WindowPlacement.Kind placementIn(@Nullable Window window, long at, boolean autoTile,
+    private static WindowPlacement.Kind placementIn(@Nullable Window window, long at, long id, boolean autoTile,
                                                  @NonNull Metrics metrics) {
         if (window == null) return WindowPlacement.Kind.NEW_WINDOW;
         boolean wide = metrics.wide();
         float[] box = new float[4];
         boolean found = homeBox(window.root, at, 0f, 0f, metrics.windowWidth(), metrics.height, wide, metrics.gap, box);
-        return WindowPlacement.place(autoTile, window.size(), wide, found ? box[2] - box[0] : 0f,
-            found ? box[3] - box[1] : 0f, metrics.gap, metrics.minWidth, metrics.minHeight);
+        float width = found ? box[2] - box[0] : 0f;
+        float least = metrics.leastWidth(id);
+        // Side by side both halves need their width; one over the other the new one takes the width there is.
+        WindowPlacement.Kind kind = WindowPlacement.place(autoTile, window.size(), wide, width,
+            found ? box[3] - box[1] : 0f, metrics.gap,
+            Math.max(metrics.minWidth, Math.max(least, metrics.leastWidth(at))), metrics.minHeight);
+        return kind == WindowPlacement.Kind.SPLIT_BELOW && width > 0f && width < least - EPS
+            ? WindowPlacement.Kind.NEW_WINDOW : kind;
     }
 
     /** Pane {@code id}'s box at home in a window {@code l}…{@code b}, into {@code out}; false when it is not there. */

@@ -113,8 +113,6 @@ public interface PaneSurfaceStyle {
      */
     default boolean paneOpeningLine() { return false; }
 
-    /** Whether an attention border may pulse: false under Lazy mode and reduced motion (a static glow). */
-    default boolean paneAttentionPulses() { return true; }
     /** True while {@link #paneGlassRim} would answer, so a re-dress asks for a drawable only then. */
     default boolean paneGlassRimWanted() { return false; }
 

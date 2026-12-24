@@ -2,7 +2,6 @@ package com.termux.app.place;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
@@ -39,10 +38,6 @@ public class PlaceLayoutStoreHomePageDockTest {
         prefs = app.getSharedPreferences("home-page-dock-test", Context.MODE_PRIVATE);
         prefs.edit().clear().commit();
         store = routed(new PlaceLayoutStore(new TermuxAppSharedPreferences(app, prefs, null)));
-        // Home's own dock, in Home's document (ADR 0020 §5): the flat page keys are never read.
-        PlaceLayoutStore homeLayout = store.forVariant(LayoutVariant.HOME);
-        homeLayout.setSearchField(false);
-        homeLayout.setDrawerTile(false);
     }
 
     private PlaceLayoutStore home(int id) {
@@ -64,18 +59,11 @@ public class PlaceLayoutStoreHomePageDockTest {
     @Test
     public void aWriteFromAHomePageLandsOnHomes() {
         PlaceLayoutStore page = home(1);
-        page.setSearchField(true);
-        page.setDrawerTile(true);
         page.setAzRowShown(PlaceOrientation.PORTRAIT, false);
         PlaceLayoutStore homeLayout = store.forVariant(LayoutVariant.HOME);
         assertEquals(DockStyle.GLASS_TRAY, homeLayout.dockStyle());
-        assertTrue(homeLayout.searchField());
-        assertTrue(homeLayout.drawerTile());
         assertEquals("every Home page wears it", DockStyle.GLASS_TRAY, home(2).dockStyle());
-        assertTrue(home(2).searchField());
         assertFalse(home(2).azRowShown(PlaceOrientation.PORTRAIT));
-        assertTrue("the Terminal reads the one dock (ADR 0023 §1)",
-            store.forVariant(LayoutVariant.NORMAL).searchField());
     }
 
     /** Reads and writes of layout keys go where the store keeps them now: the documents (ADR 0020). */

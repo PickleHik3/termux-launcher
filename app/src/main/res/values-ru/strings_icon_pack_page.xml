@@ -1,8 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="icon_pack_page_title">Набор значков</string>
-    <string name="icon_pack_page_default_system">По умолчанию</string>
-    <string name="icon_pack_page_default_global">Система</string>
-    <string name="icon_pack_page_pinned_only">Только значки закреплённых приложений</string>
-    <string name="icon_pack_page_tile_selected">%1$s, выбрано</string>
 </resources>

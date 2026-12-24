@@ -42,17 +42,6 @@ public final class PlaceKeyboard {
     }
 
     /**
-     * Whether the end of an editor session takes down the keyboard the editor raised for itself.
-     * On Home with always on it stays: always on wants it up there, and turned on while the editor
-     * was open, the arrangement pass found it already up (the editor's) and left it, so taking it
-     * down at Done would leave Home without the keyboard until the next launch. Anywhere else, and
-     * on Home without always on, the editor's keyboard goes as it came.
-     */
-    public static boolean editorEndKeepsKeyboard(@NonNull PageKind page, boolean alwaysOn) {
-        return page == PageKind.HOME && keyboardOnEnter(page, false, false, alwaysOn);
-    }
-
-    /**
      * What a place is recorded as leaving with. A keyboard the drawer's search raised is the
      * drawer's, not the place's: it is never written as the place's open memory, so the place
      * keeps what it had before the drawer and does not bring that keyboard up on every return.

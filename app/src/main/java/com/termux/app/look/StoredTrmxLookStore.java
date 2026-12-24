@@ -120,7 +120,7 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
 
     /**
      * Depth and Shine where the renderer reads them: the app-wide glass values in the look grid
-     * ({@code GlassRefraction.Look.of}), which the Appearance editor writes too.
+     * ({@code GlassRefraction.Look.of}), which edit mode writes too.
      */
     @NonNull
     public static Physical physicalOver(
@@ -394,7 +394,7 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
      */
     public static int cornerRadiusDp(@NonNull android.content.SharedPreferences preferences) {
         try {
-            return cornersOf(PrefsLookStore.reads(preferences).getInt(KEY_CORNERS, DEFAULT_CORNER_DP));
+            return cornersOf(preferences.getInt(KEY_CORNERS, DEFAULT_CORNER_DP));
         } catch (ClassCastException e) {
             return DEFAULT_CORNER_DP;
         }

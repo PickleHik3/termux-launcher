@@ -34,7 +34,7 @@ public final class KeyboardTravelGate {
         REDUCED_MOTION,
         /** The app drawer owns the stack: its own reveal moves the keyboard instead. */
         DRAWER,
-        /** The Appearance editor owns the stack. */
+        /** Edit mode owns the stack. */
         EDITOR,
         /** The content's room is not settled. */
         NO_ROOM,

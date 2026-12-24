@@ -319,7 +319,7 @@ public class WallpaperBlurCacheTest {
         assertFalse(cache.isCrossfadedRadius(8));
     }
 
-    // ------------------------------------------------------------- held drags and the capture
+    // ------------------------------------------------------------- the levels and the capture
 
     private final ArrayDeque<Runnable> worker = new ArrayDeque<>();
     private int framesReady;
@@ -333,78 +333,6 @@ public class WallpaperBlurCacheTest {
 
     private void runWorker() {
         while (!worker.isEmpty()) worker.poll().run();
-    }
-
-    @Test
-    public void aHeldGlassDragBakesNothingUntilReleaseAndOnceAfter() {
-        WallpaperBlurCache drag = workerCache();
-        drag.retainCapture(true);
-        for (int radius : new int[] {0, 12, 40}) drag.obtain(radius, wallpaperFrame);
-        runWorker();
-        Bitmap start = drag.obtain(12, wallpaperFrame);
-        int capturesBefore = drag.capturesBegun();
-        int blursBefore = drag.blursRun();
-        int readyBefore = framesReady;
-
-        drag.holdFrameBakes(true);
-        for (int radius = 13; radius <= 32; radius++) {
-            assertSame("a held tick keeps the frame the drag began with", start,
-                drag.obtain(radius, wallpaperFrame));
-            runWorker();
-        }
-
-        assertEquals("no capture during the drag", capturesBefore, drag.capturesBegun());
-        assertEquals("no blur during the drag", blursBefore, drag.blursRun());
-        assertTrue(worker.isEmpty());
-        assertEquals(3, drag.residentRadiiCount());
-        for (int radius : new int[] {0, 12, 40}) assertTrue(drag.hasRadius(radius));
-
-        drag.holdFrameBakes(false);
-        assertEquals("the release sends every surface back for its real radius",
-            readyBefore + 1, framesReady);
-        // Every surface the drag moved asks for the radius it settled on: one job between them.
-        assertNull(drag.obtain(32, wallpaperFrame));
-        assertNull(drag.obtain(32, wallpaperFrame));
-        runWorker();
-
-        assertEquals("exactly one blur after the release", blursBefore + 1, drag.blursRun());
-        assertEquals("the retained capture is blurred again, not re-read",
-            capturesBefore, drag.capturesBegun());
-        assertTrue(drag.hasRadius(32));
-        for (int radius : new int[] {0, 12, 40}) assertTrue(drag.hasRadius(radius));
-    }
-
-    @Test
-    public void aHeldTickPrefersANearerResidentFrameOverTheDragsChain() {
-        Bitmap twelve = cache.obtain(12, wallpaperFrame);
-        Bitmap twenty = cache.obtain(20, wallpaperFrame);
-        cache.holdFrameBakes(true);
-
-        assertSame(twelve, cache.obtain(13, wallpaperFrame));
-        assertSame("the drag's chain beats a resident as near as 12 itself", twelve,
-            cache.obtain(16, wallpaperFrame));
-        assertSame(twelve, cache.obtain(17, wallpaperFrame));
-        assertSame(twelve, cache.obtain(18, wallpaperFrame));
-        assertSame("a tie stays with the frame the drag began from", twelve,
-            cache.obtain(19, wallpaperFrame));
-        assertSame("a resident strictly nearer wins", twenty, cache.obtain(22, wallpaperFrame));
-        assertSame("an exact resident radius is its own frame", twenty,
-            cache.obtain(20, wallpaperFrame));
-        assertEquals(2, source.captureCount);
-    }
-
-    @Test
-    public void aReleaseWithNoStandInServedAsksForNoRender() {
-        WallpaperBlurCache drag = workerCache();
-        drag.obtain(12, wallpaperFrame);
-        runWorker();
-        int readyBefore = framesReady;
-
-        drag.holdFrameBakes(true);
-        drag.obtain(12, wallpaperFrame);
-        drag.holdFrameBakes(false);
-
-        assertEquals(readyBefore, framesReady);
     }
 
     /** A Look tried and left: its level goes once nothing asks for it, the worn one stays. */
@@ -423,19 +351,6 @@ public class WallpaperBlurCacheTest {
         assertTrue(cache.hasRadius(0));
         assertTrue(cache.hasRadius(12));
         assertTrue(cache.hasRadius(25));
-    }
-
-    /** The editor open: a drag may come back to any level it crossed, so nothing goes. */
-    @Test
-    public void releaseKeepsEverythingWhileTheEditorHoldsTheCapture() {
-        long[] now = {0L};
-        cache.mClockMs = () -> now[0];
-        cache.retainCapture(true);
-        for (int radius : new int[] {5, 7, 12}) cache.obtain(radius, wallpaperFrame);
-        now[0] += WallpaperBlurCache.IN_USE_WINDOW_MS + 1;
-
-        assertEquals(0, cache.releaseUnwanted(java.util.Collections.singleton(12)));
-        assertEquals(3, cache.residentRadiiCount());
     }
 
     /** Edit mode is where people choose a Look: every level they cross stays until they leave. */
@@ -461,53 +376,6 @@ public class WallpaperBlurCacheTest {
         cache.holdLevels("setup-flow", false);
         assertEquals("the last holder leaving settles the levels", 1, settled[0]);
         assertEquals(2, cache.releaseUnwanted(java.util.Collections.singleton(12)));
-    }
-
-    /** Closing the editor, and a level stored outside it, tell the owner the levels settled. */
-    @Test
-    public void theOwnerHearsWhenTheLevelsSettle() {
-        int[] settled = {0};
-        cache.setOnSettled(() -> settled[0]++);
-        cache.retainCapture(true);
-        cache.obtain(7, wallpaperFrame);
-        assertEquals("nothing settles while the editor is open", 0, settled[0]);
-        cache.retainCapture(false);
-        assertEquals(1, settled[0]);
-        cache.obtain(12, wallpaperFrame);
-        assertEquals("a level stored outside the editor", 2, settled[0]);
-    }
-
-    @Test
-    public void aTintReleaseReBakesFromTheRetainedCapture() {
-        cache.retainCapture(true);
-        for (int radius : new int[] {0, 8, 12}) cache.obtain(radius, wallpaperFrame);
-        assertEquals(1, cache.capturesBegun());
-        assertTrue(cache.holdsCapture());
-
-        source.frameTint = GlassFrameTint.of(60, 10, 0xFF4F378B, 0xFFD0BCFF);
-        assertTrue(source.frameTint != GlassFrameTint.NONE);
-        Bitmap eight = cache.obtain(8, wallpaperFrame);
-        Bitmap twelve = cache.obtain(12, wallpaperFrame);
-
-        assertEquals("a re-bake reads no wallpaper", 1, cache.capturesBegun());
-        assertEquals(1, source.captureCount);
-        assertFalse(eight.isRecycled());
-        assertFalse(twelve.isRecycled());
-        assertFalse("the capture survives the re-bake", source.captured.get(0).isRecycled());
-    }
-
-    @Test
-    public void aVibrancyReleaseReBakesFromTheRetainedCapture() {
-        cache.retainCapture(true);
-        cache.obtain(8, wallpaperFrame);
-        cache.obtain(12, wallpaperFrame);
-
-        source.vibrancyPercent = 150;
-        cache.obtain(8, wallpaperFrame);
-        cache.obtain(12, wallpaperFrame);
-
-        assertEquals(1, source.captureCount);
-        assertEquals(4, cache.blursRun());
     }
 
     @Test
@@ -536,20 +404,17 @@ public class WallpaperBlurCacheTest {
         assertEquals(source.frameTint, cache.bakedFrameTint());
     }
 
+    /** A level stored while nobody is choosing tells the owner the levels settled. */
     @Test
-    public void aHeldColourStaysUntilTheRelease() {
-        source.colourOnDraw = true;
-        source.vibrancyPercent = 120;
-        assertEquals(120, cache.glassVibrancyPercent());
-        cache.holdFrameBakes(true);
-        source.vibrancyPercent = 90;
-        assertEquals("a drag re-dresses nothing", 120, cache.glassVibrancyPercent());
-        cache.holdFrameBakes(false);
-        assertEquals(90, cache.glassVibrancyPercent());
+    public void theOwnerHearsWhenALevelIsStoredWithNobodyChoosing() {
+        int[] settled = {0};
+        cache.setOnSettled(() -> settled[0]++);
+        cache.obtain(12, wallpaperFrame);
+        assertEquals(1, settled[0]);
     }
 
     @Test
-    public void withoutRetentionACaptureLivesOnlyAsLongAsItsJob() {
+    public void aCaptureLivesOnlyAsLongAsItsJob() {
         cache.obtain(8, wallpaperFrame);
 
         assertFalse(cache.holdsCapture());
@@ -572,50 +437,9 @@ public class WallpaperBlurCacheTest {
     }
 
     @Test
-    public void aWallpaperChangeDropsTheRetainedCapture() {
-        cache.retainCapture(true);
-        cache.obtain(8, wallpaperFrame);
-        Bitmap capture = source.captured.get(0);
-
-        cache.clearForWallpaperChange();
-
-        assertFalse(cache.holdsCapture());
-        assertTrue(capture.isRecycled());
-        cache.obtain(8, wallpaperFrame);
-        assertEquals(2, source.captureCount);
-    }
-
-    @Test
-    public void aClearOrTrimDropsTheRetainedCapture() {
-        cache.retainCapture(true);
-        cache.obtain(8, wallpaperFrame);
-        Bitmap capture = source.captured.get(0);
-
-        cache.clear();
-
-        assertFalse(cache.holdsCapture());
-        assertTrue(capture.isRecycled());
-    }
-
-    @Test
-    public void aMovedSourceTakesANewCaptureEvenWhileRetained() {
-        cache.retainCapture(true);
-        cache.obtain(8, wallpaperFrame);
-        source.systemWallpaperId = 9;
-
-        cache.obtain(8, wallpaperFrame);
-
-        assertEquals(2, source.captureCount);
-        assertTrue(source.captured.get(0).isRecycled());
-    }
-
-    @Test
-    public void radiusZeroIsTheCaptureAndOutlivesItsRelease() {
-        cache.retainCapture(true);
+    public void radiusZeroIsTheCaptureAndIsKeptAsAFrame() {
         Bitmap wall = cache.obtain(0, wallpaperFrame);
         assertSame(source.captured.get(0), wall);
-
-        cache.retainCapture(false);
 
         assertFalse(cache.holdsCapture());
         assertFalse("a resident frame is never recycled with the capture", wall.isRecycled());
@@ -625,7 +449,6 @@ public class WallpaperBlurCacheTest {
     @Test
     public void aCaptureAJobStillReadsIsNotRecycledByAClear() {
         WallpaperBlurCache inFlight = workerCache();
-        inFlight.retainCapture(true);
         inFlight.obtain(8, wallpaperFrame);
         Bitmap capture = source.captured.get(0);
 
@@ -635,19 +458,6 @@ public class WallpaperBlurCacheTest {
         runWorker();
         assertTrue(capture.isRecycled());
         assertEquals(0, inFlight.residentRadiiCount());
-    }
-
-    @Test
-    public void endingRetentionReleasesTheCapture() {
-        cache.retainCapture(true);
-        cache.obtain(8, wallpaperFrame);
-        Bitmap capture = source.captured.get(0);
-        assertFalse(capture.isRecycled());
-
-        cache.retainCapture(false);
-
-        assertFalse(cache.holdsCapture());
-        assertTrue(capture.isRecycled());
     }
 
     // ------------------------------------------------------------- frames a pane still holds
@@ -664,15 +474,14 @@ public class WallpaperBlurCacheTest {
     @Test
     public void aWallpaperChangeNeverRecyclesTheWallBehindFrameAPaneHolds() {
         WallpaperBlurCache shared = workerCache();
-        shared.retainCapture(true);   // the Look editor is open
         shared.obtain(0, wallpaperFrame);
-        runWorker();
+        assertNull(shared.obtain(12, wallpaperFrame));   // a second job reads the same capture
+        worker.poll().run();                              // the first lands, the second is out
         Bitmap wall = shared.obtain(0, wallpaperFrame);
         assertSame(source.captured.get(0), wall);
         PaneGlassBackdropView mask = new PaneGlassBackdropView(RuntimeEnvironment.getApplication());
         mask.setGlass(wall, PANE_FRAME_RECT, 0x40000000, null, 0, 0f, null);
 
-        assertNull(shared.obtain(12, wallpaperFrame));   // a job now reads the capture
         shared.clearForWallpaperChange();
         runWorker();                                       // its stale result lands and settles it
 

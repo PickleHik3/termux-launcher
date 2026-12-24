@@ -39,7 +39,7 @@ import java.util.Set;
 
 /**
  * Keyboard: input method, layouts, size, typing, voice and the keyboard's look (its theme page and
- * the Appearance editor's entry, moved here from Appearance so everything about the keyboard is in
+ * edit mode's entry, moved here from Appearance so everything about the keyboard is in
  * one place).
  */
 @Keep

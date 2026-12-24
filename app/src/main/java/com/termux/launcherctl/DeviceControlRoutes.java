@@ -331,7 +331,7 @@ final class DeviceControlRoutes {
 
     /**
      * {@code launcherctl look}: the look grid, answered by {@link LookCommand}. A change re-dresses
-     * the live chrome on the main thread the way the Appearance editor's Done does; with no
+     * the live chrome on the main thread the way edit mode's Done does; with no
      * launcher running the grid is written all the same and the next start reads it.
      */
     @NonNull

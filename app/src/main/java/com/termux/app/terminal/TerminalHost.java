@@ -263,7 +263,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     /**
      * Re-dresses every glass surface (status bar, dock, keyboard, terminal, Home's widgets, sheets)
-     * from the stored Look, as the Appearance editor does on Done. Main thread only.
+     * from the stored Look, as edit mode does on Done. Main thread only.
      */
     default void redressChrome() {
     }
@@ -464,7 +464,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     // --- Appearance ---
 
     /**
-     * appearance.set_wallpaper: the Appearance editor on its Appearance card, whose Wallpaper row
+     * appearance.set_wallpaper: edit mode on its Appearance card, whose Wallpaper row
      * is in view; its Change raises the picker. The picker is no door of its own.
      */
     void openWallpaperPicker();

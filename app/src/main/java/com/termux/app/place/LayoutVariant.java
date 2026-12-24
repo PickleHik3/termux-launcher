@@ -89,13 +89,6 @@ public final class LayoutVariant {
         return minimal ? MINIMAL : NORMAL;
     }
 
-    /** The document in the {@code layouts} file this layout reads and writes. */
-    @NonNull
-    public com.termux.app.place.layout.LayoutKind layoutKind() {
-        if (this == MINIMAL) return com.termux.app.place.layout.LayoutKind.TERMINAL_MINIMAL;
-        return com.termux.app.place.layout.LayoutKind.of(kind(), false);
-    }
-
     /**
      * MIGRATION ONLY (steps 16 and 17): the retired page layout of page {@code pageId}, a page of {@code kind}: one instance per id and
      * kind, so {@code ==} holds. A Display page's layout is tagged with its own kind, so its

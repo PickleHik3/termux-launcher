@@ -21,7 +21,6 @@ import com.termux.app.haptics.Haptics;
 import com.termux.app.terminal.PaneContentFrame;
 import com.termux.app.terminal.PaneGlass;
 import com.termux.app.terminal.PaneGlassBackdropView;
-import com.termux.app.terminal.PaneBorderStyle;
 import com.termux.app.terminal.PaneRim;
 import com.termux.app.terminal.PaneSurfaceStyle;
 import com.termux.app.terminal.WallCornerMask;
@@ -68,7 +67,7 @@ public final class X11PaneFrame extends PaneContentFrame
         "https://github.com/PickleHik3/termux-launcher/blob/dev/docs/en/X11_Display.md#set-it-up";
 
     private static final int ACTION_HELP = 2;
-    /** "Appearance", which opens the Appearance editor; package-private so a test can find it. */
+    /** "Appearance", which opens edit mode; package-private so a test can find it. */
     @androidx.annotation.VisibleForTesting static final int ACTION_APPEARANCE = 5;
 
     /** What the page needs from the launcher. */
@@ -87,7 +86,7 @@ public final class X11PaneFrame extends PaneContentFrame
          */
         default void installMissing() { }
         default void showHelpOverlay() {}
-        /** The sliders: open the Appearance editor on this place, as every corner tab does. */
+        /** The sliders: open edit mode on this place, as every corner tab does. */
         default void openSurfaceEditor() {}
         /**
          * True when one of the launcher's own chords claimed this key, in which case X must not
@@ -541,11 +540,6 @@ public final class X11PaneFrame extends PaneContentFrame
         return !out.isEmpty();
     }
     private final android.graphics.RectF mHelpButtonBounds = new android.graphics.RectF();
-
-    /** Redraws the tab, whose minimal-mode glyph follows the place's state. */
-    public void invalidateControls() {
-        if (mControls != null) mControls.invalidate();
-    }
 
     public void dismissControls() {
         if (mControls != null) mControls.dismiss();
@@ -1128,7 +1122,7 @@ public final class X11PaneFrame extends PaneContentFrame
         // wall over its outer corner and it would read as hanging out past the rounded edge.
         if (mControls != null) {
             mControls.setPaneBorder(radiusPx, glass
-                ? com.termux.app.GlassRimRenderer.strokePx(density)
+                ? PaneRim.glassStrokePx(density)
                 : border ? PaneRim.stockStrokePx(density) : 0f, PaneGlass.radiusPx(style, density));
             PaneGlass.dressTab(style, mControls, com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId());
         }
@@ -1159,7 +1153,7 @@ public final class X11PaneFrame extends PaneContentFrame
                 WallCornerMask.feed(mCornerMask, style, radiusPx);
             }
         }
-        if (border) mRim.apply(this, glass, radiusPx, PaneBorderStyle.lone(), style);
+        if (border) mRim.apply(this, glass, radiusPx, style);
         else mRim.clear(this);
         syncWindowCorners();
     }
@@ -1188,6 +1182,5 @@ public final class X11PaneFrame extends PaneContentFrame
             dropNextLayoutHold();
             finishHostResize();
         }
-        mRim.cancel();
     }
 }

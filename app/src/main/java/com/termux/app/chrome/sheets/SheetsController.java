@@ -14,7 +14,6 @@ import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.folder.FolderRenameController;
 import com.termux.app.launcher.folder.FolderRenameModel;
 import com.termux.app.launcher.folder.FolderRenameTitleView;
-import com.termux.app.surfaces.SurfaceEditorController;
 import com.termux.app.terminal.ClipboardText;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
 import com.termux.shared.view.KeyboardUtils;
@@ -43,8 +42,8 @@ public final class SheetsController {
 
         /** What the terminal is wearing, which the notice pill reads through. */
         @NonNull TerminalDress.Source terminalDressSource();
-        /** The surface editor, whose being open holds Always on's notice back. */
-        SurfaceEditorController surfaceEditor();
+        /** The wallpaper picker, whose being open holds Always on's notice back. */
+        boolean isWallpaperPickerOpen();
         /** Raises a transient notice on the pill (quiet while notices are suppressed). */
         void showToast(String text, boolean longDuration);
 
@@ -100,15 +99,12 @@ public final class SheetsController {
         /** The one owner of the in-app keyboard's interceptor slot, given what is open now. */
         void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer);
 
-        // -------------------------------------------------------------- the actions sheets
+        // -------------------------------------------------------------- the actions sheet
 
         /** The session in front; null when there is none. */
         @Nullable com.termux.terminal.TerminalSession currentSession();
-        /** The wallpaper door a row may open, made ready on arm and let go when the sheet is gone. */
-        void prepareWallpaperDoor();
-        void releasePreparedWallpaper();
         /**
-         * An actions sheet has come up or has gone. It stays in its layer and only hides, so whoever
+         * The actions sheet has come up or has gone. It stays in its layer and only hides, so whoever
          * asks what is up there hears it here.
          */
         void onActionsSheetChanged();
@@ -117,15 +113,6 @@ public final class SheetsController {
         boolean isTerminalStylingAvailable();
         /** Runs a terminal actions row (the activity's menu id for it, through handleTerminalAction). */
         void handleTerminalAction(@NonNull com.termux.app.launcher.home.TerminalActionsSheet.Action action);
-        /** Runs a Home actions row. */
-        void runHomeAction(@NonNull com.termux.app.launcher.home.HomeActionsSheetPolicy.Item item);
-        /** The Home pages' controller; null before it is made. */
-        @Nullable com.termux.app.launcher.widget.WidgetPaneController widgetPaneController();
-        /** Facts Home's rows are chosen by. */
-        boolean isDefaultHomeApp();
-        @NonNull com.termux.app.wall.UseAs useAs();
-        /** Where the long press that opened Home's sheet landed, for the action it runs. */
-        void setHomeActionsAnchor(float rawX, float rawY);
 
         // -------------------------------------------------------------- the palette and the drawer
         /** The edge the pinned apps row lies on, where the drawer grows from. */
@@ -156,9 +143,6 @@ public final class SheetsController {
 
     // ================================================================== notices
 
-    /** Always on's notice, held while the editor that turned it on is still up. */
-    private final com.termux.app.place.HomeAlwaysOnNotice mAlwaysOnNotice =
-        new com.termux.app.place.HomeAlwaysOnNotice();
     /** Height the in-app notice chip is occupying above the background stack; 0 when not showing. */
     private int mAppNoticeOccupancyPx;
     /**
@@ -169,12 +153,6 @@ public final class SheetsController {
     private int mNoticeSuppressionDepth;
     /** A rebuild put the arrangement back and its notice waits for the window to be in front. */
     private boolean mWindowsRestoredNoticeOwed;
-
-    /** Always on's notice. */
-    @NonNull
-    public com.termux.app.place.HomeAlwaysOnNotice alwaysOnNotice() {
-        return mAlwaysOnNotice;
-    }
 
     /** Height the notice pill occupies now, px; 0 while none is up. */
     public int appNoticeOccupancyPx() {
@@ -234,10 +212,7 @@ public final class SheetsController {
             text = activity.getResources().getQuantityString(R.plurals.home_always_on_moved,
                 report.movedCount(), report.movedCount());
         }
-        // Turned on from the Layout editor, it waits for the editor to close (onClosed), so it
-        // never stands over the editor's controls.
-        String now = mAlwaysOnNotice.offer(text, mHost.surfaceEditor().isActive());
-        if (now != null) mHost.showToast(now, false);
+        mHost.showToast(text, false);
     }
 
     /**
@@ -788,7 +763,7 @@ public final class SheetsController {
         return mHost.isActivityVisible()
             && mHost.hasAppShelf()
             && mHost.hasPreferences()
-            && !mHost.surfaceEditor().isActive()
+            && !mHost.isWallpaperPickerOpen()
             && !isCommandPaletteOpen()
             && !isAppDrawerEngaged()
             && !isAppDrawerOpen();
@@ -815,19 +790,18 @@ public final class SheetsController {
         host.setLayoutParams(margins);
     }
 
-    // ================================================================== the actions sheets
+    // ================================================================== the actions sheet
 
     /** The band under the pill the sheets layer reaches through ({@link #applyBottomBand}). */
     private int mBottomBandPx;
 
     /**
      * The one owner's band ({@link com.termux.app.place.BottomInsets#sheetsBandPx}): kept here,
-     * handed to the actions sheets built or yet to be, and read by the drawer's host.
+     * handed to the actions sheet built or yet to be, and read by the drawer's host.
      */
     public void applyBottomBand(int bandPx) {
         mBottomBandPx = bandPx;
         if (mTerminalActionsSheet != null) mTerminalActionsSheet.setBottomBandPx(bandPx);
-        if (mHomeActionsSheet != null) mHomeActionsSheet.setBottomBandPx(bandPx);
     }
 
     /** The band the sheets layer reaches through under the pill; 0 while the system keyboard is up. */
@@ -835,19 +809,12 @@ public final class SheetsController {
         return mBottomBandPx;
     }
 
-    @Nullable private com.termux.app.launcher.home.HomeActionsSheet mTerminalActionsSheet;
-    @Nullable private com.termux.app.launcher.home.HomeActionsSheet mHomeActionsSheet;
+    @Nullable private com.termux.app.launcher.home.ActionSheet mTerminalActionsSheet;
 
     /** The terminal's actions sheet if it has been built; null otherwise. */
     @Nullable
-    public com.termux.app.launcher.home.HomeActionsSheet terminalActionsSheetIfBuilt() {
+    public com.termux.app.launcher.home.ActionSheet terminalActionsSheetIfBuilt() {
         return mTerminalActionsSheet;
-    }
-
-    /** Home's actions sheet if it has been built; null otherwise. */
-    @Nullable
-    public com.termux.app.launcher.home.HomeActionsSheet homeActionsSheetIfBuilt() {
-        return mHomeActionsSheet;
     }
 
     /**
@@ -865,23 +832,13 @@ public final class SheetsController {
         android.view.ViewGroup content = com.termux.app.window.WindowLayers.host(activity, com.termux.app.window.WindowLayer.SHEETS);
         if (content == null) return false;
         if (mTerminalActionsSheet == null) {
-            mTerminalActionsSheet = new com.termux.app.launcher.home.HomeActionsSheet(activity,
-                new com.termux.app.launcher.home.HomeActionsSheet.Listener() {
-                    @Override public void onHomeAction(
-                            @NonNull com.termux.app.launcher.home.HomeActionsSheetPolicy.Item item) { }
+            mTerminalActionsSheet = new com.termux.app.launcher.home.ActionSheet(activity,
+                new com.termux.app.launcher.home.ActionSheet.Listener() {
                     @Override public void onSheetClosed() {
                         TerminalView terminalView = mHost.terminalView();
                         if (terminalView != null) terminalView.onContextMenuClosed(null);
                     }
-                    @Override public void onRowArmed(
-                            @NonNull com.termux.app.launcher.home.ActionSheetRow row) {
-                        if (row.token instanceof com.termux.app.launcher.home.TerminalActionsSheet.Action
-                            && ((com.termux.app.launcher.home.TerminalActionsSheet.Action) row.token)
-                                .preparesWallpaper())
-                            mHost.prepareWallpaperDoor();
-                    }
                     @Override public void onSheetGone() {
-                        mHost.releasePreparedWallpaper();
                         mHost.onActionsSheetChanged();
                     }
                 });
@@ -892,7 +849,7 @@ public final class SheetsController {
         // One door to the wallpaper, the Look and the Layout: the editor, at rest on the Terminal.
         // Style stands only when the companion is installed: a row that opens the Appearance
         // settings under the name of a plugin the device does not have is a broken promise.
-        mTerminalActionsSheet.openRows(activity.getString(R.string.terminal_actions_title),
+        mTerminalActionsSheet.open(activity.getString(R.string.terminal_actions_title),
             com.termux.app.launcher.home.TerminalActionsSheet.rows(activity,
                 mHost.shouldUseWallpaperPassthroughMode(), mHost.isTerminalStylingAvailable(),
                 currentSession.getPid()),
@@ -900,52 +857,6 @@ public final class SheetsController {
                 (com.termux.app.launcher.home.TerminalActionsSheet.Action) row.token));
         mHost.onActionsSheetChanged();
         return true;
-    }
-
-    public void showHomeActionsSheet(float rawX, float rawY) {
-        Activity activity = mHost.activity();
-        android.view.ViewGroup content = com.termux.app.window.WindowLayers.host(activity, com.termux.app.window.WindowLayer.SHEETS);
-        if (content == null) return;
-        if (mHomeActionsSheet == null) {
-            mHomeActionsSheet = new com.termux.app.launcher.home.HomeActionsSheet(activity,
-                new com.termux.app.launcher.home.HomeActionsSheet.Listener() {
-                    @Override public void onHomeAction(
-                            @NonNull com.termux.app.launcher.home.HomeActionsSheetPolicy.Item item) {
-                        mHost.runHomeAction(item);
-                    }
-                    @Override public void onActionArmed(
-                            @NonNull com.termux.app.launcher.home.HomeActionsSheetPolicy.Item item) {
-                        if (com.termux.app.launcher.home.HomeActionsSheetPolicy.preparesWallpaper(item))
-                            mHost.prepareWallpaperDoor();
-                    }
-                    @Override public void onSheetGone() {
-                        mHost.releasePreparedWallpaper();
-                        mHost.onActionsSheetChanged();
-                    }
-                    @Override public void onLayoutLockChanged(boolean locked) {
-                        com.termux.app.launcher.home.HomeSettings.setLayoutLocked(
-                            activity, locked);
-                        com.termux.app.launcher.widget.WidgetPaneController pane = mHost.widgetPaneController();
-                        if (pane != null) pane.setLayoutLocked(locked);
-                    }
-                });
-            mHomeActionsSheet.setBottomBandPx(mBottomBandPx);
-            content.addView(mHomeActionsSheet, new android.view.ViewGroup.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
-        }
-        mHost.setHomeActionsAnchor(rawX, rawY);
-        com.termux.app.launcher.widget.WidgetPaneController pane = mHost.widgetPaneController();
-        boolean hasPages = pane != null;
-        // Set as default home is for people using the launcher as Home and not yet holding it;
-        // someone who chose Terminal in the welcome card is never asked.
-        boolean defaultHome = mHost.isDefaultHomeApp()
-            || mHost.useAs() == com.termux.app.wall.UseAs.TERMINAL;
-        boolean pageEmpty = hasPages && pane.currentPageEmpty();
-        int pageCount = hasPages ? pane.homePageCount() : 0;
-        mHomeActionsSheet.open(locked -> com.termux.app.launcher.home.HomeActionsSheetPolicy.itemsFor(
-                defaultHome, hasPages, pageEmpty, pageCount, locked),
-            com.termux.app.launcher.home.HomeSettings.isLayoutLocked(activity));
-        mHost.onActionsSheetChanged();
     }
 
     // ================================================================== the Home palette

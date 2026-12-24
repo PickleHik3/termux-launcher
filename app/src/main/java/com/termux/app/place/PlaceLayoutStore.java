@@ -456,18 +456,6 @@ public final class PlaceLayoutStore {
     /** True while the migration runs: slots read what the arrangement keys held. */
     private final java.util.concurrent.atomic.AtomicBoolean mMigrating;
 
-    /**
-     * This store as the layouts file holds it, the Appearance editor's draft left out: a reading
-     * for the editor's unsaved question, which compares what each layout resolves to on both
-     * sides. Its caches are its own and it writes nothing; this store itself where there are no
-     * documents yet.
-     */
-    @NonNull
-    public PlaceLayoutStore storedReading() {
-        return mStore instanceof LayoutDocumentPrefs
-            ? new PlaceLayoutStore(this, ((LayoutDocumentPrefs) mStore).storedOnly()) : this;
-    }
-
     private PlaceLayoutStore(@NonNull PlaceLayoutStore root, @NonNull SharedPreferences stored) {
         mPreferences = root.mPreferences;
         mStore = stored;
@@ -641,26 +629,6 @@ public final class PlaceLayoutStore {
         /** The id of the Assistant page, or -1 while there is none. */
         default int assistantPage() { return -1; }
 
-        /** The ids of every Home page, in order; empty while the wall has none yet. */
-        @NonNull
-        java.util.List<Integer> homePageIds();
-
-        /** The name page {@code pageId} goes by on the wall ("Home 2", "Terminal"), or null. */
-        @Nullable
-        default String pageName(int pageId) { return null; }
-    }
-
-    /** {@link ShownPages#pageName}, or null where the launcher has not said. */
-    @Nullable
-    public String pageName(int pageId) {
-        ShownPages pages = mShownPages.get();
-        return pages == null || pageId < 0 ? null : pages.pageName(pageId);
-    }
-
-    /** Which pages stand on screen, as the launcher last said; null before it has. */
-    @Nullable
-    public ShownPages shownPages() {
-        return mShownPages.get();
     }
 
     /** Tells this store (and every view of it) which pages are on screen. */
@@ -1047,10 +1015,9 @@ public final class PlaceLayoutStore {
     /**
      * The keyboard form every layout wears: the one keyboard's, which lives in Home's layout
      * document ({@link LayoutVariant#HOME}, the same document whichever layout a page wears,
-     * {@code KeyboardCardRules}).
+     * {@link KeyboardForm#worn}).
      * Read by {@link #resolve} (so the floating frame and the Workspaces' keyboard room) and by
-     * the editor's card ({@code LayoutEditorPlan}). Being a field of a layout document, a write
-     * rides the editor's draft like any other: Discard and Undo put it back.
+     * edit mode's Keyboard card.
      */
     @NonNull
     public KeyboardForm placeKeyboardForm(@NonNull PlaceOrientation orientation) {
@@ -1080,7 +1047,7 @@ public final class PlaceLayoutStore {
         return new PlaceLayout(slots,
             keyboardMode(orientation),
             // The stored form is worn too, except Split, which is shown as Docked.
-            com.termux.app.editmode.KeyboardCardRules.worn(placeKeyboardForm(orientation)),
+            KeyboardForm.worn(placeKeyboardForm(orientation)),
             isKeyboardShown(),
             widgetColumns(orientation),
             widgetRows(orientation),
@@ -1116,23 +1083,7 @@ public final class PlaceLayoutStore {
             return;
         }
         if (mPreferences.isKeyboardTurnedOff() == !shown) return;
-        // The switch is the Appearance editor's while its draft is open: written there, so Done
-        // stores it and Discard drops it with the rest of the arrangement.
-        TermuxAppSharedPreferences writes = mPreferences;
-        com.termux.shared.settings.preferences.PreferenceDraft draft =
-            com.termux.shared.settings.preferences.PreferenceDraft.current();
-        if (draft != null && draft.isOpen()
-                && draft.store() == mPreferences.getSharedPreferences()) {
-            // The draft is dirty where it holds a value the store does not: the shipped answer
-            // (shown) over a store that holds no key is the same answer, so it holds no key too.
-            if (shown && !draft.store().contains(TERMUX_APP.KEY_KEYBOARD_TURNED_OFF)) {
-                draft.edit().remove(TERMUX_APP.KEY_KEYBOARD_TURNED_OFF).apply();
-                mRevision.incrementAndGet();
-                return;
-            }
-            writes = mPreferences.overDraft(draft);
-        }
-        writes.setKeyboardTurnedOff(!shown);
+        mPreferences.setKeyboardTurnedOff(!shown);
         mRevision.incrementAndGet();
     }
 
@@ -1207,13 +1158,6 @@ public final class PlaceLayoutStore {
         return mSearchField;
     }
 
-    /** The Search field turned on or off for this view's layout, its design left as it is. */
-    public void setSearchField(boolean on) {
-        if (mStore == null || on == searchField()) return;
-        mStore.edit().putBoolean(layoutWideKey(dockVariant(), KEY_SEARCH_FIELD), on).apply();
-        mRevision.incrementAndGet();
-    }
-
     /**
      * Whether this view's layout carries the Drawer tile among the dock's apps, with whichever
      * design it holds (#97); read and cached as {@link #searchField} is. A layout that never
@@ -1230,16 +1174,6 @@ public final class PlaceLayoutStore {
             mDrawerTileVariant = variant;
         }
         return mDrawerTile;
-    }
-
-    /**
-     * The Drawer tile turned on or off for this view's layout, its design and the tile's place
-     * ({@link #drawerTilePosition}) left as they are.
-     */
-    public void setDrawerTile(boolean on) {
-        if (mStore == null || on == drawerTile()) return;
-        mStore.edit().putBoolean(layoutWideKey(dockVariant(), KEY_DRAWER_TILE), on).apply();
-        mRevision.incrementAndGet();
     }
 
     private boolean toggle(@NonNull String key, @NonNull DockStyle bringer) {
@@ -1571,17 +1505,6 @@ public final class PlaceLayoutStore {
         writeString(orientation, KEY_KEYBOARD_MODE, mode.storageValue());
     }
 
-    /**
-     * Whether this orientation's keyboard mode has a key of its own, rather than reading the
-     * Overlay every layout falls back to. The Layout editor's snapshot asks, so its revert puts an
-     * absent mode back as absent instead of pinning the default it answered with: a pinned
-     * default outlives a change of default, which is how portrait kept Resize after Overlay
-     * became the default.
-     */
-    public boolean hasStoredKeyboardMode(@NonNull PlaceOrientation orientation) {
-        return mStore != null && mStore.contains(variantKey(orientation, KEY_KEYBOARD_MODE));
-    }
-
     /** Drops this orientation's keyboard mode, so it reads the default again. */
     public void clearKeyboardMode(@NonNull PlaceOrientation orientation) {
         if (mStore == null) return;
@@ -1790,10 +1713,6 @@ public final class PlaceLayoutStore {
         return mMinimal;
     }
 
-    public void setMinimal(boolean minimal) {
-        writeBoolean(minimalKey(), minimal);
-    }
-
     /**
      * Minimal mode has no way in any more (#513): a launcher left in it comes back to the normal
      * layout, once, at start-up. Its flag is deleted, so this writes nothing on later starts.
@@ -1993,18 +1912,6 @@ public final class PlaceLayoutStore {
      * it back to this.
      */
     private void seedIfNeeded(@NonNull LayoutVariant variant, @NonNull PlaceOrientation orientation) {
-        com.termux.app.place.layout.LayoutStore documents = layouts();
-        // The seed is the store's, not the Appearance editor's: past its draft, so a read made
-        // with the editor open neither shows it as an edit nor leaves Discard to drop it.
-        if (documents != null && documents.isDraftOpen() && variant == LayoutVariant.MINIMAL
-                && !mSeeded.contains(seededKey(variant, orientation))) {
-            documents.writePastDraft(() -> seedNow(variant, orientation));
-            return;
-        }
-        seedNow(variant, orientation);
-    }
-
-    private void seedNow(@NonNull LayoutVariant variant, @NonNull PlaceOrientation orientation) {
         if (mStore == null || variant == LayoutVariant.NORMAL
             // With the documents in use only Terminal-minimal starts from another layout; the
             // others were folded whole by step 17 or read their shipped defaults.
@@ -2858,21 +2765,4 @@ public final class PlaceLayoutStore {
      */
     private static final String KEY_BAR_ORDER = "bar_order";
 
-    /** The Bars list as stored for {@code orientation}, or null where it never was. */
-    @Nullable
-    public String barOrder(@NonNull PlaceOrientation orientation) {
-        return readString(orientation, KEY_BAR_ORDER);
-    }
-
-    /** Stores the Bars list for {@code orientation}; null drops it (the default list). */
-    public void setBarOrder(@NonNull PlaceOrientation orientation, @Nullable String order) {
-        if (java.util.Objects.equals(order, barOrder(orientation))) return;
-        if (order != null) {
-            writeString(orientation, KEY_BAR_ORDER, order);
-            return;
-        }
-        if (mStore == null) return;
-        mStore.edit().remove(variantKey(orientation, KEY_BAR_ORDER)).apply();
-        mRevision.incrementAndGet();
-    }
 }

@@ -32,9 +32,9 @@ oneway interface ILinuxWindows {
      * onWindowIcon. 13: WINDOW_LAYER, LAYER_* and onWindowLayer. 14: setSurfaceTagged,
      * onSurfacePresented and onWindowOpaque. 15: stopIfIdle and onIdleStopRefused. 16:
      * onWindowEdgeRows. 17: setLayer, useView, onLayerBytes and onLayerLost. 18: onPointerIcon. 19: onWindowClearCorner, and onWindowOpaque
-     * means opaque but for those corners.
+     * means opaque but for those corners. 21: onWindowLeastSize.
      */
-    const int VERSION = 20;
+    const int VERSION = 21;
 
     // Host states, ILinuxWindowsCallback.onHostState.
     /** Asked to start; running or stopped follows. */
@@ -57,6 +57,9 @@ oneway interface ILinuxWindows {
     const int TOUCH_POINTER_UP = 6;
     /** Pointers one touch() call carries; more are dropped. */
     const int MAX_TOUCH_POINTERS = 10;
+
+    /** The longest side, in px, of a frame the host puts in a window's Surface; a longer one is cut. */
+    const int MAX_FRAME_SIDE = 4096;
 
     // Pointer actions.
     /** x, y: position in view pixels. */

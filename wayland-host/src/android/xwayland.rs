@@ -377,13 +377,13 @@ impl XwmHandler for State {
             geo.size.h = i32::try_from(h).unwrap_or(i32::MAX);
         }
         // A window shown in a view: a Main window keeps the view's size, any other class gets
-        // the size it asked for, cut to the view.
+        // the size it asked for, cut to the view as far as it can draw itself.
         if let Some(i) = x11_index(self, &window) {
             if let Some((vw, vh)) = self.view_size(i) {
                 if self.toplevels[i].class() == WindowClass::Main {
                     geo.size = (vw, vh).into();
                 } else {
-                    geo.size = (geo.size.w.min(vw), geo.size.h.min(vh)).into();
+                    geo.size = self.toplevels[i].kept_size((geo.size.w, geo.size.h), (vw, vh)).into();
                 }
             }
         }

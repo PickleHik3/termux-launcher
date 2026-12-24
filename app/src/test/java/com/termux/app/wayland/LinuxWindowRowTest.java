@@ -220,4 +220,22 @@ public class LinuxWindowRowTest {
         assertFalse(LinuxWindowRow.isLayer(ILinuxWindows.WINDOW_X11));
         assertFalse(LinuxWindowRow.isLayer(0));
     }
+
+    /**
+     * About Xfce (701 units wide) in a 185 px sliver was laid out 6146 px tall; the host puts no frame
+     * over 4096 px in a window, so its lower part and its buttons were cut and the rest stretched.
+     */
+    @Test
+    public void aThinSlotIsNotLaidOutTallerThanAFrameCanBe() {
+        int[] size = new int[2];
+        float show = LinuxWindowRow.fitFrame(185, 1626, 701, 493, 4096, size);
+        assertEquals(701, size[0]);
+        assertEquals(4096, size[1]);
+        assertEquals("the width still fits exactly", 185f, size[0] * show, 0.5f);
+
+        LinuxWindowRow.fitFrame(510, 1626, 701, 493, 4096, size);
+        assertEquals("an ordinary half is filled", 1626f, size[1] * 510f / 701f, 1f);
+        LinuxWindowRow.fitFrame(185, 1626, 701, 493, 400, size);
+        assertEquals("never under what the app needs", 493, size[1]);
+    }
 }

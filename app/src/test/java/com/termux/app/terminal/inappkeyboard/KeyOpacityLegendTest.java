@@ -5,14 +5,11 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.os.Build;
 
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.chrome.GlassLook;
-import com.termux.app.surfaces.AppearanceLooks;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import org.junit.Test;
@@ -130,48 +127,6 @@ public class KeyOpacityLegendTest {
         assertEquals(before.functionKeyBackground, theme.functionKeyBackground);
         assertEquals(before.actionLabelColor, theme.actionLabelColor);
         assertTrue(TermuxInAppKeyboard.sameInks(before, theme));
-    }
-
-    /**
-     * The Keys slider is the stored cap opacity: its range is the pref's, a value the slider
-     * writes reads back as itself, out-of-range values clamp, and the theme's sentinel stays
-     * the default.
-     */
-    @Test
-    public void theSliderIsTheStoredKeyOpacity() {
-        AppearanceLooks.Control keys = AppearanceLooks.Control.KEY_OPACITY;
-        assertEquals(TERMUX_APP.MIN_IN_APP_KEYBOARD_KEY_OPACITY, keys.min);
-        assertEquals(TERMUX_APP.MAX_IN_APP_KEYBOARD_KEY_OPACITY, keys.max);
-        // The Keyboard card's (in its glass strip since 2026-10-25), and no other card's.
-        com.termux.app.surfaces.EditorRows.Offers offers =
-            new com.termux.app.surfaces.EditorRows.Offers(true, true);
-        boolean onKeyboard = false;
-        for (com.termux.app.surfaces.EditorRows.Spec spec
-                : com.termux.app.surfaces.EditorRows.rows(com.termux.app.surfaces.EditorCard.KEYBOARD, offers))
-            onKeyboard |= spec.row == com.termux.app.surfaces.EditorRows.Row.KEY_OPACITY;
-        assertTrue("the Keyboard card offers Key opacity", onKeyboard);
-        for (com.termux.app.surfaces.EditorCard card : com.termux.app.surfaces.EditorCard.values()) {
-            if (card == com.termux.app.surfaces.EditorCard.KEYBOARD) continue;
-            for (com.termux.app.surfaces.EditorRows.Spec spec
-                    : com.termux.app.surfaces.EditorRows.rows(card, offers))
-                assertTrue(card.name(), spec.row != com.termux.app.surfaces.EditorRows.Row.KEY_OPACITY);
-        }
-
-        Context context = context();
-        SharedPreferences store = context.getSharedPreferences("key-opacity-legend-test",
-            Context.MODE_PRIVATE);
-        store.edit().clear().commit();
-        TermuxAppSharedPreferences prefs = new TermuxAppSharedPreferences(context, store, null);
-        assertEquals("the theme's own until the slider moves",
-            TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_KEY_OPACITY, prefs.getInAppKeyboardKeyOpacity());
-        for (int value : new int[] {0, 37, 50, 100}) {
-            prefs.setInAppKeyboardKeyOpacity(keys.clamp(value));
-            assertEquals(value, prefs.getInAppKeyboardKeyOpacity());
-        }
-        prefs.setInAppKeyboardKeyOpacity(keys.clamp(180));
-        assertEquals(100, prefs.getInAppKeyboardKeyOpacity());
-        prefs.setInAppKeyboardKeyOpacity(keys.clamp(-30));
-        assertEquals(0, prefs.getInAppKeyboardKeyOpacity());
     }
 
     /**

@@ -192,8 +192,10 @@ public class TextSelectionHandleView extends View {
                 terminalView.getLocationInWindow(coords);
                 int x1 = coords[0] + mPointX;
                 int y1 = coords[1] + mPointY;
+                // The size it is drawn at, not getWidth(): that is 0 until the first layout, and a
+                // window made that small stays empty.
                 if (mHandle != null)
-                    mHandle.update(x1, y1, getWidth(), getHeight());
+                    mHandle.update(x1, y1, mHandleWidth, mHandleHeight);
             } else {
                 show();
             }

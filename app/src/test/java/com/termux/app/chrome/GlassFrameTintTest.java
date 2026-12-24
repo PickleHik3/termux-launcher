@@ -179,12 +179,11 @@ public class GlassFrameTintTest {
     }
 
     /**
-     * The cache keys on the frame tint as on Vibrancy: a new one re-bakes every frame, a held one
-     * waits for the release (a radius filled meanwhile takes the old tint), and the bare
-     * wallpaper is never baked.
+     * The cache keys on the frame tint as on Vibrancy: a new one re-bakes every frame, and the
+     * bare wallpaper is never baked.
      */
     @Test
-    public void aNewFrameTintRebakesAndAHeldOneWaits() {
+    public void aNewFrameTintRebakes() {
         FakeWallpaperBlurSource source = new FakeWallpaperBlurSource();
         WallpaperBlurCache cache = new WallpaperBlurCache(source);
         View wallpaperFrame = new View(RuntimeEnvironment.getApplication());
@@ -196,19 +195,6 @@ public class GlassFrameTintTest {
         assertNotSame(plain, tinted);
         assertEquals("re-baked", 2, source.captureCount);
         assertSame(tinted, cache.obtain(12, wallpaperFrame));
-
-        cache.holdFrameBakes(true);
-        source.frameTint = GlassFrameTint.of(60, CLEAR, DARK_CONTAINER, DARK_ACCENT);
-        assertSame("held: the drag's ticks bake nothing", tinted, cache.obtain(12, wallpaperFrame));
-        // The radius is held too: a radius with no frame is stood in for by the nearest resident.
-        assertSame("held: a new radius bakes nothing either", tinted,
-            cache.obtain(30, wallpaperFrame));
-        assertEquals("held: nothing captured", 2, source.captureCount);
-        assertSame(tinted, cache.obtain(12, wallpaperFrame));
-
-        cache.holdFrameBakes(false);
-        assertNotSame("the release bakes once", tinted, cache.obtain(12, wallpaperFrame));
-        assertEquals(3, source.captureCount);
 
         Bitmap wall = cache.obtain(0, wallpaperFrame);
         assertSame("radius 0 is the wallpaper itself",

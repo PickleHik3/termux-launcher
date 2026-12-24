@@ -312,14 +312,14 @@ public final class SceneController implements LatencyProbe.CommitListener {
         if (store == mStore) return;
         unlistenForChoice();
         if (store == null) return;
-        com.termux.shared.settings.preferences.PreferenceDraft.listen(store, mChoiceListener);
+        store.registerOnSharedPreferenceChangeListener(mChoiceListener);
         mStore = store;
     }
 
     private void unlistenForChoice() {
         SharedPreferences store = mStore;
         mStore = null;
-        if (store != null) com.termux.shared.settings.preferences.PreferenceDraft.unlisten(store, mChoiceListener);
+        if (store != null) store.unregisterOnSharedPreferenceChangeListener(mChoiceListener);
     }
 
     /**

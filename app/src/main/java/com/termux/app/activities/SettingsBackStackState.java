@@ -25,9 +25,7 @@ public final class SettingsBackStackState {
      * root rather than where the user left it (the platform's own ACTIVITY_INACTIVE_RESET_TIME
      * behaviour, from the days before excludeFromRecents tasks were reliably kept warm). Settings
      * is an excludeFromRecents singleTask task, which the platform never resets on its own, so it
-     * enforces the same 30-minute rule itself instead of relying on the OS to do it. The
-     * Appearance surface keeps where it was left for the same window
-     * ({@code com.termux.app.surfaces.AppearanceReturnState}).
+     * enforces the same 30-minute rule itself instead of relying on the OS to do it.
      */
     public static final long RETAIN_WINDOW_MS = 30 * 60 * 1000L;
 
