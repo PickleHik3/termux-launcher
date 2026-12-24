@@ -82,7 +82,7 @@ public class LauncherCategoryAssignmentSourceTest {
             source.categoryForPackage("com.example.notes"));
     }
 
-    /** The open drawer sorts its apps again on this: the app list itself is the same after a sort. */
+    /** The drawer sorts its apps again on this when it opens: a sort leaves the app list the same. */
     @Test public void theVersionMovesOnlyWhenTheFileDoes() throws IOException {
         writeFile("[productivity]\ncom.example.notes\n");
         LauncherCategoryAssignmentSource source = new LauncherCategoryAssignmentSource(

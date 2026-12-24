@@ -91,7 +91,7 @@ emit() {
 
 # What "lands" compares: the window in front, and the view tree the launcher prints of itself. One
 # snapshot is read on the host after the run, so both ways of playing record the same thing.
-SNAPSHOT="echo @place; dumpsys window | grep mCurrentFocus; dumpsys activity $ACTIVITY | grep -E '^ +[^ ]+[{].*[}]'"
+SNAPSHOT="echo @place; dumpsys window | grep mCurrentFocus; dumpsys activity $ACTIVITY | grep -E '^ +[^ ]+[{].*[}]' || true"
 PLACES=""
 snapshot() {
   if [ "$ON_DEVICE" = 1 ]; then DEVICE_SCRIPT+="$SNAPSHOT;"$'\n'; else PLACES+="$(sh_ "$SNAPSHOT")"$'\n'; fi

@@ -11,10 +11,11 @@
 # nothing to run it exits 3 and prints a filter no test matches: with none, Gradle would run the
 # whole suite.
 set -euo pipefail
-base="${1:?usage: scripts/touched-tests.sh <base-ref>}"
+nothing() { echo "touched-tests: ${1:-no test names a changed class}" >&2; echo "--tests no.touched.tests"; exit 3; }
+base="${1:-}"
+[ -n "$base" ] || nothing "usage: scripts/touched-tests.sh <base-ref>"
 pack="${PACK:-8}"
 cd "$(git rev-parse --show-toplevel)"
-nothing() { echo "touched-tests: no test names a changed class" >&2; echo "--tests no.touched.tests"; exit 3; }
 
 mapfile -t changed < <(git diff --name-only "$base"...HEAD -- '*.java'; git diff --name-only -- '*.java'; git ls-files --others --exclude-standard -- '*.java')
 declare -A tests=()

@@ -17,6 +17,7 @@ import android.os.Build;
 
 import com.termux.app.launcher.model.LauncherAppEntry;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -46,6 +47,10 @@ public class LauncherAppDataProviderPackageChangeTest {
         context = RuntimeEnvironment.getApplication();
         packages = shadowOf(context.getPackageManager());
         LauncherAppDataProvider.resetForTest();
+    }
+
+    @After public void tearDown() {
+        LauncherCategoryListStore.resetForTests();
     }
 
     @Test public void anAppInstalledAfterTheLoadIsListedOnceThePackageChangeIsRefreshed() {

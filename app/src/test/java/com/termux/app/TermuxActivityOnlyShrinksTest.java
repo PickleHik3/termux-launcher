@@ -16,7 +16,7 @@ import java.nio.file.Paths;
  */
 public class TermuxActivityOnlyShrinksTest {
 
-    /** The file's length, rounded up to the next {@link #STEP}. */
+    /** The file's length, rounded up to a {@link #STEP}, and at most one more. */
     private static final int LIMIT = 34_750;
 
     /** Slack for the wiring a change needs, and how far the file may shrink before the limit follows. */
