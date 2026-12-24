@@ -2451,14 +2451,6 @@
     <string name="terminal_scrollback_search_hint">Buscar texto</string>
     <string name="terminal_find_yanked">Selección copiada</string>
     <string name="keybind_hint_all_shortcuts">todos los atajos</string>
-    <string name="terminal_mode_hint_search_title">Buscar en el historial</string>
-    <string name="terminal_mode_hint_search_body">Escribe para buscar · ⏎ saltar\n↑ ↓ avanzar · ⌫ editar · esc cerrar</string>
-    <string name="terminal_mode_hint_copy_title">Modo de copia</string>
-    <string name="terminal_mode_hint_copy_body">h j k l o flechas mueven · w b palabras\nn N coincidencia · g G extremos\nv carácter · V línea · ⌃V bloque\ny copiar · / buscar otra vez · esc salir</string>
-    <string name="terminal_mode_hint_copy_select_title">Modo de copia · seleccionando</string>
-    <string name="terminal_mode_hint_copy_select_body">Muévete para ampliar la selección\ny copiar y salir · esc soltarla</string>
-    <string name="terminal_mode_hint_selection_title">Texto seleccionado</string>
-    <string name="terminal_mode_hint_selection_body">Arrastra los extremos para ajustar\nCopiar o Más… en la barra\nesc o un toque cancela</string>
     <string name="terminal_scrollback_search_row">Fila %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d coincidencia</item>

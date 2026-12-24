@@ -2419,14 +2419,6 @@
     <string name="terminal_scrollback_search_hint">Text suchen</string>
     <string name="terminal_find_yanked">Auswahl kopiert</string>
     <string name="keybind_hint_all_shortcuts">alle Tastenkürzel</string>
-    <string name="terminal_mode_hint_search_title">Verlauf durchsuchen</string>
-    <string name="terminal_mode_hint_search_body">Tippen zum Suchen · ⏎ springen\n↑ ↓ weiter · ⌫ ändern · esc schließen</string>
-    <string name="terminal_mode_hint_copy_title">Kopiermodus</string>
-    <string name="terminal_mode_hint_copy_body">h j k l oder Pfeile bewegen · w b Wörter\nn N Treffer · g G Enden\nv Zeichen · V Zeile · ⌃V Block\ny kopieren · / neu suchen · esc verlassen</string>
-    <string name="terminal_mode_hint_copy_select_title">Kopiermodus · Auswahl</string>
-    <string name="terminal_mode_hint_copy_select_body">Bewegen erweitert die Auswahl\ny kopieren und verlassen · esc aufheben</string>
-    <string name="terminal_mode_hint_selection_title">Text ausgewählt</string>
-    <string name="terminal_mode_hint_selection_body">Griffe ziehen zum Anpassen\nKopieren oder Mehr… in der Leiste\nesc oder Tippen bricht ab</string>
     <string name="terminal_scrollback_search_row">Zeile %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d Treffer</item>

@@ -49,13 +49,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Mirrors the terminal view key logging toggle onto the activity root view. */
     void setRootViewLoggingEnabled(boolean enabled);
 
-    /**
-     * Shows the legend for a modal terminal mode on the terminal's top-trailing corner, or takes it
-     * down with {@code null}. Copy mode and search repurpose every key, and a mode nobody can see
-     * the rules of is a mode people leave rather than use.
-     */
-    void showTerminalModeHint(@Nullable TerminalModeHintCard.Mode mode);
-
     // --- Settings ---
 
     TermuxAppSharedPreferences preferences();

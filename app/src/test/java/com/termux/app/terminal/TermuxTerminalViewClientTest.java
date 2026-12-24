@@ -127,17 +127,6 @@ public class TermuxTerminalViewClientTest {
     }
 
     @Test
-    public void copyModeRaisesTheSelectionLegendAndTakesItDownAgain() throws IOException {
-        FakeTerminalHost host = host();
-        TermuxTerminalViewClient client = client(host);
-
-        client.copyModeChanged(true);
-        assertEquals(com.termux.app.terminal.TerminalModeHintCard.Mode.SELECTION, host.modeHint);
-        client.copyModeChanged(false);
-        assertNull(host.modeHint);
-    }
-
-    @Test
     public void terminalIsSelectedWhenThereIsNoToolbarPagerToSelectIn() throws IOException {
         FakeTerminalHost host = host();
         host.hasToolbar = false;

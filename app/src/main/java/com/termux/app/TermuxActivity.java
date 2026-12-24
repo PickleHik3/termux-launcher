@@ -19708,13 +19708,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override
-        public void showModeHint(
-                @Nullable com.termux.app.terminal.TerminalModeHintCard.Mode mode) {
-            if (mode == null) TermuxActivity.this.hideTerminalModeHint();
-            else TermuxActivity.this.showTerminalModeHint(mode);
-        }
-
-        @Override
         public void copyToClipboard(@NonNull String text) {
             // A yank in find mode is a copy made inside the launcher: clipboard and history.
             ClipboardHistory.copy(TermuxActivity.this, text);
@@ -19909,53 +19902,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (text == null || text.isEmpty() || mSheets.areNoticesSuppressed())
             return;
         AppNotice.show(this, text, longDuration);
-    }
-
-    // ------------------------------------------------------------- "how do I drive this mode?"
-    //
-    // Copy mode and scrollback search are entered from a chord and then own every key. The find
-    // strip could only afford three words about that at its trailing end, and the view's own text
-    // selection said nothing at all. The card is the legend for whichever of them is up.
-
-    @Nullable private com.termux.app.terminal.TerminalModeHintCard mModeHintCard;
-
-    /** Shows (or swaps) the legend for a modal terminal mode. */
-    private void showTerminalModeHint(
-            @NonNull com.termux.app.terminal.TerminalModeHintCard.Mode mode) {
-        com.termux.app.terminal.TerminalModeHintCard card = obtainModeHintCard();
-        if (card == null)
-            return;
-        syncTerminalModeHintFrame(card);
-        card.show(mode);
-    }
-
-    private void hideTerminalModeHint() {
-        if (mModeHintCard != null) mModeHintCard.hide();
-    }
-
-    @Nullable
-    private com.termux.app.terminal.TerminalModeHintCard obtainModeHintCard() {
-        FrameLayout host = findViewById(R.id.terminal_surface_host);
-        if (host == null)
-            return null;
-        if (mModeHintCard == null)
-            mModeHintCard = new com.termux.app.terminal.TerminalModeHintCard(this);
-        if (mModeHintCard.getParent() == null) {
-            host.addView(mModeHintCard,
-                com.termux.app.terminal.TerminalModeHintCard.buildHostLayoutParams());
-        }
-        com.termux.app.window.WindowLayers.raiseWithin(mModeHintCard);
-        return mModeHintCard;
-    }
-
-    /**
-     * Re-seats the card on the terminal's current edge. Margins, shape and style are all live
-     * settings, so this is read at every show rather than once at construction.
-     */
-    private void syncTerminalModeHintFrame(
-            @NonNull com.termux.app.terminal.TerminalModeHintCard card) {
-        float radiusPx = terminalEdgeCornerRadiusPx();
-        card.setTerminalFrame(terminalFrameInsetPx(false), terminalFrameInsetPx(true), radiusPx);
     }
 
     /**
@@ -32601,14 +32547,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void setRootViewLoggingEnabled(boolean enabled) {
             getTermuxActivityRootView().setIsRootViewLoggingEnabled(enabled);
-        }
-
-        @Override public void showTerminalModeHint(
-                @Nullable com.termux.app.terminal.TerminalModeHintCard.Mode mode) {
-            // Qualified: this inner class declares the same name, so an unqualified call is a
-            // recursion into itself rather than a call to the activity's own method.
-            if (mode == null) TermuxActivity.this.hideTerminalModeHint();
-            else TermuxActivity.this.showTerminalModeHint(mode);
         }
 
         @Override public TermuxAppSharedPreferences preferences() {

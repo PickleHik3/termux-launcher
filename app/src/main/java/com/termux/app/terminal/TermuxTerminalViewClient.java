@@ -405,11 +405,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     @Override
-    public void copyModeChanged(boolean copyMode) {
-        // Selection handles and a floating Copy button are the whole interface, and neither says
-        // what the keys do or how to get out; the legend does.
-        mHost.showTerminalModeHint(copyMode ? TerminalModeHintCard.Mode.SELECTION : null);
-    }
+    public void copyModeChanged(boolean copyMode) { }
 
     @SuppressLint("RtlHardcoded")
     @Override

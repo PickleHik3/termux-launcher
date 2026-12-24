@@ -244,7 +244,6 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalHintPanelView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/terminal/TerminalModeHintCard.java:1",
         // a recycled pane frame's lift is put back to flat
         "app/terminal/TerminalPaneController.java:1",
         // elevation for a shadow or lift: classify when its layer moves
