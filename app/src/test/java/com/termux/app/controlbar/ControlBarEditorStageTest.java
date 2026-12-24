@@ -568,7 +568,6 @@ public class ControlBarEditorStageTest {
 
     private static final class FakeReadings implements ReadingSlot.Host {
         @Override public boolean shown() { return true; }
-        @Override public void remember(@NonNull ReadingKind kind) { }
         @Override public boolean fahrenheit() { return false; }
         @Override public void samplerWanted(boolean wanted, boolean hardware, boolean card, boolean processes) { }
         @Override public void weatherWanted() { }

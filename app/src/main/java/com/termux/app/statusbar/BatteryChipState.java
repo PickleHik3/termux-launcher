@@ -5,14 +5,13 @@ import android.os.BatteryManager;
 import androidx.annotation.NonNull;
 
 /**
- * What the battery's reading shows: the percentage text, how full
- * the body draws and which mark (if any) sits inside it. Pure, so every state and the precedence
- * between them is tested without a device; {@link BatteryChipController} feeds it the sticky
- * {@code ACTION_BATTERY_CHANGED} extras.
+ * What the battery's reading shows: the percentage and which mark (if any) goes with it. Pure, so
+ * every state and the precedence between them is tested without a device;
+ * {@link BatteryChipController} feeds it the sticky {@code ACTION_BATTERY_CHANGED} extras.
  *
  * <p>Precedence when several apply: {@link Kind#HOT} over {@link Kind#FULL} over
  * {@link Kind#CHARGING} over {@link Kind#LOW} over {@link Kind#PLAIN}. An unknown level is always
- * {@link Kind#PLAIN} with an empty body.</p>
+ * {@link Kind#PLAIN}.</p>
  */
 public final class BatteryChipState {
 
@@ -22,25 +21,17 @@ public final class BatteryChipState {
     public static final int LOW_PERCENT = 15;
     /** At or over this, in tenths of a degree Celsius (45.0 C), the battery reads hot. */
     public static final int HOT_TENTHS = 450;
-    /** What the chip says when the device reports no level. */
-    public static final String UNKNOWN_TEXT = "--";
 
-    /** The chip before any reading: "--" and an empty outline. */
-    public static final BatteryChipState UNKNOWN =
-        new BatteryChipState(UNKNOWN_TEXT, 0f, Kind.PLAIN, -1, -1, false, 0);
+    /** The battery before any reading, and one that reports no level. */
+    public static final BatteryChipState UNKNOWN = new BatteryChipState(Kind.PLAIN, -1, -1, false, 0);
 
-    @NonNull private final String mText;
-    private final float mFill;
     @NonNull private final Kind mKind;
     private final int mPercent;
     private final int mTenths;
     private final boolean mCharging;
     private final int mPlugged;
 
-    private BatteryChipState(@NonNull String text, float fill, @NonNull Kind kind, int percent,
-                             int tenths, boolean charging, int plugged) {
-        mText = text;
-        mFill = fill;
+    private BatteryChipState(@NonNull Kind kind, int percent, int tenths, boolean charging, int plugged) {
         mKind = kind;
         mPercent = percent;
         mTenths = tenths;
@@ -74,12 +65,9 @@ public final class BatteryChipState {
         else if (charging) kind = Kind.CHARGING;
         else if (percent <= LOW_PERCENT) kind = Kind.LOW;
         else kind = Kind.PLAIN;
-        return new BatteryChipState(percent + "%", kind == Kind.FULL ? 1f : fraction, kind, percent,
+        return new BatteryChipState(kind, percent,
             temperatureTenths > 0 ? temperatureTenths : -1, charging, Math.max(0, plugged));
     }
-
-    /** "57%", or "--" when the level is unknown. */
-    @NonNull public String text() { return mText; }
 
     @NonNull public Kind kind() { return mKind; }
 
@@ -99,11 +87,11 @@ public final class BatteryChipState {
         if (this == o) return true;
         if (!(o instanceof BatteryChipState)) return false;
         BatteryChipState s = (BatteryChipState) o;
-        return mKind == s.mKind && Float.compare(mFill, s.mFill) == 0 && mText.equals(s.mText)
+        return mKind == s.mKind && mPercent == s.mPercent
             && mTenths == s.mTenths && mCharging == s.mCharging && mPlugged == s.mPlugged;
     }
 
     @Override public int hashCode() {
-        return (mText.hashCode() * 31 + Float.floatToIntBits(mFill)) * 31 + mKind.hashCode();
+        return mPercent * 31 + mKind.hashCode();
     }
 }

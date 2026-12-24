@@ -20,9 +20,9 @@ public class BatteryChipStateTest {
         return BatteryChipState.of(level, 100, status, plugged, health, temp);
     }
 
-    @Test public void plainLevelShowsPercentAndContinuousFill() {
+    @Test public void aPlainLevelShowsItsPercent() {
         BatteryChipState s = of(57, DISCHARGING, 0, GOOD, 300);
-        assertEquals("57%", s.text());
+        assertEquals(57, s.percent());
         assertEquals(BatteryChipState.Kind.PLAIN, s.kind());
     }
 
@@ -66,29 +66,29 @@ public class BatteryChipStateTest {
 
     @Test public void aScaleOtherThanOneHundredIsNormalised() {
         BatteryChipState s = BatteryChipState.of(127, 255, DISCHARGING, 0, GOOD, 300);
-        assertEquals("50%", s.text());
-        assertEquals("100%", BatteryChipState.of(255, 255, FULL, AC, GOOD, 300).text());
+        assertEquals(50, s.percent());
+        assertEquals(100, BatteryChipState.of(255, 255, FULL, AC, GOOD, 300).percent());
     }
 
     @Test public void aLevelAboveScaleClamps() {
         BatteryChipState s = BatteryChipState.of(120, 100, DISCHARGING, 0, GOOD, 300);
-        assertEquals("100%", s.text());
+        assertEquals(100, s.percent());
     }
 
-    @Test public void missingLevelOrScaleIsDashesWithAnEmptyBody() {
+    @Test public void aMissingLevelOrScaleIsUnknown() {
         assertSame(BatteryChipState.UNKNOWN,
             BatteryChipState.of(-1, 100, CHARGING, AC, OVERHEAT, 999));
         assertSame(BatteryChipState.UNKNOWN,
             BatteryChipState.of(50, -1, DISCHARGING, 0, GOOD, 300));
         assertSame(BatteryChipState.UNKNOWN,
             BatteryChipState.of(50, 0, DISCHARGING, 0, GOOD, 300));
-        assertEquals("--", BatteryChipState.UNKNOWN.text());
+        assertEquals(-1, BatteryChipState.UNKNOWN.percent());
         assertEquals(BatteryChipState.Kind.PLAIN, BatteryChipState.UNKNOWN.kind());
     }
 
     @Test public void missingOtherExtrasDoNotCrashOrMarkTheChip() {
         BatteryChipState s = BatteryChipState.of(42, 100, -1, -1, -1, -1);
-        assertEquals("42%", s.text());
+        assertEquals(42, s.percent());
         assertEquals(BatteryChipState.Kind.PLAIN, s.kind());
     }
 }
