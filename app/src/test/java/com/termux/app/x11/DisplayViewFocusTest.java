@@ -157,6 +157,19 @@ public class DisplayViewFocusTest {
             DisplayViewFocus.Holder.DISPLAY_SHOWING, KeyEvent.KEYCODE_G, true));
     }
 
+    /** A widget on Home keeps the focus while search opens: Enter opened the widget, not the result. */
+    @Test
+    public void anOpenSearchIsAskedBeforeAFocusedWidget() {
+        for (int key : new int[] {KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_G}) {
+            assertSame(DisplayViewFocus.Route.OVERLAYS,
+                five(DisplayViewFocus.Holder.UNTYPED, key, false, true));
+            assertSame("with no search open the widget is pressed", DisplayViewFocus.Route.PASS,
+                five(DisplayViewFocus.Holder.UNTYPED, key, false, false));
+        }
+        assertSame(DisplayViewFocus.Route.PASS,
+            five(DisplayViewFocus.Holder.UNTYPED, KeyEvent.KEYCODE_BACK, false, true));
+    }
+
     @Test
     public void backKeepsItsOwnRouteEvenWithNobodyHoldingTheKeys() {
         assertSame(DisplayViewFocus.Route.PASS,

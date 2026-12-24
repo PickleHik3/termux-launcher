@@ -16963,7 +16963,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 boolean floatFocused = mPaneController != null
                     && mPaneController.focusedHomeFloat() != null;
                 return com.termux.app.terminal.CommandPaletteHomeTyping.offer(codePoint, ctrlDown,
-                    homeInFrontNow(), floatFocused, getCommandPaletteController());
+                    homeInFrontNow() && !registry.anyOpen(), floatFocused, getCommandPaletteController());
             }
         });
         // terl-back: NAVIGATION_MODE
@@ -21574,10 +21574,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return true;
         }
         // Asked first: the key may move the focus.
-        boolean typesNothing = focusTypesNothing();
+        boolean leavesTyping = focusLeavesTyping();
         boolean took = super.dispatchKeyEvent(event);
-        // The Dock or a widget in focus leaves a typed key: Home's typing and an open search take it.
-        if (!took && typesNothing && event.getKeyCode() != KeyEvent.KEYCODE_BACK)
+        // The Dock or a widget in focus left a typed key: Home's typing takes it.
+        if (!took && leavesTyping && event.getKeyCode() != KeyEvent.KEYCODE_BACK)
             took = offerKeyToOverlays(event);
         // DIAG(back-path): who held the focus and whether the view tree spent Back; revert before merge.
         if (MotionLog.enabled && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
@@ -21783,7 +21783,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 && (!focus.isShown() || ((TerminalView) focus).mEmulator == null)
             ? com.termux.app.x11.DisplayViewFocus.Holder.TERMINAL_HIDDEN
             : !(focus instanceof com.termux.x11.LorieView)
-            ? com.termux.app.x11.DisplayViewFocus.Holder.OTHER
+            ? (focusLeavesTyping() && !standsInSearch(focus)
+                ? com.termux.app.x11.DisplayViewFocus.Holder.UNTYPED
+                : com.termux.app.x11.DisplayViewFocus.Holder.OTHER)
             : isDisplayKeyHolderShowing()
             ? com.termux.app.x11.DisplayViewFocus.Holder.DISPLAY_SHOWING
             : com.termux.app.x11.DisplayViewFocus.Holder.DISPLAY_AWAY;
@@ -21792,7 +21794,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 terminal != null && terminal.mEmulator != null, terminalShown,
                 isAppDrawerOpen() || mSheets.isCommandPaletteOpen());
         if (route == com.termux.app.x11.DisplayViewFocus.Route.PASS) return false;
-        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+        if (holder != com.termux.app.x11.DisplayViewFocus.Holder.UNTYPED
+            && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             returnKeysToTerminal();
             // Landed: the ordinary path delivers this key too.
             if (route == com.termux.app.x11.DisplayViewFocus.Route.TERMINAL
@@ -21803,11 +21806,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return offerKeyToOverlays(event);
     }
 
-    /** Whether the focus is on a view that is not typed into: no terminal, display or text field. */
-    private boolean focusTypesNothing() {
+    /**
+     * Whether the focus is on a view that is not typed into: no terminal, display or text field,
+     * and not under a card that keeps the keys to itself.
+     */
+    private boolean focusLeavesTyping() {
         View focus = getCurrentFocus();
-        return focus != null && !(focus instanceof TerminalView)
-            && !(focus instanceof com.termux.x11.LorieView) && !focus.onCheckIsTextEditor();
+        if (focus == null || focus instanceof TerminalView || focus instanceof com.termux.x11.LorieView
+            || focus.onCheckIsTextEditor()) return false;
+        com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
+        return popups == null || !popups.anyFocusableOpen();
+    }
+
+    /** Whether {@code focus} is one of the drawer's or the palette's own views, which Enter presses. */
+    private static boolean standsInSearch(@NonNull View focus) {
+        for (android.view.ViewParent at = focus.getParent(); at instanceof View; at = at.getParent()) {
+            int id = ((View) at).getId();
+            if (id == R.id.app_drawer_host || id == R.id.command_palette_host) return true;
+        }
+        return false;
     }
 
     /** A key with no terminal to type into: the overlays, in the order a terminal would offer them. */
