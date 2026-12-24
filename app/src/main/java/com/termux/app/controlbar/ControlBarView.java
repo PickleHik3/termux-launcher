@@ -1459,12 +1459,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Brings the numbers back to the page in front, but not from under a finger or a screen reader. */
     private void returnPages() {
-        if (mTouch == TOUCH_MARKS) {
+        if (mTouch == TOUCH_MARKS || scrollingPageNumber(mAccess.getAccessibilityFocusedVirtualViewId())) {
             returnPagesLater();
             return;
         }
-        // Its leaving the number starts the wait again.
-        if (scrollingPageNumber(mAccess.getAccessibilityFocusedVirtualViewId())) return;
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         mPageScroll.follow(stripScrollPx(now), now, thumbFades() ? 0L : thumbMs(false));
         invalidateMarks(true);
@@ -1481,9 +1479,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (reached) {
             mPageScroll.show(id, stripScrollPx());
             invalidateMarks(true);
-        } else {
-            returnPagesLater();
         }
+        // From reaching it too: a reader switched off there does not say that it left.
+        returnPagesLater();
     }
 
     /** Where the numbers stood when a screen reader was last told their places, px. */

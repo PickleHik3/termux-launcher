@@ -1118,17 +1118,21 @@ public class ControlBarViewTest {
         reader.setEnabled(true);
         reader.setTouchExplorationEnabled(true);
         android.graphics.Rect first = view.markCell(0);
-        view.getAccessibilityNodeProvider().performAction(9,
-            android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
-        assertTrue("page 10 in view", pagesShown().contains(new android.graphics.RectF(view.markCell(9))));
-        org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS * 2,
-            java.util.concurrent.TimeUnit.MILLISECONDS);
-        assertTrue("while it is read", pagesShown().contains(new android.graphics.RectF(view.markCell(9))));
-        view.getAccessibilityNodeProvider().performAction(9,
-            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS, null);
-        org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS * 2,
-            java.util.concurrent.TimeUnit.MILLISECONDS);
-        assertEquals(first, view.markCell(0));
+        // Switched off on a number, the reader does not say that it left.
+        for (boolean switchedOff : new boolean[] {false, true}) {
+            view.getAccessibilityNodeProvider().performAction(9,
+                android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+            assertTrue("page 10 in view", pagesShown().contains(new android.graphics.RectF(view.markCell(9))));
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS * 2,
+                java.util.concurrent.TimeUnit.MILLISECONDS);
+            assertTrue("while it is read", pagesShown().contains(new android.graphics.RectF(view.markCell(9))));
+            reader.setEnabled(!switchedOff);
+            view.getAccessibilityNodeProvider().performAction(9,
+                android.view.accessibility.AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS, null);
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS * 2,
+                java.util.concurrent.TimeUnit.MILLISECONDS);
+            assertEquals("switched off: " + switchedOff, first, view.markCell(0));
+        }
     }
 
     @Test public void aSecondFingerLeftOnTheDockDoesNotTakeThePagesAlong() {
