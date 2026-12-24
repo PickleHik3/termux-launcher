@@ -358,6 +358,29 @@ public class X11GpuBenchmarkContractTest {
         return script;
     }
 
+    /** The rule is written twice, in Java and in awk: no results file may read differently in the two. */
+    @Test
+    public void theScriptAndAutomaticAgreeOnEveryResultsFile() throws Exception {
+        X11GpuProbe.Result gpu = GraphicsEvidenceTest.adreno(Arrays.asList("turnip-zink", "virgl"));
+        StringBuilder files = new StringBuilder();
+        StringBuilder launcher = new StringBuilder();
+        for (GraphicsEvidenceTest.Tested test : GraphicsEvidenceTest.everyResult()) {
+            for (boolean windows : new boolean[] {false, true}) {
+                String file = test.text.replace("\n", "|");
+                files.append(windows ? "windows" : "single-screen").append(' ').append(file).append('\n');
+                launcher.append(new GraphicsEvidence(X11GpuProfileStore.Results.parse(test.text, 1L), windows, null, 0L,
+                    java.util.Collections.emptySet(), 0L).automatic(gpu).profile.id)
+                    .append(' ').append(windows).append(' ').append(file).append('\n');
+            }
+        }
+        File all = temp.newFile();
+        Files.write(all.toPath(), files.toString().getBytes(StandardCharsets.UTF_8));
+        String script = run("declare -A SCORES\nRESULTS_FILE=$1/results.tsv\n" + function("pick_winner")
+            + "while IFS=' ' read -r ROUTE file; do printf '%s' \"${file//|/$'\\n'}\" > \"$RESULTS_FILE\"; pick_winner\n"
+            + "[ $ROUTE = windows ] && w=true || w=false; echo \"$WINNER $w $file\"; done < '" + all.getAbsolutePath() + "'\n");
+        assertEquals("the script and the launcher choose alike", launcher.toString(), script);
+    }
+
     /** Steady frames at the screen's rate first, then speed; never a way that did not pass where apps open. */
     @Test
     public void theScriptAndAutomaticChooseTheSameWay() throws Exception {

@@ -1,17 +1,120 @@
 package com.termux.app.x11;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
-/** What Automatic draws with, given what the phone has shown. How it chooses among drivers that passed is in {@link X11GpuBenchmarkContractTest}. */
+/**
+ * What Automatic draws with, given what the phone has shown: ADR 0072's promises, held against every
+ * mix of test results, installed drivers, the driver used before and a freeze, not a chosen few. How
+ * it chooses among drivers that passed is in {@link X11GpuBenchmarkContractTest}.
+ */
 public class GraphicsEvidenceTest {
 
-    private static final String BOTH_PASSED = "software\tok\t15\tllvmpipe\nturnip-zink\tok\t192\tzink\nvirgl\tok\t180\tvirgl\n";
-    private static final String TURNIP_CRASHED = "software\tok\t15\tllvmpipe\nturnip-zink\tcrashed\t0\t\nvirgl\tcrashed\t0\t\n";
+    private static final String TURNIP = "turnip-zink";
+    private static final String VIRGL = "virgl";
+    /** Never in the results: a driver the test did not get to. */
+    private static final String WRAPPER = "vulkan-wrapper";
+    private static final String SOFTWARE = "software";
+
+    private static final long CARRIED_AT = 10L;
+    private static final long FROZE_AT = 20L;
+
+    /** Where a driver was tried, and whether it worked there (software draws 15, 9 and 11). */
+    private enum Way {
+        ABSENT(null, false, false, false),
+        SKIPPED("skipped\t0\t", false, false, false),
+        CRASHED("crashed\t0\t", true, false, false),
+        SLOW("ok\t20\tx\tok\t90\tx", true, false, true),
+        OFF_SCREEN_ONLY("ok\t180\tx", true, true, false),
+        WINDOW_CRASHED("ok\t180\tx\tcrashed\t0\t", true, true, true),
+        WINDOW_SLOW("ok\t180\tx\tok\t12\tx", true, true, true),
+        WINDOW_WORKED("ok\t180\tx\tok\t90\tx", true, true, true),
+        X11_WINDOW_CRASHED("ok\t180\tx\tok\t90\tx\tcrashed\t0\t", true, true, true),
+        WORKED("ok\t180\tx\tok\t90\tx\tok\t80\tx", true, true, true);
+
+        final String row;
+        final boolean tried;
+        final boolean fastOffScreen;
+        final boolean triedInWindow;
+
+        Way(String row, boolean tried, boolean fastOffScreen, boolean triedInWindow) {
+            this.row = row;
+            this.tried = tried;
+            this.fastOffScreen = fastOffScreen;
+            this.triedInWindow = triedInWindow;
+        }
+    }
+
+    /** How far software, which every driver is measured against, got. */
+    private enum Baseline {
+        ALL("ok\t15\tx\tok\t9\tx\tok\t11\tx"),
+        NO_X11_WINDOW("ok\t15\tx\tok\t9\tx"),
+        OFF_SCREEN_ONLY("ok\t15\tx"),
+        WINDOW_TIMED_OUT("ok\t15\tx\ttimed-out\t0\t"),
+        CRASHED("crashed\t0\t");
+
+        final String row;
+
+        Baseline(String row) {
+            this.row = row;
+        }
+
+        boolean inWindow() {
+            return this == ALL || this == NO_X11_WINDOW;
+        }
+    }
+
+    /** One results file, with what it says. */
+    static final class Tested {
+        final Baseline baseline;
+        final Way turnip;
+        final Way virgl;
+        final String text;
+
+        Tested(Baseline baseline, Way turnip, Way virgl) {
+            this.baseline = baseline;
+            this.turnip = turnip;
+            this.virgl = virgl;
+            text = "software\t" + baseline.row + "\n" + (turnip.row == null ? "" : TURNIP + "\t" + turnip.row + "\n")
+                + (virgl.row == null ? "" : VIRGL + "\t" + virgl.row + "\n");
+        }
+
+        Way of(String driver) {
+            return TURNIP.equals(driver) ? turnip : VIRGL.equals(driver) ? virgl : Way.ABSENT;
+        }
+
+        /** It finished, clearly faster than software, everywhere Linux apps open. */
+        boolean worked(String driver, boolean windows) {
+            Way way = of(driver);
+            if (baseline == Baseline.CRASHED || !way.fastOffScreen) return false;
+            if (!windows) return true;
+            return baseline.inWindow() && (way == Way.WINDOW_WORKED || way == Way.WORKED
+                || (way == Way.X11_WINDOW_CRASHED && baseline == Baseline.NO_X11_WINDOW));
+        }
+
+        /** It was tried and compared, and did not work; not reached, or nothing to compare with, says nothing. */
+        boolean failed(String driver, boolean windows) {
+            Way way = of(driver);
+            if (!way.tried || baseline == Baseline.CRASHED || worked(driver, windows)) return false;
+            return !way.fastOffScreen || (windows && way.triedInWindow && baseline.inWindow());
+        }
+    }
+
+    /** Every results file two drivers can leave. */
+    static List<Tested> everyResult() {
+        List<Tested> all = new ArrayList<>();
+        for (Baseline baseline : Baseline.values())
+            for (Way turnip : Way.values())
+                for (Way virgl : Way.values()) all.add(new Tested(baseline, turnip, virgl));
+        return all;
+    }
 
     /** A phone that never ran the test and never froze. */
     static GraphicsEvidence untested() {
@@ -24,54 +127,86 @@ public class GraphicsEvidenceTest {
             false, null, 0L, Collections.emptySet(), 0L);
     }
 
-    private static X11GpuProbe.Result adreno() {
+    /** An Adreno phone with {@code installed} drivers. */
+    static X11GpuProbe.Result adreno(List<String> installed) {
         X11GpuProbe.Inputs in = new X11GpuProbe.Inputs();
         in.kgsl = true;
+        in.vulkanVendor = "adreno";
         in.mesaDri = true;
-        in.virglServer = true;
-        in.icdFiles = Collections.singletonList("freedreno_icd.aarch64.json");
+        in.virglServer = installed.contains(VIRGL);
+        in.icdFiles = new ArrayList<>();
+        if (installed.contains(TURNIP)) in.icdFiles.add("freedreno_icd.aarch64.json");
+        if (installed.contains(WRAPPER)) in.icdFiles.add("wrapper_icd.aarch64.json");
         return X11GpuProbe.evaluate(in);
     }
 
-    /** {@code froze} froze the phone at 10. */
-    private static String automatic(String results, long at, String carried, long carriedAt, String... froze) {
-        return automatic(false, results, at, carried, carriedAt, froze);
+    private static String automatic(X11GpuProbe.Result gpu, X11GpuProfileStore.Results results, boolean windows,
+                                    String carried, String froze) {
+        return new GraphicsEvidence(results, windows, carried, carried == null ? 0L : CARRIED_AT,
+            froze == null ? Collections.emptySet() : Collections.singleton(froze), froze == null ? 0L : FROZE_AT)
+            .automatic(gpu).profile.id;
     }
 
-    private static String automatic(boolean windows, String results, long at, String carried, long carriedAt, String... froze) {
-        return new GraphicsEvidence(results == null ? null : X11GpuProfileStore.Results.parse(results, at), windows,
-            carried, carriedAt, new java.util.HashSet<>(Arrays.asList(froze)), froze.length == 0 ? 0L : 10L)
-            .automatic(adreno()).profile.id;
+    @Test public void automaticKeepsItsPromisesInEveryCase() {
+        List<List<String>> installs = Arrays.asList(Arrays.asList(TURNIP, VIRGL, WRAPPER), Arrays.asList(TURNIP, VIRGL),
+            Arrays.asList(TURNIP), Arrays.asList(VIRGL), Arrays.asList(WRAPPER), Collections.emptyList());
+        List<Tested> results = everyResult();
+        results.add(null);
+        for (List<String> installed : installs) {
+            X11GpuProbe.Result gpu = adreno(installed);
+            for (Tested test : results) for (long at : new long[] {CARRIED_AT - 5, CARRIED_AT + 5, FROZE_AT + 5}) {
+                X11GpuProfileStore.Results parsed = test == null ? null : X11GpuProfileStore.Results.parse(test.text, at);
+                for (boolean windows : new boolean[] {false, true})
+                    for (String carried : new String[] {null, TURNIP, VIRGL, WRAPPER})
+                        for (String froze : new String[] {null, TURNIP, VIRGL, WRAPPER})
+                            check(gpu, installed, test, parsed, at, windows, carried, froze);
+            }
+        }
     }
 
-    @Test public void installedDriversAreNotUsedUntilOnePassesHere() {
-        assertEquals("software", automatic(null, 0L, null, 0L));
-        assertEquals("turnip-zink", automatic(BOTH_PASSED, 5L, null, 0L));
-        assertEquals("software", automatic(TURNIP_CRASHED, 5L, null, 0L));
+    private static void check(X11GpuProbe.Result gpu, List<String> installed, Tested test, X11GpuProfileStore.Results parsed,
+                              long at, boolean windows, String carried, String froze) {
+        String drawn = automatic(gpu, parsed, windows, carried, froze);
+        boolean software = SOFTWARE.equals(drawn);
+        boolean counts = test != null && (carried == null || at > CARRIED_AT);
+        boolean sinceFreeze = froze == null || at > FROZE_AT;
+        boolean worked = test != null && !software && test.worked(drawn, windows);
+        boolean carriedUsable = carried != null && installed.contains(carried) && !carried.equals(froze);
+        String broken = null;
+
+        if (!software && !installed.contains(drawn)) broken = "a driver that is not installed";
+        if (drawn.equals(froze)) broken = "the driver that froze the phone";
+        if (!software && !worked && !drawn.equals(carried)) broken = "a driver this phone neither tested nor used before";
+        if (froze == null && !counts && carriedUsable && !drawn.equals(carried)) broken = "the update changed the driver";
+        if (froze != null && (test == null || !sinceFreeze)) {
+            String before = automatic(gpu, parsed, windows, carried, null);
+            if (!drawn.equals(before.equals(froze) ? SOFTWARE : before)) broken = "a freeze moved it to another driver";
+        }
+        if (counts && sinceFreeze) {
+            boolean any = false;
+            for (String driver : installed) any |= !driver.equals(froze) && test.worked(driver, windows);
+            if (any && !worked) broken = "a driver that worked was passed over";
+            if (carried != null && test.failed(carried, windows) && drawn.equals(carried)) broken = "the driver used before failed and stayed";
+            if (!any && carriedUsable && test.baseline != Baseline.CRASHED && !test.failed(carried, windows) && !drawn.equals(carried))
+                broken = "a test that says nothing about the driver used before took it away";
+        }
+        if (broken != null) {
+            throw new AssertionError(broken + ": drew with " + drawn + "\ninstalled " + installed + ", in windows " + windows
+                + ", used before " + carried + " (noted at " + CARRIED_AT + "), froze " + froze + " (at " + FROZE_AT
+                + ")\ntested at " + at + ":\n" + (test == null ? "never" : test.text));
+        }
     }
 
-    @Test public void whatThePhoneUsedBeforeStaysUntilANewerTestSaysOtherwise() {
-        assertEquals("virgl", automatic(null, 0L, "virgl", 10L));
-        assertEquals("a test from before the update changed nothing then either", "virgl", automatic(BOTH_PASSED, 5L, "virgl", 10L));
-        assertEquals("turnip-zink", automatic(BOTH_PASSED, 20L, "virgl", 10L));
-        assertEquals("software", automatic(TURNIP_CRASHED, 20L, "virgl", 10L));
-        assertEquals("a run that could not try it says nothing about it", "virgl",
-            automatic("software\tok\t15\tllvmpipe\nvirgl\tunavailable\t0\t\n", 20L, "virgl", 10L));
-    }
-
-    /** The user left the home screen, or the test ran before the switch to Wayland Display. */
-    @Test public void aTestThatDidNotReachTheWindowsPassesNoDriverAndFailsNone() {
-        assertEquals("software", automatic(true, BOTH_PASSED, 5L, null, 0L));
-        assertEquals("virgl", automatic(true, BOTH_PASSED, 20L, "virgl", 10L));
-        assertEquals("it failed before any window", "software", automatic(true, TURNIP_CRASHED, 20L, "virgl", 10L));
-        String inWindows = "software\tok\t15\tx\tok\t9\tx\nvirgl\tok\t180\tx\tcrashed\t0\t\n";
-        assertEquals("software", automatic(true, inWindows, 20L, "virgl", 10L));
-    }
-
-    @Test public void aDriverThatFrozeThePhoneIsNeverAutomaticAndNoOtherTakesItsPlaceUntilATest() {
-        assertEquals("software", automatic(BOTH_PASSED, 5L, null, 0L, "turnip-zink"));
-        assertEquals("a test since then", "virgl", automatic(BOTH_PASSED, 15L, null, 0L, "turnip-zink"));
-        assertEquals("software", automatic(null, 0L, "virgl", 10L, "virgl"));
-        assertEquals("the one in use did not freeze it", "turnip-zink", automatic(BOTH_PASSED, 5L, null, 0L, "virgl"));
+    /** Chips whose phones froze (#162) stay on software whatever a test said. */
+    @Test public void aChipKnownToFreezeStaysOnSoftware() {
+        X11GpuProbe.Inputs in = new X11GpuProbe.Inputs();
+        in.glRenderer = "Mali-G52";
+        in.vulkanVendor = "mali";
+        in.mesaDri = true;
+        in.virglServer = true;
+        X11GpuProbe.Result gpu = X11GpuProbe.evaluate(in);
+        assertTrue(gpu.knownFreeze);
+        for (Tested test : everyResult())
+            assertEquals(test.text, SOFTWARE, automatic(gpu, X11GpuProfileStore.Results.parse(test.text, 15L), false, VIRGL, null));
     }
 }
