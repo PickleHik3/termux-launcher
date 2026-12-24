@@ -1079,6 +1079,31 @@ public class TilingDesktopTest {
         }
     }
 
+    /** A pane that grows under a bent screen has its glass bent over the box it is shown at, not the smaller one. */
+    @Test public void aGrowingPanesGlassIsBentOverTheBoxShown() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame pane = frame(desktop, 1);
+        float[] bent = new float[4];
+        class Glass extends android.graphics.drawable.ColorDrawable implements com.termux.app.chrome.ScreenCurve.Curved {
+            @Override public void setScreenCurve(float bend, float left, float top, float right, float bottom) {
+                bent[0] = left;
+                bent[1] = top;
+                bent[2] = right;
+                bent[3] = bottom;
+            }
+        }
+        pane.setBackground(new Glass());
+        float[] picture = {0f, 20f, pane.getWidth(), pane.getHeight()};
+        pane.curved(0.1f, picture);
+        org.junit.Assert.assertArrayEquals(picture, bent, 0f);
+        pane.setDragBox(0f, 0f, pane.getWidth() + 30f, pane.getHeight() + 400f);
+        org.junit.Assert.assertArrayEquals(new float[] {0f, 20f, picture[2] + 30f, picture[3] + 400f}, bent, 0f);
+        pane.clearDragBox();
+        org.junit.Assert.assertArrayEquals(picture, bent, 0f);
+    }
+
     /** A shell's tab says its folder from before it starts, and keeps it as its pane goes: an ended one has none to ask. */
     @Test public void anEndedShellKeepsItsTabsName() throws Exception {
         TilingDesktop desktop = start();

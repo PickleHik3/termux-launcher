@@ -5715,7 +5715,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             com.termux.app.chrome.UnderLight.watch(getBackground(), null);
             if (glass != null) {
                 mGlass = null;
-                com.termux.app.chrome.ScreenCurve.apply(glass, mCurve, mCurveRect);
+                bend(glass);
                 setBackground(glass);
                 if (!mInFloat) com.termux.app.chrome.UnderLight.watch(glass, mOnLightsChanged);
                 // A new glass is out until lit: it takes the cue as it stands, or the rim stands in.
@@ -6774,6 +6774,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // Its program draws the outline the box's corner has, as the outline does.
             float dragRadius = PaneLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(width), Math.round(height));
             com.termux.app.chrome.GlassCorner.apply(glass, dragRadius);
+            if (mCurve != 0f) bend(glass);
             // The rim follows the drag box: the laid-out one would cross the pane.
             mRim.setAlpha(0);
             mDragRim.setBounds(0, 0, Math.round(width), Math.round(height));
@@ -6826,6 +6827,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             Drawable glass = getBackground();
             if (glass != null) glass.setBounds(0, 0, getWidth(), getHeight());
             com.termux.app.chrome.GlassCorner.apply(glass, radiusPx());
+            if (mCurve != 0f) bend(glass);
             mRim.setAlpha(255);
             if (mLayerMask != null) syncLayerMask();
             invalidateOutline();
@@ -7191,10 +7193,24 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private float mCurve;
         @NonNull private final float[] mCurveRect = new float[4];
 
+        /**
+         * {@code glass} takes the bend over the picture's rect, as much larger as the box shown is:
+         * worked out over the smaller one the glass past it would be bent out of shape.
+         */
+        private void bend(@Nullable Drawable glass) {
+            float right = mCurveRect[2];
+            float bottom = mCurveRect[3];
+            mCurveRect[2] += Math.max(0f, shownWidth() - getWidth());
+            mCurveRect[3] += Math.max(0f, shownHeight() - getHeight());
+            com.termux.app.chrome.ScreenCurve.apply(glass, mCurve, mCurveRect);
+            mCurveRect[2] = right;
+            mCurveRect[3] = bottom;
+        }
+
         @Override public void curved(float bend, @NonNull float[] rect) {
             mCurve = bend;
             System.arraycopy(rect, 0, mCurveRect, 0, 4);
-            com.termux.app.chrome.ScreenCurve.apply(getBackground(), bend, mCurveRect);
+            bend(getBackground());
             // A bare window's glass runs on round the screen, bent as one with it.
             if (mBare && mCurveListener != null) mCurveListener.run();
         }
