@@ -106,6 +106,9 @@ public class PerformanceRowPolicyTest {
             PerformanceRowPolicy.liveBlurOnSummary(new Facts(T, false, true, false, false, true)));
         assertEquals(R.string.settings_performance_live_blur_on_other_wallpaper,
             PerformanceRowPolicy.liveBlurOnSummary(new Facts(T, false, false, false, true, true)));
+        assertEquals("the wallpaper is turned off",
+            R.string.settings_performance_live_blur_on_other_wallpaper,
+            PerformanceRowPolicy.liveBlurOnSummary(new Facts(T, false, false, true, true, false)));
         assertEquals(R.string.settings_performance_live_blur_on_no_refraction,
             PerformanceRowPolicy.liveBlurOnSummary(new Facts(T, false, false, true, false, true)));
     }

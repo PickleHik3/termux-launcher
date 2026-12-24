@@ -87,7 +87,7 @@ public final class PerformanceRowPolicy {
     @StringRes
     public static int liveBlurOnSummary(@NonNull Facts facts) {
         if (facts.lowMemoryPreset) return R.string.settings_performance_live_blur_on_low_memory;
-        if (glassUnavailable(facts) != Reason.NONE)
+        if (!facts.wallpaperModeOn || glassUnavailable(facts) != Reason.NONE)
             return R.string.settings_performance_live_blur_on_other_wallpaper;
         return facts.glassRefractionOn ? R.string.settings_performance_live_blur_on
             : R.string.settings_performance_live_blur_on_no_refraction;
