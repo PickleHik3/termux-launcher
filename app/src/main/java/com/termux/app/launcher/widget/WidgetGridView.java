@@ -462,6 +462,7 @@ public final class WidgetGridView extends ViewGroup {
      * until a restart). Widgets that did not move are not woken.
      */
     public void resyncSizes() {
+        if (resizedSinceResync.isEmpty()) return;
         retellSize.addAll(resizedSinceResync);
         resizedSinceResync.clear();
         sizeDeliveryPending = true;

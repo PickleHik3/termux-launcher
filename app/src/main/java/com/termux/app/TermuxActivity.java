@@ -13195,6 +13195,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void onLeft() {
             sEditModeCarry = null;
             releaseRecreateGateAfterWallpaper();
+            if (mWidgetPaneController != null) mWidgetPaneController.onEditModeLeft();
             // The extra-keys notice the reset card's Open or the Dock's editing held back comes now.
             if (mNoticeSequence.onEditModeLeft()) retryExtraKeysMovedNotice();
             // Icon packs were applied live in edit mode (the dock followed, nothing else
