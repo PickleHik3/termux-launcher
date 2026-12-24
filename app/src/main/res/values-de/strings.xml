@@ -2354,7 +2354,6 @@
     <string name="tool_desc_terminal_search_scrollback">Findet Text im Verlauf dieses Bereichs und springt zu einem Treffer.</string>
     <string name="terminal_scrollback_search_hint">Text suchen</string>
     <string name="terminal_find_yanked">Auswahl kopiert</string>
-    <string name="keybind_hint_all_shortcuts">alle Tastenkürzel</string>
     <string name="terminal_scrollback_search_row">Zeile %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d Treffer</item>

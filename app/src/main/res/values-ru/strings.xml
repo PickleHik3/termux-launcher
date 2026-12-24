@@ -2416,7 +2416,6 @@
     <string name="tool_desc_terminal_search_scrollback">Находит текст в истории панели и переходит к совпадению.</string>
     <string name="terminal_scrollback_search_hint">Поиск текста</string>
     <string name="terminal_find_yanked">Выделение скопировано</string>
-    <string name="keybind_hint_all_shortcuts">все сочетания</string>
     <string name="terminal_scrollback_search_row">Строка %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d совпадение</item>

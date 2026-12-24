@@ -2385,7 +2385,6 @@
     <string name="tool_desc_terminal_search_scrollback">Busca texto en el historial de este panel y salta a una coincidencia.</string>
     <string name="terminal_scrollback_search_hint">Buscar texto</string>
     <string name="terminal_find_yanked">Selección copiada</string>
-    <string name="keybind_hint_all_shortcuts">todos los atajos</string>
     <string name="terminal_scrollback_search_row">Fila %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d coincidencia</item>
