@@ -9,5 +9,7 @@
     </plurals>
     <string name="finish_setup_linux_message">Будет установлено: %1$s.</string>
     <string name="finish_setup_graphics_add_on">графическое дополнение</string>
+    <string name="finish_setup_graphics_test">Проверить графику для приложений Linux</string>
+    <string name="finish_setup_graphics_test_message">Тест находит самую плавную графику для приложений Linux на этом телефоне. Он занимает около 5 минут.</string>
     <string name="finish_setup_hide">Больше не показывать</string>
 </resources>

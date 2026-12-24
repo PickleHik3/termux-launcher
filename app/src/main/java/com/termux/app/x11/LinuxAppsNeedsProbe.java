@@ -39,7 +39,7 @@ public final class LinuxAppsNeedsProbe {
     public static LinuxAppsNeeds.Facts facts(@NonNull Context context, @NonNull LinuxDisplayBackend display) {
         AppEdition edition = AppEdition.of(context.getPackageName());
         Set<String> installed = InstalledPackageVersion.installedNames();
-        boolean adreno = new File(X11GpuProbe.KGSL_DEVICE).exists();
+        X11GpuProbe.Profile driver = edition == AppEdition.TERMUX ? GraphicsGuard.get(context).wanted() : null;
         String refreshed = readText(TlstoreInstaller.refreshedCatalogFile());
         String shipped = readText(TlstoreInstaller.shippedCatalogFile());
         MesaWaylandOverlay.Answer graphics = MesaWaylandOverlay.check();
@@ -49,8 +49,20 @@ public final class LinuxAppsNeedsProbe {
         boolean soundFits = LinuxAppsNeeds.fits(
             LinuxAppsNeeds.catalogueVersion(SoundOverlay.ITEM_ID, refreshed, shipped),
             InstalledPackageVersion.installed("pulseaudio"));
-        return new LinuxAppsNeeds.Facts(edition, display, installed, adreno, X11GpuProbe.hasTurnip(),
+        return new LinuxAppsNeeds.Facts(edition, display, installed, driver, X11GpuProbe.hasTurnip(),
             graphics.state, graphicsFits, SoundOverlay.check(), soundFits);
+    }
+
+    /** Whether the graphics test should install the store's graphics add-on: not usable here yet, and one that fits is listed. */
+    @WorkerThread
+    static boolean graphicsAddOnMissingButFits(@NonNull Context context) {
+        if (AppEdition.of(context.getPackageName()) != AppEdition.TERMUX
+            || MesaWaylandOverlay.check().state == MesaWaylandOverlay.State.USE) return false;
+        String listed = LinuxAppsNeeds.catalogueVersion(MesaWaylandOverlay.ITEM_ID,
+            readText(TlstoreInstaller.refreshedCatalogFile()), readText(TlstoreInstaller.shippedCatalogFile()));
+        String mesa = InstalledPackageVersion.installed("mesa");
+        // The test brings Mesa itself where there is none yet.
+        return listed != null && (mesa == null || MesaWaylandOverlay.listedFits(listed, mesa));
     }
 
     /** What is missing now. */

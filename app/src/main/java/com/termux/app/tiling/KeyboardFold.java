@@ -251,14 +251,23 @@ public final class KeyboardFold {
     @NonNull
     private static Arranged shorten(@NonNull ScrollingLayoutPolicy.Layout layout, float laidHeight,
                                     float visibleBottom) {
+        return new Arranged(shortened(layout, laidHeight, visibleBottom),
+            Collections.<Long, KeyboardRoom.Shown>emptyMap(), Collections.<Tab>emptyList(),
+            Math.max(0f, visibleBottom) / laidHeight, laidHeight);
+    }
+
+    /** {@code layout}, made for a room {@code laidHeight} tall, in the part of it above {@code visibleBottom}. */
+    @NonNull
+    public static ScrollingLayoutPolicy.Layout shortened(@NonNull ScrollingLayoutPolicy.Layout layout, float laidHeight,
+                                                         float visibleBottom) {
+        if (visibleBottom >= laidHeight - EPS) return layout;
         float k = Math.max(0f, visibleBottom) / laidHeight;
         List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
             placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left, p.top * k,
                 p.right, p.bottom * k));
         }
-        return new Arranged(new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth),
-            Collections.<Long, KeyboardRoom.Shown>emptyMap(), Collections.<Tab>emptyList(), k, laidHeight);
+        return new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth);
     }
 
     /**

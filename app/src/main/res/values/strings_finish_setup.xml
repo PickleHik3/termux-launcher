@@ -7,5 +7,7 @@
     </plurals>
     <string name="finish_setup_linux_message">This installs %1$s.</string>
     <string name="finish_setup_graphics_add_on">graphics add-on</string>
+    <string name="finish_setup_graphics_test">Test the graphics for Linux apps</string>
+    <string name="finish_setup_graphics_test_message">The test finds the smoothest graphics for Linux apps on this phone. It takes about 5 minutes.</string>
     <string name="finish_setup_hide">Don\'t show again</string>
 </resources>

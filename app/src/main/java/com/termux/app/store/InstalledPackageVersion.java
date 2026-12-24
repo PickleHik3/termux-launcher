@@ -22,6 +22,9 @@ public final class InstalledPackageVersion {
     public static final String DPKG_STATUS_PATH = TermuxConstants.TERMUX_PREFIX_DIR_PATH + "/var/lib/dpkg/status";
     public static final String PACMAN_LOCAL_PATH = TermuxConstants.TERMUX_PREFIX_DIR_PATH + "/var/lib/pacman/local";
 
+    /** What tlstore has installed: {@code name <tab> kind <tab> version <tab> ...} per line. */
+    public static final String STORE_STATE_PATH = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.local/share/tlstore/installed.tsv";
+
     private InstalledPackageVersion() {}
 
     /** The {@code Version:} of {@code name} in dpkg status text, or null. Tolerant of CRLF and junk. */
@@ -124,6 +127,18 @@ public final class InstalledPackageVersion {
             // No pacman database: an apt prefix.
         }
         return installedNames(read(new File(DPKG_STATUS_PATH)), dirs);
+    }
+
+    /** The version of the tlstore item {@code name} as the store recorded it, or null when it is not installed. */
+    @Nullable
+    public static String storeItem(@NonNull String name) {
+        String text = read(new File(STORE_STATE_PATH));
+        if (text == null) return null;
+        for (String line : text.split("\n")) {
+            String[] fields = line.split("\t", 4);
+            if (fields.length >= 3 && fields[0].equals(name) && !fields[2].trim().isEmpty()) return fields[2].trim();
+        }
+        return null;
     }
 
     /** The first line of a file, trimmed; null when it cannot be read. */

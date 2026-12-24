@@ -297,7 +297,7 @@ The display server itself always draws in software: X apps render into their own
 the finished pixels to the server. What can be accelerated is the *client* side (a game, a
 browser, a compositor) through one of the profiles below. Pick the first one that matches your
 phone, install its packages, and export its variables in the shell that starts the app (or in
-the proot's login shell). The launcher never sets these for you.
+the proot's login shell). Apps opened from the app drawer get them from the launcher.
 
 | Profile | Packages | Export before starting the app | Also run | For |
 |---|---|---|---|---|
@@ -307,18 +307,28 @@ the proot's login shell). The launcher never sets these for you.
 | `vulkan-wrapper` | `vulkan-wrapper-android`, `mesa` | `VK_ICD_FILENAMES=$PREFIX/share/vulkan/icd.d/wrapper_icd.aarch64.json MESA_LOADER_DRIVER_OVERRIDE=zink` (Mali: add `MESA_VK_WSI_PRESENT_MODE=mailbox MESA_VK_WSI_DEBUG=blit`) | nothing | non-Adreno phones with a Vulkan driver |
 | `software` | `mesa` | `LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe MESA_LOADER_DRIVER_OVERRIDE=llvmpipe` | nothing | everything; the floor |
 
-The launcher can pick for you: `launcherctl x11 gpu` says which row fits this phone and what is
-installed, and `launcherctl x11 gpu --env` prints the exports to paste or `eval` (see
-[launcherctl](LauncherCtl.md#x11-gpu)). You choose on **Settings → Workspace → Set up Linux apps → Graphics acceleration**: the page lists every row that fits this phone with whether it
-is installed and its last benchmark score, and you pick one (**Automatic** follows the ranking
-above) or switch single apps to **Draw in software**. Where a chip is known to freeze with virgl
-(a Mali-G52 so far), the page says so and software is ranked first.
+Linux apps draw in **Software** until a faster choice has passed the graphics benchmark on your
+phone: it is slower, and it works everywhere. Run the benchmark on **Settings → Workspace → Set up
+Linux apps → Graphics acceleration**. **Automatic** then uses the best choice that passed: first one
+whose frames keep up with your screen, then the fastest. The page lists every row that fits this
+phone with whether it is installed and its last score; you can pick one yourself, tested or not, or
+switch single apps to **Draw in software**. A phone that already used a graphics driver before this
+version keeps it.
+
+A graphics driver can freeze a phone, and only a forced restart helps then. The launcher notices
+that restart, stops using the driver that was at work and tells you; the page still lets you use it
+again. Where a chip is known to freeze (a Mali-G52 so far), the page says so and the benchmark tries
+only software. **Share result**, on the same page, sends your phone's results as text to an app you choose.
+
+`launcherctl x11 gpu` says which row fits this phone and what is installed, and `launcherctl x11 gpu
+--env` prints the exports apps get now, to paste or `eval` (see
+[launcherctl](LauncherCtl.md#x11-gpu)).
 Firefox opened from the app drawer draws in software on the two **Phone's OpenGL** rows, because it draws a broken picture there; a Graphics choice you make on Firefox's own settings page overrides this.
 
-With **Wayland Display** the benchmark runs on your home screen and keeps the screen on (a window Settings hides would score wrongly); leave the home screen while its test windows are open and that part does not count, you are told, and you can run it again. To let the phone decide by trying, tap **Run benchmark** on that page: it runs `termux-x11-gpu-setup` (you can also run it yourself). It installs the drivers for every row
-that fits this phone, runs a short 3D test with each on a private display, keeps the fastest that
+With **Wayland Display** the benchmark runs on your home screen and keeps the screen on (a window Settings hides would score wrongly); leave the home screen while its test windows are open and that part does not count, you are told, and no new choice is used until you have run it again. **Run benchmark** on that page runs `termux-x11-gpu-setup` (you can also run it yourself). It installs the drivers for every row
+that fits this phone, runs a short 3D test with each on a private display, keeps the best that
 really uses the GPU and is clearly faster than software, removes the rest again, and leaves every
-row's result for the page. The list of rows comes from the launcher (`launcherctl x11 gpu
+row's result for the page. A test that takes too much memory is stopped. The list of rows comes from the launcher (`launcherctl x11 gpu
 --table`), so the script and the page always agree. It explains each
 step as it goes, asks before installing anything, and writes what it decided to
 `~/.config/termux-launcher/x11-gpu.env`. With a Debian proot installed it repeats the test inside
@@ -348,13 +358,12 @@ longer on a charge.
 
 **Set up Linux apps** gets you there. Its Install step offers **Wayland Display** (recommended) or
 **X11 Display**, and installs what the one you choose needs. On Android 9 and older only
-**X11 Display** is available. When you tap **Done** on the last step you
-land on the home screen, where a short graphics check runs and, on a phone where a way proves itself,
-sets it as your graphics pick (if it was on **Automatic**) and tells you; **Choose graphics** is still
-there for a manual pick. Running **Set up Linux apps** again later does the same, so it is also the way
-to get this after an update. On Android 11 or older, or with **X11 Display**, there is nothing to prove
-and your pick stays. If you switch **Display server** and the new display needs more pieces, you are
-offered **Set up Linux apps**, and its row says so until they are installed.
+**X11 Display** is available. Its last step offers the graphics benchmark, which installs the rest and
+finds out whether this works on your phone; on **Automatic** your apps use it from then on. You can
+also run it later: **Finish setting up**, at the top of Settings, keeps it for you. On Android 11 or
+older, or with **X11 Display**, no row is marked this way. If you switch **Display server** and the new
+display needs more pieces, you are offered **Set up Linux apps**, and its row says so until they are
+installed; switching to **Wayland Display** also offers the benchmark if it has not run yet.
 
 If you installed a desktop or an app yourself with `pkg`, there may be pieces it uses that nothing
 brought in, such as text-field typing. When you open it, a notice offers them once, and a tap installs them.

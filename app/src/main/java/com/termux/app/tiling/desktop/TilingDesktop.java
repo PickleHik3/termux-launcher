@@ -4715,19 +4715,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 : heldWindows(number, layout, scroll, viewport.width);
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
             // The panes of the window in front move to their new places as one motion (PageShown).
+            // Maximised, the one pane is the window: the others leave as closed ones do, and open again.
             Set<Long> bareNow = new HashSet<>();
-            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+            if (maxed == layout) for (ScrollingLayoutPolicy.Placement p : layout.placements) {
                 if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareNow.add(p.paneId);
             }
             Set<Long> panesNow = new HashSet<>();
             for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
-            PageShown now = new PageShown(panesNow, bareNow, state.first, layout, viewport);
+            PageShown now = new PageShown(panesNow, bareNow, state.first,
+                KeyboardFold.shortened(layout, viewport.height, room.visibleBottom), maxed, viewport);
             PageShown before = mPageShown.put(number, now);
             if (number == current && fullScreen == null && !leftFullScreen && Float.isNaN(slid)
                 && !mView.isResizingGap() && !mGapLetGo && before != null
                 && now.movesFrom(before, mBareFrontPage == current)) {
                 boolean split = now.front.size() > 1 && !bareNow.contains(state.focused);
-                mView.armSplitSlide(number, splitOpened(split, before.panes, state.focused));
+                mView.armSplitSlide(number, splitOpened(split, before.row.keySet(), state.focused),
+                    now.uncovers(before) ? before.row : null);
             }
             page.setViewport(fullScreen != null, anyBare);
             page.setPanes(shown, fullScreen != null ? 0f : scroll,
@@ -4873,6 +4876,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (entry.getKey() != current) mTilesAhead.addAll(entry.getValue());
         }
         android.os.Trace.beginSection("Render.bindPanes");
+        keepLeaving(liveFrames);
         bindPanes(liveFrames);
         android.os.Trace.endSection();
         android.os.Trace.beginSection("Render.insets");
@@ -4913,11 +4917,30 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mView.postWhenSettled(mSizeShownTerminals);
     }
 
+    /** Whether panes the last render took off their page kept their views, to slide out of sight with them. */
+    private boolean mLeavingKept;
+
+    /** The panes a maximised one pushes out show what they show until they are gone: a closed one has nothing left. */
+    private void keepLeaving(@NonNull Map<Long, TilingDesktopView.PaneFrame> liveFrames) {
+        mLeavingKept = false;
+        List<TilingDesktopView.PaneFrame> leaving = new ArrayList<>();
+        mView.leavingFrames(leaving);
+        for (TilingDesktopView.PaneFrame frame : leaving) {
+            if (mStack.pane(frame.mPaneId) == null) continue;
+            mLeavingKept |= liveFrames.putIfAbsent(frame.mPaneId, frame) == null;
+        }
+    }
+
     @NonNull private final Runnable mSizeShownTerminals = this::sizeShownTerminals;
 
     private void sizeShownTerminals() {
         TerminalPaneController panes = mHost.panes();
         if (mDestroyed || panes == null) return;
+        // The slide is over: this render parks them, and asks for this again.
+        if (mLeavingKept) {
+            render();
+            return;
+        }
         for (long id : mLivePanes) {
             TerminalView view = panes.getViewForSession(shellOf(id));
             if (view != null && view.isShown()) view.updateSize();

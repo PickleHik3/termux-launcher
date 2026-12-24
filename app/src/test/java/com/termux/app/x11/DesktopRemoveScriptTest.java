@@ -218,7 +218,7 @@ public class DesktopRemoveScriptTest {
             .contains(X11LinuxAppRunner.SESSION_DESKTOP_VAR));
         LinuxAppCatalog.LinuxApp sway = new LinuxAppCatalog.LinuxApp(ProotDistro.Container.PREFIX,
             "sway", "sway", "sway", "", "", "", false, true, "", true);
-        assertTrue(X11LinuxAppRunner.waylandDesktopScript(sway, "/p/tmp/wayland-0")
+        assertTrue(X11LinuxAppRunner.waylandDesktopScript(sway, "/p/tmp/wayland-0", null)
             .contains("export " + X11LinuxAppRunner.SESSION_DESKTOP_VAR + "=sway\n"));
     }
 

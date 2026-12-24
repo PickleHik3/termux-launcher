@@ -160,6 +160,8 @@ public final class SettingsBackupFormat {
     static final List<String> MAIN_EXCLUDED_PREFIXES = Collections.unmodifiableList(Arrays.asList(
         // What an install on this phone is doing or did.
         "launcher_install_", "gui_apps_setup_asked",
+        // Which graphics driver works is about this phone's chip: another phone tests its own.
+        "x11_gpu_profile_pick", "x11_gpu_benchmark_", "x11_gpu_guard_",
         "extra_key_glyph_recents",
         "app_launcher_use_case_snapshot",
         // Restore slots for values wallpaper mode set aside.
