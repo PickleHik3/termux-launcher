@@ -109,6 +109,31 @@ public class AppDrawerRaisedKeyboardRevealTest {
         assertEquals(1f, revealTarget(), 0f);
     }
 
+    /**
+     * The list was laid out for the space over the keyboard as the drawer opened, so its lower rows
+     * were gone while the keyboard had yet to come up (pong, 12-24). It keeps its height until the
+     * keyboard has arrived, and takes the shorter one then.
+     */
+    @Test public void theListKeepsItsHeightUntilTheKeyboardHasArrived() {
+        preferences.setAppLauncherDrawerSearchOnOpenEnabled(true);
+        raisedVisibility = View.VISIBLE;
+        settleOpen();
+        assertEquals(1f, revealTarget(), 0f);
+
+        assertEquals("on its way", HEIGHT, contentBottom(), 0f);
+        Object reveal = ReflectionHelpers.getField(controller, "mReveal");
+        ReflectionHelpers.setField(reveal, "value", 0.9f);
+        assertEquals(HEIGHT, contentBottom(), 0f);
+
+        ReflectionHelpers.setField(reveal, "value", 1f);
+        assertTrue("arrived: " + contentBottom(), contentBottom() <= KEYBOARD_TOP);
+    }
+
+    private float contentBottom() {
+        Frame rect = ReflectionHelpers.callInstanceMethod(controller, "contentRect");
+        return rect.bottom;
+    }
+
     @Test public void aKeyboardHeldInvisibleByItsRevealIsRevealedOnceItShows() {
         preferences.setAppLauncherDrawerSearchOnOpenEnabled(true);
         raisedVisibility = View.INVISIBLE;

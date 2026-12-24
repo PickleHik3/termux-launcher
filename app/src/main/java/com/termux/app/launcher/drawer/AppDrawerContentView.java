@@ -188,8 +188,17 @@ public final class AppDrawerContentView extends FrameLayout
      * at the keyboard decision, never per frame; compared first.
      */
     public void setKeyboardTopPx(int keyboardTopPx) {
-        if (mKeyboardTopPx == keyboardTopPx) return;
+        setKeyboardTopPx(keyboardTopPx, false);
+    }
+
+    /**
+     * {@link #setKeyboardTopPx(int)} for a keyboard still on its way ({@code listWaits}): under a
+     * capsule on top the list keeps its height until it is told again with the keyboard there.
+     */
+    void setKeyboardTopPx(int keyboardTopPx, boolean listWaits) {
+        if (mKeyboardTopPx == keyboardTopPx && mListWaits == listWaits) return;
         mKeyboardTopPx = keyboardTopPx;
+        mListWaits = listWaits;
         if (!mCapsule) return;
         // The capsule is whole while its keyboard is up.
         if (capsuleKeyboardUp()) {
@@ -205,6 +214,7 @@ public final class AppDrawerContentView extends FrameLayout
 
     /** The keyboard's top, see {@link #setKeyboardTopPx}. */
     private int mKeyboardTopPx = AppDrawerCapsuleLayout.NO_KEYBOARD;
+    private boolean mListWaits;
     /** Trmx's capsule's round clear button; shown while a query shows, where the switch stood. */
     private final AppDrawerCapsuleClearView mClearButton;
 
@@ -1248,8 +1258,9 @@ public final class AppDrawerContentView extends FrameLayout
         updatePageIndicator();
     }
 
-    public void setCategoryMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
-        mCategoryView.setMetrics(metrics);
+    /** Sizes the categories; false when they are that size already. */
+    public boolean setCategoryMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
+        return mCategoryView.setMetrics(metrics);
     }
 
     /** Vertical space already reserved by the pill/top gap and the existing bottom band. */
@@ -1505,7 +1516,9 @@ public final class AppDrawerContentView extends FrameLayout
         }
         return AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(mDensity, getWidth(),
             shown, switchHeight, mSearchAtBottom, mBottomInsetPx, getHeight(),
-            searchButtonAtLeft(), mSearchCollapsed, mCapsule, mKeyboardTopPx, switchWidth,
+            searchButtonAtLeft(), mSearchCollapsed, mCapsule,
+            // A capsule on top does not stand on the keyboard: only the list ends there.
+            mListWaits && !mSearchAtBottom ? AppDrawerCapsuleLayout.NO_KEYBOARD : mKeyboardTopPx, switchWidth,
             hasQuery(), mCapsule ? mPill.foldedWidthPx() : 0,
             mCapsule ? mPill.foldedLeadPx() : 0));
     }

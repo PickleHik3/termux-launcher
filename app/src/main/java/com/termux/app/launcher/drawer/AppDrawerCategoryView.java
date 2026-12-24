@@ -486,7 +486,9 @@ public final class AppDrawerCategoryView extends ViewGroup
         };
     }
 
-    public void setMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
+    /** Sizes the cards; false, and nothing is laid out, when they are that size already. */
+    public boolean setMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
+        if (metrics.equals(this.metrics)) return false;
         this.metrics = metrics;
         overviewLayout.setSpanCount(Math.max(1, metrics.columns));
         detailLayout.setSpanCount(Math.max(1, metrics.expandedColumns));
@@ -503,6 +505,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         detailAdapter.setMetrics(metrics);
         if (noticeShown) applyNoticeBand();
         requestLayout();
+        return true;
     }
 
     /**
