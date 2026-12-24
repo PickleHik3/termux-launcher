@@ -15,6 +15,9 @@
 #   home            Home page 1, with nothing open over it
 #   drawer          the app drawer
 #   settings        Settings
+#   edit [CARD [PAGE]]
+#                   edit mode, on a card of its strip (global wallpaper home workspace dock keyboard)
+#                   and the page named on its tab: edit workspace Shape
 #   shot NAME       screenshot to $OUT/NAME.png, prints the path
 #   smoke           a shot of Home, a terminal, the drawer and Settings, and a crash check (1-2 min)
 #   smoke edit [light|dark|large]
@@ -26,7 +29,7 @@
 # Env: SLOT (required), OUT (shots, default /tmp/trmx-shots/$SLOT), PKG (default com.termux), AD (path to
 # ad). The default APK is this checkout's debug x86_64 build (gradle-slot :app:assembleDebug).
 set -u
-usage() { sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [ $# -gt 0 ] || usage
 SLOT=${SLOT:?name the emulator slot you leased: SLOT=omen scripts/app-driver.sh ...}
 PKG=${PKG:-com.termux} OUT=${OUT:-/tmp/trmx-shots/$SLOT}
@@ -130,6 +133,22 @@ smoke() {
 chip() { tree | grep "edit_strip_$1" | grep -o '@[0-9]*,[0-9]*' | head -1 | tr -d @ | tr , ' '; }
 # Taps the strip entry $1 at $2 $3 until it is the one in force: a busy device can miss the first tap.
 strip_on() { tree | grep "edit_strip_$1" | grep -q selected && return 0; a tap $2 $3 >/dev/null 2>&1; sleep 1; return 1; }
+edit_open() { editing || { home; a shell am start -n "$ACT" --es com.termux.app.extra.EDIT_MODE_CARD rest >/dev/null 2>&1; within 30 editing; }; }
+edit_card() {
+    local at first; at=$(chip "$1")
+    if [ -z "$at" ]; then
+        first=$(chip dock); [ -z "$first" ] || a swipe $first $((${first% *} - 500)) ${first#* } 500 >/dev/null 2>&1
+        sleep 1; at=$(chip "$1")
+    fi
+    [ -n "$at" ] && within 8 strip_on "$1" $at
+}
+edit() {
+    case "${1:-global}" in global|wallpaper|home|workspace|dock|keyboard) ;; *) usage ;; esac
+    edit_open; step "edit mode opens" $?
+    [ -z "${1:-}" ] || { edit_card "$1"; step "edit strip: $1" $?; }
+    [ -z "${2:-}" ] || { within 8 tab "$2"; step "$1: $2" $?; }
+    return $((fails > 0))
+}
 # The pages of each card, by the English names on their tabs; a renamed one fails its step.
 pages() {
     case "$1" in
@@ -155,17 +174,11 @@ page_shots() {
     done
 }
 smoke_edit_in() {
-    local look=$1 n=1 c p at first
+    local look=$1 n=1 c p
     home
-    a shell am start -n "$ACT" --es com.termux.app.extra.EDIT_MODE_CARD rest >/dev/null 2>&1
-    within 30 editing; step "$look: edit mode opens" $?; shot "edit-$look-0-open"
+    edit_open; step "$look: edit mode opens" $?; shot "edit-$look-0-open"
     for c in global wallpaper home workspace dock keyboard; do
-        at=$(chip $c)
-        if [ -z "$at" ]; then
-            first=$(chip dock); [ -z "$first" ] || a swipe $first $((${first% *} - 500)) ${first#* } 500 >/dev/null 2>&1
-            sleep 1; at=$(chip $c)
-        fi
-        [ -n "$at" ] && within 8 strip_on $c $at; step "$look: edit strip: $c" $?
+        edit_card $c; step "$look: edit strip: $c" $?
         if [ -z "$(pages $c)" ]; then page_shots "edit-$look-$n-$c"; fi
         for p in $(pages $c); do
             within 8 tab "$p"; step "$look: $c: $p" $?
@@ -203,6 +216,7 @@ fresh)  install "${2:-}" --fresh ;;
 update) install "${2:-}" ;;
 smoke)  case "${2:-}" in edit) smoke_edit "${3:-}" ;; "") smoke ;; *) usage ;; esac ;;
 ready|home|drawer|settings) "$1" ;;
+edit)   edit "${2:-}" "${3:-}" ;;
 run)    : "${2:?ID}"; run "$(printf '%q ' "${@:2}")" ;;
 sh)     tshell "${2:?CMD}" ;;
 term)   term "${2:?CMD}" ;;
