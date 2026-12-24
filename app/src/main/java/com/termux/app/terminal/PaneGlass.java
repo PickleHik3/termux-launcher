@@ -53,11 +53,6 @@ public final class PaneGlass {
         return rimWanted ? Math.max(0f, slabRadiusPx) : NO_RIM;
     }
 
-    /** The gap between tiled panes in dp, or {@code fallbackDp} while no style is attached. */
-    public static int gapDp(@Nullable PaneSurfaceStyle style, int fallbackDp) {
-        return style != null ? Math.max(0, style.paneGapDp()) : fallbackDp;
-    }
-
     /** Whether {@code frame} is laid out, attached and wearing a visible glass slab. */
     public static boolean wearsSlab(@NonNull View frame) {
         View backdrop = frame.findViewById(R.id.terminal_pane_glass);

@@ -41,12 +41,6 @@ public final class BehindScene {
         return new BehindScene(widget, homeOf(placement), placement.frameWidth, placement.frameHeight);
     }
 
-    /** This scene with {@code next} standing in the same home view: edit mode's live preview. */
-    @NonNull
-    public BehindScene withWidget(@NonNull BehindWidget next) {
-        return new BehindScene(next, mHome, frameWidth, frameHeight);
-    }
-
     /**
      * The widget's box ({@link BehindBox#boxInto}) in a picture of the frame drawn with its origin at
      * ({@code originX}, {@code originY}) and scaled by {@code scaleX}, {@code scaleY}: the frame

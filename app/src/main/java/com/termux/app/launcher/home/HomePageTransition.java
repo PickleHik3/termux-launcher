@@ -47,15 +47,6 @@ public enum HomePageTransition {
     /** The camera every turned page is seen through, in dp: far enough that a turn reads as depth. */
     public static final float CAMERA_DISTANCE_DP = 8000f;
 
-    /**
-     * The curve a page settles on once the finger lets go (and the Settings preview plays): the
-     * same ease in and out the page slide always had.
-     */
-    @NonNull
-    public static android.animation.TimeInterpolator settleInterpolator() {
-        return new android.view.animation.AccelerateDecelerateInterpolator();
-    }
-
     /** The effect a stored value names; anything unknown, a retired "carousel" included, is Slide. */
     @NonNull
     public static HomePageTransition fromValue(@Nullable String value) {

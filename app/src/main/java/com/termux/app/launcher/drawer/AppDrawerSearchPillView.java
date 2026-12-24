@@ -161,22 +161,8 @@ public final class AppDrawerSearchPillView extends View {
         invalidate();
     }
 
-    public void setHint(@NonNull String hint) {
-        if (mHint.equals(hint)) return;
-        mHint = hint;
-        invalidate();
-    }
-
     public boolean hasQuery() {
         return !mQuery.isEmpty();
-    }
-
-    /**
-     * Stands as Trmx's one capsule: the text ends {@code trailingReservePx} before the right edge,
-     * where the switch or the clear button stands, and the pill keeps no clear of its own.
-     */
-    public void setCapsule(boolean capsule, float trailingReservePx) {
-        setCapsule(capsule, trailingReservePx, false);
     }
 
     /**

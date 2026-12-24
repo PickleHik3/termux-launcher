@@ -6,7 +6,6 @@ import androidx.annotation.Nullable;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.Month;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -202,11 +201,6 @@ public final class CalendarWidgetFormats {
     /** The one-letter heading of a weekday column. */
     @NonNull public static String weekdayLetter(@NonNull DayOfWeek day, @NonNull Locale locale) {
         return day.getDisplayName(TextStyle.NARROW, locale);
-    }
-
-    /** The month on its own, as a heading: "October". */
-    @NonNull public static String monthName(@NonNull Month month, @NonNull Locale locale) {
-        return month.getDisplayName(TextStyle.FULL_STANDALONE, locale);
     }
 
     // ----- weeks and months -----------------------------------------------------------------

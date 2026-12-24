@@ -992,20 +992,6 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     }
 
     /**
-     * Remove a TermuxSession that has already exited.
-     *
-     * <p>{@link TermuxSession#finish()} deliberately ignores a session whose process is still
-     * running, so this only completes bookkeeping for a shell that finished on its own. Use
-     * {@link #killTermuxSession(TerminalSession)} to close a live one.
-     */
-    public synchronized int removeTermuxSession(TerminalSession sessionToRemove) {
-        int index = getIndexOfSession(sessionToRemove);
-        if (index >= 0)
-            mShellManager.mTermuxSessions.get(index).finish();
-        return index;
-    }
-
-    /**
      * Close a session whether or not its shell is still running, and drop it from the list now.
      *
      * <p>Closing a pane, window, or session from the UI has to work on live shells, and

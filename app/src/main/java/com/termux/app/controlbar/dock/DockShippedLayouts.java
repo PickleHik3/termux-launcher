@@ -39,15 +39,6 @@ public final class DockShippedLayouts {
         default void watch(@NonNull Runnable changed) {}
 
         /**
-         * Where status stands now ({@code StatusPlacement}); null when it cannot be told, which
-         * leaves the saved layouts as they are (the store's one-time step waits for the next start).
-         */
-        @Nullable
-        default String statusPlace() {
-            return null;
-        }
-
-        /**
          * The readings the older per-reading switches left on ({@code bar.show_*}): the shipped
          * status row and an older layout's readings cluster hold these. Every one by default.
          */
@@ -195,13 +186,6 @@ public final class DockShippedLayouts {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             if (preferences == null) return null;
             return new DockSwitchPolicy.Switches(preferences.isTrmxDrawerToolShown());
-        }
-
-        @Nullable
-        @Override
-        public String statusPlace() {
-            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
-            return preferences == null ? null : preferences.getTrmxBarStatusPlace();
         }
 
         @NonNull

@@ -325,15 +325,6 @@ final class DockEditorOverlay extends View {
     private final android.graphics.Matrix mBoardInverse = new android.graphics.Matrix();
     private final float[] mTouchPoint = new float[2];
 
-    /** The board's drawing transform, for a test. */
-    @VisibleForTesting @NonNull android.graphics.Matrix boardMatrix() { return mBoardMatrix; }
-
-    /** The selected item's ring, for a test. */
-    @VisibleForTesting @NonNull RectF singleRing() { return mSingle; }
-
-    /** Whether the board is drawn, for a test. */
-    @VisibleForTesting boolean board() { return mBoard; }
-
     /** The gesture policy with this device's corner box and reading direction. */
     @NonNull
     static DockEditorGestures gesturesFor(@NonNull Context context) {
@@ -949,14 +940,6 @@ final class DockEditorOverlay extends View {
         }
     }
 
-    /** The free-cell dots as drawn. */
-    @androidx.annotation.VisibleForTesting
-    int dotCount() { return mDots.length / 2; }
-
-    /** The item outlines as drawn, one per item. */
-    @androidx.annotation.VisibleForTesting
-    @NonNull List<RectF> cellRects() { return mCellRects; }
-
     /** The plates the board stands its items on, the room each holds: every item's but a selected one's. */
     @NonNull List<RectF> boardOutlines() {
         return mBoard ? mBoardOutlines : java.util.Collections.<RectF>emptyList();
@@ -1241,9 +1224,6 @@ final class DockEditorOverlay extends View {
     }
 
     private final Paint mTypingDisc = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-    /** How many rows wear the keyboard, for a test. */
-    @VisibleForTesting int typingMarks() { return mTypingMarks.size(); }
 
     /**
      * The cells while something is held: bright where one is free, faint where it is taken, in every row

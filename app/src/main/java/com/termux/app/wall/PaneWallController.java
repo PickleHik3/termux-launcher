@@ -90,11 +90,6 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mLanding = landing == null ? WallLanding.NONE : landing;
     }
 
-    /** Replace the needs-only reads the constructor was given. */
-    public void setFacts(@Nullable WallFacts facts) {
-        mFacts = facts == null ? WallFacts.NONE : facts;
-    }
-
     /** The keyboard swipe's seam. */
     public void setKeyboardSwipe(@Nullable WallKeyboardSwipe swipe) {
         mKeyboardSwipe = swipe == null ? WallKeyboardSwipe.NONE : swipe;

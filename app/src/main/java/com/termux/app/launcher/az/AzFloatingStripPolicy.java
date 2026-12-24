@@ -129,10 +129,6 @@ public final class AzFloatingStripPolicy {
             return left + (iconSizePx * 0.5f) + (slotPitchPx() * bounded);
         }
 
-        public float slotLeft(int slot) {
-            return slotCenterX(slot) - (iconSizePx * 0.5f);
-        }
-
         public boolean isEmpty() {
             return slotCount <= 0 || right <= left || bottom <= top;
         }

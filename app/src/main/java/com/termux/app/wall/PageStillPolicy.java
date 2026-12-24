@@ -60,11 +60,6 @@ public final class PageStillPolicy {
             return mByPage.get(pageId);
         }
 
-        /** Whether page {@code pageId} has a picture to show in its still. */
-        public boolean has(int pageId) {
-            return mByPage.containsKey(pageId);
-        }
-
         /**
          * Keep {@code picture} as page {@code pageId}'s (null forgets it: the page is live
          * again).
@@ -97,21 +92,5 @@ public final class PageStillPolicy {
             return dropped;
         }
 
-        /**
-         * Let go of every picture: the view that took them goes for good.
-         *
-         * @return the pictures let go of
-         */
-        @NonNull
-        public List<P> clear() {
-            List<P> dropped = new ArrayList<>(mByPage.values());
-            mByPage.clear();
-            return dropped;
-        }
-
-        /** How many pages have a picture kept. */
-        public int size() {
-            return mByPage.size();
-        }
     }
 }

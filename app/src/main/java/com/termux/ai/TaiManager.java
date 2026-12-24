@@ -223,12 +223,6 @@ public final class TaiManager {
         return runtimeHost;
     }
 
-    /** Tests: the link every generation and residency call goes through; {@code null} restores the choice. */
-    @VisibleForTesting
-    void setRuntimeLinkForTesting(@Nullable TaiRuntimeLink link) {
-        linkForTesting = link;
-    }
-
     /**
      * Tests: run on {@code runtime} in this process through the in-process link, as {@code
      * :tai_runtime} does when {@code asRuntimeProcess} (preflight and the memory budget consulted),
@@ -241,14 +235,6 @@ public final class TaiManager {
             this.runtimeProcess = asRuntimeProcess;
             this.linkForTesting = null;
         }
-    }
-
-    /**
-     * Cancels the on-device generation started with {@code generationId}: stops it if it is running,
-     * takes it out of the queue if it is waiting, and does nothing otherwise (ADR 0027 §4).
-     */
-    public void cancelGeneration(@NonNull String generationId) {
-        runtimeLink().cancel(generationId);
     }
 
     /** The work each seam operation does where the runtime is; see {@link InProcessTaiRuntimeLink.Host}. */
@@ -310,12 +296,6 @@ public final class TaiManager {
         @Override
         public JSONObject keepWarmHere(@NonNull String body) throws JSONException {
             return keepWarmRuntimeHere(body);
-        }
-
-        @NonNull
-        @Override
-        public JSONObject statusHere() throws JSONException {
-            return status();
         }
 
         @NonNull
@@ -735,14 +715,6 @@ public final class TaiManager {
         data.put("ok", true);
         data.put("removed", TaiRuntimeHistory.clear(appContext));
         return data;
-    }
-
-    /**
-     * Returns whether the model is known and has a readable local path registered.
-     * Does not load the model.
-     */
-    public boolean isModelAvailable(@NonNull String modelId) {
-        return modelStore.getInstalledUserModels().containsKey(TaiSettings.migrateBuiltInModelId(modelId));
     }
 
     @NonNull
@@ -1762,56 +1734,6 @@ public final class TaiManager {
                 result.put("acceleratorFallbackReason", acceleratorFallbackReason);
                 if (result.isNull("backendFallbackReason")) result.put("backendFallbackReason", acceleratorFallbackReason);
             }
-        }
-    }
-
-    /**
-     * A dry run of the memory budget for a momentary load of {@code modelId} (a model the caller
-     * unloads within a minute, such as a background job) as it would be decided now: the
-     * same request {@link #decideLoad} builds, but nothing is evicted, logged or loaded. Null when
-     * it cannot be worked out (unknown model, a blocked preflight, an error): the caller then goes
-     * ahead and lets the real load decide. Not for the main thread.
-     */
-    @Nullable
-    public TaiLoadBudget.Plan previewMomentaryLoad(@NonNull String modelId, @Nullable String accelerator,
-                                                   int contextWindow) {
-        try {
-            TaiModelSpec spec = resolveModel(modelId);
-            if (spec == null) return null;
-            JSONObject request = new JSONObject();
-            request.put("load_class", "momentary");
-            request.put("context_window", contextWindow);
-            if (accelerator != null) request.put("accelerator", accelerator);
-            TaiRuntimeOptions options = runtimeOptionsFromRequest(request, spec);
-            TaiLoadPreflight.Result preflight = TaiLoadPreflight.evaluate(appContext, spec, options, true);
-            if (preflight.blocked) return null;
-            TaiDeviceCapabilities device = preflight.device;
-            List<String> accelerators;
-            if (!"auto".equals(preflight.requestedAccelerator) || TaiModelSpec.BACKEND_MNN_LLM.equals(spec.backend)) {
-                accelerators = Collections.singletonList(preflight.effectiveAccelerator);
-            } else {
-                accelerators = TaiLoadPreflight.autoAccelerators(appContext, spec, device, preflight.profile,
-                    TaiLoadPreflight.normalizeAccelerator(options.preferredAccelerator));
-                if (accelerators.isEmpty()) accelerators = Collections.singletonList(preflight.effectiveAccelerator);
-            }
-            int cap = TaiContextWindowPolicy.effectiveEndpointContextWindow(spec, device.memoryBytes, options.contextWindow);
-            boolean encoders = spec.capabilities.contains(TaiModelSpec.CAPABILITY_IMAGE_INPUT)
-                || spec.capabilities.contains(TaiModelSpec.CAPABILITY_AUDIO_INPUT);
-            List<TaiResidency.Entry> residents = residency().snapshot();
-            TaiMemInfo.Reading memory = TaiMemInfo.read(appContext);
-            long available = TaiResidency.creditedAvailable(availableMemory(memory, device), residents,
-                TaiResidency.Kind.CHAT, spec.backend);
-            return TaiLoadBudget.plan(new TaiLoadBudget.Request(spec.backend, TaiResidency.fileBytes(spec), encoders,
-                device.physicalMemoryBytes, available, accelerators, cap,
-                null, 0, options.contextWindow != null,
-                measuredHistory(spec, device), TaiResidency.evictionCandidates(residents, TaiResidency.Kind.CHAT, spec.backend,
-                    TaiFunction.fromId(options.feature), System.currentTimeMillis()),
-                true)
-                .withConditions(gateConditions())
-                .withKvBytesPerToken(kvBytesPerToken(spec))
-                .withGpuless(!device.supportsAccelerator("gpu")));
-        } catch (Exception | LinkageError e) {
-            return null;
         }
     }
 

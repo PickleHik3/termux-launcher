@@ -289,11 +289,6 @@ public final class KeyboardHandle {
         return topAbovePx > 0f && topAbovePx > Math.max(0f, bottomAbovePx);
     }
 
-    /** The keyboard's glass and its handle own the strip: the handle stands and the card does not own it. */
-    public static boolean gripOwnsStrip(boolean handleShown, boolean peekRides, float peekRideTyPx) {
-        return handleShown && !peekOwnsStrip(handleShown, peekRides, peekRideTyPx);
-    }
-
     /**
      * Whether the launcher keyboard can stand for a handle: enabled, and neither a hardware nor
      * the phone's keyboard in its place, docked or floating alike (a floating keyboard wears its

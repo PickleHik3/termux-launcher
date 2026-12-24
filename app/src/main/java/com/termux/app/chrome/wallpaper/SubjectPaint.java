@@ -48,11 +48,6 @@ public final class SubjectPaint {
         return new ComposeShader(frameShader, matteShader, PorterDuff.Mode.DST_IN);
     }
 
-    /** True when the subject is drawn with its edge unmixed: the program is made, or can be. For tests and logs. */
-    public boolean unmixes() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !mProgramFailed;
-    }
-
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     @Nullable
     private Shader unmixed(@NonNull Shader frame, @NonNull Shader matte, @NonNull Bitmap plate,

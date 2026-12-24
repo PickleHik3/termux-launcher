@@ -1358,7 +1358,6 @@ public class DockThingsIntegrationTest {
         @Override public void setReading(boolean on) { }
         @NonNull @Override public String railSide() { return RAIL_RIGHT; }
         @Override public void setRailSide(@NonNull String side) { }
-        @NonNull @Override public List<String> toolOptions(@NonNull String place) { return Collections.emptyList(); }
         @NonNull @Override public String tools(@NonNull String place) { return ""; }
         @Override public void setTools(@NonNull String place, @NonNull String tools) { }
     }

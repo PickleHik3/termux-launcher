@@ -196,11 +196,6 @@ public final class LauncherToolRegistry {
             return new Binding(stroke, BindingCondition.ALWAYS);
         }
 
-        @NonNull
-        public static Binding of(@NonNull String stroke, @NonNull BindingCondition condition) {
-            return new Binding(stroke, condition);
-        }
-
         /** Builds unconditional bindings for the common case. */
         @NonNull
         public static List<Binding> all(@NonNull String... strokes) {
@@ -1507,14 +1502,6 @@ public final class LauncherToolRegistry {
             return this;
         }
 
-        SchemaBuilder withInteger(@NonNull String name, @NonNull String description, boolean required) {
-            return withInteger(name, description, 0, Integer.MAX_VALUE, 0, required);
-        }
-
-        SchemaBuilder withInteger(@NonNull String name, int minimum, int maximum, int defaultValue, boolean required) {
-            return withInteger(name, "", minimum, maximum, defaultValue, required);
-        }
-
         SchemaBuilder withInteger(@NonNull String name, @NonNull String description, int minimum, int maximum, int defaultValue, boolean required) {
             try {
                 JSONObject prop = new JSONObject();
@@ -1559,20 +1546,6 @@ public final class LauncherToolRegistry {
                 prop.put("type", "boolean");
                 prop.put("description", description);
                 prop.put("default", defaultValue);
-                properties.put(name, prop);
-                if (required) {
-                    this.required.put(name);
-                }
-            } catch (JSONException ignored) {
-            }
-            return this;
-        }
-
-        SchemaBuilder withObject(@NonNull String name, @NonNull String description, boolean required) {
-            try {
-                JSONObject prop = new JSONObject();
-                prop.put("type", "object");
-                prop.put("description", description);
                 properties.put(name, prop);
                 if (required) {
                     this.required.put(name);

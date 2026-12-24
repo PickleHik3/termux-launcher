@@ -4,7 +4,6 @@ import android.graphics.Typeface;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.view.TerminalRenderer;
@@ -41,23 +40,6 @@ public final class TerminalLabelFaces {
                                @NonNull TerminalRenderer.SymbolMap[] symbolMaps) {
         this.regular = regular;
         this.symbolMaps = symbolMaps;
-    }
-
-    /**
-     * Hand over already-resolved faces, e.g. from the font reload that pushes them into the panes.
-     * The instance is shared, so callers comparing identity see a change exactly when there is one.
-     */
-    public static synchronized void publish(@NonNull Typeface regular,
-                                            @NonNull TerminalRenderer.SymbolMap[] symbolMaps) {
-        TerminalLabelFaces current = sCurrent;
-        if (current != null && current.regular == regular
-            && sameMaps(current.symbolMaps, symbolMaps)) {
-            sPublished = true;
-            return;
-        }
-        sCurrent = new TerminalLabelFaces(regular,
-            symbolMaps.length == 0 ? NO_SYMBOL_MAPS : symbolMaps.clone());
-        sPublished = true;
     }
 
     /**
@@ -111,24 +93,4 @@ public final class TerminalLabelFaces {
         return signature * 31L + file.lastModified() * 31L + file.length();
     }
 
-    private static boolean sameMaps(@NonNull TerminalRenderer.SymbolMap[] left,
-                                    @NonNull TerminalRenderer.SymbolMap[] right) {
-        if (left.length != right.length) return false;
-        for (int i = 0; i < left.length; i++) {
-            TerminalRenderer.SymbolMap a = left[i];
-            TerminalRenderer.SymbolMap b = right[i];
-            if (a.firstCodePoint != b.firstCodePoint || a.lastCodePoint != b.lastCodePoint
-                || a.typeface != b.typeface) return false;
-        }
-        return true;
-    }
-
-    /** Static state outlives a test, so a test that publishes has to hand the holder back. */
-    @VisibleForTesting
-    public static synchronized void resetForTests() {
-        sCurrent = null;
-        sPublished = false;
-        sSignature = 0L;
-        sCheckedAtNanos = 0L;
-    }
 }

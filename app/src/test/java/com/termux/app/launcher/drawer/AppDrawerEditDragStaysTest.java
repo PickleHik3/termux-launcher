@@ -37,7 +37,6 @@ public class AppDrawerEditDragStaysTest {
         @Override public boolean claimPickupDrag(@NonNull String id) { return true; }
         @Override public void armTerminalDispatchDragLatch() { }
         @Override public void onDragStateChanged(boolean dragging) { }
-        @Override public void onDragLocation(@NonNull android.view.View t, float x, float y) { }
         @Override public void onDragTargetExited() { }
         @Override public void onAcceptedDrop() { }
         @Override public boolean canDropOnCurrentTarget() { return true; }

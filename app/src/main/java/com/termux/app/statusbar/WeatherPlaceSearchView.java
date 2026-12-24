@@ -169,31 +169,10 @@ public final class WeatherPlaceSearchView extends LinearLayout {
         return mInput;
     }
 
-    /** The two colours the field, the status line and the matches are drawn in. */
-    public void setInk(@ColorInt int ink, @ColorInt int secondaryInk) {
-        if (mInk == ink && mSecondaryInk == secondaryInk) return;
-        mInk = ink;
-        mSecondaryInk = secondaryInk;
-        applyInk();
-    }
-
     /** Says something on the status line; empty takes the line away. */
     public void showStatus(@NonNull CharSequence text) {
         mStatus.setText(text);
         mStatus.setVisibility(text.length() == 0 ? GONE : VISIBLE);
-    }
-
-    /** Back to an empty field with nothing under it, and no search left running. */
-    public void reset() {
-        cancelSearch();
-        mSettingText = true;
-        try {
-            mInput.setText("");
-        } finally {
-            mSettingText = false;
-        }
-        mResults.removeAllViews();
-        showStatus("");
     }
 
     /** Drops whatever search is waiting or on the wire; its answer will not be shown. */

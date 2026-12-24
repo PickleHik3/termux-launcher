@@ -113,16 +113,6 @@ public final class SheetsController {
         boolean isTerminalStylingAvailable();
         /** Runs a terminal actions row (the activity's menu id for it, through handleTerminalAction). */
         void handleTerminalAction(@NonNull com.termux.app.launcher.home.TerminalActionsSheet.Action action);
-        /** Runs a Home actions row. */
-        void runHomeAction(@NonNull com.termux.app.launcher.home.HomeActionsSheetPolicy.Item item);
-        /** The Home pages' controller; null before it is made. */
-        @Nullable com.termux.app.launcher.widget.WidgetPaneController widgetPaneController();
-        /** Facts Home's rows are chosen by. */
-        boolean isDefaultHomeApp();
-        @NonNull com.termux.app.wall.UseAs useAs();
-        /** Where the long press that opened Home's sheet landed, for the action it runs. */
-        void setHomeActionsAnchor(float rawX, float rawY);
-
         // -------------------------------------------------------------- the palette and the drawer
         /** The preferences; null until they have been read. */
         @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences();
@@ -160,16 +150,6 @@ public final class SheetsController {
     private int mNoticeSuppressionDepth;
     /** A rebuild put the arrangement back and its notice waits for the window to be in front. */
     private boolean mWindowsRestoredNoticeOwed;
-
-    /** Height the notice pill occupies now, px; 0 while none is up. */
-    public int appNoticeOccupancyPx() {
-        return mAppNoticeOccupancyPx;
-    }
-
-    /** A rebuild put the arrangement back: its notice is owed. */
-    public void oweWindowsRestoredNotice() {
-        mWindowsRestoredNoticeOwed = true;
-    }
 
     /**
      * Creates the notice pill up front, hands it the terminal it will be floating over, and joins
@@ -874,46 +854,6 @@ public final class SheetsController {
                 (com.termux.app.launcher.home.TerminalActionsSheet.Action) row.token));
         mHost.onActionsSheetChanged();
         return true;
-    }
-
-    public void showHomeActionsSheet(float rawX, float rawY) {
-        Activity activity = mHost.activity();
-        android.view.ViewGroup content = com.termux.app.window.WindowLayers.host(activity, com.termux.app.window.WindowLayer.SHEETS);
-        if (content == null) return;
-        if (mHomeActionsSheet == null) {
-            mHomeActionsSheet = new com.termux.app.launcher.home.HomeActionsSheet(activity,
-                new com.termux.app.launcher.home.HomeActionsSheet.Listener() {
-                    @Override public void onHomeAction(
-                            @NonNull com.termux.app.launcher.home.HomeActionsSheetPolicy.Item item) {
-                        mHost.runHomeAction(item);
-                    }
-                    @Override public void onSheetGone() {
-                        mHost.onActionsSheetChanged();
-                    }
-                    @Override public void onLayoutLockChanged(boolean locked) {
-                        com.termux.app.launcher.home.HomeSettings.setLayoutLocked(
-                            activity, locked);
-                        com.termux.app.launcher.widget.WidgetPaneController pane = mHost.widgetPaneController();
-                        if (pane != null) pane.setLayoutLocked(locked);
-                    }
-                });
-            mHomeActionsSheet.setBottomBandPx(mBottomBandPx);
-            content.addView(mHomeActionsSheet, new android.view.ViewGroup.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
-        }
-        mHost.setHomeActionsAnchor(rawX, rawY);
-        com.termux.app.launcher.widget.WidgetPaneController pane = mHost.widgetPaneController();
-        boolean hasPages = pane != null;
-        // Set as default home is for people using the launcher as Home and not yet holding it;
-        // someone who chose Terminal in the welcome card is never asked.
-        boolean defaultHome = mHost.isDefaultHomeApp()
-            || mHost.useAs() == com.termux.app.wall.UseAs.TERMINAL;
-        boolean pageEmpty = hasPages && pane.currentPageEmpty();
-        int pageCount = hasPages ? pane.homePageCount() : 0;
-        mHomeActionsSheet.open(locked -> com.termux.app.launcher.home.HomeActionsSheetPolicy.itemsFor(
-                defaultHome, hasPages, pageEmpty, pageCount, locked),
-            com.termux.app.launcher.home.HomeSettings.isLayoutLocked(activity));
-        mHost.onActionsSheetChanged();
     }
 
     // ================================================================== the Home palette

@@ -960,11 +960,6 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         }
     }
 
-    /** The rows on show, for tests: the adapter's item count. */
-    int itemCountForTest() {
-        return adapter.getItemCount();
-    }
-
     /** Whether the store has been read once, for tests. */
     boolean boardLoadedForTest() {
         return board != null;

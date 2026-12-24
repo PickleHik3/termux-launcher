@@ -18,7 +18,6 @@ import com.termux.app.notice.AppNotice;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
-import com.termux.app.fragments.settings.PillPreference;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.launcher.LauncherLockAccessibilityAccess;
 import com.termux.app.launcher.PinnedAppsEditor;
@@ -207,13 +206,7 @@ public class LauncherPreferencesFragment extends MaterialPreferenceFragment {
 
     private void setStatusPill(String key, boolean enabled) {
         Preference preference = findPreference(key);
-        if (preference instanceof PillPreference) {
-            ((PillPreference) preference).setPill(
-                getString(enabled
-                    ? R.string.termux_app_launcher_access_status_on
-                    : R.string.termux_app_launcher_access_status_off),
-                enabled ? PillPreference.Tone.POSITIVE : PillPreference.Tone.NEGATIVE);
-        } else if (preference != null) {
+        if (preference != null) {
             preference.setSummary(enabled
                 ? R.string.termux_app_launcher_access_status_on
                 : R.string.termux_app_launcher_access_status_off);

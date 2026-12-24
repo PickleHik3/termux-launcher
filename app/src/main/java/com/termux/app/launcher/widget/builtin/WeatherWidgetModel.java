@@ -120,13 +120,6 @@ public final class WeatherWidgetModel {
 
     // ----- building -------------------------------------------------------------------------
 
-    /** The widget's view of a valid forecast, read at {@code now}, with 24-hour times. */
-    @NonNull static WeatherWidgetModel from(@NonNull Context context,
-                                            @NonNull WeatherController.Weather weather,
-                                            boolean fahrenheit, @NonNull Calendar now) {
-        return from(context, weather, fahrenheit, true, now);
-    }
-
     /** The widget's view of a valid forecast, read at {@code now}, times in the user's habit. */
     @NonNull static WeatherWidgetModel from(@NonNull Context context,
                                             @NonNull WeatherController.Weather weather,

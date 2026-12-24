@@ -50,13 +50,6 @@ final class FilesWidgetTapRouter implements View.OnTouchListener {
     /** A control whose touch area grows to 48dp around its centre. */
     void control(@NonNull View view) { controls.add(view); }
 
-    /** Taps inside {@code area} click the nearest of {@code items}. */
-    void rows(@NonNull View area, @NonNull List<? extends View> items) {
-        region = area;
-        rows.clear();
-        rows.addAll(items);
-    }
-
     @SuppressLint("ClickableViewAccessibility") // A tap ends in the target's performClick().
     @Override public boolean onTouch(View view, MotionEvent event) {
         switch (event.getActionMasked()) {

@@ -125,10 +125,6 @@ public final class X11GpuProfileStore {
          */
         @NonNull private final Set<String> batteryProven;
 
-        public Results(long timestamp, @NonNull Map<String, Score> byProfile) {
-            this(timestamp, byProfile, Collections.emptySet());
-        }
-
         public Results(long timestamp, @NonNull Map<String, Score> byProfile, @NonNull Set<String> batteryProven) {
             this.timestamp = timestamp;
             this.byProfile = Collections.unmodifiableMap(new LinkedHashMap<>(byProfile));

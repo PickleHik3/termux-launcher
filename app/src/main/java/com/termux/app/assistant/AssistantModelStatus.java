@@ -257,12 +257,6 @@ public final class AssistantModelStatus {
         return sInstance;
     }
 
-    /** Drops the singleton. Intended for unit tests. */
-    public static synchronized void resetForTesting() {
-        if (sInstance != null) sInstance.stopPolling();
-        sInstance = null;
-    }
-
     // ------------------------------------------------------------------------------ the mapping
 
     @NonNull
@@ -308,12 +302,6 @@ public final class AssistantModelStatus {
     }
 
     // ----------------------------------------------------------------------------------- polling
-
-    /** The state as of now. Reads the stores; call it off the main thread. */
-    @NonNull
-    public Snapshot current() {
-        return compute(source);
-    }
 
     public void addObserver(@NonNull Observer observer) {
         if (!observers.addIfAbsent(observer)) return;

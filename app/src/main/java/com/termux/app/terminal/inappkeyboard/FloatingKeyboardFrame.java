@@ -293,12 +293,6 @@ public final class FloatingKeyboardFrame extends FrameLayout {
         return mHandle;
     }
 
-    /** The handle drawn in that strip, for tests. */
-    @NonNull
-    View grabPill() {
-        return mHandleBar;
-    }
-
     /** The handle as it is drawn now, for tests; null until the host dressed the frame. */
     @Nullable
     Drawable handleDrawable() {

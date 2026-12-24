@@ -1139,13 +1139,6 @@ public final class LayeredPhotoWallpaper {
         if (mBackdrop != null) mBackdrop.setLiveMatte(mLive);
     }
 
-    /** The live matte drawn now, or null. For tests. */
-    @VisibleForTesting
-    @Nullable
-    LayeredPhotoPictures.LiveMatte liveMatte() {
-        return mLive;
-    }
-
     /**
      * The planes the visit holds besides the fronts (the unsent front, the tap session's planes,
      * the depth map) are {@code bytes}: charged against the pictures' budget with the fronts.
@@ -1487,12 +1480,6 @@ public final class LayeredPhotoWallpaper {
     @VisibleForTesting
     float strength() {
         return mStrength;
-    }
-
-    /** Whether the tilt sensor is registered. For tests. */
-    @VisibleForTesting
-    boolean tiltRegistered() {
-        return mTilt != null && mTilt.registered();
     }
 
     // ---- The widget behind the subject ----------------------------------------------------------

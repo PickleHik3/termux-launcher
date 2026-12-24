@@ -79,10 +79,6 @@ final class TitleLineView extends View {
         invalidate();
     }
 
-    boolean hasContents() {
-        return !mContents.isEmpty();
-    }
-
     /** The row's ink: the line's parts and its hairline wear it. */
     void setInk(int ink) {
         if (ink == mInk) return;

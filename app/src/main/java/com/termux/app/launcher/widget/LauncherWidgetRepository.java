@@ -428,19 +428,6 @@ public final class LauncherWidgetRepository {
     }
 
     /**
-     * Puts a folder named {@code name} holding {@code apps} on Home at {@code cell} of
-     * {@code page}, as {@link #addAppAt} puts an app (a dock folder moved to Home). One commit.
-     * Returns the folder as stored, or null when the page is not there, the cell is taken or off
-     * the grid, or the write failed, with nothing changed.
-     */
-    @Nullable
-    public synchronized LauncherWidgetRecord addFolderAt(@NonNull String name,
-                                                         @NonNull List<LauncherWidgetRecord.FolderApp> apps,
-                                                         int page, @NonNull WidgetCellRect cell) {
-        return addFolderAt(name, apps, page, cell, null);
-    }
-
-    /**
      * {@link #addFolderAt(String, List, int, WidgetCellRect)} with the folder's {@code options}
      * (what a dock folder carries over, {@code FolderTransfer}).
      */
@@ -665,10 +652,6 @@ public final class LauncherWidgetRepository {
         for (LauncherWidgetRecord record : records.values())
             if (record.page == page) out.add(record);
         return Collections.unmodifiableList(out);
-    }
-
-    public synchronized boolean canReserve(long expectedRevision, @NonNull WidgetCellRect cell) {
-        return canReserve(expectedRevision, cell, 0);
     }
 
     public synchronized boolean canReserve(long expectedRevision, @NonNull WidgetCellRect cell,
@@ -1462,12 +1445,6 @@ public final class LauncherWidgetRepository {
         if (!WidgetGridPlacementPolicy.canPlace(grid, recordsOnPage(transaction.page),
             transaction.cell, transaction.replacesId)) return false;
         return commitValidated(records, transaction, grid, pageCount, revision + 1);
-    }
-
-    public synchronized boolean clearPending(@NonNull String token) {
-        if (pending == null) return true;
-        if (!pending.token.equals(token)) return false;
-        return commitValidated(records, null, grid, pageCount, revision + 1);
     }
 
     /** Atomically makes the configured widget active in its exact reservation. */

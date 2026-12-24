@@ -12,8 +12,6 @@ public enum WorkspaceLayout {
     /** Columns side by side, with tab groups standing in the row like a column. */
     AUTO("auto");
 
-    /** The word an older build wrote for the scrolling layout; read as Auto with its state kept. */
-    public static final String SCROLLING_KEY = "scrolling";
     /** The word an older build wrote for the split-tree layout; read as Auto, its tree dropped. */
     public static final String DWINDLE_KEY = "dwindle";
 

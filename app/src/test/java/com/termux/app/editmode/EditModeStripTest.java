@@ -59,7 +59,6 @@ public class EditModeStripTest {
         lookStore = looks;
         controller = new EditModeController(new TestHost() {
             @Override public void copyAsConfig(@NonNull String id) { copied.add(id); }
-            @Override public void openExtraKeys() { opened.add("keys"); }
             @Override public void openKeyboardStyle() { opened.add("style"); }
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
@@ -134,9 +133,6 @@ public class EditModeStripTest {
         @Override public void setReading(boolean on) { reading = on; }
         @NonNull @Override public String railSide() { return rail; }
         @Override public void setRailSide(@NonNull String side) { rail = side; }
-        @NonNull @Override public List<String> toolOptions(@NonNull String place) {
-            return java.util.Arrays.asList("keyboard", "split");
-        }
         @NonNull @Override public String tools(@NonNull String place) { return "keyboard,split"; }
         @Override public void setTools(@NonNull String place, @NonNull String tools) { }
     };

@@ -246,11 +246,6 @@ public final class LiftOverlay {
         if (animator != null) animator.end();
     }
 
-    /** Whether a picture is flying back. */
-    public boolean flying() {
-        return flight != null;
-    }
-
     /** Lets go of the picture and takes the targets down. */
     public void release() {
         hideTargets();

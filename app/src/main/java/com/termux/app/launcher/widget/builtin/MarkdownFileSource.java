@@ -134,9 +134,6 @@ final class MarkdownFileSource {
         }
     }
 
-    /** The last read, or null before the first one lands. */
-    @Nullable Snapshot latest() { return latest; }
-
     private void start() {
         active = true;
         arm();

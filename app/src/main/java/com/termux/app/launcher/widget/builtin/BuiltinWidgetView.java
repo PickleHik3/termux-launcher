@@ -176,8 +176,6 @@ public abstract class BuiltinWidgetView extends FrameLayout
         /** {@code widget} is live on this page, or its switch flipped; idempotent. */
         void addGlassWidget(@NonNull BuiltinWidgetView widget);
         void removeGlassWidget(@NonNull BuiltinWidgetView widget);
-        /** Whether Live blur is in effect now. */
-        default boolean liveBlur() { return false; }
         /**
          * {@code slab}'s live picture of what is drawn beneath it, at the Look's blur; null while
          * the glass service grants it another kind, and the stored frame stands. {@code redress}
@@ -754,10 +752,6 @@ public abstract class BuiltinWidgetView extends FrameLayout
     /** The corner the slab is dressed at: the Look's, or square while the tiles cut it. */
     private float slabRadiusPx() { return cardTiles == null ? corner.radiusPx() : 0f; }
 
-    /** The card's tiles as last set, four numbers to a tile; null for the whole card. For tests. */
-    @androidx.annotation.VisibleForTesting
-    @Nullable final float[] cardTiles() { return cardTiles; }
-
     /** The slab's own rim: the card's, or none while the tiles draw theirs. */
     private float slabRimRadius() {
         return cardTiles == null ? cardRadiusPx() : com.termux.app.terminal.PaneGlass.NO_RIM;
@@ -1186,12 +1180,6 @@ public abstract class BuiltinWidgetView extends FrameLayout
     @NonNull protected final String configString(@NonNull String key, @NonNull String fallback) {
         String value = config.getString(key);
         return value == null || value.isEmpty() ? fallback : value;
-    }
-
-    protected final int configInt(@NonNull String key, int fallback) {
-        String value = config.getString(key);
-        if (value == null) return fallback;
-        try { return Integer.parseInt(value.trim()); } catch (NumberFormatException e) { return fallback; }
     }
 
     /**

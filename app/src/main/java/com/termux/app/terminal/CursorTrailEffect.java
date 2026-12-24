@@ -15,9 +15,6 @@ import com.termux.view.KittyCursorTrail;
  */
 interface CursorTrailEffect {
 
-    /** Drop whatever is in flight. */
-    void reset();
-
     /**
      * A move the trail accepted at {@code nowMs}: the cursor's rect before and after it, in the
      * overlay's y-down pixels. Starts a new effect in place of any still showing. {@code config}

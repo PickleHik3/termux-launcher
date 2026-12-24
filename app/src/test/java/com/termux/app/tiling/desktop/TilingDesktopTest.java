@@ -8928,10 +8928,6 @@ public class TilingDesktopTest {
         }
         final List<String> tools = new ArrayList<>();
         boolean hasMouseMode = true;
-        @Override public boolean toggleMouseMode(long paneId, long contentId) {
-            tools.add("mouse " + contentId);
-            return hasMouseMode;
-        }
         @Override public boolean toggleKeyboard(long paneId, long contentId) {
             tools.add("keyboard " + contentId);
             return true;

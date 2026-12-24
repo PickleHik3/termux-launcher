@@ -1,6 +1,5 @@
 package com.termux.app.chrome;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;

@@ -37,12 +37,6 @@ public final class PreDrawHook implements View.OnAttachStateChangeListener,
         else if (!on) unlisten();
     }
 
-    /** Off for good: the view keeps no reference to this hook. */
-    public void release() {
-        setOn(false);
-        mView.removeOnAttachStateChangeListener(this);
-    }
-
     @Override
     public boolean onPreDraw() {
         mCallback.run();

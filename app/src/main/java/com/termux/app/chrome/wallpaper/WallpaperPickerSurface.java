@@ -16,7 +16,6 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -478,12 +477,6 @@ public final class WallpaperPickerSurface {
         Context context = mHost.context();
         return context instanceof Activity
             ? WindowCompat.getInsetsController(((Activity) context).getWindow(), view) : null;
-    }
-
-    @VisibleForTesting
-    @Nullable
-    PickerPage page() {
-        return mPage;
     }
 
     /** The picker's host: riding down it takes every touch, so nothing on the leaving page answers one. */

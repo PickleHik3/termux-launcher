@@ -142,10 +142,6 @@ public final class PanePictureStore<P> {
         return mEntries.size();
     }
 
-    public int budget() {
-        return mBudget;
-    }
-
     /** Evicts the farthest, then the least recently left, until within budget and count; never {@code keep}. */
     private void evict(int frontPlace, long keep) {
         while ((mTotal > mBudget || mEntries.size() > MAX_PICTURES) && mEntries.size() > 1) {

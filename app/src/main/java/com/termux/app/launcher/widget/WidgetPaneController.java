@@ -946,21 +946,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         render();
     }
 
-    /** Whether the Home page on screen holds no widget. */
-    public boolean currentPageEmpty() {
-        return widgets.repository().recordsOnPage(currentPage).isEmpty();
-    }
-
-    /**
-     * Puts {@code app} on Home as an icon: the page in front when it has room, else the first page
-     * that has, else a new page after the last. Returns the page it landed on, counting from 0,
-     * or -1 when it could not be written. The page in front stays in front.
-     */
-    public int addApp(@NonNull com.termux.app.launcher.model.LauncherAppEntry app) {
-        LauncherWidgetRecord placed = widgets.addApp(app.appRef, app.label, currentPage);
-        return placed == null ? -1 : placed.page;
-    }
-
     /**
      * Add to Home: {@link #addApp}, then Home turns to the page the icon landed on, the icon
      * grows into its place, and a notice names the page with an Undo that takes the icon (and the page it
@@ -2365,11 +2350,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             @Override public int blurRadiusDp() { return 0; }
         };
 
-    /** Home's long-press sheet's Remove page: the page on screen goes, if it may. */
-    public void removeCurrentPage() {
-        menuRemovePage();
-    }
-
     void menuRemovePage() {
         // The sheet offers it only for an empty page, and asks nothing: a page that has gained
         // something since is not taken away from here (Overview asks first).
@@ -2380,36 +2360,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** How many things page {@code page} holds: widgets, icons and folders. */
     public int itemsOnPage(int page) {
         return widgets.repository().recordsOnPage(page).size();
-    }
-
-    /** How many apps the folders on page {@code page} hold between them. */
-    public int folderAppsOnPage(int page) {
-        int apps = 0;
-        for (LauncherWidgetRecord record : widgets.repository().recordsOnPage(page)) {
-            if (record.isFolder()) apps += record.folderApps().size();
-        }
-        return apps;
-    }
-
-    /**
-     * The Home page with id {@code pageId} moves to position {@code toIndex} with
-     * everything on it. The page on screen follows its page; what else names a page (the floats)
-     * follows the Home pages' order through the wall's page store.
-     */
-    public boolean movePage(int pageId, int toIndex) {
-        if (refusedWhileLocked(HomeLayoutLock.Edit.EDIT_PAGES)) return false;
-        LauncherWidgetRepository repository = widgets.repository();
-        int from = repository.indexOfPage(pageId);
-        int count = repository.pageCount();
-        if (from < 0 || !com.termux.app.launcher.home.HomePageEdits.canMove(count, from, toIndex)) {
-            return false;
-        }
-        int viewingId = repository.pageIdAt(currentPage);
-        if (!repository.movePage(from, toIndex)) return false;
-        int viewing = repository.indexOfPage(viewingId);
-        if (viewing >= 0) currentPage = viewing;
-        render();
-        return true;
     }
 
     /**

@@ -110,8 +110,4 @@ public final class BarGesture {
     public Kind kind() {
         return mKind;
     }
-
-    public void reset() {
-        mKind = Kind.UNDECIDED;
-    }
 }

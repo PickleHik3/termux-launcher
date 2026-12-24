@@ -214,11 +214,6 @@ public final class AssistantEngine implements Conversation.Runner {
         return sInstance;
     }
 
-    /** Uses {@code lookup} for the settings shortlist. Tests pass one over a fake embedder. */
-    void setSettingsLookup(@Nullable AssistantSettingsLookup lookup) {
-        settingsLookup = lookup;
-    }
-
     /** Answers help questions from {@code help}'s guide; null turns help off. */
     void setHelp(@Nullable Supplier<AssistantHelpTurn> help) {
         helpSupplier = help;
@@ -246,11 +241,6 @@ public final class AssistantEngine implements Conversation.Runner {
     static SettingsRegistry deviceRegistry(@NonNull Context app) {
         return LauncherSettings.registry(app, c -> LauncherSettingsAdapters.forDevice(c,
             () -> TerminalActionDispatcher.getInstance().redressChrome()));
-    }
-
-    /** Drops the singleton. Intended for unit tests. */
-    public static synchronized void resetForTesting() {
-        sInstance = null;
     }
 
     private static Thread daemon(Runnable r, String name) {
@@ -1030,18 +1020,6 @@ public final class AssistantEngine implements Conversation.Runner {
         synchronized (lock) {
             if (current == g) current = null;
         }
-    }
-
-    @NonNull
-    static String buildBody(@NonNull ContextFitter.Result fit) throws JSONException {
-        return buildBody(fit, null, null);
-    }
-
-    /** The request: {@code system} first when there is one, the fitted chat, and the {@code tools} offered. */
-    @NonNull
-    static String buildBody(@NonNull ContextFitter.Result fit, @Nullable String system,
-                            @Nullable JSONArray tools) throws JSONException {
-        return bodyObject(fit, system, tools, null).toString();
     }
 
     /** As {@link #buildBody}, with {@code excerpts} (guide sections) after the last user text. */

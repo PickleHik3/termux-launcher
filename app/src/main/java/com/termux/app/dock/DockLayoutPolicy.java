@@ -80,9 +80,6 @@ public final class DockLayoutPolicy {
      * cutout inset that edge already carries.
      */
     public static final float DOCK_RAIL_EDGE_MARGIN_DP = 10f;
-    public static final float DOCK_RAIL_ICON_SIZE_DP = 38f;
-    public static final float DOCK_RAIL_ICON_SPACING_DP = 10f;
-
     /**
      * The air a pinned-apps row standing by itself keeps around its icons, on every edge and in
      * both forms — the one place the row's vertical padding is decided.

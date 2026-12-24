@@ -86,9 +86,6 @@ public final class TerminalCommandPaletteController
 
         @Nullable <T extends View> T findView(int viewId);
 
-        /** The window's decor view, for a post that waits for the next layout. */
-        @NonNull View decorView();
-
         // ---------------------------------------------------------- keyboard
 
         @Nullable com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard inAppKeyboard();
@@ -184,9 +181,6 @@ public final class TerminalCommandPaletteController
     private static final int BAR_TILE_COUNT = 8;
     private static final float SEED_WIDTH = 161f;
     private static final float SEED_HEIGHT = 52f;
-    /** Lift of the glass pane at full sprout; the platform casts the shadow from its outline. */
-    private static final float SHADOW_ELEVATION = 10f;
-
     // Content reads well before the sprout settles: the rectangle is recognisable from about a
     // fifth of the way in, and an end of exactly 1 would leave the content waiting on the
     // spring's last, invisible millimetres.
@@ -400,23 +394,6 @@ public final class TerminalCommandPaletteController
 
     public boolean isOpen() {
         return mOpen;
-    }
-
-    /**
-     * The glass the palette is actually painting, in screen coordinates.
-     *
-     * <p>For the first-boot run, which stands its card against the palette. The host fills the
-     * window and the palette is an animated rect inside it, so the host's own bounds would put the
-     * card against the whole screen.
-     *
-     * @return false while the palette is shut or has never been built
-     */
-    public boolean frameOnScreen(@NonNull android.graphics.Rect out) {
-        if (!mOpen || mHost == null || mFrame.isEmpty()) return false;
-        mHost.getLocationOnScreen(mLocation);
-        out.set(Math.round(mFrame.left) + mLocation[0], Math.round(mFrame.top) + mLocation[1],
-            Math.round(mFrame.right) + mLocation[0], Math.round(mFrame.bottom) + mLocation[1]);
-        return !out.isEmpty();
     }
 
     /** The query line as typed so far. */

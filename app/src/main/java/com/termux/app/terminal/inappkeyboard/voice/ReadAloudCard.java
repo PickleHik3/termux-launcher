@@ -103,10 +103,6 @@ public final class ReadAloudCard {
         dismiss();
     }
 
-    public boolean isShowing() {
-        return indicator.isShowing();
-    }
-
     /** The card goes, the reading (if any) left alone. */
     private void dismiss() {
         session++;

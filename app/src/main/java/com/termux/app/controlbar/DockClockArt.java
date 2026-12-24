@@ -103,12 +103,6 @@ final class DockClockArt {
         return mDate;
     }
 
-    /** "Alarm 07:30", or empty with no alarm set or none asked for. */
-    @NonNull
-    String alarm() {
-        return mAlarm;
-    }
-
     /** "Wed 9 Dec · Alarm 07:30", or the date alone with no alarm. */
     @NonNull
     String dateAndAlarm() {

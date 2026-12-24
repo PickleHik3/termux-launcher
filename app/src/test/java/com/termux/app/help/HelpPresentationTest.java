@@ -12,10 +12,6 @@ import com.termux.R;
 import com.termux.app.AzScrubRowView;
 import com.termux.app.launcher.widget.WidgetGridView;
 import com.termux.app.page.PageKind;
-import com.termux.shared.termux.extrakeys.ExtraKeyButton;
-import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
-import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
-import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -67,7 +63,6 @@ public class HelpPresentationTest {
             @Override public View findHelpView(int id) {
                 return id == android.R.id.content ? root : root.findViewById(id);
             }
-            @Override public View activePane() { return wall; }
             @Override public int paneCount() { return 1; }
             @Override public boolean keyRectOnScreen(String name, Rect out) {
                 Rect rect = keyRects.get(name);
@@ -196,8 +191,6 @@ public class HelpPresentationTest {
         assertFalse("the toolbar covers the control", Rect.intersects(toolbar, target));
         assertTrue("the card left the screen", card.left >= 0 && card.top >= 0
             && card.right <= 400 && card.bottom <= 800);
-        for (Rect key : overlay.keyCardBounds())
-            assertFalse("the card is on a key card", Rect.intersects(card, key));
     }
 
     /** The curated controls this bare harness could measure, whatever else is on screen. */
@@ -226,8 +219,6 @@ public class HelpPresentationTest {
             for (String boxed : overlay.overviewCardIds())
                 assertFalse(id + "'s card covers " + boxed,
                     Rect.intersects(card, overlay.measuredRect(boxed)));
-            for (Rect key : overlay.keyCardBounds())
-                assertFalse(id + "'s card is on a key label", Rect.intersects(card, key));
             seen.add(card);
         }
     }
@@ -239,7 +230,6 @@ public class HelpPresentationTest {
                 || !overlay.buttonsBounds().contains(x, y);
             for (String id : overlay.overviewCardIds())
                 free &= !overlay.overviewCardBounds(id).contains(x, y);
-            for (Rect key : overlay.keyCardBounds()) free &= !key.contains(x, y);
             if (free) return new float[] {x, y};
         }
         throw new AssertionError("the overview covers the whole screen");
@@ -540,69 +530,6 @@ public class HelpPresentationTest {
         assertNotNull(overlay.cardBounds());
     }
 
-    /**
-     * The rule for what is labelled: the launcher's own keys, and no others. Every key of the row
-     * a fresh install ships with is one; not one key of upstream Termux's row is.
-     */
-    @Test public void onlyTheLaunchersOwnKeysAreLabelled() throws Exception {
-        ExtraKeysInfo launcher = new ExtraKeysInfo(TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS,
-            "default", ExtraKeysConstants.CONTROL_CHARS_ALIASES);
-        assertEquals(4, launcher.getMatrix()[0].length);
-        for (ExtraKeyButton key : launcher.getMatrix()[0])
-            assertTrue(key.getKey() + " is the launcher's own", HelpCopy.isLauncherKey(key));
-        ExtraKeysInfo upstream = new ExtraKeysInfo("[[ESC, TAB, CTRL, ALT, {key: '-', popup: '|'}, DOWN, UP]]",
-            "default", ExtraKeysConstants.CONTROL_CHARS_ALIASES);
-        for (ExtraKeyButton key : upstream.getMatrix()[0]) {
-            assertFalse(key.getKey() + " sends what it says it sends", HelpCopy.isLauncherKey(key));
-            assertFalse(HelpCopy.isLauncherKey(key.getPopup()));
-        }
-        assertFalse("nothing to filter", HelpCopy.isLauncherKey(null));
-    }
-
-    /**
-     * The lanes with and without the toolbar in the away limit, on the phone's own numbers: the
-     * extra keys row low on the screen with the keyboard down (1850–1948 of 2280), and a toolbar
-     * 110px tall along the bottom edge from 2162. Left out of the limit, the far lane lands under
-     * it; in the limit, both lanes take the wall's side instead.
-     */
-    @Test public void theToolbarInTheAwayLimitIsWhatKeepsTheFarLaneOffIt() {
-        int thickness = 110, gap = 27, leader = 38, toolbarTop = 2162, screen = 2280;
-        int[] untrimmed = HelpOverlayView.keyCardLanes(1850, 1948, 232, screen - 8, true,
-            thickness, gap, leader);
-        assertEquals("the lanes went away from the wall", 1, untrimmed[2]);
-        assertTrue("this is the lane the toolbar used to take",
-            untrimmed[1] + thickness > toolbarTop);
-        int[] trimmed = HelpOverlayView.keyCardLanes(1850, 1948, 232, toolbarTop - 6, true,
-            thickness, gap, leader);
-        assertEquals("the lanes take the wall's side instead", 0, trimmed[2]);
-        assertTrue("the near lane is off the keys it names", trimmed[0] + thickness <= 1850);
-        assertTrue("the far lane is on the wash", trimmed[1] >= 232);
-    }
-
-    /** The room along the keys' axis, once the toolbar has taken its end of it. */
-    @Test public void theKeyCardSpanGivesWayToTheToolbarAtEitherEnd() {
-        // A toolbar past the far end of the keys takes that end.
-        int[] far = HelpOverlayView.keyCardSpan(12, 788, 200, 600, 723, 792, 6);
-        assertEquals(12, far[0]);
-        assertEquals(717, far[1]);
-        // Past the near end, it takes that one.
-        int[] near = HelpOverlayView.keyCardSpan(12, 788, 200, 600, 8, 77, 6);
-        assertEquals(83, near[0]);
-        assertEquals(788, near[1]);
-        // Straddling the keys it changes nothing: the lanes across the axis keep clear of it, and
-        // trimming here would cost every card its slot.
-        int[] across = HelpOverlayView.keyCardSpan(12, 388, 0, 400, 20, 380, 6);
-        assertEquals(12, across[0]);
-        assertEquals(388, across[1]);
-    }
-
-    @Test public void noExtraKeyCardsUnlessTheExtraKeysRowIsTheSelectedControl() {
-        explore(PageKind.TERMINAL);
-        assertTrue(overlay.keyCardBounds().isEmpty());
-        tapMarker("az");
-        assertTrue("the status readings have no key cards", overlay.keyCardBounds().isEmpty());
-    }
-
     /** A control that only moved must not cost the screen its markers: rebuilding them is the flash. */
     @Test public void aRemeasureThatOnlyMovedAControlKeepsTheSameMarkers() {
         explore(PageKind.TERMINAL);
@@ -624,82 +551,6 @@ public class HelpPresentationTest {
         assertEquals(0, overlay.getChildCount());
         assertNull(overlay.cardBounds());
         assertTrue(overlay.markerTargetIds().isEmpty());
-    }
-
-    /**
-     * One card per extra key, each in the room between its neighbours' keys: cards of one row
-     * never meet, every key lies under its own card, and the lane over every key is left open for
-     * the other row's leader.
-     */
-    @Test public void everyExtraKeyGetsACardNearestItsOwnKey() {
-        int[] centres = {77, 231, 385, 539, 693, 847, 1001};
-        int[][] slots = HelpOverlayView.keyCardSlots(centres, 33, 1047, 27);
-        assertEquals(centres.length, slots.length);
-        for (int i = 0; i < centres.length; i++) {
-            assertTrue("card " + i + " has no room", slots[i][1] - slots[i][0] > 0);
-            assertTrue("key " + i + " is not under its card",
-                centres[i] > slots[i][0] && centres[i] < slots[i][1]);
-            int nearest = 0;
-            for (int j = 1; j < centres.length; j++) {
-                if (Math.abs(centre(slots[j]) - centres[i])
-                        < Math.abs(centre(slots[nearest]) - centres[i])) nearest = j;
-            }
-            assertEquals("key " + i + " is nearest another key's card", i, nearest);
-        }
-        for (int i = 0; i + 2 < centres.length; i++) {
-            assertTrue("row cards " + i + " and " + (i + 2) + " meet", slots[i][1] < slots[i + 2][0]);
-            assertTrue("no lane over key " + (i + 1),
-                slots[i][1] < centres[i + 1] && centres[i + 1] < slots[i + 2][0]);
-        }
-    }
-    private int centre(int[] slot) { return (slot[0] + slot[1]) / 2; }
-
-    /**
-     * The key cards take the keyboard when the keyboard has the room — on the phone this was
-     * measured on the extra keys run 1631 to 1729 and the keyboard's own keys start no higher
-     * than 2209 — and lie over the rows above the keys when it has not.
-     */
-    @Test public void theKeyCardsTakeTheKeyboardWhenItHasTheRoom() {
-        int[] under = HelpOverlayView.keyCardRows(1631, 1729, 232, 2209, 110, 27, 38);
-        assertEquals(1, under[2]);
-        assertEquals(1767, under[0]);
-        assertEquals(1904, under[1]);
-        assertTrue("the rows meet", under[1] >= under[0] + 110);
-        assertTrue("a row lies on the keyboard's own keys", under[1] + 110 <= 2209);
-        assertTrue("a row lies on the keys it names", under[0] >= 1729);
-        int[] over = HelpOverlayView.keyCardRows(1631, 1729, 232, 1830, 110, 27, 38);
-        assertEquals(0, over[2]);
-        assertTrue("a row lies on the keys it names", over[0] + 110 <= 1631);
-        assertTrue("the rows meet", over[1] + 110 <= over[0]);
-        assertTrue("a row is off the top of the wash", over[1] >= 232);
-    }
-
-    /**
-     * Keys whose wall lies below them — a row along the top — ask the same question in a mirror:
-     * the lanes go above the keys when there is room for two, and under them, toward the wall,
-     * when there is not.
-     */
-    @Test public void theKeyCardLanesTurnWithTheKeys() {
-        int[] toward = HelpOverlayView.keyCardLanes(100, 198, 600, 8, false, 110, 27, 38);
-        assertEquals(0, toward[2]);
-        assertEquals(198 + 38, toward[0]);
-        assertEquals(198 + 38 + 110 + 27, toward[1]);
-        int[] away = HelpOverlayView.keyCardLanes(600, 698, 900, 8, false, 110, 27, 38);
-        assertEquals(1, away[2]);
-        assertEquals(600 - 38 - 110, away[0]);
-        assertEquals(600 - 38 - 110 - 27 - 110, away[1]);
-        int[] under = HelpOverlayView.keyCardLanes(1631, 1729, 232, 2209, true, 110, 27, 38);
-        assertEquals(1767, under[0]);
-        assertEquals(1904, under[1]);
-    }
-
-    @Test public void configuredExtraKeyLabelsIncludeSecondaryAndPlainGlyph() throws Exception {
-        ExtraKeysInfo keys = new ExtraKeysInfo("[[{key:'tool:pane.split',popup:'tool:window.new'},'LEFT']]",
-            "default", ExtraKeysConstants.CONTROL_CHARS_ALIASES);
-        assertEquals("Split", HelpCopy.keyLabel(activity, keys.getMatrix()[0][0]));
-        assertEquals("new window", HelpCopy.keyLabel(activity, keys.getMatrix()[0][0].getPopup()));
-        // LEFT draws an icon by default, which is no label: it reads by its key name.
-        assertEquals("LEFT", HelpCopy.keyLabel(activity, keys.getMatrix()[0][1]));
     }
 
     @Test public void emptyWidgetRegionUsesGridMetrics() {

@@ -92,11 +92,6 @@ public final class ModalSheetSlide {
             out, onEnd);
     }
 
-    /** Stops where it is, without running {@code onEnd}. */
-    public void cancel() {
-        stop();
-    }
-
     /** Jumps to the end of the running slide, and runs its {@code onEnd}. */
     public void end() {
         if (animator.isStarted()) animator.end();

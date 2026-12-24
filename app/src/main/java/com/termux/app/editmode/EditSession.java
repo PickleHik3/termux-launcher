@@ -76,8 +76,6 @@ public final class EditSession {
         String AZ_BOTTOM = "bottom";
         /** {@link #azEdge} only: v1's top edge, which no chip offers. */
         String AZ_TOP = "top";
-        /** {@link #labels}: the label sizes, as Settings stores them. */
-        String LABEL_SMALL = "small";
         String LABEL_DEFAULT = "default";
         String LABEL_LARGE = "large";
         /** {@link #numerals}: the face of the numbers on Home's clock and widgets, as Settings stores it. */
@@ -193,10 +191,6 @@ public final class EditSession {
 
         /** Writes {@link #railSize} and has the bar follow at once. */
         default void setRailSize(int percent) {}
-
-        /** Every tool {@code place} may hold, as names, in the bar's own order. */
-        @NonNull
-        List<String> toolOptions(@NonNull String place);
 
         /** The tools {@code place} holds as names in order, separated by commas; "-" for none. */
         @NonNull
@@ -500,10 +494,6 @@ public final class EditSession {
             return landscape ? LANDSCAPE_ROWS : ROWS;
         }
 
-        /** Whether it is a grid's columns, either orientation's. */
-        public boolean isGridColumns() {
-            return kind == Kind.COLUMNS || kind == Kind.LANDSCAPE_COLUMNS;
-        }
         static final Setting LABELS = new Setting(Kind.LABELS, null, null);
         static final Setting NUMERALS = new Setting(Kind.NUMERALS, null, null);
         static final Setting AZ_EDGE = new Setting(Kind.AZ_EDGE, null, null);
@@ -959,25 +949,11 @@ public final class EditSession {
         oneStep(Setting.BAR_DETAIL, value);
     }
 
-    /** Switches the dock's readings ({@link Bar#readings}'s form) as one step. */
-    public void setBarReadings(@NonNull String value) {
-        if (!editable(Setting.BAR_READINGS)) return;
-        reconcile();
-        oneStep(Setting.BAR_READINGS, value);
-    }
-
     /** Sets how many apps a page of the dock holds, 0 for as many as fit, as one step. */
     public void setBarAppsPerPage(int value) {
         if (!editable(Setting.BAR_APPS)) return;
         reconcile();
         oneStep(Setting.BAR_APPS, value);
-    }
-
-    /** Sets the dock's app icon size, in percent, as one step. */
-    public void setBarIconSize(int percent) {
-        if (!editable(Setting.BAR_ICON_SIZE)) return;
-        reconcile();
-        oneStep(Setting.BAR_ICON_SIZE, percent);
     }
 
     /** Sets the space between the dock's app icons, in dp ({@link Bar#GAP_AUTO}: spread evenly), as one step. */

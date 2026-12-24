@@ -89,15 +89,6 @@ public interface AddTarget {
     }
 
     /**
-     * The size a new {@code item} takes and its range, into {@code out}: columns, rows (the tile's
-     * drawing), most columns, most rows, fewest columns, fewest rows (the range's start). False
-     * where this target has no sizes for it.
-     */
-    default boolean sizes(@NonNull AddItem item, @NonNull int[] out) {
-        return false;
-    }
-
-    /**
      * Whether {@code item} can go in, beside the selection or, when {@code replacing} names one of
      * this target's things, in that thing's place keeping its size and row.
      */

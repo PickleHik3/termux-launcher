@@ -62,32 +62,6 @@ public final class TaiModelImporter {
         this.store = store;
     }
 
-    @NonNull
-    public JSONObject importDocument(@NonNull Uri uri, @Nullable String requestedModelId) throws JSONException {
-        return importDocument(uri, requestedModelId, null, null);
-    }
-
-    @NonNull
-    public JSONObject importDocument(@NonNull Uri uri, @Nullable String requestedModelId,
-                                     @Nullable String backend) throws JSONException {
-        return importDocument(uri, requestedModelId, backend, null);
-    }
-
-    @NonNull
-    public JSONObject importDocument(@NonNull Uri uri, @Nullable String requestedModelId,
-                                     @Nullable String backend,
-                                     @Nullable Set<String> declaredCapabilities) throws JSONException {
-        return importDocument(uri, requestedModelId, backend, declaredCapabilities, null);
-    }
-
-    @NonNull
-    public JSONObject importDocument(@NonNull Uri uri, @Nullable String requestedModelId,
-                                     @Nullable String backend,
-                                     @Nullable Set<String> declaredCapabilities,
-                                     @Nullable TaiModelProfile requestedProfile) throws JSONException {
-        return importDocument(uri, requestedModelId, backend, declaredCapabilities, requestedProfile, null, null);
-    }
-
     /**
      * As the shorter overloads, with the name the model is shown under (the file name without its
      * extension when null or blank) and a listener for the copy's progress.
@@ -195,11 +169,6 @@ public final class TaiModelImporter {
             if (!output.exists()) deleteEmptyDirectory(modelDir);
             return failed(e);
         }
-    }
-
-    /** Copy a selected MNN package into a private staging directory before making it visible. */
-    public JSONObject importMnnDirectory(Uri tree, String requestedId, Set<String> declared) throws JSONException {
-        return importMnnDirectory(tree, requestedId, declared, null, null);
     }
 
     /**

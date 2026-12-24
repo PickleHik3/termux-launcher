@@ -129,17 +129,6 @@ public final class TaiBenchSession {
             this.removeAfterwards = removeAfterwards;
         }
 
-        public int downloadCount() {
-            int count = 0;
-            for (Model model : models) if (!model.installed) count++;
-            return count;
-        }
-
-        public long downloadBytes() {
-            long bytes = 0L;
-            for (Model model : models) if (!model.installed) bytes += Math.max(0L, model.sizeBytes);
-            return bytes;
-        }
     }
 
     static final long CONDITIONS_INTERVAL_MS = 5_000L;

@@ -102,11 +102,6 @@ public final class SliderSettle {
         post();
     }
 
-    /** The value {@code owner} waits to apply, or {@link SliderSettlePolicy#NONE}. */
-    public int pendingValue(@NonNull Object owner) {
-        return mOwner == owner ? mPolicy.pendingValue() : SliderSettlePolicy.NONE;
-    }
-
     /** Applies what is pending now (the finger lifted, a step, a card left, Undo, Done). */
     public void flush() {
         unpost();

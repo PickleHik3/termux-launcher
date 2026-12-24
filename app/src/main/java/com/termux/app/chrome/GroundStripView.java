@@ -423,11 +423,6 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return mBareGlass == null ? 0 : mBareGlassBlurDp;
     }
 
-    /** Whether a bare window's glass is set, at whatever Blur ({@link #bareGlassBlurDp}). */
-    public boolean wearsBareGlass() {
-        return mBareGlass != null;
-    }
-
     /** {@link #setBareGlassAlpha} as it stands. */
     public int bareGlassAlpha() {
         return mBareGlassAlpha;
@@ -911,20 +906,10 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return glassLeftInWall;
     }
 
-    /** The ground at {@code wallX} in the wall's px, as {@link #drawUnder} draws it there. */
-    public int groundAtWallX(float wallX) {
-        return GlassGround.faded(GlassGround.groundAt(mBands, wallX), pageAlpha());
-    }
-
     /** Whether the strip is showing and has a ground for a glass to draw ({@link #drawUnder}). */
     boolean groundInSight() {
         return getVisibility() == View.VISIBLE
             && (mBands.count() > 0 || tintInSight() || belowInSight());
-    }
-
-    /** How many bands the strip holds now: 1 at rest, more while a seam is in view. */
-    public int bandCount() {
-        return mBands.count();
     }
 
     /**
@@ -1054,11 +1039,6 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /** How much of the window's glass shows under a chrome card laying {@code chrome} of its ground. */
     private int chromeGlassAlpha(int chrome) {
         return mChromeSeesWindow ? 255 : mBareGlassAlpha * chrome / 255;
-    }
-
-    /** Cuts the tint's bands along the stack's axis; returns the view's length along it. */
-    private float stackBands(@NonNull View stack) {
-        return stackBands(stack, mStackColor);
     }
 
     /** {@link #stackBands(View)} with {@code color} where the Workspace stands. */

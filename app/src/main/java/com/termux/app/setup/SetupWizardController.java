@@ -285,10 +285,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             @Override public void show(@NonNull FlowScene scene) {
                 openOver(new SceneSection(scene));
             }
-            @Override public void next() {
-                if (isActive())
-                    goOn();
-            }
             @Override public @NonNull TerminalState terminal() {
                 return mHost.terminalSetup().state();
             }
@@ -1172,9 +1168,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
 
     /** The page's way back and its bookkeeping, shared by every card page. */
     private final SetupCardPage.Host mPageHost = new SetupCardPage.Host() {
-        @Override public @NonNull Context context() {
-            return mHost.context();
-        }
         @Override public void back() {
             onPageBack();
         }
@@ -1190,9 +1183,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
                     for (int i = 0; i < card.steps.length; i++) stored.completeStep(cardId, i);
             SetupCardSystem.save(mHost.context(), stored);
             onPageBack();
-        }
-        @Override public void startSafely(@NonNull Intent intent) {
-            SetupWizardController.this.startSafely(intent);
         }
     };
 

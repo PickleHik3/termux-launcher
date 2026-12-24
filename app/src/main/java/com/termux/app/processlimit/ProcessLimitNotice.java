@@ -10,7 +10,6 @@ import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
 import com.termux.app.processlimit.ProcessLimitPolicy.Card;
@@ -59,11 +58,6 @@ public final class ProcessLimitNotice {
     public static synchronized ProcessLimitNotice get(@NonNull Context context) {
         if (sInstance == null) sInstance = new ProcessLimitNotice(context.getApplicationContext());
         return sInstance;
-    }
-
-    @VisibleForTesting
-    static synchronized void resetForTest() {
-        sInstance = null;
     }
 
     @NonNull private final Context context;

@@ -37,10 +37,6 @@ public final class MoodChemicals {
     private MoodChemicals() {
     }
 
-    public static String name(int chemical) {
-        return NAMES[chemical];
-    }
-
     public static float baseline(int chemical) {
         return BASELINES[chemical];
     }

@@ -144,13 +144,6 @@ public final class VideoFramingStore {
         FramedPicture.delete(frameFile(context));
     }
 
-    /** Drops the video's framing. */
-    public static void clear(@NonNull Context context) {
-        FramedPicture.delete(active(context));
-        FramedPicture.delete(pending(context));
-        FramedPicture.delete(frameFile(context));
-    }
-
     /** The video's framing, or null for a video with none (set before the framing existed). */
     @Nullable
     public static Active read(@NonNull Context context) {

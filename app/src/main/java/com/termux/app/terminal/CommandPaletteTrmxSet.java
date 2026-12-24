@@ -8,7 +8,6 @@ import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
 
 import com.termux.R;
 import com.termux.app.launcher.AppOpen;
@@ -284,11 +283,6 @@ final class CommandPaletteTrmxSet {
             LauncherToolRegistry.ToolRisk.LOW, null).withHint(hint);
     }
 
-    /** Whether {@code toolName} is a row only the Trmx host runs. */
-    static boolean isHostRow(@NonNull String toolName) {
-        return TOOL_ALL_APPS.equals(toolName) || TOOL_EDIT_LOOK.equals(toolName);
-    }
-
     /** Finds the app a row's stable id names, or null. */
     interface AppLookup {
         @Nullable LauncherAppEntry find(@NonNull String stableId);
@@ -317,9 +311,5 @@ final class CommandPaletteTrmxSet {
         if (app == null) return false;
         host.open(app);
         return true;
-    }
-
-    private static boolean isTerminal(@NonNull LauncherAppEntry entry) {
-        return LauncherEntries.TERMINAL.equals(LauncherEntries.idOf(entry.appRef));
     }
 }

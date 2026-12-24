@@ -766,14 +766,6 @@ public final class MaterialTerminalColorScheme {
         return Math.max(NEUTRAL_CHROMA_MIN, Math.min(NEUTRAL_CHROMA_MAX, chroma));
     }
 
-    /** {@code color} rebuilt as a warm neutral: the nudged hue and band chroma at its own tone. */
-    @ColorInt
-    private static int warmNeutral(@ColorInt int color, double surfaceHue) {
-        Hct source = Hct.fromInt(color);
-        return Hct.from(warmNeutralHue(surfaceHue), warmNeutralChroma(source.getChroma()),
-            source.getTone()).toInt();
-    }
-
     /**
      * {@code anchor} rotated toward {@code source} by half the angle between them, at most 15°.
      *

@@ -145,12 +145,6 @@ public final class GlassRefraction {
         /** The Edge slider's Glint, percent: Clear's shipped edge, where the steeper share starts. */
         static final int GLINT_PERCENT = 40;
         /**
-         * Glint's share, exactly as {@link #dispersion} gives it at {@link #GLINT_PERCENT} (a hair
-         * over 0.02 in float).
-         */
-        static final float GLINT_SHARE = GLINT_PERCENT / 100f * GLINT_SLOPE;
-
-        /**
          * Clear's face tone: the darkest share a white backdrop is dimmed by at dim 100 (Apple's
          * HIG 35% dimming layer), the luminance range it eases in across, and the lift toward
          * white over black. The program's {@code kDimMax}, {@code kDimFrom}, {@code kDimTo} and

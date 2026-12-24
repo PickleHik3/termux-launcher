@@ -117,12 +117,6 @@ public final class TerminalWorkspaceStore {
     /** What the autosave slot holds; a missing, unreadable or invalid file is {@code NONE}. */
     @NonNull
     public Autosave loadAutosave() {
-        return loadAutosave(null);
-    }
-
-    /** {@link #loadAutosave()} with the Home pages a v4 file's float positions are read against. */
-    @NonNull
-    public Autosave loadAutosave(@Nullable TerminalWorkspace.HomePages pages) {
         try {
             File directory = workspaceDirectory(false);
             if (!directory.isDirectory()) return Autosave.NONE_SAVED;
@@ -134,7 +128,7 @@ public final class TerminalWorkspaceStore {
             JSONObject json = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
             JSONArray sessions = json.optJSONArray("sessions");
             if (sessions != null && sessions.length() == 0) return Autosave.EMPTY_SAVED;
-            return new Autosave(ArrangementRecovery.Saved.ARRANGEMENT, TerminalWorkspace.fromJson(json, pages));
+            return new Autosave(ArrangementRecovery.Saved.ARRANGEMENT, TerminalWorkspace.fromJson(json));
         } catch (IOException | JSONException | TerminalWorkspace.WorkspaceException e) {
             return Autosave.NONE_SAVED;
         }
@@ -187,13 +181,6 @@ public final class TerminalWorkspaceStore {
 
     @NonNull
     public TerminalWorkspace load(@NonNull String name) throws TerminalWorkspace.WorkspaceException {
-        return load(name, null);
-    }
-
-    /** {@link #load(String)} with the Home pages a v4 file's float positions are read against. */
-    @NonNull
-    public TerminalWorkspace load(@NonNull String name, @Nullable TerminalWorkspace.HomePages pages)
-        throws TerminalWorkspace.WorkspaceException {
         String cleanName = validateName(name);
         File directory = workspaceDirectory(false);
         if (directory.exists()) validateDirectory(directory);
@@ -222,7 +209,7 @@ public final class TerminalWorkspaceStore {
         }
         try {
             TerminalWorkspace workspace = TerminalWorkspace.fromJson(
-                new JSONObject(new String(bytes, StandardCharsets.UTF_8)), pages);
+                new JSONObject(new String(bytes, StandardCharsets.UTF_8)));
             if (!cleanName.equals(workspace.name))
                 throw error("invalid_workspace", "Workspace document name does not match file name");
             return workspace;
@@ -253,36 +240,6 @@ public final class TerminalWorkspaceStore {
         }
         entries.sort(Comparator.comparing(entry -> entry.name));
         return entries;
-    }
-
-    /**
-     * Saved sessions {@code from} carries the name {@code to} from now on (#359): the document is
-     * written again under the new name with only its name changed, so an old file keeps its form,
-     * and the old file goes. A taken name is a "conflict".
-     */
-    public void rename(@NonNull String from, @NonNull String to)
-        throws TerminalWorkspace.WorkspaceException {
-        String oldName = validateName(from);
-        String newName = validateName(to);
-        if (oldName.equals(newName)) return;
-        load(oldName);
-        File directory = ensureDirectory();
-        File source = resolveFile(directory, oldName);
-        File target = resolveFile(directory, newName);
-        if (target.exists()) throw error("conflict", "Workspace '" + newName + "' already exists");
-        byte[] payload;
-        try {
-            JSONObject json = new JSONObject(new String(Files.readAllBytes(source.toPath()),
-                StandardCharsets.UTF_8));
-            json.put("name", newName);
-            payload = (json.toString(2) + "\n").getBytes(StandardCharsets.UTF_8);
-        } catch (IOException | JSONException e) {
-            throw error("io_error", "Could not rename workspace '" + oldName + "': " + e.getMessage(), e);
-        }
-        if (payload.length > MAX_FILE_BYTES)
-            throw error("workspace_too_large", "Workspace exceeds " + MAX_FILE_BYTES + " bytes");
-        writeAtomically(directory, target, "." + newName + ".", payload, newName);
-        if (!source.delete()) throw error("io_error", "Could not remove '" + oldName + "'");
     }
 
     public void delete(@NonNull String name) throws TerminalWorkspace.WorkspaceException {

@@ -22,11 +22,6 @@ final class DragResizePause {
     /** {@link #onMove}: the finger moved on after a pause applied the size; hold again, re-arm. */
     static final int MOVE_HOLD_AGAIN = 2;
 
-    /** The read-out's ceiling while a drag is under way; the lift takes it down sooner. */
-    static final long READOUT_CEILING_MS = 60_000L;
-    /** How long the read-out stays after the lift. */
-    static final long READOUT_LINGER_MS = 750L;
-
     private final float mSlop;
     private boolean mActive;
     private boolean mHeld;

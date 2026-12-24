@@ -242,7 +242,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         float keyboardHeightScale();
         void setKeyboardHeightScale(float value);
         int keyboardChinDp();
-        void setKeyboardChinDp(int value);
     }
 
     @Nullable private PlaceSizes mPlaceSizes;

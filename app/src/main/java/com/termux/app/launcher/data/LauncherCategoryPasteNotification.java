@@ -19,7 +19,6 @@ import androidx.core.app.RemoteInput;
 import androidx.core.content.ContextCompat;
 
 import com.termux.R;
-import com.termux.app.activities.SettingsActivity;
 
 import java.util.LinkedHashSet;
 import java.util.concurrent.ExecutorService;

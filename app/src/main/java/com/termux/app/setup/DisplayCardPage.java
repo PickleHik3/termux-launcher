@@ -28,7 +28,6 @@ import com.termux.app.install.InstallScreen;
 import com.termux.app.x11.LinuxAppsNeeds;
 import com.termux.app.x11.GuiAppsSetup;
 import com.termux.app.x11.GuiAppsSetupGuide;
-import com.termux.app.x11.X11GpuBenchmarkRun;
 import com.termux.app.x11.X11GpuProbe;
 import com.termux.app.x11.X11GpuProfileStore;
 import com.termux.shared.logger.Logger;

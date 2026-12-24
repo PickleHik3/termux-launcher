@@ -38,7 +38,6 @@ import com.termux.launcherctl.LauncherCtlApiServer;
 import com.termux.launcherctl.LauncherCtlStartPolicy;
 import com.termux.privileged.lane.PrivilegedLaneServer;
 
-import java.util.Properties;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;

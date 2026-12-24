@@ -381,23 +381,6 @@ public final class OnGlass {
 
     // ---------------------------------------------------------------- veil
 
-    /**
-     * The smallest 8-bit alpha of {@code veilColor} that, laid over {@code backdrop}, lets
-     * {@code ink} clear {@code target} — or {@link #MAX_VEIL_ALPHA_255} when the cap is reached
-     * first, or 0 when no veil is needed.
-     *
-     * <p>Searched one alpha step at a time rather than bisected: contrast against a composited
-     * surface is not guaranteed monotonic in alpha for an arbitrary veil colour (a veil that passes
-     * the ink's own luminance on the way makes the ratio dip and rise again), and the first
-     * qualifying step is then the true minimum. At most {@link #MAX_VEIL_ALPHA_255} evaluations, and it runs when the
-     * wallpaper, palette or mode changes, not per frame — {@link GlassBackdropCache} memoises the
-     * result.</p>
-     */
-    public static int veilAlphaFor(@ColorInt int backdrop, @ColorInt int ink,
-                                   @ColorInt int veilColor, double target) {
-        return veilAlphaFor(backdrop, ink, veilColor, target, MAX_VEIL_ALPHA_255);
-    }
-
     /** {@link #veilAlphaFor(int, int, int, double)} with the search held to {@code maxVeilAlpha255}. */
     public static int veilAlphaFor(@ColorInt int backdrop, @ColorInt int ink,
                                    @ColorInt int veilColor, double target, int maxVeilAlpha255) {

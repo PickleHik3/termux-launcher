@@ -1,10 +1,8 @@
 package com.termux.app.terminal;
 
-import android.graphics.Rect;
 import android.graphics.RectF;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 /**
  * The arithmetic of a <b>Home float</b> (Classic glossary): a window of the current session drawn
@@ -15,30 +13,6 @@ import androidx.annotation.Nullable;
 public final class HomeFloatPolicy {
 
     private HomeFloatPolicy() {}
-
-    /** A window's Home page while it is not a Home float: it is in the Terminal's row. */
-    public static final int NOT_HOME_FLOAT = -1;
-
-    /**
-     * The room Home floats are laid out in, in the float layer's own pixels: the layer's width, and
-     * its height between {@code topPx} (what the status bar covers) and {@code bottomPx} from its
-     * bottom (what the dock covers), inset on all four sides by {@code marginPx}, Home's Margin:
-     * the same air the widget grid keeps from the page's edge and the dock's cards keep round
-     * them. Never inverted: a room squeezed to nothing keeps one pixel each way, the Margin giving
-     * way evenly on both sides; an unmeasured layer (zero width) stays zero wide.
-     */
-    @NonNull
-    public static Rect room(int layerWidthPx, int layerHeightPx, int topPx, int bottomPx,
-                            int marginPx) {
-        int width = Math.max(0, layerWidthPx);
-        int height = Math.max(0, layerHeightPx);
-        int top = Math.max(0, Math.min(height, topPx));
-        int bottom = Math.max(top + 1, height - Math.max(0, bottomPx));
-        int margin = Math.max(0, marginPx);
-        int side = width == 0 ? 0 : Math.min(margin, (width - 1) / 2);
-        int edge = Math.min(margin, (bottom - top - 1) / 2);
-        return new Rect(side, top + edge, width - side, bottom - edge);
-    }
 
     /**
      * A Home float's shape {@code candidate}, fractions of its room ({@code roomWidthPx} by
@@ -115,75 +89,6 @@ public final class HomeFloatPolicy {
         return (a << 24) | (paletteBackground & 0x00FFFFFF);
     }
 
-    /**
-     * The room a Home float shaped {@code frac} is laid out in while the keyboard may be up, in the
-     * layer's pixels. Only the focused float ({@code focused}) makes room: with the keyboard up
-     * and the line {@code gapPx} above its top ({@code keyboardTopPx}) above the float's bottom, it
-     * is the room in which {@code frac} lands on {@link #keyboardShape}'s rect: the float keeps
-     * its own top and sides and ends at that line, or, with too little of it left above the line,
-     * rises to stand on it at {@code minHeightPx}. Any float clear of the line, every unfocused
-     * float, and every float while the keyboard is down, keeps the whole room. The float's
-     * fractions stay those of the whole room: the keyboard is no resize, the shrink is only the
-     * rect shown, and closing the keyboard gives the stored shape back.
-     */
-    @NonNull
-    public static Rect keyboardRoom(@NonNull Rect room, @Nullable RectF frac, boolean keyboardUp,
-                                    boolean focused, int keyboardTopPx, int gapPx,
-                                    int minHeightPx) {
-        int line = keyboardTopPx - Math.max(0, gapPx);
-        if (frac == null || !keyboardUp || !focused || room.height() <= 0)
-            return new Rect(room);
-        float span = frac.bottom - frac.top;
-        if (span <= 0f) return new Rect(room);
-        int top = room.top + Math.round(frac.top * room.height());
-        int bottom = room.top + Math.round(frac.bottom * room.height());
-        if (line >= bottom) return new Rect(room);
-        Rect shaped = keyboardShape(new Rect(room.left, top, room.right, bottom), room,
-            Math.max(0, line), minHeightPx);
-        int height = Math.max(1, Math.round(shaped.height() / span));
-        // Laid out at this room's top + round(frac.top * height): exactly the shape's top.
-        int roomTop = shaped.top - Math.round(frac.top * height);
-        return new Rect(room.left, roomTop, room.right, roomTop + height);
-    }
-
-    /**
-     * Where a float laid out at {@code floatPx} (the layer's pixels, inside {@code room}) stands
-     * while the keyboard's line {@code keyboardTopPx} (negative while it is down) holds: it keeps
-     * its own top and its bottom comes up to the line, so its titlebar stays where it was. Where
-     * that would leave it shorter than {@code minHeightPx} (or than it already was), it keeps that
-     * height instead and rises until it stands on the line, never past the room's top: a room too
-     * short above the line for even that leaves it all the room there is. A line below the float
-     * changes nothing.
-     */
-    @NonNull
-    public static Rect keyboardShape(@NonNull Rect floatPx, @NonNull Rect room, int keyboardTopPx,
-                                     int minHeightPx) {
-        int bottom = Math.min(floatPx.bottom, room.bottom);
-        if (keyboardTopPx < 0 || keyboardTopPx >= bottom) {
-            return new Rect(floatPx.left, floatPx.top, floatPx.right, bottom);
-        }
-        int above = Math.max(1, keyboardTopPx - room.top);
-        int keep = Math.max(1, Math.min(above,
-            Math.min(Math.max(0, minHeightPx), floatPx.height())));
-        int top = Math.max(room.top, Math.min(floatPx.top, keyboardTopPx - keep));
-        return new Rect(floatPx.left, top, floatPx.right, Math.max(top + keep, keyboardTopPx));
-    }
-
-    /**
-     * {@code frac}, fractions of {@code from}, as fractions of {@code to}: the same pixels. A drag
-     * on a float shrunk above the keyboard starts from what it shows, in its whole room's terms.
-     */
-    @NonNull
-    public static RectF reframe(@NonNull RectF frac, @NonNull Rect from, @NonNull Rect to) {
-        if (to.width() <= 0 || to.height() <= 0 || from.equals(to)) return new RectF(frac);
-        float left = from.left + frac.left * from.width();
-        float top = from.top + frac.top * from.height();
-        float right = from.left + frac.right * from.width();
-        float bottom = from.top + frac.bottom * from.height();
-        return new RectF((left - to.left) / to.width(), (top - to.top) / to.height(),
-            (right - to.left) / to.width(), (bottom - to.top) / to.height());
-    }
-
     /** Whether Home page {@code page} shows a float pinned to {@code floatPage}. */
     /**
      * Whether what covers the float layer may reach it now. The dock's and the keyboard's tops are
@@ -239,160 +144,4 @@ public final class HomeFloatPolicy {
     }
 
     // --- Saved sessions ---
-
-    /**
-     * The Home page a saved Home float loads back onto when Home has {@code homeCount} pages: the
-     * page it was saved on, or the last page when that one no longer exists.
-     * {@link #NOT_HOME_FLOAT} when there are no Home pages at all: it loads as a tiled window.
-     */
-    public static int restoredPage(int savedPage, int homeCount) {
-        if (homeCount <= 0) return NOT_HOME_FLOAT;
-        return Math.max(0, Math.min(savedPage, homeCount - 1));
-    }
-
-    /**
-     * Which of a saved session's windows load back as Home floats: every one saved as a float
-     * ({@code savedAsFloat}), while there are Home pages to float over ({@code homePages});
-     * without them all load into the row. A session saved as floats only loads as floats only,
-     * leaving no window in the row: the Terminal may be empty.
-     */
-    @NonNull
-    public static boolean[] restoredAsFloats(@NonNull boolean[] savedAsFloat, boolean homePages) {
-        boolean[] asFloat = new boolean[savedAsFloat.length];
-        if (!homePages) return asFloat;
-        System.arraycopy(savedAsFloat, 0, asFloat, 0, savedAsFloat.length);
-        return asFloat;
-    }
-
-    /**
-     * The index in the row of a saved session's current window {@code savedCurrent}, once the
-     * windows marked in {@code asFloat} have gone to Home: the same window when it stays in the
-     * row, else the row's window before it (its first when none is before it), or -1 when no
-     * window is left in the row. The wall is not slid to Home for a current window that floats.
-     */
-    public static int restoredRowIndex(@NonNull boolean[] asFloat, int savedCurrent) {
-        int row = 0;
-        for (boolean floats : asFloat) if (!floats) row++;
-        if (row == 0) return -1;
-        int current = Math.max(0, Math.min(savedCurrent, asFloat.length - 1));
-        int before = 0;
-        for (int i = 0; i < current; i++) if (!asFloat[i]) before++;
-        return asFloat[current] ? Math.max(0, before - 1) : before;
-    }
-
-    /**
-     * A float's shape in each orientation, for Saved sessions: {@code frac}, its live shape, under
-     * the orientation it was last laid out in ({@code memory}'s, else {@code landscapeNow}), and
-     * the shape {@code memory} keeps for the other one, if it has been shaped there. Index 0 is
-     * portrait, 1 landscape; null where no shape is known.
-     */
-    @NonNull
-    public static RectF[] savedShapes(@Nullable ShapeMemory memory, @Nullable RectF frac,
-                                      boolean landscapeNow) {
-        Boolean laidOut = memory == null ? null : memory.orientation();
-        boolean landscape = laidOut != null ? laidOut : landscapeNow;
-        RectF other = memory == null ? null : memory.remembered(!landscape);
-        RectF live = frac == null ? null : new RectF(frac);
-        return landscape ? new RectF[]{other, live} : new RectF[]{live, other};
-    }
-
-    /**
-     * The words a float's chip carries after its label: the float's page, as the page dots count
-     * it ("· 2"), so floats from every page can share one row of chips.
-     */
-    @NonNull
-    public static String chipPageMark(int floatPage) {
-        return " · " + (Math.max(0, floatPage) + 1);
-    }
-
-    /**
-     * A float's size and spot in each orientation, while the process lives. Today's floats keep
-     * fractions of their room, which carry proportionally across a turn; this adds the turn as a
-     * key, so a float shaped in portrait and again in landscape comes back to each shape.
-     */
-    public static final class ShapeMemory {
-        @Nullable private Boolean mLandscape;
-        @Nullable private RectF mPortraitFrac, mPortraitRestore;
-        @Nullable private RectF mLandscapeFrac, mLandscapeRestore;
-        private boolean mPortraitKnown, mLandscapeKnown;
-
-        /**
-         * The room is {@code landscape} now. On a turn, what the float has ({@code frac} and the
-         * shape Maximise restores, {@code restoreFrac}) is kept under the orientation it leaves,
-         * and the shape it last had in the new one is handed back. Null keeps the float as it is:
-         * no turn, or a first visit to this orientation.
-         */
-        @Nullable
-        public Shape turn(boolean landscape, @Nullable RectF frac, @Nullable RectF restoreFrac) {
-            Boolean previous = mLandscape;
-            mLandscape = landscape;
-            if (previous == null || previous == landscape) return null;
-            if (previous) {
-                mLandscapeFrac = copy(frac);
-                mLandscapeRestore = copy(restoreFrac);
-                mLandscapeKnown = true;
-            } else {
-                mPortraitFrac = copy(frac);
-                mPortraitRestore = copy(restoreFrac);
-                mPortraitKnown = true;
-            }
-            if (landscape ? !mLandscapeKnown : !mPortraitKnown) return null;
-            return landscape ? new Shape(copy(mLandscapeFrac), copy(mLandscapeRestore))
-                : new Shape(copy(mPortraitFrac), copy(mPortraitRestore));
-        }
-
-        /**
-         * The orientation the float's live shape belongs to: the one it was last laid out in
-         * (true for landscape), or null before its first layout.
-         */
-        @Nullable
-        public Boolean orientation() {
-            return mLandscape;
-        }
-
-        /**
-         * The shape kept for an orientation the float has left ({@code landscape} or portrait),
-         * or null when it has not been shaped there. The orientation it is laid out in now keeps
-         * its shape on the float itself, not here.
-         */
-        @Nullable
-        public RectF remembered(boolean landscape) {
-            if (mLandscape != null && mLandscape == landscape) return null;
-            return landscape ? (mLandscapeKnown ? copy(mLandscapeFrac) : null)
-                : (mPortraitKnown ? copy(mPortraitFrac) : null);
-        }
-
-        /**
-         * Remembers {@code frac} for {@code landscape} or portrait as if the float had been shaped
-         * there and left it: a float loaded from Saved sessions takes that shape on its first turn
-         * into that orientation. Not maximised there: Maximise's restore is not saved.
-         */
-        public void seed(boolean landscape, @NonNull RectF frac) {
-            if (landscape) {
-                mLandscapeFrac = new RectF(frac);
-                mLandscapeRestore = null;
-                mLandscapeKnown = true;
-            } else {
-                mPortraitFrac = new RectF(frac);
-                mPortraitRestore = null;
-                mPortraitKnown = true;
-            }
-        }
-
-        @Nullable
-        private static RectF copy(@Nullable RectF rect) {
-            return rect == null ? null : new RectF(rect);
-        }
-    }
-
-    /** A remembered shape: the float's fractions, and what Maximise restores (null unless maximised). */
-    public static final class Shape {
-        @Nullable public final RectF frac;
-        @Nullable public final RectF restoreFrac;
-
-        Shape(@Nullable RectF frac, @Nullable RectF restoreFrac) {
-            this.frac = frac;
-            this.restoreFrac = restoreFrac;
-        }
-    }
 }

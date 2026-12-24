@@ -226,10 +226,6 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         mPaddingFillPaint.setAntiAlias(false);
     }
 
-    private float density() {
-        return getResources().getDisplayMetrics().density;
-    }
-
     /** The height the shape is drawn at: the laid-out height less the travel's inset. */
     private int visibleHeight() {
         return Math.max(0, getHeight() - mTravelBottomInsetPx);

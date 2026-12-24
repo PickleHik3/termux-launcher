@@ -65,16 +65,6 @@ public final class SettingsSearchPreference extends Preference {
     @Nullable private CharSequence mChipText;
     @Nullable private Runnable mChipTap;
 
-    /**
-     * A chip beside the field ({@code text}), {@code onTap} its tap: Trmx's Changed filter, as the
-     * prototype's root shows it. Null takes it away; a screen that sets none shows none.
-     */
-    public void setChip(@Nullable CharSequence text, @Nullable Runnable onTap) {
-        mChipText = text;
-        mChipTap = onTap;
-        notifyChanged();
-    }
-
     /** Exposed for tests: the chip's tap, or null when there is no chip. */
     @Nullable
     public Runnable getChipTap() {

@@ -264,18 +264,6 @@ public final class GlassAnchor {
         motion.y = dy;
     }
 
-    /** The x {@link #setMotion} published for {@code view}, 0 when none. */
-    public static float motionX(@NonNull View view) {
-        Object tag = view.getTag(R.id.glass_anchor_motion);
-        return tag instanceof Motion ? ((Motion) tag).x : 0f;
-    }
-
-    /** The y {@link #setMotion} published for {@code view}, 0 when none. */
-    public static float motionY(@NonNull View view) {
-        Object tag = view.getTag(R.id.glass_anchor_motion);
-        return tag instanceof Motion ? ((Motion) tag).y : 0f;
-    }
-
     /**
      * Declare that {@code view}'s own translation carries the glass inside it: a container that
      * moves its children by translation on purpose and never as a press (Trmx's Workspace pages

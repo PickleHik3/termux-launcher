@@ -73,9 +73,6 @@ public final class PageCardView extends View {
     /** The page's kind, whose icon the card wears. */
     @NonNull public PageKind kind() { return mKind; }
 
-    /** The name the card shows. */
-    @NonNull public String name() { return mName; }
-
     /** A renamed page: the card shows the new name. */
     public void setName(@Nullable String name) {
         String next = name == null ? "" : name;

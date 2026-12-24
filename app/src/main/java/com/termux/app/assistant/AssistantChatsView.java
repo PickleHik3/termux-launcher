@@ -14,7 +14,6 @@ import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -32,7 +31,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -429,10 +427,5 @@ final class AssistantChatsView extends FrameLayout {
         if (at < 0) return plain;
         int start = Math.max(0, at - 24);
         return (start > 0 ? "…" : "") + plain.substring(start);
-    }
-
-    @NonNull
-    static List<AssistantChat> copy(@NonNull List<AssistantChat> chats) {
-        return new ArrayList<>(chats);
     }
 }

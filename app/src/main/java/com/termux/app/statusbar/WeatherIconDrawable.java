@@ -115,8 +115,6 @@ public final class WeatherIconDrawable extends Drawable {
         return drawable;
     }
 
-    @Nullable public WeatherIcons.Icon icon() { return mIcon; }
-
     /** The loaded layer of {@code role}, null when the picture has none. */
     @Nullable Drawable layerOf(int role) { return mLayers[role]; }
 

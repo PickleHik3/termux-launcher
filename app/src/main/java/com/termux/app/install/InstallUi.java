@@ -176,11 +176,6 @@ public final class InstallUi {
             if (!name.contentEquals(label.getText())) label.setText(name);
         }
 
-        /** Only the value: the bars keep what they drew. */
-        public void setText(@NonNull String text) {
-            if (!text.contentEquals(value.getText())) value.setText(text);
-        }
-
         /** The bars' colour: the primary by default; a warning or error tone for a reading that is. */
         public void setColor(@ColorInt int color) {
             bars.setColor(color);

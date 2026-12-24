@@ -55,8 +55,6 @@ public final class X11CliInstaller {
     private static final String LOADER_ASSET = "x11/loader.apk";
     private static final String GPU_SETUP_ASSET = "x11/x11-gpu-setup.sh";
 
-    static final String SERVER_SCRIPT_PATH = BIN_DIR + "/termux-x11";
-    static final String PREFERENCE_SCRIPT_PATH = BIN_DIR + "/termux-x11-preference";
     /** The script that tries every GPU profile on this phone and keeps the best. */
     public static final String GPU_SETUP_SCRIPT_PATH = BIN_DIR + "/termux-x11-gpu-setup";
     /**
@@ -158,12 +156,6 @@ public final class X11CliInstaller {
             Result result = installer.install();
             main.post(() -> onResult.accept(result));
         });
-    }
-
-    /** Take the commands back out, for a user who switches the display off. */
-    public static void uninstallAsync(@NonNull Context context) {
-        X11CliInstaller installer = forPrefix(context);
-        EXECUTOR.execute(installer::uninstall);
     }
 
     /**
@@ -605,16 +597,6 @@ public final class X11CliInstaller {
     }
 
     /**
-     * Upstream's {@code termux-x11.in} with our ids. The environment dance is upstream's and
-     * matters: the X server must not inherit the shell's linker environment, and an xstartup
-     * command has to be able to get it back.
-     */
-    @NonNull
-    static String serverScript(@NonNull String applicationId) {
-        return serverScript(applicationId, BIN_DIR + "/bash");
-    }
-
-    /**
      * {@link #serverScript(String)} with the shell spelled out. The nix edition's prefix has no
      * {@code bash} — it has the bootstrap's {@code sh} and nothing else — and a script whose
      * shebang names a file that is not there does not run at all, which is a display that never
@@ -784,16 +766,6 @@ public final class X11CliInstaller {
             + "done\n"
             + "TERMUX_X11_NICE_NAME=\"termux-x11 " + applicationId + " $*\"\n"
             + "[ -z \"$TERMUX_X11_FONT_PATH\" ] || set -- -fp \"$TERMUX_X11_FONT_PATH\" \"$@\"\n";
-    }
-
-    /**
-     * Upstream's {@code termux-x11-preference.in}, kept to its {@code app_process} path only. The
-     * {@code am broadcast} fallback it uses below sdk 34 cannot reach a receiver that is not
-     * exported, and the launcher's is not.
-     */
-    @NonNull
-    static String preferenceScript(@NonNull String applicationId) {
-        return preferenceScript(applicationId, BIN_DIR + "/bash");
     }
 
     /** {@link #preferenceScript(String)} with the shell spelled out; see the server script's. */

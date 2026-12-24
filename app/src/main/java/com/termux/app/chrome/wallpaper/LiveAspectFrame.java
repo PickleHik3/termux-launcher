@@ -50,12 +50,6 @@ public final class LiveAspectFrame extends FrameLayout {
         invalidateOutline();
     }
 
-    /** The tallest the frame gets; wider than the ratio allows then narrows to keep the aspect. */
-    public void setMaxHeightPx(int px) {
-        mMaxHeight = Math.max(1, px);
-        requestLayout();
-    }
-
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int w = MeasureSpec.getSize(widthMeasureSpec);

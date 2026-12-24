@@ -431,12 +431,6 @@ public final class WallPages {
         return new Result(next, ChangeType.MOVED, page, null, from, toIndex);
     }
 
-    private static List<Page> visible(List<Page> list, List<Integer> pending) {
-        List<Page> out = new ArrayList<>(list.size());
-        for (Page p : list) if (!pending.contains(p.id)) out.add(p);
-        return out;
-    }
-
     /**
      * Marks a page pending removal: it leaves the wall at once. The only page left, and the last
      * Home page while it is home and alone, are refused. Removing the home page makes the first
@@ -671,16 +665,6 @@ public final class WallPages {
         List<Page> homes = homePages();
         if (index < 0 || index >= homes.size()) return refuse(Error.BAD_INDEX);
         return setHome(homes.get(index).id);
-    }
-
-    /** Adds a Home page after the {@code afterIndex}th Home page (-1: at the end of the Homes). */
-    @NonNull
-    public Result addHomePage(int afterIndex) {
-        List<Page> homes = homePages();
-        if (afterIndex < 0 || afterIndex >= homes.size()) {
-            return add(PageKind.HOME, homes.isEmpty() ? END : homes.get(homes.size() - 1).id, null);
-        }
-        return add(PageKind.HOME, homes.get(afterIndex).id, null);
     }
 
     /** Moves the Home page at index {@code from} to index {@code to} among the Home pages. */

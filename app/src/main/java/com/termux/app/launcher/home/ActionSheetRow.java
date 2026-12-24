@@ -22,11 +22,6 @@ public final class ActionSheetRow {
     public final boolean afterClose;
 
     public ActionSheetRow(@NonNull Object token, @NonNull CharSequence label,
-                          @DrawableRes int icon, boolean accent, int group) {
-        this(token, label, icon, accent, group, false);
-    }
-
-    public ActionSheetRow(@NonNull Object token, @NonNull CharSequence label,
                           @DrawableRes int icon, boolean accent, int group, boolean afterClose) {
         this.token = token;
         this.label = label;

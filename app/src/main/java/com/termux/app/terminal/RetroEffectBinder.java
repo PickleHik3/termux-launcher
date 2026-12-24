@@ -368,13 +368,6 @@ public final class RetroEffectBinder {
         }
     }
 
-    /** Off for good: the effect comes off and the view keeps no reference to this binder. */
-    public void release() {
-        setStyle(PaneRetroStyle.NONE);
-        stopAmbient();
-        mHook.release();
-    }
-
     /**
      * Re-reads the view now rather than on its next frame: for an owner that has just changed
      * what {@link Shape} answers. Cheap when nothing moved.

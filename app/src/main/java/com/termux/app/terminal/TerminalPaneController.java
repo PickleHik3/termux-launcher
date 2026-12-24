@@ -45,14 +45,8 @@ public class TerminalPaneController {
     /** The air a terminal keeps from what stands above and below it, never more than Margin. */
     public static final float FRAME_VERTICAL_GAP_DP = 4f;
 
-    public static final String EDGE_LEFT = "left";
-    public static final String EDGE_RIGHT = "right";
-
     /** Matches pane_active_border.xml's stroke width: the line a corner tab lines up against. */
     private static final float STOCK_PANE_BORDER_DP = PaneRim.STOCK_STROKE_DP;
-    /** Peak alpha of the glow body, at the edge itself. */
-    private static final int GLOW_ALPHA = 165;
-
     /** Callbacks into the hosting activity. */
     public interface Host {
         /**
@@ -142,12 +136,6 @@ public class TerminalPaneController {
          */
         @Nullable transient RectF appliedFloatFrac;
         /**
-         * The shape the titlebar's Maximise restores, non-null exactly while the float is
-         * maximised ({@link FloatTitlebarPolicy#toggleMaximise}). A move or resize by hand ends
-         * the maximised state, so a float is never left full-size with a Restore that jumps.
-         */
-        @Nullable RectF floatRestoreFrac;
-        /**
          * This pane's pinned font size, or 0 while it follows the app-wide default. Set the first
          * time the pane is zoomed (and inherited by panes split off it), never by the default
          * changing — so zooming one pane can't move any other.
@@ -158,8 +146,6 @@ public class TerminalPaneController {
          * else the pinned size it had; {@link FontCompactPolicy#NOT_COMPACT} otherwise.
          */
         int compactReturn = FontCompactPolicy.NOT_COMPACT;
-        /** This float's size and spot in each orientation, while the process lives. */
-        @Nullable HomeFloatPolicy.ShapeMemory shapeMemory;
         Leaf(TerminalSession session) { this.session = session; }
     }
 
@@ -192,7 +178,6 @@ public class TerminalPaneController {
          * The share a focused pane grows to along each axis, learned from the last divider the
          * user dragged in this window; 0 until then, meaning {@link #FOCUS_GROW_SHARE}.
          */
-        float focusShareH, focusShareV;
         /**
          * Whose terminal this is: a Terminal widget's or a Workspace pane's. A hosted float is in
          * no float layer, no chip, no pill and no count: its owner's frame is its frame, and it
@@ -295,9 +280,6 @@ public class TerminalPaneController {
     private boolean mRoomHoldInSpan;
     private final Runnable mRoomHoldBackstop = this::releaseGridForRoom;
     private final Handler mRoomHoldHandler = new Handler(Looper.getMainLooper());
-
-    /** Fallback gap between tiled panes when no surface style is attached. */
-    private static final int DIVIDER_DP = 1;
 
     /**
      * The one cursor-trail listener every pane view is given; see {@link TerminalView.CursorTrailListener}.
@@ -664,10 +646,6 @@ public class TerminalPaneController {
         for (TerminalView view : mPaneViews.values()) view.setTouchMouseMode(enabled);
     }
 
-    public boolean isTouchMouseMode() {
-        return mTouchMouseMode;
-    }
-
     @Nullable public TerminalView getActivePaneView() {
         TerminalSession s = getActiveSession();
         return s == null ? null : mPaneViews.get(s);
@@ -849,12 +827,6 @@ public class TerminalPaneController {
 
     // --- Linux panes (#387) ---
 
-    @Nullable
-    private Window windowHolding(@NonNull Leaf leaf) {
-        for (Window w : mWindows) if (allLeavesOf(w).contains(leaf)) return w;
-        return null;
-    }
-
     // --- Pane operations (act on the active window) ---
 
     /** Whether the pane showing {@code session} floats above its window's tiled tree. */
@@ -914,23 +886,6 @@ public class TerminalPaneController {
                 PanePlacementPolicy.cellsIn(mHostView.getHeight(), emulator.getCellHeightPixels())};
         }
         return new int[]{0, 0};
-    }
-
-    /**
-     * A pane's size in cells, columns by rows: its terminal's own when it has one, else what the
-     * tree gives it of the window's area; {0, 0} when neither is known.
-     */
-    @NonNull
-    private int[] paneCells(@NonNull Window window, @NonNull Leaf leaf) {
-        TerminalEmulator emulator = leaf.session == null ? null : leaf.session.getEmulator();
-        if (emulator != null && emulator.mColumns > 0 && emulator.mRows > 0) {
-            return new int[]{emulator.mColumns, emulator.mRows};
-        }
-        float[] fraction = paneFraction(window, leaf);
-        int[] area = areaCells(window);
-        int[] geometry = fraction == null ? null
-            : PanePlacementPolicy.cellGeometry(fraction, area[0], area[1]);
-        return geometry == null ? new int[]{0, 0} : new int[]{geometry[2], geometry[3]};
     }
 
     /** The pane the last focus wobble looked at, and its window: a wobble needs a change. */
@@ -1014,21 +969,7 @@ public class TerminalPaneController {
 
     // --- Floating panes ---
 
-    /**
-     * Whether {@code leaf}'s titlebar has somewhere for Minimise to go: the scratchpad hides, as
-     * its toggle does. A window's floating pane has nowhere.
-     */
-    private boolean hasMinimiseTarget(@NonNull Leaf leaf) {
-        return isScratchpadLeaf(leaf);
-    }
-
     // ------------------------------------------------------------------ Home floats
-
-    /** The style a Home float is dressed with: Trmx's Windows look under Trmx, else the terminal's. */
-    @Nullable
-    private PaneSurfaceStyle homeFloatStyle() {
-        return mSurfaceStyle == null ? null : mSurfaceStyle.forHomeFloat();
-    }
 
     public void setHomeFloatLayer(@Nullable HomeFloatLayer layer) {
         if (mHomeFloatLayer == layer) return;
@@ -1168,32 +1109,6 @@ public class TerminalPaneController {
         mHomeKeyboardTopOnScreenPx = keyboardTopOnScreenPx;
         mHomeFloatMarginPx = margin;
         if (roomMoved || keyboardMoved) applyHomeFloatLift();
-    }
-
-    /**
-     * The lower edge of what covers the layer's top (the status bar), in the layer's pixels, before
-     * Home's Margin; zero where nothing does.
-     */
-    private int homeFloatEdgeTopPx() {
-        HomeFloatLayer layer = mHomeFloatLayer;
-        if (layer == null || mHomeRoomTopOnScreenPx == Integer.MIN_VALUE) return 0;
-        int[] onScreen = new int[2];
-        layer.getLocationOnScreen(onScreen);
-        return mHomeRoomTopOnScreenPx - onScreen[1];
-    }
-
-    /** The room Home floats are laid out in, in the float layer's pixels. */
-    @NonNull
-    private Rect homeFloatRoom() {
-        HomeFloatLayer layer = mHomeFloatLayer;
-        if (layer == null) return new Rect();
-        int[] onScreen = new int[2];
-        layer.getLocationOnScreen(onScreen);
-        int height = layer.getHeight();
-        int top = homeFloatEdgeTopPx();
-        int bottom = mHomeDockTopOnScreenPx == Integer.MAX_VALUE ? 0
-            : onScreen[1] + height - mHomeDockTopOnScreenPx;
-        return HomeFloatPolicy.room(layer.getWidth(), height, top, bottom, mHomeFloatMarginPx);
     }
 
     /**
@@ -1609,18 +1524,6 @@ public class TerminalPaneController {
     }
 
     /**
-     * Room a pressed pane needs outside its own bounds: the plank's slide plus the perspective
-     * growth of whichever edge tilts toward the finger.
-     *
-     * <p>The pane host clips its children to keep a dragged float inside the terminal, and its
-     * bounds are the pane area — margin and frame inset already taken off. So the very travel this
-     * gesture is made of was being clipped away: the pressed slab, and with it the lit rim that is
-     * the pane's edge, was cut off abruptly along the margin the moment it moved. The clip needs
-     * this much slack to contain a float and still let a press happen.
-     */
-    public static final float PANE_PRESS_SLACK_DP = 4f;
-
-    /**
      * Each pane frame gets its own press, so touching one slab tips that slab and the others stay
      * put. One shared press would tilt the whole split as a sheet, which is the reading the
      * separate slabs exist to break.
@@ -1761,11 +1664,6 @@ public class TerminalPaneController {
     public void setSurfaceStyle(@Nullable PaneSurfaceStyle style) {
         mSurfaceStyle = style;
         applyPaneGlass();
-    }
-
-    /** The configured gap between tiled panes, in dp. */
-    private int paneGapDp() {
-        return PaneGlass.gapDp(mSurfaceStyle, DIVIDER_DP);
     }
 
     /**
@@ -2075,22 +1973,4 @@ public class TerminalPaneController {
         return null;
     }
 
-    private int[] center(View v) {
-        int[] loc = new int[2];
-        v.getLocationOnScreen(loc);
-        return new int[]{ loc[0] + v.getWidth() / 2, loc[1] + v.getHeight() / 2 };
-    }
-
-    /** The small gap a float keeps above the keyboard, in px: the air the Terminal keeps from it. */
-    private int keyboardGapPx() {
-        return Math.round(dp(FRAME_VERTICAL_GAP_DP));
-    }
-
-    private int dp(int dp) {
-        return Math.round(mHostView.getResources().getDisplayMetrics().density * dp);
-    }
-
-    private float dp(float dp) {
-        return mHostView.getResources().getDisplayMetrics().density * dp;
-    }
 }

@@ -107,10 +107,6 @@ public final class WallpaperFramer {
     /** Bumped on every start and end, so a late answer of an older one does nothing. */
     private int mToken;
 
-    public WallpaperFramer(@NonNull Context context, @NonNull Host host) {
-        this(context, host, null, null, null);
-    }
-
     /** Null parts are the app's: the framer's worker, the main looper, the picture files. */
     WallpaperFramer(@NonNull Context context, @NonNull Host host, @Nullable Executor worker,
                     @Nullable Executor main, @Nullable Pictures pictures) {

@@ -703,11 +703,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         invalidate();
     }
 
-    /** The veil this slab is drawn with right now, for tests and the departure card. */
-    public int veilColor() {
-        return mVeilColor;
-    }
-
     /**
      * Re-asks the veil for where this slab is laid out now. The rect is the laid-out one, which
      * ignores every transform — the root's editor scale among them — and the wall page's slide
@@ -940,11 +935,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private boolean movesWithPose() {
         GlassRefraction.Look look = mLook;
         return look == null || !look.concave;
-    }
-
-    /** True while the frame is drawn through the refraction program rather than plain. */
-    public boolean refracts() {
-        return mPrograms.drawn();
     }
 
     /** The refraction look this slab bends with now, or null for none; for tests. */

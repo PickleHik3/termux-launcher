@@ -66,7 +66,6 @@ public final class WidgetIcons {
     public static final String ADD = glyph(24);
     public static final String CHECKBOX_EMPTY = glyph(25);
     public static final String CHECKBOX_CHECKED = glyph(26);
-    public static final String SETTINGS = glyph(27);
     public static final String CHEVRON_UP = glyph(28);
     public static final String CHEVRON_DOWN = glyph(29);
 

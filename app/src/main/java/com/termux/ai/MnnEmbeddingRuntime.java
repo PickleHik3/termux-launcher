@@ -32,18 +32,9 @@ final class MnnEmbeddingRuntime implements AutoCloseable {
     @Nullable private String loadedConfigPath;
     private int outputDimensions = 0;
 
-    MnnEmbeddingRuntime(@NonNull TaiResidency residency) {
-        this(residency, null);
-    }
-
     MnnEmbeddingRuntime(@NonNull TaiResidency residency, @Nullable Context context) {
         this.residency = residency;
         this.appContext = context == null ? null : context.getApplicationContext();
-    }
-
-    @NonNull
-    synchronized JSONObject embed(@NonNull TaiModelSpec spec, @NonNull List<String> inputs, int dimensions) throws JSONException {
-        return embed(spec, inputs, dimensions, LiteRtEmbeddingRuntime.INPUT_TYPE_DOCUMENT, null, false);
     }
 
     /**

@@ -50,8 +50,6 @@ public final class VoiceActivityDetector {
     public static final int FRAME_MS = 30;
     public static final int FRAME_SAMPLES = SAMPLE_RATE * FRAME_MS / 1000;
     public static final int PAD_MS = 300;
-    /** The Normal sensitivity's minimum voiced time; {@link VoiceMicSensitivity#minVoicedMs} is the one in force. */
-    public static final int MIN_VOICED_MS = 300;
     /** 9 dB over the floor, as a linear RMS ratio: what opens a segment. */
     static final float VOICE_OVER_FLOOR = 2.8f;
     /** 6 dB over the floor: what keeps an open segment voiced. Room noise on pong sits 3–5 dB over it. */
@@ -204,11 +202,6 @@ public final class VoiceActivityDetector {
     /** Whether frames are currently judged by Silero rather than by energy. */
     boolean decidesBySilero() {
         return speech != null && !speech.failed();
-    }
-
-    /** The current noise floor, for tests and the level meter. */
-    float noiseFloor() {
-        return noiseFloor;
     }
 
     private void processFrame(@NonNull short[] frame) {

@@ -20,14 +20,6 @@ public final class SavedCard {
     /** How many panes it holds, as its card says (round 3); -1 for a file that would not read. */
     public final int paneCount;
 
-    public SavedCard(@NonNull String name, @Nullable CardFacts.Workspace facts) {
-        this(name, facts, false);
-    }
-
-    public SavedCard(@NonNull String name, @Nullable CardFacts.Workspace facts, boolean openAtStart) {
-        this(name, facts, openAtStart, -1);
-    }
-
     public SavedCard(@NonNull String name, @Nullable CardFacts.Workspace facts, boolean openAtStart, int paneCount) {
         this.name = name;
         this.facts = facts;

@@ -10,7 +10,6 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.HapticFeedbackConstants;
@@ -42,8 +41,6 @@ import com.termux.app.launcher.items.ItemTarget;
 import com.termux.app.launcher.items.ItemTargets;
 import com.termux.app.launcher.items.Payload;
 import com.termux.app.launcher.items.carry.DockDropPolicy;
-import com.termux.app.launcher.model.AppRef;
-import com.termux.app.launcher.model.PinnedFolderItem;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.tiling.PaneKind;
 
@@ -522,8 +519,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     static final float BADGE_HEIGHT_DP = 32f;
     static final float BADGE_ICON_DP = 17f;
     static final float MARK_GAP_DP = 2f;
-    /** How far a lit tool's disc stands in from its target in a Workspace's capsule, in dp. */
-    static final float WORKSPACE_LIT_INSET_DP = 4f;
     static final float TOOL_DP = 40f;
     /**
      * The least a rail cell takes down the rail while the rail is short (typing in landscape): a
@@ -2588,22 +2583,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * (its outline is that bar's, edit mode's) or hidden.
      */
     private boolean mStatusReserved;
-
-    /**
-     * Whether the staged layout's status blocks hold their cells without drawing (their places kept, no
-     * outline, no live content) because the Dock does not hold the status row; read only while staged.
-     */
-    void setStatusReserved(boolean reserved) {
-        if (reserved == mStatusReserved) return;
-        mStatusReserved = reserved;
-        if (!mStaged) return;
-        place();
-        invalidate();
-        // The stage keeps its bounds and cells, so the geometry pass hears nothing: tell the
-        // listener here, or the editor's outlines keep the old status cells.
-        com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener = mStageListener;
-        if (listener != null) listener.onGeometryChanged();
-    }
 
     /** Who hears that {@link #stageGeometry} changed; null for none. */
     @Nullable private com.termux.app.controlbar.dock.editor.DockEditorStage.Listener mStageListener;
@@ -5192,11 +5171,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (morphBoundsPx() != before) notifyMorphBounds();
     }
 
-    /** The fold as last ridden, for tests. */
-    float fold() {
-        return mFold;
-    }
-
     /** Whether {@code state} is one of the fold's two ends: Home's two rows or its keyboard row. */
     private boolean foldState(@Nullable ControlBarMorph.State state) {
         return (state == ControlBarMorph.State.HOME || state == ControlBarMorph.State.KEYBOARD_UP)
@@ -5866,17 +5840,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 plate.matchApps(plate.appsTop(), plate.appsBottom(), radiusPx);
             }
         }
-    }
-
-    /** The card the plates stand in, as last placed (tests). */
-    @NonNull
-    DockCard dockCard() {
-        return mKit.card;
-    }
-
-    /** The Workspaces capsule's and its plate's corners, px (tests). */
-    float[] capsuleCornersPx() {
-        return new float[] {mCapsule.capsuleCornerPx(), mCapsule.plateCornerPx()};
     }
 
     /** The deck's and the tools pill's corner, concentric with the card's bottom corner. */
@@ -7737,7 +7700,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return ItemTargets.Kind.DOCK;
         }
 
-        @Override public boolean accepts(@NonNull Payload p) {
+        private boolean accepts(@NonNull Payload p) {
             return deckTakes() && ItemTargets.takes(ItemTargets.Kind.DOCK, p);
         }
 
@@ -8281,11 +8244,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         postDelayed(mEdgeTurn, DockDropPolicy.EDGE_HOLD_MS);
     }
 
-    /** Pin {@code index}'s shift down to another row now, in px, for tests. */
-    float deckShiftDown(int index) {
-        return index >= 0 && 2 * index + 1 < mShift.length ? mShift[2 * index + 1] : 0f;
-    }
-
     /** Pin {@code index}'s shift around the gap now, in px, for tests. */
     float deckShift(int index) {
         return index >= 0 && 2 * index < mShift.length ? mShift[2 * index] : 0f;
@@ -8318,15 +8276,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mRunPage = page;
         place();
         invalidate();
-    }
-
-    /** The run's page in front and how many it has, for tests. */
-    int runPage() {
-        return mRunPage;
-    }
-
-    int runPageCount() {
-        return mRunPages;
     }
 
     /** The app page in front, for tests. */

@@ -55,12 +55,6 @@ public final class SceneController implements LatencyProbe.CommitListener {
 
     /** What the controller needs from the activity. */
     public interface Host {
-        /** The terminal panes, in view or not. */
-        @NonNull List<TerminalView> paneViews();
-
-        /** The focused pane, or null. */
-        @Nullable TerminalView focusedPane();
-
         boolean lazyMode();
 
         /** The preferences the wallpaper choice is stored in, or null before they exist. */

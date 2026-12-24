@@ -17,9 +17,6 @@ import com.termux.R;
  */
 public final class GrabHandle {
 
-    /** The strip the pill sits in, and the height a finger has to land in. */
-    public static final float ROW_DP = 18f;
-
     /** The pill drawn in the middle of that strip. */
     public static final float PILL_WIDTH_DP = 52f;
     public static final float PILL_HEIGHT_DP = 3.2f;

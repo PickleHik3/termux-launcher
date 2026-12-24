@@ -142,10 +142,6 @@ public final class FontDownloader {
     @NonNull private final TypefaceProbe typefaceProbe;
     @Nullable private final CancelSignal cancelSignal;
 
-    public FontDownloader() {
-        this(ANDROID_TYPEFACE_PROBE, null);
-    }
-
     public FontDownloader(@NonNull TypefaceProbe typefaceProbe, @Nullable CancelSignal cancelSignal) {
         this.typefaceProbe = typefaceProbe;
         this.cancelSignal = cancelSignal;

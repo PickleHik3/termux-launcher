@@ -148,14 +148,6 @@ public final class SubjectMaker {
                 json.optLong("floorBytes", UNKNOWN), json.optLong("hardFloorBytes", UNKNOWN),
                 json.optJSONObject("detail"));
         }
-
-        /** The same result under another code and message (a failure the caller reached after the run). */
-        @NonNull
-        Result withCode(boolean newOk, boolean newCancelled, @NonNull String newCode, @NonNull String newMessage) {
-            return new Result(newOk, newCancelled, newCode, newMessage, model, acceleratorRequested, acceleratorUsed,
-                loadMs, inferenceMs, totalMs, rssBeforeBytes, hwmAfterBytes, lowestAvailableBytes, maskWritten,
-                floorBytes, hardFloorBytes, detail);
-        }
     }
 
     /** Opens the graph for the accelerator asked for and the model being run. */

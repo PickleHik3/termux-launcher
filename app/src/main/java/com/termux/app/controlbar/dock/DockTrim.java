@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.IntPredicate;
 
 /**
  * What one page of a {@link DockRow} wears beside its items: its groups and its dividers. Kept
@@ -179,14 +178,6 @@ public final class DockTrim {
             if (before && after) dividers.add(divider);
         }
         return groups.equals(mGroups) && dividers.equals(mDividers) ? this : of(groups, dividers);
-    }
-
-    /** This trim without the dividers on the lines {@code gone} answers true for. */
-    @NonNull
-    public DockTrim withoutDividersOn(@NonNull IntPredicate gone) {
-        List<DockDivider> dividers = new ArrayList<>();
-        for (DockDivider divider : mDividers) if (!gone.test(divider.line())) dividers.add(divider);
-        return of(mGroups, dividers);
     }
 
     @Override

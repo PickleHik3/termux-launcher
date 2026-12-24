@@ -10,7 +10,6 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Build;
-import android.util.AttributeSet;
 import android.os.Bundle;
 import com.termux.R;
 import android.view.MotionEvent;
@@ -47,10 +46,6 @@ public final class AzScrubRowView extends AppCompatTextView {
             baselineRawY = 0f;
             centerRawX = 0f;
             letter = '\0';
-        }
-
-        public boolean isValid() {
-            return !glassBoundsRaw.isEmpty();
         }
     }
 
@@ -125,7 +120,6 @@ public final class AzScrubRowView extends AppCompatTextView {
     @NonNull private InteractionMode interactionMode = InteractionMode.WAVE_TRACK;
     @Nullable private Character lockedInlineLetter;
     private int activeLetterIndex = -1;
-    static final float LETTER_SLOT_HYSTERESIS_RATIO = AzLetterTrack.SLOT_HYSTERESIS_RATIO;
     private boolean interactionRenderActive;
     private boolean rowHapticsEnabled = true;
     private int lastHapticLetterIndex = -1;
@@ -146,16 +140,6 @@ public final class AzScrubRowView extends AppCompatTextView {
 
     public AzScrubRowView(Context context) {
         super(context);
-        init();
-    }
-
-    public AzScrubRowView(Context context, AttributeSet attrs) {
-        super(context, attrs);
-        init();
-    }
-
-    public AzScrubRowView(Context context, AttributeSet attrs, int defStyleAttr) {
-        super(context, attrs, defStyleAttr);
         init();
     }
 
@@ -231,11 +215,6 @@ public final class AzScrubRowView extends AppCompatTextView {
         return getTextSize() * mLetterScale;
     }
 
-    @NonNull
-    public Edge barEdge() {
-        return barEdge;
-    }
-
     /** True while the letters are stacked down a column rather than laid along a row. */
     public boolean isVerticalBar() {
         return barEdge.isOnSide();
@@ -306,21 +285,6 @@ public final class AzScrubRowView extends AppCompatTextView {
     private int indexForAlong(float alongPx) {
         if (visibleLetters.length == 0) return 0;
         return foldPlan(letterTrackLengthPx()).pickIndex(alongPx);
-    }
-
-    /** How many letters the row shows (the ☆ key and # included). */
-    public int letterCount() {
-        return visibleLetters.length;
-    }
-
-    /** One letter's slot along the row, px. */
-    public float letterPitchPx() {
-        return letterSlotSizePx();
-    }
-
-    /** Letter {@code index}'s centre along the row, px from its start. */
-    public float letterCenterPx(int index) {
-        return letterCenterAlongPx(index);
     }
 
     /** The frame that turns this bar's own touch points into the canonical bottom-bar ones. */

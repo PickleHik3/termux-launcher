@@ -183,10 +183,6 @@ final class WhisperTokenizer {
         return id >= 0 && id < isSpecial.length && isSpecial[id];
     }
 
-    int vocabularySize() {
-        return idToToken.length;
-    }
-
     /** The text of {@code ids} with every special token dropped; malformed UTF-8 decodes to U+FFFD. */
     @NonNull
     String decode(@NonNull int[] ids, int from, int to) {

@@ -270,10 +270,6 @@ public final class WidgetGridView extends ViewGroup {
         invalidate();
     }
 
-    public int reservedRows() {
-        return reservedRows;
-    }
-
     @Nullable public WidgetCellView cellForId(int id) { return cells.get(id); }
 
     /**

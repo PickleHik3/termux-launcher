@@ -27,12 +27,6 @@ public final class LinuxAppsNeedsProbe {
 
     private LinuxAppsNeedsProbe() {}
 
-    @WorkerThread
-    @NonNull
-    public static LinuxAppsNeeds.Facts facts(@NonNull Context context) {
-        return facts(context, LinuxDisplayBackend.current(context));
-    }
-
     /** The facts for {@code display}: an app's own Display choice rather than the global one. */
     @WorkerThread
     @NonNull
@@ -51,13 +45,6 @@ public final class LinuxAppsNeedsProbe {
             InstalledPackageVersion.installed("pulseaudio"));
         return new LinuxAppsNeeds.Facts(edition, display, installed, adreno, X11GpuProbe.hasTurnip(),
             graphics.state, graphicsFits, SoundOverlay.check(), soundFits);
-    }
-
-    /** What is missing now. */
-    @WorkerThread
-    @NonNull
-    public static LinuxAppsNeeds.Missing missing(@NonNull Context context) {
-        return LinuxAppsNeeds.missing(facts(context));
     }
 
     /**

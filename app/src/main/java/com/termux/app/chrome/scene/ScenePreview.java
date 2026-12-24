@@ -74,12 +74,6 @@ public final class ScenePreview {
         return e == null ? null : e.videoDir;
     }
 
-    /** Whether {@code owner} holds the preview. */
-    public static boolean ownedBy(@NonNull Object owner) {
-        Entry e = sEntry;
-        return e != null && e.owner == owner;
-    }
-
     /** {@code listener} runs on main after every {@link #show} and {@link #clear}. */
     @MainThread
     public static void addListener(@NonNull Runnable listener) {

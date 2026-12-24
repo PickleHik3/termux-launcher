@@ -43,10 +43,6 @@ public final class HomePage implements Page {
         if (mGlass != null) mGlass.declare(out);
     }
 
-    public int pageId() {
-        return mPageId;
-    }
-
     @NonNull @Override public PageKind kind() { return PageKind.HOME; }
 
     @NonNull @Override public View view() { return mHost.view(); }

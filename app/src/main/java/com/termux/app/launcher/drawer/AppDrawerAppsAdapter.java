@@ -244,16 +244,6 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
         return mMetrics;
     }
 
-    @Nullable
-    public LauncherAppEntry entryAt(int position) {
-        return position >= 0 && position < mItems.size() ? mItems.get(position).app : null;
-    }
-
-    @NonNull
-    public List<LauncherAppEntry> entries() {
-        return mEntries;
-    }
-
     /** The composed rows as bound, for drop-position resolution during a drag. */
     @NonNull public List<AppDrawerItem> items() {
         return mItems;

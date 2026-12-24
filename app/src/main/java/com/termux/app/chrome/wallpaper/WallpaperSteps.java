@@ -141,16 +141,6 @@ public final class WallpaperSteps {
         mRevertPhotos = revert;
     }
 
-    /**
-     * The step {@code token}'s undo was confirmed after its {@link Back} declined to wait for it:
-     * the step goes, and the journal drops its entry as dead.
-     */
-    public void undone(long token) {
-        mSteps.forget(token);
-        mPhotos.remove(token);
-        mMotions.remove(token);
-    }
-
     /** Whether the step {@code token} still stands (not undone, not dropped); a token of 0 never does. */
     @NonNull
     public java.util.function.BooleanSupplier standing(final long token) {

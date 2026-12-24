@@ -253,11 +253,6 @@ public final class PopupGlass {
         return themeInk;
     }
 
-    /** Told when {@link #ink} changes its answer (the popup was placed, or its picture came or went). */
-    public void setOnInkChanged(@Nullable Runnable onInk) {
-        mOnInk = onInk;
-    }
-
     /** {@code themeInk} too is the theme's ink here (a widget's own tones), re-inked as the others. */
     public void alsoInk(int themeInk) {
         if (indexOfRgb(themeInk) >= 0) return;

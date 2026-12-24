@@ -1,7 +1,5 @@
 package com.termux.app.terminal;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -45,21 +43,7 @@ import java.util.List;
  */
 public final class PaneMotionOverlayView extends View {
 
-    /** Hyprland/niri-ish close: fast off the mark, settling out, and a legible contraction. */
-    private static final long GHOST_DURATION_MS = 230L;
     private static final float GHOST_END_SCALE = 0.82f;
-    /** More ghosts than this on screen at once is a burst nobody can read; drop the oldest. */
-    private static final int MAX_GHOSTS = 4;
-
-    /**
-     * Two curves for the whole layer, built once (PathInterpolator bakes a lookup table, and these
-     * used to be constructed per ghost and per flight).
-     *
-     * <p>A disappearance eases <em>out</em>: quick off the mark, settling as it goes. The first cut
-     * used an ease-in here, which made the ghost hang and then snap away — the opposite reading of
-     * a window leaving. niri closes on EaseOutQuad for the same reason.
-     */
-    private static final Interpolator EXIT = interpolator(0.2f, 0.9f, 0.3f, 1f, 1.6f);
     private static final Interpolator STANDARD = interpolator(0.2f, 0.8f, 0.2f, 1f, 1.8f);
 
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -180,40 +164,6 @@ public final class PaneMotionOverlayView extends View {
         setClickable(false);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-    }
-
-    /**
-     * A pane that has just been removed, contracting out of the space it held.
-     *
-     * @param bounds in this overlay's coordinates
-     * @param fillColor the pane's surface tint, or 0 for an outline-only ghost
-     */
-    public void ghostPane(@NonNull RectF bounds, float radiusPx, int fillColor, int rimColor) {
-        if (bounds.width() <= 0f || bounds.height() <= 0f) return;
-        while (mGhosts.size() >= MAX_GHOSTS) {
-            Ghost oldest = mGhosts.remove(0);
-            if (oldest.animator != null) oldest.animator.cancel();
-        }
-        Ghost ghost = new Ghost(bounds, radiusPx, fillColor, rimColor);
-        mGhosts.add(ghost);
-        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(GHOST_DURATION_MS);
-        animator.setInterpolator(EXIT);
-        animator.addUpdateListener(a -> {
-            FRAMES.tick();
-            ghost.progress = (float) a.getAnimatedValue();
-            invalidateRect(ghost.bounds);
-        });
-        // A listener, not withEndAction: this has to run on cancel too, or a cancelled ghost is
-        // painted forever.
-        animator.addListener(new AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(Animator a) {
-                mGhosts.remove(ghost);
-                invalidateRect(ghost.bounds);
-            }
-        });
-        ghost.animator = animator;
-        animator.start();
     }
 
     /** Sets the tunables read from {@code kitty.conf}, or the app defaults when it names none. */

@@ -124,23 +124,6 @@ public final class TaiModelCatalog {
         return speech;
     }
 
-    /** Synthetic catalog entry for an installed model that isn't in the curated catalog (imported or
-     *  added by Hugging Face URL), so the catalog screen lists and manages it alongside built-ins. */
-    @NonNull
-    public static CatalogEntry installedModelEntry(@NonNull TaiModelSpec spec) {
-        return new CatalogEntry(
-            spec.id, spec.displayName,
-            spec.roleHint == null || spec.roleHint.isEmpty() ? "Added model" : spec.roleHint,
-            "", "main", null, spec.license, spec.sizeBytes, false,
-            spec.backend, spec.format, spec.architecture, spec.quantization,
-            spec.endpointContextWindow, spec.sourceContextWindow, spec.defaultMaxOutputTokens,
-            spec.recommendedRamGb, spec.sha256,
-            new LinkedHashSet<>(spec.sourceCapabilities),
-            new LinkedHashSet<>(spec.endpointCapabilities), spec.toolMode,
-            "installed", "installed",
-            displayTagsFor(new LinkedHashSet<>(spec.sourceCapabilities)), "", "", false, false, "Already installed");
-    }
-
     @Nullable
     public static CatalogEntry downloadEntry(@NonNull JSONObject download) {
         String modelId = download.optString("modelId", "").trim();

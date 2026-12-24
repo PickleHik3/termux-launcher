@@ -707,11 +707,6 @@ final class LandingSlide {
         return false;
     }
 
-    /** How many frames slide; for tests. */
-    int sliding() {
-        return mFrames.size();
-    }
-
     /** Frame {@code at}'s end place, strip coordinates (left, top, right, bottom). */
     @NonNull
     private float[] target(int at) {

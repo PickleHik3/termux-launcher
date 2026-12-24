@@ -3,7 +3,6 @@ package com.termux.app.material;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.util.TypedValue;
-import android.view.View;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 
@@ -27,8 +26,6 @@ import com.google.android.material.shape.ShapeAppearanceModel;
  */
 public final class M3 {
 
-    /** M3 state-layer opacities (hover 8%, focus/pressed 12%, dragged 16%). */
-    public static final float STATE_HOVER = 0.08f;
     public static final float STATE_PRESSED = 0.12f;
     public static final float STATE_DRAGGED = 0.16f;
     /** M3 disabled opacities: content 38%, container 12%. */
@@ -43,12 +40,6 @@ public final class M3 {
     @ColorInt
     public static int color(@NonNull Context context, @AttrRes int attr, @ColorRes int fallbackRes) {
         return MaterialColors.getColor(context, attr, ContextCompat.getColor(context, fallbackRes));
-    }
-
-    @ColorInt
-    public static int color(@NonNull View view, @AttrRes int attr, @ColorRes int fallbackRes) {
-        return MaterialColors.getColor(view, attr,
-            ContextCompat.getColor(view.getContext(), fallbackRes));
     }
 
     @ColorInt public static int surfaceContainer(@NonNull Context c) {

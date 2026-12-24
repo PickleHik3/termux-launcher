@@ -73,10 +73,6 @@ public final class TapCorrectionController implements Keyboard2View.TapResolver 
         load();
     }
 
-    public boolean isEnabled() {
-        return mEnabled;
-    }
-
     /**
      * Turns the feature on or off. Turning it on starts a warm-up; turning it off writes out
      * whatever was learned.

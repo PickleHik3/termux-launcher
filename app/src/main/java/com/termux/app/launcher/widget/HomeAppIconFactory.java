@@ -219,9 +219,6 @@ public final class HomeAppIconFactory implements WidgetGridView.AppIconFactory,
     /** The live view for {@code id}, while it is on Home. */
     @Nullable HomeAppIconView viewOf(int id) { return views.get(id); }
 
-    /** The live folder view for {@code id}, while it is on Home. */
-    @Nullable HomeFolderView folderViewOf(int id) { return folders.get(id); }
-
     private void bind(@NonNull HomeAppIconView view, @NonNull LauncherWidgetRecord record,
                       @NonNull AppRef ref) {
         LauncherAppDataProvider apps = LauncherAppDataProvider.getInstance(context);
