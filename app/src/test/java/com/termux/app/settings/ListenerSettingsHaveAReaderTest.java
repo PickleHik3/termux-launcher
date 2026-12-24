@@ -53,7 +53,7 @@ public class ListenerSettingsHaveAReaderTest {
     /**
      * Every launcher preference with a row in Settings is read outside Settings: by its key, its
      * constant, its declaration, or an accessor of the preferences that reads it. A constant or an
-     * accessor nothing calls does not count. (Live windows while swiping kept its row, its constant
+     * accessor nothing calls does not count, nor does a comment that names one. (Live windows while swiping kept its row, its constant
      * and its accessor for ten days after the code that read it was deleted.)
      */
     @Test
@@ -63,7 +63,7 @@ public class ListenerSettingsHaveAReaderTest {
         StringBuilder launcher = new StringBuilder();
         for (Path source : sources()) {
             String path = source.toString();
-            String text = read(source);
+            String text = withoutComments(read(source));
             if (path.endsWith("/TermuxPreferenceConstants.java")) constants = text;
             else if (path.endsWith("/TermuxAppSharedPreferences.java")) accessors = text;
             else if (!path.contains("/upgrade/")) launcher.append(text).append('\n');
@@ -122,6 +122,12 @@ public class ListenerSettingsHaveAReaderTest {
         }
         assertTrue("no rows checked", checked > 0);
         assertTrue(String.join("\n", problems), problems.isEmpty());
+    }
+
+    /** {@code java} with its comments gone and its strings, which may hold "//", kept. */
+    private static String withoutComments(String java) {
+        return Pattern.compile("(\"(?:[^\"\\\\\n]|\\\\.)*+\"|'(?:[^'\\\\\n]|\\\\.)*+')|/\\*.*?\\*/|//[^\n]*",
+            Pattern.DOTALL).matcher(java).replaceAll("$1");
     }
 
     private static Set<String> words(CharSequence text) {
