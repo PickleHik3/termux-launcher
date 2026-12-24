@@ -111,7 +111,7 @@ public final class PaneControlsView extends View implements com.termux.app.glass
 
     /**
      * A button's name read afresh each time a screen reader asks, for the buttons whose press
-     * does something different depending on state: minimal mode in or out, tiling on or off.
+     * does something different depending on state, such as tiling on or off.
      * It must name what a press does now, so a fixed string would go stale.
      */
     public interface Description {

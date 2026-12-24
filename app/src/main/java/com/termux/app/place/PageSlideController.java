@@ -45,7 +45,7 @@ public final class PageSlideController {
         /** {@code page} as a slide reads it when it begins. */
         @NonNull PageSlide.End endOf(@NonNull PageKind page);
 
-        int arrangementRevision();
+        int layoutsRevision();
 
         /** A slide began: the inks and glass of both pages are read once, before they move. */
         void onBegan(@NonNull PageRef here, @NonNull PageRef there);
@@ -103,7 +103,7 @@ public final class PageSlideController {
         if (there == null || mSlide.running()) return;
         PageSlide.End from = mHost.endOf(here);
         PageSlide.End to = mHost.endOf(there);
-        mSlide.begin(from, to, mHost.arrangementRevision());
+        mSlide.begin(from, to, mHost.layoutsRevision());
         mInkShare = Float.NaN;
         mHost.onBegan(from.page, to.page);
     }

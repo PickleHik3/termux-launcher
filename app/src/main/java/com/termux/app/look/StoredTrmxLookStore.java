@@ -387,19 +387,6 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
         return cornersOf(store.getInt(KEY_CORNERS, DEFAULT_CORNER_DP));
     }
 
-    /**
-     * Global's Corners as {@code preferences} hold them ({@link PrefsLookStore}'s store), for a
-     * reader with no look store of its own (the page's {@link com.termux.app.place.WallShape}):
-     * reads, builds nothing.
-     */
-    public static int cornerRadiusDp(@NonNull android.content.SharedPreferences preferences) {
-        try {
-            return cornersOf(preferences.getInt(KEY_CORNERS, DEFAULT_CORNER_DP));
-        } catch (ClassCastException e) {
-            return DEFAULT_CORNER_DP;
-        }
-    }
-
     private static int cornersOf(int dp) {
         return Math.max(0, Math.min(MAX_CORNER_DP, dp));
     }

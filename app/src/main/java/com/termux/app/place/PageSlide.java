@@ -9,7 +9,7 @@ import com.termux.app.wall.PageRef;
 
 /**
  * One slide of Home's wall between Home and the AI page, from its first moving frame to the
- * landing. It holds both pages' arrangements as they were when it began, so nothing on screen reads
+ * landing. It holds both pages' layouts as they were when it began, so nothing on screen reads
  * a layout that changes under the slide; a store that moved meanwhile is the landing's to apply
  * ({@link #land}). What moves with it is the docked keyboard, which rides out or in with the page
  * that has it up, and the inks over each page's ground ({@link #inkShare}).
@@ -36,11 +36,11 @@ public final class PageSlide {
     /** A page of a slide, as it read it when it began. */
     public static final class End {
         @NonNull final PageRef page;
-        @NonNull final ResolvedArrangement arrangement;
+        @NonNull final PlaceLayout layout;
 
-        public End(@NonNull PageRef page, @NonNull ResolvedArrangement arrangement) {
+        public End(@NonNull PageRef page, @NonNull PlaceLayout layout) {
             this.page = page;
-            this.arrangement = arrangement;
+            this.layout = layout;
         }
     }
 
@@ -109,26 +109,20 @@ public final class PageSlide {
             / (float) INK_STEPS;
     }
 
-    /** The arrangement on screen: held from the slide's begin, else {@code committed}. */
+    /** The layout on screen: held from the slide's begin, else {@code committed}. */
     @NonNull
-    public ResolvedArrangement arrangement(@NonNull ResolvedArrangement committed) {
-        return mHere == null ? committed : mHere.arrangement;
+    public PlaceLayout layout(@NonNull PlaceLayout committed) {
+        return mHere == null ? committed : mHere.layout;
     }
 
-    /** {@code page}'s arrangement as the slide holds it; null where the store answers. */
+    /** Home's layout, or the other pages', as the slide holds it; null where the store answers. */
     @Nullable
-    public ResolvedArrangement heldArrangement(@NonNull PageRef page) {
+    public PlaceLayout heldLayout(boolean home) {
         End here = mHere;
         End there = mThere;
         if (here == null || there == null) return null;
-        if (standsFor(here, page)) return here.arrangement;
-        if (standsFor(there, page)) return there.arrangement;
-        if (here.page.kind == page.kind) return here.arrangement;
-        return there.page.kind == page.kind ? there.arrangement : null;
-    }
-
-    private static boolean standsFor(@NonNull End end, @NonNull PageRef page) {
-        return end.page.equals(page) || end.arrangement.page().equals(page);
+        if (here.layout.home == home) return here.layout;
+        return there.layout.home == home ? there.layout : null;
     }
 
     /**

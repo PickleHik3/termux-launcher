@@ -14,17 +14,13 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.dock.DockStyle;
 import com.termux.app.page.Page;
 import com.termux.app.page.PageKind;
-import com.termux.app.place.PlaceLayout.Edge;
-import com.termux.app.place.PlaceLayout.RowPlacement;
 import com.termux.app.wall.PageRef;
 import com.termux.app.wall.PaneWallController;
 import com.termux.app.wall.PaneWallLayout;
 import com.termux.app.wall.WallFacts;
 import com.termux.app.wall.WallPages;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -47,15 +43,13 @@ public class PageSlideControllerTest {
     private static final int WIDTH = 1000;
     private static final int KEYBOARD_PX = 900;
 
-    private static ResolvedArrangement arranged(PageRef page) {
-        PlaceLayout layout = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM, false, Edge.BOTTOM,
-            PlaceLayout.KeyboardMode.RESIZE, PlaceLayout.KeyboardForm.DOCKED, 4, 5);
-        return ResolvedArrangement.of(layout, LayoutStyle.DOCKED, DockStyle.GLASS_TRAY, true, true,
-            PlaceOrientation.PORTRAIT, page.isHome() ? LayoutVariant.HOME : LayoutVariant.NORMAL, page);
+    private static PlaceLayout laidOut(boolean home) {
+        return new PlaceLayout(PlaceOrientation.PORTRAIT, home, false, null, false,
+            PlaceLayout.KeyboardForm.DOCKED, true);
     }
 
-    private static final ResolvedArrangement HOME = arranged(PageRef.HOME);
-    private static final ResolvedArrangement AI = arranged(PageRef.ASSISTANT);
+    private static final PlaceLayout HOME = laidOut(true);
+    private static final PlaceLayout AI = laidOut(false);
 
     /** The launcher round the slide: what it was told, and what rests where. */
     private final class Launcher implements PageSlideController.Host, PageSlide.Keyboard {
@@ -82,7 +76,7 @@ public class PageSlideControllerTest {
         @NonNull @Override public PageSlide.End endOf(@NonNull PageKind page) {
             return new PageSlide.End(PageRef.of(page), page == PageKind.HOME ? HOME : AI);
         }
-        @Override public int arrangementRevision() { return revision; }
+        @Override public int layoutsRevision() { return revision; }
         @Override public void onBegan(@NonNull PageRef here, @NonNull PageRef there) { begins++; }
         @Override public void inks(float share) { inks = share; writes++; }
 
@@ -174,18 +168,18 @@ public class PageSlideControllerTest {
             assertEquals(KeyboardRide.LEAVES_RIGHT, launcher.direction);
             assertTrue("it only goes down: " + launcher.downPx, launcher.downPx >= last);
             last = launcher.downPx;
-            assertSame(HOME, slide.arrangement(AI));
-            assertSame(AI, slide.heldArrangement(PageRef.ASSISTANT));
+            assertSame(HOME, slide.layout(AI));
+            assertSame(AI, slide.heldLayout(false));
         }
         assertTrue("out of the way by the end: " + last, last > KEYBOARD_PX * 0.9f);
         assertTrue("the inks are the AI page's by then: " + launcher.inks, launcher.inks > 0.9f);
 
         release(3000f);
         assertSame(PageKind.ASSISTANT, walls.currentPage());
-        assertSame("held until the landing", HOME, slide.arrangement(AI));
+        assertSame("held until the landing", HOME, slide.layout(AI));
         assertFalse(launcher.land());
-        assertSame(AI, slide.arrangement(AI));
-        assertNull(slide.heldArrangement(PageRef.HOME));
+        assertSame(AI, slide.layout(AI));
+        assertNull(slide.heldLayout(true));
         assertEquals(0f, launcher.downPx, 0f);
         assertTrue(launcher.sidesEnded);
         int writes = launcher.writes;
@@ -219,7 +213,7 @@ public class PageSlideControllerTest {
         drag(300f);
         launcher.revision++;
         drag(500f);
-        assertSame(HOME, slide.arrangement(AI));
+        assertSame(HOME, slide.layout(AI));
         assertTrue(launcher.land());
         assertFalse("and only that one's", launcher.land());
     }

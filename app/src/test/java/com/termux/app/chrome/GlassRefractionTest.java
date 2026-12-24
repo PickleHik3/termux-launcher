@@ -817,19 +817,4 @@ public class GlassRefractionTest {
         assertTrue(name + " is a constant", m.find());
         assertEquals(name, java, Float.parseFloat(m.group(1)), 0f);
     }
-
-    /**
-     * A joined Docked frame's insert wears its glass unbent: no pull at its rim, the rim's width
-     * and light and the look's colour kept.
-     */
-    @Test
-    public void anUnbentLookKeepsItsRimAndColourAndBendsNothing() {
-        GlassRefraction.Look look = new GlassRefraction.Look(24, 16, 30).withColour(40, 0x336699);
-        GlassRefraction.Look unbent = look.unbent();
-        assertEquals(0f, unbent.thicknessPx(DENSITY), 0f);
-        assertEquals(look.edgeWidthDp, unbent.edgeWidthDp);
-        assertEquals(look.edgeLightPercent, unbent.edgeLightPercent);
-        assertEquals(look.vibrancyPercent, unbent.vibrancyPercent);
-        assertEquals(look.frameTint, unbent.frameTint);
-    }
 }

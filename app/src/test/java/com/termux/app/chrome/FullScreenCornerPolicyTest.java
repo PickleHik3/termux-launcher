@@ -65,8 +65,8 @@ public class FullScreenCornerPolicyTest {
     }
 
     @Test public void theKeyboardClipRaisesOnlyItsBottomCorners() {
-        LiveChromeShape.Clip card = LiveChromeShape.cardClip(40f);
-        LiveChromeShape.Clip raised = LiveChromeShape.atLeast(card, 0f,
+        KeyboardShape.Clip card = KeyboardShape.card(40f);
+        KeyboardShape.Clip raised = KeyboardShape.atLeast(card,
             FullScreenCornerPolicy.bottomCornerRadiusPx(true, 40f, H - 24, H, R));
         assertEquals(40f, raised.topLeft, E);
         assertEquals(40f, raised.topRight, E);
@@ -74,8 +74,8 @@ public class FullScreenCornerPolicyTest {
         assertEquals(115f, raised.bottomRight, E);
         org.junit.Assert.assertTrue(raised.perCorner);
         // A clip already round enough is handed back as it was: the outline stays a round rect.
-        LiveChromeShape.Clip round = LiveChromeShape.cardClip(140f);
-        org.junit.Assert.assertSame(round, LiveChromeShape.atLeast(round, 0f, 115f));
+        KeyboardShape.Clip round = KeyboardShape.card(140f);
+        org.junit.Assert.assertSame(round, KeyboardShape.atLeast(round, 115f));
     }
 
     @Test public void aKeyboardFrameAboveTheBandOrOutsideFullScreenKeepsItsRadius() {

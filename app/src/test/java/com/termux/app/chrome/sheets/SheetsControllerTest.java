@@ -473,9 +473,6 @@ public class SheetsControllerTest {
         @Override public boolean shouldUseWallpaperPassthroughMode() { return false; }
         @Override public boolean isTerminalStylingAvailable() { return false; }
         @Override public void handleTerminalAction(@NonNull com.termux.app.launcher.home.TerminalActionsSheet.Action action) { }
-        @NonNull @Override public com.termux.app.place.PlaceLayout.Edge appsEdge() {
-            return com.termux.app.place.PlaceLayout.Edge.values()[0];
-        }
         @Nullable @Override public com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences() { return preferences; }
         @SuppressWarnings("ConstantConditions")
         @NonNull @Override public com.termux.app.chrome.WallpaperFrostPainter chromeFrost() { return null; }

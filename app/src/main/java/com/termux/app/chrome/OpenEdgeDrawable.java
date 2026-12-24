@@ -13,7 +13,7 @@ import androidx.annotation.Nullable;
  * A rim with some of its sides left open: the wrapped stroke is laid out past the drawable's
  * bounds on every open edge, by enough to carry its line and its corner arcs off the surface, and
  * clipped back to the bounds. What is left on screen is the stroke along the closed edges only,
- * running straight out through the open ones. {@link ChromeEdgeRule#strokeEdges} says which.
+ * running straight out through the open ones. The glass that asks says which.
  */
 final class OpenEdgeDrawable extends Drawable {
 

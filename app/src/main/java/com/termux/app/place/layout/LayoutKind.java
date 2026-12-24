@@ -7,11 +7,12 @@ import com.termux.app.page.PageKind;
 
 /**
  * The layouts a page can wear (ADR 0020 §1, ADR 0025): Home's, the Terminal's, and
- * Terminal-minimal, which the Terminal wears while minimal mode is on. The Terminal is every
+ * Terminal-minimal, which minimal mode wore until 2.0. The Terminal is every
  * page that is not Home: Terminal pages, Display pages and the Assistant page wear one layout
- * between them. Home ignores minimal mode.
+ * between them.
  *
- * <p>{@link #DISPLAY} and {@link #ASSISTANT} are retired documents (ADR 0025): no page wears them
+ * <p>{@link #TERMINAL_MINIMAL} (#513), {@link #DISPLAY} and {@link #ASSISTANT} (ADR 0025) are
+ * retired documents: no page wears them
  * and nothing writes them. They stay so the {@code layouts} file's old keys still parse and a
  * downgrade finds what it left.
  */

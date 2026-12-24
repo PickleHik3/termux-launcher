@@ -18,8 +18,6 @@ public final class PlaceLayoutPassGate {
     private boolean mRanThisSettle;
     @Nullable private PlaceLayout mLayout;
     private int mRevision;
-    @Nullable private Object mVariant;
-    private boolean mHome;
     private long mSizes;
 
     /** A settle starts: no pass has run in it yet. */
@@ -37,21 +35,17 @@ public final class PlaceLayoutPassGate {
     }
 
     /** A pass ran on these inputs. {@code sizes} folds in every other number the pass reads. */
-    public void ran(@NonNull PlaceLayout layout, int revision, @Nullable Object variant, boolean home,
-                    long sizes) {
+    public void ran(@NonNull PlaceLayout layout, int revision, long sizes) {
         if (!mInSettle) return;
         mRanThisSettle = true;
         mLayout = layout;
         mRevision = revision;
-        mVariant = variant;
-        mHome = home;
         mSizes = sizes;
     }
 
     /** Whether a pass on these inputs would find what the last one of this settle left. */
-    public boolean redundant(@NonNull PlaceLayout layout, int revision, @Nullable Object variant, boolean home,
-                             long sizes) {
+    public boolean redundant(@NonNull PlaceLayout layout, int revision, long sizes) {
         return mInSettle && mRanThisSettle && mLayout != null && mLayout.equals(layout)
-            && mRevision == revision && java.util.Objects.equals(mVariant, variant) && mHome == home && mSizes == sizes;
+            && mRevision == revision && mSizes == sizes;
     }
 }

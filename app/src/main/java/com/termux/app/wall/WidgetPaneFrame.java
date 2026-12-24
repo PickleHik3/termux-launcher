@@ -40,9 +40,7 @@ import com.termux.view.HoldTiming;
  *
  * <p>A <em>hold</em> on one of the page's four corners drops the same tab the display window's
  * corners drop, with the page's own buttons: the pencil that starts editing the widgets, the plus
- * that adds a page, the wallpaper and help. Home has no minimal mode (ADR 0008:
- * the Home layout is worn whatever minimal mode says), so the minimal button every
- * window's tab carries is not here.
+ * that adds a page, the wallpaper and help.
  * It comes out of the corner that was touched, so the tab lands under the thumb that asked for it.
  * While a widget is being edited the corners rest: the edit bar at the foot of the screen
  * ({@link com.termux.app.editmode.WidgetEditBar}) carries Add widget, the grid's size and the
@@ -523,7 +521,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
                 getContext().getString(R.string.pane_controls_add_page)),
             PaneControlsView.Action.glyph(ACTION_APPEARANCE, CornerTabGlyphs.APPEARANCE,
                 getContext().getString(R.string.pane_controls_wallpaper_style)),
-            // No minimal button: minimal mode is the Terminal's, and a Home page never enters it.
             PaneControlsView.Action.label(ACTION_HELP, CornerTabGlyphs.help(getContext()),
                 getContext().getString(R.string.pane_controls_help)));
     }

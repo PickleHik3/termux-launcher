@@ -11,16 +11,13 @@ public final class HomeRest {
     private HomeRest() {}
 
     /**
-     * A restored float that asks for the keyboard, Home's always-on setting or its remembered
-     * keyboard raise it, and minimal mode leaves Home alone. The bar shows a focused float's set (a display's or a terminal's) or Home's own.
-     * Home owns the phone's keyboard, the status bar follows the layout of Home's half, the chips
-     * show and the page wears Home's look.
+     * The keyboard is up while Home's always-on setting holds it or it was left up. The bar shows a
+     * focused float's keys or Home's own. Home owns the phone's keyboard and the page wears Home's
+     * look.
      */
     @NonNull
     public static Rest of(@NonNull Rest.Inputs in) {
-        boolean keyboardUp = in.floatAsksKeyboard || in.homeAlwaysOn || in.keyboardRemembered;
-        PageKind keys = in.floatFocused
-            ? (in.floatIsDisplay ? PageKind.DISPLAY : PageKind.TERMINAL) : PageKind.HOME;
-        return new Rest(keyboardUp, keys, true, PageKind.HOME);
+        return new Rest(in.homeAlwaysOn || in.keyboardRemembered,
+            in.floatFocused ? PageKind.TERMINAL : PageKind.HOME, true, PageKind.HOME);
     }
 }

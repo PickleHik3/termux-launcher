@@ -1,5 +1,6 @@
 package com.termux.app.chrome;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -17,14 +18,13 @@ import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.annotation.Config;
 
 /**
- * A chrome view that draws no background of its own is not asked for a new outline when a layout
- * pass resizes it, so the provider has to follow the size: the status bar's host kept the outline
- * of its Floating width after the Style went back to Docked.
+ * A view that draws no background of its own is not asked for a new outline when a layout pass
+ * resizes it, so the provider has to follow the size.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {Build.VERSION_CODES.P}, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
-public class ChromeShapeOutlineProviderTest {
+public class KeyboardOutlineProviderTest {
 
     /** A view that counts the outline rebuilds it is asked for. */
     private static final class CountingView extends View {
@@ -47,7 +47,7 @@ public class ChromeShapeOutlineProviderTest {
 
     @Test
     public void aResizeRebuildsTheOutlineOfAFollowedView() {
-        ChromeShapeOutlineProvider provider = new ChromeShapeOutlineProvider();
+        KeyboardOutlineProvider provider = new KeyboardOutlineProvider();
         CountingView host = view();
         host.setOutlineProvider(provider);
         provider.follow(host);
@@ -63,7 +63,7 @@ public class ChromeShapeOutlineProviderTest {
 
     @Test
     public void aLayoutThatKeepsTheSizeLeavesTheOutlineAlone() {
-        ChromeShapeOutlineProvider provider = new ChromeShapeOutlineProvider();
+        KeyboardOutlineProvider provider = new KeyboardOutlineProvider();
         CountingView host = view();
         provider.follow(host);
         host.layout(0, 0, 1080, 96);
@@ -75,7 +75,7 @@ public class ChromeShapeOutlineProviderTest {
 
     @Test
     public void followingTwiceListensOnce() {
-        ChromeShapeOutlineProvider provider = new ChromeShapeOutlineProvider();
+        KeyboardOutlineProvider provider = new KeyboardOutlineProvider();
         CountingView host = view();
         provider.follow(host);
         provider.follow(host);
@@ -84,17 +84,14 @@ public class ChromeShapeOutlineProviderTest {
     }
 
     @Test
-    public void theCardCoversTheViewsLiveBoundsGrownByTheClipsReach() {
+    public void dockedsSquareBottomIsCutByTheViewsBounds() {
         int[] rect = new int[4];
-        ChromeShapeOutlineProvider.cardRect(null, 1080, 96, rect);
-        assertEquals(1080, rect[2]);
-        assertEquals(96, rect[3]);
-
-        // Floating: the card is the view's own bounds, whatever size the view has now.
-        LiveChromeShape.Clip card = LiveChromeShape.cardClip(26f);
-        ChromeShapeOutlineProvider.cardRect(card, 1054, 96, rect);
-        assertEquals(1054, rect[2]);
-        ChromeShapeOutlineProvider.cardRect(card, 1080, 96, rect);
-        assertEquals("a view that grew has an outline that grew with it", 1080, rect[2]);
+        assertEquals(26f, KeyboardOutlineProvider.roundRect(
+            KeyboardShape.docked(26f, false), 1080, 700, rect), 0f);
+        assertArrayEquals("one radius, so the round bottom corners stand past the view's bottom",
+            new int[] {0, 0, 1080, 726}, rect);
+        KeyboardOutlineProvider.roundRect(KeyboardShape.card(26f), 1054, 700, rect);
+        assertArrayEquals(new int[] {0, 0, 1054, 700}, rect);
+        assertEquals(0f, KeyboardOutlineProvider.roundRect(null, 1080, 700, rect), 0f);
     }
 }

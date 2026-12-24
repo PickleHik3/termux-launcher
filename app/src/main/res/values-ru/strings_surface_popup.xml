@@ -2,7 +2,6 @@
 <resources>
     <string name="surface_popup_edit">Изменить</string>
     <string name="surface_popup_hide">Скрыть</string>
-    <string name="surface_popup_apps_row">Ряд приложений</string>
     <string name="surface_popup_a11y_pane">Меню: %1$s</string>
     <string name="app_menu_edit_dock">Изменить Dock</string>
     <string name="app_menu_remove_from_dock">Убрать с Dock</string>
