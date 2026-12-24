@@ -523,6 +523,11 @@ final class DisplayCardPage implements SetupCardPage {
             footer();
             return;
         }
+        for (X11GpuProbe.Recommendation r : probe.ranked) {
+            if (r.profile == X11GpuProbe.Profile.SOFTWARE || r.notTriedReason != null) continue;
+            addText(mContext.getString(R.string.settings_x11_gpu_confirm_freeze), 14f, false, false, 12);
+            break;
+        }
         footer(button(R.string.setup_display_benchmark_skip, false, this::finishCard), button(R.string.setup_display_benchmark_run, true, this::startBenchmark));
     }
 

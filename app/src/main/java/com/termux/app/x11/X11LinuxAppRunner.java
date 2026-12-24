@@ -1698,6 +1698,15 @@ public final class X11LinuxAppRunner {
             this.fellBack = fellBack;
             this.server = server;
         }
+
+        /** This choice with {@code noVulkanDriver} ({@link X11GpuProbe.Result#noVulkanDriver}) exported too. */
+        @NonNull
+        private GpuChoice without(@Nullable String noVulkanDriver) {
+            if (noVulkanDriver == null || env.contains(noVulkanDriver)) return this;
+            List<String> lines = new java.util.ArrayList<>(env);
+            lines.add(noVulkanDriver);
+            return new GpuChoice(lines, profile, fellBack, server);
+        }
     }
 
     /**
@@ -1741,11 +1750,24 @@ public final class X11LinuxAppRunner {
      *       ({@link GraphicsEvidence#automatic}), else software. Software is exported here, and kept
      *       off a Vulkan driver in the prefix: left to itself Mesa draws with whatever it finds.</li>
      * </ul>
+     * Once a Vulkan driver has frozen this phone, every choice that is not itself one is kept off
+     * them, so an app that looks for Vulkan by itself does not reach it.
      * Pure, so the composition is tested.
      */
     @NonNull
     public static GpuChoice installedEnv(@NonNull X11GpuProbe.Result gpu, @NonNull String pick,
                                          boolean appInSoftware, @NonNull GraphicsEvidence evidence) {
+        GpuChoice choice = choice(gpu, pick, appInSoftware, evidence);
+        boolean vulkanFroze = evidence.froze.contains(X11GpuProbe.Profile.TURNIP_ZINK.id)
+            || evidence.froze.contains(X11GpuProbe.Profile.VULKAN_WRAPPER.id);
+        if (!vulkanFroze || choice.profile == X11GpuProbe.Profile.TURNIP_ZINK
+            || choice.profile == X11GpuProbe.Profile.VULKAN_WRAPPER) return choice;
+        return choice.without(gpu.noVulkanDriver);
+    }
+
+    @NonNull
+    private static GpuChoice choice(@NonNull X11GpuProbe.Result gpu, @NonNull String pick,
+                                    boolean appInSoftware, @NonNull GraphicsEvidence evidence) {
         X11GpuProbe.Recommendation software = gpu.software();
         if (appInSoftware) return new GpuChoice(software.env, X11GpuProbe.Profile.SOFTWARE, false);
         X11GpuProbe.Profile picked = X11GpuProbe.Profile.of(pick);
@@ -1757,10 +1779,8 @@ public final class X11LinuxAppRunner {
             return new GpuChoice(software.env, X11GpuProbe.Profile.SOFTWARE, true);
         }
         X11GpuProbe.Recommendation automatic = picked == null ? evidence.automatic(gpu) : software;
-        if (automatic.profile != X11GpuProbe.Profile.SOFTWARE || gpu.noVulkanDriver == null) return new GpuChoice(automatic);
-        List<String> env = new java.util.ArrayList<>(automatic.env);
-        env.add(gpu.noVulkanDriver);
-        return new GpuChoice(env, X11GpuProbe.Profile.SOFTWARE, false);
+        GpuChoice choice = new GpuChoice(automatic);
+        return automatic.profile == X11GpuProbe.Profile.SOFTWARE ? choice.without(gpu.noVulkanDriver) : choice;
     }
 
     /** Whether {@code env} routes OpenGL through the virgl server ({@code GALLIUM_DRIVER=virpipe}). */

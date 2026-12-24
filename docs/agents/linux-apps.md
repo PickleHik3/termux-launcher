@@ -200,13 +200,14 @@ way needs (the add-on too, under Wayland Display), tries it and keeps the winner
 - `GraphicsGuard` writes the driver at work to disk (`x11-gpu-in-use` for apps; the script writes
   `~/.config/termux-launcher/x11-gpu-trying`). A note from an earlier start of the phone with no
   shutdown in between means it froze: that driver is blocked, the pick goes back to Automatic, a
-  notice and a card on the Graphics page say so. The drawer, Automatic, a per-app pick and the test
+  notice and a card on the Graphics page say so. Results from before a freeze only say what was in
+  use: Automatic keeps that driver, or software if it is the one that froze, and moves to no other. The drawer, Automatic, a per-app pick and the test
   all pass over a blocked driver until the user says "use anyway".
 - Not covered: a driver a user exports by hand in a shell, and a program started in a pane.
 - The test is offered (`GraphicsTestLeft`) in the guide's Graphics step, on a switch to Wayland
   Display that lacks no pieces, and in Settings' Finish setting up row.
 - The benchmark's test windows draw on the home screen: covered, they are not measured and that part
-  does not count.
+  does not count. Without it no driver passes under Wayland Display, and none fails either.
 
 A display change on the Linux apps page (or Trmx's Workspace group) asks, through
 `GuiAppsSetupRow.offerOnSwitch`, to open the guide at the Install step when the new display lacks a

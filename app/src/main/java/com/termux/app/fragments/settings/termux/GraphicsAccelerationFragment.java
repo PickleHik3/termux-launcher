@@ -332,7 +332,7 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         boolean software = now == X11GpuProbe.Profile.SOFTWARE;
         int line;
         if (gpu.knownFreeze) line = R.string.settings_x11_gpu_auto_summary_safe;
-        else if (software ? evidence.results != null : evidence.passed(now.id)) line = R.string.settings_x11_gpu_auto_summary;
+        else if (software ? evidence.tested() : evidence.passed(now.id)) line = R.string.settings_x11_gpu_auto_summary;
         else if (software) line = R.string.settings_x11_gpu_auto_summary_untested;
         else line = R.string.settings_x11_gpu_auto_summary_carried;
         return context.getString(line, profileName(context, now));

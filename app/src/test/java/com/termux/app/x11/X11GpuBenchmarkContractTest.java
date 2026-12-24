@@ -350,7 +350,7 @@ public class X11GpuBenchmarkContractTest {
         in.virglServer = true;
         in.icdFiles = Arrays.asList("freedreno_icd.aarch64.json", "wrapper_icd.aarch64.json");
         String launcher = new GraphicsEvidence(X11GpuProfileStore.Results.parse(results, 1L), windows, null, 0L,
-            java.util.Collections.emptySet()).automatic(X11GpuProbe.evaluate(in)).profile.id;
+            java.util.Collections.emptySet(), 0L).automatic(X11GpuProbe.evaluate(in)).profile.id;
         String script = run("declare -A SCORES\nROUTE=" + (windows ? "windows" : "single-screen") + "\n"
             + "RESULTS_FILE=$1/results.tsv\nprintf '%s' '" + results + "' > \"$RESULTS_FILE\"\n"
             + function("pick_winner") + "pick_winner; echo \"$WINNER\"\n").trim();
@@ -370,6 +370,7 @@ public class X11GpuBenchmarkContractTest {
             winner(false, "turnip-zink\tok\t60\tz", "virgl\tok\t90\tv", at120));
         assertEquals("in windows the score there counts", "virgl", winner(true,
             "turnip-zink\tok\t300\tz\tok\t70\tz\tok\t90\tz", "virgl\tok\t200\tv\tok\t125\tv\tok\t90\tv", at120));
+        assertEquals("not tried in a window yet, so not passed", "software", winner(true, "turnip-zink\tok\t300\tz", at120));
         assertEquals("in step with the screen comes first", "virgl", winner(true,
             "turnip-zink\tok\t300\tz\tok\t160\tz\tok\t90\tz", "virgl\tok\t200\tv\tok\t80\tv\tok\t90\tv", at120, "battery\tvirgl\tproven"));
         assertEquals("failing in a window rules it out", "virgl", winner(true,

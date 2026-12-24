@@ -33,6 +33,9 @@ import java.util.Collections;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class X11GpuProfileStoreTest {
 
+    /** The line that names the phone a file was written on. */
+    private static final String PHONE = "phone\tacme/one/one:14/AB/1:user/release-keys\t120\t0\n";
+
     @Rule public TemporaryFolder temp = new TemporaryFolder();
 
     private Context context;
@@ -71,7 +74,7 @@ public class X11GpuProfileStoreTest {
             + "virgl-angle\tok\t812\tvirgl (ANGLE (ARM, Mali-G52 MC2))\n"
             + "vulkan-wrapper\tcrashed\t0\t\n"
             + "virgl\tskipped\t0\n"
-            + "bogus\tok\t5\tnothing\n").getBytes(StandardCharsets.UTF_8));
+            + "bogus\tok\t5\tnothing\n" + PHONE).getBytes(StandardCharsets.UTF_8));
         X11GpuProfileStore store = new X11GpuProfileStore(context);
 
         assertTrue(store.importResults(file));
@@ -100,7 +103,7 @@ public class X11GpuProfileStoreTest {
             + "turnip-zink\tok\t192\tzink Adreno\tok\t160\tzink Adreno\tok\t400\tzink Adreno\n"
             + "virgl\tok\t180\tvirgl\tcrashed\t0\t\t\t\t\n"
             + "vulkan-wrapper\tok\t150\tzink wrapper\tok\t90\tzink wrapper\ttimed-out\t0\t\n"
-            + "virgl-angle\tcrashed\t0\t\t\t\t\t\t\t\n").getBytes(StandardCharsets.UTF_8));
+            + "virgl-angle\tcrashed\t0\t\t\t\t\t\t\t\n" + PHONE).getBytes(StandardCharsets.UTF_8));
         X11GpuProfileStore store = new X11GpuProfileStore(context);
         assertTrue(store.importResults(file));
         X11GpuProfileStore.Results kept = new X11GpuProfileStore(context).results();
@@ -128,7 +131,7 @@ public class X11GpuProfileStoreTest {
             + "turnip-zink\tok\t192\tzink Adreno\n"
             + "battery\tturnip-zink\tproven\n"
             + "battery\tvulkan-wrapper\tnot-proven\n"
-            + "battery\tno-such-profile\tproven\n").getBytes(StandardCharsets.UTF_8));
+            + "battery\tno-such-profile\tproven\n" + PHONE).getBytes(StandardCharsets.UTF_8));
         assertTrue(new X11GpuProfileStore(context).importResults(file));
         X11GpuProfileStore.Results kept = new X11GpuProfileStore(context).results();
         assertNotNull(kept);
@@ -151,7 +154,7 @@ public class X11GpuProfileStoreTest {
     /** The setup's check on a phone never benchmarked: its battery-only file imports and reads back. */
     @Test public void aBatteryOnlyFileImportsAndReadsBack() throws Exception {
         File file = temp.newFile("x11-gpu-lent-only.tsv");
-        Files.write(file.toPath(), "# check\nbattery\tturnip-zink\tproven\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(file.toPath(), ("# check\nbattery\tturnip-zink\tproven\n" + PHONE).getBytes(StandardCharsets.UTF_8));
         X11GpuProfileStore store = new X11GpuProfileStore(context);
         assertTrue(store.importResults(file));
         assertNotNull(store.results());
@@ -163,12 +166,12 @@ public class X11GpuProfileStoreTest {
         X11GpuProfileStore store = new X11GpuProfileStore(context);
         File first = temp.newFile("full.tsv");
         Files.write(first.toPath(), ("software\tok\t15\tllvmpipe\nturnip-zink\tok\t192\tzink\n"
-            + "battery\tturnip-zink\tproven\n").getBytes(StandardCharsets.UTF_8));
+            + "battery\tturnip-zink\tproven\n" + PHONE).getBytes(StandardCharsets.UTF_8));
         first.setLastModified(1_000_000L);
         assertTrue(store.importResults(first));
         File second = temp.newFile("lent.tsv");
         Files.write(second.toPath(), ("software\tok\t15\tllvmpipe\nturnip-zink\tok\t192\tzink\n"
-            + "battery\tvirgl\tproven\n").getBytes(StandardCharsets.UTF_8));
+            + "battery\tvirgl\tproven\n" + PHONE).getBytes(StandardCharsets.UTF_8));
         second.setLastModified(9_000_000L);
         assertTrue(store.importResults(second));
         X11GpuProfileStore.Results now = store.results();
@@ -198,6 +201,15 @@ public class X11GpuProfileStoreTest {
         assertNull(read.get("turnip-zink").window);
         assertNull(read.get("turnip-zink").xWindow);
         assertEquals(192, read.get("turnip-zink").forRoute(true).score);
+    }
+
+    /** An older script's file: it may have come with another phone's home folder. */
+    @Test public void aFileThatNamesNoPhoneIsLeftAlone() throws Exception {
+        File file = temp.newFile("unnamed.tsv");
+        Files.write(file.toPath(), "software\tok\t15\tllvmpipe\nvirgl\tok\t192\tvirgl\n".getBytes(StandardCharsets.UTF_8));
+        X11GpuProfileStore store = new X11GpuProfileStore(context);
+        assertFalse(store.importResults(file));
+        assertNull(store.results());
     }
 
     @Test public void aFileWithNothingReadableIsNoResult() {

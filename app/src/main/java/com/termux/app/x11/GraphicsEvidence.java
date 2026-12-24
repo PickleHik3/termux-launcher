@@ -20,12 +20,12 @@ import java.util.Set;
 public final class GraphicsEvidence {
 
     /** Nothing tested, nothing carried over: a new phone. */
-    static final GraphicsEvidence NONE = new GraphicsEvidence(null, false, null, 0L, Collections.emptySet());
+    static final GraphicsEvidence NONE = new GraphicsEvidence(null, false, null, 0L, Collections.emptySet(), 0L);
 
     /** A driver counts as faster only at this many times software's score. */
     static final int TIMES_SOFTWARE = 2;
 
-    /** This phone's last test, or null: never run here, or the phone froze since. */
+    /** This phone's last test, or null: never run here. */
     @Nullable public final X11GpuProfileStore.Results results;
     /** Linux apps open in windows, so a driver must have worked in one too. */
     public final boolean windows;
@@ -35,14 +35,17 @@ public final class GraphicsEvidence {
     final long carriedAt;
     /** The drivers that froze this phone. */
     @NonNull final Set<String> froze;
+    /** When the phone last froze, or 0: a test from before it only says what was in use until then. */
+    final long frozeAt;
 
     public GraphicsEvidence(@Nullable X11GpuProfileStore.Results results, boolean windows, @Nullable String carried,
-                     long carriedAt, @NonNull Set<String> froze) {
+                     long carriedAt, @NonNull Set<String> froze, long frozeAt) {
         this.results = results;
         this.windows = windows;
         this.carried = carried;
         this.carriedAt = carriedAt;
         this.froze = Collections.unmodifiableSet(new HashSet<>(froze));
+        this.frozeAt = frozeAt;
     }
 
     /** What Automatic draws with now: always something installed, software when nothing has shown it works. */
@@ -65,7 +68,8 @@ public final class GraphicsEvidence {
         boolean tested = results != null && (carried == null || results.timestamp > carriedAt);
         if (tested) {
             X11GpuProbe.Recommendation best = best(gpu, installed);
-            if (best != null) return best;
+            // The driver in use froze the phone: software, not the next one, until a test has run since.
+            if (best != null) return froze.contains(best.profile.id) ? null : best;
         }
         X11GpuProbe.Recommendation before = carried == null ? null : find(gpu, carried);
         if (before == null || !usable(before, installed) || (tested && failed(carried))) return null;
@@ -84,7 +88,9 @@ public final class GraphicsEvidence {
         X11GpuProbe.Recommendation fastest = null;
         int score = 0;
         for (X11GpuProbe.Recommendation r : gpu.ranked) {
-            if (!usable(r, installed) || !passed(r.profile.id)) continue;
+            if (r.profile == X11GpuProbe.Profile.SOFTWARE || (installed && !r.installed)) continue;
+            if (froze.contains(r.profile.id) && results.timestamp > frozeAt) continue;
+            if (!passed(r.profile.id)) continue;
             if (windows && results.provenForBattery(r.profile.id)) return r;
             int own = frames(r.profile.id);
             if (keepsUp == null && results.refreshRate > 0 && own >= results.refreshRate) keepsUp = r;
@@ -99,7 +105,7 @@ public final class GraphicsEvidence {
     /** The frames a second a driver that passed drew where Linux apps open. */
     private int frames(@NonNull String profile) {
         X11GpuProfileStore.Score own = results.get(profile);
-        return windows && own.window != null ? own.window.score : own.score;
+        return windows ? own.window.score : own.score;
     }
 
     private boolean usable(@NonNull X11GpuProbe.Recommendation r, boolean installed) {
@@ -107,24 +113,38 @@ public final class GraphicsEvidence {
             && !froze.contains(r.profile.id);
     }
 
+    /** Whether the test has run since the last freeze, in the windows too when Linux apps open in them. */
+    public boolean tested() {
+        return results != null && results.timestamp > frozeAt && results.triedWhere(windows);
+    }
+
     /**
      * Whether {@code profile} passed the last test: it finished on the graphics chip, clearly
-     * faster than software, and also in the windows it was tried in when Linux apps open in them.
+     * faster than software, and did so in a window too when Linux apps open in them. One not tried
+     * in a window yet has not passed: its first window is where a driver has frozen a phone (#162).
      */
     public boolean passed(@NonNull String profile) {
         X11GpuProfileStore.Score own = results == null ? null : results.get(profile);
         X11GpuProfileStore.Score software = results == null ? null : results.get(X11GpuProbe.Profile.SOFTWARE.id);
         if (own == null || software == null || !finished(software) || !faster(own, software)) return false;
-        if (!windows || !finished(software.window)) return true;
-        if (own.window != null && !faster(own.window, software.window)) return false;
+        if (!windows) return true;
+        if (own.window == null || !finished(software.window) || !faster(own.window, software.window)) return false;
         return own.xWindow == null || !finished(software.xWindow) || faster(own.xWindow, software.xWindow);
     }
 
     /** Whether the last test tried {@code profile} and it did not pass; not tried says nothing. */
     private boolean failed(@NonNull String profile) {
         X11GpuProfileStore.Score own = results == null ? null : results.get(profile);
-        return own != null && own.outcome != X11GpuProfileStore.Outcome.SKIPPED
-            && own.outcome != X11GpuProfileStore.Outcome.UNAVAILABLE && !passed(profile);
+        if (!tried(own) || passed(profile)) return false;
+        X11GpuProfileStore.Score software = results.get(X11GpuProbe.Profile.SOFTWARE.id);
+        // Good enough off-screen, and its windows were not tried or had nothing to be compared with.
+        return !windows || software == null || !faster(own, software)
+            || (tried(own.window) && finished(software.window));
+    }
+
+    private static boolean tried(@Nullable X11GpuProfileStore.Score score) {
+        return score != null && score.outcome != X11GpuProfileStore.Outcome.SKIPPED
+            && score.outcome != X11GpuProfileStore.Outcome.UNAVAILABLE;
     }
 
     private static boolean finished(@Nullable X11GpuProfileStore.Score score) {

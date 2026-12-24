@@ -471,7 +471,7 @@
     <string name="settings_x11_gpu_froze_apps_body">Das Handy wurde neu gestartet, während Linux-Apps offen waren. Sie nutzen diesen Treiber nur, wenn du ihn erneut wählst.</string>
     <string name="settings_x11_gpu_froze_pill">Ließ dieses Handy vielleicht einfrieren</string>
     <string name="settings_x11_gpu_froze_use_title">%1$s verwenden?</string>
-    <string name="settings_x11_gpu_froze_use_message">Dieses Handy ist damit vielleicht schon einmal eingefroren. Speichere zuerst deine Arbeit. Friert es wieder ein, starte es neu, und Linux-Apps zeichnen wieder mit Software.</string>
+    <string name="settings_x11_gpu_froze_use_message">Dieses Handy ist damit vielleicht schon einmal eingefroren. Speichere zuerst deine Arbeit. Friert es wieder ein, starte es neu, und Linux-Apps verwenden diesen Treiber nicht mehr.</string>
     <string name="settings_x11_gpu_froze_use">Verwenden</string>
     <string name="settings_x11_gpu_hint_title">Apps haben Handys mit diesem Chip einfrieren lassen</string>
     <string name="settings_x11_gpu_hint_body">Auf diesem Grafikchip haben Apps, die über das OpenGL des Handys zeichnen, das ganze Handy bis zum Neustart einfrieren lassen. Software ist hier die sichere Wahl, und der Test probiert nur diese.</string>

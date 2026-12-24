@@ -1148,7 +1148,7 @@ windowed_pass() {
   W_STATUS[software]=$STATUS; W_SCORE[software]=$SCORE; W_RENDERER[software]=$RENDERER
   if [ "$STATUS" != ok ]; then
     WINDOWED=void
-    result "software in a window: $STATUS. Nothing can be compared in a window, so the choice follows the off-screen test."
+    result "software in a window: $STATUS. Nothing can be compared in a window, so no way can pass."
     return 0
   fi
   WINDOWED=yes; base_w=$SCORE
@@ -1313,7 +1313,7 @@ lent_pass() {
 # pick_winner -> WINNER, WINNER_SCORE: what the launcher's Automatic takes from the results just
 # written, read from that file by the launcher's own rule (GraphicsEvidence.best; keep them equal).
 # A way passes when it finished on the graphics chip at least twice as fast as software, and also
-# in the windows it was tried in when Linux apps open in them. Among those, in the launcher's
+# in a window when Linux apps open in them (not tried there: not passed). Among those, in the launcher's
 # order: the first whose frames reach the screen in step with it (a battery line, windows only);
 # the first at the screen's refresh rate or above, where apps open; the fastest there. Else software.
 pick_winner() {
@@ -1321,8 +1321,8 @@ pick_winner() {
     function ok(outcome, score) { return outcome == "ok" && score > 0 }
     function passed(c) {
       if (!ok(out["software"], own["software"]) || !ok(out[c], own[c]) || own[c] < 2 * own["software"]) return 0
-      if (windows != "windows" || !ok(wout["software"], win["software"])) return 1
-      if (wout[c] != "" && (!ok(wout[c], win[c]) || win[c] < 2 * win["software"])) return 0
+      if (windows != "windows") return 1
+      if (!ok(wout["software"], win["software"]) || !ok(wout[c], win[c]) || win[c] < 2 * win["software"]) return 0
       if (xout[c] != "" && ok(xout["software"], xwin["software"]) &&
           (!ok(xout[c], xwin[c]) || xwin[c] < 2 * xwin["software"])) return 0
       return 1
@@ -1338,7 +1338,7 @@ pick_winner() {
         c = way[i]
         if (c == "software" || !passed(c)) continue
         if (windows == "windows" && proven[c]) { print c; exit }
-        frames = windows == "windows" && wout[c] != "" ? win[c] : own[c]
+        frames = windows == "windows" ? win[c] : own[c]
         if (steady == "" && rate > 0 && frames >= rate) steady = c
         if (fastest == "" || frames > most) { fastest = c; most = frames }
       }
@@ -1514,7 +1514,9 @@ fi
 
 # ---------------------------------------------------------------------------------------------
 step 6 "The result"
-if [ "$WINNER" = software ]; then
+if [ "$WINNER" = software ] && [ "$ROUTE" = windows ] && [ "$WINDOWED" != yes ]; then
+  say "No accelerated way is chosen: one is used only once it has also worked in a window, and that part of the test did not finish."
+elif [ "$WINNER" = software ]; then
   say "Best choice for this phone: software rendering. None of the accelerated ways worked well enough."
 else
   say "Best choice for this phone: $WINNER (score $WINNER_SCORE against $BASE for software)."

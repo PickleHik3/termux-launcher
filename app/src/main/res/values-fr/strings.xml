@@ -473,7 +473,7 @@
     <string name="settings_x11_gpu_froze_apps_body">Le téléphone a redémarré alors que des applis Linux étaient ouvertes. Elles n’utilisent ce pilote que si vous le choisissez à nouveau.</string>
     <string name="settings_x11_gpu_froze_pill">A peut-être figé ce téléphone</string>
     <string name="settings_x11_gpu_froze_use_title">Utiliser %1$s ?</string>
-    <string name="settings_x11_gpu_froze_use_message">Ce choix a peut-être déjà figé ce téléphone. Enregistrez d’abord votre travail. Si le téléphone se fige à nouveau, redémarrez-le et les applis Linux reviendront au rendu logiciel.</string>
+    <string name="settings_x11_gpu_froze_use_message">Ce choix a peut-être déjà figé ce téléphone. Enregistrez d’abord votre travail. Si le téléphone se fige à nouveau, redémarrez-le et les applis Linux n’utiliseront plus ce pilote.</string>
     <string name="settings_x11_gpu_froze_use">Utiliser</string>
     <string name="settings_x11_gpu_hint_title">Des applis ont figé des téléphones avec cette puce</string>
     <string name="settings_x11_gpu_hint_body">Avec cette puce graphique, les applis utilisant l’OpenGL du téléphone ont figé tout l’appareil jusqu’au redémarrage. Le mode logiciel est le choix sûr ici, et le test n’essaie que lui.</string>

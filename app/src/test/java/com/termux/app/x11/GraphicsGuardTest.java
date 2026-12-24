@@ -107,7 +107,7 @@ public class GraphicsGuardTest {
         assertTrue("its apps may have been open still", start().froze().containsKey("virgl"));
     }
 
-    @Test public void aFreezeInTheTestRetiresTheResultsFromBeforeIt() throws Exception {
+    @Test public void aFreezeInTheTestLeavesTheDriverInUse() throws Exception {
         store.saveResults(X11GpuProfileStore.Results.parse("software\tok\t15\tx\nvirgl-angle\tok\t90\tx\nvirgl\tok\t80\tx\n", 5L));
         start().evidence(phone(false));
         store.saveResults(store.results().at(System.currentTimeMillis()));
@@ -117,15 +117,26 @@ public class GraphicsGuardTest {
 
         GraphicsGuard after = start();
         assertTrue(after.froze().get("virgl").testing);
-        assertEquals("nothing else is trusted either until a test finishes", "software", automatic(after));
+        assertEquals("virgl-angle", automatic(after));
         assertFalse(tryNote().exists());
+
+        setUp();
+        assertEquals("one it drew with before there was a test", "virgl-angle", automatic(start()));
+        noteFromTheTest("virgl", boot);
+        boot++;
+        assertEquals("virgl-angle", automatic(start()));
+        noteFromTheTest("virgl-angle", boot);
+        boot++;
+        assertEquals("until it freezes the phone itself", "software", automatic(start()));
     }
 
-    @Test public void aTestAndroidEndedCountsAsThatDriverFailing() throws Exception {
-        noteFromTheTest("virgl", boot);
+    @Test public void aTestEndedPartWayChangesNothingAndIsNoResult() throws Exception {
+        assertEquals("virgl-angle", automatic(start()));
+        noteFromTheTest("virgl-angle", boot);
         GraphicsGuard guard = start();
         assertTrue(guard.froze().isEmpty());
-        assertEquals(X11GpuProfileStore.Outcome.CRASHED, guard.evidence(phone(true)).results.get("virgl").outcome);
+        assertEquals("virgl-angle", automatic(guard));
+        assertFalse(guard.evidence(phone(true)).tested());
     }
 
     @Test public void anUpdateKeepsTheDriverInUseAndANewPhoneStartsOnSoftware() {

@@ -193,8 +193,13 @@ public final class GraphicsBenchmarkOnHome {
             return;
         }
         boolean automatic = X11GpuProfileStore.AUTO.equals(new X11GpuProfileStore(app).pick());
-        X11GpuProbe.Profile now = finished && automatic
-            ? GraphicsGuard.get(app).inUse(X11GpuProbe.probe(app)).profile : null;
+        X11GpuProbe.Profile now = null;
+        if (finished && automatic) {
+            X11GpuProbe.Result gpu = X11GpuProbe.probe(app);
+            GraphicsEvidence evidence = GraphicsGuard.get(app).evidence(gpu);
+            // The part in windows could not run: no driver has passed or failed there.
+            if (evidence.tested()) now = evidence.automatic(gpu).profile;
+        }
         if (now == null) {
             AppNotice.show(app, R.string.settings_x11_gpu_bench_unchanged, true);
         } else if (now == X11GpuProbe.Profile.SOFTWARE) {

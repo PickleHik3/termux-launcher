@@ -2,6 +2,7 @@ package com.termux.app.x11;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -35,9 +36,12 @@ public final class GraphicsTestLeft {
         return store.getBoolean(KEY_LEFT, false) && open(context, store);
     }
 
-    /** Not hidden, nothing picked by hand and no test's results here. */
+    /** Not hidden, nothing picked by hand and no test has run here where Linux apps open. */
     private static boolean open(@NonNull Context context, @NonNull SharedPreferences store) {
-        return wanted(context, store) && new X11GpuProfileStore(context).results() == null;
+        if (!wanted(context, store)) return false;
+        X11GpuProfileStore.Results results = new X11GpuProfileStore(context).results();
+        return results == null || !GraphicsGuard.ofThisPhone(results, Build.FINGERPRINT)
+            || !results.triedWhere(X11GpuProfileStore.opensInWindows(context));
     }
 
     /** The user leaves the choice to the launcher and has not asked to hear no more of the test. */
@@ -58,7 +62,7 @@ public final class GraphicsTestLeft {
         boolean left = false;
         if (edition == AppEdition.TERMUX && open(context, store) && usesLinuxApps(context, store, edition)) {
             X11GpuProbe.Result gpu = X11GpuProbe.probe(context);
-            left = worthTesting(gpu, GraphicsGuard.get(context).evidence(gpu), false);
+            left = worthTesting(gpu, GraphicsGuard.get(context).evidence(gpu));
         }
         store.edit().putBoolean(KEY_LEFT, left).apply();
     }
@@ -69,7 +73,7 @@ public final class GraphicsTestLeft {
                                        @NonNull GraphicsEvidence evidence) {
         return AppEdition.of(context.getPackageName()) == AppEdition.TERMUX
             && X11GpuProfileStore.AUTO.equals(new X11GpuProfileStore(context).pick())
-            && worthTesting(gpu, evidence, evidence.windows);
+            && worthTesting(gpu, evidence);
     }
 
     /**
@@ -84,7 +88,7 @@ public final class GraphicsTestLeft {
                 SharedPreferences store = GuiAppsSetupGuide.preferences(app);
                 if (AppEdition.of(app.getPackageName()) == AppEdition.TERMUX && wanted(app, store)) {
                     X11GpuProbe.Result gpu = X11GpuProbe.probe(app);
-                    offer = worthTesting(gpu, GraphicsGuard.get(app).evidence(gpu), true);
+                    offer = worthTesting(gpu, GraphicsGuard.get(app).evidence(gpu));
                 }
             } catch (RuntimeException e) {
                 Logger.logWarn("GraphicsTestLeft", "Could not look whether to offer the graphics test: " + e);
@@ -102,16 +106,9 @@ public final class GraphicsTestLeft {
             || !store.getStringSet(LinuxAppPiecesOffer.KEY_TOLD, Collections.emptySet()).isEmpty();
     }
 
-    /**
-     * Some driver can be tried here, none has been, and none has frozen the phone. {@code inWindows}:
-     * a test that tried them on the X11 screen alone does not count. Pure.
-     */
-    static boolean worthTesting(@NonNull X11GpuProbe.Result gpu, @NonNull GraphicsEvidence evidence, boolean inWindows) {
-        if (gpu.knownFreeze || !evidence.froze.isEmpty()) return false;
-        if (evidence.results != null) {
-            X11GpuProfileStore.Score software = evidence.results.get(X11GpuProbe.Profile.SOFTWARE.id);
-            if (!inWindows || (software != null && software.window != null)) return false;
-        }
+    /** Some driver can be tried here, none has been where Linux apps open, and none has frozen the phone. Pure. */
+    static boolean worthTesting(@NonNull X11GpuProbe.Result gpu, @NonNull GraphicsEvidence evidence) {
+        if (gpu.knownFreeze || !evidence.froze.isEmpty() || evidence.tested()) return false;
         for (X11GpuProbe.Recommendation r : gpu.ranked) {
             if (r.profile != X11GpuProbe.Profile.SOFTWARE && r.notTriedReason == null) return true;
         }

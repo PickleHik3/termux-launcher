@@ -112,7 +112,7 @@ public final class GraphicsGuard {
         boolean started;
         @Nullable String carried;
         long carriedAt;
-        /** The newest freeze: tests from before it say nothing any more. */
+        /** The newest freeze: a test from before it moves Automatic to no other driver. */
         long frozeAt;
         @NonNull final Map<String, Freeze> froze = new LinkedHashMap<>();
     }
@@ -185,9 +185,9 @@ public final class GraphicsGuard {
         if (!state.started) start(state, GraphicsEvidence.usedBefore(gpu));
         store.importResults(new File(X11GpuProfileStore.RESULTS_FILE_PATH));
         X11GpuProfileStore.Results results = store.results();
-        if (results != null && (results.timestamp <= state.frozeAt || !ofThisPhone(results))) results = null;
+        if (results != null && !ofThisPhone(results, build)) results = null;
         return new GraphicsEvidence(results, X11GpuProfileStore.opensInWindows(app), state.carried, state.carriedAt,
-            state.froze.keySet());
+            state.froze.keySet(), state.frozeAt);
     }
 
     /** The graphics an app without a choice of its own is started with now. */
@@ -252,14 +252,16 @@ public final class GraphicsGuard {
         state.started = true;
         state.carried = carried;
         state.carriedAt = System.currentTimeMillis();
+        // Kept by a launcher that did not name the phone: no backup carried them, so they are this one's.
+        X11GpuProfileStore.Results before = store.results();
+        if (before != null && before.build.isEmpty()) store.saveResults(before.from(build));
         save(state);
         Logger.logInfo(LOG_TAG, "Linux apps drew with " + (carried == null ? "software" : carried) + " until now");
     }
 
-    /** Whether {@code results} came from this phone and not from another one's home folder. */
-    private boolean ofThisPhone(@NonNull X11GpuProfileStore.Results results) {
-        return results.build.isEmpty()
-            || GraphicsTryNote.phone(results.build).equals(GraphicsTryNote.phone(build));
+    /** Whether {@code results} came from the phone of {@code build} and not from another one's home folder. */
+    static boolean ofThisPhone(@NonNull X11GpuProfileStore.Results results, @NonNull String build) {
+        return GraphicsTryNote.phone(results.build).equals(GraphicsTryNote.phone(build));
     }
 
     /**
@@ -318,8 +320,9 @@ public final class GraphicsGuard {
                     delete(tryNote);
                     break;
                 case STOPPED:
-                    // Android ended the test with this driver at work (it held too much memory, say).
-                    stopped(test.profiles);
+                    // Android ended the test, or the launcher was stopped or updated: nothing about the
+                    // driver, so what was known stays and the test is still offered.
+                    Logger.logWarn(LOG_TAG, "The graphics test was ended while testing " + test.profiles);
                     delete(tryNote);
                     break;
                 default:
@@ -355,7 +358,8 @@ public final class GraphicsGuard {
         long now = System.currentTimeMillis();
         for (String profile : profiles) state.froze.put(profile, new Freeze(now, testing));
         state.started = true;
-        state.carried = null;
+        // One that was not at work stays in use.
+        if (state.carried != null && profiles.contains(state.carried)) state.carried = null;
         state.frozeAt = now;
         // On disk before the note that says so goes.
         save(state);
@@ -365,15 +369,6 @@ public final class GraphicsGuard {
         Logger.logWarn(LOG_TAG, "The phone was restarted " + (testing ? "while testing " : "while Linux apps drew with ") + profiles);
         String profile = profiles.iterator().next();
         main.post(() -> GraphicsBenchmarkOnHome.froze(app, profile));
-    }
-
-    private void stopped(@NonNull Set<String> profiles) {
-        X11GpuProfileStore.Results results = store.results();
-        long now = System.currentTimeMillis();
-        if (results == null) results = new X11GpuProfileStore.Results(now, Collections.emptyMap());
-        for (String profile : profiles) results = results.ending(profile, X11GpuProfileStore.Outcome.CRASHED, now);
-        store.saveResults(results);
-        Logger.logWarn(LOG_TAG, "The graphics test was ended while testing " + profiles);
     }
 
     private static boolean isTestScript(int pid) {
@@ -386,7 +381,8 @@ public final class GraphicsGuard {
         BroadcastReceiver receiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                if (tryNote.exists() || useNote.exists()) shuttingDown();
+                // Without a note too: a test may write its next one while the phone goes down.
+                shuttingDown();
             }
         };
         IntentFilter filter = new IntentFilter(Intent.ACTION_SHUTDOWN);
@@ -451,9 +447,9 @@ public final class GraphicsGuard {
         String text = now == GraphicsTryNote.NO_BOOT ? ""
             : new GraphicsTryNote(profiles, now, Process.myPid(), build).format();
         if (text.equals(written)) return;
-        written = text;
         if (text.isEmpty()) {
             delete(useNote);
+            written = text;
             return;
         }
         File partial = new File(useNote.getPath() + ".new");
@@ -464,7 +460,9 @@ public final class GraphicsGuard {
             Logger.logWarn(LOG_TAG, "Could not note the graphics in use: " + e);
             return;
         }
-        if (partial.renameTo(useNote)) syncFolder(useNote);
+        if (!partial.renameTo(useNote)) return;
+        syncFolder(useNote);
+        written = text;
     }
 
     private static void delete(@NonNull File file) {

@@ -158,9 +158,9 @@ public class GraphicsAccelerationFragmentTest {
             "software\tok\t15\tllvmpipe\tok\t9\tllvmpipe\t\t\t\n"
             + "virgl\tok\t180\tvirgl\tcrashed\t0\t\t\t\t\n", 1L);
         String single = GraphicsAccelerationFragment.rowSummary(context, gpu, "virgl",
-            new GraphicsEvidence(results, false, null, 0L, Collections.emptySet()));
+            new GraphicsEvidence(results, false, null, 0L, Collections.emptySet(), 0L));
         String windows = GraphicsAccelerationFragment.rowSummary(context, gpu, "virgl",
-            new GraphicsEvidence(results, true, null, 0L, Collections.emptySet()));
+            new GraphicsEvidence(results, true, null, 0L, Collections.emptySet(), 0L));
         assertTrue(single, single.endsWith(context.getString(R.string.settings_x11_gpu_score, 180)));
         assertTrue(windows, windows.endsWith(context.getString(R.string.settings_x11_gpu_outcome_crashed)));
     }
@@ -209,7 +209,7 @@ public class GraphicsAccelerationFragmentTest {
 
     private String line(X11GpuProbe.Result gpu, X11GpuProfileStore.Results results, String carried) {
         return GraphicsAccelerationFragment.automaticLine(context, gpu,
-            new GraphicsEvidence(results, false, carried, 0L, Collections.emptySet()));
+            new GraphicsEvidence(results, false, carried, 0L, Collections.emptySet(), 0L));
     }
 
     @Test

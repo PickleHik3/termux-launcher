@@ -205,7 +205,7 @@ public class X11GpuSetupScriptTest {
         String crashed = "software\tok\t15\tx\tok\t20\tx\tok\t25\tx\n"
             + "turnip-zink\tok\t192\tz\ttimed-out\t3\tz\tok\t90\tz\nvirgl\tok\t180\tv\tok\t100\tv\tok\t90\tv\n";
         assertEquals("virgl", winner(writeResults(crashed, 1)));
-        assertEquals("a run that was not interrupted judges by itself", "turnip-zink", winner(writeResults(crashed, 0)));
+        assertEquals("with nothing in a window at all, none has passed", "software", winner(writeResults(crashed, 0)));
         // Its X11 window score is under twice software's: too slow there.
         String slow = "software\tok\t15\tx\tok\t18\tx\tok\t45\tx\n"
             + "turnip-zink\tok\t188\tz\tok\t131\tz\tok\t88\tz\nvirgl\tok\t197\tv\tok\t76\tv\tok\t225\tv\n";

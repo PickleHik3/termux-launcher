@@ -475,7 +475,7 @@
     <string name="settings_x11_gpu_froze_apps_body">Телефон перезагрузился, когда были открыты приложения Linux. Они используют этот драйвер, только если выбрать его снова.</string>
     <string name="settings_x11_gpu_froze_pill">Возможно, вешал этот телефон</string>
     <string name="settings_x11_gpu_froze_use_title">Использовать «%1$s»?</string>
-    <string name="settings_x11_gpu_froze_use_message">Возможно, телефон уже зависал из-за этого. Сначала сохраните работу. Если телефон снова зависнет, перезагрузите его, и приложения Linux вернутся к программной отрисовке.</string>
+    <string name="settings_x11_gpu_froze_use_message">Возможно, телефон уже зависал из-за этого. Сначала сохраните работу. Если телефон снова зависнет, перезагрузите его, и приложения Linux перестанут использовать этот драйвер.</string>
     <string name="settings_x11_gpu_froze_use">Использовать</string>
     <string name="settings_x11_gpu_hint_title">Приложения вешали телефоны с этим чипом</string>
     <string name="settings_x11_gpu_hint_body">На этом графическом чипе приложения, рисующие через OpenGL телефона, вешали весь телефон до перезагрузки. Программная отрисовка здесь безопасна, и тест проверяет только её.</string>

@@ -473,7 +473,7 @@
     <string name="settings_x11_gpu_froze_apps_body">O celular reiniciou com apps Linux abertos. Eles só usam este driver se você o escolher de novo.</string>
     <string name="settings_x11_gpu_froze_pill">Pode ter travado este celular</string>
     <string name="settings_x11_gpu_froze_use_title">Usar %1$s?</string>
-    <string name="settings_x11_gpu_froze_use_message">Ele pode ter travado este celular antes. Salve seu trabalho primeiro. Se o celular travar de novo, reinicie-o e os apps Linux voltam ao software.</string>
+    <string name="settings_x11_gpu_froze_use_message">Ele pode ter travado este celular antes. Salve seu trabalho primeiro. Se o celular travar de novo, reinicie-o e os apps Linux deixam de usar este driver.</string>
     <string name="settings_x11_gpu_froze_use">Usar</string>
     <string name="settings_x11_gpu_hint_title">Apps já travaram celulares com este chip</string>
     <string name="settings_x11_gpu_hint_body">Neste chip gráfico, apps que desenham pelo OpenGL do celular travaram o aparelho inteiro até ele ser reiniciado. Software é a opção segura aqui, e o teste usa só ela.</string>

@@ -166,14 +166,16 @@ public final class X11GpuProfileStore {
             return new Results(at, byProfile, batteryProven, build, refreshRate, run, versions);
         }
 
-        /** These results with {@code profile} now ending as {@code outcome}, its proof gone; {@code at} is their new time. */
+        /** These results as run on {@code build}: from a launcher that did not write it down. */
         @NonNull
-        Results ending(@NonNull String profile, @NonNull Outcome outcome, long at) {
-            Map<String, Score> scores = new LinkedHashMap<>(byProfile);
-            scores.put(profile, new Score(profile, outcome, 0, ""));
-            Set<String> proven = new TreeSet<>(batteryProven);
-            proven.remove(profile);
-            return new Results(at, scores, proven, build, refreshRate, run, versions);
+        Results from(@NonNull String build) {
+            return new Results(timestamp, byProfile, batteryProven, build, refreshRate, run, versions);
+        }
+
+        /** Whether the test ran, and in a window too when {@code windows}. */
+        boolean triedWhere(boolean windows) {
+            Score software = get(X11GpuProbe.Profile.SOFTWARE.id);
+            return software != null && (!windows || software.window != null);
         }
 
         /** Whether this phone proved {@code profile} better for battery (the page marks it so). */
@@ -430,7 +432,8 @@ public final class X11GpuProfileStore {
 
     /**
      * Takes in the script's results file when it is newer than what is kept. Returns whether
-     * anything changed. File work: off the main thread.
+     * anything changed. A file that does not name its phone is an older script's, and may have come
+     * with another phone's home folder: it is left alone. File work: off the main thread.
      */
     public boolean importResults(@NonNull File file) {
         if (!file.isFile()) return false;
@@ -444,7 +447,7 @@ public final class X11GpuProfileStore {
             return false;
         }
         Results read = Results.parse(text, modified);
-        if (read == null) return false;
+        if (read == null || read.build.isEmpty()) return false;
         // A graphics check that only replaced the battery lines leaves the benchmark's own rows as
         // they were: "last benchmark" keeps its time.
         if (kept != null && !kept.byProfile.isEmpty() && sameRun(kept, read)) {

@@ -20,7 +20,7 @@ public class GraphicsTestLeftTest {
 
     private static boolean worth(String renderer, String results, boolean inWindows, Set<String> froze) {
         return GraphicsTestLeft.worthTesting(phone(renderer), new GraphicsEvidence(
-            results == null ? null : X11GpuProfileStore.Results.parse(results, 1L), true, null, 0L, froze), inWindows);
+            results == null ? null : X11GpuProfileStore.Results.parse(results, 1L), inWindows, null, 0L, froze, 0L));
     }
 
     @Test public void itIsOfferedUntilATestRanWhereLinuxAppsOpen() {

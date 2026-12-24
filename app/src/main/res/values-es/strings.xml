@@ -473,7 +473,7 @@
     <string name="settings_x11_gpu_froze_apps_body">El teléfono se reinició con apps de Linux abiertas. Solo usan este controlador si lo eliges de nuevo.</string>
     <string name="settings_x11_gpu_froze_pill">Pudo congelar este teléfono</string>
     <string name="settings_x11_gpu_froze_use_title">¿Usar %1$s?</string>
-    <string name="settings_x11_gpu_froze_use_message">Es posible que ya haya congelado este teléfono. Guarda antes tu trabajo. Si se congela otra vez, reinícialo y las apps de Linux volverán al software.</string>
+    <string name="settings_x11_gpu_froze_use_message">Es posible que ya haya congelado este teléfono. Guarda antes tu trabajo. Si se congela otra vez, reinícialo y las apps de Linux dejarán de usar este controlador.</string>
     <string name="settings_x11_gpu_froze_use">Usar</string>
     <string name="settings_x11_gpu_hint_title">Algunas apps han congelado teléfonos con este chip</string>
     <string name="settings_x11_gpu_hint_body">Con este chip gráfico, las apps que dibujan con el OpenGL del teléfono han congelado el teléfono entero hasta reiniciarlo. Software es la opción segura aquí, y la prueba solo usa esa.</string>

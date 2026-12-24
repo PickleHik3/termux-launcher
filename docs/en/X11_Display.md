@@ -331,7 +331,7 @@ only software. **Share result**, on the same page, sends your phone's results as
 [launcherctl](LauncherCtl.md#x11-gpu)).
 Firefox opened from the app drawer draws in software on the two **Phone's OpenGL** rows, because it draws a broken picture there; a Graphics choice you make on Firefox's own settings page overrides this.
 
-With **Wayland Display** the benchmark runs on your home screen and keeps the screen on (a window Settings hides would score wrongly); leave the home screen while its test windows are open and that part does not count, you are told, and you can run it again. **Run benchmark** on that page runs `termux-x11-gpu-setup` (you can also run it yourself). It installs the drivers for every row
+With **Wayland Display** the benchmark runs on your home screen and keeps the screen on (a window Settings hides would score wrongly); leave the home screen while its test windows are open and that part does not count, you are told, and no new choice is used until you have run it again. **Run benchmark** on that page runs `termux-x11-gpu-setup` (you can also run it yourself). It installs the drivers for every row
 that fits this phone, runs a short 3D test with each on a private display, keeps the best that
 really uses the GPU and is clearly faster than software, removes the rest again, and leaves every
 row's result for the page. A test that takes too much memory is stopped. The list of rows comes from the launcher (`launcherctl x11 gpu

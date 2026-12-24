@@ -325,6 +325,18 @@ public class X11LinuxAppRunnerTest {
         assertTrue("a profile this GPU has no row for falls back too", notForThisGpu.fellBack);
     }
 
+    /** GTK 4 takes any Vulkan driver it finds, whatever draws OpenGL. */
+    @Test public void aVulkanDriverThatFrozeThePhoneIsOutOfReachOfEveryOtherChoice() {
+        X11GpuProbe.Result gpu = X11GpuProbe.evaluate(adrenoWithTurnipAndVirgl());
+        GraphicsEvidence froze = new GraphicsEvidence(null, false, null, 0L, java.util.Collections.singleton("turnip-zink"), 1L);
+        for (String pick : new String[]{"software", "virgl", "virgl-angle", "turnip-zink", X11GpuProfileStore.AUTO}) {
+            assertTrue(pick, X11LinuxAppRunner.installedEnv(gpu, pick, false, froze).env.contains(gpu.noVulkanDriver));
+        }
+        assertTrue(X11LinuxAppRunner.installedEnv(gpu, "virgl", true, froze).env.contains(gpu.noVulkanDriver));
+        assertFalse("nothing froze: a choice made by hand is left as it was",
+            X11LinuxAppRunner.installedEnv(gpu, "software", false, GraphicsEvidenceTest.untested()).env.contains(gpu.noVulkanDriver));
+    }
+
     @Test public void anAppsSoftwareSwitchWinsOverThePick() {
         X11GpuProbe.Result gpu = X11GpuProbe.evaluate(adrenoWithTurnipAndVirgl());
         X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.installedEnv(gpu, "virgl", true, GraphicsEvidenceTest.untested());
