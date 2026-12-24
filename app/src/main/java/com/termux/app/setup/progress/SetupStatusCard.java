@@ -46,7 +46,7 @@ public final class SetupStatusCard extends FrameLayout {
         /** The Dock, or the rail in landscape. */
         @NonNull View bar();
         boolean homeInFront();
-        /** Whether the place in front has no room for it: full screen, the AI page, search over Home. */
+        /** Whether the place in front has no room for it: full screen, the AI page, search or edit mode over Home. */
         boolean away();
         /** The widest free room in the top bar, in window px; false when no top bar shows. */
         boolean topRoom(@NonNull Rect out);
@@ -131,9 +131,9 @@ public final class SetupStatusCard extends FrameLayout {
         post(mPlaceAgain);
     }
 
-    /** Whether the pill stands on screen now. */
-    public boolean stands() {
-        return getParent() != null && mCard.getVisibility() == VISIBLE;
+    /** Whether there is a status to show, on screen now or making way: its place is taken. */
+    public boolean hasStatus() {
+        return mStatus != null;
     }
 
     private boolean open() {

@@ -25588,7 +25588,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new com.termux.app.tips.FirstRunTips.Surface() {
                 @Override public boolean homeInFront() {
                     // Setup's status stands where a hint would, and goes first.
-                    return bar.homeInFront() && (mSetupCard == null || !mSetupCard.stands());
+                    return bar.homeInFront() && (mSetupCard == null || !mSetupCard.hasStatus());
                 }
                 @Override public boolean aiPageInFront() { return aiPagePlace().inFront(); }
                 @Override public boolean busy() {
@@ -25672,8 +25672,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The hint and setup's status over Home's Dock leave search and edit mode the room, and come back after. */
     private void cardsMakeWay() {
         if (mControlBar == null) return;
-        mControlBar.view().post(mTipsRefresh);
         if (mSetupCard != null) mSetupCard.placeSoon();
+        mControlBar.view().post(mTipsRefresh);
     }
 
     /** What setup still has going (#529); made the first time there is something to say. */
@@ -25705,7 +25705,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public boolean homeInFront() { return bar.homeInFront(); }
                     @Override public boolean away() {
                         return bar.isFullScreen() || aiPagePlace().inFront()
-                            || bar.homeInFront() && mSheets.isCommandPaletteOpen();
+                            || bar.homeInFront() && (mSheets.isCommandPaletteOpen() || mEditMode.isOpen());
                     }
                     @Override public boolean topRoom(@NonNull Rect out) {
                         return bar.topBarRoom(out, mSetupCard == null ? null : mSetupCard::placeSoon);
