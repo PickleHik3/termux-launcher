@@ -393,7 +393,7 @@ public class WidgetAddReplaceUndoTest {
         final java.util.Set<String> lost = new java.util.HashSet<>();
         /**
          * Home before each step Undo has, a Revert being one, by its entry in the journal. A Revert
-         * lets go of steps that cancel out: Home before the others is not told then.
+         * lets go of steps that cancel out: Home before those made after one is not told then.
          */
         final java.util.Map<Object, java.util.List<String[]>> before = new java.util.IdentityHashMap<>();
         /** The page each removal took, as Home told it: the step puts it back whole. */
@@ -508,7 +508,18 @@ public class WidgetAddReplaceUndoTest {
         /** A Revert came on top of {@code steps}, with Home as {@code was}. */
         void reverted(java.util.List<Object> steps, java.util.List<String[]> was) throws Exception {
             java.util.List<Object> now = steps();
-            if (!now.containsAll(steps)) before.clear();
+            boolean kept = now.containsAll(steps);
+            boolean told = true;
+            for (Object step : steps) {
+                told &= now.contains(step);
+                if (!told) before.remove(step);
+                // A page that went with its last widget comes back only with the widgets' steps, let go here.
+                else if (!kept && before.containsKey(step)) {
+                    java.util.List<String[]> home = new java.util.ArrayList<>(before.get(step));
+                    home.removeIf(page -> page[1].equals("[]") && lost.contains(page[0]));
+                    before.put(step, home);
+                }
+            }
             for (Object step : now) {
                 if (steps.contains(step)) continue;
                 reverts.add(step);
@@ -523,7 +534,14 @@ public class WidgetAddReplaceUndoTest {
             int at = random.nextInt(pages);
             boolean widgetsMoved = false;
             String[] taken = null;
-            switch (random.nextInt(11)) {
+            switch (random.nextInt(12)) {
+                case 11:
+                    tell("carry an app to a new page");
+                    f.carryAppToANewPage();
+                    f.names.put(f.repository.pageIdAt(f.repository.pageCount() - 1), "S" + named);
+                    lost.add("S" + named++);
+                    widgetsMoved = true;
+                    break;
                 case 0:
                     tell("add page N" + named);
                     f.addPage("N" + named++);
@@ -689,9 +707,13 @@ public class WidgetAddReplaceUndoTest {
             java.util.List<String[]> wanted = left(was);
             java.util.List<String[]> is = home();
             // Where the last widget went for good Home kept a blank page, which the next change trims.
-            // One the store takes for the user's own would stay for ever, and is a fault.
+            // One the store takes for the user's own would stay for ever, and is a fault, unless the
+            // user did add it and its own step has still to take it away.
             for (int page = is.size() - 1; page >= 0 && !gone.isEmpty() && is.size() > wanted.size(); page--) {
-                if (is.get(page)[1].equals("[]") && !f.repository.freshPages().contains(page)) is.remove(page);
+                String name = is.get(page)[0];
+                boolean added = f.pages.takesBack(f.repository.pageIdAt(page))
+                    && wanted.stream().noneMatch(there -> java.util.Objects.equals(there[0], name));
+                if (is.get(page)[1].equals("[]") && (added || !f.repository.freshPages().contains(page))) is.remove(page);
             }
             if (is.size() == 1 && is.get(0)[1].equals("[]")
                 && wanted.stream().noneMatch(page -> java.util.Objects.equals(page[0], is.get(0)[0]))) {
