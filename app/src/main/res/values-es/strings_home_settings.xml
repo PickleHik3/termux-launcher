@@ -29,11 +29,12 @@
     <string name="settings_home_layout_locked_title">Bloquear el diseño de Inicio</string>
     <string name="settings_home_labels_title">Etiquetas</string>
     <string name="settings_home_labels_summary">Muestra los nombres debajo de los iconos y carpetas de Inicio.</string>
-    <string name="settings_home_layout_locked_summary">Evita mover iconos y widgets sin querer. Al tocarlos se siguen abriendo</string>
+    <string name="settings_home_layout_locked_summary">Evita mover iconos y widgets sin querer. Al tocarlos se siguen abriendo.</string>
     <string name="home_actions_lock_layout">Bloquear diseño</string>
     <string name="home_actions_unlock_layout">Desbloquear diseño</string>
     <string name="home_actions_locked_note">Diseño bloqueado. Desbloquéalo para añadir o cambiar cosas en Inicio.</string>
     <string name="home_layout_locked_refusal">Inicio está bloqueado. Mantén pulsado un hueco para desbloquearlo.</string>
+    <string name="home_layout_locked_refusal_editing">Inicio está bloqueado. Desbloquéalo en Ajustes › Inicio.</string>
     <string name="settings_home_edit_pages_title">Vista general</string>
     <string name="settings_home_edit_pages_summary">Mira, ordena, añade o quita tus páginas y Workspaces</string>
     <string name="home_actions_edit_widgets">Editar widgets</string>

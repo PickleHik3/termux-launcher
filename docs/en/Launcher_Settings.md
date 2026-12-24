@@ -23,7 +23,8 @@ reset.
 "Home pages, icons, drawer, notifications and AI page".
 
 - **Home pages**: **AI page**, the Assistant as a page left of Home's first page. See
-  [On-device AI](On_Device_AI.md).
+  [On-device AI](On_Device_AI.md). **Lock Home layout** keeps icons and widgets from being moved by
+  accident. See [Lock Home](Home_Screen_And_Apps.md#lock-home).
 - **Icons and labels**: **Labels**, **Label size**, **Two-line labels**, **Label shadow**,
   **Folders**, **Monochrome icons**, and **Icon pack**, which opens edit mode. See
   [Home screen and apps](Home_Screen_And_Apps.md).

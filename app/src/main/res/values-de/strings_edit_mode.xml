@@ -4,6 +4,7 @@
     <string name="home_hold_menu_description">Home-Menü</string>
     <string name="home_hold_menu_edit">Bearbeiten</string>
     <string name="home_hold_menu_add_widget">Widgets</string>
+    <string name="home_hold_menu_unlock">Home entsperren</string>
     <string name="home_hold_menu_float_terminal">Schwebendes Terminal</string>
     <string name="home_hold_menu_wallpaper">Hintergrundbild</string>
     <string name="home_hold_menu_settings">Einstellungen</string>

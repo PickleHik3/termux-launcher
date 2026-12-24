@@ -16,7 +16,8 @@ them.
 **Hold an empty spot** on a Home page for its menu:
 
 - **Edit**: [edit mode](Edit_Mode.md), opened on this page.
-- **Widgets**: the widget picker, straight over Home.
+- **Widgets**: the widget picker, straight over Home. While Home is locked, **Unlock Home** stands
+  here instead. See [Lock Home](#lock-home).
 - **Wallpaper**: the wallpaper card in edit mode. See [Wallpaper](Wallpaper.md).
 - **Float terminal**: a new terminal floating on this Home page. See
   [Floating panes](Panes_Windows_And_Sessions.md#floating-panes).
@@ -28,6 +29,15 @@ undone from the notice.
 
 With **Settings → System → Use Trmx as → Terminal**, Home leaves the stack and its settings are
 hidden.
+
+## Lock Home
+<!-- asked: how do I unlock Home | I can't move my icons or widgets | stop icons moving by accident -->
+
+**Settings → Home → Lock Home layout** keeps icons, folders, widgets and pages where they are, so a
+stray touch cannot move them. Taps still open them. Trying to change something says "Home is locked".
+
+To change Home again, **hold an empty spot** and tap **Unlock Home**, or turn **Lock Home layout**
+off.
 
 ## App icons and folders
 <!-- asked: how do I make a folder on Home | my app icon is missing from Home | make app folder -->

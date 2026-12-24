@@ -29,11 +29,12 @@
     <string name="settings_home_layout_locked_title">Verrouiller l’accueil</string>
     <string name="settings_home_labels_title">Libellés</string>
     <string name="settings_home_labels_summary">Affiche les noms sous les icônes et dossiers de l’accueil.</string>
-    <string name="settings_home_layout_locked_summary">Empêche de déplacer icônes et widgets par accident. Un appui les ouvre toujours</string>
+    <string name="settings_home_layout_locked_summary">Empêche de déplacer icônes et widgets par accident. Un appui les ouvre toujours.</string>
     <string name="home_actions_lock_layout">Verrouiller la disposition</string>
     <string name="home_actions_unlock_layout">Déverrouiller la disposition</string>
     <string name="home_actions_locked_note">Disposition verrouillée. Déverrouillez-la pour ajouter ou modifier des éléments.</string>
     <string name="home_layout_locked_refusal">L’accueil est verrouillé. Appuyez longuement sur un endroit vide pour le déverrouiller.</string>
+    <string name="home_layout_locked_refusal_editing">L’accueil est verrouillé. Déverrouillez-le dans Paramètres › Accueil.</string>
     <string name="settings_home_edit_pages_title">Vue d’ensemble</string>
     <string name="settings_home_edit_pages_summary">Voir, réordonner, ajouter ou supprimer pages et Workspaces</string>
     <string name="home_actions_edit_widgets">Modifier les widgets</string>

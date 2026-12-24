@@ -279,6 +279,7 @@ public final class TrmxSettingsTree {
         // Home is chosen in Overview ("Set as home" on a Home page or Workspace 1); no row here.
         heading(R.string.trmx_settings_heading_home_pages);
         row(SettingDeclarations.HOME_AI_PAGE.id);
+        row(SettingDeclarations.HOME_LOCK_LAYOUT.id);
         heading(R.string.trmx_settings_heading_icons_labels);
         row(SettingDeclarations.HOME_LABELS.id);
         row(SettingDeclarations.HOME_LABEL_SIZE.id, R.array.trmx_settings_label_size_labels);

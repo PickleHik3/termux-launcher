@@ -29,11 +29,12 @@
     <string name="settings_home_layout_locked_title">Home-Anordnung sperren</string>
     <string name="settings_home_labels_title">Beschriftungen</string>
     <string name="settings_home_labels_summary">Zeigt die Namen unter Symbolen und Ordnern auf Home.</string>
-    <string name="settings_home_layout_locked_summary">Verhindert, dass Symbole und Widgets versehentlich verschoben werden. Tippen öffnet sie weiterhin</string>
+    <string name="settings_home_layout_locked_summary">Verhindert, dass Symbole und Widgets versehentlich verschoben werden. Tippen öffnet sie weiterhin.</string>
     <string name="home_actions_lock_layout">Anordnung sperren</string>
     <string name="home_actions_unlock_layout">Anordnung entsperren</string>
     <string name="home_actions_locked_note">Anordnung gesperrt. Entsperre sie, um auf Home etwas hinzuzufügen oder zu ändern.</string>
     <string name="home_layout_locked_refusal">Home ist gesperrt. Halte eine leere Stelle, um es zu entsperren.</string>
+    <string name="home_layout_locked_refusal_editing">Home ist gesperrt. Entsperre es unter Einstellungen › Home.</string>
     <string name="settings_home_edit_pages_title">Übersicht</string>
     <string name="settings_home_edit_pages_summary">Seiten und Workspaces ansehen, sortieren, hinzufügen oder entfernen</string>
     <string name="home_actions_edit_widgets">Widgets bearbeiten</string>

@@ -4,6 +4,7 @@
     <string name="home_hold_menu_description">Menu do Início</string>
     <string name="home_hold_menu_edit">Editar</string>
     <string name="home_hold_menu_add_widget">Widgets</string>
+    <string name="home_hold_menu_unlock">Destravar Início</string>
     <string name="home_hold_menu_float_terminal">Terminal flutuante</string>
     <string name="home_hold_menu_wallpaper">Papel de parede</string>
     <string name="home_hold_menu_settings">Configurações</string>

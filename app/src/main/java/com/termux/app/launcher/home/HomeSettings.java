@@ -48,7 +48,8 @@ public final class HomeSettings {
     public static final String KEY_PAGE_INDICATOR = "app_launcher_home_page_indicator";
 
     /** Settings › Home › Lock Home layout. Off: Home as it was. */
-    public static final String KEY_LAYOUT_LOCKED = "app_launcher_home_layout_locked";
+    public static final String KEY_LAYOUT_LOCKED =
+        com.termux.shared.termux.settings.registry.SettingDeclarations.HOME_LOCK_LAYOUT.key;
 
     /** Settings › Home › Folders: a {@code HomeFolderDensity} value. */
     public static final String KEY_FOLDER_DENSITY = "app_launcher_home_folder_density";

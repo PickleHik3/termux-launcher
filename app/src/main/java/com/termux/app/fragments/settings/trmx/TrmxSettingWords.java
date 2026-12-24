@@ -35,6 +35,8 @@ final class TrmxSettingWords {
     static {
         put(SettingDeclarations.HOME_AI_PAGE.id, R.string.setting_home_ai_page_name,
             R.string.setting_home_ai_page_line);
+        put(SettingDeclarations.HOME_LOCK_LAYOUT.id, R.string.settings_home_layout_locked_title,
+            R.string.settings_home_layout_locked_summary);
         put(SettingDeclarations.HOME_LABELS.id, R.string.settings_home_labels_title,
             R.string.settings_home_labels_summary);
         put(SettingDeclarations.HOME_LABEL_SIZE.id, R.string.appearance_row_label_size,
