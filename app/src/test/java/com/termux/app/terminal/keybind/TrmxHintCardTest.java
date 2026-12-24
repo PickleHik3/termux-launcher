@@ -48,18 +48,18 @@ public class TrmxHintCardTest {
             @Override public boolean hasSelectedText() { return false; }
         };
 
-    private static final KeybindHintModel.Labels LABELS = (tool, label) ->
+    private static final TrmxHintCard.Labels LABELS = (tool, label) ->
         label != null ? label : tool;
 
     @Before public void setUp() { TerminalBindingConfigTesting.reset(); }
     @After public void tearDown() { TerminalBindingConfigTesting.reset(); }
 
     /** The live resolver under Trmx with {@code file} as the user's bindings (null for none). */
-    private static KeybindHintPresenter.Hints trmx(@Nullable String file) {
+    private static TrmxHintCardPresenter.Hints trmx(@Nullable String file) {
         TerminalKeyBindingResolver.getInstance();
         if (file != null) TerminalBindingConfigTesting.install(file);
         TerminalKeyBindingResolver.setLeader(Leader.TRMX_KEY);
-        return new KeybindHintPresenter.Hints() {
+        return new TrmxHintCardPresenter.Hints() {
             @NonNull @Override
             public Map<String, TerminalKeyBindingResolver.Hint> hintsForPrefix(@NonNull String prefix) {
                 return TerminalKeyBindingResolver.getInstance().hintsForPrefix(prefix, CONTEXT);
@@ -71,7 +71,7 @@ public class TrmxHintCardTest {
         };
     }
 
-    private static List<TrmxHintCard.Section> card(KeybindHintPresenter.Hints hints) {
+    private static List<TrmxHintCard.Section> card(TrmxHintCardPresenter.Hints hints) {
         return TrmxHintCard.build(
             hints.hintsForPrefix(TerminalKeyBindingResolver.LEADER_HINT_PREFIX),
             hints.hintsForPrefix(TerminalKeyBindingResolver.LEADER_HINT_PREFIX + "shift+"), LABELS);
@@ -223,7 +223,7 @@ public class TrmxHintCardTest {
         @Override public boolean isShowing() { return showing; }
     }
 
-    private static final class FakeClock implements KeybindHintPresenter.Scheduler {
+    private static final class FakeClock implements TrmxHintCardPresenter.Scheduler {
         final List<Runnable> pending = new ArrayList<>();
 
         @Override public void postDelayed(@NonNull Runnable runnable, long delayMs) {
@@ -545,7 +545,7 @@ public class TrmxHintCardTest {
         int barTop = 1530;
         TrmxHintCardView view = new TrmxHintCardView(app, host(sheets(app, 1080, 2412), 110, barTop, true,
             new ArrayList<>()));
-        KeybindHintPresenter.Hints hints = trmx(null);
+        TrmxHintCardPresenter.Hints hints = trmx(null);
         TrmxHintCardPresenter presenter = new TrmxHintCardPresenter(view, new FakeClock(), hints, LABELS);
         presenter.setTrmxKeyHeld(true);
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();

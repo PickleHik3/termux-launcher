@@ -8,7 +8,6 @@ import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.View;
 
-import com.termux.app.launcher.home.HomePageTransition;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -47,7 +46,7 @@ public class WidgetPaneNeighbourPageTest {
             @Override public void captureWidgetSurfaceOrigin() { }
             @Override public void restoreWidgetSurfaceOrigin() { }
         });
-        pane.setPageMotion(HomePageTransition.SLIDE, 1f);
+        pane.setPageMotion(1f);
         controller.setCurrentPage(0);
         shadowOf(Looper.getMainLooper()).idle();
     }
@@ -105,29 +104,6 @@ public class WidgetPaneNeighbourPageTest {
         float shift = pane.contentShiftFraction() * w;
         assertEquals(shift - w, leaving.getTranslationX(), 1f);
         assertEquals(shift, pane.grid().getTranslationX(), 1f);
-    }
-
-    @Test public void theSinkingPageStandsUnderTheGridByChildOrderAndNoZ() {
-        setUp();
-        int w = pane.getWidth();
-        float y = pane.getHeight() / 2f;
-        float x0 = w * 7f / 8f;
-        touch(MotionEvent.ACTION_DOWN, 1000L, x0, y);
-        touch(MotionEvent.ACTION_MOVE, 1016L, x0 - w / 4f, y + 1);
-        WidgetGridView layer = pane.neighbourGrid();
-        assertNotNull(layer);
-        assertEquals(0f, layer.getTranslationZ(), 0f);
-        assertTrue("over the grid while it slides",
-            pane.indexOfChild(layer) > pane.indexOfChild(pane.grid()));
-        pane.placeNeighbour(layer, true);
-        assertTrue("under the grid while it sinks",
-            pane.indexOfChild(layer) < pane.indexOfChild(pane.grid()));
-        assertEquals(0f, layer.getTranslationZ(), 0f);
-        pane.placeNeighbour(layer, true);
-        assertTrue(pane.indexOfChild(layer) < pane.indexOfChild(pane.grid()));
-        pane.placeNeighbour(layer, false);
-        assertTrue(pane.indexOfChild(layer) > pane.indexOfChild(pane.grid()));
-        assertSame(pane, layer.getParent());
     }
 
     @Test public void slideKeepsTheGridTheFloatsAndTheNeighbourInLockstepFromTheFirstMove() {

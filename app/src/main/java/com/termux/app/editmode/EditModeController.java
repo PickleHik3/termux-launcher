@@ -259,7 +259,7 @@ public final class EditModeController {
      * cap). A host that is not a GlassHost leaves them on the solid sheet fill.
      */
     public interface GlassHost extends Host {
-        /** The sheets' glass for a sheet's view, or null for the solid fill (Trmx off). */
+        /** The sheets' glass for a sheet's view, or null for the solid fill. */
         @Nullable
         com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass();
     }

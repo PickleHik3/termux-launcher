@@ -2,8 +2,6 @@ package com.termux.app.terminal;
 
 import android.app.Application;
 import android.os.Build;
-import android.view.KeyEvent;
-import android.widget.LinearLayout;
 
 import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.terminal.TerminalSession;
@@ -934,7 +932,6 @@ public class TerminalActionDispatcherTest {
         FakeTerminalHost host = attach();
         host.currentSession = session();
         host.sessions.rows.add(host.currentSession);
-        host.layoutPolicy = "fat";
         host.sessionName = "work";
         host.wallpaperEnabled = true;
         host.cursorTrailEnabled = true;
@@ -947,9 +944,8 @@ public class TerminalActionDispatcherTest {
         assertEquals(0, state.getInt("visiblePanes"));
         assertEquals(0, state.getInt("floatingPanes"));
         assertFalse(state.getBoolean("focusedPaneFloating"));
-        assertEquals("a Workspace has no windows", 0, state.getInt("windows"));
+        assertEquals("no pane is open", 0, state.getInt("windows"));
         assertEquals(-1, state.getInt("currentWindow"));
-        assertEquals("fat", state.getString("paneLayout"));
         assertTrue(state.getBoolean("wallpaperEnabled"));
         assertTrue(state.getBoolean("cursorTrailEnabled"));
         assertNotNull(state.getJSONObject("performance").getJSONObject("windowFrames"));
@@ -958,14 +954,12 @@ public class TerminalActionDispatcherTest {
     }
 
     @Test
-    public void terminalStateOmitsALayoutThatIsNotRetainedAndCanResetTheMetrics() throws Exception {
+    public void terminalStateOmitsASessionNameThereIsNoneOfAndCanResetTheMetrics() throws Exception {
         FakeTerminalHost host = attach();
-        host.layoutPolicy = null;
         host.sessionName = null;
 
         JSONObject state = dispatcher.execute("terminal.state",
             new JSONObject().put("resetPerformance", true));
-        assertFalse(state.has("paneLayout"));
         assertFalse(state.has("windowSessionName"));
         assertTrue(host.called("resetTerminalPerformanceMetrics"));
     }

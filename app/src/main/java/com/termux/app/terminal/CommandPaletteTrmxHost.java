@@ -10,8 +10,7 @@ import com.termux.app.launcher.AppOpen;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
 /**
- * What the palette asks of the place it opens over: the Trmx desktop and its control bar, or, with
- * Trmx off, v1's wall (no bar: the palette stands on its own glass). How an app opens there, what is
+ * What the palette asks of the place it opens over: the desktop and its control bar. How an app opens there, what is
  * in front, where the bar stands, the keyboard it types on and the glass it wears; the place's own
  * rows ask {@link CommandPalettePlaceHost}. Every method
  * defaults to doing nothing, so the palette builds and tests without the activity; the activity
@@ -35,11 +34,6 @@ public interface CommandPaletteTrmxHost extends CommandPalettePlaceHost {
 
     /** Opens the drawer sheet (All apps). */
     default void openDrawer() { }
-
-    /** Whether the Trmx desktop is on; off, Home is v1's wall ({@link CommandPalettePlaceRows}). */
-    default boolean desktopOn() {
-        return false;
-    }
 
     /**
      * The kind of window in front: the terminal's own actions are offered over a terminal pane
@@ -71,15 +65,14 @@ public interface CommandPaletteTrmxHost extends CommandPalettePlaceHost {
     default void paletteShown(boolean shown) { }
 
     /**
-     * What the palette's words are solved on where its card rests under Trmx, whose raised glass
-     * is clear; null to solve them on the glass's tint ({@link CommandPaletteView#setInkGround}).
+     * What the palette's words are solved on where its card rests, whose raised glass is clear; null to solve them on the glass's tint ({@link CommandPaletteView#setInkGround}).
      */
     @Nullable
     default CommandPaletteView.InkGround inkGround() {
         return null;
     }
 
-    /** The glass the palette wears under Trmx, or null for v1's (the keyboard's). */
+    /** The glass the palette wears, or null before the look is up (then the keyboard's). */
     @Nullable
     default Material material() {
         return null;

@@ -2626,10 +2626,6 @@
     <string name="palette_category_home">Home</string>
     <string name="palette_category_linux_apps">Linux apps</string>
     <string name="palette_category_windows">Windows</string>
-    <string name="palette_home_open_terminal">Open terminal here</string>
-    <string name="palette_home_open_terminal_hint">A terminal floating over this page</string>
-    <string name="palette_home_go_to_terminal">Go to Terminal</string>
-    <string name="palette_home_go_to_terminal_hint">Slide over to your windows</string>
     <string name="dock_run_strip_attention">%1$s, needs attention</string>
     <!-- The Drawer tile (#97), spoken: it opens the app drawer; hold to move it. -->
     <string name="dock_drawer_tile">All apps</string>
@@ -2640,8 +2636,6 @@
     <string name="minimised_pill_unnamed">minimised window</string>
     <string name="palette_home_add_widget_hint">Place a widget on this page</string>
     <string name="palette_jump_window_unnamed">Window %1$d</string>
-    <string name="palette_jump_window">Window %1$d</string>
-    <string name="palette_jump_window_current">Window %1$d · current</string>
     <string name="palette_window_row">Workspace %1$d</string>
     <string name="palette_window_row_current">Workspace %1$d · in front</string>
     <string name="palette_window_in_workspace">%1$s · Workspace %2$d</string>

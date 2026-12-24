@@ -50,9 +50,9 @@ public class TerminalActionDispatcherTrmxWindowsTest {
         first = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
         second = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
         stack.clear();
-        stack.add(new TrmxPanes.Pane(1, "Workspace 1", "fish", "shell", true, first));
-        stack.add(new TrmxPanes.Pane(4, "Workspace 2", "htop", "shell", false, second));
-        stack.add(new TrmxPanes.Pane(7, "Workspace 2", "Firefox", "linux_app", false, null));
+        stack.add(new TrmxPanes.Pane(1, "Workspace 1", "fish", "shell", true, false, first));
+        stack.add(new TrmxPanes.Pane(4, "Workspace 2", "htop", "shell", false, true, second));
+        stack.add(new TrmxPanes.Pane(7, "Workspace 2", "Firefox", "linux_app", false, false, null));
         host.trmxPanes = new TrmxPanes() {
             @NonNull @Override public List<Pane> panes() {
                 return new ArrayList<>(stack);
@@ -107,6 +107,23 @@ public class TerminalActionDispatcherTrmxWindowsTest {
         assertEquals(4, windows.getJSONObject(1).getJSONArray("panes").getJSONObject(0).getLong("window"));
         assertEquals(0, windows.getJSONObject(2).getJSONArray("panes").length());
         assertEquals(first.mHandle, result.getString("activePane"));
+    }
+
+    /** They were all zero since the stack took the windows over: the counts still read the old row. */
+    @Test public void terminalStateCountsTheStacksPanes() throws JSONException {
+        JSONObject state = dispatcher.execute("terminal.state", new JSONObject());
+        assertEquals(3, state.getInt("windows"));
+        assertEquals(0, state.getInt("currentWindow"));
+        assertEquals("the panes of the Workspace in front", 1, state.getInt("visiblePanes"));
+        assertEquals(0, state.getInt("floatingPanes"));
+
+        stack.set(0, new TrmxPanes.Pane(1, "Workspace 1", "fish", "shell", false, false, first));
+        stack.set(1, new TrmxPanes.Pane(4, "Workspace 2", "htop", "shell", true, true, second));
+        state = dispatcher.execute("terminal.state", new JSONObject());
+        assertEquals(1, state.getInt("currentWindow"));
+        assertEquals(2, state.getInt("visiblePanes"));
+        assertEquals(1, state.getInt("floatingPanes"));
+        assertTrue(state.getBoolean("focusedPaneFloating"));
     }
 
     @Test public void windowFocusTakesAStackWindowId() throws JSONException {

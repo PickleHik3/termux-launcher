@@ -107,7 +107,6 @@ class FakeTerminalHost implements TerminalHost {
     boolean equalizePaneLayoutResult = true;
     boolean rotatePaneLayoutResult = true;
     boolean moveFocusedPaneToEdgeResult = true;
-    @Nullable String layoutPolicy = "grid";
 
     // Sessions and windows
     boolean cloneCurrentBrowserSessionResult = true;
@@ -515,10 +514,6 @@ class FakeTerminalHost implements TerminalHost {
         return goToWallPageResult;
     }
 
-    @Override @Nullable public String activePaneLayoutPolicy() {
-        return layoutPolicy;
-    }
-
     // --- Shells ---
 
     @Override @Nullable public TermuxService service() {
@@ -582,9 +577,9 @@ class FakeTerminalHost implements TerminalHost {
     @Nullable String tilingTakes;
 
     /** The stack's windows the window routes read under Trmx; null for v1's row. */
-    @Nullable TrmxPanes trmxPanes;
+    @NonNull TrmxPanes trmxPanes = TrmxPanes.NONE;
 
-    @Override @Nullable public TrmxPanes trmxPanes() {
+    @Override @NonNull public TrmxPanes trmxPanes() {
         return trmxPanes;
     }
 

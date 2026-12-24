@@ -122,7 +122,7 @@ public final class WallpaperFrostPainter {
      * a Workspace's) laid in its overlay on first use, as a bar's glass lays it over its frost:
      * the stored frame is the raw wallpaper. A Live picture standing over the frost records the
      * ground itself and covers this one; the planes that close their picture for the frost (the
-     * terminal sheet, the palette off Trmx) show it, Live blur or not.
+     * terminal sheet) show it, Live blur or not.
      */
     @NonNull
     private Slot groundedSlot(@NonNull ImageView frost, @NonNull String tag) {

@@ -361,7 +361,7 @@ public class WidgetPanePagingTest {
 
     @Test public void aTapOnAWidgetIsNotClaimedAndTwoTapsAreNoDoubleTap() {
         Fixture fixture = new Fixture();
-        fixture.pane.setExtraGestures(true, false);
+        fixture.pane.setDoubleTapWatched(true);
         View cell = widgetCell(fixture);
         int[] at = insideCell(fixture, cell, 0.5f, 0.5f);
         fixture.tap(at[0], at[1], 1000L);
