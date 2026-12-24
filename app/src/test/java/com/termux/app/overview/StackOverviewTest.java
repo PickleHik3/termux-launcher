@@ -82,6 +82,9 @@ public class StackOverviewTest {
     private float mCornerPx = -1f;
     private float mGlassRadiusPx = -1f;
 
+    /** How the sheet comes and goes; null, at once. */
+    @Nullable private com.termux.app.chrome.GlassMotion mMotion;
+
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout root = new FrameLayout(activity);
@@ -103,6 +106,7 @@ public class StackOverviewTest {
             @NonNull @Override public TilingStack stack() { return mStack; }
             @Nullable @Override public String titleOf(long paneId) { return mTitles.get(paneId); }
             @Override public boolean wakeLockHeld() { return mAwake; }
+            @Nullable @Override public com.termux.app.chrome.GlassMotion motion() { return mMotion; }
             @Override public long wakeLockPane() { return mAwakePane; }
             @Override public void openEditMode() { mAsked.add("edit"); }
             @Override public int cutoutClearPx(int cutoutPx) { return cutoutPx; }
@@ -503,6 +507,36 @@ public class StackOverviewTest {
         mController.close();
         assertAtRest();
         assertFalse("Back with it closed is not spent", mController.onBack());
+    }
+
+    /** The sheet built while the finger was down shows what is there as it lifts, not as it landed. */
+    @Test public void aSheetMadeReadyShowsWhatChangedSince() {
+        mController.prepareOpen();
+        // The main thread falls idle only behind a message.
+        new android.os.Handler(Looper.getMainLooper()).post(() -> {});
+        idle();
+        mTitles.put(mThird, "htop");
+        mStack.close(mFirst);
+        mController.open();
+        idle();
+        assertNotNull(text("htop"));
+        assertEquals(1, described("Terminal in Workspace 1").size());
+    }
+
+    /** On its way out the sheet is closed already: a tap goes to what is under it, and it is gone at the end. */
+    @Test public void aSheetOnItsWayOutTakesNoTouch() {
+        mMotion = com.termux.app.chrome.GlassMotion.CLASSIC;
+        mController.open();
+        idle();
+        View leaving = mSheets.getChildAt(0);
+        assertTrue(mController.onBack());
+        assertFalse(mController.isOpen());
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 200f, 300f, 0);
+        assertFalse(leaving.dispatchTouchEvent(down));
+        down.recycle();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+        assertEquals(0, mSheets.getChildCount());
     }
 
     // ---- the look (terl-integration-1) ----------------------------------------------------------

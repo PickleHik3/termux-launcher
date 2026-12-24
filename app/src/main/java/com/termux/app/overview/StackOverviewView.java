@@ -260,10 +260,13 @@ final class StackOverviewView extends FrameLayout {
             }
         });
         mSheet.setClipToOutline(true);
-        // The glass is cut for the sheet where it stands, once it has a size; posted, never in the pass.
+        // The glass is cut for the sheet where it stands, once it has a size: after the pass, and
+        // before the frame it ends in draws, so none shows the sheet without it.
         mSheet.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (look.glass == null || (r - l == or - ol && b - t == ob - ot && t == ot)) return;
-            v.post(() -> {
+            if (look.glass == null || mCuttingGlass || (r - l == or - ol && b - t == ob - ot && t == ot)) return;
+            mCuttingGlass = true;
+            com.termux.app.window.FirstLayout.beforeNextDraw(mSheet, () -> {
+                mCuttingGlass = false;
                 Drawable glass = look.glass.glass(corner, mSheet);
                 if (glass != null) mSheet.setBackground(glass);
             });
@@ -309,10 +312,72 @@ final class StackOverviewView extends FrameLayout {
     /** One scroll step a frame's time apart: a plain post, not a frame hook (those are the pipeline's). */
     static final long EDGE_TICK_MS = 16L;
 
+    /** The sheet's glass is cut before the next draw. */
+    private boolean mCuttingGlass;
+
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        // Added after the window's insets went out: ask for them once.
-        ViewCompat.requestApplyInsets(this);
+        // Added after the window's insets went out: read as they stand. Asking for them again
+        // would hand them to the whole window, a pass over every surface in the sheet's first frame.
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(this);
+        if (insets != null) ViewCompat.dispatchApplyWindowInsets(this, insets);
+        else ViewCompat.requestApplyInsets(this);
+    }
+
+    /** The sheet comes up from the bar's side, as {@code motion} brings a glass card in; null puts it there at once. */
+    void arrive(@Nullable com.termux.app.chrome.GlassMotion motion) {
+        if (motion == null) return;
+        // Its size is known once it is laid out; until then nothing of it shows.
+        mSheet.setAlpha(0f);
+        com.termux.app.window.FirstLayout.beforeNextDraw(mSheet, () -> {
+            if (mLeaving) return;
+            standOnBar();
+            com.termux.app.chrome.GlassMotionPlayer.enter(mSheet, motion, null);
+        });
+    }
+
+    /** Whether the sheet is on its way out: no touch of it counts any more. */
+    private boolean mLeaving;
+
+    /**
+     * The sheet goes as {@code motion} takes a glass card out, then this screen leaves its parent;
+     * null at once.
+     *
+     * @return whether it plays that motion: false where the screen is gone already
+     */
+    boolean leave(@Nullable com.termux.app.chrome.GlassMotion motion) {
+        mLeaving = true;
+        clearFocus();
+        setFocusable(false);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        // Out of sight already (a Home press faded it with the rest): nothing to play.
+        if (motion == null || getAlpha() <= 0f || !isAttachedToWindow() || !isLaidOut()) {
+            removeFromParent();
+            return false;
+        }
+        standOnBar();
+        com.termux.app.chrome.GlassMotionPlayer.exit(mSheet, motion, this::removeFromParent);
+        return true;
+    }
+
+    private void removeFromParent() {
+        if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
+    }
+
+    /** The sheet grows from, and shrinks to, the edge it stands on. */
+    private void standOnBar() {
+        mSheet.setPivotX(mSheet.getWidth() / 2f);
+        mSheet.setPivotY(mSheet.getHeight());
+    }
+
+    /** Every card wears its pane's picture as it is now. */
+    void refreshPictures() {
+        for (RowViews views : mRows) {
+            for (int c = 0; c < views.faces.size(); c++) {
+                if (views.models.get(c).paneId >= 0L)
+                    views.faces.get(c).setPicture(mListener.picture(views.models.get(c).paneId));
+            }
+        }
     }
 
     /** What the control bar takes of the screen's edges (left, right, bottom); the sheet stands clear. */
@@ -332,6 +397,8 @@ final class StackOverviewView extends FrameLayout {
     }
 
     @Override public boolean dispatchTouchEvent(@NonNull android.view.MotionEvent event) {
+        // On its way out the screen under it takes the touches.
+        if (mLeaving) return false;
         if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) mTouched = true;
         return super.dispatchTouchEvent(event);
     }
@@ -444,6 +511,7 @@ final class StackOverviewView extends FrameLayout {
 
     /** The saved Workspaces arrived (#431), or changed. */
     void setSaved(@NonNull List<SavedCard> saved) {
+        if (SavedCard.alike(saved, mSaved)) return;
         mSaved = new ArrayList<>(saved);
         if (mModel != null) rebuild();
     }

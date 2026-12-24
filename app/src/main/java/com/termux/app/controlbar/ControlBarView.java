@@ -365,6 +365,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         default void onOverviewAsked() {
         }
 
+        /** A finger went down where its tap is {@link #onOverviewAsked}: Overview may be made ready. */
+        default void onOverviewPressed() {
+        }
+
         /** A hold on mark {@code index} of a Workspace, whose cell is {@code cell} in the bar: its pane's menu (#425). */
         default void onMarkHeld(int index, @NonNull Rect cell) {
         }
@@ -6740,6 +6744,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 } else if (!mMarksMore.isEmpty() && mMarksMore.contains(x, y)) {
                     // The "+n" after a Dock item's window marks: the Switcher lists them all.
                     mTouch = TOUCH_MARKS_MORE;
+                    mListener.onOverviewPressed();
                 } else if (!mSwipeNavigates && onMarkRow(x, y)) {
                     // The marks' empty room steps panes sideways only while a swipe on the Dock
                     // does not move: with it on, empty room is the Dock's like any other.
@@ -6794,6 +6799,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     // own, its hold and its tap on the front station are the badge's.
                     mTouch = TOUCH_BADGE;
                     mDownOnBadge = true;
+                    if (mOverviewTap) mListener.onOverviewPressed();
                     if (mReelOn) reelDown(x, y);
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else {

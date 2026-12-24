@@ -545,6 +545,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         void openOverview();
     }
 
+    /** Makes Overview ready: run as a finger comes down where a tap opens it. */
+    @NonNull private Runnable mOverviewAhead = () -> { };
+
+    public void setOverviewAhead(@NonNull Runnable prepare) {
+        mOverviewAhead = prepare;
+    }
+
     /** Whether the weather waits for the phone's location to be allowed, and what asks for it. */
     @NonNull private java.util.function.BooleanSupplier mWeatherNeedsLocation = () -> false;
     @NonNull private Runnable mWeatherLocationAsk = () -> { };
@@ -4376,6 +4383,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onOverviewAsked() {
         mHost.openOverview();
+    }
+
+    @Override
+    public void onOverviewPressed() {
+        mOverviewAhead.run();
     }
 
     @Override

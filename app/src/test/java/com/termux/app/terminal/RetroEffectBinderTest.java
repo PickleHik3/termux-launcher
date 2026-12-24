@@ -440,4 +440,45 @@ public class RetroEffectBinderTest {
         assertEquals("and its own lines on Home", rest + 2, binder.mWraps);
         assertEquals("nothing left for the glass", 0xFFFFFFFF, binder.glassTint());
     }
+
+    /**
+     * A pane riding the keyboard keeps its one picture through a frame, or a finger, that stands
+     * still on the way, and has its own again once it has landed.
+     */
+    @Test
+    public void aTravellingPaneHoldsItsPictureThroughAStop() {
+        RetroVeilView veil = veil();
+        veil.setLook(PaneRetroStyle.CRT, 1f);
+        veil.setShare(1f);
+        boolean[] held = {false};
+        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
+            @Override public float card(@NonNull View view, @NonNull float[] rect) {
+                return whole.card(view, rect);
+            }
+
+            @Override public boolean carries() {
+                return true;
+            }
+
+            @Override public void carry(boolean on, @NonNull float[] by) {
+                held[0] = on;
+            }
+        });
+        binder.setStyle(PaneRetroStyle.CRT);
+        int rest = binder.mWraps;
+        binder.setTravels(true);
+        assertTrue("held before it has moved", held[0]);
+        pane.setTranslationY(40f);
+        binder.refresh();
+        settle();
+        binder.refresh();
+        assertTrue("held through the stop", held[0]);
+        assertEquals("one picture", rest + 1, binder.mWraps);
+        pane.setTranslationY(0f);
+        binder.setTravels(false);
+        binder.refresh();
+        settle();
+        assertFalse(held[0]);
+        assertEquals(rest + 2, binder.mWraps);
+    }
 }

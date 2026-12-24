@@ -43,6 +43,38 @@ final class LayersUnderOverview {
     }
 
     /**
+     * {@link #hide} over {@code ms}, beside an Overview that fades in over the same time, from
+     * wherever the last {@link #fadeBack} has them.
+     */
+    void fadeAway(@Nullable View pages, @Nullable View chrome, long ms) {
+        hold(pages, chrome);
+        for (View layer : mLayers) {
+            if (layer != null) fade(layer, 0f, ms, null);
+        }
+        if (pages != null) covering(true);
+    }
+
+    /** {@link #restore} over {@code ms}, beside an Overview that fades out. */
+    void fadeBack(long ms) {
+        if (!mHeld) return;
+        covering(false);
+        boolean fades = false;
+        for (int i = 0; i < mLayers.length; i++) {
+            if (mLayers[i] == null) continue;
+            // They end together: the first to end puts both at rest.
+            fade(mLayers[i], mRestAlpha[i], ms, this::restore);
+            fades = true;
+        }
+        if (!fades) restore();
+    }
+
+    private static void fade(@NonNull View layer, float to, long ms, @Nullable Runnable then) {
+        layer.animate().cancel();
+        layer.animate().alpha(to).setDuration(ms).withEndAction(then)
+            .setInterpolator(com.termux.app.chrome.GlassMotionPlayer.showing()).start();
+    }
+
+    /**
      * Overview is part way in, swiped past the first page (#356): the pages show at their own
      * alpha, sliding beside it, and the chrome at {@code chromeShown} (0 to 1) of its own, going
      * as Overview covers it. Remembers each layer's alpha the first time. Per frame: alpha only.
@@ -77,7 +109,9 @@ final class LayersUnderOverview {
         for (int i = 0; i < mLayers.length; i++) {
             View layer = mLayers[i];
             mLayers[i] = null;
-            if (layer != null) layer.setAlpha(mRestAlpha[i]);
+            if (layer == null) continue;
+            layer.animate().cancel();
+            layer.setAlpha(mRestAlpha[i]);
         }
     }
 }

@@ -31278,6 +31278,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mDesktop.goTo(place);
         }
         @NonNull @Override public com.termux.app.overview.OverviewLook look() { return overviewLook(); }
+        @Nullable @Override public com.termux.app.chrome.GlassMotion motion() {
+            return isReducedMotionEnabled() ? null : com.termux.app.chrome.GlassMotion.of(mPreferences);
+        }
 
         // Its title, else the program running in it, else its folder: never a bare "Terminal".
         @Nullable @Override public String titleOf(long windowId) {
@@ -33821,6 +33824,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.attachQuickReply(this, new QuickReplyHost());
         mControlBar.setWeatherLocation(this::weatherNeedsLocation, this::askWeatherLocation);
         mControlBar.setNotificationsOpener(this::openDockNotifications);
+        mControlBar.setOverviewAhead(() -> overview().prepareOpen());
         mControlBar.setEditDock(this::openDockEditor);
         mControlBar.setCueStore(new com.termux.app.controlbar.DockCue.Store() {
             @Nullable @Override public String read() {
