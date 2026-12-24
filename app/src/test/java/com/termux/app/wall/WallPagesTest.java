@@ -183,17 +183,11 @@ public class WallPagesTest {
     }
 
     @Test
-    public void renameAndBind() {
+    public void renameTrimsAndANullOrBlankNameGoesBackToTheDefault() {
         WallPages p = ok(three().rename(1, "  Work "));
         assertEquals("Work", p.page(1).name);
         assertNull(ok(p.rename(1, "  ")).page(1).name);
         assertNull(ok(p.rename(1, null)).page(1).name);
-        WallPages d = ok(three().add(PageKind.DISPLAY, WallPages.END, null));
-        int id = d.pages().get(3).id;
-        assertEquals("gimp", ok(d.bind(id, "gimp")).page(id).binding);
-        assertNull(ok(ok(d.bind(id, "gimp")).bind(id, null)).page(id).binding);
-        assertEquals(Error.BINDING_NOT_DISPLAY, d.bind(1, "gimp").error);
-        assertEquals(Error.UNKNOWN_PAGE, d.bind(99, "gimp").error);
     }
 
     @Test
@@ -287,7 +281,8 @@ public class WallPagesTest {
         assertEquals(4, two.routeLinuxApp(null, 1).pageId);
 
         // Every Display page bound: a new one, after the current page.
-        WallPages bound = ok(two.bind(4, "krita"));
+        WallPages bound = ok(ok(three().add(PageKind.DISPLAY, WallPages.END, "krita"))
+            .add(PageKind.DISPLAY, 4, "gimp"));
         assertEquals("add after 5", bound.routeLinuxApp("blender", 5).toString());
         // A pending page does not count.
         WallPages gone = ok(two.remove(5));
@@ -487,14 +482,14 @@ public class WallPagesTest {
 
     @Test
     public void aDisplayPageAddedBesideADisplayPageStaysWhereItWasAsked() {
-        // [H1][D2][H3][T4]: the drawer on D2 adds right after D2.
-        WallPages p = wall(PageKind.HOME, PageKind.DISPLAY, PageKind.HOME, PageKind.TERMINAL);
-        WallPages bound = ok(p.bind(2, "gimp"));
-        WallPages.Route route = bound.routeLinuxApp("krita", 2);
-        assertEquals(2, route.addAfterId);
+        // [H1][D4][H2][T3]: the drawer on D4 adds right after D4.
+        WallPages bound = ok(wall(PageKind.HOME, PageKind.HOME, PageKind.TERMINAL)
+            .add(PageKind.DISPLAY, 1, "gimp"));
+        WallPages.Route route = bound.routeLinuxApp("krita", 4);
+        assertEquals(4, route.addAfterId);
         Result added = route.addTo(bound);
         assertTrue(added.ok());
-        assertEquals(java.util.Arrays.asList(1, 2, 5, 3, 4), ids(added.pages));
+        assertEquals(java.util.Arrays.asList(1, 4, 5, 2, 3), ids(added.pages));
         assertEquals(2, added.toIndex);
         assertTrue(adjacentDisplays(added.pages));
         // At the end beside a last Display page: still last.
@@ -533,8 +528,6 @@ public class WallPagesTest {
         assertNull(WallPagesMigration.seed("workspace", 0, "home", 2).assistant());
         assertEquals(Error.BINDING_NOT_DISPLAY,
             three().add(PageKind.ASSISTANT, 1, "gimp").error);
-        WallPages p = ok(three().add(PageKind.ASSISTANT, 1, null));
-        assertEquals(Error.BINDING_NOT_DISPLAY, p.bind(p.assistant().id, "gimp").error);
     }
 
     @Test

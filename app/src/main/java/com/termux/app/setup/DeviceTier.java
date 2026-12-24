@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * <ul>
  * <li>LOW: RAM under 4.5 GB; or a GPU / SoC on the virgl freeze tables of
  *     {@link X11GpuProbe} (Mali-G52, MT6768); or a SoC on the short low list below.</li>
- * <li>HIGH: RAM of 8 GB or more and not LOW.</li>
+ * <li>HIGH: RAM of 8 GB or more, not LOW, and a GPU that is not {@link #modestGpu}.</li>
  * <li>MID: everything else.</li>
  * </ul>
  * The RAM is the phone's advertised class (an "8 GB" phone reports about 7.4 GB of total memory),
@@ -48,6 +48,9 @@ final class DeviceTier {
     /** Exynos 850, and the 1xxx line up to the 1280. */
     private static final Pattern EXYNOS = Pattern.compile("exynos\\s*-?(\\d{3,4})");
 
+    private static final Pattern ADRENO = Pattern.compile("adreno\\D*(\\d{3})");
+    private static final Pattern MODEST_MALI = Pattern.compile("mali-(t\\d|g(31|51|52|57)(?!\\d))");
+
     private DeviceTier() {}
 
     /**
@@ -68,7 +71,21 @@ final class DeviceTier {
         for (String bad : X11GpuProbe.knownFreezePlatforms())
             if (platform.contains(bad)) return Tier.LOW;
         if (onLowList(platform)) return Tier.LOW;
-        return ramBytes >= HIGH_RAM_BYTES ? Tier.HIGH : Tier.MID;
+        return ramBytes >= HIGH_RAM_BYTES && !modestGpu(renderer) ? Tier.HIGH : Tier.MID;
+    }
+
+    /**
+     * The GPUs of budget phones, however much RAM they come with: Adreno below 630 and the 702,
+     * Mali-T, G31, G51, G52 and G57, and PowerVR before the DXT series.
+     */
+    private static boolean modestGpu(@NonNull String renderer) {
+        Matcher adreno = ADRENO.matcher(renderer);
+        if (adreno.find()) {
+            int number = Integer.parseInt(adreno.group(1));
+            return number < 630 || number == 702;
+        }
+        return MODEST_MALI.matcher(renderer).find()
+            || renderer.contains("powervr") && !renderer.contains("dxt");
     }
 
     private static boolean onLowList(@NonNull String platform) {

@@ -35,7 +35,7 @@ public final class WallPages {
 
     /** What an accepted edit did. */
     public enum ChangeType {
-        NONE, ADDED, MOVED, REMOVAL_PENDING, UNDONE, REMOVAL_COMMITTED, HOME_SET, RENAMED, BOUND,
+        NONE, ADDED, MOVED, REMOVAL_PENDING, UNDONE, REMOVAL_COMMITTED, HOME_SET, RENAMED,
         HOMES_DETACHED, HOMES_ATTACHED, MADE_PERMANENT
     }
 
@@ -46,7 +46,7 @@ public final class WallPages {
      * One page: an id never reused, a kind, a name (null = default), a Display binding, and
      * whether it is <em>temporary</em>: a Display page a drawer launch put up because the wall had
      * none to run on (ADR 0015's 2026-11-04 amendment). A temporary page is on the wall while its
-     * display runs, is not listed in Edit pages, and goes when the display or its app stops.
+     * display runs, and goes when the display or its app stops.
      */
     public static final class Page {
         public final int id;
@@ -72,8 +72,6 @@ public final class WallPages {
         }
 
         Page withName(@Nullable String value) { return new Page(id, kind, value, binding, temporary); }
-
-        Page withBinding(@Nullable String value) { return new Page(id, kind, name, value, temporary); }
 
         Page permanent() { return new Page(id, kind, name, binding, false); }
 
@@ -261,34 +259,11 @@ public final class WallPages {
         return null;
     }
 
-    /** The pages Edit pages lists: those on the wall without the temporary ones. */
-    @NonNull
-    public List<Page> listedPages() {
-        List<Page> out = new ArrayList<>();
-        for (Page p : pages()) if (!p.temporary) out.add(p);
-        return Collections.unmodifiableList(out);
-    }
-
     /** The temporary Display page on the wall; null when there is none. */
     @Nullable
     public Page temporaryDisplay() {
         for (Page p : pages()) if (p.temporary && p.kind == PageKind.DISPLAY) return p;
         return null;
-    }
-
-    /**
-     * The index on the wall of the page Edit pages shows at {@code listedIndex} (temporary pages
-     * are not shown there); the last index when {@code listedIndex} is past the listed pages.
-     */
-    public int wallIndexOfListed(int listedIndex) {
-        List<Page> visible = pages();
-        int n = 0;
-        for (int i = 0; i < visible.size(); i++) {
-            if (visible.get(i).temporary) continue;
-            if (n == listedIndex) return i;
-            n++;
-        }
-        return visible.size() - 1;
     }
 
     // ---- cells and named targets ----------------------------------------------------------
@@ -363,25 +338,7 @@ public final class WallPages {
     }
 
     /**
-     * Edit pages' "Add display": a lasting unbound Display page. A temporary one is made lasting
-     * where it stands (its app stays on it); else a lasting unbound one already on the wall is
-     * the answer (NONE); else a new one goes after {@code afterId} (the end when that page is
-     * not on the wall).
-     */
-    @NonNull
-    public Result addDisplayPage(int afterId) {
-        Page temporary = temporaryDisplay();
-        if (temporary != null) return makePermanent(temporary.id);
-        for (Page p : pages()) {
-            if (p.kind == PageKind.DISPLAY && p.binding == null) {
-                return new Result(this, ChangeType.NONE, p, null, -1, visibleIndex(p.id));
-            }
-        }
-        return add(PageKind.DISPLAY, page(afterId) != null ? afterId : END, null);
-    }
-
-    /**
-     * Makes a temporary page permanent where it stands: it stays on the wall and in Edit pages
+     * Makes a temporary page permanent where it stands: it stays on the wall
      * after its display stops. NONE when it is already permanent.
      */
     @NonNull
@@ -652,15 +609,6 @@ public final class WallPages {
         if (page == null) return refuse(Error.UNKNOWN_PAGE);
         String value = name == null || name.trim().isEmpty() ? null : name.trim();
         return replace(page, page.withName(value), ChangeType.RENAMED);
-    }
-
-    /** Binds a Display page to a Linux app id (null: the screen as it is). */
-    @NonNull
-    public Result bind(int id, @Nullable String binding) {
-        Page page = page(id);
-        if (page == null) return refuse(Error.UNKNOWN_PAGE);
-        if (page.kind != PageKind.DISPLAY) return refuse(Error.BINDING_NOT_DISPLAY);
-        return replace(page, page.withBinding(binding), ChangeType.BOUND);
     }
 
     // ---- Home, Start in and the Home pages as the app's settings speak of them ------------------

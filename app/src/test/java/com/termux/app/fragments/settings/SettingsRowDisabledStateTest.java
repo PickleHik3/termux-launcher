@@ -27,7 +27,7 @@ import org.robolectric.annotation.ConscryptMode;
 /**
  * A settings row that is off (a Preference with setEnabled(false), which disables every view in
  * the row) reads as off: dimmed title and summary and no chevron. The row layouts once used flat
- * colours, so Edit pages behind the Home lock kept full brightness and a chevron.
+ * colours, so a row that was off kept full brightness and a chevron.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)

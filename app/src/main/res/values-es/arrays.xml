@@ -91,9 +91,4 @@
         <item>Rejilla TFT</item>
         <item>Campo de estrellas</item>
     </string-array>
-    <string-array name="settings_idle_tear_rate_entries">
-        <item>Raro (cada 2–5 minutos)</item>
-        <item>A veces (cada 30–90 segundos)</item>
-        <item>A menudo (cada 10–30 segundos)</item>
-    </string-array>
 </resources>

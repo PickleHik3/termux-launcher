@@ -91,9 +91,4 @@
         <item>Grade TFT</item>
         <item>Campo de estrelas</item>
     </string-array>
-    <string-array name="settings_idle_tear_rate_entries">
-        <item>Raramente (a cada 2–5 minutos)</item>
-        <item>Às vezes (a cada 30–90 segundos)</item>
-        <item>Com frequência (a cada 10–30 segundos)</item>
-    </string-array>
 </resources>

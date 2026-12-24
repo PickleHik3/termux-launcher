@@ -88,7 +88,7 @@ public class TerminalActionDispatcherPaneFieldAndFocusTest {
     }
 
     @Test public void textField_doesNothingForAPaneThatCannotBeSeen() throws JSONException {
-        host.sessionViews.get(front).setPaneHiddenBy(TerminalView.HIDDEN_BY_OVERVIEW, true);
+        host.sessionViews.get(front).setPaneHiddenBy(TerminalView.HIDDEN_BY_LINUX_WINDOW, true);
         assertEquals("none", textField(front.mHandle, true).getString("action"));
         assertFalse(host.inAppKeyboardShown);
     }

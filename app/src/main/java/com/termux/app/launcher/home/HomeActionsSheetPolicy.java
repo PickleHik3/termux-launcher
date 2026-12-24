@@ -30,7 +30,7 @@ public final class HomeActionsSheetPolicy {
         ADD_PAGE(Group.PAGE),
         /** Edit widgets: the corner tab's pencil. */
         EDIT_WIDGETS(Group.PAGE),
-        /** Edit pages: reorder, remove, add pages and choose the default one. */
+        /** Opens Overview, where pages are added, moved, removed and set as home. */
         EDIT_PAGES(Group.PAGE),
         /** Takes the page on screen away; only an empty page, and never the last one. */
         REMOVE_PAGE(Group.PAGE),

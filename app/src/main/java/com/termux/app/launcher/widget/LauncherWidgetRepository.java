@@ -219,7 +219,7 @@ public final class LauncherWidgetRepository {
     }
 
     /**
-     * The owner's Home pages changed (an Edit pages add, move or removal, an undo): lines the
+     * The owner's Home pages changed (one added, moved or removed in Overview, an undo): lines the
      * index view up with the new list by id. What stood on a page that is no longer listed is
      * kept aside, unseen, until {@link #pageRemoved} says it is gone for good or the page comes
      * back. Nothing is written; the next commit carries the new order.
@@ -1214,7 +1214,7 @@ public final class LauncherWidgetRepository {
     }
 
     /**
-     * Moves page {@code from} to {@code to} (Edit pages), carrying everything on it, and renumbers
+     * Moves page {@code from} to {@code to}, carrying everything on it, and renumbers
      * the pages between ({@link com.termux.app.launcher.home.HomePageEdits#moveMapping}). One
      * commit; refused for a page that is not there or a move that goes nowhere.
      */

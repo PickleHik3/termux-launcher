@@ -117,16 +117,6 @@ public final class SettingsEditorDoors {
         open(page, row, editorIntent(context, door.cardFor(null, null), door));
     }
 
-    /** The Intent that opens Edit pages over Home, marked as coming from Settings. */
-    @NonNull
-    public static Intent homePagesEditorIntent(@NonNull Context context) {
-        Intent intent = new Intent(context, TermuxActivity.class);
-        intent.putExtra(TermuxActivity.EXTRA_HOME_PAGES_EDITOR, true);
-        intent.putExtra(TermuxActivity.EXTRA_APPEARANCE_FROM_SETTINGS, true);
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        return intent;
-    }
-
     /**
      * The Intent that opens edit mode over the live desktop on the card {@code card} names
      * ({@link com.termux.app.editmode.EditModeDoor#EXTRA_CARD}): a Settings search hit on a look.

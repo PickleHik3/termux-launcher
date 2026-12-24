@@ -5,8 +5,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.journal.EditJournal;
-import com.termux.app.tiling.DisplayPlaceEdit;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.PaneSpec;
@@ -15,7 +13,7 @@ import org.junit.Test;
 
 import java.util.List;
 
-/** The Display place's card in both Overviews and its add as a step (ADR 0055, slice 1). */
+/** The Display place's row in Overview (ADR 0055). */
 public class DisplayPlaceOverviewTest {
 
     /** Home, Workspace 1, the Display place, Workspace 2, the waiting one. */

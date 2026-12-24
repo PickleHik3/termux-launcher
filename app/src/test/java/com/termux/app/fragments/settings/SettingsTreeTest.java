@@ -121,7 +121,6 @@ public class SettingsTreeTest {
         {"TerminalStatusPreferencesFragment", "status_widget_cpu"},
         {"TerminalStatusPreferencesFragment", "status_widget_gpu"},
         {"TerminalStatusPreferencesFragment", "status_widget_font_toggle"},
-        {"TerminalStatusPreferencesFragment", "lazy_mode"},
         {"KeyboardPreferencesFragment", "in_app_keyboard_haptics_enabled"},
         {"KeyboardPreferencesFragment", "keyboard_voice_engine"},
         {"KeyboardPreferencesFragment", "keyboard_voice_pause_ms"},
@@ -130,9 +129,6 @@ public class SettingsTreeTest {
         {"SpeechModelPreferencesFragment", "speech_output_voice"},
         {"SpeechModelPreferencesFragment", "speech_model_idle_unload"},
         {"SpeechModelPreferencesFragment", "speech_model_accelerator"},
-        {"AppBehaviorPreferencesFragment", "low_memory_preset"},
-        {"GeneralPreferencesFragment", "lazy_mode"},
-        {"GeneralPreferencesFragment", "low_memory_preset"},
         {"X11DisplayPreferencesFragment", "x11_drawer_apps"},
         {"X11DisplayLinuxAppsPreferencesFragment", "x11_window_manager"},
         {"X11DisplayPreferencesFragment", "displayScale"},
@@ -150,6 +146,17 @@ public class SettingsTreeTest {
                 .inflateFromResource(context, screen.xmlRes, null);
             assertNotNull(moved[0] + "#" + moved[1] + " -> " + page, inflated.findPreference(moved[1]));
         }
+    }
+
+    /** Battery & performance is a section of Trmx's System page now, however an old link names it. */
+    @Test
+    public void linksToBatteryAndPerformanceOpenSystem() throws Exception {
+        String system = com.termux.app.fragments.settings.trmx.TrmxSettingsGroupFragment.className(
+            com.termux.app.fragments.settings.trmx.TrmxSettingsTree.Group.SYSTEM);
+        assertEquals(system, SettingsTree.redirect(PAGES + "PerformancePreferencesFragment", null));
+        assertEquals(system, SettingsTree.redirect(PAGES + "PerformancePreferencesFragment", "live_blur"));
+        assertEquals(system, SettingsTree.redirect(PAGES + "GeneralPreferencesFragment", "low_memory_preset"));
+        assertEquals(system, SettingsTree.redirect(PAGES + "TerminalStatusPreferencesFragment", "lazy_mode"));
     }
 
     /** The 10-24 filing (spec §4): the sections in root order, Appearance a door, the lock under Home. */

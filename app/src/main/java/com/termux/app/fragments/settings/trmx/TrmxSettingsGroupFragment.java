@@ -43,8 +43,8 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
      * row), or what the glass switches answer to (System).
      */
     @Nullable private android.content.SharedPreferences.OnSharedPreferenceChangeListener mPrefListener;
-    private final Runnable mRefreshGlassRows = () -> {
-        if (isAdded()) TrmxGlassRows.refresh(this);
+    private final Runnable mRefreshEffectRows = () -> {
+        if (isAdded()) TrmxEffectRows.refresh(this);
     };
     /** Set up Linux apps on Workspace: what the display Linux apps open in still lacks. */
     @NonNull private final com.termux.app.fragments.settings.termux.GuiAppsSetupRow mSetupRow =
@@ -112,10 +112,10 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
                 View view = getView();
                 if (view == null || key == null) return;
                 if (TERMUX_APP.KEY_USE_AS.equals(key)) view.post(this::offerAnotherHomeApp);
-                if (TrmxGlassRows.answersTo(key)) {
+                if (TrmxEffectRows.answersTo(key)) {
                     // The preset writes several keys at once: one pass shows them all.
-                    view.removeCallbacks(mRefreshGlassRows);
-                    view.post(mRefreshGlassRows);
+                    view.removeCallbacks(mRefreshEffectRows);
+                    view.post(mRefreshEffectRows);
                 }
             };
         } else {
@@ -152,7 +152,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         // An install may have run, or the display changed, while the page was away.
         refreshSetupRow();
         // The wallpaper may have changed too.
-        if (group() == TrmxSettingsTree.Group.SYSTEM) TrmxGlassRows.refresh(this);
+        if (group() == TrmxSettingsTree.Group.SYSTEM) TrmxEffectRows.refresh(this);
         if (group() == TrmxSettingsTree.Group.WORKSPACE) {
             com.termux.app.fragments.settings.termux.LauncherSoundRows.updateStatus(this);
         }
@@ -198,9 +198,11 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
             screen.addPreference(tipsRow(context));
         }
         askForNotificationAccess(screen, context);
+        // Before the store's own veto goes in front of it.
+        if (group() == TrmxSettingsTree.Group.SYSTEM) TrmxEffectRows.bind(screen);
         store.bind(screen);
         setPreferenceScreen(screen);
-        if (group() == TrmxSettingsTree.Group.SYSTEM) TrmxGlassRows.refresh(this);
+        if (group() == TrmxSettingsTree.Group.SYSTEM) TrmxEffectRows.refresh(this);
         if (group() == TrmxSettingsTree.Group.WORKSPACE) {
             com.termux.app.fragments.settings.termux.LauncherSoundRows.bind(this,
                 SettingDeclarations.SOUND.id, SettingDeclarations.MEDIA_CONTROLS.id);

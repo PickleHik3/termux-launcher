@@ -96,7 +96,7 @@ public class SettingsFragmentAliasesTest {
             assertNull(key + " is the Home card's", home.findPreference(key));
         }
         for (String key : new String[] {"app_launcher_home_palette_gesture", "app_launcher_widget_pane_enabled",
-            "home_edit_pages", "app_launcher_home_layout_locked"}) {
+            "app_launcher_home_layout_locked"}) {
             assertNotNull(key, home.findPreference(key));
         }
     }

@@ -3,7 +3,7 @@ package com.termux.app.launcher.home;
 import androidx.annotation.NonNull;
 
 /**
- * Edit pages: what adding, removing and reordering Home pages does to everything that names a page
+ * What adding, removing and reordering Home pages does to everything that names a page
  * by its number — the widgets, icons and folders, the floats, and the default page the Home press
  * lands on. Pure: each operation is a mapping from a page's old number to its new one, which every
  * owner applies to its own records.

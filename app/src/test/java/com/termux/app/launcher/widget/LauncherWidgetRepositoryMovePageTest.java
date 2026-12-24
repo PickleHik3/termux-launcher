@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config;
 
 import java.util.Collections;
 
-/** Edit pages' reorder in the durable store: a page moves with everything on it, in one commit. */
+/** Moving a Home page in the durable store: a page moves with everything on it, in one commit. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, application = android.app.Application.class)
 public class LauncherWidgetRepositoryMovePageTest {

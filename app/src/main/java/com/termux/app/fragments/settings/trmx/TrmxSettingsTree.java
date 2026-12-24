@@ -9,7 +9,7 @@ import androidx.annotation.StringRes;
 import com.termux.R;
 import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.app.settings.InputMethodAdapter;
-import com.termux.app.settings.LowMemoryPresetAdapter;
+import com.termux.app.settings.EffectsPresetAdapter;
 import com.termux.app.settings.SearchPrefixSettingAdapter;
 import com.termux.app.settings.UseAsAdapter;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
@@ -411,9 +411,9 @@ public final class TrmxSettingsTree {
         row(SettingDeclarations.LAUNCHER_VIBRATION.id);
         heading(R.string.trmx_settings_heading_battery);
         row(SettingDeclarations.REDUCE_IDLE.id);
-        row(LowMemoryPresetAdapter.ID);
-        // Each glass switch says what it gives on and gives up off, or why it cannot do anything now
-        // (TrmxGlassRows).
+        // The presets name where the switches around them stand; each switch says what it gives on
+        // and gives up off (TrmxEffectRows).
+        row(EffectsPresetAdapter.ID);
         heading(R.string.settings_performance_glass_header, Need.GLASS_EFFECTS);
         row(SettingDeclarations.GLASS_REFRACTION.id);
         row(com.termux.app.settings.LiveBlurSettingAdapter.ID);

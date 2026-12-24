@@ -96,12 +96,7 @@
     <string name="settings_terminal_engine_standard">Standard (Termux)</string>
     <string name="settings_terminal_engine_ghostty">Schnell (LibGhostty)</string>
     <string name="settings_terminal_screen_events_title">Bildschirmereignisse</string>
-    <string name="settings_terminal_screen_events_summary">Bildriss beim Signalton, Ein- und Ausschalten, Wackeln beim Fokus und Rauschen beim Beenden in CRT-Bereichen</string>
     <string name="settings_terminal_retro_composite_title">Composite-Signal</string>
-    <string name="settings_terminal_retro_composite_summary">Mischt benachbarte Pixel seitlich wie ein Videokabel, sodass Dithering und Pixelkunst als Farbtöne erscheinen. Text wird etwas weicher.</string>
-    <string name="settings_idle_animations_title">Animationen im Leerlauf</string>
-    <string name="settings_idle_animations_summary">Leichtes Flackern und Störungen in CRT-Bereichen, während nichts passiert. Verbraucht Akku.</string>
-    <string name="settings_idle_tear_rate_title">Häufigkeit der Störungen im Leerlauf</string>
     <string name="linux_clipboard_label">Linux-App</string>
     <string name="settings_clipboard_header">Zwischenablage</string>
     <string name="settings_osc52_clipboard_read_title">Programme dürfen die Zwischenablage lesen</string>
@@ -446,9 +441,6 @@
     <string name="launcher_media_play">Wiedergeben</string>
     <string name="launcher_media_pause">Pausieren</string>
     <string name="page_switch_home">Home</string>
-    <string name="page_switch_terminal">Terminal</string>
-    <string name="page_switch_assistant">Assistent</string>
-    <string name="page_switch_display">Display</string>
     <string name="launcher_media_next">Weiter</string>
     <string name="launcher_media_previous">Zurück</string>
     <string name="termux_x11_app_display_failed">Das Display ist nicht gestartet, deshalb konnte die App nicht öffnen.</string>

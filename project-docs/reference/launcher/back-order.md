@@ -29,7 +29,7 @@ policy or the registry disagrees with it. To change the order, change this list 
    Home's widget picker (the hold menu's Add widget, the palette's), Home edited in place (a held
    widget: Back keeps the edit like Done, or puts a widget being dragged back where it was), a dock
    folder.
-9. **Overview** (`OVERVIEW`): back to the page it was opened from.
+9. **Overview** (`OVERVIEW`): back to the place it was opened over.
 10. **Drawer** (`DRAWER_SHEET`): a typed search is cleared first, then the drawer closes.
 11. **Navigation mode** (`NAVIGATION_MODE`): the mode ends; the window in front stays in front.
 12. **Full screen** (`FULL_SCREEN`): the window gets its room back.

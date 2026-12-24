@@ -7,7 +7,6 @@ import androidx.annotation.Keep;
 import androidx.preference.Preference;
 
 import com.termux.R;
-import com.termux.app.launcher.home.HomeSettings;
 
 /**
  * Home: the section for the Home half — edit mode first, then every gesture, widgets
@@ -36,30 +35,6 @@ public class HomePreferencesFragment extends LauncherPreferencesFragment {
             return true;
         });
         HomeGesturesRows.bind(this);
-        Preference lock = findPreference(HomeSettings.KEY_LAYOUT_LOCKED);
-        if (lock != null) lock.setOnPreferenceChangeListener((row, value) -> {
-            showEditPagesRow(Boolean.TRUE.equals(value));
-            return true;
-        });
-        Preference pages = findPreference("home_edit_pages");
-        if (pages != null) pages.setOnPreferenceClickListener(row -> {
-            Context context = getContext();
-            if (context != null)
-                SettingsEditorDoors.open(this, row, SettingsEditorDoors.homePagesEditorIntent(context));
-            return true;
-        });
-    }
-
-    /** Edit pages changes the layout: while it is locked, its row waits for the lock to come off. */
-    private void showEditPagesRow(boolean locked) {
-        Preference pages = findPreference("home_edit_pages");
-        if (pages == null) return;
-        // Off and not an action: dimmed, no chevron (the row layouts' disabled colours), and out
-        // of the focus order, since it opens nothing.
-        pages.setEnabled(!locked);
-        pages.setSelectable(!locked);
-        pages.setSummary(locked ? R.string.settings_home_edit_pages_locked
-            : R.string.settings_home_edit_pages_summary);
     }
 
     @Override
@@ -69,6 +44,5 @@ public class HomePreferencesFragment extends LauncherPreferencesFragment {
         if (context == null) return;
         // The accessibility service or Shizuku may have come or gone while the page was away.
         HomeGesturesRows.bind(this);
-        showEditPagesRow(HomeSettings.isLayoutLocked(context));
     }
 }

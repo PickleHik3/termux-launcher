@@ -2015,16 +2015,6 @@ public class TerminalPaneController {
         mPaneMarkListener = listener;
     }
 
-    /**
-     * Overview is fully open over the pages (they are alpha 0 under it), or starts closing or is
-     * part way in. Every pane the launcher holds is told, a Trmx window's too.
-     */
-    public void setOverviewCoversPages(boolean covers) {
-        for (TerminalView view : mPaneViews.values()) {
-            view.setPaneHiddenBy(TerminalView.HIDDEN_BY_OVERVIEW, covers);
-        }
-    }
-
     private void focusActiveView() {
         if (!mHost.shouldTerminalTakeFocus()) return;
         // The same rule as the activity's hand-back: a stale claim on the pane does not count as

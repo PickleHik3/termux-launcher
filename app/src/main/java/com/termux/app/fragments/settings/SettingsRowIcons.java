@@ -175,7 +175,6 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_widgets, "app_launcher_widget_pane_enabled", "widgets_on_glass");
         key(R.drawable.ic_ms_schedule, "app_launcher_builtin_widget_style", "top_pane_clock_am_pm");
         key(R.drawable.ic_ms_more_horiz, "app_launcher_home_page_indicator");
-        key(R.drawable.ic_ms_view_carousel, "home_edit_pages");
         key(R.drawable.ic_ms_panorama, "wallpaper_parallax");
         key(R.drawable.ic_ms_lock, "app_launcher_home_layout_locked", "app_launcher_az_lock_method",
             "app_launcher_sub_lock");
@@ -199,7 +198,7 @@ public final class SettingsRowIcons {
 
         // Battery & performance
         key(R.drawable.ic_ms_bedtime, "lazy_mode");
-        key(R.drawable.ic_ms_memory, "low_memory_preset", "status_widget_ram", "tai_memory_limits");
+        key(R.drawable.ic_ms_memory, "status_widget_ram", "tai_memory_limits");
         key(R.drawable.ic_ms_battery_full, "status_widget_battery");
         key(R.drawable.ic_ms_blur_on, "fancier_glass");
         key(R.drawable.ic_ms_tv, "terminal_retro_effect");

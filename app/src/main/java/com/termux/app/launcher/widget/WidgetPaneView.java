@@ -35,7 +35,7 @@ import java.util.List;
 public final class WidgetPaneView extends FrameLayout
         implements com.termux.app.chrome.LiveBackdrop.Container,
         com.termux.app.chrome.GlassPose.Pages {
-    /** How far two fingers must close in before a pinch opens the page overview. */
+    /** How far two fingers must close in before a pinch opens Overview. */
     private static final float PINCH_COMMIT_DP = 48f;
 
     public interface Listener {
@@ -111,7 +111,7 @@ public final class WidgetPaneView extends FrameLayout
          */
         default void onFreeAreaTwoFingerSwipe(boolean up) { }
         /**
-         * Two fingers that set off on the free area pinched in: the page overview. Always
+         * Two fingers that set off on the free area pinched in: Overview. Always
          * watched, whatever the gesture settings say.
          */
         default void onFreeAreaPinchIn() { }
@@ -1180,9 +1180,8 @@ public final class WidgetPaneView extends FrameLayout
                 if (pinchTracking) {
                     float span = pinchSpan(event);
                     float commit = PINCH_COMMIT_DP * getResources().getDisplayMetrics().density;
-                    if (com.termux.app.wall.PageOverviewPolicy.isPinchIn(pinchStartSpan, span,
-                            commit)) {
-                        // The page overview: claimed, so whatever was under the fingers is
+                    if (HomeGestures.isPinchIn(pinchStartSpan, span, commit)) {
+                        // Overview: claimed, so whatever was under the fingers is
                         // cancelled, and the rest of the gesture does nothing more.
                         pinchTracking = false;
                         twoFingerTracking = false;

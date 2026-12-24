@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -39,6 +40,8 @@ final class PagePill {
     @NonNull private final Paint mThumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Paint.FontMetrics mMetrics = new Paint.FontMetrics();
     @NonNull private final RectF mRect = new RectF();
+    /** The track's outline, which a scrolled row is cut to. */
+    @NonNull private final Path mOutline = new Path();
     @NonNull private final float[] mEdges = new float[4];
     @NonNull private final float[] mFit = new float[4];
     @NonNull private final float[] mAlong = new float[2];
@@ -78,58 +81,74 @@ final class PagePill {
         return PageSegments.cellPx(mWidest, mKit.density);
     }
 
-    /**
-     * The pill along {@code strip} from {@code stripLeft}, centred on {@code centre} in a row
-     * {@code rowHeight} tall: the track, the thumb at {@code now} and every pip's label.
-     */
-    void draw(@NonNull Canvas canvas, @NonNull MarkStrip strip, float stripLeft, float centre,
-              float rowHeight, @NonNull PillThumb thumb, long now, @NonNull Labels labels) {
-        draw(canvas, strip, stripLeft, centre, rowHeight, thumb, now, labels, true, 1f);
+    /** Sets {@link #mRect} from a span along the strip and one across it: x and y on a row, y and x down the rail. */
+    private void setRect(boolean rail, float alongFrom, float acrossFrom, float alongTo, float acrossTo) {
+        if (rail) mRect.set(acrossFrom, alongFrom, acrossTo, alongTo);
+        else mRect.set(alongFrom, acrossFrom, alongTo, acrossTo);
     }
 
     /**
-     * {@link #draw(Canvas, MarkStrip, float, float, float, PillThumb, long, Labels)}; without
-     * {@code chrome} the track and the thumb are left to the caller (the dock's move between Home
-     * and a Workspace draws one pill and one thumb for both, {@link PlaceMorph}) and the lit pip's
-     * label takes {@code litInk} (0..1) of the ink on the accent.
+     * The pill along {@code strip} from {@code stripStart}, centred on {@code centre} in a band
+     * {@code bandPx} across: the track, the thumb at {@code now} and every pip's label. Down the
+     * rail ({@code rail}) the strip runs in y and the band is in x, the labels still upright.
+     * A strip longer than {@code roomPx} shows that much of itself from {@code scrollPx} on, the
+     * last label in view dimmed at an end with more past it ({@link PageRowScroll}).
+     *
+     * <p>Without {@code chrome} the track and the thumb are left to the caller (the dock's move
+     * between Home and a Workspace draws one pill and one thumb for both, {@link PlaceMorph}) and
+     * the lit pip's label takes {@code litInk} (0..1) of the ink on the accent.</p>
      */
-    void draw(@NonNull Canvas canvas, @NonNull MarkStrip strip, float stripLeft, float centre,
-              float rowHeight, @NonNull PillThumb thumb, long now, @NonNull Labels labels,
-              boolean chrome, float litInk) {
+    void draw(@NonNull Canvas canvas, @NonNull MarkStrip strip, float stripStart, float roomPx,
+              float scrollPx, float centre, float bandPx, boolean rail, @NonNull PillThumb thumb, long now,
+              @NonNull Labels labels, boolean chrome, float litInk) {
         int count = strip.count();
         if (count <= 0) return;
-        float height = PageSegments.heightPx(rowHeight, mKit.density);
+        float height = PageSegments.heightPx(bandPx, mKit.density);
         float top = PageSegments.top(centre, height);
-        PageSegments.track(stripLeft + strip.cellStart(0), stripLeft + strip.cellEnd(count - 1), top,
-            height, mEdges);
+        float length = strip.packedLength();
+        mStart = stripStart;
+        mEnd = stripStart + Math.min(length, roomPx);
+        mOrigin = stripStart - scrollPx;
+        mPast = Math.max(0f, length - roomPx) - scrollPx;
+        PageSegments.track(mStart, mEnd, top, height, mEdges);
+        setRect(rail, mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
+        if (chrome) mKit.capsule.draw(canvas, mRect, height / 2f, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+        int save = canvas.save();
+        if (length > roomPx) {
+            mOutline.rewind();
+            mOutline.addRoundRect(mRect, height / 2f, height / 2f, Path.Direction.CW);
+            canvas.clipPath(mOutline);
+        }
         if (chrome) {
-            mRect.set(mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
-            mKit.capsule.draw(canvas, mRect, height / 2f, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
-            drawThumb(canvas, strip, stripLeft, top, height, thumb.leavingSlot(), thumb.leavingAlphaAt(now));
-            drawThumb(canvas, strip, stripLeft, top, height, thumb.slotAt(now), thumb.arrivingAlphaAt(now));
+            drawThumb(canvas, strip, top, height, rail, thumb.leavingSlot(), thumb.leavingAlphaAt(now));
+            drawThumb(canvas, strip, top, height, rail, thumb.slotAt(now), thumb.arrivingAlphaAt(now));
         }
 
         int idle = ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PageSegments.IDLE_INK));
         int onAccent = PillThumb.inkOnAccent(mKit.accent);
         float size = mKit.sp(BarType.SEGMENT_SP);
         for (int i = 0; i < count; i++) {
-            float l = stripLeft + strip.cellStart(i);
-            float r = stripLeft + strip.cellEnd(i);
+            setRect(rail, mOrigin + strip.cellStart(i), top, mOrigin + strip.cellEnd(i), top + height);
             float cover = chrome ? thumb.coverAt(i, now) : (i == thumb.lit() ? litInk : 0f);
+            // A number dims before an end with more past it; under the thumb it only leaves with it.
+            float idleShown = shown(strip.cellCentre(i), PageRowScroll.fadePx(strip.cellWidth()));
+            float shown = idleShown + (shown(strip.cellCentre(i), strip.cellWidth() / 2f) - idleShown) * cover;
+            if (shown <= 0f) continue;
             int ink = PillThumb.blend(idle, onAccent, cover);
+            ink = ColorUtils.setAlphaComponent(ink, Math.round((ink >>> 24) * shown));
             String text = labels.text(i);
             if (text == null) {
-                mRect.set(l, top, r, top + height);
-                mTools.drawIcon(canvas, labels.icon(i), mRect, iconPx(r - l, height, mKit.density), ink);
+                mTools.drawIcon(canvas, labels.icon(i), mRect, iconPx(mRect.width(), mRect.height(), mKit.density), ink);
                 continue;
             }
             mDigit.setTextSize(size);
-            mDigit.setTextSize(size * PageSegments.labelScale(mDigitMeasure.width(text, mDigit.getTextSize(), mDigit.getTypeface()), r - l, mKit.density));
+            mDigit.setTextSize(size * PageSegments.labelScale(mDigitMeasure.width(text, mDigit.getTextSize(), mDigit.getTypeface()), mRect.width(), mKit.density));
             mDigit.setColor(ink);
             mDigit.getFontMetrics(mMetrics);
-            canvas.drawText(text, (l + r) / 2f, top + height / 2f - (mMetrics.ascent + mMetrics.descent) / 2f,
+            canvas.drawText(text, mRect.centerX(), mRect.centerY() - (mMetrics.ascent + mMetrics.descent) / 2f,
                 mDigit);
         }
+        canvas.restoreToCount(save);
     }
 
     /**
@@ -142,14 +161,26 @@ final class PagePill {
         return Math.max(0f, Math.min(ICON_DP * density, Math.min(fill[2] - fill[0], fill[3] - fill[1])));
     }
 
+    /** Where the row being drawn is shown from and to, where its first cell would start, and what is past its end. */
+    private float mStart;
+    private float mEnd;
+    private float mOrigin;
+    private float mPast;
+
+    /** How much shows of what stands with its middle {@code along} the strip, fading over {@code fadePx} ({@link PageRowScroll#shown}). */
+    private float shown(float along, float fadePx) {
+        return PageRowScroll.shown(mOrigin + along, mStart, mEnd, mStart - mOrigin, mPast, fadePx);
+    }
+
     /** The thumb at {@code slot} along the strip at {@code alpha} of the accent; none at 0. */
-    private void drawThumb(@NonNull Canvas canvas, @NonNull MarkStrip strip, float stripLeft, float top,
-                           float height, float slot, float alpha) {
+    private void drawThumb(@NonNull Canvas canvas, @NonNull MarkStrip strip, float top, float height,
+                           boolean rail, float slot, float alpha) {
         if (!(alpha > 0f) || slot < 0f) return;
         PillThumb.edges(strip, slot, mAlong);
-        PageSegments.litFill(stripLeft + mAlong[0], stripLeft + mAlong[1], top, height, mKit.density, mEdges);
-        mRect.set(mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
-        float radius = mRect.height() / 2f;
+        alpha *= shown((mAlong[0] + mAlong[1]) / 2f, (mAlong[1] - mAlong[0]) / 2f);
+        PageSegments.litFill(mOrigin + mAlong[0], mOrigin + mAlong[1], top, height, mKit.density, mEdges);
+        setRect(rail, mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
+        float radius = PlaceMorph.cornerPx(mRect.width(), mRect.height());
         mThumbPaint.setColor(ColorUtils.setAlphaComponent(mKit.accent,
             Math.round((mKit.accent >>> 24) * Math.min(1f, alpha))));
         canvas.drawRoundRect(mRect, radius, radius, mThumbPaint);

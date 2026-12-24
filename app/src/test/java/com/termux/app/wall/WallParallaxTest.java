@@ -114,7 +114,7 @@ public class WallParallaxTest {
         assertEquals(0.75f, WallParallax.innerPosition(1, 0.25f), EPS);
     }
 
-    // ---- Edit pages' hold: the wallpaper settles once when it lets go ---------------------
+    // ---- The settle after a jump ---------------------
 
     @Test
     public void aHoldSettlesOverTheDistanceTheWallWouldHaveSlid() {

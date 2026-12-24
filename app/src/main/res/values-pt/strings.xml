@@ -97,12 +97,7 @@
     <string name="settings_terminal_engine_standard">Padrão (Termux)</string>
     <string name="settings_terminal_engine_ghostty">Rápido (LibGhostty)</string>
     <string name="settings_terminal_screen_events_title">Eventos de tela</string>
-    <string name="settings_terminal_screen_events_summary">Rasgo na campainha, ligar e desligar, tremor de foco e estática final nos painéis CRT</string>
     <string name="settings_terminal_retro_composite_title">Sinal composto</string>
-    <string name="settings_terminal_retro_composite_summary">Mistura pixels vizinhos na horizontal como um cabo de vídeo, para que pontilhados e pixel art virem tons. O texto fica um pouco mais suave.</string>
-    <string name="settings_idle_animations_title">Animações em repouso</string>
-    <string name="settings_idle_animations_summary">Falhas e cintilação leves nos painéis CRT enquanto nada acontece. Gasta bateria.</string>
-    <string name="settings_idle_tear_rate_title">Frequência das falhas em repouso</string>
     <string name="linux_clipboard_label">App Linux</string>
     <string name="settings_clipboard_header">Área de transferência</string>
     <string name="settings_osc52_clipboard_read_title">Permitir que programas leiam a área de transferência</string>
@@ -448,9 +443,6 @@
     <string name="launcher_media_play">Reproduzir</string>
     <string name="launcher_media_pause">Pausar</string>
     <string name="page_switch_home">Início</string>
-    <string name="page_switch_terminal">Terminal</string>
-    <string name="page_switch_assistant">Assistente</string>
-    <string name="page_switch_display">Display</string>
     <string name="launcher_media_next">Avançar</string>
     <string name="launcher_media_previous">Anterior</string>
     <string name="termux_x11_app_display_failed">O display não iniciou, então o app não abriu.</string>

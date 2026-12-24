@@ -6,7 +6,6 @@ import static org.junit.Assert.assertTrue;
 
 import androidx.preference.PreferenceDataStore;
 
-import com.termux.app.settings.LowMemoryPresetAdapter;
 import com.termux.shared.termux.settings.registry.InMemorySettingStore;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
@@ -31,23 +30,15 @@ public class MigratedRowsSaveThroughRegistryTest {
     private final InMemorySettingStore preferences = new InMemorySettingStore();
     private final List<SettingRefresh> refreshed = new ArrayList<>();
     private final List<String> messages = new ArrayList<>();
-    private boolean presetOn;
     /** Live blur's switch: v1's default (off), nothing stored. */
     private final com.termux.app.settings.LiveBlurSettingAdapter.Memory liveBlur =
         new com.termux.app.settings.LiveBlurSettingAdapter.Memory(false);
-    private int presetSwitches;
 
     private final PreferenceDataStore untouched = new PreferenceDataStore() { };
 
     private RegistryPreferenceDataStore store() {
-        LowMemoryPresetAdapter preset = new LowMemoryPresetAdapter(
-            new LowMemoryPresetAdapter.Preset() {
-                @Override public boolean isOn() { return presetOn; }
-                @Override public void turnOn() { presetOn = true; presetSwitches++; }
-                @Override public void turnOff() { presetOn = false; presetSwitches++; }
-            });
         SettingsRegistry registry = new SettingsRegistry(which -> preferences,
-            SettingDeclarations.ALL, java.util.Arrays.asList(preset,
+            SettingDeclarations.ALL, Collections.singletonList(
                 new com.termux.app.settings.LiveBlurSettingAdapter(liveBlur)));
         SettingsApplier applier = new SettingsApplier(new SettingsApplier.Host() {
             @Override public boolean isLauncherResumed() { return true; }
@@ -62,7 +53,6 @@ public class MigratedRowsSaveThroughRegistryTest {
         for (Map.Entry<String, String> row : RegistryPreferenceDataStore.ROWS.entrySet()) {
             String key = row.getKey();
             SettingDeclaration declaration = SettingsRegistryScreensTest.declarationOf(row.getValue());
-            if (key.equals("low_memory_preset")) continue;
             // Live blur answers through its adapter, which keeps the user's choice itself.
             if (key.equals("live_blur")) continue;
             refreshed.clear();
@@ -97,26 +87,6 @@ public class MigratedRowsSaveThroughRegistryTest {
         assertTrue(refreshed.isEmpty());
         assertFalse(store.accepts("terminal_retro_effect", "plasma"));
         assertTrue(store.accepts("terminal_retro_effect", "crt"));
-    }
-
-    @Test
-    public void theLowMemoryPresetSwitchRunsThePresetNotJustTheFlag() {
-        RegistryPreferenceDataStore store = store();
-        store.putBoolean("low_memory_preset", true);
-        assertTrue(presetOn);
-        assertEquals(1, presetSwitches);
-        assertTrue(store.getBoolean("low_memory_preset", false));
-        assertEquals(Collections.singletonList(SettingRefresh.RESTYLE), refreshed);
-        store.putBoolean("low_memory_preset", true);
-        assertEquals(1, presetSwitches);
-        store.putBoolean("low_memory_preset", false);
-        assertFalse(presetOn);
-        assertEquals(2, presetSwitches);
-    }
-
-    @Test
-    public void theLowMemoryPresetRewritesTheLookSoItIsNotOffered() {
-        assertFalse(new LowMemoryPresetAdapter(null).declaration(LowMemoryPresetAdapter.ID).mayOffer);
     }
 
     @Test
