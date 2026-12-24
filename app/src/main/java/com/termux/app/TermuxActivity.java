@@ -14712,7 +14712,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (layoutChanged || columnChanged || stacksMoved) {
             // Rows collapse or come back with a column or a rail, and the render state that hides
             // them is derived rather than stored, so both are rebuilt here.
-            Trace.beginSection("Place.toolbar");
+            Trace.beginSection("Place.keyboardGeometry");
             applyKeyboardGeometry();
             Trace.endSection();
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
@@ -14836,8 +14836,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // page restored during creation, an insets dispatch) sizes what is not there yet.
         if (!mKeyboardHostReady)
             return false;
-        // Nested sections split the pass's cost in a trace (Place.toolbar, Accessory.geometry.*).
-        Trace.beginSection("Toolbar.spec");
+        // Nested sections split the pass's cost in a trace (Place.keyboardGeometry, KeyboardGeometry.*).
+        Trace.beginSection("KeyboardGeometry.spec");
         ChromeSpec state = buildChromeSpec();
         Trace.endSection();
         // The Linux display is floated over rather than squeezed: the keyboard's height is given
@@ -14853,10 +14853,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean keyboardOverlays = mKeyboardTravel.holds()
             || KeyboardOverlayPolicy.overlays(mLastWallPage, pageLayout());
         // The keyboard coming and going is also when the place's claim on the system IME changes.
-        Trace.beginSection("Toolbar.imeOwner");
+        Trace.beginSection("KeyboardGeometry.imeOwner");
         applyPlaceSystemImeOwner();
         Trace.endSection();
-        Trace.beginSection("Toolbar.stack");
+        Trace.beginSection("KeyboardGeometry.stack");
 
         com.termux.app.place.KeyboardRoom.Input roomIn = new com.termux.app.place.KeyboardRoom.Input(
             keyboardEdgeGapPx(mLastWallPage), mLastWallPage);
@@ -14878,7 +14878,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         applyKeyboardMargin(bottomInsets.keyboardMarginPx);
         Trace.endSection();
         int keyboardHostMarginPx = bottomInsets.containerMarginPx;
-        Trace.beginSection("Toolbar.container");
+        Trace.beginSection("KeyboardGeometry.container");
         // The in-app keyboard stays laid out while it is down: the container is as tall as
         // the keyboard is, and the scene translates it down (KeyboardScene#keyboardTranslationPx).
         View keyboardHost = findViewById(R.id.inapp_keyboard_container);
@@ -14904,7 +14904,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.endSection();
         // Home floats are laid out between the status bar and the dock, and lifted over the
         // keyboard: they hear the stack's rows from this pass.
-        Trace.beginSection("Toolbar.homeFloats");
+        Trace.beginSection("KeyboardGeometry.homeFloats");
         mHomeFloatKeyboardPx = room.heightPx;
         mHomeFloatKeyboardShown = state.keyboardShown;
         mHomeFloatImePushPx = room.homeFloatImePushPx;
@@ -14929,7 +14929,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The content column fills the window to its bottom; what each page leaves of it is that
         // page's own rest (applyPageRooms). All it keeps of its old bottom margin is the system
         // keyboard's reach on Home.
-        Trace.beginSection("Toolbar.rooms");
+        Trace.beginSection("KeyboardGeometry.rooms");
         boolean overlapChanged = applyContentImeReach(room.homeImeReachPx);
         boolean contentReservationChanged =
             room.contentReservationPx != appliedContentReservationPx();
@@ -19477,13 +19477,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The keyboard follows the wall. Home has nothing to type into, so it always comes back
-     * closed; the terminal and the display each remember whether they were left with the keyboard
-     * up and come back that way; a minimal place comes back with it down. The layout and the look
-     * are the same on every place (ADR 0003), so this is the one piece of chrome a place change
-     * moves: it travels with the slide as a transform (syncChromeTravel) and is committed here, at
-     * settle. A widget's own text field asks for the system IME through onWidgetEditorFocused
-     * instead.
+     * The keyboard follows the wall: each Home page and the AI page remember whether they were left
+     * with it up. It is the one piece of chrome a page change moves: it travels with the slide as a
+     * transform and is committed here, at settle. A widget's own text field asks for the system IME
+     * through onWidgetEditorFocused instead.
      */
     private void syncWallKeyboard(@NonNull com.termux.app.page.PageKind page,
                                   boolean leavingKeyboardUp, boolean remember) {

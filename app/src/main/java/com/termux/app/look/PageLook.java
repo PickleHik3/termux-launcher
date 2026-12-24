@@ -97,22 +97,13 @@ public final class PageLook {
             return values[slot.ordinal()][property.ordinal()];
         }
 
-        // The 15 pair values (status bar x4, keyboard x5, dock tint and grain, app bar opacity,
-        // extra keys blur, material and intensity), named as the preference getters were.
+        // Values named as the preference getters were.
 
-        public int statusBarBlurRadius() { return value(SurfaceSlot.STATUS, SurfaceProperty.BLUR); }
         public int statusBarOpacity() { return value(SurfaceSlot.STATUS, SurfaceProperty.OPACITY); }
-        public int statusBarTintStrength() { return value(SurfaceSlot.STATUS, SurfaceProperty.TINT); }
-        public int statusBarGrain() { return value(SurfaceSlot.STATUS, SurfaceProperty.GRAIN); }
 
-        public int inAppKeyboardTintStrength() { return value(SurfaceSlot.KEYBOARD, SurfaceProperty.TINT); }
-        public int inAppKeyboardBackgroundOpacity() { return value(SurfaceSlot.KEYBOARD, SurfaceProperty.OPACITY); }
-        public int inAppKeyboardBlurRadius() { return value(SurfaceSlot.KEYBOARD, SurfaceProperty.BLUR); }
-        public int inAppKeyboardGrain() { return value(SurfaceSlot.KEYBOARD, SurfaceProperty.GRAIN); }
         /** The keyboard's whole-backdrop opacity (0..100); an unset value renders opaque (100). */
         public int inAppKeyboardBackdropOpacity() { return keyboardBackdropOpacity; }
 
-        public int dockTintStrength() { return value(SurfaceSlot.DOCK, SurfaceProperty.TINT); }
         public int dockGlassGrain() { return value(SurfaceSlot.DOCK, SurfaceProperty.GRAIN); }
         public int appBarOpacity() { return value(SurfaceSlot.DOCK, SurfaceProperty.OPACITY); }
         public int extraKeysBlurRadius() { return value(SurfaceSlot.DOCK, SurfaceProperty.BLUR); }

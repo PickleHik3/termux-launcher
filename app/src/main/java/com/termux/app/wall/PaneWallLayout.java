@@ -37,35 +37,27 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The pane wall: fixed, full-size places side by side — Home and the Terminal — of which
- * exactly one is on screen at rest. It wraps the terminal's pane host as the Terminal's page, so
- * the terminal never resizes for the wall and {@code TerminalPaneController} never learns the wall
- * exists. The display's frame is the Display page's view ({@link PageKind#DISPLAY}, ADR 0015
- * A3b), a page of its own beside the others; the Terminal's page is the pane host alone.
+ * Home's wall: the AI page, while it is on, and the Home pages, side by side (ADR 0016, ADR 0043),
+ * of which one is on screen at rest. Workspaces stand under Home in the desktop's own stack and are
+ * no page of it; the terminal's pane host is a child here only to be parked out of sight.
  *
- * <p>Not a {@code ViewPager2}: its pages must never be recycled (a recreated terminal or X
- * surface is a lost session), and its centre page runs its own
- * {@code requestDisallowInterceptTouchEvent} traffic. Three children, one offset and one spring
- * is the whole mechanism. The one touch the wall reads for itself is the border drag
- * ({@link BorderDrag}): a press held on the current page's border, then dragged sideways, which
- * is how a finger pages the wall on every place and in every mode — and, on the bottom border, a
- * vertical swipe without the hold, which carries the keyboard up or down under the finger
- * ({@link KeyboardReveal}) and is marked by a small grabber ({@link BorderGrabber}); and on the
- * top border its mirror, which folds and unfolds the status bar under the finger by the same rule
- * and wears the same grabber.
+ * <p>Not a {@code ViewPager2}: its centre page runs its own
+ * {@code requestDisallowInterceptTouchEvent} traffic, and a page's view must never be recycled. One
+ * offset and one spring is the whole mechanism. The one touch the wall reads for itself is the
+ * border drag ({@link BorderDrag}): a press held on the current page's border, then dragged
+ * sideways, which pages the wall; and on the bottom border a vertical swipe without the hold, which
+ * carries the keyboard up or down under the finger ({@link KeyboardReveal}) and is marked by a
+ * small grabber ({@link BorderGrabber}).
  *
  * <p>Every page is laid out at the host's size and moved with {@code translationX}, so a page
  * change and a whole drag cost no layout work. Only the pages on screen are laid out at all: a
- * page parked off screen keeps its last layout — the widget grid is not re-cut, the display's
- * surface not resized, for a change to the frame it cannot be seen in — and is laid out again in
- * the frame that brings it back (see {@link #applyPagePositions}).
+ * page parked off screen keeps its last layout, so its widget grid is not cut again for a change to
+ * the frame it cannot be seen in, and is laid out again in the frame that brings it back (see
+ * {@link #applyPagePositions}).
  *
- * <p>The terminal page's margins are every page's margins. The activity lays the pane host out
- * inside the frame insets the surface editor decides — the dock's side gap, the border's air —
- * by setting margins on it, and the places beside it have to sit inside the same frame or the
- * wall reads as three differently sized sheets. So the wall reads the terminal page's
- * {@link MarginLayoutParams} and applies them to all of its pages; margins on the other pages are
- * ignored.
+ * <p>The pane host's margins are every page's margins: the activity sets the frame insets on it,
+ * the wall reads its {@link MarginLayoutParams} and applies them to all of its pages, and margins on
+ * the other pages are ignored.
  */
 public final class PaneWallLayout extends ViewGroup
         implements com.termux.app.chrome.LiveBackdrop.Wall, com.termux.app.chrome.GlassPose.Pages {
