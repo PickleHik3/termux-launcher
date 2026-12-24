@@ -4952,7 +4952,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(rows == null || rows.home);
         boolean az = mAzBandPx > 0;
         ControlBarMorph.State before = mMorphState;
+        boolean wasHome = mMorphHome;
         mMorphState = state;
+        mMorphHome = place == ControlBarPlacement.Place.HOME;
         mPaletteLeaves = !state.holdsPalette() && ((before != null && before.holdsPalette())
             || (mPaletteLeaves && morphing()));
         mRoomPx = Math.round(ControlBarMorph.roomDp(state, place, az, mStatusInDock,
@@ -4969,15 +4971,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mMorph == null) {
             mMorph = new ControlBarMorph.Run(target);
         } else {
+            boolean moving = placeMoving(now);
             // Home's two rows and its keyboard row are the fold's, which rides the keyboard: the
             // morph lands at once. A morph out of the fold (the palette) starts where it is drawn.
-            boolean fold = foldState(before) && foldState(state);
-            if (!fold && foldState(before) && mMorph.doneAt(now)) {
+            // Coming from a Workspace, whose dock is one row too, is neither.
+            boolean fromFold = wasHome && !moving && foldState(before);
+            boolean fold = fromFold && foldState(state);
+            if (!fold && fromFold && mMorph.doneAt(now)) {
                 mMorph = new ControlBarMorph.Run(ControlBarFold.heightPx(twoRowsRoomPx(),
                     appRowRoomPx(), mFold));
             }
             // The fail-safe: no frames to run on (animators off, not in a window), it lands now.
-            boolean moving = placeMoving(now);
             boolean jump = fold || !isAttachedToWindow() || getHeight() <= 0
                 || !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(getContext())
                 || (moving && mPlaceFade);
@@ -5016,6 +5020,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The state the morph last stood for; null before the first. */
     @Nullable private ControlBarMorph.State mMorphState;
+    /** Whether that was Home's. */
+    private boolean mMorphHome;
     /** The palette was asked shut and the morph out of it may still run: what stands above the room is its. */
     private boolean mPaletteLeaves;
     /** How far Home's top row has folded away: the keyboard's reveal, as the ride last read it. */
