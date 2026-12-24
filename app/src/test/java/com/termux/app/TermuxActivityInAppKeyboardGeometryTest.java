@@ -653,9 +653,6 @@ public class TermuxActivityInAppKeyboardGeometryTest {
     @Test
     public void terminalOnlyAlwaysHasATerminalToComeTo() {
         com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
-        com.termux.app.tiling.TilingStack stack = ReflectionHelpers.getField(desktop, "mStack");
-        while (desktop.hasTerminal())
-            desktop.closeShellPaneNow(stack.firstOfKind(com.termux.app.tiling.PaneKind.SHELL).id());
         ReflectionHelpers.setField(mActivity, "mPaneController",
             new com.termux.app.terminal.TerminalPaneController(
                 ReflectionHelpers.createNullProxy(com.termux.app.terminal.TerminalPaneController.Host.class),
@@ -667,10 +664,20 @@ public class TermuxActivityInAppKeyboardGeometryTest {
                     started[0]++;
                 }
             });
+        TermuxAppSharedPreferences preferences = mActivity.getPreferences();
+        assertTrue(desktop.hasTerminal());
+        preferences.setUseAs(TermuxPreferenceConstants.TERMUX_APP.USE_AS_TERMINAL);
+        ReflectionHelpers.callInstanceMethod(mActivity, "applyUseAs");
+        assertEquals("one is open", 0, started[0]);
+
+        preferences.setUseAs(TermuxPreferenceConstants.TERMUX_APP.USE_AS_TERMINAL_HOME);
+        com.termux.app.tiling.TilingStack stack = ReflectionHelpers.getField(desktop, "mStack");
+        while (desktop.hasTerminal())
+            desktop.closeShellPaneNow(stack.firstOfKind(com.termux.app.tiling.PaneKind.SHELL).id());
         ReflectionHelpers.callInstanceMethod(mActivity, "applyUseAs");
         assertEquals("Home is there to come to", 0, started[0]);
 
-        mActivity.getPreferences().setUseAs(TermuxPreferenceConstants.TERMUX_APP.USE_AS_TERMINAL);
+        preferences.setUseAs(TermuxPreferenceConstants.TERMUX_APP.USE_AS_TERMINAL);
         ReflectionHelpers.callInstanceMethod(mActivity, "applyUseAs");
         assertEquals(1, started[0]);
     }
