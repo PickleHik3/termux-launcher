@@ -651,6 +651,20 @@ public class WidgetAddReplaceUndoTest {
         assertTrue("it is no page added by hand", f.repository.freshPages().isEmpty());
     }
 
+    @Test public void aPageThatCouldNotGoBesideABlankOneSaysWhy() {
+        Fixture f = new Fixture();
+        assertTrue(f.repository.addPage() >= 0);
+        f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 1);
+        f.memory.fail = true;
+
+        assertFalse(f.controller.removePage(f.repository.pageIdAt(1)));
+
+        assertEquals(1, f.repository.records().size());
+        android.widget.TextView notice = f.pane.findViewById(com.termux.R.id.widget_pane_notice);
+        assertEquals(android.view.View.VISIBLE, notice.getVisibility());
+        assertFalse(notice.getText().toString().isEmpty());
+    }
+
     /** The first widget change came while the page was away; Undo brought it back, and its widget left it. */
     @Test public void revertPutsAWidgetBackOnAPageThatWasAwayAtTheFirstChange() {
         Fixture f = new Fixture();

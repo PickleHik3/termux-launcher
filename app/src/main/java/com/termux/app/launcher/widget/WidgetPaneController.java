@@ -2474,9 +2474,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         int left = blankPageLeftBy(page);
         int leftId = left < 0 ? -1 : repository.pageIdAt(left);
         // Each removal below trims, and with that page gone this one would be Home's last.
-        if (left >= 0 && !setFresh(left, true)) return false;
-        boolean removed = removeWithItems(pageId);
-        if (left >= 0) setFresh(repository.indexOfPage(leftId), false);
+        boolean stands = left < 0 || setFresh(left, true);
+        boolean removed = stands && removeWithItems(pageId);
+        if (stands && left >= 0) setFresh(repository.indexOfPage(leftId), false);
         if (!removed) {
             pane.showNotice(messageFor(LauncherWidgetHostController.AddResult.STORAGE_FAILURE));
             render();
@@ -6453,7 +6453,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 setGlass(appWidgetId, com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.BARE);
                 reshow();
             });
-            ((android.widget.LinearLayout.LayoutParams) bareChoice.getLayoutParams()).setMarginEnd(0);
             backgroundRow = kit.choiceRow(context, group, R.string.edit_widget_background, looks);
             glassSwitch = kit.switchRow(context, group, R.string.builtin_widget_glass);
             glassSwitchRow = group.getChildAt(group.getChildCount() - 1);

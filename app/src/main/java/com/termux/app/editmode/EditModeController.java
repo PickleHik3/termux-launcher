@@ -2194,9 +2194,20 @@ public final class EditModeController {
         androidx.appcompat.widget.TooltipCompat.setTooltipText(dot, name);
         dot.setOnClickListener(click);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(TOUCH_DP), dp(TOUCH_DP));
-        params.rightMargin = dp(2);
-        row.addView(dot, params);
+        ChipFit.add(row, dot, params, dp(2));
         return dot;
+    }
+
+    /**
+     * {@code face}, {@code sizeDp} wide, centred on a dot. The dot stands at the end of its touch
+     * target, not in its middle, so a row's last one ends in line with the rows around it.
+     */
+    @NonNull
+    private android.graphics.drawable.Drawable inDot(@NonNull android.graphics.drawable.Drawable face, int sizeDp) {
+        int end = (dp(DOT_DP) - dp(sizeDp)) / 2;
+        int above = (dp(TOUCH_DP) - dp(sizeDp)) / 2;
+        // Left and right as they are: the launcher's layers run left to right in every language.
+        return new android.graphics.drawable.InsetDrawable(face, dp(TOUCH_DP) - dp(sizeDp) - end, above, end, above);
     }
 
     /** A dot's face: its colour, ringed in the accent while it is the one in force. */
@@ -2209,11 +2220,10 @@ public final class EditModeController {
         GradientDrawable face = new GradientDrawable();
         face.setShape(GradientDrawable.OVAL);
         face.setColor(colour);
-        int inset = (dp(TOUCH_DP) - dp(DOT_DP)) / 2;
         if (chosen) face.setStroke(dp(2), accent);
         else face.setStroke(dp(1), withAlpha(MaterialColors.getColor(dot.getContext(),
             com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF), 0x40));
-        dot.setBackground(new android.graphics.drawable.InsetDrawable(face, inset));
+        dot.setBackground(inDot(face, DOT_DP));
         ChoiceMenu.chipShown(dot);
     }
 
@@ -2554,8 +2564,8 @@ public final class EditModeController {
             com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
         value.setGravity(Gravity.CENTER);
         value.setMinWidth(dp(28));
-        controls.addView(value, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        ChipFit.add(controls, value, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT), dp(4));
         TextView more = addChip(context, controls, "+", view -> step(setting, 1));
         more.setContentDescription(context.getString(moreRes));
         more.setMinWidth(dp(TOUCH_DP));
@@ -6219,8 +6229,7 @@ public final class EditModeController {
         if (icon != null) {
             icon = icon.mutate();
             icon.setTint(pencil);
-            int inset = (dp(TOUCH_DP) - dp(14)) / 2;
-            mRimCustomDot.setForeground(new android.graphics.drawable.InsetDrawable(icon, inset));
+            mRimCustomDot.setForeground(inDot(icon, 14));
         }
     }
 
@@ -6869,13 +6878,12 @@ public final class EditModeController {
         LinearLayout.LayoutParams params = segment
             ? new LinearLayout.LayoutParams(0, dp(TOUCH_DP), 1f)
             : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(TOUCH_DP));
-        params.rightMargin = dp(inline || segment ? 4 : 8);
         if (segment) {
             // Its share of the row, the text shrinking to fit it rather than cutting.
             ChipFit.apply(chip, 9, 14);
             ChipFit.even(row, false);
         }
-        row.addView(chip, params);
+        ChipFit.add(row, chip, params, dp(inline || segment ? 4 : 8));
         return chip;
     }
 

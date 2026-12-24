@@ -2258,6 +2258,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Apply wallpaper or normal theme based on preference
         setActivityThemeAndWindow();
         super.onCreate(savedInstanceState);
+        noteBuiltScale();
         sLiveActivity = new java.lang.ref.WeakReference<>(this);
         registerRotationListener();
         setContentView(R.layout.activity_termux);
@@ -11130,6 +11131,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         LifecycleTrail.activity("config-changed", configText.length() > 160 ? configText.substring(0, 160) : configText);
         mEvenOutSeedsKey = null;
         super.onConfigurationChanged(newConfig);
+        if (rebuildForNewScale()) return;
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded();
         // A rotation turns the control bar into a rail or back before the next layout (#427).
@@ -11162,6 +11164,34 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The Home card edits the orientation in hand (ADR 0020 §13): its steppers turn with it.
         mEditMode.refreshFromOutside();
         scheduleOrientationGeometryPass();
+    }
+
+    /** The screen scale (dpi) this window's views are built in; 0 before {@link #noteBuiltScale}. */
+    private int mBuiltDensityDpi;
+
+    @VisibleForTesting
+    void noteBuiltScale() {
+        mBuiltDensityDpi = getResources().getConfiguration().densityDpi;
+    }
+
+    /**
+     * Android's Display size moved, or the window went to a screen of another scale: every view
+     * and its layout params hold pixels of the old one, so the window is built again, as the
+     * system itself does for a new font size, and its stop and save carry what is open.
+     *
+     * <p>The manifest still declares {@code density}: without it Samsung DeX may end the whole
+     * process, and every shell with it, when the phone is docked.
+     *
+     * @return true when a rebuild was asked for; nothing else is worth applying to this window
+     */
+    private boolean rebuildForNewScale() {
+        int dpi = getResources().getConfiguration().densityDpi;
+        if (mBuiltDensityDpi == 0 || dpi == mBuiltDensityDpi || isFinishing()) return false;
+        LifecycleTrail.activity("recreate", "display scale " + mBuiltDensityDpi + " to " + dpi);
+        // Held as answered, so another change before the rebuild lands asks for no second one.
+        mBuiltDensityDpi = dpi;
+        recreate();
+        return true;
     }
 
     /** AppCompat applied a night mode to this activity in place, without a relaunch. */
