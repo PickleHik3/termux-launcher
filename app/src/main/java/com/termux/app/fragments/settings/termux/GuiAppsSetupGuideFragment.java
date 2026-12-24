@@ -813,9 +813,8 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         mProbeExecutor.execute(() -> {
             com.termux.app.wayland.MesaWaylandOverlay.Answer answer =
                 com.termux.app.wayland.MesaWaylandOverlay.check();
-            boolean listed = com.termux.app.wayland.GraphicsAddonRow.listed(
-                readText(com.termux.app.store.TlstoreInstaller.refreshedCatalogFile()),
-                readText(com.termux.app.store.TlstoreInstaller.shippedCatalogFile()));
+            boolean listed = com.termux.app.store.StoreCatalogue.version(
+                com.termux.app.wayland.MesaWaylandOverlay.ITEM_ID) != null;
             boolean turnipMissing = turnip && !X11GpuProbe.hasTurnip();
             com.termux.app.wayland.GraphicsAddonRow.Row row =
                 com.termux.app.wayland.GraphicsAddonRow.of(answer.state, listed, turnipMissing);
@@ -827,16 +826,6 @@ public class GuiAppsSetupGuideFragment extends Fragment {
                     context, InstallJob.of(InstallJob.Kind.MISSING, row.command).named("", "graphics-add-on")));
             });
         });
-    }
-
-    @Nullable
-    private static String readText(@NonNull java.io.File file) {
-        try {
-            return new String(java.nio.file.Files.readAllBytes(file.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
-        } catch (java.io.IOException | RuntimeException e) {
-            return null;
-        }
     }
 
     /** nix has no command to build: its own advice and the page that explains it. */

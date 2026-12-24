@@ -11,14 +11,13 @@ import com.termux.app.install.InstallRun;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.setup.MesaSetupRun;
 import com.termux.app.store.InstalledPackageVersion;
-import com.termux.app.store.TlstoreInstaller;
+import com.termux.app.store.StoreCatalogue;
 import com.termux.app.x11.LinuxAppsNeeds;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -144,8 +143,7 @@ final class SoundAddOn {
         boolean busy = InstallRun.isBusy();
         Step step = next(AppEdition.of(context.getPackageName()), had, present,
             InstalledPackageVersion.installed("pulseaudio"),
-            LinuxAppsNeeds.catalogueVersion(SoundOverlay.ITEM_ID, readText(TlstoreInstaller.refreshedCatalogFile()),
-                readText(TlstoreInstaller.shippedCatalogFile())),
+            StoreCatalogue.version(SoundOverlay.ITEM_ID),
             busy, MesaSetupRun.isOnline(context), resting);
         waits = step == Step.SOON || step == Step.LATER;
         if (step == Step.SOON) lookAgain();
@@ -212,15 +210,6 @@ final class SoundAddOn {
             return false;
         } finally {
             if (process != null) process.destroy();
-        }
-    }
-
-    @Nullable
-    private static String readText(@NonNull File file) {
-        try {
-            return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-        } catch (IOException | RuntimeException e) {
-            return null;
         }
     }
 }

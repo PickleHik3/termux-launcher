@@ -328,7 +328,7 @@
     <string name="settings_gui_apps_addon_update">Обновите, чтобы оно соответствовало графическим пакетам.</string>
     <string name="settings_gui_apps_addon_packages">Установите графические пакеты, нужные приложениям Linux для работы с графическим чипом.</string>
     <string name="settings_gui_apps_addon_installed">Установлено.</string>
-    <string name="settings_gui_apps_addon_unavailable">Пока недоступно. Появится с обновлением магазина.</string>
+    <string name="settings_gui_apps_addon_unavailable">Пока недоступно. Появится с обновлением.</string>
     <string name="settings_gui_apps_back">Назад</string>
     <string name="settings_gui_apps_next">Далее</string>
     <string name="settings_gui_apps_done">Готово</string>

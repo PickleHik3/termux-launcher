@@ -407,7 +407,7 @@
     <string name="settings_gui_apps_addon_update">Update it to match your graphics packages.</string>
     <string name="settings_gui_apps_addon_packages">Install the graphics packages Linux apps need to draw with the graphics chip.</string>
     <string name="settings_gui_apps_addon_installed">Installed.</string>
-    <string name="settings_gui_apps_addon_unavailable">Not available yet. It arrives with a store update.</string>
+    <string name="settings_gui_apps_addon_unavailable">Not available yet. It arrives with an update.</string>
     <string name="settings_gui_apps_back">Back</string>
     <string name="settings_gui_apps_next">Next</string>
     <string name="settings_gui_apps_done">Done</string>
