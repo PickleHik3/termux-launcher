@@ -176,6 +176,34 @@ public class TerminalScreenUpdateDeferralTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
     public void aPaneStillSlidingInDrawsItsFirstOutput() {
+        FrameLayout page = showPane();
+        view.setTranslationY(page.getHeight());
+
+        client.onTextChanged(session);
+        drainMainLooper();
+
+        assertEquals(1, client.updatesFor(view));
+    }
+
+    /** A column pulled partly into view and held there: its terminal is told at the next render. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    public void aPaneHeldPartlyInViewKeepsDrawing() {
+        FrameLayout page = showPane();
+        view.setPaneHiddenBy(TerminalView.HIDDEN_BY_TRMX_COLUMN, true);
+        view.setTranslationX(page.getWidth());
+        client.onTextChanged(session);
+        drainMainLooper();
+        assertEquals("off the screen", 0, client.updatesFor(view));
+
+        view.setTranslationX(page.getWidth() * 0.7f);
+        client.onTextChanged(session);
+        drainMainLooper();
+        assertEquals(1, client.updatesFor(view));
+    }
+
+    /** The pane on a window that shows, filling its page. */
+    private FrameLayout showPane() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout page = new FrameLayout(activity);
         activity.setContentView(page);
@@ -183,12 +211,7 @@ public class TerminalScreenUpdateDeferralTest {
         drainMainLooper();
         page.layout(0, 0, 400, 800);
         view.layout(0, 0, 400, 800);
-        view.setTranslationY(800);
-
-        client.onTextChanged(session);
-        drainMainLooper();
-
-        assertEquals(1, client.updatesFor(view));
+        return page;
     }
 
     /**
