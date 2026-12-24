@@ -451,7 +451,18 @@ public final class BuiltinWidgetConfigSheet {
             card.addView(group, groupParams);
             return card;
         }
-        HorizontalScrollView scroll = new HorizontalScrollView(context);
+        HorizontalScrollView scroll = new HorizontalScrollView(context) {
+            /**
+             * As tall as the strip filled out to the card: its tiles are measured at their least
+             * width first, where a name may take one line more.
+             */
+            @Override protected void onMeasure(int width, int height) {
+                super.onMeasure(width, height);
+                if (getChildCount() > 0 && MeasureSpec.getMode(height) != MeasureSpec.EXACTLY) {
+                    setMeasuredDimension(getMeasuredWidth(), getChildAt(0).getMeasuredHeight());
+                }
+            }
+        };
         scroll.setHorizontalScrollBarEnabled(false);
         scroll.setFillViewport(true);
         LinearLayout strip = new LinearLayout(context);

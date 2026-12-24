@@ -19,7 +19,7 @@
     <string name="builtin_widget_notifications_description">Mensajes y personas primero, agrupados por app.</string>
     <string name="builtin_widget_tasks_description">Tus tareas pendientes a mano, para marcarlas al hacerlas.</string>
     <string name="builtin_widget_notes_description">Una nota en Inicio que se abre para editarla.</string>
-    <string name="builtin_widget_calendar_description">Lo próximo y luego todo el mes.</string>
+    <string name="builtin_widget_calendar_description">El día, la semana o el mes, y lo próximo.</string>
     <string name="builtin_widget_terminal_description">Una terminal en Inicio para escribir en ella.</string>
     <string name="bw_glance_now">ahora</string>
     <string name="bw_glance_in_minutes">en %1$d min</string>

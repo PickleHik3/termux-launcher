@@ -32,7 +32,7 @@ page. Hold the widget to place it on another page."
 Only a widget bigger than the whole grid is greyed out ("too big for this grid").
 
 ## The launcher's own widgets
-<!-- asked: how do I use the clock widget? | I cannot find the weather widget in the picker | weather widget sizes -->
+<!-- asked: how do I use the clock widget? | how do I show the whole month or a big date | I cannot find the weather widget in the picker | weather widget sizes -->
 
 Ten widgets come with the launcher, drawn in the launcher's colours and following its theme,
 wallpaper colours and glass. The picker shows one card per widget, with its sizes grouped on it and
@@ -40,10 +40,10 @@ a line that says what it is for:
 
 | Widget | What it does |
 |---|---|
-| **Clock** | Keep time on one of eight faces, the same ones as the Dock's Clock (Analog, Numerals, Slab, Flip, LCD, LED matrix, Tape, Minimal). The date from 2 × 1 and the next alarm from 2 × 2; at 4 × 1 and 4 × 2 up to two more cities or time zones, with how far they are from you at 4 × 2. |
+| **Clock** | Keep time on one of nine faces: Analog, Bauhaus, Numerals, Slab, Flip, LCD, LED matrix, Tape or Minimal. The date from 2 × 1 and the next alarm from 2 × 2; at 4 × 1 and 4 × 2 up to two more cities or time zones, with how far they are from you at 4 × 2. |
 | **Glance** | Glance at the date and the weather now, then the one thing that matters most: the next event, an alarm or a low battery. Drawn Bare, at 2 × 1 and 4 × 1 only. |
 | **Device** | Watch the battery first: charge and charging state, then time to full or the drain rate, storage, memory and temperature, and at 4 × 2 the last 24 hours of battery. |
-| **Calendar** | See what is next. Your next events at the smaller sizes, the month at the larger ones. |
+| **Calendar** | See the day, the week or the month, and what is next. The date at 1 × 1, your next event at 2 × 1, this week at 4 × 1. At 2 × 2 it shows today's **Events**, the **Month**, the month as **Dots** (bigger on days with events) or today's **Date**; at 4 × 2 it shows **Five weeks** from this one, an **Almanac** page or your **Day**. |
 | **Weather** | See the sky now, then the coming hours and days, for the phone's location or a place you pick. With no location, a tap offers the place picker. |
 | **Media** | Control what is playing, with play, pause, previous and next. |
 | **Notifications** | See messages and people first, grouped by app with counts, with **Clear all** on the larger sizes. It starts at 2 × 1. |
@@ -59,12 +59,11 @@ it had.
   anything. Clock and Calendar are fullest at 4 × 2, Glance at 4 × 1.
 - Tasks and Notes are plain markdown files, so the shell sees exactly what the card shows. Tap
   the note to open the file in your editor.
-- Clock, Tasks and Notes take settings from a cog that appears while you edit the page. The Clock's
-  are its **face**, **Seconds**, **24-hour time** and **Time zones** (a city like "Tokyo" or a zone
-  like "Asia/Kolkata"; leave one empty for none); Tasks and Notes take the file path (Notes can
-  switch between several files).
-- The Calendar's month view has arrows to step to the previous or next month; tap the month's name
-  to come back to this one.
+- Clock, Calendar, Tasks and Notes have settings of their own, on the card a tap raises in
+  [edit mode](Edit_Mode.md). The Clock's are its **face**, **Seconds**, **24-hour time** and
+  **Time zones** (a city like "Tokyo" or a zone like "Asia/Kolkata"; leave one empty for none). The
+  Calendar's are what it shows **At 2×2** and **At 4×2**; each size keeps its own choice. Tasks and
+  Notes take the file path (Notes can switch between several files).
 - Glance and Calendar ask for calendar access on the card itself. Notifications and Media ask for
   notification access the same way.
 

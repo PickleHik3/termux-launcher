@@ -20,6 +20,7 @@
     <!-- The Clock widget's gear. The six bar faces keep the status bar's own names. -->
     <string name="bw_clock_face">Clock face</string>
     <string name="bw_clock_face_analog">Analog</string>
+    <string name="bw_clock_face_bauhaus">Bauhaus</string>
     <string name="bw_clock_face_numerals">Numerals</string>
     <!-- Minimal's weight, shown while Minimal is the face. -->
     <string name="bw_clock_weight">Weight</string>

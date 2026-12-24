@@ -808,8 +808,9 @@ public abstract class BuiltinWidgetView extends FrameLayout
     }
 
     /**
-     * The card changed its ground ({@link #cardAlpha}): the Glass switch, the Look's glass worn
-     * or put down, or its opacity moving, a slider's every tick included.
+     * The card changed its ground ({@link #cardAlpha}, {@link #groundSurface}): the Glass switch,
+     * the Look's glass worn or put down, its opacity moving, a slider's every tick included, or
+     * another wallpaper or another part of it behind the glass. It may come from a layout pass.
      */
     protected void onCardChanged() { }
 
@@ -1037,9 +1038,12 @@ public abstract class BuiltinWidgetView extends FrameLayout
         com.termux.app.chrome.WidgetInkSource ink = preview ? null : inkSource(fedLook);
         boolean onGlass = glassWorn && wornLook != null;
         // The recipe the page bar's pill shares (WidgetBody): lift, body, veil, even-out.
+        int ground = skin.ground();
         boolean moved = skin.solve(this, ink, slab, onGlass, style.card,
             onGlass ? wornLook.paneGlassTintColor() : android.graphics.Color.TRANSPARENT,
             style.onSurfaceVariant, style.primary);
+        // The same card over another wallpaper: only what stands on it is dressed again.
+        if (!moved && skin.ground() != ground) onCardChanged();
         if (ink != null && getWidth() > 0 && getHeight() > 0) noteInkAsked();
         return moved;
     }
