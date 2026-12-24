@@ -129,6 +129,8 @@ public final class RetroEffectBinder {
     @Nullable private View mDock;
     /** The pane has moved within {@link #SETTLE_MS}: it wears {@link RetroUniforms#moving}. */
     private boolean mMoving;
+    /** Its owner carries it for as long as a travel lasts ({@link #setTravels}). */
+    private boolean mTravels;
     /** The moving pane's picture is the one drawn for a whole veil, scaled to the share of it. */
     private boolean mCarried;
     @NonNull private final android.graphics.Rect mSight = new android.graphics.Rect();
@@ -136,7 +138,7 @@ public final class RetroEffectBinder {
     /** How long a pane stands still before its lines are laid on their exact rows again. */
     private static final long SETTLE_MS = 80L;
     @NonNull private final Runnable mSettle = () -> {
-        mMoving = false;
+        mMoving = mTravels;
         refresh();
     };
     @NonNull private final PaneScreenEvent.Slot mEvent = new PaneScreenEvent.Slot();
@@ -347,6 +349,22 @@ public final class RetroEffectBinder {
         }
         refresh();
         mView.postDelayed(mAmbientTick, PaneAmbient.TICK_MS);
+    }
+
+    /**
+     * The pane's owner moves it, or the edge that cuts it, until this is off: its picture is held as
+     * a moving pane's all that time, through a frame, or a finger, that stands still on the way.
+     */
+    public void setTravels(boolean on) {
+        if (on == mTravels) return;
+        mTravels = on;
+        mView.removeCallbacks(mSettle);
+        if (on) {
+            mMoving = true;
+            refresh();
+        } else {
+            mView.postDelayed(mSettle, SETTLE_MS);
+        }
     }
 
     /** Off for good: the effect comes off and the view keeps no reference to this binder. */
@@ -573,7 +591,7 @@ public final class RetroEffectBinder {
     private void clear() {
         mEvent.clear();
         mView.removeCallbacks(mSettle);
-        mMoving = false;
+        mMoving = mTravels;
         setDown();
         mSeenX = Float.NaN;
         if (!mApplied) return;

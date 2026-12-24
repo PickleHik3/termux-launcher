@@ -232,11 +232,40 @@ final class LandingSlide {
         return mEdgeScaleFrom + (mEdgeScaleY - mEdgeScaleFrom) * mT;
     }
 
+    /**
+     * Frame {@code at} as far along as the ride: its box, and its text with it. The rows are drawn
+     * once, where they stand at the end the frame is laid out for, and the text's frame is moved by
+     * what is left of the way, so no row and no terminal effect is worked out again before the ride
+     * lands.
+     */
     private void rideStep(int at) {
         float[] r = mRects.get(at);
         step(mFrames.get(at), r, mT);
         com.termux.view.TerminalView text = mTexts.get(at);
-        if (text != null) text.setTravelDisplacement(Math.round(r[7] - r[3]), mT);
+        if (text == null) return;
+        int change = Math.round(r[7] - r[3]);
+        boolean grows = change > 0;
+        com.termux.app.terminal.PaneContentFrame carried = textFrame(text);
+        text.setTravelDisplacement(change, carried == null ? mT : grows ? 1f : 0f);
+        if (carried != null) carried.carryTo(text.travelDisplacementFor(change) * (grows ? mT - 1f : mT));
+    }
+
+    /** Frame {@code at}'s rows drawn where they are at {@code t} (0 or 1), and their frame in its place. */
+    private void landText(int at, float t) {
+        com.termux.view.TerminalView text = mTexts.get(at);
+        if (text == null) return;
+        float[] r = mRects.get(at);
+        text.setTravelDisplacement(Math.round(r[7] - r[3]), t);
+        com.termux.app.terminal.PaneContentFrame carried = textFrame(text);
+        if (carried != null) carried.endCarry();
+    }
+
+    /** What holds {@code text} and its effect, beside the pane's glass; null for a terminal without one. */
+    @Nullable
+    private static com.termux.app.terminal.PaneContentFrame textFrame(@NonNull com.termux.view.TerminalView text) {
+        android.view.ViewParent parent = text.getParent();
+        return parent instanceof com.termux.app.terminal.PaneContentFrame
+            ? (com.termux.app.terminal.PaneContentFrame) parent : null;
     }
 
     /** The keyboard went back where it came from: so do the frames, laid out as they were. */
@@ -247,6 +276,7 @@ final class LandingSlide {
             float[] r = mRects.get(i);
             mFrames.get(i).clearDragBox();
             TilingDesktopView.placeAt(mFrames.get(i), r[0], r[1], r[0] + r[2], r[1] + r[3]);
+            landText(i, 0f);
         }
         settleTexts();
         page.showEdgesAt(mEdgeScaleFrom);
@@ -405,6 +435,7 @@ final class LandingSlide {
         int at = mFrames.indexOf(frame);
         if (at < 0) return;
         ScrollingLayoutPolicy.Placement target = mTargets.get(at);
+        if (mRide) landText(at, 1f);
         mFrames.remove(at);
         if (mRide) mTexts.remove(at);
         mTargets.remove(at);
@@ -488,6 +519,7 @@ final class LandingSlide {
             if (target != null) frame.place(target);
             else frame.clearDragBox();
             if (mSplit) frame.setContentShift(0f, 0f);
+            if (mRide) landText(i, 1f);
             Runnable bare = mBareAtEnd.remove(frame);
             if (bare != null) bare.run();
         }

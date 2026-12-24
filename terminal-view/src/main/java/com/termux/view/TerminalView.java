@@ -3999,6 +3999,16 @@ public final class TerminalView extends View {
         invalidate();
     }
 
+    /**
+     * How far down {@link #setTravelDisplacement} puts the grid by the end of that change of height.
+     * A caller that moves this whole view along the way holds the grid at one end of it instead, so
+     * nothing is drawn again until the travel lands.
+     */
+    public float travelDisplacementFor(int futureHeightDeltaPx) {
+        if (!mTravelActive) return 0f;
+        return predictResizeDisplacementPx(mTravelAnchorHeightPx, mTravelAnchorHeightPx + futureHeightDeltaPx);
+    }
+
     /** How far down from its laid-out place the grid is drawn right now; 0 outside a travel. */
     public float getTravelDisplacementPx() {
         return mTravelActive ? mTravelDisplacementPx : 0f;
