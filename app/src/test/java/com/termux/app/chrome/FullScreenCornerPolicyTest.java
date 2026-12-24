@@ -85,12 +85,6 @@ public class FullScreenCornerPolicyTest {
         assertEquals(40f, FullScreenCornerPolicy.bottomCornerRadiusPx(true, 40f, H - 24, H, 0f), E);
     }
 
-    @Test public void aPaneAtTheTopWearsTheScreensTopRadius() {
-        assertEquals(115f, FullScreenCornerPolicy.topCornerRadiusPx(true, 28f, 0, R), E);
-        assertEquals(28f, FullScreenCornerPolicy.topCornerRadiusPx(true, 28f, 126, R), E);
-        assertEquals(28f, FullScreenCornerPolicy.topCornerRadiusPx(false, 28f, 0, R), E);
-    }
-
     @Test public void aPaneTopUnderTheCutoutStartsItsTextBelowTheBox() {
         // The box (CameraHoleGeometry) is the one owner: pong's 443..551 x 0..126, margin in.
         assertEquals(126, FullScreenCornerPolicy.paneTextTopInsetPx(true, 0, 0, W,
@@ -118,5 +112,4 @@ public class FullScreenCornerPolicyTest {
         assertEquals(0, FullScreenCornerPolicy.paneTextTopInsetPx(false, 0, 0, W,
             BOX_LEFT, BOX_RIGHT, BOX_BOTTOM));
     }
-
 }

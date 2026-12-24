@@ -2078,8 +2078,6 @@ public class StackOverviewTest {
         @Override @NonNull public PageSwitchTargets.Navigator navigator() {
             return new PageSwitchTargets.Navigator() {
                 @Override public void goToPage(int pageId) { }
-                @Override public void showTerminalWindow(int index) { }
-                @Override public void goToTerminal() { }
             };
         }
         @Override public CardFacts facts(@NonNull OverviewModel.Card card, @NonNull TextBudget budget) {
@@ -2094,7 +2092,6 @@ public class StackOverviewTest {
         @Override public void remove(@NonNull OverviewModel.Card card) { }
         @Override public void moveWallPage(int pageId, int refPageId, boolean after) { }
         @Override public void movePane(int from, int to) { }
-        @Override @Nullable public String commandOf(@NonNull OverviewModel.Card card) { return null; }
         @Override @NonNull public OverviewLook look() { return look_(); }
     }
 }

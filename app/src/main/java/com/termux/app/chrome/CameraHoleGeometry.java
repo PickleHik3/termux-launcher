@@ -170,25 +170,6 @@ public final class CameraHoleGeometry {
     }
 
     /**
-     * The span of a pane's top line to leave unstroked, in the pane's own x from its left edge,
-     * written to {@code out[0..1]} as {@code [start, end)}. False (and {@code out} zeroed) when the
-     * box does not reach the pane's top: the pane's top is at or below the box's bottom, or the
-     * box is beside it.
-     */
-    public static boolean paneTopGap(@Nullable int[] box, int paneLeft, int paneTop, int paneRight,
-                                     @NonNull int[] out) {
-        out[0] = 0;
-        out[1] = 0;
-        if (box == null || paneRight <= paneLeft || paneTop >= box[3]) return false;
-        int start = Math.max(0, box[0] - paneLeft);
-        int end = Math.min(paneRight - paneLeft, box[2] - paneLeft);
-        if (end <= start) return false;
-        out[0] = start;
-        out[1] = end;
-        return true;
-    }
-
-    /**
      * The first Custom's width as a size in percent of the shape it now stands on (the shape's
      * width, or the base's with none), clamped to the slider's 50..200.
      */

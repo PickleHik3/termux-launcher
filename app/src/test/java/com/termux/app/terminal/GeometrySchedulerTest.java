@@ -40,7 +40,7 @@ public class GeometrySchedulerTest {
     @Test
     public void disposeWithdrawsEverythingItPostedAndIgnoresLaterRequests() {
         mScheduler.request(Reason.INSETS, ResizePolicy.NOW);
-        GeometryScheduler.Transition fold = mScheduler.begin(Reason.STATUS_FOLD, true, true);
+        GeometryScheduler.Transition fold = mScheduler.begin(Reason.PLACE_TRAVEL);
         mScheduler.requestNow(Reason.KEYBOARD, ResizePolicy.NOW);
         assertFalse(mHost.frames.isEmpty() && mHost.afterLayout.isEmpty()
             && mHost.delayed.isEmpty());
@@ -55,7 +55,7 @@ public class GeometrySchedulerTest {
         mScheduler.requestNow(Reason.KEYBOARD, ResizePolicy.NOW);
         mScheduler.settle(fold, true);
         mScheduler.resizeGridAfterLayout();
-        mScheduler.begin(Reason.DIVIDER, false, false);
+        mScheduler.begin(Reason.PLACE_TRAVEL);
         assertEquals(passes, mHost.passes.size());
         assertTrue(mHost.frames.isEmpty());
         assertTrue(mHost.afterLayout.isEmpty());
@@ -134,42 +134,6 @@ public class GeometrySchedulerTest {
     }
 
     @Test
-    public void foldFramesRunNoPassUntilSettleAndOneAtSettle() {
-        mScheduler.requestNow(Reason.STYLING, ResizePolicy.NONE);
-        int before = mHost.passes.size();
-
-        GeometryScheduler.Transition fold = mScheduler.begin(Reason.STATUS_FOLD, true, true);
-        assertEquals(1, mHost.displayBegun);
-        for (int tick = 0; tick < 12; tick++) {
-            // Each frame of the fold moves the terminal's top and relayouts the pane host.
-            mHost.key++;
-            mScheduler.request(Reason.LAYOUT, ResizePolicy.NONE);
-            mHost.layout();
-            mHost.advance(16);
-        }
-
-        assertEquals("no pass while the fold runs", before, mHost.passes.size());
-        assertEquals(0, mHost.holdsFinished);
-
-        mScheduler.settle(fold, true);
-        mHost.frame();
-        assertEquals("not before the layout the fold ended on", before, mHost.passes.size());
-
-        // The last frame's traversal: the pass runs behind it, reading the bar's last height.
-        mHost.layout();
-
-        assertEquals("one pass at settle", before + 1, mHost.passes.size());
-        assertEquals(Reason.STATUS_FOLD, mHost.passes.get(before));
-        assertEquals("the grid waits for the settle pass's own layout", 0, mHost.holdsFinished);
-
-        mHost.layout();
-
-        assertEquals(before + 1, mHost.passes.size());
-        assertEquals(1, mHost.holdsFinished);
-        assertEquals(1, mHost.displayFinished);
-    }
-
-    @Test
     public void aBatchRunsItsRequestsAsOnePassAtItsEnd() {
         mScheduler.beginBatch();
         mScheduler.requestNow(Reason.KEYBOARD, ResizePolicy.NOW);
@@ -186,7 +150,7 @@ public class GeometrySchedulerTest {
 
     @Test
     public void aSlideHoldsTheGridThroughItsPassesUntilSettle() {
-        GeometryScheduler.Transition slide = mScheduler.begin(Reason.PLACE_TRAVEL, false, false);
+        GeometryScheduler.Transition slide = mScheduler.begin(Reason.PLACE_TRAVEL);
         mScheduler.requestNow(Reason.PLACE_TRAVEL, ResizePolicy.AT_SETTLE);
         mHost.layout();
         // A keyboard pre-rolled mid-slide: a pass of its own, and still no resize.
@@ -209,8 +173,8 @@ public class GeometrySchedulerTest {
     }
 
     @Test
-    public void aDividerReleaseResizesAfterLayoutWithoutAPass() {
-        GeometryScheduler.Transition drag = mScheduler.begin(Reason.DIVIDER, false, false);
+    public void aReleaseResizesAfterLayoutWithoutAPass() {
+        GeometryScheduler.Transition drag = mScheduler.begin(Reason.PLACE_TRAVEL);
         mHost.layout();
         mHost.layout();
         assertEquals(0, mHost.holdsFinished);
@@ -227,7 +191,7 @@ public class GeometrySchedulerTest {
 
     @Test
     public void aCheckPostedBeforeAPassIsMovedBehindThatPassesLayout() {
-        GeometryScheduler.Transition drag = mScheduler.begin(Reason.DIVIDER, false, false);
+        GeometryScheduler.Transition drag = mScheduler.begin(Reason.PLACE_TRAVEL);
         mScheduler.settle(drag, false);
         // Before the queued check runs, something books a pass: the check must not release the
         // grid ahead of that pass's layout.
@@ -329,14 +293,6 @@ public class GeometrySchedulerTest {
 
         @Override public void finishGridHold() {
             holdsFinished++;
-        }
-
-        @Override public void beginDisplayHold() {
-            displayBegun++;
-        }
-
-        @Override public void finishDisplayHold() {
-            displayFinished++;
         }
 
         @Override public long layoutInputsKey() {

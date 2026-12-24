@@ -14,20 +14,15 @@ import org.junit.Test;
 public class HomeFloatCrossingRoomTest {
 
     @Test public void aCrossingLeavesTheFloatsRoomAlone() {
-        assertFalse(HomeFloatPolicy.obstructionsMayMove(true, false, true));
-        assertFalse(HomeFloatPolicy.obstructionsMayMove(true, true, true));
-        assertFalse(HomeFloatPolicy.obstructionsMayMove(true, false, false));
+        assertFalse(HomeFloatPolicy.obstructionsMayMove(true, true));
+        assertFalse(HomeFloatPolicy.obstructionsMayMove(true, false));
     }
 
-    @Test public void theSeamsLayoutAloneLeavesItAlone() {
-        assertFalse(HomeFloatPolicy.obstructionsMayMove(false, true, true));
-    }
-
-    @Test public void whatCoversTheTerminalIsNotWhatCoversHome() {
-        assertFalse(HomeFloatPolicy.obstructionsMayMove(false, false, false));
+    @Test public void whatCoversAWorkspaceIsNotWhatCoversHome() {
+        assertFalse(HomeFloatPolicy.obstructionsMayMove(false, false));
     }
 
     @Test public void atRestTheFloatsRoomFollowsWhatCoversIt() {
-        assertTrue(HomeFloatPolicy.obstructionsMayMove(false, false, true));
+        assertTrue(HomeFloatPolicy.obstructionsMayMove(false, true));
     }
 }

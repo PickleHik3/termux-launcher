@@ -47,7 +47,7 @@ public class AssistantPageFaceTest {
     private AssistantPageView page() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
-        PageHost host = (page, focused) -> { };
+        PageHost host = focused -> { };
         AssistantPageView view = new AssistantPageView(activity, host, clock);
         activity.setContentView(view, new ViewGroup.LayoutParams(1080, 1800));
         view.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),

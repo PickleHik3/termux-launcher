@@ -61,20 +61,6 @@ public final class Dress {
         return !mLeftOut.contains(element);
     }
 
-    /** The Dock design the page's dock draws: the one its layout holds, on either half. */
-    @NonNull
-    public DockStyle dockDesign() {
-        return mDockDesign;
-    }
-
-    /**
-     * Whether the dock carries the Search field, which opens the command palette: the toggle the
-     * page's layout holds beside its design, with any design (#96).
-     */
-    public boolean searchField() {
-        return mSearchField;
-    }
-
     /**
      * Whether the dock carries the Drawer tile, which opens the app drawer: the toggle the page's
      * layout holds beside its design, with any design (#97; once the Taskbar's tile).

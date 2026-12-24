@@ -44,12 +44,11 @@ public class KeyboardRoomTest {
                     f.restReservationPx(page, up, floating));
     }
 
-    @Test public void aWindowGivesUpTheKeyboardAndTheGapUnderItUnlessTheKeyboardOverlays() {
+    @Test public void aWindowGivesUpTheKeyboardAndTheGapUnderIt() {
         for (PageKind page : new PageKind[] {WINDOW, PageKind.DISPLAY}) for (boolean floating : BOOLS) {
-            boolean overlays = page == PageKind.DISPLAY && f == LayoutFixtures.OVERLAY;
             int gap = KeyboardRoom.edgeGapPx(floating, LayoutFixtures.DENSITY);
             assertEquals(gap, f.settle(page, false, floating).contentReservationPx);
-            assertEquals(at(page, true, floating), gap + (overlays ? 0 : f.keyboardLaidOutPx()),
+            assertEquals(at(page, true, floating), gap + f.keyboardLaidOutPx(),
                 f.settle(page, true, floating).contentReservationPx);
         }
     }

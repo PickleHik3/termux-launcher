@@ -17,8 +17,6 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.
 
 import org.junit.Test;
 
-import java.util.EnumMap;
-
 /**
  * What a page wears, as the Dress resolver answers it (ADR 0009, build step 1). One layout dresses
  * both halves: with the Home layout off, a Home page wears the Terminal's normal layout (minimal
@@ -108,7 +106,6 @@ public class DressResolverTest {
 
     // ------------------------------------------------------------------ one layout (Home layout off)
 
-
     /** A Display page wears the Terminal's dress, so the Terminal kind's visibility is read (ADR 0025). */
     @Test
     public void aDisplayPageWearsTheTerminalsKind() {
@@ -134,13 +131,6 @@ public class DressResolverTest {
         assertEquals(HOME_PAGE, home().layout());
         assertTrue(home().wears(Element.STATUS));
     }
-
-
-
-
-
-
-
 
     // ------------------------------------------------------------------ the Home layout on
 
@@ -187,58 +177,7 @@ public class DressResolverTest {
 
     // ------------------------------------------------------------------ both ways
 
-
-    @Test
-    public void aDesignNotBuiltYetDressesHomeAsTheTray() {
-        for (boolean homeLayout : new boolean[] {false, true}) {
-            stored.homeLayout = homeLayout;
-            for (DockStyle style : DockStyle.values()) {
-                for (LayoutVariant layout : LayoutVariant.values()) stored.designs.put(layout, style);
-                stored.designs.put(HOME_PAGE, style);
-                assertEquals(DockStyle.effectiveStyle(style), home().dockDesign());
-            }
-        }
-    }
-
-
-    @Test
-    public void theSearchFieldGoesWithEveryDesign() {
-        for (DockStyle style : DockStyle.CHOICES) {
-            stored.designs.put(LayoutVariant.NORMAL, style);
-            for (boolean on : new boolean[] {false, true}) {
-                stored.searchFields.put(LayoutVariant.NORMAL, on);
-                stored.searchFields.put(LayoutVariant.HOME, on);
-                assertEquals(style.name(), style, terminal().dockDesign());
-                assertEquals(style.name(), on, terminal().searchField());
-                assertEquals(style.name(), on, home().searchField());
-            }
-        }
-    }
-
-
-
-    /**
-     * A stray Prompt line or Taskbar (an id the migration has not reached) draws the tray, and
-     * neither brings its old toggle: the field and the tile are the stored toggles' (#96, #97).
-     */
-    @Test
-    public void aStrayPromptLineOrTaskbarDrawsTheTrayWithNoToggleOfItsOwn() {
-        stored.designs.put(LayoutVariant.NORMAL, DockStyle.PROMPT_LINE);
-        assertEquals(DockStyle.GLASS_TRAY, home().dockDesign());
-        assertFalse("the field is the stored toggle's", home().searchField());
-        assertFalse(home().drawerTile());
-
-        stored.designs.put(LayoutVariant.NORMAL, DockStyle.TASKBAR);
-        assertEquals(DockStyle.GLASS_TRAY, home().dockDesign());
-        assertEquals(DockStyle.GLASS_TRAY, terminal().dockDesign());
-        assertFalse("the tile is the stored toggle's", home().drawerTile());
-        assertFalse(home().searchField());
-    }
-
     // ------------------------------------------------------------------ the Drawer tile (#97)
-
-
-
 
     @Test
     public void theDrawerTileAloneChangesTheDress() {
@@ -249,8 +188,6 @@ public class DressResolverTest {
         stored.drawerTiles.put(LayoutVariant.NORMAL, false);
         assertEquals(without, terminal());
     }
-
-
 
     @Test
     public void theLayoutIsReadAloneAsTheDressWearsIt() {
@@ -265,18 +202,6 @@ public class DressResolverTest {
         }
     }
 
-    @Test
-    public void theDockDesignAloneMatchesTheWholeDress() {
-        stored.designs.put(LayoutVariant.NORMAL, DockStyle.PROMPT_LINE);
-        stored.designs.put(HOME_PAGE, DockStyle.TASKBAR);
-        for (boolean homeLayout : new boolean[] {false, true}) {
-            stored.homeLayout = homeLayout;
-            for (PageKind page : PageKind.values())
-                assertEquals(page.name(), dresses.dressOf(page).dockDesign(),
-                    dresses.dockDesignOf(page));
-        }
-    }
-
     /** A page wears what its dress wears, asked by page or by dress. */
     @Test
     public void aPageWearsWhatTheDressWears() {
@@ -286,7 +211,6 @@ public class DressResolverTest {
             assertTrue(dresses.wears(PageKind.TERMINAL, element));
         }
     }
-
 
     // ------------------------------------------------------------------ per-kind visibility
 
@@ -333,7 +257,6 @@ public class DressResolverTest {
             dresses.layoutOf(PageKind.HOME));
     }
 
-
     @Test
     public void theTerminalPageWearsItsPageLayoutUnlessMinimal() {
         assertSame(LayoutVariant.NORMAL, dresses.layoutOf(PageKind.TERMINAL));
@@ -344,7 +267,6 @@ public class DressResolverTest {
         stored.minimal = true;
         assertSame(LayoutVariant.MINIMAL, dresses.layoutOf(PageKind.TERMINAL));
     }
-
 
     // ------------------------------------------------- one layout per page kind (ADR 0020 §1)
 
@@ -384,10 +306,7 @@ public class DressResolverTest {
     public void theSearchFieldAndDrawerTileAreEachLayoutsOwn() {
         stored.searchFields.put(LayoutVariant.HOME, true);
         stored.drawerTiles.put(LayoutVariant.NORMAL, true);
-        assertTrue(home().searchField());
         assertTrue(dresses.searchFieldOf(PageKind.HOME));
-        assertFalse(terminal().searchField());
-        assertFalse(display().searchField());
         assertTrue(terminal().drawerTile());
         assertFalse(home().drawerTile());
         assertTrue("the Display wears the Terminal's (ADR 0025)", display().drawerTile());

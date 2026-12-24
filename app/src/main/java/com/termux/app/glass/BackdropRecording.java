@@ -36,8 +36,7 @@ public final class BackdropRecording {
     /**
      * Moves whenever a SurfaceView a recording leaves out joined or went ({@link #register},
      * {@link #unregister}), or its owner showed the view that stands in for it ({@link #changed}).
-     * A view left out (a window switch's frost) does not move it: glass keeps what it sampled
-     * before. A recording made at another generation may hold a hole where there is now a
+     * A recording made at another generation may hold a hole where there is now a
      * picture: a Linux window back on its view from its own layer is drawn only by a recording
      * made after.
      */
@@ -62,27 +61,12 @@ public final class BackdropRecording {
         if (mSurfaces.remove(surface)) mGeneration++;
     }
 
-    private final java.util.ArrayList<View> mLeftOut = new java.util.ArrayList<>(1);
-
     /**
-     * A view that stands in for a ground only on screen (the frost under a window switch's gap,
-     * {@code GroundFrostView}): while it is left out, recordings skip it as they skip a SurfaceView,
-     * so glass beneath it keeps sampling what it sampled before. Pair with {@link #keepIn}.
-     */
-    public void leaveOut(@NonNull View view) {
-        if (!mLeftOut.contains(view)) mLeftOut.add(view);
-    }
-
-    public void keepIn(@NonNull View view) {
-        mLeftOut.remove(view);
-    }
-
-    /**
-     * Whether {@code view} is the ancestor of a SurfaceView or of a view left out, so drawing it
-     * whole would record that view by reference. Walks each one's parents; no allocation.
+     * Whether {@code view} is the ancestor of a SurfaceView, so drawing it whole would record
+     * that view by reference. Walks each one's parents; no allocation.
      */
     public boolean holdsSurface(@NonNull View view) {
-        return holds(mSurfaces, view) || holds(mLeftOut, view);
+        return holds(mSurfaces, view);
     }
 
     private static boolean holds(java.util.ArrayList<? extends View> held, View view) {
@@ -98,7 +82,7 @@ public final class BackdropRecording {
 
     /** Whether a recording may draw {@code view} by reference. */
     public boolean mayRecord(@NonNull View view) {
-        return !(view instanceof SurfaceView) && !mLeftOut.contains(view);
+        return !(view instanceof SurfaceView);
     }
 
     /** Opens a stretch in which a recording draws a view subtree; pair with {@link #end}. */

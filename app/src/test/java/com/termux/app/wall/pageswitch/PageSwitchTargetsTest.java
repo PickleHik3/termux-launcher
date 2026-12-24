@@ -15,8 +15,6 @@ public class PageSwitchTargetsTest {
     private static final class Recorder implements PageSwitchTargets.Navigator {
         final List<String> calls = new ArrayList<>();
         @Override public void goToPage(int pageId) { calls.add("goToPage:" + pageId); }
-        @Override public void showTerminalWindow(int index) { calls.add("showTerminalWindow:" + index); }
-        @Override public void goToTerminal() { calls.add("goToTerminal"); }
     }
 
     private static List<String> run(Action action, int pageId, int index) {
@@ -32,17 +30,5 @@ public class PageSwitchTargetsTest {
     @Test public void goPageGoesToThePage() {
         assertEquals(1, run(Action.GO_PAGE, 7, -1).size());
         assertEquals("goToPage:7", run(Action.GO_PAGE, 7, -1).get(0));
-    }
-
-    @Test public void goTerminalWithAWindowShowsIt() {
-        List<String> calls = run(Action.GO_TERMINAL, 3, 2);
-        assertEquals(1, calls.size());
-        assertEquals("showTerminalWindow:2", calls.get(0));
-    }
-
-    @Test public void goTerminalWithoutAWindowGoesToTheTerminal() {
-        List<String> calls = run(Action.GO_TERMINAL, 3, -1);
-        assertEquals(1, calls.size());
-        assertEquals("goToTerminal", calls.get(0));
     }
 }

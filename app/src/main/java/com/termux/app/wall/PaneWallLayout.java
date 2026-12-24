@@ -27,7 +27,6 @@ import android.animation.ValueAnimator;
 
 import com.termux.app.chrome.CornerZones;
 import com.termux.app.haptics.Haptics;
-import com.termux.app.launcher.home.HomePageTransition;
 import com.termux.app.page.PageKind;
 import com.termux.view.HoldTiming;
 
@@ -36,7 +35,6 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * The pane wall: fixed, full-size places side by side — Home and the Terminal — of which
@@ -86,26 +84,16 @@ public final class PaneWallLayout extends ViewGroup
     private static final int SLIDE_STRETCH_CEILING = 2;
 
     public interface Listener {
-        /** The wall has committed to a different page; the slide may still be running. */
-        default void onWallPageChanged(@NonNull PageKind page) { }
-        /** The slide has stopped, with {@code page} at rest on screen. */
-        default void onWallPageSettled(@NonNull PageKind page) { }
         /**
          * The wall has committed to the cell of page {@code pageId}, of kind {@code page}
-         * (ADR 0016); the slide may still be running. Tells {@link #onWallPageChanged} unless
-         * overridden.
+         * (ADR 0016); the slide may still be running.
          */
-        default void onWallCellChanged(int pageId, @NonNull PageKind page) {
-            onWallPageChanged(page);
-        }
+        default void onWallCellChanged(int pageId, @NonNull PageKind page) { }
         /**
          * The slide has stopped on the cell of page {@code pageId}, of kind {@code page}: the
-         * moment a still there gives way to its kind's view. Tells {@link #onWallPageSettled}
-         * unless overridden.
+         * moment a still there gives way to its kind's view.
          */
-        default void onWallCellSettled(int pageId, @NonNull PageKind page) {
-            onWallPageSettled(page);
-        }
+        default void onWallCellSettled(int pageId, @NonNull PageKind page) { }
         /**
          * A drag released past the row's last page ({@code steps} +1 at the right end) would have
          * paged on. True when the host takes the swipe (the wall then springs back).
@@ -113,19 +101,6 @@ public final class PaneWallLayout extends ViewGroup
         default boolean onWallPastEnd(@NonNull PageKind page, int steps) { return false; }
         /** The wall moved: {@code offsetPx} is signed distance from the current page's rest. */
         default void onWallOffsetChanged(float offsetPx) { }
-        /**
-         * The Terminal page just went fully off screen, or just came back. Unlike the other
-         * places it is never {@code INVISIBLE} (see {@link #applyPagePositions}), so nothing in
-         * the view hierarchy notices it leaving on its own any more; this is the signal that
-         * stands in for that, for the things a hidden terminal has to pause — kitty animations,
-         * the cursor blinker, focus, accessibility — across every pane the terminal page holds.
-         */
-        default void onTerminalOffScreenChanged(boolean offScreen) { }
-        /**
-         * A Linux window just came to stand over the Terminal page, or went. The page stays where
-         * it is (at alpha 0 while covered), so this is what tells its panes they cannot be seen.
-         */
-        default void onTerminalCoverChanged(boolean covered) { }
         /**
          * Whether {@code page} tips like a plank ({@link PlankTilt}) under a border drag — Fancier
          * Glass, with the phone animating. Asked as the drag claims the finger, for the page the
@@ -163,116 +138,26 @@ public final class PaneWallLayout extends ViewGroup
          */
         default void onKeyboardRevealEnd(boolean open) { }
         /**
-         * Whether a vertical swipe off the current page's top border — from the air between the
-         * wall's top and the page's, or a row into the page by the grabber
-         * ({@link BorderDrag}) — drives the status bar's fold: only
-         * where the bar stands along the top and can unfold. Asked as each finger lands, and by
-         * the top grabber on every frame the wall draws, so it has to be cheap.
-         */
-        default boolean isBorderStatusSwipeEnabled() { return false; }
-        /**
-         * A swipe off the top border asked for the status bar unfolded ({@code expand}, down) or
-         * folded (up): the release-only path, for a swipe the bar did not follow
-         * ({@link #onStatusFoldBegin} answered 0, or motion is reduced).
-         */
-        default void onBorderStatusSwipe(boolean expand) { }
-        /**
-         * A status bar swipe was just claimed, going down ({@code expanding}) or up: the bar's
-         * fold is to follow the finger from here. Answers the fold's whole way in px — the open
-         * bar's height less the folded one's — or 0 where it cannot follow (the bar already where
-         * the swipe points, or a fold still landing), and then the release asks through
-         * {@link #onBorderStatusSwipe}. Answering more than 0 takes the fold until
-         * {@link #onStatusFoldEnd}.
-         */
-        default int onStatusFoldBegin(boolean expanding) { return 0; }
-        /**
-         * One frame of the fold under the finger: {@code towardOpenPx} is how far the finger has
-         * taken the bar from the form it had, positive the way it opens, held to the fold's way.
-         */
-        default void onStatusFoldProgress(float towardOpenPx) { }
-        /**
-         * The finger let go of the fold, or lost it: land the bar unfolded ({@code expanded}) or
-         * folded, from where the finger left it, at {@code towardOpenVelocityPxPerSec} (positive
-         * the way it opens; 0 for a fold that was taken away rather than let go).
-         */
-        default void onStatusFoldEnd(boolean expanded, float towardOpenVelocityPxPerSec) { }
-        /**
-         * The page a held border sank ({@link PageSink}) is drawn at {@code scale} about its
-         * centre, 1 once it is back at rest: for chrome drawn outside the page that frames it.
-         */
-        default void onPageSinkChanged(@NonNull PageKind page, float scale) { }
-        /**
-         * A page's plank tilt or sink dim changed on a frame that neither the slide
-         * ({@link #onWallOffsetChanged}) nor the sink ({@link #onPageSinkChanged}) reports: a
-         * drag claiming a moving wall, a surface page's stand-in joining mid-motion. Glass on the
-         * pages is aimed past their transforms and re-aims here.
+         * A page's plank tilt, sink or dim changed on a frame the slide ({@link
+         * #onWallOffsetChanged}) does not report. Glass on the pages is aimed past their transforms
+         * and re-aims here.
          */
         default void onPagePoseChanged() { }
         /**
-         * Whether {@code page} holds another page of its own kind {@code steps} away on the row:
-         * the next or previous window inside the Terminal's view ({@link WallRow}). A border
-         * drag toward it moves the wall as toward any page, and its commit is a step inside
-         * {@code page} ({@link #onInnerStep}) rather than a slide to another view.
-         */
-        default boolean hasInnerPage(@NonNull PageKind page, int steps) { return false; }
-        /**
-         * A border drag committed to the page {@code steps} away inside {@code page}, and the
-         * wall still stands where the finger left it: the moment to take a picture of what is
-         * leaving. {@link #onInnerStep} follows at once, with the wall back at rest.
-         */
-        default void onInnerStepBegin(@NonNull PageKind page, int steps) { }
-        /**
-         * The wall is back at rest on {@code page} after an inner step: the arriving page comes in
-         * from {@code fromPx} beside its rest ({@link #nudgePage}), which is where the drag had
-         * already brought it.
-         */
-        default void onInnerStep(@NonNull PageKind page, int steps, float fromPx) { }
-        /**
          * Whether a border drag on {@code page} pages the wall. A Home page has no border: it
          * pages by a plain swipe anywhere, which its own view reads ({@link #beginPlainDrag}).
-         * The keyboard and status swipes off its borders are asked separately.
+         * The keyboard swipe is asked separately.
          */
         default boolean isBorderPagingEnabled(@NonNull PageKind page) { return true; }
         /**
-         * Whether a display runs on the Display page: its picture then owns the page to its rim
-         * ({@link BorderReach#ownsContent}). Asked as a finger lands and as the borders are
-         * published; {@link #refreshBorderReach} is the call when it changes.
-         */
-        default boolean isDisplayRunning() { return true; }
-        /**
          * Whether a sideways swipe that starts at the screen point ({@code rawX}, {@code rawY})
-         * inside {@code page} — on a terminal's text — pages the wall as a slide off a border
-         * does ({@link BorderDrag}): the terminal there gives the swipe away
-         * ({@link com.termux.app.terminal.TerminalBodySwipe}). Asked once as a finger lands
-         * inside the page, on a wall that can page; it may look the point up in the views.
+         * inside {@code page} pages the wall as a slide off a border does ({@link BorderDrag}): the
+         * content there gives the swipe away. Asked once as a finger lands inside the page, on a
+         * wall that can page; it may look the point up in the views.
          */
         default boolean isBodySwipePaging(@NonNull PageKind page, float rawX, float rawY) {
             return false;
         }
-        /**
-         * Whether a clearly sideways swipe that starts at the screen point ({@code rawX}, {@code
-         * rawY}) in {@code page}'s last row, on the seam band above the bottom border ({@link
-         * SeamSwipe}), pages the wall: the terminal there gives the swipe away. The band is the
-         * border's, so the body swipe's setting does not turn it off. Asked once as a finger
-         * lands there, on a wall that can page.
-         */
-        default boolean isSeamSwipePaging(@NonNull PageKind page, float rawX, float rawY) {
-            return isBodySwipePaging(page, rawX, rawY);
-        }
-        /**
-         * A drag is taking the wall from {@code page}, a border drag or Home's plain swipe past
-         * its last page: the moment to put the neighbouring view on the page beside the seam
-         * (the first window when leaving Home) while it is still off screen.
-         */
-        default void onWallDragBegin(@NonNull PageKind page) { }
-        /**
-         * A drag on {@code page} now heads {@code steps} away (-1 bringing in the page on the
-         * left, +1 the one on the right): on its first move, and again on each reversal. Asked
-         * before the frame's offset is worked out, so the listener may re-build the page list
-         * ({@link #setPages}) to put the page that way in place (ADR 0015: one Home frame,
-         * re-bound to the Home run the drag heads for).
-         */
-        default void onWallDragHeading(@NonNull PageKind page, int steps) { }
     }
 
     private final Map<PageKind, View> mPageViews = new EnumMap<>(PageKind.class);
@@ -291,11 +176,6 @@ public final class PaneWallLayout extends ViewGroup
     @NonNull private PageKind mCurrent = PageKind.TERMINAL;
     /** The binding: the page whose cell each kind's one view stands at. */
     private final Map<PageKind, Integer> mBoundIds = new EnumMap<>(PageKind.class);
-    /**
-     * The kinds whose view has nothing to show yet (the Terminal page with no window): the page
-     * their view is bound to shows its card still on top of it, not live (ADR 0016 section 6).
-     */
-    private final java.util.Set<PageKind> mUnreadyKinds = java.util.EnumSet.noneOf(PageKind.class);
     /** The card still of each page whose cell has needed one, by page id. */
     private final Map<Integer, PageCardView> mCards = new java.util.HashMap<>();
     /**
@@ -304,8 +184,6 @@ public final class PaneWallLayout extends ViewGroup
      */
     private final PageStillPolicy.Pictures<android.graphics.Bitmap> mPictures =
         new PageStillPolicy.Pictures<>();
-    /** Told of each picture just before this layout recycles it; see {@link #setOnPictureDropped}. */
-    @Nullable private androidx.core.util.Consumer<android.graphics.Bitmap> mOnPictureDropped;
     /**
      * During a far jump's slide (W3), the page the wall left: it stands one width beside the
      * arriving cell, and every other cell is out of the slide. {@link #NO_PAGE} otherwise.
@@ -336,36 +214,12 @@ public final class PaneWallLayout extends ViewGroup
     private boolean mOverviewAsked;
     /** The settle of a swipe to or from Overview; null while none runs. */
     @Nullable private ValueAnimator mOverviewSettle;
-    /** One page slid in from beside its place on top of wherever the wall puts it. */
-    @Nullable private PageKind mNudgePage;
-    private float mNudgePx;
-    @Nullable private ValueAnimator mNudge;
-    /**
-     * The view a nudge carries off beside the one it brings in; null for a nudge that carries
-     * nothing off.
-     */
-    @Nullable private View mNudgeLeaving;
-    /** A swap and its nudge are being set up: their positions are applied once, together. */
-    private boolean mDeferPositions;
-    /** The Terminal's pane host: its page's view while a terminal window is in front. */
-    @Nullable private View mTerminalHost;
+    /** The view parked behind the pages ({@link #setParkedHost}). */
+    @Nullable private View mParkedHost;
     private boolean mReducedMotion;
     /** Uptime the wall last came to rest, for the grabbers' fade-in; -1 while it is off its rest. */
     private long mGrabberRestSinceMs;
     private boolean mGesturesEnabled = true;
-    /**
-     * A slide from one view to another ({@link #goTo} to a different page) is under way. Outside
-     * one, a view standing beside a page with more pages of its own on that side is placed one
-     * further out ({@link #applyPagePositions}), so a drag toward the next window shows the
-     * window's arrival and not the view after the windows.
-     */
-    private boolean mCrossSlide;
-    /**
-     * Whether the last {@link #applyPagePositions} call reported the Terminal page off screen, or
-     * {@code null} before the first call, so that first call always tells the listener where it
-     * stands rather than only on a change from some assumed starting state.
-     */
-    @Nullable private Boolean mTerminalOffScreen;
     /** The border drag under way, if any; one instance, so a gesture allocates nothing. */
     private final BorderDrag mBorderDrag = new BorderDrag();
     /** The current page's border zones, refilled for every press ({@link #loadBorderZone}). */
@@ -430,8 +284,6 @@ public final class PaneWallLayout extends ViewGroup
     /** The wall offset and sink the grabber was last drawn for, so a still wall redraws nothing. */
     private float mGrabberDrawnOffsetPx = Float.NaN;
     private float mGrabberDrawnSink = Float.NaN;
-    /** The status bar swipe's grabber on the current page's top border. */
-    @NonNull private final BorderGrabber mStatusGrabber;
     /** The glow along the border a hold that can page is on ({@link BorderGlow}). */
     @NonNull private final BorderGlow mGlow;
     /** The page the glow is drawn on: the one the wall rested on when the finger landed. */
@@ -442,48 +294,28 @@ public final class PaneWallLayout extends ViewGroup
      */
     private int mGlowPageWidth;
     private int mGlowPageHeight;
-    /**
-     * Where the bottom border's glow lies for the press that lit it, in its page's own pixels: the
-     * pressed pane's {@code left, right, bottom} ({@link PaneEdges}), and how far down the air
-     * below the page reached ({@link BorderGlow#belowBand}).
-     */
-    private final float[] mGlowEdge = new float[3];
+    /** How far down the air below the page reached when the press lit the glow. */
     private float mGlowAirBottom;
-    /** Where the terminal page's panes stand along its bottom border; null: the page's frame. */
-    @Nullable private PaneEdges mTerminalEdges;
-    /**
-     * The status bar's fold the finger drives ({@link Listener#onStatusFoldBegin}): its whole way
-     * in px from the claim to the lift, 0 while no fold is engaged. The fold is carried on the
-     * keyboard's reveal arithmetic ({@link KeyboardReveal}) with the direction turned over, since
-     * the bar opens away from the top border as the keyboard opens away from the bottom one.
-     */
-    private int mFoldTravelPx;
-    /** Whether the bar was unfolded when the engaged fold began. */
-    private boolean mFoldFromOpen;
-    /** How far unfolded the finger has the bar: 0 folded, 1 open. */
-    private float mFold;
     /** Reused for the wall's place in its window, so a press allocates nothing. */
     private final int[] mWindowLocation = new int[2];
-    /** Scratch for {@link #keyboardTopInWall}: the dock's place in the window. */
-    private final int[] mDockLocation = new int[2];
+    /** Scratch for {@link #keyboardTopInWall}: the keyboard's place in the window. */
+    private final int[] mKeyboardLocation = new int[2];
     /** A Home page's grabber at rest and the box its swipe starts in ({@link #loadHomeGrabber}). */
     private final float[] mHomePill = new float[4];
     private final float[] mHomeHit = new float[4];
-    /** The dock's top the Home grabber was last drawn over, so a dock that moves redraws it. */
-    private float mDrawnDockTop = Float.NaN;
-    /** Whether the last draw painted Home's grabber ({@link #watchGrabbersShown}). */
+    /** The keyboard's top the Home grabber was last drawn over, so one that moves redraws it. */
+    private float mDrawnKeyboardTop = Float.NaN;
+    /** Whether the last draw painted the grabber ({@link #watchGrabberShown}). */
     private boolean mDrawnGrabberShown;
-    /** Whether the last draw painted the top border's grabber ({@link #watchGrabbersShown}). */
-    private boolean mDrawnStatusGrabberShown;
     /**
-     * Watches the grabbers' switch and the dock under Home's grabber before each frame: the
+     * Watches the grabber's switch and the keyboard under Home's grabber before each frame: the
      * keyboard swipe goes on and off with the keyboard (on Home it is on while a launcher keyboard
-     * is up), and the dock rides up and down with the keyboard by its own layout and translation,
-     * and the wall is told of neither.
+     * is up), and the keyboard moves by its own layout and translation, and the wall is told of
+     * neither.
      */
-    private final android.view.ViewTreeObserver.OnPreDrawListener mDockWatch = () -> {
-        watchGrabbersShown();
-        watchDock();
+    private final android.view.ViewTreeObserver.OnPreDrawListener mGrabberWatch = () -> {
+        watchGrabberShown();
+        watchKeyboardTop();
         return true;
     };
     /**
@@ -504,58 +336,19 @@ public final class PaneWallLayout extends ViewGroup
     @Nullable private ValueAnimator mRevealSpring;
     /**
      * The page a held border sank ({@link PageSink}), from the hold's claim until it has sprung
-     * back to rest after the lift, and its place; null while none is.
+     * back to rest after the lift; null while none is.
      */
     @Nullable private View mSinkPage;
-    @Nullable private PageKind mSinkPlace;
     /** How far {@link #mSinkPage} is down: 0 at rest, 1 fully sunk, a little past either mid-spring. */
     private float mSink;
     /** The held side border for the plank's press: -1 left, +1 right, 0 top or bottom. */
     private int mSinkSide;
-    /**
-     * Whether the sunk page is dimmed, on a hardware layer. Not the display window showing its live
-     * surface: a SurfaceView follows a scale on its frame but would be stranded by a layer. Its
-     * stand-in ({@link SurfacePage}) takes the layer, from the moment it is up.
-     */
-    private boolean mSinkLayered;
     @Nullable private ValueAnimator mSinkSpring;
     /** The sunk page's layer paint; its colour filter is the dim, one cached filter per level. */
     private final Paint mSinkPaint = new Paint();
     private static final int SINK_DIM_STEPS = 16;
     @Nullable private LightingColorFilter[] mSinkDimFilters;
     private int mSinkDimLevel = -1;
-    /**
-     * The places whose surface pages ({@link SurfacePage}) were asked to hold still for the motion
-     * under way, from its start until the wall rests with every sink risen.
-     */
-    private final java.util.EnumMap<PageKind, com.termux.app.window.Hold> mStillPlaces =
-        new java.util.EnumMap<>(PageKind.class);
-    /** The wall's wait on a surface page's still: named, released by the still or by the rest. */
-    static final String STILL_HOLD = "wall-still";
-    /** Settings' Page transition, which poses the pages as they slide ({@link WallPageTransition}). */
-    @NonNull private HomePageTransition mTransition = HomePageTransition.DEFAULT;
-    /** Scratch for one page's pose; main thread only. */
-    private final HomePageTransition.Transform mPose = new HomePageTransition.Transform();
-    /**
-     * Each page view's {@code {slide, scale}}: where the slide puts it, in px from its rest — the
-     * position an effect poses it from, and what every reader of "where is this page" reads, since
-     * its translation is the effect's — and the scale its pose gives it, which the sink multiplies.
-     * Weak, so a view that leaves the wall is not kept for it.
-     */
-    private final Map<View, float[]> mSlides = new WeakHashMap<>();
-    /** The pages an effect poses now (scaled, faded or turned), each on a hardware layer. */
-    private final List<View> mPosedPages = new ArrayList<>(3);
-    /** Whether a page or window waits on the side the wall is moving toward, this frame. */
-    private boolean mTurning;
-    /** Whether the wall is moving across the seam between Home and the Terminal, this frame. */
-    private boolean mSeamSlide;
-    /**
-     * Two children whose drawing is swapped while they share the screen, so the page the effect
-     * puts on top is drawn over the other ({@link WallPageTransition#topSide}); -1 while none are.
-     */
-    private int mSwapLow = -1;
-    private int mSwapHigh = -1;
-
     public PaneWallLayout(@NonNull Context context) {
         this(context, null);
     }
@@ -565,63 +358,11 @@ public final class PaneWallLayout extends ViewGroup
         setClipChildren(false);
         setClipToPadding(false);
         mGrabber = new BorderGrabber(this);
-        mStatusGrabber = new BorderGrabber(this, true);
         mGlow = new BorderGlow(this);
     }
 
     public void setListener(@Nullable Listener listener) {
         mListener = listener;
-    }
-
-    /**
-     * Settings' Page transition: how the pages turn as the wall slides between Home and the
-     * Terminal and between windows. Read as the launcher comes to the front.
-     */
-    public void setPageTransition(@NonNull HomePageTransition effect) {
-        if (effect == mTransition) return;
-        mTransition = effect;
-        applyPagePositions();
-    }
-
-    @NonNull
-    public HomePageTransition pageTransition() {
-        return mTransition;
-    }
-
-    /**
-     * Where {@code view}'s slide puts it, in px from its rest: its translation under the slide,
-     * and the position an effect poses it from under any other. What "where is this page" means.
-     */
-    public float slidePx(@NonNull View view) {
-        float[] slide = mSlides.get(view);
-        return slide == null ? view.getTranslationX() : slide[0];
-    }
-
-    /**
-     * The terminal page's alpha as the wall last placed it ({@link #placePage}): its pose's while
-     * a transition fades it, 0 while it is parked off screen, 1 otherwise and before it is added.
-     */
-    public float terminalPageAlpha() {
-        return mTerminalHost == null ? 1f : mTerminalHost.getAlpha();
-    }
-
-    /**
-     * A window is about to be pictured as it leaves ({@code DepartureCard}): the Terminal's page
-     * drops its pose for the capture and stands flat at
-     * {@link WallPageTransition#departureCaptureSlidePx}, so the card can be posed from there and
-     * begin where the page stood. Nothing changes under the slide. The next placement poses the
-     * page again; nothing is drawn in between.
-     */
-    public void flattenForDeparture() {
-        View page = mPageViews.get(PageKind.TERMINAL);
-        if (page == null || !mPosedPages.contains(page)) return;
-        page.setTranslationX(WallPageTransition.departureCaptureSlidePx(mTransition,
-            slidePx(page), getWidth()));
-        float sink = page == mSinkPage ? PageSink.scale(mSink) : 1f;
-        page.setScaleX(sink);
-        page.setScaleY(sink);
-        page.setRotationY(0f);
-        page.setAlpha(1f);
     }
 
     public void setReducedMotion(boolean reduced) {
@@ -630,214 +371,37 @@ public final class PaneWallLayout extends ViewGroup
 
     /**
      * Register the view that is one of the wall's places. Pass null to take a place away; the
-     * view itself must already be a child of this layout (the terminal page comes from the
-     * layout file, the others are added by their controllers).
+     * view itself must already be a child of this layout.
      */
     public void setPageView(@NonNull PageKind page, @Nullable View view) {
-        if (page == PageKind.TERMINAL) mTerminalHost = view;
-        registerPageView(page, view);
-    }
-
-    /**
-     * The live neighbour windows' views, previous then next ({@link LiveNeighbourPolicy}):
-     * containers the pane controller fills with the adjacent windows' pane trees. The wall adds
-     * them as its children, lays them out as the Terminal page and stands them one width either
-     * side of it while it moves; at rest they are {@code GONE} but still laid out at the Terminal
-     * page's size, so a resize reaches their shells at rest. An empty container is never shown.
-     *
-     * @param prepare run as a drag takes the wall from the Terminal, before anything moves, so
-     *                the containers hold the windows beside the one in front now
-     */
-    public void setInnerNeighbourViews(@Nullable View previous, @Nullable View next,
-                                       @Nullable Runnable prepare) {
-        View[] views = {previous, next};
-        for (int slot = 0; slot < 2; slot++) {
-            View old = mInnerNeighbours[slot];
-            View view = views[slot];
-            if (old == view) continue;
-            if (old != null && old.getParent() == this) removeView(old);
-            mInnerNeighbours[slot] = view;
-            if (view == null) continue;
-            if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
-            view.setVisibility(GONE);
-            // Right after the Terminal page, so it draws as the page beside it would.
-            int at = mTerminalHost == null ? -1 : indexOfChild(mTerminalHost);
-            addView(view, at < 0 ? getChildCount() : at + 1);
-        }
-        mPrepareInnerNeighbours = prepare;
-        applyPagePositions();
-    }
-
-    /** See {@link #setInnerNeighbourViews}: previous, next. */
-    private final View[] mInnerNeighbours = new View[2];
-
-    /**
-     * A Linux window in front of the Terminal's row (spec #384, #392): drawn in the Terminal
-     * page's place and posed as it is, while the pane host behind it is drawn at zero alpha, as
-     * off screen. {@code GONE} while a terminal window is in front.
-     */
-    @Nullable private View mTerminalCover;
-    private boolean mTerminalCoverShown;
-
-    /** The view {@link #setTerminalCoverShown} stands in the Terminal page's place; null takes it away. */
-    public void setTerminalCover(@Nullable View cover) {
-        if (cover == mTerminalCover) return;
-        View old = mTerminalCover;
-        if (old != null && old.getParent() == this) removeView(old);
-        if (old != null) mSlides.remove(old);
-        mTerminalCover = cover;
-        boolean wasShown = mTerminalCoverShown;
-        mTerminalCoverShown = false;
-        if (wasShown && mListener != null) mListener.onTerminalCoverChanged(false);
-        if (cover != null) {
-            if (cover.getParent() instanceof ViewGroup) ((ViewGroup) cover.getParent()).removeView(cover);
-            cover.setVisibility(GONE);
-            // Right after the Terminal page, so it draws over the pane host it hides.
-            int at = mTerminalHost == null ? -1 : indexOfChild(mTerminalHost);
-            addView(cover, at < 0 ? getChildCount() : at + 1);
-        }
-        applyPagePositions();
-    }
-
-    /** Whether the cover stands in the Terminal page's place: a Linux window is in front of the row. */
-    public void setTerminalCoverShown(boolean shown) {
-        boolean now = shown && mTerminalCover != null;
-        if (now == mTerminalCoverShown) return;
-        mTerminalCoverShown = now;
-        if (mListener != null) mListener.onTerminalCoverChanged(now);
-        applyPagePositions();
-    }
-
-    public boolean isTerminalCoverShown() {
-        return mTerminalCoverShown;
-    }
-
-    /**
-     * What the content in front is for the border and swipe rules: {@link PageKind#LINUX} while
-     * the cover stands in the Terminal page's place, else the page in front.
-     */
-    @NonNull
-    private PageKind frontContentPage() {
-        return mCurrent == PageKind.TERMINAL && mTerminalCoverShown ? PageKind.LINUX : mCurrent;
-    }
-
-    /** The cover where the Terminal page stands, {@code onScreen} as it is; put away when not shown. */
-    private void placeTerminalCover(float x, int width, boolean onScreen) {
-        View cover = mTerminalCover;
-        if (cover == null) return;
-        if (!mTerminalCoverShown) {
-            if (cover.getVisibility() != GONE) {
-                unpose(cover);
-                cover.setVisibility(GONE);
-            }
-            return;
-        }
-        poseOnWall(cover, x, width);
-        cover.setVisibility(onScreen ? VISIBLE : INVISIBLE);
-    }
-    @Nullable private Runnable mPrepareInnerNeighbours;
-    /** Between a released inner step's settle and its nudge (stepInside): the neighbours stay. */
-    private boolean mInnerStepping;
-    /** The nudge under way began inside an inner step, so the neighbours ride beside it. */
-    private boolean mNudgeCarriesNeighbours;
-    /** The released drag's wall speed while an inner step runs (stepInside), else NaN. */
-    private float mInnerStepVelocity = Float.NaN;
-
-    /**
-     * Whether this pass measures and lays out {@code child}: a page on screen, and a live
-     * neighbour beside the Terminal page even while it is off screen (INVISIBLE) or put away
-     * (GONE, once filled and while the Terminal page is there). A neighbour is so sized for the
-     * Terminal page's rest: a keyboard or chrome change resizes its shells then, and a crossing
-     * lays it out at the size it already has.
-     */
-    private boolean isLaidOutNow(@NonNull View child) {
-        int visibility = child.getVisibility();
-        if (visibility == VISIBLE) return true;
-        if (!isInnerNeighbour(child)) return false;
-        if (visibility == INVISIBLE) return true;
-        return mTerminalHost != null && mTerminalHost.getVisibility() != GONE
-            && child instanceof ViewGroup && ((ViewGroup) child).getChildCount() > 0;
-    }
-
-    private boolean isInnerNeighbour(@NonNull View child) {
-        return child == mInnerNeighbours[0] || child == mInnerNeighbours[1];
-    }
-
-    /**
-     * Stands each live neighbour one width beside the Terminal page while the wall moves it,
-     * as the page beside it would stand, and puts it away ({@code GONE}) otherwise.
-     */
-    private void placeInnerNeighbours(int width) {
-        boolean terminalInFront = mCurrent == PageKind.TERMINAL && mTerminalHost != null
-            && mPageViews.get(PageKind.TERMINAL) == mTerminalHost;
-        boolean shown = LiveNeighbourPolicy.shown(terminalInFront, mDragging, mSliding,
-            mNudgePage == PageKind.TERMINAL && mNudgeCarriesNeighbours, mInnerStepping);
-        float terminalSlide = terminalInFront ? slideOf(mTerminalHost)[0] : 0f;
-        for (int slot = 0; slot < 2; slot++) {
-            View view = mInnerNeighbours[slot];
-            if (view == null) continue;
-            int side = LiveNeighbourPolicy.sideOf(slot);
-            boolean filled = view instanceof ViewGroup && ((ViewGroup) view).getChildCount() > 0;
-            if (!shown || !filled || !hasInnerPage(side)) {
-                if (view.getVisibility() != GONE) {
-                    unpose(view);
-                    view.setVisibility(GONE);
-                }
-                continue;
-            }
-            float x = LiveNeighbourPolicy.slidePx(side, terminalSlide, width);
-            poseOnWall(view, x, width);
-            view.setAlpha(mPose.alpha);
-            // No layout is asked for coming on screen: an INVISIBLE neighbour is laid out with
-            // the pages (isLaidOutNow), and a filled one put away (GONE) was laid out at rest
-            // already, so it comes on screen at the size it has. A released
-            // step brings the leaving window on screen this way, and a pass there cost the frame.
-            view.setVisibility(LiveNeighbourPolicy.onScreen(x, width) ? VISIBLE : INVISIBLE);
-        }
-    }
-
-    private void registerPageView(@NonNull PageKind page, @Nullable View view) {
         View previous = mPageViews.get(page);
-        if (previous != null && previous == mSinkPage && previous != view) finishSink();
-        if (previous != null && previous != view && mTiltPages.contains(previous)) {
-            releasePlankPage(previous);
-        }
-        if (previous != null && previous != view && previous == mWeightPage) mWeightPage = null;
-        if (previous != null && previous != view && previous == mGlowPage) {
-            mGlow.reset();
-            mGlowPage = null;
-        }
-        // The view leaving this place is put flat; wherever it goes next places it again.
-        if (previous != null && previous != view) unpose(previous);
-        // A surface page leaving the wall lets go of its stand-in and the copy it kept.
-        if (previous instanceof SurfacePage && previous != view) {
-            endStillHold(mStillPlaces.remove(page));
-            ((SurfacePage) previous).dropStill();
+        if (previous != null && previous != view) {
+            if (previous == mSinkPage) finishSink();
+            if (mTiltPages.contains(previous)) releasePlankPage(previous);
+            if (previous == mWeightPage) mWeightPage = null;
+            if (previous == mGlowPage) {
+                mGlow.reset();
+                mGlowPage = null;
+            }
         }
         if (view == null) mPageViews.remove(page);
         else mPageViews.put(page, view);
-        if (view != null && mUnreadyKinds.contains(page)) syncCards();
         applyPagePositions();
     }
 
     /**
-     * Whether {@code kind}'s view is ready to show its page (true unless said otherwise): the
-     * Terminal page's view with no window is not, and its cell shows its card still, on top of
-     * the view, until a window arrives and the card gives way.
+     * The terminal's own pane host, a child of this layout but no page of it: out of sight, at zero
+     * alpha, and laid out at the frame its margins say. Those margins are the Margin every page
+     * reads, and its size is the one a new Linux window opens at.
      */
-    public void setKindReady(@NonNull PageKind kind, boolean ready) {
-        if (ready ? !mUnreadyKinds.remove(kind) : !mUnreadyKinds.add(kind)) return;
-        syncCards();
+    public void setParkedHost(@Nullable View host) {
+        mParkedHost = host;
         applyPagePositions();
     }
 
-    private boolean isReady(@NonNull PageKind kind) {
-        return !mUnreadyKinds.contains(kind);
-    }
-
-    /** Where the terminal page's panes stand, for the bottom border's glow ({@link PaneEdges}). */
-    public void setTerminalPaneEdges(@Nullable PaneEdges edges) {
-        mTerminalEdges = edges;
+    @Nullable
+    public View parkedHost() {
+        return mParkedHost;
     }
 
     @Nullable
@@ -971,31 +535,6 @@ public final class PaneWallLayout extends ViewGroup
         return -1;
     }
 
-    /**
-     * Whether a wall {@code offsetPx} from its rest is moving across the seam: toward a page, not
-     * a window inside this one, of the other half (Home on one side, the Terminal or the
-     * display on the other).
-     */
-    boolean seamAhead(float offsetPx) {
-        if (offsetPx == 0f || Float.isNaN(offsetPx)) return false;
-        int heading = offsetPx > 0f ? -1 : 1;
-        if (hasInnerPage(heading)) return false;
-        int there = neighbourId(heading);
-        if (there == NO_PAGE) return false;
-        PageKind toward = kindOf(there);
-        return toward != null
-            && (mCurrent == PageKind.HOME) != (toward == PageKind.HOME);
-    }
-
-    /**
-     * Whether the wall is moving across the seam this frame. The pages turn there by the page
-     * transition as anywhere else; the chrome, which stays flat, eases on the wall's own offset
-     * across the seam rather than on a clock of its own, as it does under the slide.
-     */
-    public boolean slidesAcrossSeam() {
-        return mSeamSlide;
-    }
-
     /** The kind of page {@code pageId}; null when the wall has no such page. */
     @Nullable
     PageKind kindOf(int pageId) {
@@ -1023,9 +562,8 @@ public final class PaneWallLayout extends ViewGroup
         if (kindOf(pageId) != kind) return;
         Integer was = mBoundIds.put(kind, pageId);
         if (was != null && was == pageId) return;
-        // Live again: its picture is stale from here on. Not a Display page's: the display
-        // frame shows that picture in its own still until the page's app comes forward.
-        if (kind != PageKind.DISPLAY) keepPicture(pageId, null);
+        // Live again: its picture is stale from here on.
+        storePicture(pageId, null);
         syncCards();
         applyPagePositions();
     }
@@ -1034,35 +572,20 @@ public final class PaneWallLayout extends ViewGroup
      * The binding of {@code kind}'s view is about to move to page {@code nextPageId}: keep a
      * picture of the page it leaves, drawn from the view while it still shows that page (W5:
      * before the view turns, so the picture is never the arriving page's). Called before
-     * anything turns the view. Half the wall's size. Nothing for the display, whose surface
-     * does not draw into a picture; its frame hands its own in through {@link #keepPicture}.
+     * anything turns the view. Half the wall's size.
      */
     public void takePicture(@NonNull PageKind kind, int nextPageId) {
         int leaving = PageStillPolicy.pictureOnRebind(boundPageId(kind), nextPageId);
-        if (leaving < 0 || kind == PageKind.DISPLAY) return;
+        if (leaving < 0) return;
         View view = mPageViews.get(kind);
         if (view == null || getWidth() <= 0 || getHeight() <= 0) return;
-        // Still bound to the leaving page here, so stored without keepPicture's live check.
         storePicture(leaving, drawPicture(view, getWidth(), getHeight()));
     }
 
     /**
-     * Page {@code pageId}'s last picture (null: none, it is live again), shown in its still while
-     * its kind's view is bound elsewhere. The layout owns the bitmap from here and recycles the
-     * one it replaces; a picture for a page that is live, or not on the wall, is let go at once.
-     * A Display page's picture is its one copy (ADR 0016 section 2): kept while the page is bound
-     * too, for the display frame's still, until the next one replaces it.
+     * Keep {@code picture} as page {@code pageId}'s, shown in its still while its kind's view is
+     * bound elsewhere (null: none, it is live again). The one it replaces is recycled.
      */
-    public void keepPicture(int pageId, @Nullable android.graphics.Bitmap picture) {
-        boolean liveHere = isBoundHere(pageId) && kindOf(pageId) != PageKind.DISPLAY;
-        if (picture != null && (kindOf(pageId) == null || liveHere)) {
-            if (!picture.isRecycled()) picture.recycle();
-            return;
-        }
-        storePicture(pageId, picture);
-    }
-
-    /** Keep {@code picture} as page {@code pageId}'s and show it in the page's still. */
     private void storePicture(int pageId, @Nullable android.graphics.Bitmap picture) {
         if (com.termux.app.chrome.MotionLog.enabled) {
             com.termux.app.chrome.MotionLog.log(picture == null ? "still-dropped" : "still-kept",
@@ -1074,55 +597,9 @@ public final class PaneWallLayout extends ViewGroup
         releasePicture(mPictures.put(pageId, picture));
     }
 
-    /** Page {@code pageId}'s picture, kept for its still; null while it has none. */
-    @Nullable
-    public android.graphics.Bitmap pictureOf(int pageId) {
-        return mPictures.get(pageId);
-    }
-
-    /** Whether page {@code pageId}'s kind's view is bound to it. */
-    private boolean isBoundHere(int pageId) {
-        PageKind kind = kindOf(pageId);
-        return kind != null && boundPageId(kind) == pageId;
-    }
-
-    /**
-     * Tells {@code onDropped} of each kept picture just before this layout recycles it, so a view
-     * that draws one of them (the display frame's still) lets it go first; null for none.
-     */
-    public void setOnPictureDropped(
-            @Nullable androidx.core.util.Consumer<android.graphics.Bitmap> onDropped) {
-        mOnPictureDropped = onDropped;
-    }
-
     private void releasePicture(@Nullable android.graphics.Bitmap picture) {
         if (picture == null || picture.isRecycled()) return;
-        if (mOnPictureDropped != null) mOnPictureDropped.accept(picture);
         picture.recycle();
-    }
-
-    /**
-     * {@code full} at half of {@code wallWidth} by {@code wallHeight} (the picture's own size
-     * for a side the wall does not have yet), the full one recycled; null when it could not be
-     * scaled. For a picture handed in from outside, as the display frame's.
-     */
-    @Nullable
-    public static android.graphics.Bitmap halfPicture(@NonNull android.graphics.Bitmap full,
-                                                      int wallWidth, int wallHeight) {
-        int sideWidth = wallWidth > 0 ? wallWidth : full.getWidth();
-        int sideHeight = wallHeight > 0 ? wallHeight : full.getHeight();
-        if (full.getWidth() == PageStillPolicy.pictureSide(sideWidth)
-                && full.getHeight() == PageStillPolicy.pictureSide(sideHeight)) {
-            return full;
-        }
-        android.graphics.Bitmap half = newPicture(sideWidth, sideHeight);
-        if (half != null) {
-            new android.graphics.Canvas(half).drawBitmap(full, null,
-                new Rect(0, 0, half.getWidth(), half.getHeight()),
-                new Paint(Paint.FILTER_BITMAP_FLAG));
-        }
-        full.recycle();
-        return half;
     }
 
     /**
@@ -1172,7 +649,7 @@ public final class PaneWallLayout extends ViewGroup
         if (pageId == mCurrentId || kindOf(pageId) != mCurrent) return;
         mCurrentId = pageId;
         mBoundIds.put(mCurrent, pageId);
-        keepPicture(pageId, null);
+        storePicture(pageId, null);
         syncCards();
         applyPagePositions();
     }
@@ -1180,8 +657,7 @@ public final class PaneWallLayout extends ViewGroup
     /** Whether page {@code pageId}'s cell shows its kind's view, live, rather than a still. */
     public boolean isLive(int pageId) {
         PageKind kind = kindOf(pageId);
-        return kind != null && boundPageId(kind) == pageId && mPageViews.get(kind) != null
-            && isReady(kind);
+        return kind != null && boundPageId(kind) == pageId && mPageViews.get(kind) != null;
     }
 
     /** The card still of page {@code pageId}, once its cell has needed one; else null. */
@@ -1244,9 +720,7 @@ public final class PaneWallLayout extends ViewGroup
     /**
      * A still for every cell whose kind's view is bound to another page, made the first time it
      * is needed, showing the page's picture when it has one; the stills and pictures of pages
-     * that left go with them. The bound cell of a kind whose view is not ready (the Terminal
-     * page with no window) shows its card too, on top of the view and without a picture. The
-     * bound cell of a kind whose view is not built yet shows nothing, as it always has.
+     * that left go with them. The bound cell of a kind whose view is not built yet shows nothing.
      */
     private void syncCards() {
         java.util.Iterator<Map.Entry<Integer, PageCardView>> it = mCards.entrySet().iterator();
@@ -1264,34 +738,20 @@ public final class PaneWallLayout extends ViewGroup
         for (android.graphics.Bitmap dropped : mPictures.retain(ids)) releasePicture(dropped);
         for (Cell cell : mCells) {
             boolean bound = boundPageId(cell.kind) == cell.pageId;
-            boolean unready = bound && !isReady(cell.kind);
             PageCardView card = mCards.get(cell.pageId);
             if (card != null) {
                 card.setName(cell.name);
-                card.setPicture(unready ? null : mPictures.get(cell.pageId));
-                if (unready) raiseAboveView(card, cell.kind);
+                card.setPicture(mPictures.get(cell.pageId));
                 continue;
             }
-            if (bound && !unready) continue;
+            if (bound) continue;
             card = new PageCardView(getContext(), cell.pageId, cell.kind, cell.name);
-            card.setPicture(unready ? null : mPictures.get(cell.pageId));
+            card.setPicture(mPictures.get(cell.pageId));
             card.setVisibility(GONE);
             mCards.put(cell.pageId, card);
-            // Under the kinds' views: a card is only ever seen beside them, but for the card of
-            // a view not ready, which stands over that view at its cell.
+            // Under the kinds' views: a card is only ever seen beside them.
             addView(card, 0);
-            if (unready) raiseAboveView(card, cell.kind);
         }
-    }
-
-    /** Puts {@code card} above {@code kind}'s view in the drawing, when it is under it. */
-    private void raiseAboveView(@NonNull PageCardView card, @NonNull PageKind kind) {
-        View view = mPageViews.get(kind);
-        if (view == null || indexOfChild(view) < 0 || indexOfChild(card) > indexOfChild(view)) {
-            return;
-        }
-        removeView(card);
-        addView(card, indexOfChild(view) + 1);
     }
 
     /**
@@ -1315,6 +775,16 @@ public final class PaneWallLayout extends ViewGroup
      */
     private int jumpFromId() {
         return mSliding || mOffsetPx != 0f ? mJumpFromId : NO_PAGE;
+    }
+
+    /**
+     * The page the current one slides beside at {@link #offsetPx}: the one a far jump left, else
+     * the next cell on the side the offset opens; {@link #NO_PAGE} past the row's end.
+     */
+    int slideNeighbourId() {
+        int jumpFrom = jumpFromId();
+        // Positive: the pages sit to the right, so what is coming in is on the left.
+        return jumpFrom != NO_PAGE ? jumpFrom : neighbourId(mOffsetPx > 0f ? -1 : 1);
     }
 
     /**
@@ -1379,189 +849,9 @@ public final class PaneWallLayout extends ViewGroup
         return mOffsetPx;
     }
 
-    /**
-     * Whether a slide from one view to another ({@link #goTo} to a different page) is under way:
-     * then the view beside the current page is the other kind's, never a window of the current
-     * page's own, which is how the pages are placed ({@link #applyPagePositions}).
-     */
-    public boolean isCrossSlide() {
-        return mCrossSlide;
-    }
-
-    /**
-     * How far {@code page} stands off its place right now by a {@link #nudgePage}, in px,
-     * positive to the right; 0 when it is not being nudged.
-     */
-    public float nudgePx(@NonNull PageKind page) {
-        return page == mNudgePage ? mNudgePx : 0f;
-    }
-
-    /**
-     * Whether {@code page}'s pixels are on screen, read off the page view itself rather than off
-     * the record of which page is current. The two agree whenever the wall rests where it says it
-     * does; a slide that was cut short leaves them apart, and then the pixels are the truth.
-     * Before the first layout there are no pixels to ask, so the record answers.
-     *
-     * <p>The Terminal page stays {@code VISIBLE} even off screen (see {@link #applyPagePositions}),
-     * so this reads its translation alone for it; the two-part check below still answers correctly
-     * for it too, since an off-screen Terminal page's translation is never inside the width either.
-     */
-    public boolean isPageOnScreen(@NonNull PageKind page) {
-        View view = mPageViews.get(page);
-        if (view == null || !isLaid(page)) return false;
-        int width = getWidth();
-        if (width <= 0) return page == mCurrent;
-        return view.getVisibility() == VISIBLE && Math.abs(slidePx(view)) < width;
-    }
-
-    /**
-     * Whether the terminal's pane host has pixels on screen: the Terminal's page while a terminal
-     * window is in front, or the window a nudge is carrying off.
-     */
-    public boolean isTerminalHostOnScreen() {
-        View view = mTerminalHost;
-        if (view == null || !isLaid(PageKind.TERMINAL)) return false;
-        int width = getWidth();
-        if (width <= 0) return mCurrent == PageKind.TERMINAL;
-        return view.getAlpha() > 0f && Math.abs(slidePx(view)) < width;
-    }
-
     /** True while the wall is at rest but not where its record says: a slide was cut short. */
     public boolean isRestingOffPage() {
         return !isMoving() && mOffsetPx != 0f;
-    }
-
-    /**
-     * Slide {@code page} in from {@code fromPx} beside its place, on top of wherever the wall puts
-     * it. The window bar's arrival used to animate the terminal page's own translation, which the
-     * wall writes too; every movement of a page goes through the wall now so the position has one
-     * owner. Only the page the wall rests on is moved; a wall that starts moving drops the nudge;
-     * {@code onEnd} runs however it ends.
-     */
-    public void nudgePage(@NonNull PageKind page, float fromPx, long durationMs,
-                          @Nullable android.view.animation.Interpolator interpolator,
-                          @Nullable Runnable onEnd) {
-        nudgePage(page, fromPx, durationMs, interpolator, onEnd, null);
-    }
-
-    /**
-     * {@link #nudgePage}, its clock held behind {@code clock} (#173): the page is posed at
-     * {@code fromPx} now and moves from the frame after the gate opens, so the frame the arriving
-     * page first draws in does not eat the nudge. A null gate starts the clock at once.
-     */
-    public void nudgePage(@NonNull PageKind page, float fromPx, long durationMs,
-                          @Nullable android.view.animation.Interpolator interpolator,
-                          @Nullable Runnable onEnd, @Nullable FirstDrawGate clock) {
-        startNudge(page, fromPx, durationMs, interpolator, onEnd, null, clock);
-    }
-
-    /**
-     * {@link #nudgePage}, carrying {@code leaving} off beside the page coming in when it is the
-     * Terminal's other view. False when no nudge could start; {@code onEnd} has run then.
-     */
-    private boolean startNudge(@NonNull PageKind page, float fromPx, long durationMs,
-                               @Nullable android.view.animation.Interpolator interpolator,
-                               @Nullable Runnable onEnd, @Nullable View leaving) {
-        return startNudge(page, fromPx, durationMs, interpolator, onEnd, leaving, null);
-    }
-
-    private boolean startNudge(@NonNull PageKind page, float fromPx, long durationMs,
-                               @Nullable android.view.animation.Interpolator interpolator,
-                               @Nullable Runnable onEnd, @Nullable View leaving,
-                               @Nullable FirstDrawGate clock) {
-        stopNudge();
-        // Only the page the wall rests on is nudged: a page the wall has put away would otherwise
-        // slide across the place the user is looking at.
-        if (mPageViews.get(page) == null || page != mCurrent || isMoving() || mOffsetPx != 0f
-                || fromPx == 0f) {
-            if (onEnd != null) onEnd.run();
-            return false;
-        }
-        mNudgePage = page;
-        mNudgePx = fromPx;
-        mNudgeLeaving = leaving;
-        // Only a released drag's own nudge carries the live neighbours; a chip's or a
-        // shortcut's switch stays the picture it always was.
-        mNudgeCarriesNeighbours = mInnerStepping;
-        applyPagePositions();
-        // A released drag whose leaving window rides live beside the arriving one carries on at
-        // the finger's speed: the same page spring a cross-cell settle takes (startSlide), so the
-        // first nudge frame moves as the last drag frame did. Everything else (a chip, a key, a
-        // step whose leaving window is a picture on its own clock) keeps its curve.
-        final SettleSpring handoff = releaseHandoff(fromPx);
-        ValueAnimator nudge;
-        if (handoff != null) {
-            final long springMs = handoff.durationMs(SettleSpring.PAGE_REST_PX);
-            nudge = ValueAnimator.ofFloat(0f, 1f);
-            nudge.setDuration(Math.max(1L, springMs));
-            nudge.setInterpolator(null);
-            nudge.addUpdateListener(animation -> {
-                long playTime = animation.getCurrentPlayTime();
-                mNudgePx = playTime >= springMs ? 0f : handoff.displacementAt(playTime / 1000f);
-                applyPagePositions();
-            });
-        } else {
-            nudge = ValueAnimator.ofFloat(fromPx, 0f);
-            nudge.setDuration(durationMs);
-            if (interpolator != null) nudge.setInterpolator(interpolator);
-            nudge.addUpdateListener(animation -> {
-                mNudgePx = (Float) animation.getAnimatedValue();
-                applyPagePositions();
-            });
-        }
-        nudge.addListener(new AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(Animator animation) {
-                if (mNudge == animation) mNudge = null;
-                mNudgePage = null;
-                mNudgePx = 0f;
-                mNudgeLeaving = null;
-                mNudgeCarriesNeighbours = false;
-                applyPagePositions();
-                if (onEnd != null) onEnd.run();
-            }
-        });
-        mNudge = nudge;
-        if (clock == null) {
-            nudge.start();
-        } else {
-            // Posed at fromPx above until the gate opens; a nudge stopped before then is not
-            // started by it.
-            clock.then(() -> {
-                if (mNudge == nudge && !nudge.isStarted()) nudge.start();
-            });
-        }
-        return true;
-    }
-
-    /**
-     * The spring a released inner step's nudge runs on ({@link PaneWallPolicy#innerStepSettle}),
-     * or null: not inside a released step, or the leaving window is not standing live in the
-     * slot on the far side of the arriving one (a departure picture then runs its own clock).
-     */
-    @Nullable
-    private SettleSpring releaseHandoff(float fromPx) {
-        if (!mInnerStepping || Float.isNaN(mInnerStepVelocity) || fromPx == 0f) return null;
-        View leaving = mInnerNeighbours[LiveNeighbourPolicy.slotOf(fromPx < 0f ? 1 : -1)];
-        if (!(leaving instanceof ViewGroup) || ((ViewGroup) leaving).getChildCount() == 0) {
-            return null;
-        }
-        return PaneWallPolicy.innerStepSettle(fromPx, mInnerStepVelocity,
-            com.termux.app.AnimationSpeed.springTime(getContext()));
-    }
-
-    private void stopNudge() {
-        ValueAnimator nudge = mNudge;
-        mNudge = null;
-        mNudgePage = null;
-        mNudgePx = 0f;
-        mNudgeLeaving = null;
-        mNudgeCarriesNeighbours = false;
-        if (nudge == null) return;
-        // A nudge still held behind its gate has not started, and cancelling an animator that
-        // never started tells nobody: started here, so its end listener runs on the cancel.
-        if (!nudge.isStarted()) nudge.start();
-        // Cancelling runs the end listener, which repositions the page and runs onEnd.
-        nudge.cancel();
     }
 
     /** Off while another surface owns the gesture (the surface editor, for one). */
@@ -1576,12 +866,8 @@ public final class PaneWallLayout extends ViewGroup
         }
         // A border swipe under way asks for nothing once another surface owns the gesture, and
         // a keyboard it was carrying lands at once where it was going.
-        if (!enabled && (mBorderDrag.isKeyboardSwipe() || mBorderDrag.isStatusSwipe())) {
-            mBorderDrag.abandon();
-        }
+        if (!enabled && mBorderDrag.isKeyboardSwipe()) mBorderDrag.abandon();
         if (!enabled) settleKeyboardRevealNow();
-        // And a status bar fold under way goes back to the form the bar had.
-        if (!enabled) settleStatusFoldNow();
         if (enabled || !mDragging) return;
         // The wall goes back to rest on its own — nothing else is going to release this drag now.
         interruptDrag();
@@ -1620,14 +906,10 @@ public final class PaneWallLayout extends ViewGroup
         int to = indexOfCell(pageId);
         if (to < 0) return false;
         interruptDrag();
-        // The wall is about to move: a keyboard still settling from a swipe lands first, and a
-        // status bar fold under a finger goes back.
+        // The wall is about to move: a keyboard still settling from a swipe lands first.
         settleKeyboardRevealNow();
-        settleStatusFoldNow();
         if (pageId == mCurrentId && mOffsetPx == 0f) return true;
-        stopNudge();
         if (pageId != mCurrentId) {
-            mCrossSlide = true;
             int steps = to - indexOfCell(mCurrentId);
             // Carry the current visual position across the page change: the new cell's rest is
             // one width away per step, so the wall keeps drawing where it already was and
@@ -1654,29 +936,6 @@ public final class PaneWallLayout extends ViewGroup
         return true;
     }
 
-    /**
-     * Stands the current page {@code side} widths off its rest (+1: arriving from the right), so
-     * the {@link #goTo goTo(current)} that must follow slides it in: a frame re-bound to another
-     * run of its kind (a home press to a Home page of another run, W9) arrives as a page from
-     * elsewhere on the row does. Nothing at rest to move from (no width), nothing changes.
-     */
-    public void standOff(int side) {
-        if (side == 0 || getWidth() <= 0) return;
-        stopSlide();
-        stopNudge();
-        // The far jump's slide this stops is over: the page now stands off on its own.
-        clearJump();
-        mOffsetPx = Integer.signum(side) * (float) getWidth();
-        mCrossSlide = true;
-        applyPagePositions();
-    }
-
-    /** Go one place left ({@code -1}) or right ({@code +1}). */
-    public boolean goBy(int steps, boolean animate) {
-        int id = neighbourId(steps);
-        return id != NO_PAGE && goToCell(id, animate);
-    }
-
     // ---- Dragging (the border drag) ----------------------------------------------------------
 
     /** A flat drag with no plank, the border drag's motion without its press; for tests. */
@@ -1696,32 +955,18 @@ public final class PaneWallLayout extends ViewGroup
         try {
             // A keyboard still settling from a swipe lands before the wall moves.
             settleKeyboardRevealNow();
-            settleStatusFoldNow();
             mDragging = true;
-            mDragHeading = 0;
             mOverviewAsked = false;
             stopSlide();
-            stopNudge();
             if (mJumpFromId != NO_PAGE) {
                 clearJump();
                 applyPagePositions();
             }
-            if (mListener != null) mListener.onWallDragBegin(mCurrent);
-            // The windows beside the one in front are made ready before the first move shows them.
-            if (mCurrent == PageKind.TERMINAL && mPrepareInnerNeighbours != null) {
-                mPrepareInnerNeighbours.run();
-            }
-            // Before the plank and the sink look: a surface page with a copy to hand is still at
-            // once, and takes them from the first frame.
-            holdStillAround();
             if (plank) engagePlank(fingerX);
         } finally {
             Trace.endSection();
         }
     }
-
-    /** Which way the drag under way last headed: -1, +1, or 0 before it has moved. */
-    private int mDragHeading;
 
     /** Move the wall for a finger that has travelled {@code dxPx} since it went down. */
     public void dragTo(float dxPx) {
@@ -1729,12 +974,6 @@ public final class PaneWallLayout extends ViewGroup
         Trace.beginSection("Wall.dragTo");
         try {
             int width = getWidth();
-            // A finger moving right brings in the page on the left.
-            int heading = dxPx > 0f ? -1 : dxPx < 0f ? 1 : 0;
-            if (heading != 0 && heading != mDragHeading) {
-                mDragHeading = heading;
-                if (mListener != null) mListener.onWallDragHeading(mCurrent, heading);
-            }
             // Past the first page Overview comes in under the finger instead of the edge resisting.
             if (mOverviewSwipe == 0 && !mOverviewAsked && dxPx > 0f && overviewBefore()) {
                 mOverviewAsked = true;
@@ -1804,20 +1043,16 @@ public final class PaneWallLayout extends ViewGroup
             else startSlide(velocity);
             return;
         }
-        if (hasInnerPage(steps)) {
-            stepInside(steps, velocity);
-            return;
-        }
         int id = neighbourId(steps);
         if (id != NO_PAGE) goToCell(id, true, velocity);
     }
 
     /**
-     * Pages the wall one step toward {@code steps} (-1 the previous page or window, +1 the next)
-     * as a flick would, from the rest or from a border drag in progress: the border hold's page
-     * and a carried window's. False where there is nothing on that side or the wall is not free.
+     * Pages the wall one step toward {@code steps} (-1 the previous page, +1 the next) as a flick
+     * would, from the rest or from a border drag in progress: the border hold's page. False where
+     * there is nothing on that side or the wall is not free.
      */
-    public boolean pageOnce(int steps) {
+    boolean pageOnce(int steps) {
         if (!mGesturesEnabled || steps == 0 || !canStep(steps)) return false;
         if (!mDragging) {
             if (isMoving()) return false;
@@ -1842,7 +1077,7 @@ public final class PaneWallLayout extends ViewGroup
 
     /**
      * Whether a drag toward the left from here would bring Overview in: the wall is on its first
-     * page (nothing to step to on the left, window or cell) and Overview may come now.
+     * page and Overview may come now.
      */
     public boolean overviewBefore() {
         return mOverviewEdge != null && mGesturesEnabled && !canStep(-1)
@@ -1947,52 +1182,9 @@ public final class PaneWallLayout extends ViewGroup
         else applyPagePositions();
     }
 
-    /** Whether {@link #pageOnce} has a page to land on {@code steps} away. */
-    public boolean canPage(int steps) {
-        return steps != 0 && canStep(steps);
-    }
-
     /** Whether a drag {@code steps} away from the current page has a page to land on. */
     private boolean canStep(int steps) {
-        return hasInnerPage(steps) || neighbourId(steps) != NO_PAGE;
-    }
-
-    private boolean hasInnerPage(int steps) {
-        return mListener != null && mListener.hasInnerPage(mCurrent, steps);
-    }
-
-    /**
-     * A released drag committed to the next page inside the current view (the next window): the
-     * listener pictures what is leaving where it stands, the wall comes back to rest with the
-     * page under it, and the listener brings the arriving page in from where the drag had
-     * brought it, so the travel carries on from the finger.
-     */
-    private void stepInside(int steps, float releaseVelocityPxPerSec) {
-        int width = getWidth();
-        // Where the arriving page stands now: one width beyond the departing one, on the side
-        // the drag pulled it in from.
-        float fromPx = mOffsetPx + steps * (float) width;
-        PageKind page = mCurrent;
-        Trace.beginSection("Wall.innerStep");
-        try {
-            if (mListener != null) mListener.onInnerStepBegin(page, steps);
-            // The live neighbours stay out through the settle: the arriving one is about to
-            // become the page, and the one leaving carries on beside it in the nudge.
-            mInnerStepping = true;
-            mInnerStepVelocity = releaseVelocityPxPerSec;
-            try {
-                finishSink();
-                settleImmediately();
-                if (mListener != null) mListener.onInnerStep(page, steps, fromPx);
-            } finally {
-                mInnerStepping = false;
-                mInnerStepVelocity = Float.NaN;
-            }
-            // No nudge followed (reduced motion, the display in front): they go away now.
-            applyPagePositions();
-        } finally {
-            Trace.endSection();
-        }
+        return neighbourId(steps) != NO_PAGE;
     }
 
     /**
@@ -2053,24 +1245,22 @@ public final class PaneWallLayout extends ViewGroup
      * drag has to be able to begin over it.
      *
      * <p>Once claimed, the stream is the wall's: the child was told to forget it
-     * ({@link #cancelChildGesture}), so the terminal has released whatever mouse button or hold
-     * it had begun, and every later event is read here and goes no further.
+     * ({@link #cancelChildGesture}), and every later event is read here and goes no further.
      *
-     * <p>On any border outside the page's text — the air beyond the top and bottom edges, and the
-     * air and clearance beside the left and right ones — a finger that sets off sideways before
+     * <p>On any border outside the page's content — the air beyond the top and bottom edges, and
+     * the air and clearance beside the left and right ones — a finger that sets off sideways before
      * the hold claims the wall by that move ({@link BorderDrag#slidePages}), and the drag begins
-     * there as the hold's would ({@link #takeBorderDrag}). So does one on the page's text that
-     * sets off clearly sideways, where the listener says the terminal under it gives the swipe
-     * away ({@link Listener#isBodySwipePaging}): the terminal has had the DOWN and the moves
-     * inside the slop, and is sent the cancel at the claim like any child under a border hold.
+     * there as the hold's would ({@link #takeBorderDrag}). So does one on the page's content that
+     * sets off clearly sideways, where the listener says the content gives the swipe away ({@link
+     * Listener#isBodySwipePaging}): the child under it has had the DOWN and the moves inside the
+     * slop, and is sent the cancel at the claim like any child under a border hold.
      *
      * <p>The keyboard swipe is claimed by the move rather than by the timer too: a
      * finger that sets off up or down from the bottom border, or from the box by its grabber a row
      * into the page, before the hold is the keyboard's ({@link BorderDrag#move}). Where the
      * listener can move the keyboard with it, the keyboard follows the finger and the lift
      * settles it ({@link KeyboardReveal}); elsewhere the lift
-     * asks the listener to open or close it. The status bar's swipe off the top border is claimed
-     * the same way and folds the bar under the finger ({@link #claimStatusSwipe}).
+     * asks the listener to open or close it.
      */
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
@@ -2106,33 +1296,15 @@ public final class PaneWallLayout extends ViewGroup
                     trackKeyboardReveal(event.getY());
                     return true;
                 }
-                if (mBorderDrag.isStatusSwipe()) {
-                    if (mBorderVelocity != null) mBorderVelocity.addMovement(event);
-                    if (mStatusEngageDeferred) {
-                        // Claimed by the second finger, so the way is known from the first move.
-                        if (Math.abs(event.getY() - mBorderDownY)
-                            >= ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
-                            mStatusEngageDeferred = false;
-                            engageStatusFold(event.getY());
-                        }
-                        return true;
-                    }
-                    trackStatusFold(event.getY());
-                    return true;
-                }
                 BorderDrag.Claim claim = mBorderDrag.move(event.getX(), event.getY());
                 if (claim == BorderDrag.Claim.KEYBOARD) {
                     claimKeyboardSwipe(event);
                     return true;
                 }
-                if (claim == BorderDrag.Claim.STATUS) {
-                    claimStatusSwipe(event);
-                    return true;
-                }
                 if (claim == BorderDrag.Claim.PAGING) {
                     // Slid sideways off a border outside the text: the wall's at once, no hold.
                     mHoldHandler.removeCallbacks(mHoldElapsed);
-                    if (mBorderDrag.seamSlides()) lightSeamGlow(event.getX());
+                    if (mBorderDrag.fromLastRow()) lightBottomGlow();
                     if (takeBorderDrag(event.getX()) && mBorderVelocity != null) {
                         mBorderVelocity.addMovement(event);
                     }
@@ -2144,12 +1316,7 @@ public final class PaneWallLayout extends ViewGroup
                 break;
             case MotionEvent.ACTION_POINTER_DOWN:
                 if (isBorderClaimed()) return true;
-                BorderDrag.Claim second = mBorderDrag.secondPointer();
-                if (second == BorderDrag.Claim.STATUS) {
-                    claimStatusSwipe(event);
-                    return true;
-                }
-                if (second == BorderDrag.Claim.ABANDONED) {
+                if (mBorderDrag.secondPointer() == BorderDrag.Claim.ABANDONED) {
                     mHoldHandler.removeCallbacks(mHoldElapsed);
                 }
                 break;
@@ -2159,10 +1326,6 @@ public final class PaneWallLayout extends ViewGroup
             case MotionEvent.ACTION_UP:
                 if (mBorderDrag.isKeyboardSwipe()) {
                     releaseKeyboardSwipe(event);
-                    return true;
-                }
-                if (mBorderDrag.isStatusSwipe()) {
-                    releaseStatusSwipe(event);
                     return true;
                 }
                 if (mBorderDrag.isPaging()) {
@@ -2180,12 +1343,6 @@ public final class PaneWallLayout extends ViewGroup
                     // Cancelled from above: the keyboard goes back to how it was.
                     releaseBorderDrag();
                     if (mRevealTravelPx > 0) settleKeyboardReveal(mRevealFromOpen, 0f);
-                    return true;
-                }
-                if (mBorderDrag.isStatusSwipe()) {
-                    // Cancelled from above: the bar goes back to the form it had.
-                    releaseBorderDrag();
-                    endStatusFold(mFoldFromOpen, 0f);
                     return true;
                 }
                 break;
@@ -2217,131 +1374,18 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /**
-     * Whether the wall is following a finger the dock has, from the dock's top in the seam band
-     * ({@link #dispatchDockSeamTouch}); cleared by the wall's own next press.
+     * A clearly sideways start in the page's last row claimed the wall: no glow was lit at the
+     * touch, since a tap there is the content's, so the bottom border lights now, full at once.
      */
-    private boolean mDockSeamPress;
-    /** Scratch for {@link #dispatchDockSeamTouch}: the wall's place on screen. */
-    private final int[] mDockSeamLocation = new int[2];
-
-    /**
-     * Every touch on the window, before any view has it, from whoever routes it (the activity),
-     * so the seam band reaches into the dock's top ({@link SeamSwipe}): the dock keeps a finger
-     * that lands there, and the wall watches it alongside. While this returns false the event
-     * goes on to the views as usual. It returns true from the move that sets off clearly sideways
-     * on the current window's seam ({@link BorderDrag#downOnDock}) to the lift: the wall has the
-     * drag, exactly as from the border's air, and the router owes the dock a cancel and sends it
-     * nothing more. A tap, a still finger, a steeper start or a second finger leave the dock its
-     * gesture, and the hold never pages from there.
-     */
-    public boolean dispatchDockSeamTouch(@NonNull MotionEvent event) {
-        int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) {
-            armDockSeam(event);
-            return false;
-        }
-        if (!mDockSeamPress) return false;
-        getLocationOnScreen(mDockSeamLocation);
-        float x = event.getRawX() - mDockSeamLocation[0];
-        float y = event.getRawY() - mDockSeamLocation[1];
-        boolean paging = mBorderDrag.isPaging();
-        switch (action) {
-            case MotionEvent.ACTION_MOVE:
-                if (paging) {
-                    if (mBorderVelocity != null) mBorderVelocity.addMovement(event);
-                    dragTo(mBorderDrag.travel(x));
-                    return true;
-                }
-                BorderDrag.Claim claim = mBorderDrag.move(x, y);
-                if (claim == BorderDrag.Claim.PAGING) {
-                    lightSeamGlow(x);
-                    if (takeBorderDrag(x) && mBorderVelocity != null) {
-                        mBorderVelocity.addMovement(event);
-                    }
-                    syncBorderGlow();
-                    return true;
-                }
-                if (claim != BorderDrag.Claim.PENDING) endDockSeam();
-                return false;
-            case MotionEvent.ACTION_POINTER_DOWN:
-                if (paging) return true;
-                endDockSeam();
-                return false;
-            case MotionEvent.ACTION_POINTER_UP:
-                return paging;
-            case MotionEvent.ACTION_UP:
-                if (paging) {
-                    releasePagingDrag(event);
-                    mDockSeamPress = false;
-                    syncBorderGlow();
-                    return true;
-                }
-                endDockSeam();
-                return false;
-            case MotionEvent.ACTION_CANCEL:
-                if (paging) {
-                    releaseBorderDrag();
-                    cancelDrag();
-                    mDockSeamPress = false;
-                    syncBorderGlow();
-                    return true;
-                }
-                endDockSeam();
-                return false;
-            default:
-                return paging;
-        }
-    }
-
-    /**
-     * A finger landed somewhere on the window: the wall follows it only where it is on the
-     * dock's top in the current window's seam band, on a wall that can page, while no finger of
-     * the wall's own is pressing.
-     */
-    private void armDockSeam(@NonNull MotionEvent event) {
-        mDockSeamPress = false;
-        if (!mGesturesEnabled || mBorderDrag.isArmed() || mDragging) return;
-        if (mCells.size() <= 1 || mCurrent == PageKind.HOME) return;
-        if (mListener != null && !mListener.isBorderPagingEnabled(mCurrent)) return;
-        if (!isShown() || !loadBorderZone(true)) return;
-        getLocationOnScreen(mDockSeamLocation);
-        float x = event.getRawX() - mDockSeamLocation[0];
-        float y = event.getRawY() - mDockSeamLocation[1];
-        if (!mBorderDrag.downOnDock(x, y, mBorderZone,
-                ViewConfiguration.get(getContext()).getScaledTouchSlop(), true)) {
-            return;
-        }
-        mDockSeamPress = true;
-        mBorderDownX = x;
-        mBorderDownY = y;
-    }
-
-    /** The dock's press turned out to be the dock's: the wall lets it go. */
-    private void endDockSeam() {
-        mDockSeamPress = false;
-        releaseBorderDrag();
-    }
-
-    /**
-     * A clearly sideways start on the seam band beyond the air — the window's last row or the
-     * dock's top — claimed the wall: no glow was lit at the touch, since a tap there is the
-     * content's, so the bottom border lights now, under the pane at {@code x}, full at once.
-     */
-    private void lightSeamGlow(float x) {
+    private void lightBottomGlow() {
         if (mGlow.isHeld()) return;
-        mGlowPage = mPageViews.get(mCurrent);
-        mGlowPageWidth = mGlowPage == null ? 0 : mGlowPage.getWidth();
-        mGlowPageHeight = mGlowPage == null ? 0 : mGlowPage.getHeight();
-        loadGlowEdge(mGlowPage, x);
+        aimGlow();
         mGlow.light(BorderDrag.Border.BOTTOM);
     }
 
-    /** Whether the wall owns the finger: the page drag, or one of the border swipes. */
-    private boolean mStatusEngageDeferred;
-
+    /** Whether the wall owns the finger: the page drag, or the keyboard swipe. */
     private boolean isBorderClaimed() {
-        return mBorderDrag.isPaging() || mBorderDrag.isKeyboardSwipe()
-            || mBorderDrag.isStatusSwipe();
+        return mBorderDrag.isPaging() || mBorderDrag.isKeyboardSwipe();
     }
 
     /**
@@ -2358,41 +1402,28 @@ public final class PaneWallLayout extends ViewGroup
 
     /**
      * A finger landed. It arms the border drag when the wall has another place to go, and the
-     * keyboard swipe when the listener wants it — on a wall of one place too, since the keyboard
-     * has to be reachable from every place in every mode — and the status bar's swipe on the same
-     * terms, below the phone's own strip at the top of the screen ({@link #topGestureLimit}). Every
-     * one of them lives outside the current page's text, in the air between its edges and the
-     * wall's and, on the sides, the page's clearance before its text ({@link #loadBorderZone}), so
-     * the page keeps every tap, long press and click on its content.
-     * The two vertical swipes also start near their grabber pills, a row into the page
-     * ({@link BorderDrag#pillAt}): the child under the finger gets the press as it does wherever a
-     * zone reaches in, and keeps it unless the finger sets off up or down before the hold.
+     * keyboard swipe when the listener wants it, on a wall of one place too. Both live outside the
+     * current page's content, in the air between its edges and the wall's and, on the sides, the
+     * page's clearance ({@link #loadBorderZone}), so the page keeps every tap, long press and click
+     * on its content. The keyboard swipe also starts near its grabber pill, a row into the page
+     * ({@link BorderDrag.Zone#pill}): the child under the finger gets the press as it does wherever
+     * a zone reaches in, and keeps it unless the finger sets off up or down before the hold.
      */
     private void armBorderDrag(@NonNull MotionEvent event) {
-        // A finger of the wall's own comes first: whatever the dock's press was following is
-        // the dock's from here.
-        mDockSeamPress = false;
         releaseBorderDrag();
         if (!mGesturesEnabled) return;
         boolean canPage = mCells.size() > 1
             && (mListener == null || mListener.isBorderPagingEnabled(mCurrent));
         boolean keyboardSwipe = mListener != null && mListener.isBorderKeyboardSwipeEnabled();
-        boolean statusSwipe = mListener != null && mListener.isBorderStatusSwipeEnabled();
-        if (!canPage && !keyboardSwipe && !statusSwipe) return;
+        if (!canPage && !keyboardSwipe) return;
         if (!loadBorderZone(true)) return;
-        // On the page's text, the terminal there is asked whether it gives a sideways swipe away.
+        // On the page's content, that is asked whether it gives a sideways swipe away.
         boolean bodySwipe = canPage && mListener != null
             && mBorderZone.holds(event.getX(), event.getY())
-            && mListener.isBodySwipePaging(frontContentPage(), event.getRawX(), event.getRawY());
-        // On the seam band's last row, the terminal there is asked the same, whatever the
-        // setting: the band is the bottom border's.
-        boolean seamSwipe = canPage && mListener != null
-            && mBorderZone.seamAt(event.getX(), event.getY()) == SeamSwipe.Start.PANE
-            && (bodySwipe
-                || mListener.isSeamSwipePaging(mCurrent, event.getRawX(), event.getRawY()));
+            && mListener.isBodySwipePaging(mCurrent, event.getRawX(), event.getRawY());
         boolean armed = mBorderDrag.down(event.getX(), event.getY(), mBorderZone,
             ViewConfiguration.get(getContext()).getScaledTouchSlop(), canPage, keyboardSwipe,
-            statusSwipe, topGestureLimit(), bodySwipe, seamSwipe);
+            topGestureLimit(), bodySwipe);
         if (!armed) return;
         mBorderDownX = event.getX();
         mBorderDownY = event.getY();
@@ -2402,10 +1433,7 @@ public final class PaneWallLayout extends ViewGroup
         // A press that could page lights its border at once: full where a slide pages at once,
         // and filling over the hold where only the hold does.
         if (mBorderDrag.holdPages()) {
-            mGlowPage = mPageViews.get(mCurrent);
-            mGlowPageWidth = mGlowPage == null ? 0 : mGlowPage.getWidth();
-            mGlowPageHeight = mGlowPage == null ? 0 : mGlowPage.getHeight();
-            loadGlowEdge(mGlowPage, event.getX());
+            aimGlow();
             if (mBorderDrag.slidePages()) {
                 mGlow.light(mBorderDrag.border());
             } else {
@@ -2421,8 +1449,8 @@ public final class PaneWallLayout extends ViewGroup
      * frame line and the space before the status bar, the dock or keyboard, or the screen's edge,
      * since the wall has no padding and meets its neighbours edge to edge. The air is measured at
      * rest, so a page caught mid-slide keeps a zone of the same width rather than one reaching over
-     * the page sliding in beside it. The boxes by the grabber pills are centred where the pills
-     * are drawn ({@link #grabberCentreX}).
+     * the page sliding in beside it. The box by the grabber pill is centred where the pill is
+     * drawn ({@link #grabberCentreX}).
      *
      * @return false where there is no page laid out to have a border
      */
@@ -2439,23 +1467,10 @@ public final class PaneWallLayout extends ViewGroup
             .minBand(BorderDrag.MIN_BAND_DP * density)
             .sideReach(BorderDrag.SIDE_REACH_DP * density)
             .corner(CornerZones.paneSizePx(density))
-            .pills(grabberCentreX(page, slide), BorderDrag.PILL_SWIPE_WIDTH_DP * density,
-                BorderDrag.PILL_SWIPE_REACH_DP * density);
-        // The display window's picture is the Linux app's to its rim: its borders stay in the
-        // air around it (BorderReach). A terminal window shares its edges as it always has.
-        BorderReach.apply(mBorderZone, BorderReach.ownsContent(frontContentPage(),
-            mListener == null || mListener.isDisplayRunning()), density);
-        // A window's bottom border is a seam band a fingertip tall, reaching into its last row
-        // and the dock's top (SeamSwipe). Only for a press: the drawn borders never need it. A
-        // Home page has no border.
-        if (withSlide && mCurrent != PageKind.HOME) {
-            mBorderZone.seam(Float.NaN,
-                SeamSwipe.paneReachPx(getHeight() - page.getBottom(), density),
-                SeamSwipe.dockReachPx(density));
-        } else {
-            mBorderZone.clearSeam();
-        }
-        // A Home page's grabber stands over the dock, and its swipe starts by it there.
+            .pill(grabberCentreX(page, slide), BorderDrag.PILL_SWIPE_WIDTH_DP * density,
+                BorderDrag.PILL_SWIPE_REACH_DP * density)
+            .lastRow(BorderDrag.lastRowReachPx(getHeight() - page.getBottom(), density));
+        // A Home page's grabber stands over the keyboard, and its swipe starts by it there.
         if (mCurrent == PageKind.HOME && loadHomeGrabber(page)) {
             mBorderZone.bottomPill(mHomeHit[0] + slide, mHomeHit[1], mHomeHit[2] + slide,
                 mHomeHit[3]);
@@ -2467,8 +1482,8 @@ public final class PaneWallLayout extends ViewGroup
 
     /**
      * Fills {@link #mHomePill} and {@link #mHomeHit} for the Home page {@code page} at rest
-     * ({@link BorderDrag#homeGrabber}): centred on the screen's width, and standing on the dock's
-     * top edge where the dock is on screen.
+     * ({@link BorderDrag#homeGrabber}): centred on the screen's width, and standing on the
+     * keyboard's top edge where that is on screen.
      *
      * @return false where {@code page} is not Home's
      */
@@ -2494,9 +1509,9 @@ public final class PaneWallLayout extends ViewGroup
         if (root == null || root == this) return Float.NaN;
         View keyboard = root.findViewById(com.termux.R.id.docked_keyboard_host);
         if (!isOnScreen(keyboard)) return Float.NaN;
-        keyboard.getLocationInWindow(mDockLocation);
+        keyboard.getLocationInWindow(mKeyboardLocation);
         getLocationInWindow(mWindowLocation);
-        return mDockLocation[1] - mWindowLocation[1];
+        return mKeyboardLocation[1] - mWindowLocation[1];
     }
 
     private static boolean isOnScreen(@Nullable View view) {
@@ -2504,33 +1519,29 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /**
-     * Before a frame: grabbers switched on or off since the last draw redraw the wall. Without it
+     * Before a frame: a grabber switched on or off since the last draw redraws the wall. Without it
      * a pill drawn while the drawer's search keyboard was up stayed over Home after the drawer
-     * closed, until something else redrew the wall. Each grabber is watched on its own: one going
-     * off while the other stays on still needs the wipe.
+     * closed, until something else redrew the wall.
      */
-    private void watchGrabbersShown() {
-        if (isGrabberShown() != mDrawnGrabberShown
-            || isStatusGrabberShown() != mDrawnStatusGrabberShown) {
-            invalidate();
-        }
+    private void watchGrabberShown() {
+        if (isGrabberShown() != mDrawnGrabberShown) invalidate();
     }
 
-    /** Before a frame: a dock that moved under Home's grabber redraws it. */
-    private void watchDock() {
+    /** Before a frame: a keyboard that moved under Home's grabber redraws it. */
+    private void watchKeyboardTop() {
         if (!isGrabberShown()) return;
         View home = mPageViews.get(PageKind.HOME);
         if (home == null || home.getVisibility() != VISIBLE) return;
         float top = keyboardTopInWall();
-        if (Float.compare(top, mDrawnDockTop) == 0) return;
-        mDrawnDockTop = top;
+        if (Float.compare(top, mDrawnKeyboardTop) == 0) return;
+        mDrawnKeyboardTop = top;
         invalidate();
     }
 
     /**
-     * Where the grabber pills of {@code page} are centred sideways, in the wall's coordinates:
-     * the page's middle, carried by {@code slide} and scaled with the page about its pivot. One
-     * answer for the drawn pills and the boxes a swipe starts in, so the two never part.
+     * Where the grabber pill of {@code page} is centred sideways, in the wall's coordinates: the
+     * page's middle, carried by {@code slide} and scaled with the page about its pivot. One answer
+     * for the drawn pill and the box a swipe starts in, so the two never part.
      */
     private static float grabberCentreX(@NonNull View page, float slide) {
         return page.getLeft() + slide + page.getPivotX()
@@ -2559,8 +1570,7 @@ public final class PaneWallLayout extends ViewGroup
     /**
      * The foot of the phone's own touch strip along the top of the screen, in the wall's
      * coordinates: the notification shade's pull, and the status bar it is pulled from. The top
-     * border is normally well below it, under the launcher's own status bar, but with that bar
-     * hidden or thin it can reach up into the strip, and a press there is never the wall's.
+     * border can reach up into the strip, and a press there is never the wall's.
      * Unbounded where the window reports no insets.
      */
     private float topGestureLimit() {
@@ -2577,8 +1587,8 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /**
-     * A finger down on a side border starts the border hold ({@link BorderHold}) when the row has
-     * a window on that side: it pages the row once after {@link BorderHold#HOLD_MS} and shows its
+     * A finger down on a side border starts the border hold ({@link BorderHold}) when there is a
+     * page on that side: it pages the row once after {@link BorderHold#HOLD_MS} and shows its
      * glyph as it fills. The glyph asks for frames only from its start to the page.
      */
     private void armPageHold(float x, float y) {
@@ -2667,7 +1677,6 @@ public final class PaneWallLayout extends ViewGroup
             // a finger holding still sends no event to put a lit grabber back at rest.
             if (mBorderDrag.claim() == BorderDrag.Claim.ABANDONED) {
                 mGrabber.setPressed(false, 0f, mReducedMotion);
-                mStatusGrabber.setPressed(false, 0f, mReducedMotion);
             }
             syncBorderGlow();
             return;
@@ -2697,16 +1706,14 @@ public final class PaneWallLayout extends ViewGroup
         cancelChildGesture();
         Haptics.tick(this, HapticFeedbackConstants.GESTURE_START);
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-        // The claim made the finger the wall's, not a swipe's: the grabbers go back to rest.
+        // The claim made the finger the wall's, not a swipe's: the grabber goes back to rest.
         mGrabber.setPressed(false, 0f, mReducedMotion);
-        mStatusGrabber.setPressed(false, 0f, mReducedMotion);
         mBorderVelocity = VelocityTracker.obtain();
         // The glow is full from here until the drag ends.
         syncBorderGlow();
-        // A swipe on the AI page's own body or seam band is a Home page's plain swipe: no weight
-        // on the page, so it leaves and arrives as Home's pages do (PaneWallPolicy#claimWeighsPage).
-        boolean weighs = PaneWallPolicy.claimWeighsPage(mCurrent,
-            mBorderDrag.bodySlides() || mBorderDrag.seamSlides());
+        // A swipe on the page's own body is a Home page's plain swipe: no weight on the page, so
+        // it leaves and arrives as Home's pages do.
+        boolean weighs = !mBorderDrag.bodySlides();
         beginDrag(weighs, fingerX);
         if (weighs) engageSink(mBorderDrag.border());
         dragTo(0f);
@@ -2718,7 +1725,7 @@ public final class PaneWallLayout extends ViewGroup
      * it. A cancel is the one ending that leaves nothing behind — no tap, no selection, no mouse
      * button left down — which is what a finger that turned out to be a border hold owes the
      * content. Waiting for the next event is not the same thing: a finger holding still sends
-     * none, and the terminal's own hold fired into the gap. Down the wall's own dispatch, so the
+     * none, and the content's own hold would fire into the gap. Down the wall's own dispatch, so the
      * wall stops being a touch target for it in the bargain and the rest of the stream lands
      * here.
      */
@@ -2779,120 +1786,6 @@ public final class PaneWallLayout extends ViewGroup
         if (swipe != BorderDrag.KeyboardSwipe.NONE && mListener != null) {
             mListener.onBorderKeyboardSwipe(swipe == BorderDrag.KeyboardSwipe.OPEN);
         }
-    }
-
-    // ---- The status bar's fold under the finger ----------------------------------------------
-
-    /**
-     * A finger set off up or down from the top border before the hold: the content is told its
-     * touch is over, as for the keyboard swipe, and the rest of the stream is read here. Where
-     * the listener lets the bar's fold follow the finger it does from this move on; where it
-     * cannot, or motion is reduced, nothing moves until the release asks.
-     */
-    private void claimStatusSwipe(@NonNull MotionEvent event) {
-        mHoldHandler.removeCallbacks(mHoldElapsed);
-        cancelChildGesture();
-        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-        mBorderVelocity = VelocityTracker.obtain();
-        mBorderVelocity.addMovement(event);
-        // A second finger's landing has no direction yet: the fold waits for the first move.
-        mStatusEngageDeferred = event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN;
-        if (!mStatusEngageDeferred) engageStatusFold(event.getY());
-    }
-
-    /**
-     * The status bar swipe was claimed with the finger at {@code y}: down unfolds the bar, up
-     * folds it. The listener says whether the fold can follow ({@link Listener#onStatusFoldBegin})
-     * and from here it is the finger's, measured from where the finger landed.
-     */
-    private void engageStatusFold(float y) {
-        if (mReducedMotion || mListener == null) return;
-        boolean expanding = y > mBorderDownY;
-        int travel = mListener.onStatusFoldBegin(expanding);
-        if (travel <= 0) return;
-        mFoldTravelPx = travel;
-        mFoldFromOpen = !expanding;
-        mFold = mFoldFromOpen ? 1f : 0f;
-        trackStatusFold(y);
-    }
-
-    /**
-     * One move of the status bar swipe's finger: the fold is where the finger says, one to one
-     * over its whole way, and crossing the point past which the release would go on (or back) is
-     * felt as the keyboard's one light tick.
-     */
-    private void trackStatusFold(float y) {
-        if (mFoldTravelPx <= 0) return;
-        float start = mFoldFromOpen ? 1f : 0f;
-        float before = mFold;
-        // Down unfolds: the keyboard's reveal with the finger's travel turned over.
-        float fold = KeyboardReveal.reveal(start, -(y - mBorderDownY), mFoldTravelPx);
-        if (KeyboardReveal.crossesCommit(mFoldFromOpen, before, fold)) {
-            Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
-        }
-        mFold = fold;
-        if (mListener != null) mListener.onStatusFoldProgress((fold - start) * mFoldTravelPx);
-    }
-
-    /**
-     * The status bar swipe's finger lifted. A fold following the finger lands open or folded as
-     * {@link KeyboardReveal#settlesOpen} says, the keyboard's rule — a third of the way, or a
-     * flick — from where the finger left it and at its speed; otherwise down unfolds the bar, up
-     * folds it, and short is nothing.
-     */
-    private void releaseStatusSwipe(@NonNull MotionEvent event) {
-        float velocity = 0f;
-        if (mBorderVelocity != null) {
-            mBorderVelocity.addMovement(event);
-            mBorderVelocity.computeCurrentVelocity(1000);
-            velocity = mBorderVelocity.getYVelocity();
-        }
-        float density = getResources().getDisplayMetrics().density;
-        if (mFoldTravelPx > 0) {
-            trackStatusFold(event.getY());
-            boolean open = KeyboardReveal.settlesOpen(mFoldFromOpen, mFold,
-                KeyboardReveal.revealVelocity(-velocity, mFoldTravelPx),
-                KeyboardReveal.FLING_DP_PER_SEC * density / mFoldTravelPx);
-            releaseBorderDrag();
-            // Down is the way a top bar opens, so the finger's own speed is the fold's.
-            endStatusFold(open, velocity);
-            return;
-        }
-        BorderDrag.StatusSwipe swipe = mBorderDrag.statusRelease(event.getY(), velocity,
-            BorderDrag.KEYBOARD_COMMIT_DP * density,
-            BorderDrag.KEYBOARD_FLING_DP_PER_SEC * density);
-        releaseBorderDrag();
-        if (swipe != BorderDrag.StatusSwipe.NONE && mListener != null) {
-            mListener.onBorderStatusSwipe(swipe == BorderDrag.StatusSwipe.EXPAND);
-        }
-    }
-
-    /** The fold is the listener's again, landing {@code expanded} or folded. */
-    private void endStatusFold(boolean expanded, float towardOpenVelocityPxPerSec) {
-        if (mFoldTravelPx <= 0) return;
-        mFoldTravelPx = 0;
-        mFold = expanded ? 1f : 0f;
-        if (mListener != null) mListener.onStatusFoldEnd(expanded, towardOpenVelocityPxPerSec);
-    }
-
-    /**
-     * Put a status bar fold a finger is carrying back to the form the bar had, and swallow the
-     * rest of that finger: for whatever is about to move the chrome another way.
-     */
-    public void settleStatusFoldNow() {
-        if (mFoldTravelPx <= 0) return;
-        if (mBorderDrag.isStatusSwipe()) mBorderDrag.abandon();
-        endStatusFold(mFoldFromOpen, 0f);
-    }
-
-    /** True from a status bar swipe the listener let the fold follow until its lift. */
-    public boolean isStatusFoldEngaged() {
-        return mFoldTravelPx > 0;
-    }
-
-    /** How far unfolded the engaged fold has the bar, for tests. */
-    float statusFold() {
-        return mFold;
     }
 
     // ---- The keyboard under the finger -------------------------------------------------------
@@ -3050,27 +1943,16 @@ public final class PaneWallLayout extends ViewGroup
         return mGesturesEnabled && mListener != null && mListener.isBorderKeyboardSwipeEnabled();
     }
 
-    /** Whether the top border's grabber is drawn: while the status bar's swipe is on. */
-    public boolean isStatusGrabberShown() {
-        return mGesturesEnabled && mListener != null && mListener.isBorderStatusSwipeEnabled();
-    }
-
     /**
      * A finger in the keyboard swipe's zone — the bottom border or the box by its pill, pending
-     * there or holding the swipe — lights the grabber and draws it a little way along; the status
-     * bar's grabber answers its own zone the same way; anything else puts them back at rest.
+     * there or holding the swipe — lights the grabber and draws it a little way along; anything
+     * else puts it back at rest.
      */
     private void syncGrabberPress(@NonNull MotionEvent event) {
         boolean pressed = mBorderDrag.isKeyboardSwipe()
             || (mBorderDrag.claim() == BorderDrag.Claim.PENDING && mBorderDrag.isKeyboardEligible());
         float dy = pressed && mBorderDrag.isKeyboardSwipe() ? event.getY() - mBorderDownY : 0f;
         mGrabber.setPressed(pressed && isGrabberShown(), dy, mReducedMotion);
-        boolean statusPressed = mBorderDrag.isStatusSwipe()
-            || (mBorderDrag.claim() == BorderDrag.Claim.PENDING && mBorderDrag.isStatusEligible());
-        float statusDy = statusPressed && mBorderDrag.isStatusSwipe()
-            ? event.getY() - mBorderDownY : 0f;
-        mStatusGrabber.setPressed(statusPressed && isStatusGrabberShown(), statusDy,
-            mReducedMotion);
     }
 
     /** Where Home's grabber was last measured on the wallpaper, in screen space; reused. */
@@ -3098,38 +1980,30 @@ public final class PaneWallLayout extends ViewGroup
         mGrabber.setHomeGround(ground);
     }
 
-    /** Re-read the grabbers' and the glow's accent, after a theme or scheme change. */
+    /** Re-read the grabber's and the glow's accent, after a theme or scheme change. */
     public void refreshGrabberColor() {
         mGrabber.refreshColor();
-        mStatusGrabber.refreshColor();
         mGlow.refreshColor();
     }
 
     // ---- The hold's glow ---------------------------------------------------------------------
 
     /**
-     * Where the bottom border's glow goes for a press at the wall's {@code x} on {@code page}:
-     * under the pane there ({@link PaneEdges}), or under the whole page where it has no panes of
-     * its own; and the air below the page, down to the wall's own bottom edge, which meets the
-     * dock, the keyboard or the screen's edge. Measured at the press, in the page's own pixels.
+     * Aims the glow at the page in front for a press: its size then, which the glow stays inside,
+     * and the air below it, down to the wall's own bottom edge.
      */
-    private void loadGlowEdge(@Nullable View page, float x) {
-        mGlowAirBottom = 0f;
-        if (page == null) return;
-        float inPage = x - page.getLeft() - page.getTranslationX();
-        if (page != mTerminalHost || mTerminalEdges == null
-            || !mTerminalEdges.bottomEdgeAt(inPage, mGlowEdge)) {
-            mGlowEdge[0] = 0f;
-            mGlowEdge[1] = page.getWidth();
-            mGlowEdge[2] = page.getHeight();
-        }
-        mGlowAirBottom = getHeight() - page.getTop();
+    private void aimGlow() {
+        View page = mPageViews.get(mCurrent);
+        mGlowPage = page;
+        mGlowPageWidth = page == null ? 0 : page.getWidth();
+        mGlowPageHeight = page == null ? 0 : page.getHeight();
+        mGlowAirBottom = page == null ? 0f : getHeight() - page.getTop();
     }
 
     /**
      * The glow follows the press it was lit for ({@link BorderGlow}): full once the wall claims
-     * the finger, and fading out once the press is given up, handed to the keyboard's or the
-     * status bar's grabber, or the drag ends — whatever made the finger anything but a pending
+     * the finger, and fading out once the press is given up, handed to the keyboard's grabber, or
+     * the drag ends — whatever made the finger anything but a pending
      * press that can page, or the wall's drag.
      */
     private void syncBorderGlow() {
@@ -3154,18 +2028,18 @@ public final class PaneWallLayout extends ViewGroup
         if (page.getVisibility() != VISIBLE || page.getWidth() <= 0 || page.getHeight() <= 0) {
             return;
         }
-        float visibility = PaneWallPolicy.pageOutlineAlpha(slidePx(page), getWidth());
+        float visibility = PaneWallPolicy.pageOutlineAlpha(page.getTranslationX(), getWidth());
         // Drawn in the page's own space, through the page's whole transform: its slide, its sink
         // and the plank's tilt (rotationY under a camera), so the glow stays on the edge the
         // page actually shows rather than where that edge would be flat.
         int save = canvas.save();
         canvas.translate(page.getLeft(), page.getTop());
         canvas.concat(page.getMatrix());
-        // The bottom border's lies in the air below the pane pressed, which ends where it ended
-        // at the press or higher, should the keyboard have come up since.
+        // The bottom border's lies in the air below the page, which ends where it ended at the
+        // press or higher, should the keyboard have come up since.
         mGlow.drawBelow(canvas, 0f, 0f, BorderGlow.heldExtent(mGlowPageWidth, page.getWidth()),
-            BorderGlow.heldExtent(mGlowPageHeight, page.getHeight()), mGlowEdge[0], mGlowEdge[1],
-            mGlowEdge[2], BorderGlow.heldExtent(mGlowAirBottom, getHeight() - page.getTop()), 1f,
+            BorderGlow.heldExtent(mGlowPageHeight, page.getHeight()), 0f, mGlowPageWidth,
+            mGlowPageHeight, BorderGlow.heldExtent(mGlowAirBottom, getHeight() - page.getTop()), 1f,
             visibility, SystemClock.uptimeMillis());
         canvas.restoreToCount(save);
     }
@@ -3182,17 +2056,10 @@ public final class PaneWallLayout extends ViewGroup
         return mGrabber;
     }
 
-    /** The top border's grabber, for tests. */
-    @NonNull
-    BorderGrabber statusGrabber() {
-        return mStatusGrabber;
-    }
-
     /**
-     * The pages first, then the glow of a hold along the border it is on, then the grabbers over
-     * the bottom and top borders of each page on screen: faded with the page's own outline as it
-     * leaves its rest, so a slide shows one, and scaled with a sunk page about its centre, so
-     * each stays on the edge it marks.
+     * The pages first, then the glow of a hold along the border it is on, then the grabber over
+     * the bottom border of the page at rest, scaled with a sunk page about its centre, so it stays
+     * on the edge it marks.
      */
     @Override
     protected void dispatchDraw(android.graphics.Canvas canvas) {
@@ -3200,11 +2067,10 @@ public final class PaneWallLayout extends ViewGroup
         mGrabberDrawnOffsetPx = mOffsetPx;
         mGrabberDrawnSink = mSink;
         mDrawnGrabberShown = isGrabberShown();
-        mDrawnStatusGrabberShown = isStatusGrabberShown();
         drawDecor(canvas);
     }
 
-    /** Live blur's page layer: the glow and the grabbers, as {@link #dispatchDraw} draws them now. */
+    /** Live blur's page layer: the glow and the grabber, as {@link #dispatchDraw} draws them now. */
     @Override
     public void drawDecorForBackdrop(@NonNull android.graphics.Canvas canvas) {
         drawDecor(canvas);
@@ -3232,61 +2098,47 @@ public final class PaneWallLayout extends ViewGroup
         if (listener != null) listener.run();
     }
 
-    /** Everything the wall draws over its pages: the border glow, then the grabbers. */
+    /** Everything the wall draws over its pages: the border glow, then the grabber. */
     private void drawDecor(@NonNull android.graphics.Canvas canvas) {
         drawBorderGlow(canvas);
         drawPageHoldGlyph(canvas);
-        boolean bottom = isGrabberShown();
-        boolean top = isStatusGrabberShown();
-        if (!bottom && !top) return;
-        // The pills hide while the wall is off its rest and fade in once, by time, from the first
+        if (!isGrabberShown()) return;
+        // The pill hides while the wall is off its rest and fades in once, by time, from the first
         // frame drawn at rest: derived from the wall's own state each draw, so a cancelled
-        // transition cannot leave them hidden.
+        // transition cannot leave it hidden.
         long now = SystemClock.uptimeMillis();
         boolean atRest = !isMoving() && mOffsetPx == 0f;
         if (!atRest) mGrabberRestSinceMs = -1L;
         else if (mGrabberRestSinceMs < 0L) mGrabberRestSinceMs = now;
         long sinceLand = atRest ? now - mGrabberRestSinceMs : 0L;
-        float bottomLanded = BorderGrabber.landedVisibility(atRest, sinceLand, mReducedMotion,
+        float landed = BorderGrabber.landedVisibility(atRest, sinceLand, mReducedMotion,
             mGrabber.isPressed());
-        float topLanded = BorderGrabber.landedVisibility(atRest, sinceLand, mReducedMotion,
-            mStatusGrabber.isPressed());
         if (atRest && sinceLand < BorderGrabber.LANDING_FADE_MS && !mReducedMotion) {
             postInvalidateOnAnimation();
         }
-        int width = getWidth();
         for (PageKind place : mKinds) {
             View page = mPageViews.get(place);
             if (page == null || page.getVisibility() != VISIBLE || page.getWidth() <= 0) continue;
-            if (!(Math.abs(slidePx(page)) < 0.5f)) continue;
-            float centreX = grabberCentreX(page, page.getTranslationX());
-            float pivotY = page.getTop() + page.getTranslationY() + page.getPivotY();
-            if (bottom && place == PageKind.HOME && loadHomeGrabber(page)) {
-                // Home's stands over the dock, centred on the screen, and slides with its page.
+            if (!(Math.abs(page.getTranslationX()) < 0.5f)) continue;
+            if (place == PageKind.HOME && loadHomeGrabber(page)) {
+                // Home's stands over the keyboard, centred on the screen, and slides with its page.
                 mGrabber.drawHome(canvas, mHomePill[0], mHomePill[1], mHomePill[2],
-                    mHomePill[3], page.getTranslationX(), bottomLanded);
-            } else if (bottom) {
+                    mHomePill[3], page.getTranslationX(), landed);
+            } else {
+                float pivotY = page.getTop() + page.getTranslationY() + page.getPivotY();
                 float bottomY = pivotY + (page.getHeight() - page.getPivotY()) * page.getScaleY();
-                mGrabber.draw(canvas, centreX, bottomY, page.getScaleY(), bottomLanded);
-            }
-            if (top && place == PageKind.HOME) {
-                float topY = pivotY - page.getPivotY() * page.getScaleY();
-                mStatusGrabber.draw(canvas, centreX, topY, page.getScaleY(), topLanded);
-            } else if (top) {
-                // Over a window it hangs from the status bar's bottom border, which stays put as
-                // the page sinks.
-                mStatusGrabber.drawUnderBorder(canvas, centreX, statusBorderY(page),
-                    page.getScaleY(), topLanded);
+                mGrabber.draw(canvas, grabberCentreX(page, page.getTranslationX()), bottomY,
+                    page.getScaleY(), landed);
             }
         }
     }
 
     /**
-     * The grabbers and the glow follow their page: a frame that moved the wall or sank the page
+     * The grabber and the glow follow their page: a frame that moved the wall or sank the page
      * redraws them.
      */
     private void invalidateGrabberIfMoved() {
-        if (!isGrabberShown() && !isStatusGrabberShown() && !mGlow.isShowing()) return;
+        if (!isGrabberShown() && !mGlow.isShowing()) return;
         if (mOffsetPx == mGrabberDrawnOffsetPx && mSink == mGrabberDrawnSink) return;
         invalidate();
     }
@@ -3295,7 +2147,6 @@ public final class PaneWallLayout extends ViewGroup
         mHoldHandler.removeCallbacks(mHoldElapsed);
         endPageHold();
         mBorderDrag.reset();
-        mStatusEngageDeferred = false;
         if (mBorderVelocity != null) {
             mBorderVelocity.recycle();
             mBorderVelocity = null;
@@ -3313,18 +2164,13 @@ public final class PaneWallLayout extends ViewGroup
     /**
      * A border drag claimed the finger at {@code fingerX}: the page the wall rests on and the
      * pages beside it become planks, each one the listener lets tip, until the settle lays them
-     * flat — the page arriving tips with the page leaving, toward the same finger. A surface page
-     * (the display window) tips only while its stand-in is up ({@link SurfacePage}), from whichever
-     * frame that is. Each tipping page is on
-     * a hardware layer for the length of the motion, so a screen of glyphs and glass is drawn flat
+     * flat — the page arriving tips with the page leaving, toward the same finger. Each tipping page
+     * is on a hardware layer for the length of the motion, so a screen of glyphs and glass is drawn flat
      * once per change and the tilt is a textured quad per frame rather than every glyph
      * re-rendered under a perspective matrix.
      */
     private void engagePlank(float fingerX) {
-        // The plank is the slide's own dressing: another effect is the page's motion, and a turn
-        // of its own would fight the plank's.
-        if (mReducedMotion || getWidth() <= 0 || mListener == null
-            || mTransition != HomePageTransition.SLIDE) return;
+        if (mReducedMotion || getWidth() <= 0 || mListener == null) return;
         View held = mPageViews.get(mCurrent);
         if (held == null || held.getWidth() <= 0 || held.getHeight() <= 0) return;
         // Planks still lying down from the last drag are laid flat first.
@@ -3361,9 +2207,6 @@ public final class PaneWallLayout extends ViewGroup
             if (page == null || !isLaid(place)) continue;
             if (!mTiltPages.contains(page)) {
                 if (page.getWidth() <= 0 || page.getHeight() <= 0) continue;
-                // A live surface a rotation leaves flat and a layer strands: it joins once its
-                // stand-in is up, at whatever angle the motion has reached by then.
-                if (!canTransform(place, page)) continue;
                 mTiltPages.add(page);
                 page.setPivotX(page.getWidth() / 2f);
                 page.setPivotY(page.getHeight() / 2f);
@@ -3397,19 +2240,12 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /**
-     * A hardware layer while the page tips, is dimmed or is posed by the page transition, carrying
-     * the dim as its paint; none otherwise. Only ever called for a page the plank, the sink or the
-     * transition has touched.
+     * A hardware layer while the page tips or is dimmed, carrying the dim as its paint; none
+     * otherwise. Only ever called for a page the plank or the sink has touched.
      */
-    // DIAG(page-layer): debug.tl.page_layer=off draws posed pages without a layer; revert before merge.
-    private static final com.termux.terminal.DebugChoice PAGE_LAYER =
-        new com.termux.terminal.DebugChoice("debug.tl.page_layer", "on",
-            com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
-
     private void syncPageLayer(@NonNull View page) {
-        boolean dimmed = page == mSinkPage && mSinkLayered;
-        boolean layered = !"off".equals(PAGE_LAYER.get(android.os.SystemClock.uptimeMillis()));
-        if (dimmed || (layered && (mTiltPages.contains(page) || mPosedPages.contains(page)))) {
+        boolean dimmed = page == mSinkPage;
+        if (dimmed || mTiltPages.contains(page)) {
             page.setLayerType(View.LAYER_TYPE_HARDWARE, dimmed ? mSinkPaint : null);
         } else {
             page.setLayerType(View.LAYER_TYPE_NONE, null);
@@ -3426,7 +2262,7 @@ public final class PaneWallLayout extends ViewGroup
 
     /**
      * The hold claimed the finger on {@code border}: the page the wall rests on sinks
-     * ({@link PageSink}) — smaller about its centre, dimmer where it can be — and, where the plank
+     * ({@link PageSink}) — smaller about its centre, and dimmer — and, where the plank
      * is on, is pushed in on a held side border. Every mode has it; reduced motion has none.
      */
     private void engageSink(@NonNull BorderDrag.Border border) {
@@ -3438,12 +2274,10 @@ public final class PaneWallLayout extends ViewGroup
         if (mSinkPage != null && mSinkPage != page) finishSink();
         if (mSinkPage == null) {
             mSinkPage = page;
-            mSinkPlace = mCurrent;
-            mSinkLayered = canTransform(mCurrent, page);
             mSinkDimLevel = -1;
             page.setPivotX(page.getWidth() / 2f);
             page.setPivotY(page.getHeight() / 2f);
-            if (mSinkLayered) syncPageLayer(page);
+            syncPageLayer(page);
         }
         mSinkSide = border == BorderDrag.Border.LEFT ? -1
             : border == BorderDrag.Border.RIGHT ? 1 : 0;
@@ -3500,14 +2334,12 @@ public final class PaneWallLayout extends ViewGroup
         if (page == null) return;
         mSink = sink;
         float scale = PageSink.scale(sink);
-        // On top of the scale the page transition gives the page, where it poses it.
-        float posed = scale * poseScale(page);
-        page.setScaleX(posed);
-        page.setScaleY(posed);
-        if (mSinkLayered) applySinkDim(page, sink);
+        page.setScaleX(scale);
+        page.setScaleY(scale);
+        applySinkDim(page, sink);
         if (mTiltPages.contains(page)) applyPlanks();
         invalidateGrabberIfMoved();
-        if (mListener != null && mSinkPlace != null) mListener.onPageSinkChanged(mSinkPlace, scale);
+        if (mListener != null) mListener.onPagePoseChanged();
     }
 
     /**
@@ -3541,27 +2373,19 @@ public final class PaneWallLayout extends ViewGroup
         stopSinkSpring();
         View page = mSinkPage;
         if (page == null) return;
-        PageKind place = mSinkPlace;
-        boolean layered = mSinkLayered;
         mSinkPage = null;
-        mSinkPlace = null;
-        mSinkLayered = false;
         mSink = 0f;
         mSinkSide = 0;
         mSinkDimLevel = -1;
         mSinkPaint.setColorFilter(null);
-        page.setScaleX(poseScale(page));
-        page.setScaleY(poseScale(page));
-        boolean tipping = mTiltPages.contains(page);
+        page.setScaleX(1f);
+        page.setScaleY(1f);
         // The press lies down with the sink; the travel's own tip stays where the wall is.
-        if (tipping) applyPlanks();
-        if (layered || tipping) syncPageLayer(page);
+        if (mTiltPages.contains(page)) applyPlanks();
+        syncPageLayer(page);
         invalidateGrabberIfMoved();
-        if (mListener != null && place != null) mListener.onPageSinkChanged(place, 1f);
-        if (!isMoving()) {
-            releasePlank();
-            releaseStills();
-        }
+        if (mListener != null) mListener.onPagePoseChanged();
+        if (!isMoving()) releasePlank();
     }
 
     /**
@@ -3570,7 +2394,7 @@ public final class PaneWallLayout extends ViewGroup
      * shows ({@code GlassFilters#undimmed}): the wallpaper behind a sinking page does not darken.
      */
     public int keptBrightness(@NonNull View page) {
-        if (page != mSinkPage || !mSinkLayered || mSinkDimLevel <= 0) return 0xFF;
+        if (page != mSinkPage || mSinkDimLevel <= 0) return 0xFF;
         return PageSink.dimMultiplier(mSinkDimLevel, SINK_DIM_STEPS) & 0xFF;
     }
 
@@ -3583,109 +2407,6 @@ public final class PaneWallLayout extends ViewGroup
     /** How far the sunk page is down, for tests. */
     float sink() {
         return mSink;
-    }
-
-    // ---- Surface pages ---------------------------------------------------------------------
-
-    /**
-     * Whether {@code page} can take a hardware layer and a rotation now. Every page can but one
-     * whose picture is a live surface — the display window — while its stand-in is not up, which
-     * keeps to what a surface allows: a scale.
-     */
-    private static boolean canTransform(@NonNull PageKind place, @NonNull View page) {
-        return !(page instanceof SurfacePage) || ((SurfacePage) page).isStill();
-    }
-
-    /** A drag begins: the page it holds and the pages that can arrive beside it hold still. */
-    private void holdStillAround() {
-        if (mReducedMotion) return;
-        for (int steps = -1; steps <= 1; steps++) {
-            PageKind place = liveKindAt(steps);
-            if (place != null) holdStill(place);
-        }
-    }
-
-    /**
-     * A slide begins: a surface page it carries on or off screen holds still — the page it lands
-     * on, and any it moves that is on screen now. A page parked through the whole slide is not
-     * asked.
-     */
-    private void holdStillForSlide() {
-        if (mReducedMotion) return;
-        int width = getWidth();
-        for (Map.Entry<PageKind, View> entry : mPageViews.entrySet()) {
-            View page = entry.getValue();
-            if (!(page instanceof SurfacePage)) continue;
-            boolean onScreen = page.getVisibility() == VISIBLE
-                && Math.abs(slidePx(page)) < width;
-            if (entry.getKey() == mCurrent || onScreen) holdStill(entry.getKey());
-        }
-    }
-
-    private void holdStill(@NonNull PageKind place) {
-        View page = mPageViews.get(place);
-        if (!(page instanceof SurfacePage) || !isLaid(place)) return;
-        if (!mStillPlaces.containsKey(place)) {
-            mStillPlaces.put(place, com.termux.app.window.Hold.take(STILL_HOLD,
-                SurfaceStandIn.COVER_BACKSTOP_MS));
-        }
-        ((SurfacePage) page).holdStill(() -> onStillReady(place));
-    }
-
-    /**
-     * A surface page's stand-in is up, now or mid-motion: from this frame it takes what the
-     * motion gives the other pages at the point it has reached — the sink's dim on its layer, the
-     * plank's angle — so it snaps in where it would have been.
-     */
-    private void onStillReady(@NonNull PageKind place) {
-        com.termux.app.window.Hold hold = mStillPlaces.get(place);
-        if (hold == null) return;
-        // The still is up: the wait ended by what it waited for (a later ask finds it ended).
-        hold.signal();
-        View page = mPageViews.get(place);
-        if (page == null || !canTransform(place, page)) return;
-        if (page == mSinkPage && !mSinkLayered) {
-            mSinkLayered = true;
-            mSinkDimLevel = -1;
-            syncPageLayer(page);
-            applySinkDim(page, mSink);
-        }
-        applyPlanks();
-        if (mListener != null) mListener.onPagePoseChanged();
-    }
-
-    /**
-     * The wall is at rest with every sink risen, and the planks and the layers are already gone:
-     * each surface page it asked brings its live surface back.
-     */
-    private void releaseStills() {
-        if (mStillPlaces.isEmpty()) return;
-        List<PageKind> places = new ArrayList<>(mStillPlaces.keySet());
-        for (com.termux.app.window.Hold hold : mStillPlaces.values()) endStillHold(hold);
-        mStillPlaces.clear();
-        for (PageKind place : places) {
-            View page = mPageViews.get(place);
-            if (page instanceof SurfacePage) ((SurfacePage) page).releaseStill();
-        }
-    }
-
-    /** The places asked to hold still for the motion under way, for tests. */
-    @NonNull
-    java.util.Set<PageKind> stillPlaces() {
-        java.util.EnumSet<PageKind> places = java.util.EnumSet.noneOf(PageKind.class);
-        places.addAll(mStillPlaces.keySet());
-        return Collections.unmodifiableSet(places);
-    }
-
-    /** The wall's still wait for {@code place} for the motion under way; null when none; tests. */
-    @Nullable
-    com.termux.app.window.Hold stillHold(@NonNull PageKind place) {
-        return mStillPlaces.get(place);
-    }
-
-    /** A still wait the rest or the page's leaving ends: the motion's work landed. */
-    private static void endStillHold(@Nullable com.termux.app.window.Hold hold) {
-        if (hold != null) hold.landing();
     }
 
     // ---- Motion ----------------------------------------------------------------------------
@@ -3701,7 +2422,6 @@ public final class PaneWallLayout extends ViewGroup
             return;
         }
         stopSlide();
-        holdStillForSlide();
         // General › Animation speed: a slower or faster spring, read once per slide.
         final SettleSpring spring = SettleSpring.page(mOffsetPx, velocityPxPerSec,
             com.termux.app.AnimationSpeed.springTime(getContext()));
@@ -3756,9 +2476,9 @@ public final class PaneWallLayout extends ViewGroup
     private void stopSlide() {
         finishOverviewSettle();
         mSliding = false;
-        // The grabbers fade in from the first frame drawn at rest: make sure one follows a landing
+        // The grabber fades in from the first frame drawn at rest: make sure one follows a landing
         // whose last offset frame was already drawn (also the fail-safe for a cancelled slide).
-        if (isGrabberShown() || isStatusGrabberShown()) invalidate();
+        if (isGrabberShown()) invalidate();
         mSlideFromPx = Float.NaN;
         ValueAnimator slide = mSlide;
         mSlide = null;
@@ -3782,15 +2502,11 @@ public final class PaneWallLayout extends ViewGroup
         try {
             stopSlide();
             mOffsetPx = 0f;
-            mCrossSlide = false;
             clearJump();
             applyPagePositions();
             // A page still springing up keeps its plank until it lands (finishSink), so its
             // press lies down with the spring rather than snapping flat here.
-            if (mSinkPage == null) {
-                releasePlank();
-                releaseStills();
-            }
+            if (mSinkPage == null) releasePlank();
             if (mListener != null) mListener.onWallCellSettled(mCurrentId, mCurrent);
         } finally {
             Trace.endSection();
@@ -3806,358 +2522,80 @@ public final class PaneWallLayout extends ViewGroup
 
     /**
      * Put every page where the current page and the offset say it goes. Pages are only moved,
-     * never re-laid-out, and a page that is completely off screen stops drawing — mid-slide too:
-     * the ring's third page, which a slide between the other two never shows, is not drawn along
-     * with them.
-     *
-     * <p>The Terminal page is the one exception, and only since 707920f7 turned out to cost a
-     * frame. That commit tightened {@code onScreen || moving ? VISIBLE : INVISIBLE} down to plain
-     * {@code onScreen ? VISIBLE : INVISIBLE} so a slide no longer drew the ring's third page for
-     * the whole motion — but it also means an off-screen page now turns INVISIBLE the very frame
-     * it leaves, which is the frame the framework drops its display lists on, so the frame it
-     * comes back has to re-record everything (the pane's rows, its glass, its padding band) from
-     * nothing and misses vsync. The Terminal page is instead kept {@code VISIBLE} always and faded
-     * with {@code alpha} to 0 while off screen: a zero-alpha node is skipped by the renderer but
-     * keeps its display lists, so coming back repaints instead of re-recording. The other places
-     * keep 707920f7's INVISIBLE behaviour unchanged — the display window's frame in particular
-     * owns its own surface, which INVISIBLE is exactly right for. Because the Terminal page no
-     * longer goes INVISIBLE, nothing in the view hierarchy notices it leaving on its own any more,
-     * which is what {@link Listener#onTerminalOffScreenChanged} is for.
+     * never re-laid-out, and a page that is completely off screen stops drawing, mid-slide too.
      */
     private void applyPagePositions() {
-        if (mDeferPositions) return;
         int width = getWidth();
-        // A turn has a page to turn to: a window arriving, or a place or window on the side the
-        // wall is moving toward. A pull into either end of the row only slides. The slide asks
-        // nothing, so its frames cost what they always did.
-        // Across the seam between Home and the Terminal the pages turn by the page transition
-        // too, as Home's pages do (ADR 0015 §4, amendment 2026-11-04); the chrome stays flat
-        // and eases on the wall's offset, which the seam flag tells it.
-        mSeamSlide = seamAhead(mOffsetPx);
-        mTurning = mTransition != HomePageTransition.SLIDE && (mNudgePage != null
-            || (mOffsetPx != 0f && canStep(mOffsetPx > 0f ? -1 : 1)));
+        View host = mParkedHost;
+        if (host != null) {
+            host.setTranslationX(2f * Math.max(1, width));
+            host.setAlpha(0f);
+        }
         int current = indexOfCell(mCurrentId);
         for (Map.Entry<PageKind, View> entry : mPageViews.entrySet()) {
-            View view = entry.getValue();
-            int at = indexOfCell(boundPageId(entry.getKey()));
-            if (at < 0) {
-                if (view == mTerminalHost) {
-                    parkTerminalPage(view, width);
-                } else {
-                    unpose(view);
-                    view.setVisibility(GONE);
-                }
-                continue;
-            }
             // Each kind's view stands at the cell of the page it is bound to.
-            int position = cellPosition(at, current);
-            if (position == HIDDEN) {
-                placePage(view, 2f * Math.max(1, width), width);
-                continue;
-            }
-            // The windows between the page in front and this view stand there too, unseen: the
-            // view waits one width further out while the next step is still a window.
-            if (position != 0 && !mCrossSlide && hasInnerPage(Integer.signum(position))) {
-                position += Integer.signum(position);
-            }
-            float x = position * (float) width + mOffsetPx
-                + (entry.getKey() == mNudgePage ? mNudgePx : 0f);
-            placePage(view, x, width);
+            int at = indexOfCell(boundPageId(entry.getKey()));
+            if (at < 0) entry.getValue().setVisibility(GONE);
+            else placePage(entry.getValue(), cellPosition(at, current), width);
         }
         // Every other cell shows its card still.
         for (PageCardView card : mCards.values()) {
             int at = indexOfCell(card.pageId());
-            if (at < 0 || (boundPageId(card.kind()) == card.pageId() && isReady(card.kind()))) {
-                unpose(card);
-                card.setVisibility(GONE);
-                continue;
-            }
-            int position = cellPosition(at, current);
-            placePage(card, position == HIDDEN ? 2f * Math.max(1, width)
-                : position * (float) width + mOffsetPx, width);
+            if (at < 0 || boundPageId(card.kind()) == card.pageId()) card.setVisibility(GONE);
+            else placePage(card, cellPosition(at, current), width);
         }
-        placeInnerNeighbours(width);
-        syncDrawingOrder(width);
         // The planks' angles are a function of where the pages stand, so the drag, the spring
         // back and the carry-out all read the same number and they are flat wherever they rest —
         // plus the held side's press, while the page is sunk. After every page has moved, since
         // each leans toward the weight on the page the finger held.
         applyPlanks();
-        if (com.termux.app.chrome.MotionLog.enabled && (mOffsetPx != 0f || mNudgePage != null)) {
-            logPagePoses(width);
-        }
         invalidateGrabberIfMoved();
         if (mListener != null) mListener.onWallOffsetChanged(mOffsetPx);
     }
 
-    /**
-     * One {@code page-pose} line per page on screen, read from the views as they now stand, for a
-     * transition review. Called only with the motion log on and the wall off its rest.
-     */
-    private void logPagePoses(int width) {
-        for (Map.Entry<PageKind, View> entry : mPageViews.entrySet()) {
-            View view = entry.getValue();
-            if (!poseOnScreen(view, width)) continue;
-            PageKind kind = entry.getKey();
-            boolean surface = view instanceof SurfacePage;
-            com.termux.app.chrome.MotionLog.log("page-pose", com.termux.app.chrome.MotionLog.poseKv(
-                kind.name(), boundPageId(kind), WallPageTransition.effectFor(mTransition, surface).name(),
-                slideOf(view)[0], width, view.getTranslationX(), view.getScaleX(), view.getAlpha(),
-                view.getRotationY(), surface ? ((SurfacePage) view).isStill() : null));
-        }
-        for (PageCardView card : mCards.values()) {
-            if (!poseOnScreen(card, width)) continue;
-            com.termux.app.chrome.MotionLog.log("page-pose", com.termux.app.chrome.MotionLog.poseKv(
-                card.kind().name(), card.pageId(),
-                WallPageTransition.effectFor(mTransition, false).name(),
-                slideOf(card)[0], width, card.getTranslationX(), card.getScaleX(), card.getAlpha(),
-                card.getRotationY(), null));
-        }
-    }
-
-    private boolean poseOnScreen(@NonNull View view, int width) {
-        return view.getVisibility() == VISIBLE && view.getAlpha() > 0f
-            && (width <= 0 || Math.abs(slideOf(view)[0]) < width);
-    }
-
-    /** One page's view at {@code x}: drawn while on screen, parked as its kind parks otherwise. */
-    private void placePage(@NonNull View view, float x, int width) {
-        poseOnWall(view, x, width);
+    /** One page's view at its cell, {@code position} widths from the current: drawn while on screen. */
+    private void placePage(@NonNull View view, int position, int width) {
+        float x = position == HIDDEN ? 2f * Math.max(1, width) : position * (float) width + mOffsetPx;
+        view.setTranslationX(x);
         boolean onScreen = width <= 0 || Math.abs(x) < width;
-        if (view == mTerminalHost) {
-            view.setVisibility(VISIBLE);
-            // Behind a Linux window in front it is drawn as off screen, so its glass never shows through.
-            view.setAlpha(onScreen && !mTerminalCoverShown ? mPose.alpha : 0f);
-            placeTerminalCover(x, width, onScreen);
-            boolean offScreen = !onScreen;
-            if (mListener != null
-                    && (mTerminalOffScreen == null || mTerminalOffScreen != offScreen)) {
-                mTerminalOffScreen = offScreen;
-                mListener.onTerminalOffScreenChanged(offScreen);
-            }
-        } else {
-            boolean wasOnScreen = view.getVisibility() == VISIBLE;
-            view.setVisibility(onScreen ? VISIBLE : INVISIBLE);
-            // A page coming back was skipped by every layout pass while it was parked, so
-            // the frame may have moved under it: it is laid out again before it is drawn.
-            // Inside a layout pass, onLayout lays it out itself once the positions are set.
-            if (onScreen && !wasOnScreen && !isInLayout()) view.requestLayout();
-        }
+        boolean wasOnScreen = view.getVisibility() == VISIBLE;
+        view.setVisibility(onScreen ? VISIBLE : INVISIBLE);
+        // A page coming back was skipped by every layout pass while it was parked, so the frame may
+        // have moved under it: it is laid out again before it is drawn. Inside a layout pass,
+        // onLayout lays it out itself once the positions are set.
+        if (onScreen && !wasOnScreen && !isInLayout()) view.requestLayout();
     }
 
-    /**
-     * The Terminal's view while the row has no window: off the row, but kept laid out and
-     * VISIBLE at zero alpha as it is off screen anywhere else, so the terminal keeps its size and
-     * its display lists for the window that brings the Terminal back.
-     */
-    private void parkTerminalPage(@NonNull View view, int width) {
-        parkFlat(view, 2f * Math.max(1, width));
-        if (mTerminalCover != null && mTerminalCover.getVisibility() != GONE) {
-            unpose(mTerminalCover);
-            mTerminalCover.setVisibility(GONE);
-        }
-        view.setVisibility(VISIBLE);
-        view.setAlpha(0f);
-        if (mListener != null && (mTerminalOffScreen == null || !mTerminalOffScreen)) {
-            mTerminalOffScreen = true;
-            mListener.onTerminalOffScreenChanged(true);
-        }
-    }
-
-    // ---- The page transition -----------------------------------------------------------------
-
-    /**
-     * {@code view} where its slide puts it, posed by the page transition
-     * ({@link WallPageTransition}). Under the slide — and for a page alone on screen, parked, or a
-     * live surface — that is its translation alone, written exactly as the wall always wrote it.
-     * Under another effect, while the page shares the screen, it is scaled, faded or turned too,
-     * on a hardware layer for those frames only. The Terminal page's alpha is its caller's, which
-     * also parks it by alpha ({@link #placePage}); {@link #mPose} holds the alpha to give it.
-     */
-    private void poseOnWall(@NonNull View view, float slidePx, int width) {
-        float[] slide = slideOf(view);
-        slide[0] = slidePx;
-        HomePageTransition effect = WallPageTransition.effectFor(mTransition,
-            view instanceof SurfacePage);
-        WallPageTransition.pose(effect, slidePx, width, mTurning, mPose);
-        boolean posed = !WallPageTransition.isFlat(mPose);
-        boolean wasPosed = mPosedPages.contains(view);
-        view.setTranslationX(mPose.translationX);
-        if (!posed && !wasPosed) return;
-        slide[1] = mPose.scale;
-        float scale = mPose.scale * (view == mSinkPage ? PageSink.scale(mSink) : 1f);
-        view.setScaleX(scale);
-        view.setScaleY(scale);
-        view.setRotationY(mPose.rotationY);
-        view.setPivotX(mPose.pivotXFraction * (view.getWidth() > 0 ? view.getWidth() : width));
-        view.setPivotY(view.getHeight() / 2f);
-        if (view != mTerminalHost) view.setAlpha(mPose.alpha);
-        if (posed == wasPosed) return;
-        if (posed) {
-            mPosedPages.add(view);
-            view.setCameraDistance(HomePageTransition.CAMERA_DISTANCE_DP
-                * getResources().getDisplayMetrics().density);
-        } else {
-            mPosedPages.remove(view);
-        }
-        syncPageLayer(view);
-    }
-
-    /** {@code view} parked flat at {@code slidePx}, as a page off screen always is. */
-    private void parkFlat(@NonNull View view, float slidePx) {
-        unpose(view);
-        slideOf(view)[0] = slidePx;
-        view.setTranslationX(slidePx);
-    }
-
-    /**
-     * {@code view} loses any pose the transition gave it: full size bar a sink, unfaded, flat,
-     * and off its layer unless the plank or the sink still wants one. Its translation is left.
-     */
-    private void unpose(@NonNull View view) {
-        if (!mPosedPages.remove(view)) return;
-        slideOf(view)[1] = 1f;
-        float scale = view == mSinkPage ? PageSink.scale(mSink) : 1f;
-        view.setScaleX(scale);
-        view.setScaleY(scale);
-        view.setRotationY(0f);
-        view.setPivotX(view.getWidth() / 2f);
-        view.setPivotY(view.getHeight() / 2f);
-        if (view != mTerminalHost) view.setAlpha(1f);
-        syncPageLayer(view);
-    }
-
-    @NonNull
-    private float[] slideOf(@NonNull View view) {
-        float[] slide = mSlides.get(view);
-        if (slide == null) {
-            slide = new float[] {view.getTranslationX(), 1f};
-            mSlides.put(view, slide);
-        }
-        return slide;
-    }
-
-    /** The glass on {@code page} answers the transition's scale only, never the sink's. */
+    /** The wall gives its pages no scale of their own: the sink's is not the glass's to answer. */
     @Override
     public float glassPoseScale(@NonNull View page) {
-        return poseScale(page);
-    }
-
-    /** The scale the transition's pose gives {@code view}: 1 unless it is posed. */
-    private float poseScale(@NonNull View view) {
-        float[] slide = mSlides.get(view);
-        return slide == null || !mPosedPages.contains(view) ? 1f : slide[1];
-    }
-
-    /**
-     * Two pages sharing the screen under an effect that lays one over the other are drawn in that
-     * order ({@link WallPageTransition#topSide}); every other frame keeps the children's order.
-     */
-    private void syncDrawingOrder(int width) {
-        int low = -1;
-        int high = -1;
-        int side = WallPageTransition.topSide(mTransition);
-        if (side != 0 && width > 0) {
-            int first = -1;
-            int second = -1;
-            for (int i = 0; i < getChildCount(); i++) {
-                View child = getChildAt(i);
-                float[] slide = mSlides.get(child);
-                if (slide == null || child.getVisibility() != VISIBLE
-                    || !(Math.abs(slide[0]) < width)) continue;
-                // Hidden behind the cover, the pane host is not one of the two sheets.
-                if (child == mTerminalHost && mTerminalCoverShown) continue;
-                if (first < 0) {
-                    first = i;
-                } else if (second < 0) {
-                    second = i;
-                } else {
-                    first = -1;
-                    break;
-                }
-            }
-            if (first >= 0 && second >= 0) {
-                float firstX = mSlides.get(getChildAt(first))[0];
-                float secondX = mSlides.get(getChildAt(second))[0];
-                // The child drawn first is to go on top: the two swap places in the drawing.
-                if (side > 0 ? firstX > secondX : firstX < secondX) {
-                    low = first;
-                    high = second;
-                }
-            }
-        }
-        if (low == mSwapLow && high == mSwapHigh) return;
-        mSwapLow = low;
-        mSwapHigh = high;
-        setChildrenDrawingOrderEnabled(low >= 0);
-        invalidate();
-    }
-
-    @Override
-    protected int getChildDrawingOrder(int childCount, int drawingPosition) {
-        if (mSwapLow < 0 || mSwapHigh >= childCount) return drawingPosition;
-        if (drawingPosition == mSwapLow) return mSwapHigh;
-        if (drawingPosition == mSwapHigh) return mSwapLow;
-        return drawingPosition;
-    }
-
-    /** The pages the transition poses now, for tests. */
-    @NonNull
-    List<View> posedPages() {
-        return Collections.unmodifiableList(new ArrayList<>(mPosedPages));
+        return 1f;
     }
 
     // ---- Layout ----------------------------------------------------------------------------
 
     /**
-     * The frame every page sits inside: the terminal page's margins, which the activity sets from
-     * the surface editor's insets. A wall with no terminal page registered yet has no frame.
+     * The frame every page sits inside: the parked host's margins, which the activity sets from
+     * the surface editor's insets. A wall with no host yet has no frame.
      */
     @NonNull
     private MarginLayoutParams pageMargins() {
-        View terminal = mTerminalHost;
-        ViewGroup.LayoutParams params = terminal == null ? null : terminal.getLayoutParams();
+        View host = mParkedHost;
+        ViewGroup.LayoutParams params = host == null ? null : host.getLayoutParams();
         if (params instanceof MarginLayoutParams) return (MarginLayoutParams) params;
         return new MarginLayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
     }
 
-    /**
-     * Air the terminal page keeps inside its own margins for the line drawn around it (the
-     * terminal border's stroke and gap). The display window's card stands at the frame itself,
-     * which is the shape model's opening, so it sits that much further out than the terminal's
-     * content;
-     * a Home page has no frame and stands at the wall's edge ({@link PaneWallPolicy#pageInsetPx}).
-     */
-    private int mTerminalFrameAirPx;
-
-    /** See {@link #mTerminalFrameAirPx}; the frame the other pages stand at is the margins less it. */
-    public void setTerminalFrameAirPx(int px) {
-        int air = Math.max(0, px);
-        if (air == mTerminalFrameAirPx) return;
-        mTerminalFrameAirPx = air;
-        requestLayout();
-    }
-
-    /**
-     * The air a page keeps from the wall's edge on one side (PaneWallPolicy#pageInsetPx): the pane
-     * host its margin, in front or not, so the terminal never resizes for the display window; the
-     * display window's frame the opening (the margin less the terminal's own air); and a Home page
-     * none, since it has no frame and its grid's rim is Home's Margin.
-     */
+    /** The air {@code child} keeps from the wall's edge on one side ({@link PaneWallPolicy#pageInsetPx}). */
     private int frameMarginPx(@NonNull View child, int marginPx, boolean side) {
-        return PaneWallPolicy.pageInsetPx(pageKindOf(child), marginPx, mTerminalFrameAirPx, side,
+        return PaneWallPolicy.pageInsetPx(pageKindOf(child), marginPx, side,
             getResources().getDisplayMetrics().density);
     }
 
-    /**
-     * What {@code child} stands as for its frame and its top: the pane host the terminal page
-     * wherever it is parked, and anything else the page it is registered as (the display's frame
-     * the Display page, which stands at the opening).
-     */
+    /** What {@code child} is laid out as: the page it is registered as, the parked host the Terminal. */
     @Nullable
     private PageKind pageKindOf(@NonNull View child) {
-        return child == mTerminalHost || child == mTerminalCover || isInnerNeighbour(child) ? PageKind.TERMINAL
-            : pageOf(child);
+        return child == mParkedHost ? PageKind.TERMINAL : pageOf(child);
     }
 
     /**
@@ -4211,8 +2649,8 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /**
-     * {@code kind}'s bottom inset as last set, read through its room ({@link PageKind#roomKind}:
-     * a display window's is the Terminal's); 0 for a page never given one.
+     * {@code kind}'s bottom inset as last set, read through its room ({@link PageKind#roomKind});
+     * 0 for a page never given one.
      */
     public int pageBottomInsetPx(@NonNull PageKind kind) {
         return mPageBottomInsetPx[kind.roomKind().ordinal()];
@@ -4238,20 +2676,8 @@ public final class PaneWallLayout extends ViewGroup
 
     /** How far {@code child} ends above the wall's bottom, beyond its frame. */
     private int pageBottomInsetPx(@NonNull View child) {
-        // A live neighbour stands at the size the Terminal page does, so its shells never resize.
         PageKind kind = pageKindOf(child);
         return kind == null ? 0 : pageBottomInsetPx(kind);
-    }
-
-    /**
-     * The status bar's bottom border above a window {@code page}, in the wall's coordinates: where
-     * the page's frame starts. The frame's top margin is the opening's air from the bar
-     * ({@code LiveChromeShape.terminalOpeningInsetPx}), measured from the bar's capsule under
-     * Floating and from the bar itself under Docked, so its top is the bar's edge by construction;
-     * the border swipe's air above the page ({@link #loadBorderZone}) starts at the same line.
-     */
-    float statusBorderY(@NonNull View page) {
-        return getPaddingTop() + pageTopInsetPx(page);
     }
 
     /**
@@ -4281,7 +2707,7 @@ public final class PaneWallLayout extends ViewGroup
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
             // A page parked off screen (INVISIBLE, see applyPagePositions) keeps its layout.
-            if (!isLaidOutNow(child)) continue;
+            if (child.getVisibility() != VISIBLE) continue;
             int childWidth = MeasureSpec.makeMeasureSpec(Math.max(0, width - getPaddingLeft()
                 - getPaddingRight() - mPagesLeftInsetPx - mPagesRightInsetPx
                 - frameMarginPx(child, margins.leftMargin, true)
@@ -4305,7 +2731,7 @@ public final class PaneWallLayout extends ViewGroup
         MarginLayoutParams margins = pageMargins();
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
-            if (!isLaidOutNow(child)) continue;
+            if (child.getVisibility() != VISIBLE) continue;
             int left = getPaddingLeft() + mPagesLeftInsetPx + frameMarginPx(child, margins.leftMargin, true);
             int top = getPaddingTop() + pageTopInsetPx(child)
                 + frameMarginPx(child, margins.topMargin, false);
@@ -4323,14 +2749,6 @@ public final class PaneWallLayout extends ViewGroup
             if (kind != null) mLaidOutBottomInsetPx[kind.roomKind().ordinal()] = pageBottomInsetPx(kind);
             child.layout(left, top, right, bottom);
         }
-        publishBackExclusion();
-    }
-
-    /**
-     * A display started or stopped: the Display page's borders change their reach
-     * ({@link Listener#isDisplayRunning}), so the stretches left to the wall are published again.
-     */
-    public void refreshBorderReach() {
         publishBackExclusion();
     }
 
@@ -4399,28 +2817,24 @@ public final class PaneWallLayout extends ViewGroup
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         if (isRestingOffPage()) settleImmediately();
-        getViewTreeObserver().addOnPreDrawListener(mDockWatch);
+        getViewTreeObserver().addOnPreDrawListener(mGrabberWatch);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        getViewTreeObserver().removeOnPreDrawListener(mDockWatch);
-        mDrawnDockTop = Float.NaN;
+        getViewTreeObserver().removeOnPreDrawListener(mGrabberWatch);
+        mDrawnKeyboardTop = Float.NaN;
         mSliding = false;
         stopSlide();
         // The slide stopped here never settles: its stand-off goes with it.
         clearJump();
-        stopNudge();
         // A keyboard the finger or its settle was carrying lands where it was going.
         settleKeyboardRevealNow();
-        settleStatusFoldNow();
         releaseBorderDrag();
         finishSink();
         releasePlank();
-        releaseStills();
         mGrabber.reset();
-        mStatusGrabber.reset();
         mGlow.reset();
         mGlowPage = null;
     }

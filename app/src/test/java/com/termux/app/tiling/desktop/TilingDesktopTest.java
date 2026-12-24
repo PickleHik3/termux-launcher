@@ -39,7 +39,6 @@ import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TileGroup;
 import com.termux.app.tiling.TilingWorkspace;
-import com.termux.app.tiling.WorkspaceLayout;
 import com.termux.app.tiling.PaneKind;
 import com.termux.app.tiling.PaneSpec;
 import com.termux.terminal.TerminalSession;
@@ -421,7 +420,6 @@ public class TilingDesktopTest {
         assertTrue(desktop.setAutoTile(1, true));
         assertFalse("no change, nothing to do", desktop.setAutoTile(1, true));
     }
-
 
     /** A solid look whose panes shorten above the keyboard (fold tabs off), as pong has it. */
     @NonNull private static PaneLook.Source shorteningLook() {
@@ -2394,7 +2392,6 @@ public class TilingDesktopTest {
         assertEquals(width, bounds(frame(desktop, 2))[2]);
     }
 
-
     /** Panes 1 and 2 by the loop: two rows, the edge between them the page's first. */
     @NonNull private TilingDesktop twoRows() {
         TilingDesktop desktop = start();
@@ -3741,7 +3738,6 @@ public class TilingDesktopTest {
         idle();
         assertArrayEquals("back where it was", before, bounds(frame(desktop, 2)));
     }
-
 
     @Test public void splitGoesBesideNamesTheWaySplitGoes() {
         TilingDesktop desktop = start();
@@ -7748,8 +7744,6 @@ public class TilingDesktopTest {
                 @Override public void runPass(@NonNull com.termux.app.terminal.GeometryScheduler.Reason reason) { }
                 @Override public void beginGridHold() { panes.beginHostSurfaceResize(); }
                 @Override public void finishGridHold() { panes.finishHostSurfaceResizeKeepingBottom(); }
-                @Override public void beginDisplayHold() { }
-                @Override public void finishDisplayHold() { }
                 @Override public long layoutInputsKey() { return 0L; }
                 @Override public boolean isAlive() { return true; }
             }));
@@ -8966,19 +8960,15 @@ public class TilingDesktopTest {
         int focusClosed;
         /** Times the focused float handed focus to another pane: the keyboard stays. */
         int handedOver;
-        @Override public TerminalSession createShell(String cwd) { return newShell(); }
         /** The size a shell's text is drawn at, px; 0 leaves every shell with none, as most tests do. */
         int textSizePx;
 
-        @Override public void configurePaneView(com.termux.view.TerminalView view) {
+        @Override public void configurePaneView(TerminalView view) {
             if (textSizePx == 0) return;
             view.setTerminalViewClient(new com.termux.shared.termux.terminal.TermuxTerminalViewClientBase());
             view.setTextSize(textSizePx);
         }
-        @Override public void removeShell(TerminalSession session) { }
         @Override public void onActivePaneChanged() { }
-        @Override public void onTreesChanged() { }
-        @Override public String defaultCwd() { return "/"; }
     }
 
     // ---- the leader's tools (#439) ---------------------------------------------------------------

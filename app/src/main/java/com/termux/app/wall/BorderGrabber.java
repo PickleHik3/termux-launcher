@@ -267,18 +267,6 @@ public final class BorderGrabber {
         drawRect(canvas, visibility);
     }
 
-    /**
-     * Draw the status bar's pill over a window: hung from the bar's bottom border at
-     * {@code borderY} ({@link #borderBounds}), in the air between the bar and the window.
-     */
-    void drawUnderBorder(@NonNull Canvas canvas, float centreX, float borderY, float scale,
-                         float visibility) {
-        if (!(visibility > 0f)) return;
-        float density = mHost.getResources().getDisplayMetrics().density;
-        borderBounds(mRect, centreX, borderY, mEmphasis, mTrackPx, scale, density);
-        drawRect(canvas, visibility);
-    }
-
     private void drawRect(@NonNull Canvas canvas, float visibility) {
         float alpha = alpha(mEmphasis) * Math.min(1f, visibility);
         mPaint.setColor(mColor);
@@ -338,21 +326,6 @@ public final class BorderGrabber {
         float centreY = edgeY - lift + (Float.isNaN(trackPx) ? 0f : trackPx);
         out.set(centreX - halfWidth, centreY - halfThickness, centreX + halfWidth,
             centreY + halfThickness);
-    }
-
-    /**
-     * The status bar's pill over a window: centred sideways at {@code centreX}, its top edge on
-     * the bar's bottom border at {@code borderY}, so it hangs from the border into the air below
-     * it (inside the wall, never under the bar's own glass); {@code trackPx} along the swipe,
-     * wider with {@code emphasis}, and sized with its page.
-     */
-    public static void borderBounds(@NonNull RectF out, float centreX, float borderY,
-                                    float emphasis, float trackPx, float scale, float density) {
-        float s = Float.isNaN(scale) || scale <= 0f ? 1f : scale;
-        float halfWidth = (WIDTH_DP + PRESSED_EXTRA_WIDTH_DP * clamp01(emphasis)) * density * s
-            / 2f;
-        float top = borderY + (Float.isNaN(trackPx) ? 0f : trackPx);
-        out.set(centreX - halfWidth, top, centreX + halfWidth, top + THICKNESS_DP * density * s);
     }
 
     /**

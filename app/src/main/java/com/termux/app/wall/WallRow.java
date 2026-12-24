@@ -17,10 +17,12 @@ import com.termux.app.page.PageKind;
  */
 public final class WallRow {
 
-    /** Saved-state value of the half the wall rested in: Home. */
+    /** Saved-state value of a Home page. */
     public static final String HALF_HOME = "home";
-    /** Saved-state value of the half the wall rested in: the Terminal. */
+    /** Saved-state value of no page at all: Terminal only. */
     public static final String HALF_TERMINAL = "workspace";
+    /** Saved-state value of the AI page. */
+    public static final String HALF_ASSISTANT = "assistant";
 
     /** Start in: a cold start shows Home page 1. The default. */
     public static final String START_IN_HOME = "home";
@@ -36,57 +38,10 @@ public final class WallRow {
 
     private WallRow() {}
 
-    /** One page of the row: its kind, and which one of that kind counting from 0. */
-    public static final class Position {
-        @NonNull public final PageKind kind;
-        public final int index;
-
-        public Position(@NonNull PageKind kind, int index) {
-            this.kind = kind;
-            this.index = Math.max(0, index);
-        }
-
-        @Override public boolean equals(Object other) {
-            if (this == other) return true;
-            if (!(other instanceof Position)) return false;
-            Position that = (Position) other;
-            return kind == that.kind && index == that.index;
-        }
-
-        @Override public int hashCode() {
-            return kind.hashCode() * 31 + index;
-        }
-
-        @NonNull @Override public String toString() {
-            return kind + "#" + index;
-        }
-    }
-
-    @NonNull
-    public static Position homePage(int index) {
-        return new Position(PageKind.HOME, index);
-    }
-
-    @NonNull
-    public static Position window(int index) {
-        return new Position(PageKind.TERMINAL, index);
-    }
-
-    /** The half a kind of page belongs to: Home, or the Terminal (its windows, the display's too). */
+    /** The saved-state value of a page of {@code kind}. */
     @NonNull
     public static String halfOf(@NonNull PageKind kind) {
-        return kind == PageKind.HOME ? HALF_HOME : HALF_TERMINAL;
-    }
-
-    /**
-     * Whether a step of {@code steps} from page {@code index} of a kind with {@code count} pages
-     * stays inside that kind: one Home page to the next, one window to the next. A step that
-     * does not leaves it for the neighbouring stretch of the row, if there is one.
-     */
-    public static boolean hasInnerStep(int index, int count, int steps) {
-        if (steps == 0 || count <= 1) return false;
-        int target = index + steps;
-        return target >= 0 && target < count;
+        return kind == PageKind.HOME ? HALF_HOME : kind == PageKind.ASSISTANT ? HALF_ASSISTANT : HALF_TERMINAL;
     }
 
     /**
@@ -117,15 +72,6 @@ public final class WallRow {
     }
 
     /**
-     * The Home page the wall shows when it arrives at Home from the right, by the border drag
-     * off the first window or when the last window closes: the last one, which is the page next
-     * to the seam.
-     */
-    public static int lastHomePage(int homeCount) {
-        return Math.max(0, homeCount - 1);
-    }
-
-    /**
      * Where a new window goes in the current session's list: right after the current window, so
      * related windows sit together. The first window of an empty session is window 1.
      */
@@ -148,50 +94,13 @@ public final class WallRow {
      * The kind of page the wall opens on, known before anything is laid out: the half a
      * recreation saved ({@code savedHalf}, {@link #HALF_HOME} or {@link #HALF_TERMINAL}), else
      * the page Start in names. Only the half matters to what the chrome wears (the Dress),
-     * so a Terminal half is the window page whether it lands on a terminal window, the display
-     * window, or waits for the windows to come back. A half this version does not know opens Home, as
-     * {@link #restore} does.
+     * so a Terminal half is the window page whatever window comes back in front. A half this version
+     * does not know opens Home.
      */
     @NonNull
     public static PageKind openingKind(@Nullable String savedHalf, @Nullable String startIn) {
         if (savedHalf == null) return coldStart(startIn);
         return HALF_TERMINAL.equals(savedHalf) ? PageKind.TERMINAL : PageKind.HOME;
-    }
-
-    /**
-     * The saved index of {@code position} within its half: a Home page's own index, or a window's
-     * place in the row, the display window's included.
-     */
-    public static int savedIndex(@NonNull Position position) {
-        return position.index;
-    }
-
-    /**
-     * The page a saved half and index come back to, on the row as it is now. A Home page past
-     * the last comes back as the last, and so does a window past the last window — the display
-     * window, which is not saved with the windows, may not be back yet. A half this version does
-     * not know, or a Terminal with nothing in it, comes back to Home page 1.
-     */
-    @NonNull
-    public static Position restore(@Nullable String half, int index, int homeCount,
-                                   int windowCount) {
-        if (HALF_HOME.equals(half)) {
-            return homePage(Math.min(Math.max(0, index), lastHomePage(homeCount)));
-        }
-        if (HALF_TERMINAL.equals(half) && windowCount > 0) {
-            return window(Math.min(Math.max(0, index), windowCount - 1));
-        }
-        return homePage(0);
-    }
-
-    /**
-     * Whether the Terminal is on the row (spec §6, Lifetime): while the current session's row has
-     * a window, the display window counting as one. Home floats are shells but never windows of
-     * the row, so they do not count. Before the terminal service is bound nothing is known and the
-     * Terminal is assumed.
-     */
-    public static boolean hasTerminal(boolean serviceBound, int currentSessionWindows) {
-        return !serviceBound || currentSessionWindows > 0;
     }
 
     /**

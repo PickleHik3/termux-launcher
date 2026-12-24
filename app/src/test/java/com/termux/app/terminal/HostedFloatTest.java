@@ -682,24 +682,19 @@ public class HostedFloatTest {
         @Nullable TerminalSession stampedSession;
         int stampedSize;
 
-        @Override public TerminalSession createShell(String cwd) { return terminal(); }
         @Override public void configurePaneView(TerminalView view) {}
         @Override public void configureAttachedPaneView(TerminalView view, TerminalSession session,
                                                         int pinnedFontSize) {
             stampedSession = session;
             stampedSize = pinnedFontSize;
         }
-        @Override public void removeShell(TerminalSession session) {}
         @Override public void onActivePaneChanged() {}
-        @Override public void onTreesChanged() {}
-        @Override public String defaultCwd() { return "/"; }
         @Override public void onTerminalFocusGivenUp(
             com.termux.app.terminal.TerminalFocus.Change change) {
             if (com.termux.app.terminal.inappkeyboard.KeyboardOwner.eventFor(change.cause)
                 == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY)
                 focusReleased++;
         }
-        @Override public void onHomeFloatsChanged() { floatsChanged++; }
         @Override public void onTapBesideHomeFloats() { tapsBeside++; }
         @Override public void onHostedFloatEnded(HostedOwner owner) {
             endedOwner = owner;

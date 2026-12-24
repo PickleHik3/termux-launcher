@@ -11,7 +11,7 @@ import com.termux.app.window.FramePipeline;
 public interface PageHost {
 
     /** One of the page's text fields took or lost focus: the host brings the right keyboard up for it. */
-    void fieldFocusChanged(@NonNull Page page, boolean focused);
+    void fieldFocusChanged(boolean focused);
 
     /** Lowers the launcher's keyboard when it is up; false when it was not. A page's Back asks it. */
     default boolean lowerKeyboard() { return false; }
@@ -55,12 +55,12 @@ public interface PageHost {
      */
     @Nullable default com.termux.app.chrome.DeclaredSlabs glassSlabs() { return null; }
 
-    /** A host that does nothing. */
     /**
      * Whether a text field in a Linux app or a pane's program raises the keyboard when it takes focus (the "keyboard
      * pops up" setting), read at each field focus so a change applies from the next one.
      */
     default boolean fieldsRaiseKeyboard() { return true; }
 
-    PageHost NONE = (page, focused) -> { };
+    /** A host that does nothing. */
+    PageHost NONE = focused -> { };
 }

@@ -1,10 +1,8 @@
 package com.termux.app.editmode;
 
 import android.app.Activity;
-import android.app.Application;
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.os.Build;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
@@ -28,17 +26,13 @@ import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxLookStore;
 import com.termux.app.look.TrmxProperty;
 import com.termux.app.look.TrmxSurface;
-import com.termux.app.things.ThingIds;
 
 import org.junit.AfterClass;
 import org.junit.Assert;
 import org.junit.Rule;
-import org.junit.Test;
 import org.junit.rules.ErrorCollector;
 import org.junit.rules.TemporaryFolder;
-import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
-import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowBackdropFrameRenderer;

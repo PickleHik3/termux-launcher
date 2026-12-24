@@ -141,16 +141,6 @@ public class PaneRimBorderTest {
     }
 
     @Test
-    public void theLoneHostLineIsTheSameLine() {
-        Activity activity = activity();
-        Drawable line = PaneRim.openingLine(activity, RADIUS);
-        line.setBounds(0, 0, SIZE, SIZE);
-        Bitmap bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
-        line.draw(new Canvas(bitmap));
-        assertIsTheLine(bitmap, activity, "host");
-    }
-
-    @Test
     public void theLineResolvesPerTheme() {
         int nightOutline;
         RuntimeEnvironment.setQualifiers("+night");

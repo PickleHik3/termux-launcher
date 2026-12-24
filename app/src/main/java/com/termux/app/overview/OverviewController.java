@@ -94,11 +94,6 @@ public final class OverviewController implements OverlayRegistry.Overlay {
         void moveWallPage(int pageId, int refPageId, boolean after);
         /** The Workspace's pane at row place {@code from} moves to place {@code to}. */
         void movePane(int from, int to);
-        /**
-         * What runs in front in {@code card}'s pane where the terminal already knows it (a
-         * cached reading, never a new one); null for none.
-         */
-        @Nullable String commandOf(@NonNull OverviewModel.Card card);
     }
 
     /** The keyboard for Go to's field: its own seam, set by {@link #setTextInput}. */
@@ -498,8 +493,7 @@ public final class OverviewController implements OverlayRegistry.Overlay {
             // A card standing aside for Undo is not a place to go to.
             if (mPending != null && mPending.index == i) continue;
             OverviewModel.Card card = cards.get(i);
-            String command = card.kind == PageKind.TERMINAL ? mHost.commandOf(card) : null;
-            entries.add(new OverviewGoTo.Entry(i, card.kind, card.label, command));
+            entries.add(new OverviewGoTo.Entry(i, card.kind, card.label, null));
         }
         view.showMatches(OverviewGoTo.match(entries, text));
     }

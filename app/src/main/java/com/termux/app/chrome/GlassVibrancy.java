@@ -2,7 +2,6 @@ package com.termux.app.chrome;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.ColorFilter;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
@@ -88,46 +87,6 @@ public final class GlassVibrancy {
             out |= Math.round(Math.max(0f, Math.min(255f, c))) << (16 - 8 * row);
         }
         return out;
-    }
-
-    /**
-     * The filter a still ground drawn beside the glass wears (the departure card's, a switch's
-     * gap; {@code TermuxActivity#glassGroundFilter}): the frost at {@code opacityPercent} after
-     * the glass's colour where {@code colours}, the frost alone otherwise. A ground has no
-     * program, so it takes the colour here: over the scene's live frame, which carries none, and
-     * over a raw stored frame while the program owns the colour.
-     */
-    @NonNull
-    public static synchronized ColorFilter groundFilter(int opacityPercent, boolean colours,
-                                                        int percent, int frameTint) {
-        if (!colours || (clampPercent(percent) == NO_VIBRANCY && frameTint == GlassFrameTint.NONE)) {
-            return GlassFilters.frost(opacityPercent);
-        }
-        // The cache key is the frost's two shapes (plain or Clear), not the opacity itself. This
-        // coloured filter is drawn as is and never handed to GlassFilters#undimmed, which would
-        // return a filter it did not make unchanged: a ground has no sink dim to undo.
-        int frost = GlassFilters.isPlainFrost(opacityPercent) ? 1 : 0;
-        ColorFilter last = sGround;
-        if (last != null && sGroundFrost == frost && sGroundPercent == clampPercent(percent)
-            && sGroundTint == frameTint) return last;
-        sGround = new ColorMatrixColorFilter(groundMatrix(opacityPercent, percent, frameTint));
-        sGroundFrost = frost;
-        sGroundPercent = clampPercent(percent);
-        sGroundTint = frameTint;
-        return sGround;
-    }
-
-    /** {@link #groundFilter}'s last answer and what it was built for: one per colour, not per call. */
-    @Nullable private static ColorFilter sGround;
-    private static int sGroundFrost = -1;
-    private static int sGroundPercent;
-    private static int sGroundTint;
-
-    /** {@link #groundFilter}'s matrix: the colour first, then the frost. Pure. */
-    @NonNull
-    static float[] groundMatrix(int opacityPercent, int percent, int frameTint) {
-        return concat(GlassFilters.frostMatrix(opacityPercent).getArray(),
-            bakeMatrix(percent, frameTint));
     }
 
     /**

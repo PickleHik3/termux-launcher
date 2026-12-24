@@ -131,17 +131,6 @@ public class GlassRegistryTest {
     }
 
     @Test
-    public void theCompositorFallsBackToWallpaper() {
-        registry.register(new GlassEntry("keyboard", view(), GlassKind.COMPOSITOR,
-            GlassEntry.PRIORITY_DOCK));
-        assertEquals(GlassKind.WALLPAPER, registry.granted("keyboard"));
-        registry.setCompositorOn(true);
-        assertEquals(GlassKind.COMPOSITOR, registry.granted("keyboard"));
-        // A Compositor surface takes no Live slot.
-        assertEquals(0, registry.liveCount());
-    }
-
-    @Test
     public void aSettingThatDidNotMoveIsNoEvent() {
         registry.register(live("dock", GlassEntry.PRIORITY_DOCK));
         registry.setLiveOn(true);

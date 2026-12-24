@@ -25,8 +25,6 @@ public final class TrmxBackPolicy {
         KEYBOARD,
         /** A popup in the layer: a menu card, a status card, the reply composer. */
         POPUP,
-        /** A Linux window being carried: Back drops it where it came from. */
-        CARRY,
         /**
          * The Trmx key's hint card: over everything while it shows. A card raised with {@code ?}
          * after a one-shot chord has no hold to let go, so Back takes it down first.

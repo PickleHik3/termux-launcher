@@ -1,7 +1,6 @@
 package com.termux.app.wall;
 
 import androidx.annotation.NonNull;
-import com.termux.app.page.PageKind;
 
 /**
  * The page overview's rules (Launcher3's overview for this wall): one strip of cards, one per
@@ -82,35 +81,6 @@ public final class PageOverviewPolicy {
         if (isHome(focused, strip)) return focused + 1;
         for (int i = strip.size() - 1; i >= 0; i--) if (strip.get(i) == Kind.HOME_PAGE) return i + 1;
         return 0;
-    }
-
-    /**
-     * The window the Terminal page shows on arriving there: the row's current window
-     * ({@code rowCurrent}) among {@code rowCount}, 0 while the row has none.
-     */
-    public static int frontWindow(int rowCurrent, int rowCount) {
-        return Math.max(0, Math.min(rowCurrent, rowCount - 1));
-    }
-
-    /**
-     * The wall position a card's tap or Back lands on, given the strip's order: a Home card its
-     * page, the Terminal card the window in front ({@code frontWindow}).
-     */
-    @NonNull
-    public static WallRow.Position wallPosition(int position, @NonNull java.util.List<Kind> strip,
-                                                int frontWindow) {
-        if (isHome(position, strip)) {
-            int n = 0;
-            for (int i = 0; i < position; i++) if (strip.get(i) == Kind.HOME_PAGE) n++;
-            return WallRow.homePage(n);
-        }
-        if (position >= 0 && position < strip.size() && strip.get(position) == Kind.DISPLAY) {
-            return new WallRow.Position(PageKind.DISPLAY, 0);
-        }
-        if (position >= 0 && position < strip.size() && strip.get(position) == Kind.ASSISTANT) {
-            return new WallRow.Position(PageKind.ASSISTANT, 0);
-        }
-        return WallRow.window(Math.max(0, frontWindow));
     }
 
     /**

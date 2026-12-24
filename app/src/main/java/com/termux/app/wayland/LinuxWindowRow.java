@@ -73,44 +73,15 @@ public final class LinuxWindowRow {
 
     /**
      * Whether a dialog that opens over {@code parentId} takes the keys: the user is in that window
-     * or in another dialog over it, or is in none and the window is in front. A terminal or
-     * another tile the user is in keeps them.
+     * or in another dialog over it. A terminal or another tile the user is in keeps them.
      */
-    public static boolean dialogTakesFocus(long focusedId, long parentId, boolean focusedIsDialogOfParent,
-                                           boolean parentInFront) {
-        if (parentId == 0L) return false;
-        return focusedId == parentId || focusedIsDialogOfParent || focusedId == 0L && parentInFront;
+    public static boolean dialogTakesFocus(long focusedId, long parentId, boolean focusedIsDialogOfParent) {
+        return parentId != 0L && (focusedId == parentId || focusedIsDialogOfParent);
     }
 
     /** Whether a window of {@code windowClass} gets a page of its own in the row. */
     public static boolean ownsPage(int windowClass, long parentId, boolean parentOpen) {
         return placement(windowClass, parentId, parentOpen) == PLACE_ROW;
-    }
-
-    /**
-     * Whether the window bound to the Linux view holds its surface: only while its cell is the
-     * one in front or next to it ({@code LiveNeighbourPolicy}'s reach). Any other window, and a
-     * bound one the wall left further away, gives its buffers back; the compositor keeps its last
-     * frame and repaints it when the surface returns.
-     */
-    public static boolean holdsSurface(boolean bound, int windowCell, int currentCell) {
-        if (!bound || windowCell < 0 || currentCell < 0) return false;
-        return Math.abs(windowCell - currentCell) <= 1;
-    }
-
-    /**
-     * The row place of the terminal window nearest {@code front}, for a "Go to Terminal" from a
-     * Linux window's page ({@code linux[place]} is true for a Linux window); the earlier place
-     * wins a tie. -1 when the row holds no terminal window.
-     */
-    public static int nearestTerminalPlace(int front, @NonNull boolean[] linux) {
-        for (int d = 0; d < linux.length; d++) {
-            int before = front - d;
-            int after = front + d;
-            if (before >= 0 && before < linux.length && !linux[before]) return before;
-            if (after >= 0 && after < linux.length && !linux[after]) return after;
-        }
-        return -1;
     }
 
     /**
@@ -193,16 +164,6 @@ public final class LinuxWindowRow {
         out[2] = Math.max(0, w);
         out[3] = Math.max(0, h);
         return scale;
-    }
-
-    /**
-     * Whether a window of {@code drawnW} x {@code drawnH} is bigger than its slot of {@code slotW} x
-     * {@code slotH} on either axis, so it is shown whole ({@link #fixedFrame}) instead of filling
-     * the slot. A window that has not drawn yet (0) or a slot not laid out fits.
-     */
-    public static boolean overflowsSlot(int slotW, int slotH, int drawnW, int drawnH) {
-        if (slotW <= 0 || slotH <= 0 || drawnW <= 0 || drawnH <= 0) return false;
-        return drawnW > slotW || drawnH > slotH;
     }
 
     /**

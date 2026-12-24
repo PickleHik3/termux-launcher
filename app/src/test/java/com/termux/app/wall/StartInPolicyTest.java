@@ -49,13 +49,11 @@ public class StartInPolicyTest {
 
     @Test
     public void displayHoldsOnlyWhileTheDisplayStartsWithTheLauncher() {
-        assertEquals(DISPLAY, StartInPolicy.effective(DISPLAY, true, false));
-        assertEquals("off, with a terminal open", TERMINAL,
-            StartInPolicy.effective(DISPLAY, false, true));
-        assertEquals("off, with none", HOME, StartInPolicy.effective(DISPLAY, false, false));
+        assertEquals(DISPLAY, StartInPolicy.effective(DISPLAY, true));
+        assertEquals("off", HOME, StartInPolicy.effective(DISPLAY, false));
         // Home and the Terminal do not depend on the display.
-        assertEquals(HOME, StartInPolicy.effective(HOME, false, true));
-        assertEquals(TERMINAL, StartInPolicy.effective(TERMINAL, false, false));
+        assertEquals(HOME, StartInPolicy.effective(HOME, false));
+        assertEquals(TERMINAL, StartInPolicy.effective(TERMINAL, false));
     }
 
     @Test

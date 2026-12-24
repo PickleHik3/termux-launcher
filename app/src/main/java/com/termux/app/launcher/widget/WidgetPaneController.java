@@ -719,7 +719,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     // ---- a drag from outside the page (the Dock, its top row) ---------------------------------------
 
-    /** Whether a page of the run in front stands {@code step} away. */
+    /** Whether a Home page stands {@code step} away. */
     public boolean canDragPage(int step) {
         return pane.canDragPage(step);
     }
@@ -757,20 +757,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         int before = currentPage;
         setCurrentPage(page);
         if (currentPage != before) pane.slideInFrom(currentPage > before ? 1 : -1);
-    }
-
-    /**
-     * The run of Home pages the one Home frame pages inside (ADR 0015, A2a), global indexes,
-     * both included; {@code last} below 0 for every page.
-     */
-    public void setHomeRun(int first, int last) {
-        pane.setRun(first, last);
-        // Re-bound to another run, the frame turns to that run's arrival page, the end nearest the
-        // page it showed: it never shows one run's page while bound to another (W5).
-        int lo = Math.max(0, first);
-        int hi = last < 0 ? Integer.MAX_VALUE : Math.max(lo, last);
-        if (currentPage < lo) setCurrentPage(lo);
-        else if (currentPage > hi) setCurrentPage(hi);
     }
 
     /**

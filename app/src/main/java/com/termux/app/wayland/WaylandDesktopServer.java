@@ -14,9 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The X server of a whole desktop under Wayland Display: a rootful Xwayland, a client of the
@@ -121,9 +119,6 @@ public final class WaylandDesktopServer {
     /** The DPI X toolkits take as scale 1, and the cursor size at scale 1 ({@code xscale.rs}). */
     static final int BASE_DPI = 96;
     static final int BASE_CURSOR_SIZE = 24;
-
-    /** Each running desktop's name by its display number, for the window's tab. */
-    private static final Map<Integer, String> NAMES = new ConcurrentHashMap<>();
 
     private WaylandDesktopServer() {}
 
@@ -434,16 +429,6 @@ public final class WaylandDesktopServer {
         return b.toString();
     }
 
-    /** The desktop {@code name} runs on {@code display}: its window's tab shows that name. */
-    public static void named(int display, @NonNull String name) {
-        NAMES.put(display, name);
-    }
-
-    /** The desktop on {@code display} ended. */
-    public static void forget(int display) {
-        NAMES.remove(display);
-    }
-
     /**
      * Whether {@code title} is a rootful Xwayland's window ({@link #ROOTFUL_TITLE_PREFIX} and a
      * digit): a desktop's, which the launcher configures at {@link #hostScale}. Read from the title
@@ -453,33 +438,5 @@ public final class WaylandDesktopServer {
         return title != null && title.length() > ROOTFUL_TITLE_PREFIX.length()
             && title.startsWith(ROOTFUL_TITLE_PREFIX)
             && Character.isDigit(title.charAt(ROOTFUL_TITLE_PREFIX.length()));
-    }
-
-    /** Whether {@code title} is a running desktop's server window. */
-    public static boolean isDesktopWindow(@Nullable String title) {
-        String named = tabTitle(title);
-        return named != null && !named.equals(title);
-    }
-
-    /** {@code title}, or the running desktop's name when it is that desktop's server window. */
-    @Nullable
-    public static String tabTitle(@Nullable String title) {
-        return tabTitle(title, NAMES);
-    }
-
-    /**
-     * {@code title}, or {@code names}' entry for its display when it is a rootful Xwayland's title
-     * ({@link #ROOTFUL_TITLE_PREFIX} and the number, anything after the number allowed). Pure.
-     */
-    @Nullable
-    static String tabTitle(@Nullable String title, @NonNull Map<Integer, String> names) {
-        if (title == null || !title.startsWith(ROOTFUL_TITLE_PREFIX)) return title;
-        int start = ROOTFUL_TITLE_PREFIX.length();
-        int end = start;
-        while (end < title.length() && Character.isDigit(title.charAt(end))) end++;
-        int display = number(title.substring(start, end));
-        if (display < 0) return title;
-        String name = names.get(display);
-        return name == null ? title : name;
     }
 }

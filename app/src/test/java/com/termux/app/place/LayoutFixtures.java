@@ -106,15 +106,12 @@ public final class LayoutFixtures {
 
     public static final Fixture PONG = new Fixture("pong", 1080, 2412,
         layout(KeyboardMode.RESIZE, KeyboardForm.DOCKED));
-    /** A 1080x2400 phone whose keyboard floats over a Display page instead of resizing it. */
-    public static final Fixture OVERLAY = new Fixture("overlay keyboard", 1080, 2400,
-        layout(KeyboardMode.OVERLAY, KeyboardForm.DOCKED));
     /** Pong with a floating keyboard. */
     public static final Fixture FLOATING_KEYBOARD = new Fixture("floating keyboard", 1080, 2412,
         layout(KeyboardMode.RESIZE, KeyboardForm.FLOATING));
 
     public static final List<Fixture> ALL = Collections.unmodifiableList(Arrays.asList(
-        PONG, OVERLAY, FLOATING_KEYBOARD));
+        PONG, FLOATING_KEYBOARD));
 
     /** {@link #ALL} as JUnit's {@code Parameterized} wants them, named by {@link Fixture#name}. */
     @NonNull

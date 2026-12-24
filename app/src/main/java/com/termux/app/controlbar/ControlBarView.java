@@ -1093,6 +1093,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         setContentDescription(context.getString(R.string.control_bar_description));
         mAccess = new Access();
         ViewCompat.setAccessibilityDelegate(this, mAccess);
+        // The helper makes the bar focusable: Android's own highlight would grey the whole of it.
+        setDefaultFocusHighlightEnabled(false);
         setClipToOutline(true);
         setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) {

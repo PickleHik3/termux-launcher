@@ -934,8 +934,6 @@ public class TerminalActionDispatcherTest {
         FakeTerminalHost host = attach();
         host.currentSession = session();
         host.sessions.rows.add(host.currentSession);
-        host.windowCount = 4;
-        host.windowIndex = 2;
         host.layoutPolicy = "fat";
         host.sessionName = "work";
         host.wallpaperEnabled = true;
@@ -949,8 +947,8 @@ public class TerminalActionDispatcherTest {
         assertEquals(0, state.getInt("visiblePanes"));
         assertEquals(0, state.getInt("floatingPanes"));
         assertFalse(state.getBoolean("focusedPaneFloating"));
-        assertEquals(4, state.getInt("windows"));
-        assertEquals(2, state.getInt("currentWindow"));
+        assertEquals("a Workspace has no windows", 0, state.getInt("windows"));
+        assertEquals(-1, state.getInt("currentWindow"));
         assertEquals("fat", state.getString("paneLayout"));
         assertTrue(state.getBoolean("wallpaperEnabled"));
         assertTrue(state.getBoolean("cursorTrailEnabled"));

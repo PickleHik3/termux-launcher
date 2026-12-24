@@ -14,11 +14,6 @@ import java.util.Arrays;
  * and tint the dock, the keyboard and the status bar resolve to there, and whether each still
  * follows that half's Look. A value, read once where the chrome is arranged or settles, so two
  * halves are compared without asking the store per frame.
- *
- * <p>The stack's part (the dock and the keyboard) is part of what the stack wears
- * ({@link SeamDress.StackDress}), so a crossing between halves whose stack looks differ changes
- * it where none of the stack shows, as it does for a differing icon size (ADR 0013 §1). The status
- * bar's part is compared at settle.
  */
 public final class HalfLook {
 
@@ -59,32 +54,6 @@ public final class HalfLook {
                 cells[i++] = preferences.getInAppKeyboardBackdropOpacity(pageId);
         }
         return new HalfLook(cells);
-    }
-
-    /** A look whose dock Opacity alone is {@code opacity}, the rest as {@link #NONE}: for tests. */
-    @androidx.annotation.VisibleForTesting
-    static HalfLook ofDockOpacity(int opacity) {
-        int[] cells = new int[CELLS];
-        // The dock's cells come first, a value and a link per property; Opacity is the second.
-        cells[2] = opacity;
-        return new HalfLook(cells);
-    }
-
-    /** Whether the dock and the keyboard look alike in both. */
-    public boolean stackEquals(@NonNull HalfLook other) {
-        return rangeEquals(other, 0, STATUS_START);
-    }
-
-    private boolean rangeEquals(@NonNull HalfLook other, int from, int to) {
-        for (int i = from; i < to; i++) {
-            if (mCells[i] != other.mCells[i]) return false;
-        }
-        return true;
-    }
-
-    /** The stack's part alone, for a value that compares only that ({@link SeamDress.StackDress}). */
-    int stackHashCode() {
-        return Arrays.hashCode(Arrays.copyOfRange(mCells, 0, STATUS_START));
     }
 
     @Override

@@ -7,10 +7,6 @@
     <string name="app_drawer_corner_reset_order">Reihenfolge zurücksetzen</string>
     <string name="app_drawer_corner_grid_size">Rastergröße</string>
     <string name="pane_controls_wallpaper_style">Darstellung</string>
-    <string name="pane_controls_auto_tiling_on_title">Automatisches Kacheln an</string>
-    <string name="pane_controls_auto_tiling_on_sub">Neue Bereiche ordnen sich selbst an</string>
-    <string name="pane_controls_auto_tiling_off_title">Automatisches Kacheln aus</string>
-    <string name="pane_controls_auto_tiling_off_sub">Teile Bereiche und ihre Größe selbst ein</string>
     <string name="pane_controls_open_settings">Einstellungen öffnen</string>
     <string name="pane_controls_turn_display_on">Display einschalten</string>
     <string name="pane_controls_turn_display_off">Display ausschalten</string>
