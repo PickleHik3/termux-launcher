@@ -130,4 +130,11 @@ public class LinuxWindowsControllerTileTest {
         copy("after");
         assertEquals(Arrays.asList("before", "while in it"), crossed);
     }
+
+    @Test
+    public void askingForAnOpenAppGoesToItsTile() {
+        tile();
+        assertTrue(controller.showWindow(ID));
+        assertEquals(Collections.singletonList(ID), goneTo);
+    }
 }

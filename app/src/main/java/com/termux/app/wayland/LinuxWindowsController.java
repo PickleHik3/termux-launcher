@@ -968,7 +968,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
         if (w.parentId != 0 && windows.get(w.parentId) != null) w = windows.get(w.parentId);
         if (w.minimised) restore(w);
-        else if (w.inRow) host.goToWindow(w.id);
+        else host.goToWindow(w.id);
         return true;
     }
 
