@@ -1703,11 +1703,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         mNeeded.set(-margin, -margin - reach, surface.getWidth() + margin,
             picture.recordedSurfaceHeightPx() + margin);
         mPageMatrix.mapRect(mNeeded);
-        long base = layerBytes(surface.getWidth() + 2 * margin,
-            picture.recordedSurfaceHeightPx() + 2 * margin + reach);
+        int baseWidth = surface.getWidth() + 2 * margin;
+        int baseHeight = picture.recordedSurfaceHeightPx() + 2 * margin + reach;
+        long base = picture.blurLayerBytes(baseWidth, baseHeight);
         // Over a live scene a surface beneath which the pages travel keeps a blurred scene ground
         // of its own recording's size beside the pages layer ({@link LivePicture#groundScene}).
-        if (mWallPathIndex < 0 && LiveSceneFrame.current() != null) base *= 2;
+        if (mWallPathIndex < 0 && LiveSceneFrame.current() != null) {
+            base += layerBytes(baseWidth, baseHeight);
+        }
         // A pixel each way for the layer's rect rounding out.
         int neededWidth = (int) Math.ceil(mNeeded.width()) + 2;
         int neededHeight = (int) Math.ceil(mNeeded.height()) + 2;
@@ -2227,7 +2230,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             LiveSceneFrame.Frame scene = LiveSceneFrame.current();
             boolean groundReady;
             if (scene != null) {
-                groundReady = !scene.bitmap.isRecycled() && sceneRegion(onPage, surface,
+                groundReady = !scene.bitmap.isRecycled() && sceneRegion(picture, onPage, surface,
                     picture.recordedSurfaceHeightPx(), margin, reach);
                 mGroundBitmap = null;
                 // This glass stands on the scene's frame: it asks for its own radius every frame,
@@ -2452,8 +2455,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      * when its blur layer does not fit the picture's share beside its scene ground (the pages
      * layer has a share of its own, {@link GlassPagePool}).
      */
-    private boolean sceneRegion(boolean onPage, @NonNull View surface, int surfaceHeightPx,
-                                int margin, int reach) {
+    private boolean sceneRegion(@NonNull LivePicture picture, boolean onPage,
+                                @NonNull View surface, int surfaceHeightPx, int margin, int reach) {
         mBounds.set(mNeededRoot);
         if (onPage) {
             mBounds.left = 0f;
@@ -2461,7 +2464,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         }
         mBounds.roundOut(mSceneRegion);
         if (!mSceneRegion.intersect(0, 0, mRoot.getWidth(), mRoot.getHeight())) return false;
-        long bytes = layerBytes(surface.getWidth() + 2 * margin,
+        long bytes = picture.blurLayerBytes(surface.getWidth() + 2 * margin,
             surfaceHeightPx + 2 * margin + reach)
             + layerBytes(mSceneRegion.width(), mSceneRegion.height());
         return bytes <= MAX_LAYER_BYTES;

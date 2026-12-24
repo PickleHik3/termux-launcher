@@ -74,7 +74,8 @@ in a crossing; the tier sets only how sharply:
 | more than 4 GiB and not a low-RAM device | a quarter | 6 MiB = 6,291,456 B |
 | 4 GiB or less, or a low-RAM device | an eighth | 2 MiB = 2,097,152 B |
 
-The live blur node keeps its own quarter scale. Worst case is eight blur layers plus the pool,
+The live blur node keeps its own quarter scale; under a glass that does not blur it is a half, where
+that still fits the picture's share (`LivePicture.scaleFor`, 2026-12-24). Worst case is eight blur layers plus the pool,
 8 x 1,152,000 + 6,291,456 = 15,507,456 B (`LiveBackdropBudgetTest`).
 
 - **Priority.** While the wall moves, surfaces overlapping it are served first (`GlassPagePool.order`).
