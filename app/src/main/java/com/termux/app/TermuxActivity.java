@@ -33153,6 +33153,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A floating keyboard lies over the windows and takes no room.
         mTilingDesktop.setKeyboardUp(() -> com.termux.app.tiling.KeyboardRoom.takesRoom(
             isInAppKeyboardShown(), isKeyboardFloating(), isImeVisible()));
+        mTilingDesktop.setFullScreenGrowth(() ->
+            mControlBarLayout == null ? 0 : mControlBarLayout.fullScreenGrowthPx());
         mTilingDesktop.setNameAsker((current, named) -> {
             if (isFinishing()) return;
             // The dialog types through the system keyboard: its Hold first.

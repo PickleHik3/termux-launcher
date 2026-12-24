@@ -1688,6 +1688,25 @@ public class TilingDesktopTest {
         assertEquals(bottom, inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight());
     }
 
+    /** For a frame or more the pane stood on the Dock's room, bare wallpaper under it. */
+    @Test public void goingFullScreenThePaneTakesTheDocksRoomInTheSamePass() {
+        TilingDesktop desktop = twoRows();
+        View view = desktop.view();
+        int height = view.getHeight();
+        desktop.setFullScreenGrowth(() -> 300);
+        assertTrue(desktop.setFrontFullScreen(true));
+        layTall(view, height + 300);
+        assertEquals(height + 300, bounds(frame(desktop, desktop.stack().focusedPaneId()))[3]);
+        assertTrue(desktop.setFrontFullScreen(false));
+        layTall(view, height);
+        idle();
+
+        // A Dock that gives nothing after all: the pane fills the room there is.
+        assertTrue(desktop.setFrontFullScreen(true));
+        idle();
+        assertEquals(height, bounds(frame(desktop, desktop.stack().focusedPaneId()))[3]);
+    }
+
     private static void layTall(@NonNull View view, int height) {
         view.measure(View.MeasureSpec.makeMeasureSpec(view.getWidth(), View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));

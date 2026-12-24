@@ -372,6 +372,13 @@ public final class ControlBarLayout {
         rideAgain();
     }
 
+    /** How much taller the Workspaces will be once a pane is full screen, px; 0 beside a rail, which gives width too. */
+    public int fullScreenGrowthPx() {
+        if (mFullScreen || mWorkspaces == null || mWorkspaces.getHeight() <= 0 || mBar.form().isRail()) return 0;
+        return Math.max(0, hostBottom() - ControlBarPlacement.workspacesBottomPx(true, stoodOnPx(), 0)
+            - mWorkspaces.getBottom());
+    }
+
     /**
      * {@link KeyboardHandle.Listener#applies} flipped: the card follows now, and the bar's floor
      * and the card's place are laid out again after this frame.

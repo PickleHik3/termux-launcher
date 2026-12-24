@@ -1932,21 +1932,39 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (fullScreen) {
             mFullScreenFromWidth = plainRoom() ? mView.getWidth() : 0;
             mFullScreenFromHeight = mView.getHeight();
+            // The Dock goes in the pass this asks for, and gives the pane its height.
+            int growth = plainRoom() && mFullScreenGrowth != null ? mFullScreenGrowth.getAsInt() : 0;
+            if (growth > 0) {
+                followRoomAhead(growth);
+                return true;
+            }
         } else if (plainRoom() && mView.getWidth() == mFullScreenFromWidth
             && mFullScreenFromHeight < mView.getHeight()) {
             // The Dock comes back in the pass this asks for, and takes the height it gave up.
-            onRoomChanging();
-            mRoomAheadPx = mFullScreenFromHeight - mView.getHeight();
-            focusChanged();
-            // Behind that pass, which ends this itself where the view's size changed; a Dock that
-            // did not come after all gives the height back.
-            mView.post(() -> {
-                if (mRoomAheadPx != 0) onRoomChanged();
-            });
+            followRoomAhead(mFullScreenFromHeight - mView.getHeight());
             return true;
         }
         focusChanged();
         return true;
+    }
+
+    /** The change of focus, laid out for the view {@code aheadPx} taller, as the Dock's pass makes it. */
+    private void followRoomAhead(int aheadPx) {
+        onRoomChanging();
+        mRoomAheadPx = aheadPx;
+        focusChanged();
+        // Behind that pass, which ends this itself where the view's size changed; a Dock that did
+        // not come or go after all gives the height back.
+        mView.post(() -> {
+            if (mRoomAheadPx != 0) onRoomChanged();
+        });
+    }
+
+    /** How much taller the view is once the Dock has gone for full screen, px; null or 0: not known. */
+    @Nullable private java.util.function.IntSupplier mFullScreenGrowth;
+
+    public void setFullScreenGrowth(@Nullable java.util.function.IntSupplier growth) {
+        mFullScreenGrowth = growth;
     }
 
     /** The view's size when a pane last went full screen; the width is 0 where it says nothing. */

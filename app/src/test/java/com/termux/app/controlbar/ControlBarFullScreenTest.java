@@ -443,12 +443,16 @@ public class ControlBarFullScreenTest {
         assertTrue(bar.keyboardHandleShown());
         for (int i = 0; i < 2; i++) { layout.sync(); lay(host); }
         layout.ride(0f);
+        int height = workspaces.getHeight();
+        int growth = layout.fullScreenGrowthPx();
+        assertTrue("the bar's room", growth > 0);
 
         fullScreen = true;
         bar.onFrontChanged();
         layout.setFullScreen(true);
         lay(host);
         layout.ride(0f);
+        assertEquals("told ahead as it comes out", height + growth, workspaces.getHeight());
         assertTrue(handleShown());
         assertEquals("the handle's foot stands on Android's gesture", host.getHeight() - 84,
             handle.getBottom() + handle.getTranslationY(), 0.5f);
