@@ -169,6 +169,8 @@ public final class PagesJournal implements EditJournal.Domain {
      * had no other. It goes as a page removed before that is put back; -1 for none.
      */
     private int mStandIn = -1;
+    /** The blank page {@link #makeAgain} added in this Undo of a Revert, so Home keeps one; -1 for none. */
+    private int mPutIn = -1;
     /** The last Revert stopped at an added Home page, which goes only once nothing stands on it. */
     private boolean mHeldByContents;
     @Nullable private EditJournal mJournal;
@@ -400,9 +402,11 @@ public final class PagesJournal implements EditJournal.Domain {
             case REVERT: {
                 // One that could not be made again has nothing to take back.
                 java.util.Set<Step> left = new java.util.HashSet<>();
+                mPutIn = -1;
                 for (int i = step.undone.size() - 1; i >= 0; i--) {
                     if (!makeAgain(step.undone.get(i))) left.add(step.undone.get(i).step);
                 }
+                dropPutIn();
                 for (Step covered : step.covers) covered.taken = left.contains(covered);
                 return true;
             }
@@ -466,7 +470,7 @@ public final class PagesJournal implements EditJournal.Domain {
                     int id = mOps.putBackHomePage(undone.kept, undone.at <= now ? undone.at : undone.at + 1);
                     if (id >= 0) standsAs(undone.standIn, id);
                 }
-                if (mOps.homePageCount() == 1) mStandIn = mOps.homePageId(mOps.addHomePage(1));
+                if (mOps.homePageCount() == 1) mStandIn = mPutIn = mOps.homePageId(mOps.addHomePage(1));
                 return mOps.removeHomePage(mOps.homePageIndex(idNow(step.id)));
             }
             case MOVE_WORKSPACE:
@@ -494,6 +498,13 @@ public final class PagesJournal implements EditJournal.Domain {
             default:
                 return true;
         }
+    }
+
+    /** The blank page the Undo of a Revert put in goes when a later part of it gave Home another page. */
+    private void dropPutIn() {
+        int now = mPutIn < 0 ? -1 : mOps.homePageIndex(mPutIn);
+        if (now >= 0 && mOps.homePageCount() > 1 && mOps.removeEmptyHomePage(now) && mStandIn == mPutIn) mStandIn = -1;
+        mPutIn = -1;
     }
 
     /** The stand-in that goes as {@code step}'s removed page is put back, by wall id: none when it stood then too. */

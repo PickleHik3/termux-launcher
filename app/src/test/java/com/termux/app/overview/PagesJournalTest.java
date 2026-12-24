@@ -470,6 +470,25 @@ public class PagesJournalTest {
         assertEquals(Arrays.asList("b"), pages.home);
     }
 
+    /** The other page went for good since the Revert, so the removal's page is alone until the added one follows. */
+    @Test public void undoOfTheRevertPutsNoBlankPageBesideTheAddedOne() {
+        open();
+        pages.removeHomePage(2, domain);
+        pages.removeHomePage(1);
+        domain.addedHomePage(pages.addHomePage(1));
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("a", "c"), pages.home);
+        pages.removeHomePage(0);
+        int added = pages.nextId;
+
+        assertTrue(journal.undo());
+        assertEquals(Arrays.asList("new"), pages.home);
+        assertTrue("it is the added one, put back last", pages.ids.get(0) > added);
+
+        while (journal.canUndo()) assertTrue(journal.undo());
+        assertEquals(Arrays.asList("c"), pages.home);
+    }
+
     @Test public void theBlankPageLeftAloneStillGoesAfterARebuild() {
         leaveTheAddedPageAlone();
         assertTrue(journal.undo());
