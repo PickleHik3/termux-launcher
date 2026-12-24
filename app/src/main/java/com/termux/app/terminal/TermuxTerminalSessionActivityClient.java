@@ -87,8 +87,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private boolean mTerminalScreenUpdatePending;
     /** Sessions with a coalesced screen-update posted but not yet drawn (one entry per pane). */
     private final java.util.Set<TerminalSession> mPendingScreenUpdateSessions = new java.util.HashSet<>();
-    /** Scratch for {@link #paneCanBeSeen}, so the on-screen test allocates nothing per burst. */
-    private final android.graphics.Rect mPaneVisibleRect = new android.graphics.Rect();
     private boolean mForegroundRefreshPending;
     private int mLastMaterialTerminalPaletteSignature;
 
@@ -384,10 +382,14 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         drawScreen(view);
     }
 
-    /** Whether this pane really has pixels on screen, asked of the view hierarchy. */
+    /**
+     * Whether this pane can be seen, as the pane itself has it: the same answer that draws what it
+     * missed when it turns to yes. Any other question here can put off a draw nobody makes, as the
+     * pixels a pane has did for one still sliding in.
+     */
     @VisibleForTesting
     boolean paneCanBeSeen(@NonNull com.termux.view.TerminalView view) {
-        return view.isShown() && view.getGlobalVisibleRect(mPaneVisibleRect);
+        return view.isPaneOnScreen();
     }
 
     /**
