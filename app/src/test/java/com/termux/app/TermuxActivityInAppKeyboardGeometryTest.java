@@ -397,6 +397,23 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             "flush", ReflectionHelpers.ClassParameter.from(String.class, "test"));
     }
 
+    /** A selection's handles are windows over the app: left on, they stood over Home. */
+    @Test
+    public void aSelectionEndsWithItsPaneOutOfTheFront() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        TerminalView pane = ReflectionHelpers.getField(mActivity, "mTerminalView");
+        pane.mTermSession = new com.termux.terminal.TerminalSession("sh", "/", new String[0],
+            new String[0], 100, null);
+        Object cursors = ReflectionHelpers.callInstanceMethod(pane, "getTextSelectionCursorController");
+        ReflectionHelpers.setField(cursors, "mIsSelectingText", true);
+        ReflectionHelpers.setField(cursors, "mShowStartTime", 0L);
+        assertTrue(pane.isSelectingText());
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "endTextSelectionsOutOfSight");
+
+        assertFalse(pane.isSelectingText());
+    }
+
     /** What the keyboard remembers across a restart, as the activity's store holds it. */
     private KeyboardOwnerPrefs ownerStore() {
         return new KeyboardOwnerPrefs(mActivity);
