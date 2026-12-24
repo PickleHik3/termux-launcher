@@ -2127,7 +2127,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The tint sampler is the glass service's store of legibility corrections (ADR 0029 section 9).
         mChrome.ink().attachLegibility(mGlass.legibility());
         mChrome.ink().setMeasureFreeze(mPageSlide::running);
-        mChrome.ink().setFrontHome(() -> mPages.isCommitted(com.termux.app.page.PageKind.HOME));
+        mChrome.ink().setFrontHome(this::homeInFrontNow);
         // A new wallpaper moves the windows' contrast floor: dress them again, posted (this may run in a draw).
         mChrome.ink().setOnFramesCleared(() -> mArrangementAutosaveHandler.post(this::applyPaneLook));
         mChrome.ink().setOnWidgetPolarityChanged(() -> {

@@ -251,6 +251,7 @@ public final class GlassInk {
                                                   @NonNull GlassBackdropCache.Band band,
                                                   @NonNull Rect screenRect, @ColorInt int darkInk,
                                                   @ColorInt int paleInk, double target) {
+        ink.withdrawVote(band);
         int face = ink.faceUnder(band, screenRect);
         return OnGlass.resolveBare(face, WallpaperInk.bareInk(face, darkInk, paleInk),
             ink.target(target));

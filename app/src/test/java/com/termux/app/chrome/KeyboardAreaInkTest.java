@@ -116,6 +116,21 @@ public class KeyboardAreaInkTest {
         assertEquals(ChromeInk.Polarity.DARK_INK, ink.widgetPolarity());
     }
 
+    /** What the letters voted while they stood on the Dock goes when they move to a side. */
+    @Test
+    public void lettersThatLeaveTheDockTakeTheirVoteAlong() {
+        ink.setFrontHome(() -> true);
+        glass.noteDockGlassUnder(GlassBackdropCache.Band.AZ_STRIP, 0f);
+        azLetters();
+        assertEquals(ChromeInk.Polarity.PALE_INK, ink.widgetPolarity());
+
+        GlassInk.wallpaperInk(ink, GlassBackdropCache.Band.AZ_STRIP, AZ_RECT, DARK_INK, PALE_INK,
+            OnGlass.TARGET_LARGE_TEXT);
+        ink.voteDock(LIGHT_BASE);
+
+        assertEquals(ChromeInk.Polarity.DARK_INK, ink.widgetPolarity());
+    }
+
     /** The dock's opacity moves: the face is told again and the letters re-chosen on it. */
     @Test
     public void anOpacityChangeReChoosesTheLetters() {
