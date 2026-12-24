@@ -8,6 +8,10 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Calendar;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -55,6 +59,25 @@ public class ClockFaceMetricsTest {
 
         assertEquals("04", snapshot.hh);
         assertEquals("PM", snapshot.period);
+    }
+
+    /**
+     * Every FULL-form style must place its time band with the shared alignment offset. Flip drew
+     * its own hardcoded centre instead, so the alignment control did nothing while the flip style
+     * was on. The offset lands inside a private draw method, which Robolectric cannot rasterize
+     * to check, so the guard reads the source the way FullStatusBarGlassTest does.
+     */
+    @Test
+    public void everyFullStyleTranslatesTheTimeBandByTheAlignmentOffset() throws Exception {
+        String source = read("app/src/main/java/com/termux/app/terminal/ClockFaceRenderer.java");
+        for (String method : new String[] {"drawFullLcd", "drawFullMinimal", "drawFullSlab",
+            "drawFullTape", "drawFullLed", "drawFullFlip"}) {
+            assertTrue(method + " must offset its time band by the alignment",
+                body(source, method).contains("canvas.translate(bandDx, 0f)"));
+        }
+        // The flip date row is its own, so it needs its own guard against re-centering.
+        assertTrue("drawFullFlipDateRow must place its date by the alignment",
+            body(source, "drawFullFlipDateRow").contains("dateRowTextX("));
     }
 
     @Test
@@ -155,5 +178,20 @@ public class ClockFaceMetricsTest {
         assertEquals(6f, ClockFaceRenderer.bandStroke(1f / 11f, 66f, 1f, 1f), 1e-4f);
         // Floored: a .5 stroke at scale .8 is raised so it paints 1px (1.25 before the scale).
         assertEquals(1.25f, ClockFaceRenderer.bandStroke(1f / 64f, 32f, .8f, 1f), 1e-4f);
+    }
+
+    /** The source of {@code method}, from its signature to the first line that closes it. */
+    private static String body(String source, String method) {
+        int start = source.indexOf("private void " + method + "(");
+        assertTrue(method + " not found", start >= 0);
+        int end = source.indexOf("\n    }\n", start);
+        assertTrue(method + " has no end", end > start);
+        return source.substring(start, end);
+    }
+
+    private static String read(String relative) throws Exception {
+        Path path = Paths.get(relative);
+        if (!Files.exists(path)) path = Paths.get("..").resolve(relative);
+        return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
     }
 }

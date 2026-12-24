@@ -54,6 +54,23 @@ public class TermuxActivityDockImeLiftTest {
         assertEquals(0, TermuxActivity.dockImeLiftPx(hiddenBars(0), 0, 0));
     }
 
+    /**
+     * The lift is read from the insets alone: the root's listener runs after the activity's, so
+     * the padding a view carries then is the previous dispatch's, and must not be an input.
+     */
+    @Test
+    public void theLiftIsNotReadOffTheRootsPadding() throws Exception {
+        java.nio.file.Path source = java.nio.file.Paths.get("src/main/java/com/termux/app/TermuxActivity.java");
+        if (!java.nio.file.Files.exists(source))
+            source = java.nio.file.Paths.get("app/src/main/java/com/termux/app/TermuxActivity.java");
+        String activity = new String(java.nio.file.Files.readAllBytes(source),
+            java.nio.charset.StandardCharsets.UTF_8);
+        int start = activity.indexOf("private int computeDockImeLiftPx(");
+        String body = activity.substring(start, activity.indexOf("\n    }\n", start));
+        org.junit.Assert.assertFalse(body.contains("getPaddingBottom"));
+        org.junit.Assert.assertTrue(body.contains("insets.getSystemWindowInsetBottom()"));
+    }
+
     @Test
     public void aVisibleBarHandsTheLiftToTheRootProbe() {
         WindowInsetsCompat statusShown = new WindowInsetsCompat.Builder()
