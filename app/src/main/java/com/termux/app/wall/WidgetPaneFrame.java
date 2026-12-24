@@ -565,7 +565,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
     }
 
     /**
-     * The pencil, asked for from outside the tab (Home's long-press sheet's Edit pages): edit the
+     * The pencil, asked for from outside the tab (Home's long-press sheet's Edit widgets): edit the
      * widgets, or on a page with none, the grid's wheels hanging off {@code anchor}, a rectangle in
      * this page's own coordinates.
      */

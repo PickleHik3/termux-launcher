@@ -156,8 +156,8 @@ file it, and link the issue here.
   with `cmd power set-mode 0; dumpsys battery reset`).
 - Offline first start: `ad airplane on` does not cut the network on the Android 16 images; use
   `cmd connectivity airplane-mode enable`, `svc wifi disable`, `svc data disable`.
-- Live glass on the emulator: set `low_memory_preset` and `lazy_mode` false, `fancier_glass` and
-  `live_blur` true in the prefs, and set a wallpaper through the launcher.
+- Live glass on the emulator: `launcherctl config set battery.effects full` (or Settings › System ›
+  Effects › Full), and set a wallpaper through the launcher.
 - Pong is often asleep (`dumpsys power | grep mWakefulness`): check before taking a lease and report
   it rather than waking it. The developer's own terminal is usually in front on a tablet: never type
   into it.

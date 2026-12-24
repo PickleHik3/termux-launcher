@@ -24,10 +24,8 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /**
- * Choosing a Look on the editor's slider ({@link SurfacePresets#applyLook}) puts every surface
- * back on it: the keyboard card's Glass, Opacity, Tint and Keys included, and every Glass slider
- * position. Custom's contract is unchanged: this visit's Custom values come back on the move to
- * Custom ({@link SurfaceEditorController.SessionCustom}).
+ * Choosing a Look ({@link SurfacePresets#applyLook}) puts every surface back on it: the
+ * keyboard's Glass, Opacity, Tint and Keys included, and every Glass slider position.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)

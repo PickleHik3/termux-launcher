@@ -40,7 +40,8 @@ public final class LauncherSettingsAdapters {
                 com.termux.app.look.StoredTrmxLookStore.physicalOver(preferences))));
             adapters.add(new LookSettingsAdapter(preferences.lookGrid(),
                 terminalBackground(preferences), redress, TrmxLookSettingsAdapter::claims));
-            adapters.add(new LowMemoryPresetAdapter(LowMemoryPresetAdapter.over(preferences)));
+            adapters.add(new EffectsPresetAdapter(EffectsPresetAdapter.over(
+                EffectsPreset.of(app, preferences))));
             adapters.add(new LiveBlurSettingAdapter(LiveBlurSettingAdapter.over(app, preferences)));
             // launcherctl config addresses the default display: the bare keys.
             adapters.add(new FontSizeSettingsAdapter(

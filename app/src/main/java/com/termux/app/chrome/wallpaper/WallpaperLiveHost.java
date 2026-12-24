@@ -737,9 +737,16 @@ public final class WallpaperLiveHost {
         IO.execute(() -> VideoStaging.drop(visit));
     }
 
+    /** The visit ends with this page still drawing: its tries are undone unless Done set them. */
+    @MainThread
+    public void onLeaving() {
+        if (mSupported && !mCommitted && !mReleased) revertPreview();
+    }
+
     public void release() {
         Logger.logInfo(LOG_TAG, "release (supported " + mSupported + ", committed " + mCommitted
             + ", released " + mReleased + ")");
+        // Again after onLeaving: an import may have finished on the way down.
         if (mSupported && !mCommitted && !mReleased) revertPreview();
         else if (!mCommitted) ScenePreview.clear(this);
         mReleased = true;
@@ -795,7 +802,7 @@ public final class WallpaperLiveHost {
         notifyContentChanged();
     }
 
-    /** Shows the note on Video and Shader while Live blur is off. */
+    /** Shows the note on Video and Shader while Live blur is off, as its row in Settings reads. */
     private void syncLiveNote() {
         View note = mLiveNote;
         if (note == null) return;
@@ -806,7 +813,7 @@ public final class WallpaperLiveHost {
             // No store: the note stays as it was.
         }
         boolean show = mKind != WallpaperMotion.Kind.PHOTO && prefs != null
-            && !com.termux.app.chrome.LiveBlurSwitch.on(mContext, prefs);
+            && !com.termux.app.settings.EffectsPreset.of(mContext, prefs).isLiveBlurOn();
         int want = show ? View.VISIBLE : View.GONE;
         if (note.getVisibility() != want) note.setVisibility(want);
     }
@@ -877,7 +884,7 @@ public final class WallpaperLiveHost {
         return mPage == Page.EDITOR ? mListScrollX : mList.scrollX();
     }
 
-    /** {@link #restoreSide(boolean, int)} with the shader row's own offset, from its leading edge. */
+    /** Shows the page as it stood: the Shader side or not, and how far each way its list was scrolled. */
     public void restoreSide(boolean live, int gridScrollX, int gridScrollY) {
         if (mReleased || !mSupported) return;
         WallpaperMotion.Kind kind = WallpaperMotion.Kind.PHOTO;

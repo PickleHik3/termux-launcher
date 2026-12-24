@@ -40,7 +40,7 @@ public final class TrmxChanged {
                                         @NonNull Predicate<String> shown) {
         List<Setting> out = new ArrayList<>();
         for (String id : ids) {
-            if (!shown.test(id)) continue;
+            if (!shown.test(id) || !registry.holdsOwn(id)) continue;
             SettingDeclaration declaration = registry.declaration(id);
             String value = registry.get(id);
             if (declaration == null || value == null) continue;
@@ -66,6 +66,7 @@ public final class TrmxChanged {
     public static boolean isChanged(@NonNull SettingsRegistry registry, @Nullable String id) {
         SettingDeclaration declaration = registry.declaration(id);
         String value = registry.get(id);
-        return declaration != null && value != null && !value.equals(declaration.defaultValue());
+        return declaration != null && value != null && registry.holdsOwn(id)
+            && !value.equals(declaration.defaultValue());
     }
 }

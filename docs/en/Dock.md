@@ -67,7 +67,8 @@ filled with the accent.
   [Agent status](Agent_Status.md).
 
 On Home, Home's page numbers sit in the Dock beside the house: tap a number, or slide along them,
-to turn pages.
+to turn pages. With more pages than the Dock has room for, sliding along the numbers scrolls them
+instead, and a tap opens one.
 
 ## What a button does
 <!-- asked: what do the dock buttons do | how do I lock ctrl on the dock | turn off the dock hints | names under the dock icons -->

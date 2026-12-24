@@ -38,14 +38,14 @@ public class OverlayExitStatedTest {
         String[] parts = text.substring(start, end).split("registry\\.register\\(");
 
         List<String> silent = new ArrayList<>();
-        // Overview registers its controller, which states its own (checked below).
-        boolean controllerStates = new String(
-            Files.readAllBytes(file.resolveSibling("overview/OverviewController.java")),
+        // Overview registers itself, which states its own (checked below).
+        boolean overviewStates = new String(
+            Files.readAllBytes(file.resolveSibling("overview/StackOverview.java")),
             StandardCharsets.UTF_8).contains("void exitViews(");
         for (int i = 1; i < parts.length; i++) {
-            boolean viaController = (parts[i].startsWith("overview())") || parts[i].startsWith("overview().keys())"))
-                && controllerStates;
-            if (!viaController && !parts[i].contains("exitViews(")) silent.add("registration #" + i);
+            boolean viaOverview = (parts[i].startsWith("overview())") || parts[i].startsWith("overview().keys())"))
+                && overviewStates;
+            if (!viaOverview && !parts[i].contains("exitViews(")) silent.add("registration #" + i);
         }
         assertEquals("overlays that have not stated their exit views: " + silent,
             0, silent.size());

@@ -37,8 +37,6 @@ public class SettingsRegistryScreensTest {
     static final Map<String, String> MIGRATED = new LinkedHashMap<>();
 
     static {
-        MIGRATED.put("performance_preferences.xml",
-            "app/fragments/settings/termux/PerformancePreferencesFragment.java");
         MIGRATED.put("notifications_preferences.xml",
             "app/fragments/settings/termux/NotificationsPreferencesFragment.java");
     }
@@ -191,14 +189,12 @@ public class SettingsRegistryScreensTest {
 
     // ------------------------------------------------------------------------------ helpers
 
-    /** The declaration {@code id} names: the registry's own, or the Low memory preset's adapter. */
+    /** The declaration {@code id} names: the registry's own, or Live blur's adapter. */
     static SettingDeclaration declarationOf(String id) {
         for (SettingDeclaration declaration : SettingDeclarations.ALL)
             if (declaration.id.equals(id)) return declaration;
-        SettingDeclaration liveBlur = new com.termux.app.settings.LiveBlurSettingAdapter(
+        return new com.termux.app.settings.LiveBlurSettingAdapter(
             new com.termux.app.settings.LiveBlurSettingAdapter.Memory(false)).declaration(id);
-        if (liveBlur != null) return liveBlur;
-        return new com.termux.app.settings.LowMemoryPresetAdapter(null).declaration(id);
     }
 
     /** The items of the string array {@code @array/name} in res/values/arrays.xml. */

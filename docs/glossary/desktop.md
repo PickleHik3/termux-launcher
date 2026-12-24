@@ -124,9 +124,10 @@ dragged to another row moves the pane there; dropped onto another card, the two 
 Home page or Workspace row is carried to another place in the order, a **Workspace** is renamed or
 closed whole from its row's menu, and a + after Home's last page adds one (2026-12-24, the jobs of edit
 mode's pages view, which is gone).
-Opened by holding the **control bar**. Its header holds a **place glyph** for the **AI page** and the
-**Display place** while each is out of the layout. A hold opens the launcher's rounded menu card,
-the one an app's hold opens.
+Opened by a tap on the place badge, the Dock's Overview button, leader+Tab or a pinch on Home's
+free area; there is only this one (code: `overview/StackOverview`). Its header holds a **place glyph**
+for the **AI page** and the **Display place** while each is out of the layout. A hold opens the
+launcher's rounded menu card, the one an app's hold opens.
 
 **Place glyph** (decided 2026-12-13):
 The round sign of a place not placed yet, in **Overview**'s header beside Edit: the **AI page** while it
@@ -186,7 +187,7 @@ A tap on the place badge opens **Overview**, to stay. Spec:
 _Workspace navigation (2026-12-09): the joystick and the navigator's map (#495) are gone; a pane
 moves to another Workspace by a drag in Overview. Planned, not built: Overview opens in the command
 palette's frame (`project-docs/active/workspace-navigation-2026-12-09.md`)._
-_Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
+_Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents
 
 **Tab group**:
 Several **panes** sharing one tile in **Auto**'s row, one shown at a time, its tabs on the left of the

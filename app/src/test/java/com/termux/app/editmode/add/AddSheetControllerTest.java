@@ -390,19 +390,12 @@ public class AddSheetControllerTest {
 
     @Test public void pagesGoThroughTheirOwnTargetWhenItIsThere() {
         Fixture f = new Fixture();
-        FakeTarget fallback = new FakeTarget("page:", AddItem.KIND_PAGE);
-        f.sheet.addTarget(fallback);
         AddItem home = new AddItem(AddItem.KIND_PAGE, AddSheetPolicy.PAGE_HOME, "Home page", null);
-        f.sheet.open(null, null);
-        f.sheet.pickForTest(home);
-        assertEquals("without it, the fallback adds", 1, fallback.placed.size());
-
         FakeTarget pages = new FakeTarget("page:", AddItem.KIND_PAGE);
         f.sheet.setPagesTarget(pages);
         f.sheet.open(null, null);
         f.sheet.pickForTest(home);
-        assertEquals("the pages' target adds", 1, pages.placed.size());
-        assertEquals(1, fallback.placed.size());
+        assertEquals(1, pages.placed.size());
     }
 
     @Test public void widgetSearchAndReplacementExplainEmptyResults() {

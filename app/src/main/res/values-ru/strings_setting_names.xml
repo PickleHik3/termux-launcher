@@ -51,8 +51,6 @@
     <string name="setting_launcher_vibration_line">Слегка вибрирует, когда вы ведёте палец по Dock и указателю приложений.</string>
     <string name="setting_sound_line">Воспроизводит звук из терминала и приложений Linux.</string>
     <string name="setting_media_controls_line">Показывает, что играет в терминале или приложении Linux, и позволяет управлять этим из уведомлений.</string>
-    <string name="setting_low_memory_name">Мало памяти</string>
-    <string name="setting_low_memory_line">Отключает самые затратные эффекты и оставляет простое матовое стекло, чтобы лаунчеру хватало меньшего.</string>
     <string name="setting_glass_refraction_line">Стеклянные поверхности преломляют свет и блестят, как настоящее стекло.</string>
     <string name="setting_live_blur_line">Размывает всё, что движется за стеклом, а не только обои, и оживляет обои «Видео» и «Шейдер».</string>
     <string name="setting_animation_speed_line">Скорость анимаций лаунчера или их отключение.</string>

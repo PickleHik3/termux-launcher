@@ -56,12 +56,4 @@ public class AssistantPlacePolicyTest {
         assertEquals(48, PaneWallPolicy.pageInsetPx(PageKind.TERMINAL, 48, true, density));
         assertEquals(0, PaneWallPolicy.pageInsetPx(PageKind.HOME, 48, false, density));
     }
-
-    @Test
-    public void theAssistantCardIsAStillCard() {
-        assertFalse(PageOverviewPolicy.drawsLive(PageOverviewPolicy.Kind.ASSISTANT, 1));
-        assertFalse(PageOverviewPolicy.drawsLive(PageOverviewPolicy.Kind.DISPLAY, 1));
-        assertTrue(PageOverviewPolicy.drawsLive(PageOverviewPolicy.Kind.TERMINAL, 1));
-        assertTrue(PageOverviewPolicy.drawsLive(PageOverviewPolicy.Kind.HOME_PAGE, 1));
-    }
 }

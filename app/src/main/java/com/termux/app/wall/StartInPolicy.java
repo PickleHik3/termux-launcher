@@ -54,41 +54,4 @@ public final class StartInPolicy {
         String value = read(startIn);
         return new Choice(value, WallRow.START_IN_DISPLAY.equals(value));
     }
-
-    /** What choosing a card of {@code kind} as Home writes. */
-    @NonNull
-    public static Choice choose(@NonNull PageOverviewPolicy.Kind kind) {
-        switch (kind) {
-            case TERMINAL: return choose(WallRow.START_IN_TERMINAL);
-            case DISPLAY: return choose(WallRow.START_IN_DISPLAY);
-            case HOME_PAGE:
-            default: return choose(WallRow.START_IN_HOME);
-        }
-    }
-
-    /**
-     * The Home page the Home half opens on under Start in {@code effective}, counting from 0: the
-     * page Edit pages chose ({@code defaultPage}) while Home is Start in, else page 1. A choice
-     * made on a Home page that no longer wears the marker is not kept behind it: with a window as
-     * Home, the Home key on the extra keys and a cold start's Home half both open on page 1.
-     */
-    public static int homePage(int defaultPage, @Nullable String effective) {
-        return WallRow.START_IN_HOME.equals(read(effective)) ? Math.max(0, defaultPage) : 0;
-    }
-
-    /**
-     * Whether a card wears the Home marker under Start in {@code effective}
-     * ({@link #effective}): the Home page Home opens on ({@code defaultPage}), the Terminal page,
-     * or the display window.
-     */
-    public static boolean isHome(@NonNull PageOverviewPolicy.Kind kind, boolean defaultPage,
-                                 @Nullable String effective) {
-        String value = read(effective);
-        switch (kind) {
-            case HOME_PAGE: return defaultPage && WallRow.START_IN_HOME.equals(value);
-            case TERMINAL: return WallRow.START_IN_TERMINAL.equals(value);
-            case DISPLAY: return WallRow.START_IN_DISPLAY.equals(value);
-            default: return false;
-        }
-    }
 }

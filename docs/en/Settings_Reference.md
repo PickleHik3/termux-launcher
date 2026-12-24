@@ -72,7 +72,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Terminal effect | `terminal.effect` | none, crt, crt_green, crt_amber, crt_material, tft, starfield | none | Gives the terminal an old monitor look, stars in its glass, or none. |
 | Screen events | `terminal.screen_events` | false, true | true | Lets the terminal's bell and other events flicker the screen effect. |
 | Effect blending | `terminal.effect_composite` | false, true | false | Blends the retro effect into the terminal's colours. |
-| Low memory preset | `battery.low_memory_preset` | false, true | false | Switches off the costliest effects and wears plain frosted glass so the launcher runs on less. |
+| Effects | `battery.effects` | low_memory, balanced, full; reads custom for your own mix | full on a phone with more than 6 GB of RAM, else balanced | Sets the glass, wallpaper and terminal effects together. |
 | Live blur | `glass.live_blur` | true or false | true on a phone with more than 6 GB of RAM, else false | Blurs whatever moves behind glass surfaces, not just the wallpaper, and lets Video and Shader wallpapers play. |
 
 ## Status bar, dock and Home

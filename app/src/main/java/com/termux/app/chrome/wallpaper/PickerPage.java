@@ -19,6 +19,12 @@ public interface PickerPage {
     /** The page has left the screen but lives on: stop what animates. */
     void onHidden();
 
+    /**
+     * The page is on its way off the screen for good: what was tried and never applied is undone
+     * now, while the page still draws. Nothing by default.
+     */
+    default void onLeaving() {}
+
     /** The page's host closed: let go of everything. */
     void release();
 

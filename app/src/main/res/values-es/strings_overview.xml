@@ -1,19 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="overview_title">Vista general</string>
-    <string name="overview_close">Cerrar Vista general</string>
-    <string name="overview_label_home">%1$s · predeterminada</string>
-    <string name="overview_menu_close">Cerrar</string>
-    <string name="overview_window_closed">%1$s cerrada</string>
-    <string name="overview_goto_hint">Ir a una página o sesión</string>
-    <string name="overview_goto_empty">Nada coincide</string>
-    <string name="overview_add">Añadir una página</string>
-    <string name="overview_add_close">Cerrar la tarjeta de añadir</string>
-    <string name="overview_add_home">Página de Inicio</string>
-    <string name="overview_add_home_about">Una página vacía para tus widgets y apps.</string>
-    <string name="overview_add_hold">Mantén pulsado para añadir una página de Inicio.</string>
-    <string name="overview_add_workspace">Workspace</string>
-    <string name="overview_add_workspace_about">Una terminal nueva para trabajar.</string>
-    <string name="overview_add_assistant">Asistente</string>
-    <string name="overview_add_assistant_about">Una página para chatear con tu asistente.</string>
 </resources>

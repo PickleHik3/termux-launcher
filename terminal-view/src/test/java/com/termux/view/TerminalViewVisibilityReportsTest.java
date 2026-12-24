@@ -79,7 +79,7 @@ public class TerminalViewVisibilityReportsTest {
 
     @Test
     public void hiddenIsReportedOnceAfterTheDwell() {
-        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_OVERVIEW, true);
+        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_LINUX_WINDOW, true);
         dwell(TerminalView.HIDDEN_REPORT_DWELL_MS - 50);
         assertEquals("not before the dwell", "", written());
         dwell(100);
@@ -90,10 +90,10 @@ public class TerminalViewVisibilityReportsTest {
 
     @Test
     public void visibleIsReportedAtOnce() {
-        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_OVERVIEW, true);
+        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_LINUX_WINDOW, true);
         dwell(TerminalView.HIDDEN_REPORT_DWELL_MS + 10);
         written();
-        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_OVERVIEW, false);
+        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_LINUX_WINDOW, false);
         assertEquals(VISIBLE, written());
     }
 
@@ -108,12 +108,12 @@ public class TerminalViewVisibilityReportsTest {
 
     @Test
     public void twoInputsChangingTogetherGiveOneReport() {
-        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_OVERVIEW, true);
+        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_LINUX_WINDOW, true);
         mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_TRMX_COLUMN, true);
         mView.setWallPageOffScreen(true);
         dwell(1000);
         assertEquals(HIDDEN, written());
-        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_OVERVIEW, false);
+        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_LINUX_WINDOW, false);
         assertEquals("another input still hides it", "", written());
         mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_TRMX_COLUMN, false);
         mView.setWallPageOffScreen(false);

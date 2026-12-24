@@ -73,7 +73,7 @@ public final class HomeSettings {
     }
 
     /**
-     * Edit pages' default page: the Home page the Home press (and a cold start on Home) lands on,
+     * The page set as home (Overview's Set as home): the Home page the Home press (and a cold start on Home) lands on,
      * counting from 0. Page 1, as Home always did, until one is chosen.
      */
     public static final String KEY_DEFAULT_PAGE = "app_launcher_home_default_page";

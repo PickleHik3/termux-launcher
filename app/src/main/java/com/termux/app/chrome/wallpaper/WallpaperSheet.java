@@ -17,14 +17,12 @@ import com.termux.R;
 public final class WallpaperSheet {
 
     @NonNull private final View mRoot;
-    @NonNull private final View mBar;
 
     public WallpaperSheet(@NonNull Context context,
                           @NonNull PickerNavigator navigator,
                           @NonNull View content) {
         mRoot = LayoutInflater.from(context).inflate(R.layout.appearance_wallpaper_sheet, null,
             false);
-        mBar = mRoot.findViewById(R.id.appearance_wallpaper_bar);
         mRoot.findViewById(R.id.appearance_wallpaper_back).setOnClickListener(v -> navigator.back());
         mRoot.findViewById(R.id.appearance_wallpaper_done).setOnClickListener(v -> navigator.done());
         FrameLayout region = mRoot.findViewById(R.id.appearance_wallpaper_content);

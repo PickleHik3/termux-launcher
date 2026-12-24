@@ -1,29 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_destination_performance">Батарея и скорость</string>
-    <string name="settings_performance_presets_header">Наборы</string>
     <string name="settings_performance_glass_header">Стекло</string>
     <string name="settings_performance_motion_header">Движение</string>
-    <string name="settings_performance_terminal_header">Терминал</string>
     <string name="settings_performance_glass_refraction_title">Преломление стекла</string>
     <string name="settings_performance_glass_refraction_on">Края стекла преломляют свет. При свайпах расходует больше заряда.</string>
+    <string name="settings_performance_glass_refraction_on_other_wallpaper">Стекло остаётся матовым, пока обои не заданы в лаунчере.</string>
     <string name="settings_performance_glass_refraction_off">Стекло матовое, с плоскими краями.</string>
     <string name="settings_performance_live_blur_title">Живое размытие</string>
     <string name="settings_performance_live_blur_on">Стекло размывает всё, что позади, а видео- и шейдерные обои движутся. Расходует больше заряда и памяти.</string>
-    <string name="settings_performance_live_blur_on_low_memory">Видео- и шейдерные обои движутся. Стекло размывает только обои, пока действует «Мало памяти».</string>
+    <string name="settings_performance_live_blur_on_low_memory">Видео- и шейдерные обои движутся. Выберите «Полный» выше, чтобы стекло размывало и движение.</string>
     <string name="settings_performance_live_blur_on_no_refraction">Видео- и шейдерные обои движутся. Стекло размывает только обои, пока «Преломление стекла» выключено.</string>
     <string name="settings_performance_live_blur_on_other_wallpaper">Видео- и шейдерные обои движутся. Чтобы стекло размывало движение, нужны обои, заданные в лаунчере.</string>
     <string name="settings_performance_live_blur_off">Стекло размывает только обои. Видео- и шейдерные обои неподвижны.</string>
-    <string name="settings_performance_parallax_on">Обои сдвигаются вместе со страницами.</string>
-    <string name="settings_performance_parallax_off">Обои неподвижны. Свайпы плавнее.</string>
-    <string name="settings_performance_cursor_trail_title">След курсора</string>
-    <string name="settings_performance_cursor_trail_on">Курсор при движении оставляет короткий след.</string>
-    <string name="settings_performance_cursor_trail_off">Курсор движется без следа.</string>
-    <string name="settings_performance_terminal_effect_summary">Без эффекта расход меньше всего. Остальные варианты накладывают эффект на терминал.</string>
-    <string name="settings_performance_set_by_preset">Задано режимом «Мало памяти»</string>
-    <string name="settings_performance_set_by_preset_value">Задано режимом «Мало памяти» · %1$s</string>
-    <string name="settings_performance_off_while_idle">Выключено, пока действует «Снижать активность в простое»</string>
-    <string name="settings_performance_needs_android_13">Нужен Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Нужны обои, заданные в лаунчере</string>
-    <string name="settings_performance_needs_wallpaper">Нужны обои</string>
+
+    <!-- The Effects presets: Settings › System and the first launch's last page. Three pills share a
+         row, so their names are short. -->
+    <string name="effects_title">Эффекты</string>
+    <string name="effects_line">Задаёт сразу эффекты стекла, обоев и терминала.</string>
+    <string name="effects_low_memory">Мало памяти</string>
+    <string name="effects_low_memory_line">Простое матовое стекло без самых затратных эффектов.</string>
+    <string name="effects_balanced">Баланс</string>
+    <string name="effects_balanced_line">Стекло преломляет свет. Видео- и шейдерные обои неподвижны.</string>
+    <string name="effects_balanced_line_no_glass">Все эффекты, доступные в этой версии Android.</string>
+    <string name="effects_full">Полный</string>
+    <string name="effects_full_line">Стекло размывает всё, что движется позади. Видео- и шейдерные обои движутся.</string>
+    <string name="effects_own_mix_line">Ваш собственный набор эффектов.</string>
 </resources>

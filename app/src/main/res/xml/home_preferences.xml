@@ -71,12 +71,6 @@
     </PreferenceCategory>
 
     <PreferenceCategory app:key="home_pages" app:title="@string/settings_home_pages_header">
-        <!-- Opens Edit pages over Home, as the Home sheet's Edit pages does. -->
-        <Preference
-            app:key="home_edit_pages"
-            app:persistent="false"
-            app:title="@string/settings_home_edit_pages_title"
-            app:summary="@string/settings_home_edit_pages_summary" />
         <!-- Settings › Home's Lock Home layout and the Home menu's Unlock Home write the same key. -->
         <SwitchPreferenceCompat
             app:key="app_launcher_home_layout_locked"

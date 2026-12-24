@@ -24,8 +24,7 @@ import com.termux.app.surfaces.EditorDoor;
  * a search hit on a row the editor holds (SettingsTree's Appearance door) opens it too. The launcher
  * comes forward growing out of the row that opened it (the window's scale-up from the row's
  * bounds: the container transform's equivalent across two activities), or at once under reduced
- * motion. Edit pages marks its Intent {@code EXTRA_APPEARANCE_FROM_SETTINGS}, so closing it comes
- * back to Settings.
+ * motion.
  */
 public final class SettingsEditorDoors {
 
@@ -115,16 +114,6 @@ public final class SettingsEditorDoors {
         Context context = page.getContext();
         if (context == null) return;
         open(page, row, editorIntent(context, door.cardFor(null, null), door));
-    }
-
-    /** The Intent that opens Edit pages over Home, marked as coming from Settings. */
-    @NonNull
-    public static Intent homePagesEditorIntent(@NonNull Context context) {
-        Intent intent = new Intent(context, TermuxActivity.class);
-        intent.putExtra(TermuxActivity.EXTRA_HOME_PAGES_EDITOR, true);
-        intent.putExtra(TermuxActivity.EXTRA_APPEARANCE_FROM_SETTINGS, true);
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        return intent;
     }
 
     /**

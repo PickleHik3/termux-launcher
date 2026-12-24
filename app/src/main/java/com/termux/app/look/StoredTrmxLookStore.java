@@ -18,7 +18,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class StoredTrmxLookStore implements TrmxLookStore {
 
     public static final String PREFIX = "terl.look.";
-    static final String KEY_LOOK = PREFIX + "id";
+    public static final String KEY_LOOK = PREFIX + "id";
     static final String KEY_CORNERS =
         com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_LOOK_CORNERS;
     static final String KEY_TINT = PREFIX + "tint";

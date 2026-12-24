@@ -210,13 +210,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public static final String EXTRA_SURFACE_EDITOR_SECTION =
         "com.termux.app.extra.DOCK_TUNING_SECTION";
     /** Opens the wallpaper picker page over the live launcher: Settings' one "Appearance" door. */
-    /** With {@link #EXTRA_WALLPAPER_STYLE}: the launch came from Settings, so closing the surface returns there. */
-    public static final String EXTRA_APPEARANCE_FROM_SETTINGS = "com.termux.app.extra.APPEARANCE_FROM_SETTINGS";
     public static final String EXTRA_WALLPAPER_STYLE =
         "com.termux.app.extra.WALLPAPER_STYLE";
-    /** Opens Edit pages over Home: Settings › Home › Edit pages. */
-    public static final String EXTRA_HOME_PAGES_EDITOR =
-        "com.termux.app.extra.HOME_PAGES_EDITOR";
     /** Opens the extra-keys row editor over the live terminal, from Settings. */
     public static final String EXTRA_EDIT_EXTRA_KEYS =
         "com.termux.app.extra.EDIT_EXTRA_KEYS";
@@ -1241,8 +1236,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.chrome.WallCanvasRecord mWallCanvasRecord;
     @NonNull private final float[] mWallCanvasScratch = new float[4];
     /**
-     * Edit pages holds the wallpaper still while it is up: the wall jumps from card to card under
-     * the overview, and the wallpaper following each jump stuttered behind the cards. See
+     * The wallpaper stays where it stands, whatever the wall does: the activity is going away. See
      * {@link #holdWallpaperParallax}.
      */
     private boolean mWallpaperParallaxHeld;
@@ -2350,6 +2344,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFreshHomeLaunch = savedInstanceState == null && mLastLaunchWasLauncherEntry;
         setTermuxTerminalViewAndClients();
         createWidgetPaneController();
+        installPageAdds();
         attachHomeFloatLayer();
         landWall();
         readyKeyboardHost();
@@ -2359,7 +2354,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (savedInstanceState == null) {
             handleInAppKeyboardHeightAdjustIntent(getIntent());
             handleSurfaceEditorIntent(getIntent());
-            handleHomePagesEditorIntent(getIntent());
             handleEditModeIntent(getIntent());
             handleOpenAssistantIntent(getIntent());
             handleWallpaperStyleIntent(getIntent());
@@ -2528,7 +2522,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setIntent(intent);
         handleInAppKeyboardHeightAdjustIntent(intent);
         handleSurfaceEditorIntent(intent);
-        handleHomePagesEditorIntent(intent);
         handleEditModeIntent(intent);
         handleOpenAssistantIntent(intent);
         handleWallpaperStyleIntent(intent);
@@ -4598,7 +4591,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int rowCount = mPaneWallController == null ? 0 : mPaneWallController.rowCount();
         boolean recounted = mWallpaperParallaxRowCount > 0 && rowCount != mWallpaperParallaxRowCount;
         mWallpaperParallaxRowCount = rowCount;
-        // Held by Edit pages: every surface keeps sampling the one offset until it lets go.
+        // Held: every surface keeps sampling the one offset.
         if (mWallpaperParallaxHeld) return;
         if (mScene != null && mPaneWallController != null) {
             // Beside, the scene spans the whole strip: Home's pages and then the Workspaces.
@@ -5624,7 +5617,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if ((which & WallpaperManager.FLAG_SYSTEM) != 0) {
                     LifecycleTrail.activity("wallpaper-colours", "system wallpaper colours changed");
                     readSystemWallpaperHint(colors);
-                    // A relaunch for the new theme may follow: the wallpaper page's Done waits for it.
+                    // A relaunch for the new theme may follow.
                 }
                 // The new id first, so nothing that runs from here on cuts a frame for the old one.
                 com.termux.app.chrome.WallpaperSourceFacts facts = refreshWallpaperSourceFacts();
@@ -7133,7 +7126,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public long typedWindow() {
                     if (mTilingDesktop == null || mTilingLinuxContent == null || mDrawerTypes
                         || !mTilingDesktop.isWorkspaceInFront()
-                        || (mOverview != null && mOverview.isStackOpen())) return 0L;
+                        || (mOverview != null && mOverview.isOpen())) return 0L;
                     return mTilingLinuxContent.focusedLinuxId();
                 }
                 @Override public boolean keyboardShown() { return isInAppKeyboardShown(); }
@@ -12143,26 +12136,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Settings › Home › Edit pages: the launcher comes forward on Home with the page overview over
-     * it; Back out of it goes back to Settings.
-     */
-    private void handleHomePagesEditorIntent(@Nullable Intent intent) {
-        if (intent == null || !intent.getBooleanExtra(EXTRA_HOME_PAGES_EDITOR, false)) return;
-        boolean fromSettings = intent.getBooleanExtra(EXTRA_APPEARANCE_FROM_SETTINGS, false);
-        intent.removeExtra(EXTRA_HOME_PAGES_EDITOR);
-        intent.removeExtra(EXTRA_APPEARANCE_FROM_SETTINGS);
-        // A cold start delivers the intent before the wall and the pane are built.
-        View root = findViewById(R.id.activity_termux_root_view);
-        Runnable open = () -> {
-            if (mPaneWallController != null) mPaneWallController.goTo(
-                com.termux.app.page.PageKind.HOME, false);
-            openOverviewDoor(fromSettings);
-        };
-        if (root != null) root.post(open);
-        else open.run();
-    }
-
-    /**
      * Edit mode (Trmx, ADR 0040): looks changed on the live desktop. Its doors open only while the
      * Trmx desktop is switched on; the controller owns every view and the session's history.
      */
@@ -13583,7 +13556,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean pressBlocked(float rawX, float rawY) {
-            // Edit pages covers the whole window: the bars' long-press is not under it.
             com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
             return mPicker.isOpen() || isAppDrawerOpen()
                 || (mAzTabLayer != null && mAzTabLayer.isOnTab(rawX, rawY))
@@ -17033,7 +17005,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (help != null) out.add(help);
             }
         });
-        // Overview: Back and the close button return to the page it was opened from.
+        // Overview: Back and the close button go to the place it was opened over.
         // terl-back: OVERVIEW
         registry.register(overview().keys());
         registry.register(overview());
@@ -18535,10 +18507,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean folderRename = mSheets.isFolderRenameActive();
         mInAppKeyboard.setTextFieldHoldsFocus(isFrontPageFieldTyping());
         switch (com.termux.app.terminal.inappkeyboard.TypingClaim.owner(palette, sheet,
-            folderRename || isTerminalRenameActive(), mOverview != null && mOverview.isStackOpen(),
+            folderRename || isTerminalRenameActive(), mOverview != null && mOverview.isOpen(),
             drawer, isDisplayWindowTyping(), isFrontPageFieldTyping())) {
             case OVERVIEW:
-                mInAppKeyboard.setKeyValueInterceptor(mOverview.stackKeys());
+                mInAppKeyboard.setKeyValueInterceptor(mOverview.keyInterceptor());
                 break;
             case COMMAND_PALETTE:
                 mInAppKeyboard.setKeyValueInterceptor(getCommandPaletteController());
@@ -19204,6 +19176,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @NonNull @Override public View root() { return bare ? liveHost.root() : shell.root(); }
                 @Override public void onShown() { picker.onShown(); liveHost.onShown(); }
                 @Override public void onHidden() { picker.onHidden(); }
+                @Override public void onLeaving() { liveHost.onLeaving(); }
                 @Override public void release() {
                     if (mLiveWallpaperPage == picker) {
                         mLiveWallpaperPage = null;
@@ -21341,8 +21314,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         // Before anything lands the wall: Home's pages, run and press page come from the seam.
         mPaneWallController.setHome(mHomeSeam);
-        // Overview stands before the first page: the swipe past it brings Overview in (#356).
-        mPaneWallController.wall().setOverviewEdge(overview().wallEdge());
         mPaneWallController.attachTerminalPage(paneHost);
         // The Widgets page is built before the widget controller looks its grid up, so the
         // controller finds it already on the wall.
@@ -22294,7 +22265,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** Home's long-press sheet, built on the first long press and laid over everything. */
-    /** Where the long press that opened the sheet rested, on screen; Edit pages' wheels hang there. */
+    /** Where the long press that opened the sheet rested, on screen; the grid's wheels hang there. */
     private float mHomeActionsRawX, mHomeActionsRawY;
 
     /**
@@ -22355,7 +22326,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Start in follows the display's start: switched off in Settings while Display is Start in,
-     * Start in falls back at once, so Settings and Edit pages never show a Display that will not
+     * Start in falls back at once, so Settings and Overview never show a Display that will not
      * start. Held here, as the store keeps its listeners weakly.
      */
     @Nullable private android.content.SharedPreferences.OnSharedPreferenceChangeListener
@@ -22524,8 +22495,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Use as changed (Settings, or the welcome sheet's first page): the wall's row is read again,
-     * so choosing Terminal only while on the Home page moves to a Workspace, and Edit pages, which
-     * is Home's, goes down.
+     * so choosing Terminal only while on the Home page moves to a Workspace.
      */
     private void applyUseAs() {
         if (mTermuxService != null) mTermuxService.refreshNotification();
@@ -22566,8 +22536,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Edit pages' Rename: a name field with the keyboard up and the field focused, the system
-     * IME announced first so its insets are taken.
+     * A Home page's Rename, from its card in Overview: a name field with the keyboard up and the
+     * field focused, the system IME announced first so its insets are taken.
      */
     private void promptPageRename(@Nullable String current,
                                   @NonNull java.util.function.Consumer<String> done) {
@@ -22605,37 +22575,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         input.requestFocus();
     }
 
-    /** The Terminal page's id as the look's per-page values know it (set at start, and here). */
-    private void noteTerminalPageId(int id) {
-        if (mPreferences != null) {
-            mPreferences.getSharedPreferences().edit().putInt(
-                com.termux.shared.termux.settings.preferences.PageLookKeys.KEY_TERMINAL_PAGE_ID,
-                id).apply();
-        }
-        TermuxAppSharedPreferences.setTerminalPageId(id);
-    }
-
-    /**
-     * The doors Edit pages had (a pinch on Home, Home's sheet, Settings) open Overview (#354);
-     * Settings' Back returns to Settings › Home. Refused, as Edit pages was, while the layout is
-     * locked. They edit the Home pages, so they open the wall's Overview also under the Trmx
-     * switch, whose own Overview is the stack's (#430).
-     */
-    private void openOverviewDoor(boolean fromSettings) {
-        if (mWidgetPaneController == null || mPaneWallController == null) return;
-        if (mWidgetPaneController.refusedWhileLocked(
-                com.termux.app.launcher.home.HomeLayoutLock.Edit.EDIT_PAGES)) return;
-        com.termux.app.overview.OverviewController overview = overview();
-        if (fromSettings) {
-            overview.setBackReturn(() -> startActivity(
-                com.termux.app.activities.SettingsActivity.createFragmentIntent(
-                    TermuxActivity.this,
-                    com.termux.app.fragments.settings.termux.HomePreferencesFragment.class,
-                    R.string.settings_section_home)));
-        }
-        overview.openWall();
-    }
-
     /** Each row runs what the corner tab, the palette and Settings already run for it. */
     private void runHomeAction(@NonNull com.termux.app.launcher.home.HomeActionsSheetPolicy.Item item) {
         switch (item) {
@@ -22654,7 +22593,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     ((com.termux.app.launcher.widget.WidgetPaneView) pane).addWidgetPage();
                 break;
             }
-            case EDIT_PAGES: openOverviewDoor(false); break;
+            case EDIT_PAGES: overview().open(); break;
             case EDIT_WIDGETS: {
                 com.termux.app.wall.WidgetPaneFrame page = mPaneWallController == null ? null
                     : mPaneWallController.widgetsPage();
@@ -23210,44 +23149,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPages.isCommitted(com.termux.app.page.PageKind.HOME)) syncChromeArrangement();
     }
 
-    private boolean switcherAnimates() {
-        return isVisible() && !isReducedMotionEnabled();
-    }
-
-    /**
-     * The wall's pages as the page bar shows them, right now: in wall order, with the Terminal's
-     * windows and their own names (null while unnamed).
-     */
-    @NonNull
-    private com.termux.app.wall.pageswitch.PageBarModel pageBarModel() {
-        com.termux.app.wall.pageswitch.PageBarModel.Input in =
-            new com.termux.app.wall.pageswitch.PageBarModel.Input();
-        java.util.List<com.termux.app.wall.pageswitch.PageBarModel.Page> pages =
-            new java.util.ArrayList<>();
-        // Under Trmx Home's page dots name Home's pages alone: the rest are panes of the stack.
-        boolean trmx = mTilingDesktop != null;
-        for (com.termux.app.wall.WallPages.Page page : wallPages().pages()) {
-            if (!com.termux.app.wall.TrmxWall.laysOut(page.kind, trmx)) continue;
-            pages.add(new com.termux.app.wall.pageswitch.PageBarModel.Page(page.id, page.kind,
-                page.name == null || page.name.isEmpty() ? null : page.name, page.binding));
-        }
-        in.pages = pages;
-        java.util.List<String> windowNames = new java.util.ArrayList<>();
-        java.util.List<String> windowAppIds = new java.util.ArrayList<>();
-        java.util.List<String> windowGlyphs = new java.util.ArrayList<>();
-        in.windowNames = windowNames;
-        in.windowAppIds = windowAppIds;
-        in.windowGlyphs = windowGlyphs;
-        in.currentWindow = -1;
-        in.currentPageId = mPaneWallController == null ? -1 : mPaneWallController.currentPageId();
-        in.displayRunning = mDisplayServer.isRunning();
-        in.homeOffered = useAs().showsHomePage();
-        in.kindNames = new String[] {getString(R.string.page_switch_home),
-            getString(R.string.page_switch_terminal), getString(R.string.page_switch_display),
-            getString(R.string.page_switch_assistant)};
-        return com.termux.app.wall.pageswitch.PageBarModel.build(in);
-    }
-
     /** The Linux windows' icon fallback: the Display's desktop-entry icons, in the form asked. */
     @NonNull private final com.termux.app.wayland.LinuxWindowIcons.Lookup mLinuxIconLookup =
         new com.termux.app.wayland.LinuxWindowIcons.Lookup() {
@@ -23267,29 +23168,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     ? apps.colourNamed(name) : apps.iconNamed(name);
             }
         };
-
-    /** What a chosen cell does on the wall. */
-    @NonNull
-    private com.termux.app.wall.pageswitch.PageSwitchTargets.Navigator pageSwitchNavigator() {
-        return new com.termux.app.wall.pageswitch.PageSwitchTargets.Navigator() {
-            @Override public void goToPage(int pageId) {
-                goToSwitcherPage(pageId, switcherAnimates());
-            }
-
-        };
-    }
-
-    /** Go to the wall page {@code pageId}, by the way its kind is gone to. */
-    private void goToSwitcherPage(int pageId, boolean animate) {
-        if (mPaneWallController == null) return;
-        com.termux.app.wall.WallPages.Page page = wallPages().page(pageId);
-        if (page == null) return;
-        if (page.kind == com.termux.app.page.PageKind.HOME) {
-            mPaneWallController.goToHomePageAt(wallPages().homePages().indexOf(page), animate);
-        } else if (page.kind == com.termux.app.page.PageKind.ASSISTANT) {
-            mPaneWallController.goToAssistantPage(animate);
-        }
-    }
 
     /** Flip mouse mode; returns the new state. The mark at the end of the stats is the announcement. */
     boolean toggleMouseMode() {
@@ -23548,7 +23426,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 @Override public void onHomePinchIn() {
                     if (mPages.isCommitted(com.termux.app.page.PageKind.HOME) && !mEditMode.isOpen()) {
-                        openOverviewDoor(false);
+                        overview().open();
                     }
                 }
                 @Override public void onHomeTwoFingerSwipe(boolean up) {
@@ -23614,11 +23492,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             });
         // Home's widgets are one edit mode's first things (registered once; edit mode attaches them while open).
         mEditMode.registerProvider(mWidgetPaneController.thingProvider());
-        // The pages the Add sheet puts in: their steps join edit mode's history as it opens and are
-        // parked over a rebuild. PageAddTarget stays the sheet's fallback.
-        mPageAdds = new com.termux.app.overview.PageAdds(new PagesHost());
-        mEditMode.registerProvider(mPageAdds.provider());
-        mAddSheet.setPagesTarget(mPageAdds.addTarget());
         // The grid preference was applied in onCreate, before this controller existed, straight
         // to the host; now the pane can hold it to what the wall fits, and re-cap on layout.
         applyWidgetGridPreference();
@@ -23742,8 +23615,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Asks {@code title} (with {@code message}, which may be empty) on a confirm card standing over
      * {@code over} (null: the screen's middle); {@code confirmLabel} runs {@code onConfirm}, Cancel,
-     * Back or a tap outside does nothing. Where a layer stands over the popups' (Overview, edit mode,
-     * edit mode) or there is no view to stand the card in yet, it asks in a dialog.
+     * Back or a tap outside does nothing. Where a layer stands over the popups' (Overview, edit
+     * mode) or there is no view to stand the card in yet, it asks in a dialog.
      */
     void confirmOnCard(@NonNull String title, @NonNull String message, @NonNull String confirmLabel,
                        @Nullable Rect over, @NonNull Runnable onConfirm) {
@@ -24139,16 +24012,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar != null) mControlBar.onStats(stats, android.os.SystemClock.uptimeMillis());
     }
 
-    /** Overview: opened by the status bar's session chip and overview.toggle, closed by the same tap. */
+    /** Opens Overview, or closes it: overview.toggle (its Dock button, leader+Tab) and the DRAWER key. */
     public void toggleOverview() {
         overview().toggle();
     }
 
-    @Nullable private com.termux.app.overview.OverviewController mOverview;
-    /** The stack's Overview, which stands clear of the bar's rest; null before the desktop is built. */
-    @Nullable private com.termux.app.overview.StackOverview mStackOverview;
+    @Nullable private com.termux.app.overview.StackOverview mOverview;
 
-    /** What Overview wears, v1's and the stack's alike: a sheet, Global's glass at the sheets' opacity floor (ADR 0031). */
+    /** Overview, which opens once the desktop is built ({@link com.termux.app.overview.StackOverview#attach}). */
+    @NonNull
+    private com.termux.app.overview.StackOverview overview() {
+        if (mOverview == null) mOverview = new com.termux.app.overview.StackOverview(this);
+        return mOverview;
+    }
+
+    /** What Overview wears: a sheet, Global's glass at the sheets' opacity floor (ADR 0031). */
     @NonNull
     private com.termux.app.overview.OverviewLook overviewLook() {
         // Under Trmx the ground until the sheet's glass is cut is the Look's own sheet fill, so
@@ -24407,7 +24285,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public int cutoutClearPx(int cutoutPx) { return trmxCutoutClearPx(cutoutPx); }
 
-        // Home page cards' menu: the classic Overview's own page actions, by the page's index.
+        // Home page cards' menu, by the page's index.
         @Override public boolean offersHome(@NonNull com.termux.app.tiling.Place place) {
             return offersHomePlace(place);
         }
@@ -24477,119 +24355,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    @NonNull
-    private com.termux.app.overview.OverviewController overview() {
-        if (mOverview == null) {
-            mOverview = new com.termux.app.overview.OverviewController(this,
-                new com.termux.app.overview.OverviewController.Host() {
-                    @Override public void onPagesCovered(boolean covered) {
-                        if (mPaneController != null) mPaneController.setOverviewCoversPages(covered);
-                    }
-                    @Override @NonNull public com.termux.app.wall.pageswitch.PageBarModel wall() {
-                        return pageBarModel();
-                    }
-                    @Override @NonNull
-                    public com.termux.app.wall.pageswitch.PageSwitchTargets.Navigator navigator() {
-                        return pageSwitchNavigator();
-                    }
-                    @Override @Nullable
-                    public com.termux.app.overview.CardFacts facts(
-                            @NonNull com.termux.app.overview.OverviewModel.Card card,
-                            @NonNull com.termux.app.overview.TextBudget budget) {
-                        return overviewCardFacts(card, budget);
-                    }
-                    @Override public void assistantFacts(
-                            @NonNull java.util.function.Consumer<com.termux.app.overview.CardFacts> onFacts) {
-                        com.termux.app.assistant.AssistantCardFacts.read(TermuxActivity.this, onFacts);
-                    }
-                    @Override public int homePageId() {
-                        com.termux.app.wall.WallPages.Page home = wallPages().home();
-                        return home == null ? -1 : home.id;
-                    }
-                    @Override public int homePageCount() {
-                        return wallPages().homePages().size();
-                    }
-                    @Override public int contentsOf(
-                            @NonNull com.termux.app.overview.OverviewModel.Card card) {
-                        return overviewCardContents(card);
-                    }
-                    @Override public void setHome(
-                            @NonNull com.termux.app.overview.OverviewModel.Card card) {
-                        overviewSetHome(card);
-                    }
-                    @Override public void rename(
-                            @NonNull com.termux.app.overview.OverviewModel.Card card,
-                            @NonNull Runnable renamed) {
-                        overviewRename(card, renamed);
-                    }
-                    @Override public void remove(
-                            @NonNull com.termux.app.overview.OverviewModel.Card card) {
-                        overviewRemove(card);
-                    }
-                    @Override public void moveWallPage(int pageId, int refPageId, boolean after) {
-                        overviewMovePage(pageId, refPageId, after);
-                    }
-                    @Override public void movePane(int from, int to) {
-                    }
-                    @Override @NonNull public com.termux.app.overview.OverviewLook look() {
-                        return overviewLook();
-                    }
-                });
-            mOverview.setTextInput(new com.termux.app.overview.OverviewController.TextInput() {
-                @Override public void beginTextInput(@NonNull EditText field) {
-                    beginOverviewTextInput(field);
-                }
-                @Override public void endTextInput(@NonNull EditText field) {
-                    endOverviewTextInput(field);
-                }
-            });
-            mOverview.setPageAdder(new OverviewPageAdder());
-            // The swipe back to the first page is the wall's own drag (#356).
-            mOverview.setWallReturn(new com.termux.app.overview.OverviewController.WallReturn() {
-                @Override public boolean begin() {
-                    return mPaneWallController != null && mPaneWallController.beginOverviewReturn();
-                }
-                @Override public void drag(float dxPx) {
-                    if (mPaneWallController != null) mPaneWallController.wall().dragTo(dxPx);
-                }
-                @Override public void end(float velocityPxPerSec, float leadPx) {
-                    if (mPaneWallController != null) {
-                        mPaneWallController.wall().endDrag(velocityPxPerSec, leadPx);
-                    }
-                }
-                @Override public void cancel() {
-                    if (mPaneWallController != null) mPaneWallController.wall().cancelDrag();
-                }
-            });
-        }
-        return mOverview;
-    }
-
-    /**
-     * What a card of Overview is drawn from, read from the page's layout as it stands: a Terminal
-     * window's pane tree and text, a Home page's cells; null for the rest (plain faces).
-     */
-    @Nullable
-    private com.termux.app.overview.CardFacts overviewCardFacts(
-            @NonNull com.termux.app.overview.OverviewModel.Card card,
-            @NonNull com.termux.app.overview.TextBudget budget) {
-        switch (card.kind) {
-            case HOME:
-                return mWidgetPaneController == null ? null
-                    : mWidgetPaneController.overviewFacts(card.target.pageId);
-            default:
-                return null;
-        }
-    }
-
-    // ---- Saved sessions in Overview (#359) -----------------------------------------------------
-
-    /** What an Overview card holds, which decides whether its removal asks for Undo. */
-    private int overviewCardContents(@NonNull com.termux.app.overview.OverviewModel.Card card) {
-        if (card.kind == com.termux.app.page.PageKind.HOME) return homePageContents(card.target.pageId);
-        return 0;
-    }
-
     /** What Home page {@code pageId} holds (its items); 0 for none. */
     private int homePageContents(int pageId) {
         int index = wallPages().homePageIdsForRepository().indexOf(pageId);
@@ -24601,11 +24366,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int homePageId(int page) {
         java.util.List<Integer> ids = wallPages().homePageIdsForRepository();
         return page >= 0 && page < ids.size() ? ids.get(page) : -1;
-    }
-
-    private void overviewSetHome(@NonNull com.termux.app.overview.OverviewModel.Card card) {
-        if (card.kind != com.termux.app.page.PageKind.HOME) return;
-        setHomeByPageId(card.target.pageId);
     }
 
     /** The Home page set as home, by its index from 0; 0 when none is. */
@@ -24662,13 +24422,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         editWallPages(pages -> pages.chooseHomePage(home));
     }
 
-    private void overviewRename(@NonNull com.termux.app.overview.OverviewModel.Card card,
-                                @NonNull Runnable renamed) {
-        if (card.kind != com.termux.app.page.PageKind.HOME
-                && card.kind != com.termux.app.page.PageKind.ASSISTANT) return;
-        renameWallPage(card.target.pageId, renamed);
-    }
-
     private void renameWallPage(int pageId, @NonNull Runnable renamed) {
         final int id = pageId;
         com.termux.app.wall.WallPages.Page page = wallPages().page(id);
@@ -24677,62 +24430,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             editWallPages(pages -> pages.rename(id, text));
             renamed.run();
         });
-    }
-
-    private void overviewRemove(@NonNull com.termux.app.overview.OverviewModel.Card card) {
-        switch (card.kind) {
-            case HOME:
-                if (mWidgetPaneController != null) mWidgetPaneController.removePage(card.target.pageId);
-                break;
-            case ASSISTANT:
-                removeAssistantPageFromWall(card.target.pageId);
-                break;
-            default:
-                break;
-        }
-    }
-
-    /**
-     * Wall page {@code pageId} stands just before (or after) wall page {@code refPageId}; the wall
-     * saves and announces the new order ({@link com.termux.app.wall.WallPages#move}).
-     */
-    private void overviewMovePage(int pageId, int refPageId, boolean after) {
-        editWallPages(pages -> {
-            int to = 0;
-            for (com.termux.app.wall.WallPages.Page page : pages.pages()) {
-                if (page.id == pageId) continue;
-                if (page.id == refPageId) {
-                    if (after) to++;
-                    break;
-                }
-                to++;
-            }
-            return pages.move(pageId, to);
-        });
-    }
-
-    /**
-     * Overview's Go to field took focus: the drawer search's way of bringing the keyboard. The
-     * in-app keyboard yields where it stands, the system IME is requested first, then shown.
-     */
-    private void beginOverviewTextInput(@NonNull EditText field) {
-        if (mInAppKeyboard != null && mInAppKeyboard.isEnabled()) {
-            mInAppKeyboard.beginExternalTextInput(true);
-        }
-        onSystemImeRequested();
-        field.post(() -> {
-            if (!isSessionsPanelShowing()) return;
-            if (!field.hasFocus()) field.requestFocus();
-            KeyboardUtils.showSoftKeyboard(TermuxActivity.this, field);
-        });
-    }
-
-    private void endOverviewTextInput(@NonNull EditText field) {
-        if (getWindow() != null) {
-            WindowCompat.getInsetsController(getWindow(), field).hide(Type.ime());
-        }
-        if (field.hasFocus()) field.clearFocus();
-        if (mInAppKeyboard != null) mInAppKeyboard.endExternalTextInput();
     }
 
     /**
@@ -24757,15 +24454,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return added.isEmpty() ? -1 : added.get(0);
     }
 
-    /** The Terminal page goes on the wall after {@code afterId}, empty as a removed one leaves it. */
-    private void addEmptyTerminalPage(int afterId) {
-        com.termux.app.wall.WallPages.Result added = wallPagesStore().edit(pages ->
-            pages.add(com.termux.app.page.PageKind.TERMINAL,
-                pages.page(afterId) != null ? afterId : com.termux.app.wall.WallPages.END, null));
-        if (added.ok() && added.page != null) noteTerminalPageId(added.page.id);
-        if (mPaneWallController != null) mPaneWallController.refreshPages();
-    }
-
     /**
      * The one Add sheet (edit mode's Add and a card's replace glyph): widgets, Dock buttons, apps
      * and pages from any page. Registered once with edit mode; reads the pane and the Dock when
@@ -24776,7 +24464,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     {
         mEditMode.setAddSheet(mAddSheet);
-        mAddSheet.addTarget(new PageAddTarget());
     }
 
     private final class AddSheetHost implements com.termux.app.editmode.add.AddSheetController.Host {
@@ -24867,59 +24554,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** The Add sheet's pages: a Home page or a Workspace, by the path Overview's + takes today. */
-    private final class PageAddTarget implements com.termux.app.things.AddTarget {
-        @Override public boolean canPlace(@NonNull com.termux.app.things.AddItem item, @Nullable String replacing) {
-            if (replacing != null || !com.termux.app.things.AddItem.KIND_PAGE.equals(item.kind)) return false;
-            if (com.termux.app.editmode.add.AddSheetPolicy.PAGE_HOME.equals(item.key)) {
-                return new OverviewPageAdder().homePagesShown();
-            }
-            return com.termux.app.editmode.add.AddSheetPolicy.PAGE_WORKSPACE.equals(item.key);
-        }
-
-        @Nullable @Override public String place(@NonNull com.termux.app.things.AddItem item, @Nullable String replacing) {
-            if (!canPlace(item, replacing)) return null;
-            boolean home = com.termux.app.editmode.add.AddSheetPolicy.PAGE_HOME.equals(item.key);
-            OverviewPageAdder adder = new OverviewPageAdder();
-            boolean added = home ? adder.addHomePage(-1) : adder.addWorkspace(-1);
-            if (!added) return null;
-            return home ? com.termux.app.things.ThingIds.HOME : com.termux.app.things.ThingIds.WORKSPACE;
-        }
-    }
-
-    /**
-     * Overview's + card: the pages it adds. A Home page and the Assistant go right after wall page
-     * {@code after}; a Workspace is a new window, as Overview's + makes one.
-     */
-    private final class OverviewPageAdder
-            implements com.termux.app.overview.OverviewController.PageAdder {
-        @Override public boolean homePagesShown() {
-            return useAs().showsHomePage();
-        }
-        @Override public boolean addHomePage(int afterPageId) {
-            int id = addHomePageWithLook();
-            if (id < 0) return false;
-            if (afterPageId >= 0 && afterPageId != id) overviewMovePage(id, afterPageId, true);
-            return true;
-        }
-        @Override public boolean addWorkspace(int afterPageId) {
-            // With no Terminal page on the wall a new session has no place to show: the page
-            // comes back first, empty as Edit pages' Add terminal left it, and landing on it
-            // starts the first shell.
-            if (wallPages().terminal() == null) {
-                addEmptyTerminalPage(afterPageId);
-                return wallPages().terminal() != null;
-            }
-            if (mTermuxTerminalSessionActivityClient == null) return false;
-            mTermuxTerminalSessionActivityClient.addNewSession(false, null);
-            return true;
-        }
-        @Override public boolean addAssistant(int afterPageId) {
-            return TermuxActivity.this.addAssistantPage(afterPageId) >= 0;
-        }
-    }
-
-    /** Whether Overview, which the old sessions doors open now, is on screen. */
+    /** Whether Overview is on screen. */
     boolean isSessionsPanelShowing() {
         return mOverview != null && mOverview.isOpen();
     }
@@ -25666,11 +25301,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             TermuxConstants.TERMUX_HOME_DIR, TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/launcherctl"));
         // Saved Workspaces marked Open at start load once per process, on its cold start (#431).
         mSavedWorkspaces.openAtStart(mTilingDesktop.startedCold());
-        // Every door of Overview opens the stack's rows now (#430).
-        com.termux.app.overview.StackOverview stackOverview = new com.termux.app.overview.StackOverview(this,
-            new StackOverviewHost(mTilingDesktop, mSavedWorkspaces));
+        // The desktop is there: every door of Overview opens its rows from here on (#430).
+        final com.termux.app.overview.StackOverview overview = overview();
+        overview.attach(new StackOverviewHost(mTilingDesktop, mSavedWorkspaces));
         // Overview lays its lines as the places stand, with the AI page before Home's pages.
-        stackOverview.setPlaces(new com.termux.app.overview.StackOverview.Places() {
+        overview.setPlaces(new com.termux.app.overview.StackOverview.Places() {
             @NonNull @Override public com.termux.app.tiling.StackAxis axis() {
                 return mTilingDesktop != null ? mTilingDesktop.stackAxis() : com.termux.app.tiling.StackAxis.BELOW;
             }
@@ -25687,15 +25322,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mControlBar != null) mControlBar.onFrontChanged();
             }
         });
-        overview().setStack(stackOverview);
         // Overview's cards show the window pictures the desktop takes.
-        stackOverview.setPictures(mTilingDesktop::pictureOf, mTilingDesktop::pictureVisible);
-        stackOverview.setDisplayPlaceEdit(mTilingDesktop);
+        overview.setPictures(mTilingDesktop::pictureOf, mTilingDesktop::pictureVisible);
+        overview.setDisplayPlaceEdit(mTilingDesktop);
         // The keyboard types into Overview while it is up and hands the keys back as it closes.
-        stackOverview.setOnClaimChanged(this::restoreInAppKeyboardTypingClaim);
+        overview.setOnClaimChanged(this::restoreInAppKeyboardTypingClaim);
         // A row the finger rests on is made ready ahead of the go (live window residency).
         final com.termux.app.tiling.desktop.TilingDesktop landingDesktop = mTilingDesktop;
-        stackOverview.setLandingListener(place -> {
+        overview.setLandingListener(place -> {
             if (place == null) landingDesktop.clearExpectedLanding();
             else landingDesktop.expectLanding(com.termux.app.tiling.TilingLivePolicy.level(place));
         });
@@ -25703,20 +25337,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Overview's sheet stands clear of the bar, above it or beside the rail (round 2).
         if (mControlBar != null && mControlBarLayout != null) {
             final com.termux.app.controlbar.ControlBarLayout barLayout = mControlBarLayout;
-            stackOverview.keepBar(mControlBar.view(),
+            overview.keepBar(mControlBar.view(),
                 new com.termux.app.overview.StackOverview.BarRest() {
                     @Override public boolean rail() { return barLayout.isRail(); }
                     @Override public int topInWindowPx() { return barLayout.clearTopInWindowPx(); }
                     @Override public int besideRailPx() { return barLayout.besideRailPx(); }
                 });
         }
-        mStackOverview = stackOverview;
         // The wall was built before the desktop: it drops its Terminal, Display and Assistant
         // cells now.
         if (mPaneWallController != null) mPaneWallController.refreshPages();
     }
 
-    /** The pages added in edit mode; null before Home's widgets are set up. */
+    /**
+     * The pages the Add sheet puts in, with or without Home's widgets: their steps join edit
+     * mode's history as it opens and are parked over a rebuild. Registered once.
+     */
+    private void installPageAdds() {
+        mPageAdds = new com.termux.app.overview.PageAdds(new PagesHost());
+        mEditMode.registerProvider(mPageAdds.provider());
+        mAddSheet.setPagesTarget(mPageAdds.addTarget());
+    }
+
+    /** The pages added in edit mode; null until {@link #installPageAdds}. */
     @Nullable private com.termux.app.overview.PageAdds mPageAdds;
 
     /** What adding a page in edit mode, and its Undo, reads and changes: Home's pages through the wall, Workspaces through the desktop. */
@@ -26711,7 +26354,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The Assistant's foot stands on the bar's top wherever a layout put it.
             mAssistantRide.apply();
             // So does an open Overview's sheet.
-            if (mStackOverview != null) mStackOverview.barMoved();
+            if (mOverview != null) mOverview.barMoved();
             // So does a grouped A–Z column's.
             placeAzColumnOverBar();
         }
@@ -28460,7 +28103,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onWakeLockChanged() {
-            if (mStackOverview != null) mStackOverview.onWakeLockChanged();
+            if (mOverview != null) mOverview.onWakeLockChanged();
         }
         @Override public boolean staysWhenTerminalEmpty() {
             return com.termux.app.wall.WallRow.lastShellClosedShowsHome(homePagesShown(),
