@@ -882,6 +882,30 @@ public class TilingDesktopTest {
         assertEquals("nothing left to see", 0f, pane.getAlpha(), 0f);
     }
 
+    /** A pane that is low at rest is whole all the way: only what opens from nothing, or closes to it, fades. */
+    @Test public void aPaneLowAtRestStaysWholeAsItMoves() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 110));
+        idle();
+        TilingDesktopView.PaneFrame first = frame(desktop, 1);
+        desktop.split();
+        TilingDesktopView.PaneFrame opened = frame(desktop, desktop.frontFocusedPaneId());
+        for (float share : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, share);
+            assertEquals("beside it, " + share, 1f, first.getAlpha(), 0f);
+        }
+        assertTrue("low: " + opened.dragHeight(), Math.min(opened.dragHeight(), opened.dragWidth()) < 96f);
+        assertEquals("nor does it turn whole at the end", 1f, opened.getAlpha(), 0f);
+        landSlides();
+        idle();
+        desktop.run(TilingInput.Command.CLOSE);
+        holdAt(desktop, 0f);
+        assertEquals("nor dim as it begins to close", 1f, opened.getAlpha(), 0f);
+    }
+
     /** So is the room of one that closes over two side by side: none of them covers its middle. */
     @Test public void aPaneClosedOverTwoStaysTillTheyHaveItsRoom() {
         host.motion = true;
@@ -1162,6 +1186,40 @@ public class TilingDesktopTest {
         desktop.onGapDragEnd();
         assertEquals("and end with the drag", 0, top.terminal().linesAbovePx());
         assertEquals(0f, top.getChildAt(0).getTranslationY(), 0f);
+    }
+
+    /** What a gap let go between two lines leaves goes in a moment, and not under a split that begins within it. */
+    @Test public void theRestOfALineLandsAsTheGapIsLetGo() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        idle();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        paneHost.textSizePx = 16;
+        paneHost.configurePaneView(top.terminal());
+        idle();
+        float slop = android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
+        for (boolean split : new boolean[] {false, true}) {
+            fill(top.terminal());
+            float line = top.terminal().mRenderer.getFontLineSpacing();
+            int[] below = inRoot(frame(desktop, 2));
+            float x = below[0] + 40f;
+            float y = below[1] - 2f;
+            long now = android.os.SystemClock.uptimeMillis();
+            touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
+            touch(android.view.MotionEvent.ACTION_MOVE, now, now + 16, x, y + slop + 1f);
+            touch(android.view.MotionEvent.ACTION_MOVE, now, now + 32, x, y + slop + line * 2.5f);
+            touch(android.view.MotionEvent.ACTION_UP, now, now + 48, x, y + slop + line * 2.5f);
+            float left = Math.abs(top.getChildAt(0).getTranslationY());
+            assertTrue("part of a line: " + left, left >= 1f && left < line);
+            if (split) {
+                desktop.focusPane(1);
+                desktop.split();
+            }
+            landSlides();
+            idle();
+            assertEquals(0f, top.getChildAt(0).getTranslationY(), 0f);
+        }
     }
 
     /** The lines above a shell that ends bare show over its grid only where a bare window shows them there. */
