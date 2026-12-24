@@ -621,14 +621,81 @@ public final class GlassRefraction {
      */
     public static float seamReachPx(@NonNull Look look, float density, float cornerRadiusPx,
                                     float softRimPx) {
-        float size = 1f + (Look.SIZE_MAX - 1f) * look.sizeLens();
-        float zone = Math.max(GlassSlab.active().lensPx(density) * look.lensScale(), Math.max(0f, softRimPx)) * size
-            * (1f + SHELF_THICKEN);
-        return Math.max(zone, Look.rimReachPx(density)) + Math.max(0f, cornerRadiusPx)
+        return slabReachPx(look, density, softRimPx, 1f) + Math.max(0f, cornerRadiusPx)
             + 2f * density;
     }
 
+    /**
+     * How far in from the outline anything of the slab reaches on a surface of any size: the lens
+     * zone, soft rim and {@code shelf} (0..1) included, or the rim's line and lip where they reach
+     * further. Past it a slab at rest is flat face.
+     */
+    static float slabReachPx(@NonNull Look look, float density, float softRimPx, float shelf) {
+        float size = 1f + (Look.SIZE_MAX - 1f) * look.sizeLens();
+        float zone = Math.max(GlassSlab.active().lensPx(density) * look.lensScale(), Math.max(0f, softRimPx)) * size
+            * (1f + SHELF_THICKEN * shelf);
+        return Math.max(zone, Look.rimReachPx(density));
+    }
+
     // ---------------------------------------------------------------------------- the program
+
+    /** Where the content is and how it is bent: read by the whole program and the face's alike. */
+    private static final String AGSL_FRAME_UNIFORMS =
+        "uniform float2 uFrameScale;\n" +
+        "uniform float2 uFrameOffset;\n" +
+        // The frame's valid box in its own pixels, (minX, minY, maxX, maxY): the frame the sampler
+        // can read before it clamps. Wide open (a RenderEffect's content, or no frame size told)
+        // reaches nothing. GlassRefraction.frameInset and frameClarity in Java.
+        "uniform float4 uFrameBox;\n" +
+        "uniform float3 uLocalX;\n" +
+        "uniform float3 uLocalY;\n" +
+        "uniform float3 uLocalW;\n" +
+        // The screen effect's bend on the picture (ScreenCurve): the rect it is worked out over and
+        // how much along each axis, 0 for a flat picture. ScreenBend.source in Java.
+        "uniform float4 uCurveBox;\n" +
+        "uniform float2 uCurve;\n";
+
+    /** The glass's colour, read by both programs. */
+    private static final String AGSL_COLOUR_UNIFORMS =
+        // The glass's colour (Vibrancy, then the Tint's hue shift; GlassVibrancy#bakeMatrix):
+        // the rows of the 3x3 matrix every backdrop sample takes, on only where the content is a
+        // backdrop picture (a frame or a live picture), never a view's own icons and text.
+        // colourOf in Java.
+        "uniform float uColourOn;\n" +
+        "uniform float3 uColourR;\n" +
+        "uniform float3 uColourG;\n" +
+        "uniform float3 uColourB;\n";
+
+    /** A surface pixel to the content's pixel. */
+    private static final String AGSL_FRAME_FUNCTIONS =
+        // A surface pixel to the content's own pixel: the local matrix, then the aim undone. With
+        // the local matrix at identity this is exactly the old (c - offset) / scale.
+        "float2 curved(float2 c) {\n" +
+        "    if (uCurve.x <= 0.0) { return c; }\n" +
+        "    float2 size = uCurveBox.zw - uCurveBox.xy;\n" +
+        "    float2 d = (c - uCurveBox.xy) / size * 2.0 - 1.0;\n" +
+        "    d = d * (1.0 + uCurve * dot(d, d)) / (1.0 + uCurve);\n" +
+        "    return (d * 0.5 + 0.5) * size + uCurveBox.xy;\n" +
+        "}\n" +
+        "float2 framePx(float2 c) {\n" +
+        "    float3 p = float3(curved(c), 1.0);\n" +
+        "    float3 h = float3(dot(uLocalX, p), dot(uLocalY, p), dot(uLocalW, p));\n" +
+        "    return (h.xy / h.z - uFrameOffset) / uFrameScale;\n" +
+        "}\n" +
+        // A frame pixel kept kFrameMarginPx inside the frame, so a sample the lens or the turn
+        // carries past the edge reads the frost's last real column, not the clamp's repeat.
+        "float2 frameInset(float2 f) {\n" +
+        "    return clamp(f, uFrameBox.xy + kFrameMarginPx, uFrameBox.zw - kFrameMarginPx);\n" +
+        "}\n";
+
+    /** The backdrop's colour through the glass. */
+    private static final String AGSL_COLOUR_FUNCTION =
+        "half4 glassColour(half4 c) {\n" +
+        "    if (uColourOn <= 0.0) { return c; }\n" +
+        "    float3 v = float3(c.rgb);\n" +
+        "    float3 o = float3(dot(uColourR, v), dot(uColourG, v), dot(uColourB, v));\n" +
+        "    return half4(half3(clamp(o, 0.0, float(c.a))), c.a);\n" +
+        "}\n";
 
     /**
      * The AGSL. {@code content} is whatever the surface shows — the view's own pixels under a
@@ -646,19 +713,7 @@ public final class GlassRefraction {
         // The same picture with less frost, aimed exactly as content is; bound to content itself
         // where there is none, so the mix below is then the identity.
         "uniform shader sharp;\n" +
-        "uniform float2 uFrameScale;\n" +
-        "uniform float2 uFrameOffset;\n" +
-        // The frame's valid box in its own pixels, (minX, minY, maxX, maxY): the frame the sampler
-        // can read before it clamps. Wide open (a RenderEffect's content, or no frame size told)
-        // reaches nothing. GlassRefraction.frameInset and frameClarity in Java.
-        "uniform float4 uFrameBox;\n" +
-        "uniform float3 uLocalX;\n" +
-        "uniform float3 uLocalY;\n" +
-        "uniform float3 uLocalW;\n" +
-        // The screen effect's bend on the picture (ScreenCurve): the rect it is worked out over and
-        // how much along each axis, 0 for a flat picture. ScreenBend.source in Java.
-        "uniform float4 uCurveBox;\n" +
-        "uniform float2 uCurve;\n" +
+        AGSL_FRAME_UNIFORMS +
         "uniform float2 uRectMin;\n" +
         "uniform float2 uRectMax;\n" +
         "uniform float uRadius;\n" +
@@ -744,14 +799,7 @@ public final class GlassRefraction {
         // The concave lens (Look.concave): x 1 to draw it, 0 for every other surface, which then
         // draws exactly as before; y the deepest its band reaches, px. setLook in Java.
         "uniform float2 uConcave;\n" +
-        // The glass's colour (Vibrancy, then the Tint's hue shift; GlassVibrancy#bakeMatrix):
-        // the rows of the 3x3 matrix every backdrop sample takes, on only where the content is a
-        // backdrop picture (a frame or a live picture), never a view's own icons and text.
-        // colourOf in Java.
-        "uniform float uColourOn;\n" +
-        "uniform float3 uColourR;\n" +
-        "uniform float3 uColourG;\n" +
-        "uniform float3 uColourB;\n" +
+        AGSL_COLOUR_UNIFORMS +
         // The light beneath the slab (UnderLight): the lamp's colour in linear light and its
         // strength (w); w 0 is out and skips it.
         "uniform float4 uUnder;\n" +
@@ -821,25 +869,7 @@ public final class GlassRefraction {
         "    float useX = step(q.y, q.x);\n" +
         "    return s * float2(useX, 1.0 - useX);\n" +
         "}\n" +
-        // A surface pixel to the content's own pixel: the local matrix, then the aim undone. With
-        // the local matrix at identity this is exactly the old (c - offset) / scale.
-        "float2 curved(float2 c) {\n" +
-        "    if (uCurve.x <= 0.0) { return c; }\n" +
-        "    float2 size = uCurveBox.zw - uCurveBox.xy;\n" +
-        "    float2 d = (c - uCurveBox.xy) / size * 2.0 - 1.0;\n" +
-        "    d = d * (1.0 + uCurve * dot(d, d)) / (1.0 + uCurve);\n" +
-        "    return (d * 0.5 + 0.5) * size + uCurveBox.xy;\n" +
-        "}\n" +
-        "float2 framePx(float2 c) {\n" +
-        "    float3 p = float3(curved(c), 1.0);\n" +
-        "    float3 h = float3(dot(uLocalX, p), dot(uLocalY, p), dot(uLocalW, p));\n" +
-        "    return (h.xy / h.z - uFrameOffset) / uFrameScale;\n" +
-        "}\n" +
-        // A frame pixel kept kFrameMarginPx inside the frame, so a sample the lens or the turn
-        // carries past the edge reads the frost's last real column, not the clamp's repeat.
-        "float2 frameInset(float2 f) {\n" +
-        "    return clamp(f, uFrameBox.xy + kFrameMarginPx, uFrameBox.zw - kFrameMarginPx);\n" +
-        "}\n" +
+        AGSL_FRAME_FUNCTIONS +
         // The share of the sharp picture a frame pixel may show: whole inside, easing to 0 over
         // kFrameFadePx as the pixel nears the margin, so the clear frame's clamped edge column
         // never shows as an unblurred streak. frameClarity in Java.
@@ -906,12 +936,7 @@ public final class GlassRefraction {
         "float rimLobe(float c) {\n" +
         "    return c > 0.0 ? pow(c, kKeyExp) : 0.0;\n" +
         "}\n" +
-        "half4 glassColour(half4 c) {\n" +
-        "    if (uColourOn <= 0.0) { return c; }\n" +
-        "    float3 v = float3(c.rgb);\n" +
-        "    float3 o = float3(dot(uColourR, v), dot(uColourG, v), dot(uColourB, v));\n" +
-        "    return half4(half3(clamp(o, 0.0, float(c.a))), c.a);\n" +
-        "}\n" +
+        AGSL_COLOUR_FUNCTION +
         "half4 main(float2 fragCoord) {\n" +
         "    float2 center = (uRectMin + uRectMax) * 0.5;\n" +
         "    float2 b = (uRectMax - uRectMin) * 0.5;\n" +
@@ -1292,6 +1317,83 @@ public final class GlassRefraction {
 
     /** The program with the shipped rim and slab ({@link GlassRim#DEFAULT}, {@link GlassSlab#DEFAULT}). */
     static final String AGSL = agsl(GlassRim.DEFAULT, GlassSlab.DEFAULT);
+
+    /**
+     * The flat face alone: what the program comes to past every lens zone and rim, with nothing
+     * touching or turning the slab ({@link Program#faceRect}). Most of a pane is face, and the whole
+     * program run over it was a third of the GPU's frame in a slide between Workspaces (pong,
+     * 12-24). Its uniforms are the whole program's own ({@link #FACE_UNIFORMS}).
+     */
+    static final String FACE_AGSL =
+        "uniform shader content;\n"
+        + AGSL_FRAME_UNIFORMS
+        + AGSL_COLOUR_UNIFORMS
+        + "const float kFrameMarginPx = " + GlassRefraction.FRAME_MARGIN_PX + ";\n"
+        + AGSL_FRAME_FUNCTIONS
+        + AGSL_COLOUR_FUNCTION
+        + "half4 main(float2 fragCoord) {\n"
+        + "    return glassColour(content.eval(frameInset(framePx(fragCoord))));\n"
+        + "}\n";
+
+    /** What {@link #FACE_AGSL} declares: the writes it takes beside the whole program. */
+    static final java.util.Set<String> FACE_UNIFORMS = java.util.Set.of("content", "uFrameScale",
+        "uFrameOffset", "uFrameBox", "uLocalX", "uLocalY", "uLocalW", "uCurveBox", "uCurve",
+        "uColourOn", "uColourR", "uColourG", "uColourB");
+
+    /**
+     * What a slab at rest leaves at one value: no finger, key, turn or light beneath it, not a well,
+     * not the Dock's own rim, none of Clear's terms, no beads.
+     */
+    private static final java.util.Map<String, String> REST = restValues();
+
+    private static java.util.Map<String, String> restValues() {
+        java.util.Map<String, String> rest = new java.util.LinkedHashMap<>();
+        for (String none : new String[] {"uTouchActive", "uSoftRim", "uShelf", "uLensActive", "uLensRadius",
+            "uFaceClarity", "uDim", "uSizeLens"}) rest.put(none, "0.0");
+        for (String none : new String[] {"uBead", "uBeadXA", "uBeadXB", "uBeadXC", "uBeadCap", "uAzLift",
+            "uUnder"}) rest.put(none, "float4(0.0)");
+        // Off by their other terms; a 1 where the text divides by them, which a constant 0 may not be.
+        rest.put("uAzBead", "float4(0.0, 1.0, 0.0, 0.0)");
+        rest.put("uGlint", "float4(0.0, 0.0, 1.0, 0.0)");
+        rest.put("uTouch", "float2(0.0)");
+        rest.put("uTouchRadius", "1.0");
+        rest.put("uTouchLens", "0.0");
+        rest.put("uLensCenter", "float2(0.0)");
+        rest.put("uLensHalf", "float2(1.0)");
+        rest.put("uLensStrength", "0.0");
+        rest.put("uLensFeather", "1.0");
+        rest.put("uConcave", "float2(0.0)");
+        rest.put("uPose", "float4(0.0, 0.0, 1.0, 0.0)");
+        rest.put("uPoseLight", "float4(1.0, 0.0, 0.0, 0.0)");
+        rest.put("uPoseHalf", "float4(0.0, 0.0, 1.0, 0.0)");
+        return java.util.Collections.unmodifiableMap(rest);
+    }
+
+    /**
+     * {@code agsl}, the whole program, for a slab at rest ({@link Program#atRest}): the same text with
+     * the uniforms of {@link #REST} made constants, so the compiler leaves out every branch they turn
+     * off. The band round a pane's face ran at twice the cost with them in (pong, 12-24).
+     */
+    @NonNull
+    static String restAgsl(@NonNull String agsl) {
+        String rest = agsl;
+        for (java.util.Map.Entry<String, String> value : REST.entrySet()) {
+            java.util.regex.Matcher uniform = java.util.regex.Pattern
+                .compile("uniform (\\w+) " + value.getKey() + ";").matcher(rest);
+            rest = uniform.replaceFirst("const $1 " + value.getKey() + " = " + value.getValue() + ";");
+        }
+        return rest;
+    }
+
+    /**
+     * How far in from the straight edges of a rounded rect of corner {@code radiusPx} a plain rect
+     * must stand for every pixel of it to be {@code depthPx} deep in the rounded one: the depth
+     * itself, and more where the corner's arc cuts nearer than the edges do.
+     */
+    static float faceInsetPx(float depthPx, float radiusPx) {
+        if (radiusPx <= depthPx) return depthPx;
+        return radiusPx - (radiusPx - depthPx) * (float) Math.sqrt(0.5);
+    }
 
     /** The program with the rim {@code rim}'s and the slab {@code slab}'s numbers. */
     @NonNull
@@ -1796,6 +1898,10 @@ public final class GlassRefraction {
 
         /** The compiled shader; null for a program that only records what it would write. */
         @Nullable private final RuntimeShader mShader;
+        /** The flat face's own shader ({@link #FACE_AGSL}); null for a recording program. */
+        @Nullable private final RuntimeShader mFace;
+        /** The program for a slab at rest ({@link #restAgsl}); null for a recording program. */
+        @Nullable private final RuntimeShader mRest;
         /** Where every uniform and input is written: the shader, or a test's record. */
         @NonNull private final GlassUniforms mU;
         private final float mDensity;
@@ -1848,8 +1954,10 @@ public final class GlassRefraction {
         private float mCurveX, mCurveY;
         private final float[] mCurveBox = {0f, 0f, 1f, 1f};
 
-        private Program(float density, @Nullable RuntimeShader shader, @NonNull GlassUniforms uniforms) {
-            mShader = shader;
+        private Program(float density, @Nullable Shaders shaders, @NonNull GlassUniforms uniforms) {
+            mShader = shaders == null ? null : shaders.whole;
+            mRest = shaders == null ? null : shaders.rest;
+            mFace = shaders == null ? null : shaders.face;
             mU = uniforms;
             mDensity = density;
             mU.set("uDensity", density);
@@ -1933,14 +2041,21 @@ public final class GlassRefraction {
             Factory factory = sFactoryForTest;
             if (factory != null) return factory.create(density);
             try {
-                RuntimeShader shader = sReady.poll();
-                if (shader == null) shader = new RuntimeShader(source());
+                Shaders ready = sReady.poll();
+                if (ready == null) ready = new Shaders();
                 makeReady();
-                return new Program(density, shader, new ShaderUniforms(shader));
+                return new Program(density, ready, new ShaderUniforms(ready));
             } catch (Throwable t) {
                 Logger.logStackTraceWithMessage("GlassRefraction", "Glass refraction shader failed; drawing plain", t);
                 return null;
             }
+        }
+
+        /** What one program is made of: the whole slab's shader, the one for its rest and its face's. */
+        private static final class Shaders {
+            @NonNull final RuntimeShader whole = new RuntimeShader(source());
+            @NonNull final RuntimeShader rest = new RuntimeShader(restAgsl(source()));
+            @NonNull final RuntimeShader face = new RuntimeShader(FACE_AGSL);
         }
 
         /**
@@ -1948,7 +2063,7 @@ public final class GlassRefraction {
          * compiling took 2 ms of the main thread each (pong, 12-23), one in the first frame of a
          * slide to a Workspace and four in the frame it lands in.
          */
-        private static final java.util.concurrent.ConcurrentLinkedQueue<RuntimeShader> sReady =
+        private static final java.util.concurrent.ConcurrentLinkedQueue<Shaders> sReady =
             new java.util.concurrent.ConcurrentLinkedQueue<>();
         /** How many wait: what a landing's busiest frame asks for. */
         private static final int READY = 3;
@@ -1961,7 +2076,7 @@ public final class GlassRefraction {
             Thread worker = new Thread(() -> {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
                 try {
-                    while (sReady.size() < READY) sReady.add(new RuntimeShader(source()));
+                    while (sReady.size() < READY) sReady.add(new Shaders());
                 } catch (Throwable t) {
                     // The caller that finds none ready compiles its own, and says what is wrong.
                     Logger.logStackTraceWithMessage("GlassRefraction", "No glass shader made ahead", t);
@@ -2034,6 +2149,48 @@ public final class GlassRefraction {
             // A recording program has no shader: the paint keeps what it held.
             if (mShader == null) return;
             paint.setShader(mShader);
+        }
+
+        /** Makes {@code paint} draw the flat face alone; false where this program has no shader for it. */
+        public boolean applyFaceTo(@NonNull Paint paint) {
+            if (mFace == null) return false;
+            paint.setShader(mFace);
+            return true;
+        }
+
+        /** Whether every uniform {@link #restAgsl} fixes stands at that value now. */
+        boolean atRest() {
+            Look look = mLook;
+            return look != null && !look.concave && look.sizeLens() <= 0f && !mTouchOn && !mLensOn
+                && mPose.isRest() && !(mFaceClarityWritten > 0f) && !(mDimWritten > 0f)
+                && !(mSoftRimWritten > 0f) && !(mShelfWritten > 0f) && !(mUnderWritten[3] > 0f);
+        }
+
+        /** {@link #applyTo} with the program for a slab at rest; false where it does not draw this one. */
+        public boolean applyRestTo(@NonNull Paint paint) {
+            if (mRest == null || !atRest()) return false;
+            paint.setShader(mRest);
+            return true;
+        }
+
+        /**
+         * Writes to {@code out}, in whole px, the part of the slab that is flat face now: every
+         * pixel of it shows the backdrop where it stands, in the glass's colour, and nothing else.
+         *
+         * @return whether there is one: none where a finger, a pressed key, a turn or a scale
+         *     reaches the whole slab, none under Clear's face terms, and none on a slab the rim and
+         *     its lens zones cover
+         */
+        public boolean faceRect(@NonNull Rect out) {
+            Look look = mLook;
+            if (look == null || look.concave || mTouchOn || mLensOn || !mPose.isRest()
+                || mFaceClarityWritten > 0f || mDimWritten > 0f) return false;
+            float depth = slabReachPx(look, mDensity, Math.max(0f, mSoftRimWritten),
+                Math.max(0f, mShelfWritten));
+            int inset = (int) Math.ceil(faceInsetPx(depth, mRadius)) + 1;
+            out.set((int) Math.ceil(mLeft) + inset, (int) Math.ceil(mTop) + inset,
+                (int) Math.floor(mRight) - inset, (int) Math.floor(mBottom) - inset);
+            return out.left < out.right && out.top < out.bottom;
         }
 
         public float density() {
@@ -2406,29 +2563,44 @@ public final class GlassRefraction {
         /** The uniforms written to the compiled shader. */
         private static final class ShaderUniforms implements GlassUniforms {
             @NonNull private final RuntimeShader mShader;
+            /** The rest program and the face's, handed what they declare of the same writes. */
+            @NonNull private final RuntimeShader mRest;
+            @NonNull private final RuntimeShader mFace;
 
-            ShaderUniforms(@NonNull RuntimeShader shader) {
-                mShader = shader;
+            ShaderUniforms(@NonNull Shaders shaders) {
+                mShader = shaders.whole;
+                mRest = shaders.rest;
+                mFace = shaders.face;
             }
 
             @Override public void set(@NonNull String name, float a) {
                 mShader.setFloatUniform(name, a);
+                if (!REST.containsKey(name)) mRest.setFloatUniform(name, a);
+                if (FACE_UNIFORMS.contains(name)) mFace.setFloatUniform(name, a);
             }
 
             @Override public void set(@NonNull String name, float a, float b) {
                 mShader.setFloatUniform(name, a, b);
+                if (!REST.containsKey(name)) mRest.setFloatUniform(name, a, b);
+                if (FACE_UNIFORMS.contains(name)) mFace.setFloatUniform(name, a, b);
             }
 
             @Override public void set(@NonNull String name, float a, float b, float c) {
                 mShader.setFloatUniform(name, a, b, c);
+                if (!REST.containsKey(name)) mRest.setFloatUniform(name, a, b, c);
+                if (FACE_UNIFORMS.contains(name)) mFace.setFloatUniform(name, a, b, c);
             }
 
             @Override public void set(@NonNull String name, float a, float b, float c, float d) {
                 mShader.setFloatUniform(name, a, b, c, d);
+                if (!REST.containsKey(name)) mRest.setFloatUniform(name, a, b, c, d);
+                if (FACE_UNIFORMS.contains(name)) mFace.setFloatUniform(name, a, b, c, d);
             }
 
             @Override public void input(@NonNull String name, @NonNull Shader shader) {
                 mShader.setInputShader(name, shader);
+                mRest.setInputShader(name, shader);
+                if (FACE_UNIFORMS.contains(name)) mFace.setInputShader(name, shader);
             }
         }
     }
