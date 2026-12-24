@@ -70,6 +70,33 @@ public class WallpaperBackdropViewTest {
         assertNull(backdrop.heldFrame());
     }
 
+    /** Emulator, 12-24: with Android's animations switched off or on, the next change was black until the new cut landed. */
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void aCutWithOtherMarginsKeepsTheOneAlreadyUpAndCoversTheScreen() {
+        Rect wide = new Rect(-10, 0, 110, 220);
+        WallpaperParallax parallax = new WallpaperParallax();
+        backdrop.setParallax(parallax);
+        for (Rect[] change : new Rect[][] {{wide, PORTRAIT}, {PORTRAIT, wide}}) {
+            Bitmap up = frame(change[0]);
+            up.eraseColor(Color.GREEN);
+            backdrop.showFrame(up, change[0], 0);
+            backdrop.showFrame(null, change[1], 0);
+            assertEquals(View.VISIBLE, backdrop.getVisibility());
+            assertSame(up, backdrop.heldFrame());
+            for (float offset : new float[] {-10f, 0f, 10f}) {
+                parallax.setOffsetPx(offset);
+                Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+                backdrop.draw(new android.graphics.Canvas(drawn));
+                assertEquals("left, " + offset, Color.GREEN, drawn.getPixel(0, 100));
+                assertEquals("right, " + offset, Color.GREEN, drawn.getPixel(99, 100));
+            }
+            Bitmap next = frame(change[1]);
+            backdrop.showFrame(next, change[1], 0);
+            assertSame("the new one takes over", next, backdrop.heldFrame());
+        }
+    }
+
     @Test
     public void aPendingFrameKeepsTheOneAlreadyUpWhileTheGeometryHolds() {
         Bitmap wallpaper = frame(PORTRAIT);

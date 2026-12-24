@@ -143,9 +143,10 @@ public final class WallpaperBackdropView extends View {
      * <p>A null frame means the capture is still on the blur worker. The frame already held then
      * stays up while it was captured for this same rect — the wallpaper may have changed underneath
      * it, but its geometry has not, so the worst it shows is the previous picture for a frame or
-     * two instead of the misaligned system one. When the rect itself has moved (a rotation, a
-     * resize) the held frame would show as a shifted crop, so the backdrop goes away until the new
-     * frame lands and the system wallpaper carries that one frame.</p>
+     * two instead of the misaligned system one. It stays too when only the cut's margins changed (the
+     * room it keeps to pan, which goes with Android's animations): it still covers this screen, and
+     * behind it there may be nothing but black. On a screen it does not cover (a rotation, a resize)
+     * the backdrop goes away until the new frame lands.</p>
      *
      * <p>{@code crossfade} asks for the swap from whatever is up now to {@code frame} to fade over
      * {@link FrameCrossfade#DURATION_MS} instead of landing on the next draw — the caller already
@@ -156,10 +157,11 @@ public final class WallpaperBackdropView extends View {
                           boolean crossfade) {
         if (frame != null && frame.isRecycled()) frame = null;
         if (frame == null && (mFrame == null || mFrame.isRecycled()
-            || !mFrameRect.equals(frameRect))) {
+            || !mFrameRect.equals(frameRect) && !standsInFor(frameRect))) {
             hide();
             return;
         }
+        mStandsIn = frame == null && !mFrameRect.equals(frameRect);
         if (frame != null && frame != mFrame) {
             if (crossfade && mFrame != null && !mFrame.isRecycled() && mFrameRect.equals(frameRect)) {
                 mPreviousFrame = mFrame;
@@ -176,6 +178,17 @@ public final class WallpaperBackdropView extends View {
         updateDestRect();
         setVisibility(VISIBLE);
         invalidate();
+    }
+
+    /** The frame held was cut with other margins than the one on its way: it pans no further than it reaches. */
+    private boolean mStandsIn;
+
+    /** Whether the frame held covers the screen {@code frameRect} is cut for, the same way up. */
+    private boolean standsInFor(@NonNull Rect frameRect) {
+        View root = getRootView();
+        return mFrameRect.width() > mFrameRect.height() == frameRect.width() > frameRect.height()
+            && root.getWidth() > 0 && root.getHeight() > 0
+            && mFrameRect.contains(0, 0, root.getWidth(), root.getHeight());
     }
 
     /**
@@ -470,6 +483,11 @@ public final class WallpaperBackdropView extends View {
         // frame is wider than the screen by the offset's whole travel, so no edge ever shows.
         float offsetPx = mParallax == null ? 0f : mParallax.offsetPx();
         float offsetYPx = mParallax == null ? 0f : mParallax.offsetYPx();
+        if (mStandsIn) {
+            View root = getRootView();
+            offsetPx = Math.max(mFrameRect.left, Math.min(offsetPx, mFrameRect.right - root.getWidth()));
+            offsetYPx = Math.max(mFrameRect.top, Math.min(offsetYPx, mFrameRect.bottom - root.getHeight()));
+        }
         int save = canvas.save();
         canvas.translate(-offsetPx, -offsetYPx);
         if (fading) {
