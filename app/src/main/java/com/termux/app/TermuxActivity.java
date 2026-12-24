@@ -27299,6 +27299,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         mKeyboardMoveTicker = ticker;
         ticker.start();
+        // The reveal it starts from is on screen already: the first frame is the first step.
+        ticker.setCurrentPlayTime(Math.min(duration, frameMs()));
+    }
+
+    /** How long one frame of the screen lasts, ms. */
+    private long frameMs() {
+        android.view.Display display = getWindow().getDecorView().getDisplay();
+        float hz = display == null ? 0f : display.getRefreshRate();
+        return Math.round(1000f / (hz > 0f ? hz : 60f));
     }
 
     private void stopKeyboardMoveTicker() {
