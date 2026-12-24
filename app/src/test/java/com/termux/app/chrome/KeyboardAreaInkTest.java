@@ -100,6 +100,22 @@ public class KeyboardAreaInkTest {
         assertTrue(OnGlass.ratio(letters.ink, letters.surface) >= OnGlass.TARGET_LARGE_TEXT);
     }
 
+    /**
+     * Letters beside Home on a dark wallpaper are pale, and leave the page's own ink alone: they
+     * used to vote in it, and Home's clock turned dark in the light theme.
+     */
+    @Test
+    public void lettersOnTheWallpaperLeaveHomesCardsAlone() {
+        ink.setFrontHome(() -> true);
+        ink.voteDock(LIGHT_BASE);
+        OnGlass.Resolution letters = GlassInk.wallpaperInk(ink, GlassBackdropCache.Band.AZ_STRIP,
+            AZ_RECT, DARK_INK, PALE_INK, OnGlass.TARGET_LARGE_TEXT);
+
+        assertTrue(pale(letters.ink));
+        assertTrue(OnGlass.ratio(letters.ink, letters.surface) >= OnGlass.TARGET_LARGE_TEXT);
+        assertEquals(ChromeInk.Polarity.DARK_INK, ink.widgetPolarity());
+    }
+
     /** The dock's opacity moves: the face is told again and the letters re-chosen on it. */
     @Test
     public void anOpacityChangeReChoosesTheLetters() {

@@ -2373,6 +2373,17 @@ public final class ChromeInk {
         return mPolarity;
     }
 
+    /**
+     * The Dock's vote in the chrome's polarity. It chooses its own ink ({@code
+     * controlbar.ControlBarLegibility}), so it asks no question of its band; {@code face} is what
+     * its content stands on, transparent for none yet.
+     */
+    public void voteDock(@ColorInt int face) {
+        if (Color.alpha(face) == 0) return;
+        readMode();
+        vote(GlassBackdropCache.Band.DOCK, OnGlass.opaque(face));
+    }
+
     /** The hysteresis both polarities share: {@code current} holds until the other wins by the margin. */
     @NonNull
     private static Polarity decide(@Nullable Polarity current, @ColorInt int mean) {

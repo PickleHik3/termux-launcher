@@ -11596,6 +11596,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return null;
         }
         int[] candidates = resolveAzInkCandidates();
+        if (azLettersOnWallpaper()) {
+            return GlassInk.wallpaperInk(mChrome.ink(), GlassBackdropCache.Band.AZ_STRIP, mAzGlassRect,
+                candidates[0], candidates[1], OnGlass.TARGET_LARGE_TEXT);
+        }
         // The strip draws no glass of its own — its background is transparent, see
         // applyAzScrubRowOverlayLayering — so a veil it asked for would be drawn by nobody.
         return GlassInk.bareBandInk(mChrome.ink(), GlassBackdropCache.Band.AZ_STRIP, mAzGlassRect,
@@ -26853,6 +26857,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         java.util.List<Integer> homeIds = wallPages().homePageIdsForRepository();
         int face = com.termux.app.controlbar.ControlBarLegibility.face(store, page, left, upper, right,
             bottom, lookHere, wallpaperPanAtRestPx(here, homeIds), measure);
+        if (below == 0) mChrome.ink().voteDock(face);
         // Every Home page a swipe from here can reach is measured once at rest, before its first
         // crossing, so the crossing blends two kept faces (ADR 0029 section 9), each at its own
         // place on a panning wallpaper.
