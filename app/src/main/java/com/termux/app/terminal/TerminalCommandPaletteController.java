@@ -260,6 +260,8 @@ public final class TerminalCommandPaletteController
     private final Rect mScratchRect = new Rect();
     private final int[] mLocation = new int[2];
     private final RectF mSeed = new RectF();
+    /** How tall the Dock is that the card grows out of; NaN for any other seed ({@link #resolveSeed}). */
+    private float mSeedBarHeight = Float.NaN;
     /** Whether this show's seed is the space bar, rather than the bar or the terminal's foot. */
     private boolean mSeedFromSpaceBar;
     private final RectF mFrame = new RectF();
@@ -786,7 +788,7 @@ public final class TerminalCommandPaletteController
         // The height channel tracks a result count that can keep nudging it, and anything that
         // leaves it in motion would otherwise pin the blur pane open over the space bar, since
         // the pane is clipped to the collapsed frame and the seed frame is the space bar.
-        if (!mOpen && mProgress.value < 0.002f) {
+        if (!mOpen && mProgress.value < CommandPaletteShape.GONE_AT) {
             mProgress.reset(0f);
             mHeight.reset(mHeight.target);
             applyFrame();
@@ -928,20 +930,32 @@ public final class TerminalCommandPaletteController
         // The glass never reaches above its room, on any frame of its spring.
         float openTop = Float.isNaN(mBarRoomTop) ? openBottom - mHeight.value
             : Math.max(mBarRoomTop, openBottom - mHeight.value);
+        // Out of the Dock's place: the card's own sides and foot from the first frame, and its top
+        // rises from the Dock's height. Its glass stands still, and its words keep their places.
+        boolean fromBar = !Float.isNaN(mSeedBarHeight);
+        if (fromBar) {
+            mSeed.set(openLeft, Math.max(openTop, openBottom - mSeedBarHeight), openRight, openBottom);
+        }
         mFrame.set(
             lerp(mSeed.left, openLeft, p),
             lerp(mSeed.top, openTop, p),
             lerp(mSeed.right, openRight, p),
             lerp(mSeed.bottom, openBottom, p));
         // Open radius follows the Menus and dialogs surface's Corners, never past a pill.
-        mCurrentRadius = CommandPaletteShape.radiusPx(dp(CommandPaletteShape.SEED_RADIUS_DP),
-            mOpenRadiusPx, p, mFrame.height());
+        mCurrentRadius = CommandPaletteShape.radiusPx(
+            fromBar ? mOpenRadiusPx : dp(CommandPaletteShape.SEED_RADIUS_DP), mOpenRadiusPx, p, mFrame.height());
         // No platform elevation shadow. The caster would be this full-screen glass pane, and the
         // shadow it produced was a flat 8dp band under the bottom edge with square ends that
         // ignored the rounded corners and cut off hard instead of falling off. CommandPaletteView
         // draws the shadow itself, outside the frame, following the same animated rounded rect.
         mGlass.setElevation(0f);
-        mView.setFrame(mFrame, mCurrentRadius, ramp(p, BODY_FADE_START, BODY_FADE_END), p);
+        // The glass and the words fade each by itself: together they would be drawn aside first, the
+        // size of the screen. Where the palette draws its own glass, that is one with the words.
+        float shown = CommandPaletteShape.shownAt(p);
+        mGlass.setAlpha(shown);
+        mView.setAlpha(mCardGlass ? 1f : shown);
+        float body = fromBar ? 1f : ramp(p, BODY_FADE_START, BODY_FADE_END);
+        mView.setFrame(mFrame, mCurrentRadius, mCardGlass ? Math.min(body, shown) : body, p);
         mGlass.invalidateOutline();
         if (mCardGlass) {
             mCardGlassRest.set(openLeft, Float.isNaN(mBarRoomTop) ? openBottom - mHeight.target
@@ -980,7 +994,7 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * Seed rect: a Dock in a row's middle; else the rendered space bar when the in-app keyboard is
+     * Seed rect: the card's own foot as tall as a Dock in a row; else the rendered space bar when the in-app keyboard is
      * up; else a space bar-sized rect in a rail's middle, or at the bottom centre of the terminal area.
      */
     private void resolveSeed() {
@@ -1000,8 +1014,13 @@ public final class TerminalCommandPaletteController
         boolean barInARow = mTrmxHost.barOnScreen(mScratchRect)
             && CommandPaletteBarRoom.seedsFromBar(mScratchRect.width(), mHost.getWidth(),
                 mScratchRect.bottom, floatingKeysTopOnScreen());
-        if (barInARow) mSeedFromSpaceBar = false;
-        if (!barInARow && (!again || mSeedFromSpaceBar)
+        mSeedBarHeight = barInARow ? mScratchRect.height() : Float.NaN;
+        if (barInARow) {
+            // Placed with the card, in applyFrame.
+            mSeedFromSpaceBar = false;
+            return;
+        }
+        if ((!again || mSeedFromSpaceBar)
             && mPaletteHost.inAppKeyboardSpaceBarRect(mScratchRect)) {
             mSeedFromSpaceBar = true;
             mSeed.set(mScratchRect.left - mLocation[0], mScratchRect.top - mLocation[1],
@@ -1013,7 +1032,7 @@ public final class TerminalCommandPaletteController
         float height = dp(SEED_HEIGHT);
         float centerX = mHost.getWidth() / 2f;
         float bottom = terminalBottom() - dp(4f);
-        // From the control bar: it sprouts from the bar's middle.
+        // From a rail: it sprouts from the rail's middle.
         if (mTrmxHost.barOnScreen(mScratchRect)) {
             centerX = mScratchRect.exactCenterX() - mLocation[0];
             bottom = mScratchRect.exactCenterY() - mLocation[1] + height / 2f;

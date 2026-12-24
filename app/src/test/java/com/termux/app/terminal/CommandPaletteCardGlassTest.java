@@ -99,6 +99,42 @@ public class CommandPaletteCardGlassTest {
         assertTrue("on the Dock, above the keys", seed.bottom < f.trmx.bar.bottom - at[1] + 1f);
     }
 
+    /**
+     * From a Dock in a row the card keeps its own sides, foot and glass and only its top moves; it
+     * fades with that, so nothing of it stands blank over the Dock or blinks off at the end.
+     */
+    @Test
+    public void aCardFromTheDockMovesItsTopAloneAndFadesAwayWhole() {
+        Fixture f = new Fixture();
+        f.trmx.material = new CommandPaletteTrmxHost.Material(0xFF202020, 20, 0, 26f);
+        f.trmx.bar.bottom = f.trmx.bar.top + 60;
+        f.palette.toggle();
+        android.graphics.RectF frame = ReflectionHelpers.getField(f.palette, "mFrame");
+        android.graphics.RectF first = new android.graphics.RectF(frame);
+        android.graphics.RectF glass =
+            new android.graphics.RectF(ReflectionHelpers.<android.graphics.RectF>getField(f.palette, "mCardGlassBounds"));
+        assertEquals("not there yet", 0f, f.glass.getAlpha(), 0f);
+        long t = 1_000_000_000L;
+        for (int i = 0; i < 90; i++) {
+            f.palette.doFrame(t += 11_000_000L);
+            assertEquals(first.left, frame.left, 0.5f);
+            assertEquals(first.right, frame.right, 0.5f);
+            assertEquals(first.bottom, frame.bottom, 0.5f);
+            assertEquals("its glass stands still", glass, ReflectionHelpers.getField(f.palette, "mCardGlassBounds"));
+        }
+        assertEquals(1f, f.glass.getAlpha(), 0f);
+        assertTrue("it rose", frame.top < first.top - 10f);
+        f.palette.toggle();
+        float alpha = 1f;
+        for (int i = 0; i < 90 && f.glass.getVisibility() == View.VISIBLE; i++) {
+            alpha = f.glass.getAlpha();
+            f.palette.doFrame(t += 11_000_000L);
+            assertTrue("never back up", f.glass.getAlpha() <= alpha + 1e-4f);
+        }
+        assertEquals(View.INVISIBLE, f.glass.getVisibility());
+        assertTrue("faint when it goes: " + alpha, alpha < 0.15f);
+    }
+
     /** A host with a bar on screen and a glass to give, recording what it lets go. */
     private static final class GlassHost implements CommandPaletteTrmxHost, CommandPaletteGlass.Source {
         Rect bar;
