@@ -414,6 +414,45 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertFalse(pane.isSelectingText());
     }
 
+    /** A program's clipboard question and its notifications go by the shell the user looks at. */
+    @Test
+    public void theShellInFrontIsTheFocusedPaneOfTheWorkspaceInFront() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop =
+            trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        ReflectionHelpers.setField(mActivity, "mIsVisible", true);
+        com.termux.app.terminal.TerminalHost host =
+            ReflectionHelpers.callInstanceMethod(mActivity, "terminalHost");
+        assertNull("Home, with nothing focused", host.shellInFront());
+
+        com.termux.terminal.TerminalSession shell = runningShell();
+        assertTrue(desktop.adoptShell(shell, true));
+
+        assertSame(shell, host.shellInFront());
+        ReflectionHelpers.setField(mActivity, "mIsVisible", false);
+        assertNull("the launcher is behind another app", host.shellInFront());
+    }
+
+    /** A shell the service holds, with no process: a JVM test has no code for one. */
+    private com.termux.terminal.TerminalSession runningShell() {
+        com.termux.terminal.TerminalSession shell = new com.termux.terminal.TerminalSession("sh", "/",
+            new String[0], new String[0], 100, null);
+        shell.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
+        com.termux.shared.termux.shell.TermuxShellManager shells =
+            com.termux.shared.termux.shell.TermuxShellManager.init(
+                org.robolectric.RuntimeEnvironment.getApplication());
+        TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
+        shells.mTermuxSessions.add(ReflectionHelpers.callConstructor(
+            com.termux.shared.termux.shell.command.runner.terminal.TermuxSession.class,
+            ReflectionHelpers.ClassParameter.from(com.termux.terminal.TerminalSession.class, shell),
+            ReflectionHelpers.ClassParameter.from(com.termux.shared.shell.command.ExecutionCommand.class,
+                new com.termux.shared.shell.command.ExecutionCommand(1)),
+            ReflectionHelpers.ClassParameter.from(
+                com.termux.shared.termux.shell.command.runner.terminal.TermuxSession.TermuxSessionClient.class, null),
+            ReflectionHelpers.ClassParameter.from(boolean.class, false)));
+        ReflectionHelpers.setField(mActivity, "mTermuxService", service);
+        return shell;
+    }
+
     /** What the keyboard remembers across a restart, as the activity's store holds it. */
     private KeyboardOwnerPrefs ownerStore() {
         return new KeyboardOwnerPrefs(mActivity);

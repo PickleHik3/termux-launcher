@@ -27400,6 +27400,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mTilingDesktop == null || !mIsVisible ? null : mTilingDesktop.seenShell();
     }
 
+    /** The shell the user is looking at, a Float focused on Home included; or null. */
+    @Nullable
+    private TerminalSession shellInFront() {
+        if (mTilingDesktop == null || !mIsVisible) return null;
+        // The AI page holds none of Home's Floats.
+        if (!mTilingDesktop.isWorkspaceInFront()
+            && !mPages.isCommitted(com.termux.app.page.PageKind.HOME)) return null;
+        return mTilingDesktop.frontShell();
+    }
+
     /**
      * Hand output from {@code session} to Shell watch, and let the terminal's app search read its
      * word again.
@@ -32883,8 +32893,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mPaneWallController == null || mPaneWallController.isTerminalOnScreen();
         }
 
-        @Override public boolean isTerminalShowing() {
-            return mPaneWallController != null && mPaneWallController.isTerminalShowing();
+        @Override @Nullable public TerminalSession shellInFront() {
+            return TermuxActivity.this.shellInFront();
         }
 
         @Override public void showTerminalActionHint(@NonNull String toolName) {

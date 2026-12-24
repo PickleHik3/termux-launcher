@@ -58,8 +58,7 @@ public class ClipboardReadConsentTest {
         ClipboardReadConsent.Callback callback;
 
         @Override public boolean isReadSettingOn() { return settingOn; }
-        @Override public boolean isTerminalShowing() { return visible; }
-        @Override public Object frontSession() { return front; }
+        @Override public Object frontSession() { return visible ? front : null; }
         /** When set, names wait in {@link #pendingNames} until the test hands them over. */
         boolean deferNames;
         final List<Runnable> pendingNames = new ArrayList<>();

@@ -97,7 +97,7 @@ public final class ShellSignals {
         }
 
         @Nullable @Override public Object frontPane() {
-            return mHost.isVisible() && mHost.isTerminalShowing() ? mHost.currentSession() : null;
+            return mHost.shellInFront();
         }
 
         @NonNull @Override public String windowKey(@NonNull Object pane) {
@@ -143,7 +143,7 @@ public final class ShellSignals {
     public boolean notify(@NonNull TerminalSession session, @NonNull KittyNotification notification) {
         mHost.noteShellAttention(session);
         boolean visible = mHost.isVisible();
-        boolean terminalShowing = visible && mHost.isTerminalShowing();
+        boolean terminalShowing = mHost.shellInFront() != null;
         if (!TerminalNoticePolicy.occasionAllows(notification.getOccasion(), visible, terminalShowing))
             return false;
         if (mNotifier.kitty(session, notification)) return true;
