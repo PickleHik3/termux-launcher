@@ -19,19 +19,6 @@ public final class TrmxWall {
 
     private TrmxWall() {}
 
-    /** Whether the wall lays out a page of {@code kind}: under Trmx only Home's (the AI page off). */
-    public static boolean laysOut(@Nullable PageKind kind, boolean trmx) {
-        return laysOut(kind, trmx, false);
-    }
-
-    /**
-     * Whether the wall lays out a page of {@code kind}: under Trmx Home's, and the Assistant page
-     * while the AI page ({@code aiPage}) is on.
-     */
-    public static boolean laysOut(@Nullable PageKind kind, boolean trmx, boolean aiPage) {
-        return !trmx || kind == PageKind.HOME || (aiPage && kind == PageKind.ASSISTANT);
-    }
-
     /**
      * The id the AI page's cell goes by: the wall's own Assistant page when it has one (its chats
      * are the Assistant's either way, ADR 0022), else a kind id of the wall's. Nothing is written

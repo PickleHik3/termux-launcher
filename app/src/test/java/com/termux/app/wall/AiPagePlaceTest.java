@@ -2,17 +2,11 @@ package com.termux.app.wall;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import com.termux.app.assistant.AssistantEntry;
-import com.termux.app.look.WallPagesMigration;
-import com.termux.app.page.PageKind;
 
 import org.junit.Test;
 
@@ -22,108 +16,48 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The AI page's place: what the chrome reads (the wall's answer, not the setting's), and every
- * way in on either desktop: under Trmx the page or the offer to turn it on (ADR 0043); with
- * Trmx off v1's page, added after Home 1 with Undo when there is none (ADR 0022).
+ * The AI page's place: what the chrome reads (the wall's answer, not the setting's), and the way
+ * in: the page, or the offer to turn it on (ADR 0043).
  */
 public class AiPagePlaceTest {
 
-    /** A wall the place edits for real; only the view and the asks are faked. */
+    /** A wall that lays the page out while the setting is on. */
     private static final class FakeHost implements AiPagePlace.Host {
         final List<String> calls = new ArrayList<>();
-        boolean trmx;
         boolean settingOn;
         /** Whether the wall lays the page out with the setting on (false: Use as Terminal only). */
         boolean wallShowsWhenOn = true;
-        WallPages pages;
-        int current;
-        int wentTo = -2;
-        boolean animated;
-        Runnable undo;
+        boolean front;
         Runnable offered;
-        int shown;
-        boolean refuseAdd;
 
-        FakeHost(@NonNull WallPages pages, int current) {
-            this.pages = pages;
-            this.current = current;
+        FakeHost(boolean settingOn) {
+            this.settingOn = settingOn;
         }
 
-        @Override public boolean trmx() { return trmx; }
         @Override public boolean settingOn() { return settingOn; }
         @Override public void turnSettingOn() { calls.add("turnOn"); settingOn = true; }
-        @Override public boolean laidOut() { return assistantId() >= 0; }
-        @Override public boolean inFront() { return laidOut() && current == assistantId(); }
+        @Override public boolean laidOut() { return settingOn && wallShowsWhenOn; }
+        @Override public boolean inFront() { return front; }
         @Override public boolean goToPage(boolean animate) {
             calls.add("goToPage");
             if (!laidOut()) return false;
-            wentTo = assistantId();
-            animated = animate;
-            current = wentTo;
+            front = true;
             return true;
-        }
-        /** Under Trmx a kind id the wall's pages need not hold; v1's stored page otherwise. */
-        private int assistantId() {
-            if (trmx) return settingOn && wallShowsWhenOn ? 99 : -1;
-            WallPages.Page page = pages.assistant();
-            return page == null ? -1 : page.id;
-        }
-        @Nullable @Override public WallPages pages() { return pages; }
-        @Override public int currentPageId() { return current; }
-        @Override public int addPage(int afterId) {
-            if (refuseAdd) return -1;
-            WallPages.Result added = pages.add(PageKind.ASSISTANT,
-                pages.page(afterId) != null ? afterId : WallPages.END, null);
-            if (!added.ok()) return -1;
-            pages = added.pages;
-            return added.page.id;
-        }
-        @Override public void removePage(int id) {
-            WallPages.Result removed = pages.remove(id);
-            if (removed.ok()) pages = removed.pages.commitRemoval(id).pages;
-        }
-        @Override public void goToPageId(int id, boolean animate) {
-            current = id;
-            wentTo = id;
         }
         @Override public void offerToTurnOn(@NonNull Runnable turnOn) {
             calls.add("offer");
             offered = turnOn;
         }
-        @Override public void showAdded(@NonNull Runnable undo) {
-            shown++;
-            this.undo = undo;
-        }
     }
 
-    private static List<Integer> ids(WallPages pages) {
-        List<Integer> out = new ArrayList<>();
-        for (WallPages.Page p : pages.pages()) out.add(p.id);
-        return out;
-    }
-
-    /** Home 1, Home 2, Terminal (ids 1, 2, 3). */
-    private static WallPages wall() {
-        return WallPagesMigration.seed("home", 0, "home", 2);
-    }
-
-    private static FakeHost trmx(boolean on) {
-        FakeHost host = new FakeHost(wall(), 1);
-        host.trmx = true;
-        host.settingOn = on;
-        return host;
-    }
-
-    // ---- under Trmx --------------------------------------------------------------------------
-
-    @Test public void underTrmxWithThePageOnItGoesThere() {
-        FakeHost host = trmx(true);
+    @Test public void withThePageOnItGoesThere() {
+        FakeHost host = new FakeHost(true);
         assertEquals(AiPagePlace.Outcome.WENT, new AiPagePlace(host).open());
         assertEquals(Collections.singletonList("goToPage"), host.calls);
     }
 
-    @Test public void underTrmxWithThePageOffItOffersToTurnItOnAndGoesOnlyWhenTheUserAgrees() {
-        FakeHost host = trmx(false);
+    @Test public void withThePageOffItOffersToTurnItOnAndGoesOnlyWhenTheUserAgrees() {
+        FakeHost host = new FakeHost(false);
         assertEquals(AiPagePlace.Outcome.OFFERED, new AiPagePlace(host).open());
         assertEquals(Collections.singletonList("offer"), host.calls);
         assertFalse(host.settingOn);
@@ -134,7 +68,7 @@ public class AiPagePlaceTest {
 
     /** The tip's tap: on, then the page. */
     @Test public void turnOnAndShowTurnsTheSettingOnThenGoes() {
-        FakeHost host = trmx(false);
+        FakeHost host = new FakeHost(false);
         AiPagePlace place = new AiPagePlace(host);
         place.turnOnAndShow();
         assertEquals(Arrays.asList("turnOn", "goToPage"), host.calls);
@@ -146,10 +80,9 @@ public class AiPagePlaceTest {
      * Terminal only), the pill, the Switcher and Overview offer no AI page and a tap goes nowhere.
      */
     @Test public void theChromeOffersThePageOnlyWhileTheWallLaysItOut() {
-        FakeHost host = trmx(true);
+        FakeHost host = new FakeHost(true);
         host.wallShowsWhenOn = false;
         AiPagePlace place = new AiPagePlace(host);
-        assertTrue("the setting asks for it", place.wanted());
         assertFalse(place.shows());
         assertFalse(place.inFront());
         assertFalse(place.show());
@@ -157,19 +90,11 @@ public class AiPagePlaceTest {
     }
 
     @Test public void theChromeShowsAndLightsThePageWhileItIsLaidOutAndInFront() {
-        AiPagePlace place = new AiPagePlace(trmx(true));
+        AiPagePlace place = new AiPagePlace(new FakeHost(true));
         assertTrue(place.shows());
         assertFalse(place.inFront());
         assertTrue(place.show());
         assertTrue(place.inFront());
-    }
-
-    @Test public void theWallWantsThePageOnlyUnderTrmxWithTheSettingOn() {
-        assertTrue(new AiPagePlace(trmx(true)).wanted());
-        assertFalse(new AiPagePlace(trmx(false)).wanted());
-        FakeHost v1 = new FakeHost(wall(), 1);
-        v1.settingOn = true;
-        assertFalse("v1 reads its stored page, not the setting", new AiPagePlace(v1).wanted());
     }
 
     /** Nothing offers the AI page by itself: no notice on start or after an update. */
@@ -181,80 +106,10 @@ public class AiPagePlaceTest {
         assertFalse(text.contains("trmx_ai_page_nudge"));
     }
 
-    // ---- with Trmx off: v1's page ------------------------------------------------------------
-
-    @Test public void withThePageOnTheWallItGoesThereAnimatedAndAddsNothing() {
-        WallPages.Result added = wall().add(PageKind.ASSISTANT, 1, null);
-        FakeHost host = new FakeHost(added.pages, 3);
-
-        assertEquals(AiPagePlace.Outcome.WENT, new AiPagePlace(host).open());
-
-        assertEquals(added.page.id, host.wentTo);
-        assertTrue(host.animated);
-        assertEquals(0, host.shown);
-        assertSame(added.pages, host.pages);
-    }
-
-    @Test public void withoutOneItIsAddedAfterHomeOneLandedOnAndOffersUndo() {
-        WallPages start = wall();
-        int terminal = start.terminal().id;
-        FakeHost host = new FakeHost(start, terminal);
-        int homeOne = start.homePages().get(0).id;
-
-        assertEquals(AiPagePlace.Outcome.ADDED, new AiPagePlace(host).open());
-
-        WallPages.Page assistant = host.pages.assistant();
-        assertNotNull(assistant);
-        assertEquals(ids(host.pages).indexOf(homeOne) + 1, ids(host.pages).indexOf(assistant.id));
-        assertEquals(assistant.id, host.current);
-        assertEquals(1, host.shown);
-        assertNotNull(host.undo);
-    }
-
-    @Test public void undoTakesThePageOffAndReturnsToWhereThePersonWas() {
-        WallPages start = wall();
-        int terminal = start.terminal().id;
-        FakeHost host = new FakeHost(start, terminal);
-        new AiPagePlace(host).open();
-
-        host.undo.run();
-
-        assertNull(host.pages.assistant());
-        assertEquals(terminal, host.current);
-        assertEquals(ids(start), ids(host.pages));
-    }
-
-    @Test public void withNoHomePageItGoesAfterThePageInFront() {
-        WallPages start = WallPagesMigration.seed("home", 0, "home", 0);
-        assertTrue("a wall with no Home page", start.homePages().isEmpty());
-        int front = start.terminal().id;
-        FakeHost host = new FakeHost(start, front);
-
-        assertEquals(AiPagePlace.Outcome.ADDED, new AiPagePlace(host).open());
-
-        assertEquals(ids(host.pages).indexOf(front) + 1,
-            ids(host.pages).indexOf(host.pages.assistant().id));
-    }
-
-    @Test public void aRefusedAddShowsNoNoticeAndDoesNotMove() {
-        FakeHost host = new FakeHost(wall(), 3);
-        host.refuseAdd = true;
-
+    @Test public void aPageTheWallCannotShowIsAFailedWayIn() {
+        FakeHost host = new FakeHost(true);
+        host.wallShowsWhenOn = false;
         assertEquals(AiPagePlace.Outcome.FAILED, new AiPagePlace(host).open());
-
-        assertEquals(0, host.shown);
-        assertFalse(host.animated);
-        assertNull(host.pages.assistant());
-    }
-
-    @Test public void beforeTheWallIsBuiltNothingIsAdded() {
-        FakeHost host = new FakeHost(wall(), 3);
-        WallPages before = host.pages;
-        host.pages = null;
-        assertEquals(AiPagePlace.Outcome.FAILED, new AiPagePlace(host).open());
-        assertEquals(0, host.shown);
-        host.pages = before;
-        assertNull(host.pages.assistant());
     }
 
     @Test public void theActionNameCarriesThePackageNotALiteral() {

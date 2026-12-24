@@ -43,7 +43,6 @@
     <string name="appearance_row_label_size">Label size</string>
     <string name="appearance_row_two_line">Two-line labels</string>
     <string name="appearance_row_label_shadow">Label shadow</string>
-    <string name="appearance_row_page_transition">Transition</string>
     <string name="appearance_row_folders">Folders</string>
     <!-- The Match rows: copy the other screen's layout and glass onto this one. -->
     <!-- The Match row's button: Copy, then Undo while the copy can be taken back. -->

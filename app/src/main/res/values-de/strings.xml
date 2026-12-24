@@ -2118,10 +2118,6 @@
     <string name="palette_category_home">Home</string>
     <string name="palette_category_linux_apps">Linux-Apps</string>
     <string name="palette_category_windows">Fenster</string>
-    <string name="palette_home_open_terminal">Terminal hier öffnen</string>
-    <string name="palette_home_open_terminal_hint">Ein Terminal, das über dieser Seite schwebt</string>
-    <string name="palette_home_go_to_terminal">Zum Terminal</string>
-    <string name="palette_home_go_to_terminal_hint">Zu deinen Fenstern wechseln</string>
     <string name="dock_drawer_tile">Alle Apps</string>
     <string name="dock_command_palette_tile">Befehlspalette</string>
     <string name="dock_float_terminal_tile">Neues schwebendes Terminal</string>
@@ -2129,8 +2125,6 @@
     <string name="minimised_pill_description">%1$s zurückholen</string>
     <string name="minimised_pill_unnamed">minimiertes Fenster</string>
     <string name="palette_home_add_widget_hint">Ein Widget auf dieser Seite platzieren</string>
-    <string name="palette_jump_window">Fenster %1$d</string>
-    <string name="palette_jump_window_current">Fenster %1$d · aktuell</string>
     <string name="palette_window_row">Workspace %1$d</string>
     <string name="palette_window_row_current">Workspace %1$d · vorn</string>
     <string name="palette_window_in_workspace">%1$s · Workspace %2$d</string>

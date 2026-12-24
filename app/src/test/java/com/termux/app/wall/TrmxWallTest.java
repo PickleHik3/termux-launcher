@@ -2,7 +2,6 @@ package com.termux.app.wall;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import com.termux.app.look.WallPagesMigration;
 import com.termux.app.page.PageKind;
@@ -38,26 +37,6 @@ public class TrmxWallTest {
         assertEquals(0f, WallCanvas.anchoredPanPx(0f, 2, 0, 100, 60), 1e-4f);
         assertEquals(0f, WallParallax.pageFraction(0f, count), 1e-4f);
         assertEquals(1f, WallParallax.pageFraction(2f, count), 1e-4f);
-    }
-
-    @Test public void underTrmxOnlyHomePagesAreLaidOut() {
-        assertTrue(TrmxWall.laysOut(PageKind.HOME, true));
-        assertFalse(TrmxWall.laysOut(PageKind.TERMINAL, true));
-        assertFalse(TrmxWall.laysOut(PageKind.DISPLAY, true));
-        assertFalse(TrmxWall.laysOut(PageKind.ASSISTANT, true));
-    }
-
-    @Test public void withTheSwitchOffEveryPageIsLaidOut() {
-        for (PageKind kind : PageKind.values()) assertTrue(kind.name(), TrmxWall.laysOut(kind, false));
-    }
-
-    @Test public void theAssistantPageIsLaidOutUnderTrmxOnlyWhileTheAiPageIsOn() {
-        assertTrue(TrmxWall.laysOut(PageKind.ASSISTANT, true, true));
-        assertFalse(TrmxWall.laysOut(PageKind.ASSISTANT, true, false));
-        assertTrue(TrmxWall.laysOut(PageKind.HOME, true, true));
-        // The AI page brings no Terminal or Display page back.
-        assertFalse(TrmxWall.laysOut(PageKind.TERMINAL, true, true));
-        assertFalse(TrmxWall.laysOut(PageKind.DISPLAY, true, true));
     }
 
     @Test public void theAssistantPageIsTheAiPage() {

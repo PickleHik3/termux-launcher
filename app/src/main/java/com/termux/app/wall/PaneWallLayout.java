@@ -2408,12 +2408,6 @@ public final class PaneWallLayout extends ViewGroup
         if (onScreen && !wasOnScreen && !isInLayout()) view.requestLayout();
     }
 
-    /** The wall gives its pages no scale of their own: the sink's is not the glass's to answer. */
-    @Override
-    public float glassPoseScale(@NonNull View page) {
-        return 1f;
-    }
-
     // ---- Layout ----------------------------------------------------------------------------
 
     /**

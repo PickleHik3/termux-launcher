@@ -29,12 +29,12 @@ import java.util.List;
  * Trmx's glass in the glass service (ADR 0021, 0029, 0031 section 2, 0040): every surface that
  * wears Trmx's glass (the control bar, its full-screen pill and reading card, the sheets) is an
  * entry of the registry for as long as its view is in the window, so it records what is beneath
- * it, windows and pages included, and blurs that, as v1's dock and panels do.
+ * it, windows and pages included, and blurs that.
  *
  * <ul>
  *   <li>The chrome (the control bar, the keyboard, the sheets) joins the glass service as its
  *   wearer ({@link GlassHandle}): the service names it and stands it in the layer its view stands
- *   in, at the Dock's priority, one place per view. v1's dock stands down under Trmx.</li>
+ *   in, at the Dock's priority, one place per view.</li>
  *   <li>Every window's glass is an entry too ({@link #paneElement}), at the tiles' or the
  *   Floats' priority (live pane residency): granted Live, it draws by the route the desktop
  *   set at rest, the stored frame at the same strength on the parity route (no recorder, no

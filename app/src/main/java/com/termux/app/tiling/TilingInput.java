@@ -41,7 +41,7 @@ public final class TilingInput {
     private TilingInput() {}
 
     /**
-     * The command action {@code tool} is while the tiling desktop is on; NONE for one the desktop
+     * The desktop's command for action {@code tool}; NONE for one the desktop
      * leaves to the rest of the app. A retired id runs as its successor ({@link ToolAliases}). On
      * Home the stack takes only what has a meaning there: a new pane or window (each opens a
      * Workspace), Split, the steps down, and a Home Float's float and pin.

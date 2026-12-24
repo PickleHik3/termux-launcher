@@ -84,7 +84,7 @@ public final class SheetsController {
 
         /** A new activity half of each sheet's seam, made when that sheet is first built. */
         @NonNull com.termux.app.terminal.TerminalCommandPaletteController.Host newCommandPaletteHost();
-        /** What the palette asks of the Trmx desktop; the no-op one off Trmx and in tests. */
+        /** What the palette asks of the desktop; the no-op one in tests. */
         @NonNull default com.termux.app.terminal.CommandPaletteTrmxHost newPaletteTrmxHost() {
             return com.termux.app.terminal.CommandPaletteTrmxHost.NONE;
         }
@@ -133,8 +133,8 @@ public final class SheetsController {
         /** The chrome renderer's glass builder ({@code mChrome.glass()}). */
         @NonNull com.termux.app.chrome.GlassSurfaceFactory chromeGlass();
         /**
-         * A sheet card's glass under Trmx (the sheets' glass of the worn Look) at
-         * {@code cornerRadiusPx}; null with Trmx off, where the card wears v1's sheet glass.
+         * A sheet card's glass (the sheets' glass of the worn Look) at {@code cornerRadiusPx};
+         * null where there is none to give, and the card wears the solid sheet fill.
          */
         @Nullable android.graphics.drawable.Drawable trmxSheetSurface(float cornerRadiusPx);
         float dpToPx(float dp);
@@ -534,7 +534,7 @@ public final class SheetsController {
         if (mCommandPalette == null) {
             mCommandPalette = new com.termux.app.terminal.TerminalCommandPaletteController(
                 mHost.newCommandPaletteHost());
-            // Installed from the start: what the palette opens over (the Trmx desktop or v1's wall).
+            // Installed from the start: what the palette opens over.
             mCommandPalette.setTrmxHost(mHost.newPaletteTrmxHost());
         }
         return mCommandPalette;

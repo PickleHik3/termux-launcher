@@ -116,7 +116,7 @@ final class CommandPaletteBarRoom {
     }
 
     /**
-     * The glass's side gap: under Trmx ({@code marginPx} not NaN) the drawer's and the palette's
+     * The glass's side gap: with {@code marginPx} read (not NaN) the drawer's and the palette's
      * one {@link com.termux.app.launcher.drawer.SheetSideGap} (Margin, never less than the Dock's
      * air beside the bar at {@code barLeft}..{@code barRight}); else {@code fallbackPx}.
      */
