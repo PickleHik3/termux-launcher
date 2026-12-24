@@ -21575,7 +21575,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 MotionLog.log("back-key", "action=" + event.getAction() + " took=router");
             return true;
         }
+        // Asked first: the key may move the focus.
+        boolean typesNothing = focusTypesNothing();
         boolean took = super.dispatchKeyEvent(event);
+        // The Dock or a widget in focus leaves a typed key: Home's typing and an open search take it.
+        if (!took && typesNothing && event.getKeyCode() != KeyEvent.KEYCODE_BACK)
+            took = offerKeyToOverlays(event);
         // DIAG(back-path): who held the focus and whether the view tree spent Back; revert before merge.
         if (MotionLog.enabled && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             View focus = getCurrentFocus();
@@ -21797,7 +21802,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (route == com.termux.app.x11.DisplayViewFocus.Route.TERMINAL)
             return terminal.dispatchKeyEvent(event);
-        // No terminal to type into: the overlays, in the order a terminal would offer them.
+        return offerKeyToOverlays(event);
+    }
+
+    /** Whether the focus is on a view that is not typed into: no terminal, display or text field. */
+    private boolean focusTypesNothing() {
+        View focus = getCurrentFocus();
+        return focus != null && !(focus instanceof TerminalView)
+            && !(focus instanceof com.termux.x11.LorieView) && !focus.onCheckIsTextEditor();
+    }
+
+    /** A key with no terminal to type into: the overlays, in the order a terminal would offer them. */
+    private boolean offerKeyToOverlays(@NonNull KeyEvent event) {
         int keyCode = event.getKeyCode();
         if (event.getAction() == KeyEvent.ACTION_UP) return mOverlays.consumeKeyUp(keyCode);
         if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
