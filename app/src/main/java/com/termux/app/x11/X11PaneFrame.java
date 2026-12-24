@@ -105,6 +105,8 @@ public final class X11PaneFrame extends PaneContentFrame
          * see it. Everything else is the display's.
          */
         default boolean consumeLauncherKey(@NonNull android.view.KeyEvent event) { return false; }
+        /** The display's picture came into sight: only a view in sight can take the key focus. */
+        default void onDisplayShown() { }
     }
 
     /** Told about a tap that landed on the display's own picture, or a touch that became a gesture. */
@@ -896,7 +898,10 @@ public final class X11PaneFrame extends PaneContentFrame
      * holding no screen-sized buffer.</p>
      */
     private void applyDisplaySurfaceVisibility() {
-        if (mDisplay != null) mDisplay.setVisibility(displaySurfaceVisibility());
+        if (mDisplay == null) return;
+        int was = mDisplay.getVisibility();
+        mDisplay.setVisibility(displaySurfaceVisibility());
+        if (was != VISIBLE && mDisplay.getVisibility() == VISIBLE && mHost != null) mHost.onDisplayShown();
     }
 
     /**

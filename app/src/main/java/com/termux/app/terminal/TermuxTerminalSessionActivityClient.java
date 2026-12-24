@@ -692,12 +692,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                     return preferences != null && preferences.isOsc52ClipboardReadEnabled();
                 }
 
-                @Override public boolean isTerminalShowing() {
-                    return mHost.isVisible() && mHost.isTerminalShowing();
-                }
-
                 @Nullable @Override public Object frontSession() {
-                    return mHost.currentSession();
+                    return mHost.shellInFront();
                 }
 
                 @Override public void resolveProgramName(@NonNull Object session,
@@ -818,9 +814,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 if (finished != null) panes.setPaneFinished(session, finished);
             }
         }
-        boolean inFront = mHost.isVisible() && mHost.isTerminalShowing()
-            && session == mHost.currentSession();
-        if (inFront) return;
+        if (session == mHost.shellInFront()) return;
         long now = android.os.SystemClock.uptimeMillis();
         TerminalEmulator emulator = session.getEmulator();
         for (com.termux.terminal.ProgramStatus record : raised) {

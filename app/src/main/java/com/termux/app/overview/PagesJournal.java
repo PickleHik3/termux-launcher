@@ -85,6 +85,8 @@ public final class PagesJournal implements EditJournal.Domain {
         @NonNull java.util.List<Step> covers = java.util.Collections.emptyList();
         /** Under a Revert that took this step back: there is nothing of it to take now. */
         boolean taken;
+        /** {@link PagesJournal#mStandIn} before a Revert. */
+        int standIn = -1;
 
         Step(Kind kind, int id, int number) {
             this.kind = kind;
@@ -112,10 +114,12 @@ public final class PagesJournal implements EditJournal.Domain {
     private static final class Parked {
         final StepStack<Step> steps;
         final Map<Integer, Integer> putBack;
+        final int standIn;
 
-        Parked(StepStack<Step> steps, Map<Integer, Integer> putBack) {
+        Parked(StepStack<Step> steps, Map<Integer, Integer> putBack, int standIn) {
             this.steps = steps;
             this.putBack = putBack;
+            this.standIn = standIn;
         }
     }
 
@@ -126,6 +130,11 @@ public final class PagesJournal implements EditJournal.Domain {
     @NonNull private final StepStack<Step> mSteps = new StepStack<>();
     /** A Home page that went and came back: its wall id before it went, to the one it has now. */
     @NonNull private final Map<Integer, Integer> mPutBack = new HashMap<>();
+    /**
+     * The wall id of an added page that stayed as its step was taken back, Home having no other: it
+     * goes once Home has one again. -1 for none.
+     */
+    private int mStandIn = -1;
     /** Added Workspaces whose first pane had not arrived when the step was made. */
     @NonNull private final java.util.List<Step> mPending = new java.util.ArrayList<>();
     /** The last Revert stopped at an added Home page, which goes only once nothing stands on it. */
@@ -147,6 +156,7 @@ public final class PagesJournal implements EditJournal.Domain {
         mSteps.clear();
         mPutBack.clear();
         mPending.clear();
+        mStandIn = -1;
         // Edit mode leaving for a rebuild detaches after parking: the parked steps stay for the
         // rebuilt window's attach, which takes them or lets them go.
         if (journal == null) return;
@@ -155,6 +165,7 @@ public final class PagesJournal implements EditJournal.Domain {
         if (parked != null && journal.awaits(EditJournal.DOMAIN_PAGES)) {
             mSteps.copyFrom(parked.steps);
             mPutBack.putAll(parked.putBack);
+            mStandIn = parked.standIn;
         }
         journal.register(this);
     }
@@ -162,7 +173,7 @@ public final class PagesJournal implements EditJournal.Domain {
     /** The window is being rebuilt under edit mode: the steps wait for the rebuilt window's domain. */
     public void park() {
         sParked = mJournal != null && !(mSteps.isEmpty() && mPutBack.isEmpty())
-            ? new Parked(mSteps.copy(), new HashMap<>(mPutBack)) : null;
+            ? new Parked(mSteps.copy(), new HashMap<>(mPutBack), mStandIn) : null;
     }
 
     public void addedHomePage(int index) {
@@ -249,9 +260,13 @@ public final class PagesJournal implements EditJournal.Domain {
         if (step.taken) return true;
         switch (step.kind) {
             case ADD_HOME: {
-                // Home needs a page: one that is alone is as good as gone.
+                if (alone(step)) {
+                    // Home needs a page: this one is as good as gone.
+                    mStandIn = idNow(step.id);
+                    return true;
+                }
                 int now = mOps.homePageIndex(idNow(step.id));
-                return now < 0 || alone(step) || mOps.removeEmptyHomePage(now);
+                return now < 0 || mOps.removeEmptyHomePage(now);
             }
             case ADD_WORKSPACE: {
                 resolve(step);
@@ -262,8 +277,10 @@ public final class PagesJournal implements EditJournal.Domain {
             }
             case REVERT: {
                 // One that could not be made again has nothing to take back.
+                int stood = mStandIn;
                 for (int i = step.undone.size() - 1; i >= 0; i--) makeAgain(step.undone.get(i));
                 for (Step covered : step.covers) covered.taken = false;
+                dropSince(stood, step.standIn);
                 return true;
             }
             default:
@@ -302,6 +319,14 @@ public final class PagesJournal implements EditJournal.Domain {
         if (step.pane == 0) mPending.add(step);
     }
 
+    /** The stand-in {@code stood} goes, Home having another page again, unless it was {@code before} the Revert too. */
+    private void dropSince(int stood, int before) {
+        int id = stood < 0 ? -1 : idNow(stood);
+        int now = id < 0 || before >= 0 && idNow(before) == id || takesBack(id) ? -1 : mOps.homePageIndex(id);
+        if (now < 0 || mOps.homePageCount() < 2 || !mOps.removeEmptyHomePage(now)) return;
+        if (mStandIn >= 0 && idNow(mStandIn) == id) mStandIn = before;
+    }
+
     private void toNumber(int now, int at) {
         int to = Math.max(1, Math.min(at, mOps.workspaceCount()));
         if (now > 0 && now != to) mOps.moveWorkspace(now, to);
@@ -320,12 +345,14 @@ public final class PagesJournal implements EditJournal.Domain {
     @Override public boolean revertAsStep() {
         java.util.List<Undone> undone = new java.util.ArrayList<>();
         java.util.List<Step> covers = new java.util.ArrayList<>();
+        int standIn = mStandIn;
         boolean all = takeStanding(undone, covers);
         if (covers.isEmpty()) return all;
         // What went back is a step of its own, those that refused still stand.
         Step revert = new Step(Kind.REVERT, -1, 0);
         revert.undone = undone;
         revert.covers = covers;
+        revert.standIn = standIn;
         record(revert);
         return all;
     }

@@ -157,6 +157,28 @@ public class DisplayPageFrontTest {
         assertEquals(1, host.systemKeyboardsHidden);
     }
 
+    /** The launcher's stop let the view go, and no landing follows its return. */
+    @Test
+    public void backFromAnotherAppTheDisplayInFrontIsAttachedAndHasTheKeys() {
+        display.resume();
+        assertEquals(1, host.link.attaches);
+        assertEquals(1, host.view.focusAsks);
+    }
+
+    @Test
+    public void backFromAnotherAppADisplayBesideTheWindowInFrontIsAttachedWithoutTheKeys() {
+        host.showing = false;
+        display.resume();
+        assertEquals("a display standing in no window has no picture to take up", 0, host.link.attaches);
+
+        android.app.Activity window = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        window.setContentView(host.view);
+        host.view.focusAsks = 0;
+        display.resume();
+        assertEquals(1, host.link.attaches);
+        assertEquals("the window in front keeps the keys", 0, host.view.focusAsks);
+    }
+
     @Test
     public void displayToDisplayKeepsTheOneView() {
         land(5, PageKind.DISPLAY);

@@ -90,6 +90,20 @@ public final class DisplayPages {
     }
 
     /**
+     * The launcher is on screen again after its stop let the view go: a display standing in a
+     * window takes its picture up, and the keys too when that window is in front.
+     */
+    public void resume() {
+        if (mHost.isDisplayShowing()) {
+            attach();
+            return;
+        }
+        View view = mHost.displayView();
+        Link link = mHost.link();
+        if (view != null && link != null && view.isAttachedToWindow()) link.attachView(view);
+    }
+
+    /**
      * The front left the Display pages: the keys go to the terminal once and the view can no
      * longer take them back; the view lets go of the server once the wall is at rest (it stays
      * attached under the still while the page slides out).

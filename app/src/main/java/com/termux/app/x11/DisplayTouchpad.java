@@ -48,6 +48,10 @@ public final class DisplayTouchpad {
     @Nullable private com.termux.app.window.FirstLayout.Handle mDisplayTouchpadWait;
     /** The pad waited out one layout already: it is attached at the next ask, whatever it finds. */
     private boolean mDisplayTouchpadWaited;
+    /** The keys stand in front of the pad for a layer of the launcher's to be typed into. */
+    private boolean mKeysForTyping;
+    /** The pad comes back after that typing, unless a field of the display's took the focus since. */
+    private boolean mPadAfterTyping;
     /** Set while the frame the touchpad stands in is being raised or lowered for the pad's sake. */
     private boolean mRaisingDisplayFrameKeyboard;
 
@@ -88,12 +92,60 @@ public final class DisplayTouchpad {
         return true;
     }
 
+    /**
+     * The launcher's keys put down by hand, whichever keyboard the display itself is typed with:
+     * the pad comes back where the frame is its own. False when they are the caller's to hide.
+     */
+    public boolean putKeysDownByHand() {
+        TermuxInAppKeyboard keyboard = mHost.inAppKeyboard();
+        boolean touchpadFrame = isDisplayTouchpadFrame();
+        boolean keysUp = keyboard != null && keyboard.isVisible()
+            && (!touchpadFrame || mHost.frameContent().isKeyboardContent());
+        if (!keysUp) return applyDisplayFrameKeyboard(false);
+        if (!touchpadFrame) return false;
+        applyDisplayFrameDecision(mHost.frameContent().onKeyboardIntent(false));
+        return true;
+    }
+
     /** The text-focus policy's own show and hide, which swap the frame's content in mouse mode. */
     public boolean applyDisplayFrameTextFocus(boolean focused) {
         if (mDisplayKeys.applyDisplaySystemKeyboard(focused)) return true;
         if (!isDisplayTouchpadFrame()) return false;
+        if (mKeysForTyping) {
+            mPadAfterTyping = !focused;
+            return true;
+        }
         applyDisplayFrameDecision(mHost.frameContent().onTextFocus(focused));
         return true;
+    }
+
+    /**
+     * A layer of the launcher's over the display (the search, a sheet, a rename, a quick reply)
+     * wants keys to type on: a pad in their frame makes way until {@link #typingEnded}.
+     *
+     * @return whether it did; false where the keys are in front already, or a hardware keyboard
+     *         types instead
+     */
+    public boolean showKeysForTyping() {
+        if (!isDisplayTouchpadFrame() || mHost.frameContent().isKeyboardContent()
+                || mHost.inAppKeyboard().yieldsToHardwareKeyboard()) return false;
+        mKeysForTyping = true;
+        mPadAfterTyping = true;
+        applyDisplayFrameDecision(mHost.frameContent().onTextFocus(true));
+        return true;
+    }
+
+    /** Whether the keys stand in front of the pad for a layer of the launcher's to be typed into. */
+    public boolean areKeysForTyping() {
+        return mKeysForTyping;
+    }
+
+    /** The keys belong to the display again: the pad that made way for typing comes back. */
+    public void typingEnded() {
+        if (!mKeysForTyping) return;
+        mKeysForTyping = false;
+        if (mPadAfterTyping && isDisplayTouchpadFrame())
+            applyDisplayFrameDecision(mHost.frameContent().onTextFocus(false));
     }
 
     /**
@@ -104,6 +156,8 @@ public final class DisplayTouchpad {
     public void applyDisplayFrameDecision(
             @NonNull DisplayFrameContentPolicy.Decision decision) {
         if (!decision.taken) return;
+        // Asked for by you, one way or the other: no longer the layer's to put back.
+        if (decision.intent != DisplayFrameContentPolicy.Intent.NONE) mKeysForTyping = false;
         mHost.setTouchMouseMode(decision.mouseMode());
         syncDisplayTouchpad();
         // Mouse mode ending is its raiser's end, whatever the frame held (the keys in front for a
@@ -147,7 +201,10 @@ public final class DisplayTouchpad {
         boolean ours = isDisplayTouchpadFrame() && host != null;
         // The frame stops being mouse mode's when the wall leaves the place or the display goes:
         // mouse mode itself stays on, and comes back to the pad rather than to a parked keyboard.
-        if (!ours) mHost.frameContent().onFrameLost();
+        if (!ours) {
+            mKeysForTyping = false;
+            mHost.frameContent().onFrameLost();
+        }
         boolean wanted = ours
             && mHost.frameContent().content() == DisplayFrameContentPolicy.Content.PAD;
         float density = mContext.getResources().getDisplayMetrics().density;

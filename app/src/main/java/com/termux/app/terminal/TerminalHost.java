@@ -281,12 +281,12 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     }
 
     /**
-     * Whether the terminal is the page on screen, at rest: the wall is not moving and a terminal
-     * window is the place the user is on. Stricter than {@link #isTerminalPlaceOnScreen()}. The
-     * default is true so a host that does not model pages behaves as before.
+     * The shell the user is looking at: the focused pane of the Workspace or Home page in front,
+     * while the launcher is on screen. Null when that pane is no terminal, or there is none. The
+     * default is the current session, for a host that does not model places.
      */
-    default boolean isTerminalShowing() {
-        return true;
+    @Nullable default TerminalSession shellInFront() {
+        return isVisible() ? currentSession() : null;
     }
 
     /** Says which action just ran, once it has run. */
