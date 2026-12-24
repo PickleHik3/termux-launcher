@@ -28806,11 +28806,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Re-list the Linux apps — the prefix's and every container's — in the drawer when their
      * desktop files changed or a distro was installed or removed; forced, whatever the files say.
+     * The files are looked at in the background: this runs as the drawer lands and on every return.
      */
     private void refreshLinuxApps(boolean force) {
         if (!com.termux.app.x11.X11ServerSupport.isAvailable(TermuxActivity.this)) return;
-        long signature = com.termux.app.x11.LinuxAppCatalog.signature(
-            com.termux.app.x11.LinuxAppCatalog.roots());
+        runPackageQuery(() -> {
+            long signature = com.termux.app.x11.LinuxAppCatalog.signature(
+                com.termux.app.x11.LinuxAppCatalog.roots());
+            runOnUiThread(() -> {
+                if (!isDestroyed()) onLinuxAppsRead(signature, force);
+            });
+        });
+    }
+
+    private void onLinuxAppsRead(long signature, boolean force) {
         if (!force && signature == mLinuxAppsSignature) return;
         mLinuxAppsSignature = signature;
         // Apps came or went, so a class that resolved to nothing may resolve now.
