@@ -18,6 +18,8 @@
     <string name="overview_stack_go_to">Перейти: %1$s</string>
     <string name="overview_stack_card">%1$s, %2$s</string>
     <string name="overview_stack_close">Закрыть</string>
+    <string name="overview_stack_close_workspace">Закрыть %1$s?</string>
+    <string name="overview_stack_close_workspace_message">Окна закроются, работающее в них завершится.</string>
     <string name="overview_stack_awake">Не даёт телефону уснуть</string>
     <string name="overview_stack_trash_description">Отпустите здесь, чтобы закрыть</string>
     <string name="overview_stack_move_to">Переместить: %1$s</string>

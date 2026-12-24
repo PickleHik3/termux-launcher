@@ -27809,6 +27809,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.wall.WallPages.Page home = wallPages().page(homePageId(page));
             return home == null ? null : home.name;
         }
+        @Override public boolean refusesPageEdit() {
+            if (mWidgetPaneController == null || !mWidgetPaneController.isLayoutLocked()) return false;
+            // Home's own notice would stand behind Overview's sheet.
+            android.widget.Toast.makeText(TermuxActivity.this, R.string.home_layout_locked_refusal,
+                android.widget.Toast.LENGTH_SHORT).show();
+            return true;
+        }
+        @Override public boolean movePage(int from, int to) {
+            return wallPagesStore().edit(pages -> pages.moveHomePage(from, to)).ok();
+        }
+        @Override public boolean moveWorkspace(int from, int to) { return mDesktop.moveWorkspace(from, to); }
+        @Override public void renameWorkspace(long uid, @NonNull Runnable onChanged) {
+            com.termux.app.tiling.TilingStack now = mDesktop.snapshot();
+            com.termux.app.tiling.TilingWorkspace workspace = now.workspace(now.numberOfUid(uid));
+            if (workspace == null) return;
+            promptPageRename(workspace.name(), text -> {
+                // Where the Workspace stands as the dialog is answered, or nothing when it has gone.
+                int number = mDesktop.snapshot().numberOfUid(uid);
+                if (number > 0 && mDesktop.renameWorkspace(number, text)) onChanged.run();
+            });
+        }
+        @Override public void closeWorkspace(int number, @NonNull Runnable closed) {
+            mDesktop.closeWorkspaceWhereItStands(number, closed);
+        }
 
         @Nullable @Override public android.graphics.drawable.Drawable appIcon(@NonNull String appId) {
             com.termux.app.x11.X11WindowIconResolver icons = displayWindowIcons();

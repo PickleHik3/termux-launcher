@@ -4266,6 +4266,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
     }
 
+    /**
+     * Closes every pane of Workspace {@code number} where they stand, their shells with them,
+     * asking nothing: the caller asked for the Workspace whole (Overview's Close). {@code closed}
+     * runs after each pane that goes, a Linux app's once the app has.
+     */
+    public void closeWorkspaceWhereItStands(int number, @NonNull Runnable closed) {
+        TilingWorkspace workspace = mDestroyed ? null : mStack.workspace(number);
+        if (workspace == null) return;
+        for (TilingPane pane : new ArrayList<>(workspace.panes())) {
+            if (mStack.pane(pane.id()) == null) continue;
+            if (pane.kind() != PaneKind.SHELL) closeAsked(pane.id(), closed);
+            else if (closeShellPaneNow(pane.id())) closed.run();
+        }
+    }
+
     /** Pane {@code id}'s frame on screen, or null when it is not laid out. */
     @Nullable
     private android.graphics.Rect paneOnScreen(long id) {

@@ -241,6 +241,15 @@ public final class OverviewDropPolicy {
         return moveTo(model, pane, from, row);
     }
 
+    /**
+     * Where a place at {@code from} stands once let go in {@code gap}, the gap before the place now
+     * at that position (Home's pages count from 0, Workspaces from 1). Taking it out moves those
+     * after it one nearer, so the gaps on both its sides are where it already stands.
+     */
+    public static int standsAt(int from, int gap) {
+        return gap > from ? gap - 1 : gap;
+    }
+
     /** {@code held}, standing in row {@code from}, moved to row {@code to}'s place; nothing for its own row. */
     @NonNull
     private static StackDrop moveTo(@NonNull StackOverviewModel model, long held, int from, int to) {
