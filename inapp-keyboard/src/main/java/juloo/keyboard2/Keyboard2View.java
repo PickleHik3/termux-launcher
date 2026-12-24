@@ -1410,6 +1410,14 @@ public class Keyboard2View extends View
     resetInputStateInternal(true);
   }
 
+  /** For a host about to take the touch stream for a gesture of its own: call it before the
+      ACTION_CANCEL, which then finds no press left to commit ([Pointers.dropPresses]). */
+  public void dropPresses()
+  {
+    requireMainThread();
+    _pointers.dropPresses();
+  }
+
   private void resetInputStateInternal(boolean notifyHandler)
   {
     _mods = Pointers.Modifiers.EMPTY;

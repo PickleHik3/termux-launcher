@@ -104,6 +104,8 @@ fails when the catalogue has gone stale.
   system or the launcher taking the stream (home, quick switch, a page swipe)
   and committing typed keys never tapped, such as a space at the start of a
   space-bar cursor slide. A sliding pointer ends as on release (no key).
+  A host that takes the stream for its own popup calls `dropPresses` first,
+  so a hold on the frame inside a strip types nothing either.
 - `Theme.Palette` accepts resolved ARGB roles, upstream label-dimming factors,
   palette opacity, and border geometry; static keyboard styles remain a
   fallback. `Keyboard2View` exposes its resolved keyboard and label colors for

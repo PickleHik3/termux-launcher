@@ -13448,6 +13448,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void cancelViewStream(@NonNull MotionEvent cancel) {
+            if (mInAppKeyboard != null) mInAppKeyboard.dropPresses();
             dispatchTouchToViews(cancel);
         }
 

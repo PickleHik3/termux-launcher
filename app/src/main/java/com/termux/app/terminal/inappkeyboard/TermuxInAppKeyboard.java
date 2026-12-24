@@ -1569,6 +1569,13 @@ public final class TermuxInAppKeyboard {
             view.setVoiceTypingActive(active);
     }
 
+    /** The launcher is taking the touch stream for its own popup: the keys held now type nothing. */
+    public void dropPresses() {
+        Keyboard2View view = mKeyboardView;
+        if (view != null)
+            view.dropPresses();
+    }
+
     /** On-screen bounds of the rendered space bar, or false when there is none to seed from. */
     public boolean getSpaceBarRectOnScreen(@NonNull Rect out) {
         return getKeyRectOnScreen("space", out);

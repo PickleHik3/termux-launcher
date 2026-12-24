@@ -316,6 +316,15 @@ public final class Pointers implements Handler.Callback
       _handler.onPointerFlagsChanged(false);
   }
 
+  /** The host takes the stream for a gesture of its own, such as a hold that
+      opens its popup: every live press is dropped without a key, in the side
+      strips too, where the cancel that follows would commit it.
+      Local addition, see UPSTREAM.md. */
+  public void dropPresses()
+  {
+    onTouchCancelCommit(Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY);
+  }
+
   /* Whether an other pointer is down on a non-special key. */
   private boolean isOtherPointerDown()
   {
