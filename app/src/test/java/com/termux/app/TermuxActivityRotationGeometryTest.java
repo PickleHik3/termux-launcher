@@ -1,8 +1,10 @@
 package com.termux.app;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.app.Application;
 import android.content.res.Configuration;
 import android.os.Build;
@@ -13,8 +15,13 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.shadow.api.Shadow;
+import org.robolectric.shadows.ShadowActivity;
 
 /**
  * When the orientation geometry pass is allowed to run.
@@ -60,6 +67,40 @@ public class TermuxActivityRotationGeometryTest {
         activity.getWindow().getDecorView().getViewTreeObserver().dispatchOnPreDraw();
         assertFalse("a second queued pass would resize the terminal twice again",
             activity.hasPendingOrientationGeometryPass());
+    }
+
+    /**
+     * Android's Display size: every view measured itself in the old scale, so the screen is built
+     * again, once, and a turn of the phone never does that.
+     */
+    @Test
+    @Config(shadows = RebuildCounter.class)
+    public void aNewDisplaySizeBuildsTheScreenAgainAndARotationDoesNot() {
+        RuntimeEnvironment.setQualifiers("w411dp-h914dp-port-420dpi");
+        TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
+        RebuildCounter counter = Shadow.extract(activity);
+        activity.setContentView(R.layout.activity_termux);
+        activity.noteBuiltScale();
+
+        RuntimeEnvironment.setQualifiers("w914dp-h411dp-land-420dpi");
+        activity.onConfigurationChanged(activity.getResources().getConfiguration());
+        assertEquals(0, counter.rebuilds);
+
+        RuntimeEnvironment.setQualifiers("w346dp-h704dp-port-xxhdpi");
+        activity.onConfigurationChanged(activity.getResources().getConfiguration());
+        activity.onConfigurationChanged(activity.getResources().getConfiguration());
+        assertEquals(1, counter.rebuilds);
+    }
+
+    /** Counts the rebuilds an activity asks for instead of running them. */
+    @Implements(Activity.class)
+    public static class RebuildCounter extends ShadowActivity {
+        int rebuilds;
+
+        @Implementation
+        protected void recreate() {
+            rebuilds++;
+        }
     }
 
     private static Configuration landscape() {
