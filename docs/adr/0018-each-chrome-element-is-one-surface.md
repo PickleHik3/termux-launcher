@@ -7,6 +7,10 @@ supersedes: the Floating rule in `project-docs/active/home-dock-styles-2026-10-2
 
 # Each chrome element is one surface, owned by one module
 
+> Amended 2026-12-24: the elements this record gave an owner each (status bar, window bar, Dock with
+> its foot, extra keys) are gone. One Dock holds what they showed (ADR 0038), and glass is handed
+> out per wearer (ADR 0063).
+
 > Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design (ADR 0057).
 
 Device checks on pong found the same shape in every chrome element: the dock's look is resolved in
