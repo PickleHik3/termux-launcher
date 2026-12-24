@@ -99,6 +99,8 @@ final class CalendarLayoutPlanner {
     private static final float DOT_ROW_STRETCH = 1.5f;
     /** The most a week stands from the next, in shares of a day's column. */
     private static final float WEEK_STRETCH = 1.75f;
+    /** What the weekday names stand off the first week, in shares of the room between weeks. */
+    private static final float NAMES_GAP = 0.5f;
     /** How wide a figure of the almanac's or the day's date is, in shares of its height. */
     private static final float FIGURE_WIDTH = 0.74f;
     /** How far the large date runs past the card's end and foot, in shares of the card. */
@@ -392,7 +394,11 @@ final class CalendarLayoutPlanner {
         // The weeks spread over the height, but stay weeks: not so far apart that the eye runs
         // down a column instead of along a row.
         float most = Math.max(cellH, (colW + CELL_GAP_DP) * WEEK_STRETCH - cellH);
-        float rowGap = rows > 1 ? Math.max(CELL_GAP_DP, Math.min(most, slack / (rows - 1))) : 0f;
+        float share = letterRole == null ? 0f : NAMES_GAP;
+        float rowGap = rows > 1
+            ? Math.max(CELL_GAP_DP, Math.min(most, slack / (rows - 1 + share))) : 0f;
+        // The names stand over the first week, nearer to it than the weeks are to each other.
+        lettersBlock += Math.max(0f, Math.min(share * rowGap, slack - (rows - 1) * rowGap));
         List<Box> letters = new ArrayList<>();
         List<Box> cells = new ArrayList<>();
         List<Box> digits = new ArrayList<>();
