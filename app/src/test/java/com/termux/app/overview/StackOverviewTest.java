@@ -1082,16 +1082,42 @@ public class StackOverviewTest {
         holdAndCarry(rowOf(label), at[0] + to.getWidth() / 2f, at[1] + to.getHeight() * part, lastAction);
     }
 
-    @Test public void aHeldWorkspacesRowCarriedPastAnotherStandsAfterIt() {
+    @Test public void aHeldWorkspacesRowTakesThePlaceOfTheOneItIsLetGoOn() {
         mController.open();
         idle();
         mAsked.clear();
 
-        carryRow("Workspace 1", "Workspace 2", 0.75f, MotionEvent.ACTION_UP);
+        carryRow("Workspace 1", "Workspace 2", 0.25f, MotionEvent.ACTION_UP);
 
-        assertEquals(Collections.singletonList("move workspace 1 to 2"), mAsked);
+        assertEquals("on any part of the row", Collections.singletonList("move workspace 1 to 2"), mAsked);
         assertEquals("its panes went with it", Place.workspace(2), mStack.placeOf(mFirst));
         assertTrue("Overview stays open", mController.isOpen());
+    }
+
+    @Test public void theLandingLineOfARowHalfOutOfSightStaysInTheSheet() {
+        for (int number = 3; number <= 6; number++) mStack.openIn(Place.workspace(number), PaneSpec.shell("/home"), false);
+        mController.open();
+        idle();
+        View held = rowOf("Workspace 1");
+        View scroll = held;
+        while (!(scroll instanceof android.widget.ScrollView)) scroll = (View) scroll.getParent();
+        scroll.scrollTo(0, 0);
+        int[] at = new int[2];
+        scroll.getLocationOnScreen(at);
+        float bottom = at[1] + scroll.getHeight();
+        held.getLocationOnScreen(at);
+        float x = at[0] + held.getWidth() / 2f;
+        float y = at[1] + held.getHeight() / 2f;
+        long t = SystemClock.uptimeMillis();
+        held.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        held.performLongClick();
+        held.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, x, bottom - 2f, 0));
+
+        View line = ((StackOverviewView) mSheets.getChildAt(0)).landingLine();
+        assertNotNull(line);
+        line.getLocationOnScreen(at);
+        assertTrue(at[1] + " under " + bottom, at[1] <= bottom - line.getLayoutParams().height);
+        held.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_CANCEL, x, y, 0));
     }
 
     @Test public void aWorkspaceCarriedOverHomeStandsFirst() {
@@ -1119,14 +1145,13 @@ public class StackOverviewTest {
         idle();
         mAsked.clear();
 
-        // The near half of the row after it: the gap it already stands before.
-        carryRow("Workspace 1", "Workspace 2", 0.25f, MotionEvent.ACTION_UP);
+        carryRow("Workspace 1", "Workspace 1", 0.95f, MotionEvent.ACTION_UP);
         carryRow("Workspace 1", "Workspace 2", 0.75f, MotionEvent.ACTION_CANCEL);
 
         assertTrue("nothing moved: " + mAsked, mAsked.isEmpty());
     }
 
-    @Test public void aHeldHomePageCarriedPastAnotherStandsAfterIt() {
+    @Test public void aHeldHomePageTakesThePlaceOfTheOneItIsLetGoOn() {
         mStack = TilingStack.firstStart(3, "/home");
         mController.open();
         idle();
@@ -1136,7 +1161,7 @@ public class StackOverviewTest {
         View page2 = (View) text("Page 2").getParent();
         int[] at = new int[2];
         page2.getLocationOnScreen(at);
-        holdAndCarry(page1, at[0] + page2.getWidth() * 0.75f, at[1] + page2.getHeight() / 2f, MotionEvent.ACTION_UP);
+        holdAndCarry(page1, at[0] + page2.getWidth() * 0.25f, at[1] + page2.getHeight() / 2f, MotionEvent.ACTION_UP);
 
         assertEquals(Collections.singletonList("move page 0 to 1"), mAsked);
     }

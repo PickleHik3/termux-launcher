@@ -23,6 +23,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -1602,10 +1603,13 @@ final class StackOverviewView extends FrameLayout {
         else mListener.onPlaceTouched(null);
         place.shown.setAlpha(0.35f);
         View ghost = carriedCard(place);
+        // Lifted off the glass it is solid: the names it passes over would read through its own.
+        ((GradientDrawable) ((ViewGroup) ghost).getChildAt(0).getBackground()).setColor(
+            ColorUtils.compositeColors(OverviewLook.cardFace(mLook.onSurface),
+                com.termux.app.material.M3.surfaceContainer(getContext())));
         ghost.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         int w = res(R.dimen.overview_stack_card_width);
         int h = res(R.dimen.overview_stack_picture_height);
-        addView(ghost, new LayoutParams(w, h, Gravity.TOP | Gravity.START));
         ghost.setScaleX(GHOST_LIFT_SCALE);
         ghost.setScaleY(GHOST_LIFT_SCALE);
         mGrabX = w / 2f;
@@ -1624,8 +1628,10 @@ final class StackOverviewView extends FrameLayout {
         line.setBackground(ink);
         line.setVisibility(GONE);
         line.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // Under the carried card, which passes over it.
         addView(line, new LayoutParams(0, 0, Gravity.TOP | Gravity.START));
         mDropLine = line;
+        addView(ghost, new LayoutParams(w, h, Gravity.TOP | Gravity.START));
     }
 
     /** The card a carried place travels as: its glyph over its name. */
@@ -1710,49 +1716,60 @@ final class StackOverviewView extends FrameLayout {
         return place.glyph == null || PlaceGlyphs.takes(place.glyph, row.isHome());
     }
 
-    /** A Home page carried over its row: the line stands in the gap among the pages the finger points at. */
+    /**
+     * A Home page carried over its row takes the place of the page the finger is nearest: the line
+     * stands on that page's far side, seen from where it came.
+     */
     private void carryPage(int from, @NonNull List<View> pages, float rawX) {
-        boolean rtl = isRtl();
-        int gap = 0;
-        for (View page : pages) {
-            page.getLocationOnScreen(mAt);
-            float middle = mAt[0] + page.getWidth() / 2f;
-            if (rtl ? rawX < middle : rawX > middle) gap++;
+        int over = from;
+        float nearest = Float.MAX_VALUE;
+        for (int page = 0; page < pages.size(); page++) {
+            pages.get(page).getLocationOnScreen(mAt);
+            float away = Math.abs(rawX - (mAt[0] + pages.get(page).getWidth() / 2f));
+            if (away < nearest) {
+                nearest = away;
+                over = page;
+            }
         }
-        mCarryTo = OverviewDropPolicy.standsAt(from, gap);
-        if (mCarryTo == from) {
+        mCarryTo = over;
+        if (over == from) {
             mCarryRow = -1;
             hideLine();
             return;
         }
-        boolean after = gap == pages.size();
-        placeLine(pages.get(after ? gap - 1 : gap), true, after != rtl, res(R.dimen.overview_card_gap));
+        placeLine(pages.get(over), true, over > from != isRtl(), res(R.dimen.overview_card_gap));
     }
 
-    /** A Workspace or the Display place carried over row {@code row}: the line stands on the side it would land. */
+    /**
+     * A place carried over row {@code row}: the line stands on the side it would land. A Workspace
+     * takes the place of the one it is over; a place new to the stack goes before or after it.
+     */
     private void carryPlace(@NonNull Carried place, @NonNull StackOverviewModel model, int row, float rawX, float rawY) {
         StackOverviewModel.Row at = model.rows().get(row);
         View block = mRows.get(row).block;
         // A place sharing a line (Beside Home) is halved across; one alone, top over bottom.
         boolean across = block.getParent() instanceof LinearLayout
             && ((LinearLayout) block.getParent()).getOrientation() == LinearLayout.HORIZONTAL;
-        block.getLocationOnScreen(mAt);
         boolean rtl = across && isRtl();
-        boolean after = across ? (rawX - mAt[0] >= block.getWidth() / 2f) != rtl
-            : rawY - mAt[1] >= block.getHeight() / 2f;
-        // Nothing stands before Home or after the Workspace waiting at the end.
-        after = at.isHome() || (after && !at.waiting);
-        int number = PlaceGlyphs.displayNumber(at.isHome(), at.isHome() ? 0 : at.place.workspaceNumber(), after);
+        boolean after;
         if (place.row >= 0) {
             int from = model.rows().get(place.row).place.workspaceNumber();
-            number = OverviewDropPolicy.standsAt(from, number);
-            if (number == from) {
+            // Over Home it stands first; over the Workspace waiting at the end, last before it.
+            mCarryTo = at.isHome() ? 1 : at.place.workspaceNumber() - (at.waiting ? 1 : 0);
+            if (mCarryTo == from) {
                 mCarryRow = -1;
                 hideLine();
                 return;
             }
+            after = at.isHome() || (mCarryTo > from && !at.waiting);
+        } else {
+            block.getLocationOnScreen(mAt);
+            after = across ? (rawX - mAt[0] >= block.getWidth() / 2f) != rtl
+                : rawY - mAt[1] >= block.getHeight() / 2f;
+            // Nothing stands before Home or after the Workspace waiting at the end.
+            after = at.isHome() || (after && !at.waiting);
+            mCarryTo = PlaceGlyphs.displayNumber(at.isHome(), at.isHome() ? 0 : at.place.workspaceNumber(), after);
         }
-        mCarryTo = number;
         placeLine(block, across, after != rtl, res(R.dimen.overview_row_gap));
     }
 
@@ -1779,9 +1796,29 @@ final class StackOverviewView extends FrameLayout {
             params.height = h;
             line.setLayoutParams(params);
         }
+        // A row or page half scrolled away has its far side out of sight: the line stays in the sheet.
+        View room = scrolls(ref) ? mScroll : mPinned;
+        room.getLocationOnScreen(mAt);
+        tx = Math.max(mAt[0], Math.min(tx, mAt[0] + room.getWidth() - w));
+        ty = Math.max(mAt[1], Math.min(ty, mAt[1] + room.getHeight() - h));
         line.setTranslationX(tx - hereX);
         line.setTranslationY(ty - hereY);
         if (line.getVisibility() != VISIBLE) line.setVisibility(VISIBLE);
+    }
+
+    /** Whether {@code v} stands among the scrolling rows, not in Home's pinned one. */
+    private boolean scrolls(@NonNull View v) {
+        for (android.view.ViewParent up = v.getParent(); up != null; up = up.getParent()) {
+            if (up == mScroll) return true;
+        }
+        return false;
+    }
+
+    /** The line that marks where a carried place would land, for a test; null while none shows. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View landingLine() {
+        return mDropLine != null && mDropLine.getVisibility() == VISIBLE ? mDropLine : null;
     }
 
     private void hideLine() {
