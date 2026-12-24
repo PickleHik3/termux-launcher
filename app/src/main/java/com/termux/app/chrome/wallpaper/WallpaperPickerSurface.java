@@ -383,10 +383,14 @@ public final class WallpaperPickerSurface {
 
     // -------------------------------------------------------------------------------- relaunch
 
-    /** Where the picker stands, for the activity a relaunch builds next; null while closed. */
+    /**
+     * Where the picker stands, for the activity a relaunch builds next; null while closed, and
+     * while Done is being applied: the person is through with it, and a page built anew would
+     * delete the photo the lock screen still waits for.
+     */
     @Nullable
     public Carried carry() {
-        if (!mOpen)
+        if (!mOpen || mApplying)
             return null;
         PickerPage page = mPage;
         return page == null ? new Carried(null, 0, 0)

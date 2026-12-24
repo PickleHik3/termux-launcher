@@ -167,6 +167,7 @@ public class WallpaperPickerSurfaceTest {
         open();
         host.page.pending = true;
         host.navigator.done();
+        assertNull("Done was pressed: the next activity does not open it again", picker.carry());
         picker.onHostDestroyed();
         assertFalse("the lock screen's half may still be on its way", host.page.released);
         host.page.applied.run();
