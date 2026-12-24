@@ -68,6 +68,12 @@ public final class WallpaperBackdropView extends View {
     @NonNull private final Rect mFrameRect = new Rect();
     /** {@link #mFrameRect} in this view's own coordinates. Reused; never allocated in a draw. */
     @NonNull private final Rect mDest = new Rect();
+    /**
+     * Where the cut last asked for goes: {@link #mDest}, but while a frame stands in for it
+     * ({@link #standsInFor}). What stands behind is placed by it: its scene is that cut's.
+     */
+    @NonNull private final Rect mAskedRect = new Rect();
+    @NonNull private final Rect mAskedDest = new Rect();
     @NonNull private final Paint mFramePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mDimPaint = new Paint();
     @NonNull private final int[] mLocation = new int[2];
@@ -173,6 +179,7 @@ public final class WallpaperBackdropView extends View {
             mFrame = frame;
             mFrameRect.set(frameRect);
         }
+        mAskedRect.set(frameRect);
         mDimColor = dimColor;
         mDimPaint.setColor(dimColor);
         updateDestRect();
@@ -295,16 +302,14 @@ public final class WallpaperBackdropView extends View {
         return mBehindBox;
     }
 
-    /** Places the widget's box over {@link #mDest}; on a new frame, rect or place, never per draw. */
+    /** Places the widget's box over {@link #mAskedDest}; on a new frame, rect or place, never per draw. */
     private void rebuildBehindBox() {
-        // Its place is worked out for the cut on its way; on the one that stands in it stays where it was.
         BehindScene scene = mBehind;
-        if (mStandsIn && scene != null && !mBehindBox.isEmpty()) return;
-        if (scene == null || mDest.isEmpty() || scene.frameWidth <= 0 || scene.frameHeight <= 0) {
+        if (scene == null || mAskedDest.isEmpty() || scene.frameWidth <= 0 || scene.frameHeight <= 0) {
             mBehindBox.setEmpty();
         } else {
-            scene.boxInto(mDest.left, mDest.top, (float) mDest.width() / scene.frameWidth,
-                (float) mDest.height() / scene.frameHeight, mBehindBoxScratch);
+            scene.boxInto(mAskedDest.left, mAskedDest.top, (float) mAskedDest.width() / scene.frameWidth,
+                (float) mAskedDest.height() / scene.frameHeight, mBehindBoxScratch);
             mBehindBox.set(mBehindBoxScratch[BehindBox.LEFT], mBehindBoxScratch[BehindBox.TOP],
                 mBehindBoxScratch[BehindBox.RIGHT], mBehindBoxScratch[BehindBox.BOTTOM]);
         }
@@ -356,6 +361,7 @@ public final class WallpaperBackdropView extends View {
         mCrossfade.cancel();
         mFrameRect.setEmpty();
         mDest.setEmpty();
+        mAskedDest.setEmpty();
         rebuildSubjectPaint();
         setVisibility(INVISIBLE);
         if (wasShowing) invalidate();
@@ -390,6 +396,7 @@ public final class WallpaperBackdropView extends View {
     private void updateDestRect() {
         if (mFrame == null) {
             mDest.setEmpty();
+            mAskedDest.setEmpty();
             rebuildSubjectPaint();
             return;
         }
@@ -398,6 +405,7 @@ public final class WallpaperBackdropView extends View {
         // would otherwise bake the scale into the rect, with nothing to redo it on exit.
         GlassAnchor.layoutOriginOnScreen(this, mLocation, mRootScratch);
         destFor(mFrameRect, mLocation[0], mLocation[1], mDest);
+        destFor(mAskedRect, mLocation[0], mLocation[1], mAskedDest);
         rebuildSubjectPaint();
         rebuildBehindBox();
     }
@@ -642,9 +650,9 @@ public final class WallpaperBackdropView extends View {
      */
     public boolean behindHomeOnScreen(@NonNull RectF out) {
         BehindScene scene = mBehind;
-        if (scene == null || mDest.isEmpty() || scene.frameWidth <= 0 || scene.frameHeight <= 0) return false;
-        scene.homeInto(mDest.left, mDest.top, (float) mDest.width() / scene.frameWidth,
-            (float) mDest.height() / scene.frameHeight, mHomeScratch);
+        if (scene == null || mAskedDest.isEmpty() || scene.frameWidth <= 0 || scene.frameHeight <= 0) return false;
+        scene.homeInto(mAskedDest.left, mAskedDest.top, (float) mAskedDest.width() / scene.frameWidth,
+            (float) mAskedDest.height() / scene.frameHeight, mHomeScratch);
         out.set(mHomeScratch[0], mHomeScratch[1], mHomeScratch[2], mHomeScratch[3]);
         out.offset(behindToScreenX(), behindToScreenY());
         return true;
