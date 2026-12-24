@@ -19602,6 +19602,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (searched == null || !mTilingDesktop.shellInFront(searched)) mFindCoordinator.cancel();
     }
 
+    /** A text selection ends with its pane out of the front, as a search does: its handles float over the window. */
+    private void endTextSelectionsOutOfSight() {
+        if (mTilingDesktop == null) return;
+        for (TerminalView pane : getTerminalPaneViews()) {
+            TerminalSession shell = pane.isSelectingText() ? pane.getCurrentSession() : null;
+            if (shell != null && !mTilingDesktop.shellInFront(shell)) pane.stopTextSelectionMode();
+        }
+    }
+
     /** Hardware and external-keyboard strokes claimed by an open find session. */
     private boolean handleScrollbackFindKey(int keyCode, @NonNull KeyEvent event) {
         return mFindCoordinator != null && mFindCoordinator.handleKeyDown(keyCode, event);
@@ -30488,6 +30497,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mFirstRunTips != null) mFirstRunTips.onGesture(com.termux.app.tips.Tip.DOCK_SWIPE);
             }
             @Override public void onFrontChanged() {
+                bar.view().post(TermuxActivity.this::endTextSelectionsOutOfSight);
                 // After the pass the front changed in: the card stands against the bar as laid out.
                 bar.view().post(() -> { if (mFirstRunTips != null) mFirstRunTips.refresh(); });
                 if (mSetupCard != null) mSetupCard.placeSoon();
