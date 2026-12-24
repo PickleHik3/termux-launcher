@@ -398,6 +398,36 @@ public class CalendarWidgetTest {
         }
     }
 
+    /** The last choices stood past the strip's edge, with nothing to show there were more. */
+    @Config(qualifiers = "w411dp-h914dp")
+    @Test public void everyDesignIsInSightInTheSettings() {
+        android.app.Activity activity = org.robolectric.Robolectric
+            .buildActivity(android.app.Activity.class).create().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_Dark);
+        BuiltinWidgetServices services = new BuiltinWidgetServices(context, host);
+        try {
+            com.google.android.material.bottomsheet.BottomSheetDialog dialog =
+                new com.google.android.material.bottomsheet.BottomSheetDialog(activity);
+            View sheet = BuiltinWidgetConfigSheet.build(dialog.getContext(), "Calendar",
+                laidOut(services, CalendarDesign.EVENTS, true).configFields(), new Bundle(),
+                config -> true, BuiltinWidgetKind.CALENDAR, true, dialog);
+            float density = activity.getResources().getDisplayMetrics().density;
+            sheet.measure(View.MeasureSpec.makeMeasureSpec(Math.round(411 * density),
+                View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0,
+                View.MeasureSpec.UNSPECIFIED));
+            sheet.layout(0, 0, sheet.getMeasuredWidth(), sheet.getMeasuredHeight());
+            List<android.widget.HorizontalScrollView> strips = new ArrayList<>();
+            strips(sheet, strips);
+            assertEquals("one strip for each size", 2, strips.size());
+            for (android.widget.HorizontalScrollView strip : strips) {
+                assertTrue(strip.getChildAt(0).getWidth() + " in " + strip.getWidth(),
+                    strip.getChildAt(0).getWidth() <= strip.getWidth());
+            }
+        } finally {
+            services.destroy();
+        }
+    }
+
     // ----- checks ---------------------------------------------------------------------------
 
     private static void check(@NonNull Result result, @NonNull String what) {
@@ -685,6 +715,16 @@ public class CalendarWidgetTest {
             if (part.text != null) out.append(part.text).append(" | ");
         }
         return out.toString();
+    }
+
+    private static void strips(@NonNull View root,
+                               @NonNull List<android.widget.HorizontalScrollView> out) {
+        if (root instanceof android.widget.HorizontalScrollView) {
+            out.add((android.widget.HorizontalScrollView) root);
+        }
+        if (!(root instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) root;
+        for (int i = 0; i < group.getChildCount(); i++) strips(group.getChildAt(i), out);
     }
 
     @Nullable private static View find(@NonNull View root, @NonNull CharSequence description) {

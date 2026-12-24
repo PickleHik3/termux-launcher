@@ -102,7 +102,12 @@ public class CalendarWidgetView extends BuiltinWidgetView {
     /** The sample day in the design {@code value} names, as a picture for the settings sheet. */
     @NonNull private View picture(@NonNull Context context, @NonNull BuiltinWidgetSpan span,
                                   @NonNull String key, @NonNull String value) {
-        android.widget.ImageView picture = new android.widget.ImageView(context);
+        // As wide as its tile makes it, so that no picture pushes another choice out of sight.
+        android.widget.ImageView picture = new android.widget.ImageView(context) {
+            @Override protected void onMeasure(int width, int height) {
+                setMeasuredDimension(getDefaultSize(0, width), getDefaultSize(0, height));
+            }
+        };
         picture.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         // On the sheet's own theme and surface, not in the inks measured where the widget stands.
         CalendarWidgetView sample = new CalendarWidgetView(context, services,
