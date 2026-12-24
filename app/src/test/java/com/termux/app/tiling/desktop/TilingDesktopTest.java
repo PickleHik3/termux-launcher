@@ -3843,6 +3843,40 @@ public class TilingDesktopTest {
         assertFalse("no such window", desktop.closeShellPaneNow(2));
     }
 
+    @Test public void aWorkspaceClosedWholeAsksNothingAndGoesOnceItsLinuxAppHas() {
+        TilingDesktop desktop = withFirefox();
+        TerminalSession running = host.live.get(desktop.handleOf(1));
+        host.busy.add(running);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        long tab = desktop.frontFocusedPaneId();
+        assertTrue(desktop.joinTab(tab, 1));
+        desktop.run(TilingInput.Command.NEW_PANE);
+        long front = desktop.frontFocusedPaneId();
+        assertTrue(desktop.movePane(front, Place.workspace(2)));
+        desktop.goTo(Place.workspace(2));
+        idle();
+        int[] closed = {0};
+
+        desktop.closeWorkspaceWhereItStands(1, () -> closed[0]++);
+        idle();
+
+        assertTrue("the caller asked already", host.asked.isEmpty());
+        assertTrue(host.killed.contains(running));
+        assertNull(desktop.stack().pane(1));
+        assertNull("a tab goes too", desktop.stack().pane(tab));
+        assertEquals("the app is asked", java.util.Collections.singletonList(70L), host.linux.asked);
+        assertNotNull("and stands until it has gone", desktop.stack().pane(desktop.paneOfLinux(70)));
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        assertEquals(2, closed[0]);
+
+        desktop.linuxWindowGone(70);
+        idle();
+
+        assertEquals("told once the app has gone", 3, closed[0]);
+        assertEquals("the Workspace in front moves up", Place.workspace(1), desktop.stack().placeOf(front));
+        assertEquals(Place.workspace(1), desktop.stack().current());
+    }
+
     /** Close asks first while the shell runs a program, as v1's pane close does; idle closes at once. */
     @Test public void closeAsksWhileAProgramRunsAndClosesAnIdleShellAtOnce() {
         TilingDesktop desktop = start();

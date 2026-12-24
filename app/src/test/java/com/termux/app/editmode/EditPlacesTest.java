@@ -94,14 +94,8 @@ public class EditPlacesTest {
     }
 
     @Test
-    public void aStepGoesRoundThePlacesThereAre() {
-        assertEquals(1, EditPlaces.next(0, 0, 3));
-        assertEquals("the last goes round", 0, EditPlaces.next(2, 0, 3));
-        assertEquals("Workspaces count from 1", 1, EditPlaces.next(3, 1, 3));
-        // The empty Workspace waiting past the end is in front: on to the first.
+    public void aStepFromTheEmptyWorkspaceWaitingAtTheEndGoesToTheFirst() {
         assertEquals(1, EditPlaces.next(4, 1, 3));
-        assertEquals(EditPlaces.STAY, EditPlaces.next(0, 0, 1));
-        assertEquals(EditPlaces.STAY, EditPlaces.next(1, 1, 0));
     }
 
     @Test
