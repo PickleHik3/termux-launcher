@@ -77,12 +77,6 @@ public class GraphicsAddonRowTest {
         assertEquals("pkg install mesa mesa-vulkan-icd-freedreno", r.command);
     }
 
-    @Test public void turnipIsMissingOnlyOnAnAdrenoPhoneWithoutItsDriverFile() {
-        assertTrue(GraphicsAddonRow.turnipMissing(true, false));
-        assertFalse(GraphicsAddonRow.turnipMissing(true, true));
-        assertFalse("another GPU never asks for Turnip", GraphicsAddonRow.turnipMissing(false, false));
-    }
-
     @Test public void anUnlistedAddonSaysSoInsteadOfOffering() {
         for (MesaWaylandOverlay.State s : new MesaWaylandOverlay.State[] {MISSING, MISMATCH}) {
             GraphicsAddonRow.Row r = row(s, false);

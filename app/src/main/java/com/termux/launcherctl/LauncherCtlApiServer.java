@@ -736,6 +736,7 @@ public class LauncherCtlApiServer {
                 // Off the request thread's main-thread worries already: this is the server's own
                 // worker, and the probe builds a throwaway GL context the first time.
                 com.termux.app.x11.X11GpuProbe.Result gpu = com.termux.app.x11.X11GpuProbe.probe(context);
+                com.termux.app.x11.GraphicsGuard guard = com.termux.app.x11.GraphicsGuard.get(context);
                 Map<String, String> gpuQuery = queryParameters(request.query);
                 String format = gpuQuery.get("format");
                 if ("wayland-env".equals(format)) {
@@ -758,16 +759,13 @@ public class LauncherCtlApiServer {
                         text.getBytes(StandardCharsets.UTF_8), null);
                 }
                 if ("env".equals(format) || "table".equals(format)) {
-                    // table: the profile list termux-x11-gpu-setup benchmarks (X11GpuProbe.Result#toTable).
+                    // table: the profile list termux-x11-gpu-setup benchmarks (GraphicsGuard#testTable).
                     String text = "table".equals(format)
-                        ? gpu.toTable(com.termux.app.x11.X11GpuProfileStore.opensInWindows(context))
-                        : gpu.toEnv();
+                        ? guard.testTable(gpu) : gpu.toEnv(guard.inUse(gpu));
                     return new HttpResponse(200, "text/plain; charset=utf-8",
                         text.getBytes(StandardCharsets.UTF_8), null);
                 }
-                JSONObject json = gpu.toJson();
-                new com.termux.app.x11.X11GpuProfileStore(context).putChoice(json, gpu);
-                return jsonResponse(json);
+                return jsonResponse(guard.toJson(gpu));
             } else if ("POST".equals(request.method) && "/v1/auth/rotate".equals(request.path)) {
                 return jsonResponse(rotateAuthToken(context, false));
             } else if ("GET".equals(request.method) && "/v1/ai/status".equals(request.path)) {

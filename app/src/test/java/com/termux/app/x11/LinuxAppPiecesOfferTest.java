@@ -19,7 +19,7 @@ public class LinuxAppPiecesOfferTest {
 
     private static List<String> used(LinuxDisplayBackend display, boolean session, boolean distro,
                                      String windowManager, boolean sound) {
-        return LinuxAppPiecesOffer.used(LinuxAppsNeeds.wanted(AppEdition.TERMUX, display, true), display,
+        return LinuxAppPiecesOffer.used(LinuxAppsNeeds.wanted(AppEdition.TERMUX, display, X11GpuProbe.Profile.TURNIP_ZINK), display,
             session, distro, windowManager, sound);
     }
 

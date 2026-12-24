@@ -23,10 +23,9 @@ import java.util.TreeSet;
 
 /**
  * What the user chose for Linux apps' graphics (#162): the profile every app is started with
- * ({@link #AUTO} keeps the probe's ranking), the apps that draw in software whatever that profile
- * is, and the last benchmark's result per profile. The launcher no longer decides alone; the
- * Graphics acceleration page writes here and {@link X11LinuxAppRunner#installedEnv} reads it on
- * every launch.
+ * ({@link #AUTO}: what this phone's own test says, {@link GraphicsEvidence}), the apps that draw in
+ * software whatever that profile is, and the last benchmark's result per profile. The Graphics
+ * acceleration page writes here and {@link X11LinuxAppRunner#installedEnv} reads it on every launch.
  *
  * <p>Kept in the launcher's own preferences file, read fresh on every call rather than cached:
  * the page and the runner each hold an instance, and a pick made on the page must reach the very
@@ -34,7 +33,7 @@ import java.util.TreeSet;
  */
 public final class X11GpuProfileStore {
 
-    /** The pick that follows the probe's ranking: the launcher's choice, as it was before the page. */
+    /** The pick that follows what this phone's test found ({@link GraphicsEvidence#automatic}). */
     public static final String AUTO = "auto";
 
     private static final String PREFS_KEY_PICK = "x11_gpu_profile_pick";
@@ -54,6 +53,8 @@ public final class X11GpuProfileStore {
         CRASHED("crashed"),
         TIMED_OUT("timed-out"),
         NOT_ACCELERATED("not-accelerated"),
+        /** Stopped by the test: what it held kept growing. */
+        TOO_MUCH_MEMORY("too-much-memory"),
         SKIPPED("skipped"),
         UNAVAILABLE("unavailable");
 
@@ -124,11 +125,53 @@ public final class X11GpuProfileStore {
          * own line in the script's file ({@code battery <tab> profile <tab> proven}).
          */
         @NonNull private final Set<String> batteryProven;
+        /** The phone and Android build that ran it ({@code Build.FINGERPRINT}); empty from an older script. */
+        @NonNull public final String build;
+        /** The screen's refresh rate the run was judged by; 0 when unknown. */
+        public final int refreshRate;
+        /** The run's own mark (when it wrote its results, in seconds); 0 from an older script. */
+        final long run;
+        /** Each profile's packages with their versions, as tested ({@code name=version ...}). */
+        @NonNull private final Map<String, String> versions;
 
         public Results(long timestamp, @NonNull Map<String, Score> byProfile, @NonNull Set<String> batteryProven) {
+            this(timestamp, byProfile, batteryProven, "", 0, 0L, Collections.emptyMap());
+        }
+
+        Results(long timestamp, @NonNull Map<String, Score> byProfile, @NonNull Set<String> batteryProven,
+                @NonNull String build, int refreshRate, long run, @NonNull Map<String, String> versions) {
             this.timestamp = timestamp;
             this.byProfile = Collections.unmodifiableMap(new LinkedHashMap<>(byProfile));
             this.batteryProven = Collections.unmodifiableSet(new TreeSet<>(batteryProven));
+            this.build = build;
+            this.refreshRate = refreshRate;
+            this.run = run;
+            this.versions = Collections.unmodifiableMap(new LinkedHashMap<>(versions));
+        }
+
+        /** {@code profile}'s packages as tested, or empty when the run did not say. */
+        @NonNull
+        public String versions(@NonNull String profile) {
+            String known = versions.get(profile);
+            return known == null ? "" : known;
+        }
+
+        /** These results with the time {@code at}. */
+        @NonNull
+        Results at(long at) {
+            return new Results(at, byProfile, batteryProven, build, refreshRate, run, versions);
+        }
+
+        /** These results as run on {@code build}: from a launcher that did not write it down. */
+        @NonNull
+        Results from(@NonNull String build) {
+            return new Results(timestamp, byProfile, batteryProven, build, refreshRate, run, versions);
+        }
+
+        /** Whether the test ran, and in a window too when {@code windows} (none opens where even software does not draw). */
+        boolean triedWhere(boolean windows) {
+            Score software = get(X11GpuProbe.Profile.SOFTWARE.id);
+            return software != null && (!windows || software.window != null || software.outcome != Outcome.OK);
         }
 
         /** Whether this phone proved {@code profile} better for battery (the page marks it so). */
@@ -155,11 +198,17 @@ public final class X11GpuProfileStore {
          * {@code outcome <tab> score <tab> renderer}, empty where it was not measured; a reader
          * that knows only the first four still reads the line. A {@code battery <tab> profile <tab>
          * proven} line marks a profile the phone proved better for battery ({@link #provenForBattery}).
+         * {@code phone <tab> build <tab> refresh rate <tab> time} names the phone, its screen and the run, and
+         * {@code versions <tab> profile <tab> name=version ...} the packages tested.
          */
         @Nullable
         public static Results parse(@NonNull String text, long timestamp) {
             Map<String, Score> scores = new LinkedHashMap<>();
             Set<String> proven = new TreeSet<>();
+            Map<String, String> versions = new LinkedHashMap<>();
+            String build = "";
+            int refreshRate = 0;
+            long run = 0L;
             for (String line : text.split("\n")) {
                 if (line.isEmpty() || line.startsWith("#")) continue;
                 String[] fields = line.split("\t", -1);
@@ -169,20 +218,34 @@ public final class X11GpuProfileStore {
                     if (named != null && "proven".equals(fields[2].trim())) proven.add(named.id);
                     continue;
                 }
+                if ("phone".equals(fields[0].trim())) {
+                    build = fields[1].trim();
+                    refreshRate = number(fields[2]);
+                    run = fields.length > 3 ? number(fields[3]) : 0L;
+                    continue;
+                }
+                if ("versions".equals(fields[0].trim())) {
+                    versions.put(fields[1].trim(), fields[2].trim());
+                    continue;
+                }
                 X11GpuProbe.Profile profile = X11GpuProbe.Profile.of(fields[0].trim());
                 Outcome outcome = Outcome.of(fields[1].trim());
                 if (profile == null || outcome == null) continue;
-                int score;
-                try {
-                    score = Integer.parseInt(fields[2].trim());
-                } catch (NumberFormatException e) {
-                    score = 0;
-                }
                 String renderer = fields.length > 3 ? fields[3].trim() : "";
-                scores.put(profile.id, new Score(profile.id, outcome, Math.max(0, score), renderer,
+                scores.put(profile.id, new Score(profile.id, outcome, number(fields[2]), renderer,
                     windowed(profile.id, fields, 4), windowed(profile.id, fields, 7)));
             }
-            return scores.isEmpty() && proven.isEmpty() ? null : new Results(timestamp, scores, proven);
+            return scores.isEmpty() && proven.isEmpty() ? null
+                : new Results(timestamp, scores, proven, build, refreshRate, run, versions);
+        }
+
+        /** A whole number of 0 or more; 0 for anything else. */
+        private static int number(@NonNull String text) {
+            try {
+                return Math.max(0, Integer.parseInt(text.trim()));
+            } catch (NumberFormatException e) {
+                return 0;
+            }
         }
 
         /** The windowed run in {@code fields} from {@code at} (outcome, score, renderer), or null. */
@@ -191,14 +254,7 @@ public final class X11GpuProfileStore {
             if (fields.length <= at) return null;
             Outcome outcome = Outcome.of(fields[at].trim());
             if (outcome == null) return null;
-            int score = 0;
-            if (fields.length > at + 1) {
-                try {
-                    score = Math.max(0, Integer.parseInt(fields[at + 1].trim()));
-                } catch (NumberFormatException ignored) {
-                    // Not a number: no score.
-                }
-            }
+            int score = fields.length > at + 1 ? number(fields[at + 1]) : 0;
             String renderer = fields.length > at + 2 ? fields[at + 2].trim() : "";
             return new Score(profile, outcome, score, renderer);
         }
@@ -229,7 +285,8 @@ public final class X11GpuProfileStore {
             }
             // Added after the profiles: an older launcher ignores it.
             return new JSONObject().put("timestamp", timestamp).put("profiles", array)
-                .put("battery_proven", new JSONArray(batteryProven));
+                .put("battery_proven", new JSONArray(batteryProven))
+                .put("build", build).put("refresh_rate", refreshRate).put("run", run).put("versions", new JSONObject(versions));
         }
 
         @Nullable
@@ -253,8 +310,15 @@ public final class X11GpuProfileStore {
                 X11GpuProbe.Profile named = X11GpuProbe.Profile.of(provenArray.optString(i, ""));
                 if (named != null) proven.add(named.id);
             }
+            Map<String, String> versions = new LinkedHashMap<>();
+            JSONObject kept = json.optJSONObject("versions");
+            for (X11GpuProbe.Profile profile : X11GpuProbe.Profile.values()) {
+                String known = kept == null ? "" : kept.optString(profile.id, "");
+                if (!known.isEmpty()) versions.put(profile.id, known);
+            }
             return scores.isEmpty() && proven.isEmpty() ? null
-                : new Results(json.optLong("timestamp", 0L), scores, proven);
+                : new Results(json.optLong("timestamp", 0L), scores, proven, json.optString("build", ""),
+                    json.optInt("refresh_rate", 0), json.optLong("run", 0L), versions);
         }
     }
 
@@ -282,7 +346,7 @@ public final class X11GpuProfileStore {
         return stored != null && X11GpuProbe.Profile.of(stored) != null ? stored : AUTO;
     }
 
-    /** Stores {@code pick}; {@link #AUTO} or an unknown id clears it back to following the ranking. */
+    /** Stores {@code pick}; {@link #AUTO} or an unknown id clears it back to automatic. */
     public void setPick(@NonNull String pick) {
         if (X11GpuProbe.Profile.of(pick) == null) {
             sharedPreferences.edit().remove(PREFS_KEY_PICK).apply();
@@ -345,17 +409,18 @@ public final class X11GpuProfileStore {
 
     /**
      * Adds the user's side to the probe's JSON ({@code launcherctl x11 gpu}): {@code pick}, and
-     * {@code in_use} / {@code in_use_env}, what an app without its own switch is started with now.
+     * {@code in_use} / {@code in_use_env}, what an app without its own switch is started with now,
+     * and {@code froze}, the profiles that froze this phone.
      * Fields are only ever added here, so older readers of the JSON keep working.
      */
-    public void putChoice(@NonNull JSONObject json, @NonNull X11GpuProbe.Result gpu) {
-        String pick = pick();
-        X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.installedEnv(gpu, pick, false);
+    void putChoice(@NonNull JSONObject json, @NonNull X11LinuxAppRunner.GpuChoice choice,
+                   @NonNull Set<String> froze) {
         try {
-            json.put("pick", pick);
+            json.put("pick", pick());
             json.put("in_use", choice.profile == null ? JSONObject.NULL : choice.profile.id);
             json.put("in_use_env", new JSONArray(choice.env));
             json.put("software_apps", new JSONArray(softwareApps()));
+            json.put("froze", new JSONArray(froze));
         } catch (JSONException ignored) {
             // Nothing above throws for these types.
         }
@@ -363,7 +428,8 @@ public final class X11GpuProfileStore {
 
     /**
      * Takes in the script's results file when it is newer than what is kept. Returns whether
-     * anything changed. File work: off the main thread.
+     * anything changed. A file that does not name its phone is an older script's, and may have come
+     * with another phone's home folder: it is left alone. File work: off the main thread.
      */
     public boolean importResults(@NonNull File file) {
         if (!file.isFile()) return false;
@@ -377,18 +443,19 @@ public final class X11GpuProfileStore {
             return false;
         }
         Results read = Results.parse(text, modified);
-        if (read == null) return false;
+        if (read == null || read.build.isEmpty()) return false;
         // A graphics check that only replaced the battery lines leaves the benchmark's own rows as
         // they were: "last benchmark" keeps its time.
         if (kept != null && !kept.byProfile.isEmpty() && sameRun(kept, read)) {
-            read = new Results(kept.timestamp, read.byProfile, read.batteryProven);
+            read = read.at(kept.timestamp);
         }
         saveResults(read);
         return true;
     }
 
-    /** Whether {@code a} and {@code b} hold the same benchmark rows (only the battery lines may differ). */
+    /** Whether {@code a} and {@code b} are one benchmark run (only the battery lines may differ). */
     private static boolean sameRun(@NonNull Results a, @NonNull Results b) {
+        if (a.run != 0L || b.run != 0L) return a.run == b.run;
         if (!a.byProfile.keySet().equals(b.byProfile.keySet())) return false;
         for (Score x : a.byProfile.values()) {
             Score y = b.byProfile.get(x.profile);

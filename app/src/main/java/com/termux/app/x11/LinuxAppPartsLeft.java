@@ -64,8 +64,9 @@ public final class LinuxAppPartsLeft {
     }
 
     /**
-     * Looks again off the main thread, then runs {@code done} on it. {@code graphicsComing}: the
-     * graphics pieces install by themselves, so they are not the user's to finish.
+     * Looks again off the main thread, for the graphics test too ({@link GraphicsTestLeft}), then
+     * runs {@code done} on it. {@code graphicsComing}: the graphics pieces install by themselves, so
+     * they are not the user's to finish.
      */
     @MainThread
     public static void look(@NonNull Context context, boolean graphicsComing, @NonNull Runnable done) {
@@ -73,6 +74,7 @@ public final class LinuxAppPartsLeft {
         Thread thread = new Thread(() -> {
             try {
                 find(app, graphicsComing);
+                GraphicsTestLeft.find(app);
             } catch (RuntimeException e) {
                 // The last answer stands.
                 Logger.logWarn(LOG_TAG, "Could not look for what Linux apps lack: " + e);
@@ -104,7 +106,7 @@ public final class LinuxAppPartsLeft {
         LinuxAppsNeeds.Facts facts = LinuxAppsNeedsProbe.facts(context, display);
         if (facts.installed.isEmpty()) return;
         LinuxAppsNeeds.Missing shared = LinuxAppsNeeds.missing(facts);
-        List<String> wanted = LinuxAppsNeeds.wanted(edition, display, facts.adreno);
+        List<String> wanted = LinuxAppsNeeds.wanted(edition, display, facts.driver);
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context);
         String windowManager = preferences == null ? "" : preferences.getX11WindowManager();
         boolean sound = LauncherSound.get(context).status() != LauncherSound.Status.OFF;
@@ -126,7 +128,7 @@ public final class LinuxAppPartsLeft {
         boolean addOn = shared.graphicsAddOn && !distro && (finished || left.contains("mesa"));
 
         if (graphicsComing) {
-            left.removeAll(LinuxAppsNeeds.graphicsPackages(edition, true));
+            left.removeAll(LinuxAppsNeeds.graphicsPackages(edition, X11GpuProbe.Profile.TURNIP_ZINK));
             addOn = false;
         }
         if (addOn) left.add(facts.graphicsAddOn == MesaWaylandOverlay.State.MISMATCH ? ADD_ON_OUTDATED : ADD_ON_MISSING);

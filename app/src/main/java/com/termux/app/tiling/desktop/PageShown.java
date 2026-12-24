@@ -22,16 +22,22 @@ final class PageShown {
     final int first;
     /** The panes of that window and where each is laid out. */
     @NonNull final Map<Long, ScrollingLayoutPolicy.Placement> front;
+    /** Every pane of the row and its place there, in the room as it shows, those behind a maximised one too. */
+    @NonNull final Map<Long, ScrollingLayoutPolicy.Placement> row;
     /** The room they are laid out in. */
     @NonNull private final ScrollingLayoutPolicy.Viewport mRoom;
 
+    /** {@code row} stands in the room a keyboard leaves ({@link com.termux.app.tiling.KeyboardFold#shortened}). */
     PageShown(@NonNull Set<Long> panes, @NonNull Set<Long> bare, int first,
-              @NonNull ScrollingLayoutPolicy.Layout layout, @NonNull ScrollingLayoutPolicy.Viewport room) {
+              @NonNull ScrollingLayoutPolicy.Layout row, @NonNull ScrollingLayoutPolicy.Layout layout,
+              @NonNull ScrollingLayoutPolicy.Viewport room) {
         this.panes = panes;
         this.bare = bare;
         this.first = first;
         this.front = new HashMap<>();
         for (ScrollingLayoutPolicy.Placement p : layout.placements) if (p.column == first) front.put(p.paneId, p);
+        this.row = new HashMap<>();
+        for (ScrollingLayoutPolicy.Placement p : row.placements) this.row.put(p.paneId, p);
         mRoom = room;
     }
 
@@ -62,8 +68,9 @@ final class PageShown {
     private boolean rearranged(@NonNull PageShown before) {
         Set<Long> now = front.keySet();
         Set<Long> then = before.front.keySet();
-        // Maximised, or with one pane over the others, the row behind is not what changes on screen.
+        // With one pane folded over the others, the row behind is not what changes on screen.
         if (then.isEmpty() || !panes.containsAll(now) || !before.panes.containsAll(then)) return false;
+        if (uncovers(before)) return true;
         // Another tab shown in a group's place is neither a pane more nor one less.
         if (now.size() != then.size()) return now.containsAll(then) || then.containsAll(now);
         if (!now.equals(then) || !sameRoom(before.mRoom)) return false;
@@ -71,6 +78,17 @@ final class PageShown {
             if (!samePlace(pane.getValue(), before.front.get(pane.getKey()))) return true;
         }
         return false;
+    }
+
+    /**
+     * The maximised pane that stood alone at {@code before} went, and the panes it hid, or one of
+     * them maximised in its turn, stand in its room. So does the window that comes into the place of
+     * a window of one pane that closed.
+     */
+    boolean uncovers(@NonNull PageShown before) {
+        if (before.first != first || before.front.size() != 1 || front.isEmpty()) return false;
+        return !front.containsKey(before.front.keySet().iterator().next())
+            && before.row.keySet().containsAll(front.keySet());
     }
 
     private boolean sameRoom(@NonNull ScrollingLayoutPolicy.Viewport other) {

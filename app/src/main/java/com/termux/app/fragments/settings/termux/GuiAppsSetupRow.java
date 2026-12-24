@@ -77,15 +77,19 @@ public final class GuiAppsSetupRow {
     /**
      * The display was just changed on this page: when it lacks pieces, a card offers Set up Linux
      * apps (at the step that installs; the choice is already stored) or Not now (the row keeps
-     * saying so). Main thread.
+     * saying so). When it lacks none, Wayland Display's card offers the graphics test instead, until
+     * the phone has had one. Main thread.
      */
     public void offerOnSwitch(@NonNull LinuxDisplayBackend display) {
         Context context = mPage.getContext();
         if (context == null) return;
         LinuxAppsMissingOffer.lookAnyTime(context, display, missing -> {
             Context now = mPage.getContext();
-            if (missing == null || now == null || !mPage.isAdded()
-                || LinuxDisplayBackend.current(now) != display) return;
+            if (now == null || !mPage.isAdded() || LinuxDisplayBackend.current(now) != display) return;
+            if (missing == null) {
+                if (display == LinuxDisplayBackend.WAYLAND) offerTest(now);
+                return;
+            }
             new com.google.android.material.dialog.MaterialAlertDialogBuilder(now)
                 .setTitle(display == LinuxDisplayBackend.WAYLAND
                     ? R.string.settings_gui_apps_switch_title_wayland
@@ -99,6 +103,26 @@ public final class GuiAppsSetupRow {
                     args.putString(GuiAppsSetupGuideFragment.ARG_STEP, GuiAppsSetupGuide.Step.COMMAND.name());
                     ((com.termux.app.activities.SettingsActivity) activity).openScreen(
                         GuiAppsSetupGuideFragment.class, R.string.settings_gui_apps_title, args);
+                })
+                .show();
+        });
+    }
+
+    private void offerTest(@NonNull Context context) {
+        com.termux.app.x11.GraphicsTestLeft.lookForWayland(context, offer -> {
+            Context now = mPage.getContext();
+            if (!offer || now == null || !mPage.isAdded()
+                || LinuxDisplayBackend.current(now) != LinuxDisplayBackend.WAYLAND
+                || InstallRun.get(now).holdsKind(InstallJob.Kind.GRAPHICS_TEST)) return;
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(now)
+                .setTitle(R.string.finish_setup_graphics_test)
+                .setMessage(R.string.finish_setup_graphics_test_message)
+                .setNegativeButton(R.string.settings_gui_apps_switch_later, null)
+                .setPositiveButton(R.string.action_hyperlink_open, (d, which) -> {
+                    if (mPage.getActivity() instanceof com.termux.app.activities.SettingsActivity) {
+                        ((com.termux.app.activities.SettingsActivity) mPage.getActivity()).openScreen(
+                            GraphicsAccelerationFragment.class, R.string.settings_x11_gpu_title, null);
+                    }
                 })
                 .show();
         });
