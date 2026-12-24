@@ -185,16 +185,17 @@ public final class RetroEffectBinder {
      * it ends. Nothing on a style that is not CRT, while Android's animations are
      * off, or with the Screen events switch ({@code switchOn}) off; a kind that
      * {@link PaneScreenEvent.Kind#waitsForQuiet} also holds within
-     * {@link PaneScreenEvent#INPUT_QUIET_MS} of a key or a scroll.
+     * {@link PaneScreenEvent#INPUT_QUIET_MS} of a key or a scroll. The pane goes after its
+     * {@code last}, which stays on its last frame until then.
      *
      * @return whether the event started
      */
-    public boolean fire(@NonNull PaneScreenEvent.Kind kind, boolean switchOn) {
+    public boolean fire(@NonNull PaneScreenEvent.Kind kind, boolean switchOn, boolean last) {
         if (kind == PaneScreenEvent.Kind.NONE) return false;
         if (!PaneScreenEvent.mayFire(kind, mStyle.usesCrt(), ValueAnimator.areAnimatorsEnabled(),
             InputQuiet.isQuiet(), switchOn))
             return false;
-        if (!mEvent.fire(kind, SystemClock.uptimeMillis(), (float) Math.random())) return false;
+        if (!mEvent.fire(kind, SystemClock.uptimeMillis(), (float) Math.random(), last)) return false;
         mView.postInvalidateOnAnimation();
         return true;
     }
@@ -484,7 +485,8 @@ public final class RetroEffectBinder {
             mScratch.event(live.kind.id, live.progress(now), live.seed);
             // The next frame of the event; once it is done the slot is empty, the uniforms go
             // back to 0 and the plain effect is wrapped once more, and the frames stop.
-            mView.postInvalidateOnAnimation();
+            if (live.progress(now) < 1f) mView.postInvalidateOnAnimation();
+            else mView.postInvalidateDelayed(live.leftMs(now));
         }
         boolean stars = mStyle == PaneRetroStyle.STARFIELD;
         if (stars) {

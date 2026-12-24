@@ -469,7 +469,7 @@ public class TerminalSession extends TerminalOutput {
         // Working and blocked records end with the process (OSC 7501); done and error stay.
         mEmulator.onProgramStatusProcessExit();
         if (mReleased) closeTerminal();
-        if (mShowsExitLine) {
+        if (mShowsExitLine && mClient.showsExitLine(this)) {
             String exitDescription = "\r\n[Process completed";
             if (exitCode > 0) {
                 // Non-zero process exit.

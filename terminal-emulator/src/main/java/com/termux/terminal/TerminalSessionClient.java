@@ -19,6 +19,14 @@ public interface TerminalSessionClient {
 
     void onSessionFinished(@NonNull TerminalSession finishedSession);
 
+    /**
+     * Whether {@code session}, whose process has just ended, writes the line that says so and asks for
+     * Enter; no for one that {@link #onSessionFinished} takes away.
+     */
+    default boolean showsExitLine(@NonNull TerminalSession session) {
+        return true;
+    }
+
     void onCopyTextToClipboard(@NonNull TerminalSession session, String text);
 
     void onPasteTextFromClipboard(@Nullable TerminalSession session);
