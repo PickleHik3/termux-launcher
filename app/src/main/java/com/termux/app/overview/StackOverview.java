@@ -587,13 +587,18 @@ public final class StackOverview {
             showDisplayMenu(anchor);
             return;
         }
+        // The rows may be read again, and numbered anew, under the open menu: it keeps the Workspace itself.
+        long uid = uidNow(place);
         List<AppMenuCard.Item> rows = new ArrayList<>(3);
         if (mHost.offersHome(place)) {
-            rows.add(item(R.string.page_overview_menu_set_home, R.drawable.ic_rl_home, () -> setHome(place)));
+            rows.add(item(R.string.page_overview_menu_set_home, R.drawable.ic_rl_home, () -> {
+                int number = mHost.stack().numberOfUid(uid);
+                if (number > 0) setHome(Place.workspace(number));
+            }));
         }
-        rows.add(item(R.string.page_overview_menu_rename, R.drawable.ic_rl_edit, () -> renameWorkspace(place)));
-        rows.add(item(R.string.overview_stack_close, R.drawable.ic_rl_close, () -> closeWorkspace(place)));
-        showHoldMenu(anchor, workspaceLabel(place), rows);
+        rows.add(item(R.string.page_overview_menu_rename, R.drawable.ic_rl_edit, () -> renameWorkspace(uid)));
+        rows.add(item(R.string.overview_stack_close, R.drawable.ic_rl_close, () -> closeWorkspace(uid)));
+        showHoldMenu(anchor, workspaceLabel(mModel, place), rows);
     }
 
     /**
@@ -608,23 +613,28 @@ public final class StackOverview {
         return row < 0 ? 0 : now.rows().get(row).place.workspaceNumber();
     }
 
-    private void renameWorkspace(@NonNull Place place) {
+    /** The {@code uid} of the Workspace shown as {@code place}; 0 when it has gone. */
+    private long uidNow(@NonNull Place place) {
         com.termux.app.tiling.TilingWorkspace workspace = mHost.stack().workspace(numberNow(place));
-        if (workspace == null) rebuild();
-        else mHost.renameWorkspace(workspace.uid(), this::rebuild);
+        return workspace == null ? 0L : workspace.uid();
+    }
+
+    private void renameWorkspace(long uid) {
+        if (mHost.stack().numberOfUid(uid) == 0) rebuild();
+        else mHost.renameWorkspace(uid, this::rebuild);
     }
 
     /** Asks once for the whole Workspace, then closes it whatever runs there: the question says so. */
-    private void closeWorkspace(@NonNull Place place) {
-        com.termux.app.tiling.TilingWorkspace workspace = mHost.stack().workspace(numberNow(place));
-        if (workspace == null) {
+    private void closeWorkspace(long uid) {
+        int asked = mHost.stack().numberOfUid(uid);
+        if (asked == 0) {
             rebuild();
             return;
         }
         if (mActivity.isFinishing()) return;
-        long uid = workspace.uid();
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(mActivity)
-            .setTitle(mActivity.getString(R.string.overview_stack_close_workspace, workspaceLabel(place)))
+            .setTitle(mActivity.getString(R.string.overview_stack_close_workspace,
+                workspaceLabel(read(), Place.workspace(asked))))
             .setMessage(R.string.overview_stack_close_workspace_message)
             .setPositiveButton(R.string.overview_stack_close, (d, which) -> {
                 // The Workspace the question named, wherever it stands as it is answered.
@@ -664,10 +674,9 @@ public final class StackOverview {
         rebuild();
     }
 
-    /** A Workspace row's name as the row reads it. */
+    /** A Workspace row's name as its row in {@code shown} reads it. */
     @NonNull
-    private String workspaceLabel(@NonNull Place place) {
-        StackOverviewModel shown = mModel;
+    private String workspaceLabel(@Nullable StackOverviewModel shown, @NonNull Place place) {
         if (shown != null) {
             for (StackOverviewModel.Row row : shown.rows()) {
                 if (row.place.equals(place)) return StackOverviewView.rowLabel(mActivity, row);
@@ -906,11 +915,11 @@ public final class StackOverview {
         }
 
         @Override public void onRenameWorkspace(@NonNull Place place) {
-            renameWorkspace(place);
+            renameWorkspace(uidNow(place));
         }
 
         @Override public void onCloseWorkspace(@NonNull Place place) {
-            closeWorkspace(place);
+            closeWorkspace(uidNow(place));
         }
 
         @Override public boolean onPlaceLifted(boolean homePage) {

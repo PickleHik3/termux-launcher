@@ -3,6 +3,7 @@ package com.termux.app.overview;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -1298,6 +1299,55 @@ public class StackOverviewTest {
         assertEquals(Collections.singletonList("close workspace 1"), mAsked);
         assertNull("its pane went", mStack.pane(mThird));
         assertNotNull(mStack.pane(mFirst));
+    }
+
+    /** Workspaces 3 and 4 with a terminal each, and Workspace 2's one asked to close in its own time. */
+    private long[] twoMoreWhileTheSecondIsClosing() {
+        long[] more = {mStack.openIn(Place.workspace(3), PaneSpec.shell("/home"), false),
+            mStack.openIn(Place.workspace(4), PaneSpec.shell("/home"), false)};
+        mClosesLater = true;
+        mController.open();
+        idle();
+        dragToTrash(card(mThird));
+        mAsked.clear();
+        return more;
+    }
+
+    @Test public void anOpenMenuKeepsItsWorkspaceWhenOneAboveItGoes() {
+        long[] more = twoMoreWhileTheSecondIsClosing();
+        assertTrue(rowOf("Workspace 3").performLongClick());
+        AppMenuCard menu = shownMenu();
+        mClosing.run();
+        idle();
+
+        click(menu, 1);
+
+        androidx.appcompat.app.AlertDialog dialog = (androidx.appcompat.app.AlertDialog)
+            org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertEquals("by the number it has now", "Close Workspace 2?",
+            ((TextView) dialog.findViewById(androidx.appcompat.R.id.alertTitle)).getText().toString());
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        idle();
+        assertNull("the held one closed", mStack.pane(more[0]));
+        assertNotNull("not the one that took its number", mStack.pane(more[1]));
+    }
+
+    @Test public void aRowUnderAFingerStaysUntilItIsLetGo() {
+        twoMoreWhileTheSecondIsClosing();
+        View held = rowOf("Workspace 1");
+        int[] at = new int[2];
+        held.getLocationOnScreen(at);
+        long t = SystemClock.uptimeMillis();
+        held.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, at[0] + 5f, at[1] + 5f, 0));
+
+        mClosing.run();
+        idle();
+        assertSame("the finger keeps its row", held, rowOf("Workspace 1"));
+        assertNotNull(rowOf("Workspace 4"));
+
+        held.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_CANCEL, at[0] + 5f, at[1] + 5f, 0));
+        idle();
+        assertNotSame("let go, the rows are read again", held, rowOf("Workspace 1"));
     }
 
     @Test public void talkBackMovesAPlaceByAnAction() {

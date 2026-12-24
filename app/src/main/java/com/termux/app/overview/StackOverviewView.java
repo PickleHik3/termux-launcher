@@ -780,8 +780,9 @@ final class StackOverviewView extends FrameLayout {
         for (int i = 0; i < line.size(); i++) {
             RowViews views = mRows.get(line.get(i));
             views.scroller = scroller;
+            // As tall as each other: an empty place beside Home is a whole one.
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
             if (i > 0) params.setMarginStart(gap);
             places.addView(views.block, params);
         }
@@ -1238,10 +1239,10 @@ final class StackOverviewView extends FrameLayout {
             mListener.onPageHeld(page, v);
             return true;
         });
-        boolean rtl = isRtl();
-        addMove(tile, R.string.window_move_left, rtl ? page + 1 : page - 1, 0, pages - 1,
+        // The sheet is laid out left to right in every language.
+        addMove(tile, R.string.window_move_left, page - 1, 0, pages - 1,
             to -> mListener.onMovePage(page, to));
-        addMove(tile, R.string.window_move_right, rtl ? page - 1 : page + 1, 0, pages - 1,
+        addMove(tile, R.string.window_move_right, page + 1, 0, pages - 1,
             to -> mListener.onMovePage(page, to));
         // TalkBack takes the menu's rows as actions, as a window card takes its moves.
         for (PageCardMenuPolicy.Action action : mListener.pageActions(page)) {
@@ -1286,10 +1287,6 @@ final class StackOverviewView extends FrameLayout {
     @NonNull
     private String pageName(int page, @Nullable String own) {
         return own != null ? own : getContext().getString(R.string.overview_stack_home_page, page + 1);
-    }
-
-    private boolean isRtl() {
-        return getResources().getConfiguration().getLayoutDirection() == LAYOUT_DIRECTION_RTL;
     }
 
     /** How many places can be moved among the Workspaces, the Display place with them: all but the waiting one. */
@@ -1644,6 +1641,7 @@ final class StackOverviewView extends FrameLayout {
             case MotionEvent.ACTION_UP: {
                 if (!mCarrying) {
                     endCarry();
+                    runOwedWhenFree();
                     return false;
                 }
                 carry(x, y);
@@ -1661,6 +1659,7 @@ final class StackOverviewView extends FrameLayout {
                 if (!mCarrying) {
                     // The scrollers took the finger: nothing had lifted.
                     endCarry();
+                    runOwedWhenFree();
                     return false;
                 }
                 cancelDrag();
@@ -1816,7 +1815,7 @@ final class StackOverviewView extends FrameLayout {
             hideLine();
             return;
         }
-        placeLine(pages.get(over), true, over > from != isRtl(), res(R.dimen.overview_card_gap));
+        placeLine(pages.get(over), true, over > from, res(R.dimen.overview_card_gap));
     }
 
     /**
@@ -1829,7 +1828,6 @@ final class StackOverviewView extends FrameLayout {
         // A place sharing a line (Beside Home) is halved across; one alone, top over bottom.
         boolean across = block.getParent() instanceof LinearLayout
             && ((LinearLayout) block.getParent()).getOrientation() == LinearLayout.HORIZONTAL;
-        boolean rtl = across && isRtl();
         boolean after;
         if (place.row >= 0) {
             int from = model.rows().get(place.row).place.workspaceNumber();
@@ -1843,13 +1841,13 @@ final class StackOverviewView extends FrameLayout {
             after = at.isHome() || (mCarryTo > from && !at.waiting);
         } else {
             block.getLocationOnScreen(mAt);
-            after = across ? (rawX - mAt[0] >= block.getWidth() / 2f) != rtl
+            after = across ? rawX - mAt[0] >= block.getWidth() / 2f
                 : rawY - mAt[1] >= block.getHeight() / 2f;
             // Nothing stands before Home or after the Workspace waiting at the end.
             after = at.isHome() || (after && !at.waiting);
             mCarryTo = PlaceGlyphs.displayNumber(at.isHome(), at.isHome() ? 0 : at.place.workspaceNumber(), after);
         }
-        placeLine(block, across, after != rtl, res(R.dimen.overview_row_gap));
+        placeLine(block, across, after, res(R.dimen.overview_row_gap));
     }
 
     /**
@@ -2117,7 +2115,7 @@ final class StackOverviewView extends FrameLayout {
         mPressedWhole = false;
     }
 
-    /** What {@link #whenFree} put off while a card was pressed or held. */
+    /** What {@link #whenFree} put off while a card or a place was pressed or held. */
     @Nullable private Runnable mOwedWhenFree;
 
     /**
@@ -2125,7 +2123,7 @@ final class StackOverviewView extends FrameLayout {
      * (a Linux app gone from the trash) must not drop the card under the finger.
      */
     void whenFree(@NonNull Runnable run) {
-        if (mPressed == null && mGhost == null) {
+        if (mPressed == null && mGhost == null && mCarried == null) {
             run.run();
             return;
         }
@@ -2134,7 +2132,7 @@ final class StackOverviewView extends FrameLayout {
 
     private void runOwedWhenFree() {
         Runnable owed = mOwedWhenFree;
-        if (owed == null || mPressed != null || mGhost != null) return;
+        if (owed == null || mPressed != null || mGhost != null || mCarried != null) return;
         mOwedWhenFree = null;
         // After the touch that freed it has been handled, its tap included (the click a lift
         // posts): the read rebuilds the rows it ran in.
