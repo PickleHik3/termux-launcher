@@ -20,11 +20,9 @@ public final class PerformanceRowPolicy {
     public enum Reason {
         NONE(0),
         SET_BY_LOW_MEMORY_PRESET(R.string.settings_performance_set_by_preset),
-        OFF_WHILE_LOW_MEMORY(R.string.settings_performance_off_while_low_memory),
         OFF_WHILE_IDLE_REDUCED(R.string.settings_performance_off_while_idle),
         NEEDS_ANDROID_13(R.string.settings_performance_needs_android_13),
         NEEDS_PICKED_WALLPAPER(R.string.settings_performance_needs_picked_wallpaper),
-        NEEDS_GLASS_REFRACTION(R.string.settings_performance_needs_refraction),
         NEEDS_WALLPAPER(R.string.settings_performance_needs_wallpaper);
 
         /** The reason in words; 0 for {@link #NONE}. */
@@ -76,17 +74,23 @@ public final class PerformanceRowPolicy {
     }
 
     /**
-     * Live blur feeds the Glass refraction program, so it is greyed for Glass refraction's own
-     * reasons and while Glass refraction is off. The Low-memory preset keeps it off at runtime
-     * and comes first: Reduce idle activity goes off with it, never the other way round.
+     * Live blur also plays Video and Shader wallpapers, and only Reduce idle activity stops those:
+     * while the glass alone cannot follow, the row stays free and {@link #liveBlurOnSummary} says so.
      */
     @NonNull
     public static Reason liveBlur(@NonNull Facts facts) {
-        if (facts.lowMemoryPreset) return Reason.OFF_WHILE_LOW_MEMORY;
         if (facts.idleReduced) return Reason.OFF_WHILE_IDLE_REDUCED;
-        Reason glass = glassUnavailable(facts);
-        if (glass != Reason.NONE) return glass;
-        return facts.glassRefractionOn ? Reason.NONE : Reason.NEEDS_GLASS_REFRACTION;
+        return FancierGlassPolicy.offered(facts.sdkInt) ? Reason.NONE : Reason.NEEDS_ANDROID_13;
+    }
+
+    /** What Live blur gives while it is on: all of it, or the wallpapers alone and what holds the glass back. */
+    @StringRes
+    public static int liveBlurOnSummary(@NonNull Facts facts) {
+        if (facts.lowMemoryPreset) return R.string.settings_performance_live_blur_on_low_memory;
+        if (glassUnavailable(facts) != Reason.NONE)
+            return R.string.settings_performance_live_blur_on_other_wallpaper;
+        return facts.glassRefractionOn ? R.string.settings_performance_live_blur_on
+            : R.string.settings_performance_live_blur_on_no_refraction;
     }
 
     @NonNull

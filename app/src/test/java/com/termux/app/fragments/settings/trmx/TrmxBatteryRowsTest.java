@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.content.Intent;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Looper;
 
 import androidx.fragment.app.Fragment;
@@ -21,20 +22,24 @@ import androidx.preference.SwitchPreferenceCompat;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LiveBlurSettingAdapter;
 import com.termux.app.settings.LowMemoryPresetAdapter;
 import com.termux.app.theme.WallpaperColorSource;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,12 +53,24 @@ import java.util.List;
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class TrmxBatteryRowsTest {
 
+    /** The registry lives as long as the app: one left by another test saves into that test's preferences. */
+    @Before
+    public void aRegistryOfThisTestsOwn() {
+        ReflectionHelpers.setStaticField(LauncherSettings.class, "sRegistry", null);
+    }
+
     private static PreferenceScreen system() {
-        Application app = RuntimeEnvironment.getApplication();
-        Intent intent = new Intent(app, SettingsActivity.class).putExtra(
-            SettingsActivity.EXTRA_INITIAL_FRAGMENT, TrmxSettingsGroupFragment.SystemGroup.class.getName());
-        SettingsActivity activity = Robolectric.buildActivity(SettingsActivity.class, intent)
-            .create().start().resume().visible().get();
+        return shown(systemPage().create());
+    }
+
+    private static ActivityController<SettingsActivity> systemPage() {
+        return Robolectric.buildActivity(SettingsActivity.class,
+            new Intent(RuntimeEnvironment.getApplication(), SettingsActivity.class).putExtra(
+                SettingsActivity.EXTRA_INITIAL_FRAGMENT, TrmxSettingsGroupFragment.SystemGroup.class.getName()));
+    }
+
+    private static PreferenceScreen shown(ActivityController<SettingsActivity> opened) {
+        SettingsActivity activity = opened.start().resume().visible().get();
         activity.getSupportFragmentManager().executePendingTransactions();
         Fragment page = activity.getSupportFragmentManager().findFragmentById(R.id.settings);
         assertTrue(String.valueOf(page), page instanceof TrmxSettingsGroupFragment.SystemGroup);
@@ -95,7 +112,7 @@ public class TrmxBatteryRowsTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
 
         assertTrue("the preset turned it on", idle.isChecked());
-        offBecause(screen, LiveBlurSettingAdapter.ID, R.string.settings_performance_off_while_low_memory);
+        offBecause(screen, LiveBlurSettingAdapter.ID, R.string.settings_performance_off_while_idle);
         offBecause(screen, SettingDeclarations.GLASS_REFRACTION.id, R.string.settings_performance_off_while_idle);
         assertTrue("the choice itself is kept", prefs().isLiveBlurEnabled());
         assertTrue("the choice itself is kept", prefs().isFancierGlassEnabled());
@@ -112,11 +129,41 @@ public class TrmxBatteryRowsTest {
 
     @Test
     @Config(sdk = Build.VERSION_CODES.TIRAMISU)
-    public void withAnotherWallpaperTheGlassSwitchesAskForOneSetInTheLauncher() {
-        PreferenceScreen screen = system();
-        offBecause(screen, SettingDeclarations.GLASS_REFRACTION.id,
+    public void withAnotherWallpaperGlassRefractionAsksForOneSetInTheLauncher() {
+        offBecause(system(), SettingDeclarations.GLASS_REFRACTION.id,
             R.string.settings_performance_needs_picked_wallpaper);
-        offBecause(screen, LiveBlurSettingAdapter.ID, R.string.settings_performance_needs_picked_wallpaper);
+    }
+
+    /** It also plays Video and Shader wallpapers, which need nothing else: the switch stays theirs. */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void liveBlurStaysFreeWhileOnlyTheGlassIsKeptStill() {
+        prefs().setLiveBlurEnabled(true);
+        prefs().setFancierGlassEnabled(false);
+        SwitchPreferenceCompat liveBlur = system().findPreference(LiveBlurSettingAdapter.ID);
+        assertTrue(liveBlur.isEnabled());
+        assertTrue(liveBlur.isChecked());
+
+        liveBlur.performClick();
+        assertFalse("it can still stop a wallpaper that plays", prefs().isLiveBlurEnabled());
+    }
+
+    /** The page Android rebuilds once the reason has ended shows the choice, and does not save "off". */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void aGreyedSwitchKeepsItsChoiceWhenThePageIsRebuiltAfterTheReasonEnded() throws Exception {
+        ActivityController<SettingsActivity> before = systemPage().create();
+        offBecause(shown(before), SettingDeclarations.GLASS_REFRACTION.id,
+            R.string.settings_performance_needs_picked_wallpaper);
+        Bundle saved = new Bundle();
+        before.pause().stop().saveInstanceState(saved).destroy();
+        aWallpaperSetInTheLauncher();
+
+        SwitchPreferenceCompat refraction = shown(systemPage().create(saved))
+            .findPreference(SettingDeclarations.GLASS_REFRACTION.id);
+
+        assertTrue("the choice itself is kept", prefs().isFancierGlassEnabled());
+        assertTrue(refraction.isEnabled() && refraction.isChecked());
     }
 
     /** Below Android 13 neither can ever do anything: no rows, and no empty heading. */

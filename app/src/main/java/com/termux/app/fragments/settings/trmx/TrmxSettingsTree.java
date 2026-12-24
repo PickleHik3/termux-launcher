@@ -411,8 +411,8 @@ public final class TrmxSettingsTree {
         heading(R.string.trmx_settings_heading_battery);
         row(SettingDeclarations.REDUCE_IDLE.id);
         row(LowMemoryPresetAdapter.ID);
-        // Each glass switch says what it gives on and gives up off (TrmxSwitchSummaries), or why it
-        // cannot do anything now (TrmxGlassRows).
+        // Each glass switch says what it gives on and gives up off, or why it cannot do anything now
+        // (TrmxGlassRows).
         heading(R.string.settings_performance_glass_header, Need.GLASS_EFFECTS);
         row(SettingDeclarations.GLASS_REFRACTION.id);
         row(com.termux.app.settings.LiveBlurSettingAdapter.ID);

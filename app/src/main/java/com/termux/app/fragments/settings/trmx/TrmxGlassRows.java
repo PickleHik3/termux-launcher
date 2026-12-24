@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.SwitchPreferenceCompat;
 
+import com.termux.R;
 import com.termux.app.chrome.LiveBlurSwitch;
 import com.termux.app.fragments.settings.termux.PerformanceRowPolicy;
 import com.termux.app.fragments.settings.termux.PerformanceRows;
@@ -48,15 +49,11 @@ final class TrmxGlassRows {
         SwitchPreferenceCompat liveBlur = page.findPreference(LiveBlurSettingAdapter.ID);
         if (refraction == null && liveBlur == null) return;
         PerformanceRowPolicy.Facts facts = PerformanceRows.facts(context, prefs);
-        if (refraction != null) show(refraction, prefs.isFancierGlassEnabled(),
-            PerformanceRowPolicy.glassRefraction(facts));
-        if (liveBlur != null) show(liveBlur, LiveBlurSwitch.on(context, prefs),
-            PerformanceRowPolicy.liveBlur(facts));
-    }
-
-    private static void show(@NonNull SwitchPreferenceCompat row, boolean stored,
-                             @NonNull PerformanceRowPolicy.Reason reason) {
-        TrmxSwitchSummaries.Pair says = TrmxSwitchSummaries.of(row.getKey());
-        if (says != null) PerformanceRows.show(row, stored, reason, says.on, says.off);
+        if (refraction != null) PerformanceRows.show(refraction, prefs.isFancierGlassEnabled(),
+            PerformanceRowPolicy.glassRefraction(facts), R.string.settings_performance_glass_refraction_on,
+            R.string.settings_performance_glass_refraction_off);
+        if (liveBlur != null) PerformanceRows.show(liveBlur, LiveBlurSwitch.on(context, prefs),
+            PerformanceRowPolicy.liveBlur(facts), PerformanceRowPolicy.liveBlurOnSummary(facts),
+            R.string.settings_performance_live_blur_off);
     }
 }

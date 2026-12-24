@@ -43,15 +43,13 @@ public final class PerformanceRows {
         String off = summary(row.getContext(), reason, offSummary);
         if (!on.contentEquals(String.valueOf(row.getSummaryOn()))) row.setSummaryOn(on);
         if (!off.contentEquals(String.valueOf(row.getSummaryOff()))) row.setSummaryOff(off);
-        // A row shown off is not persisted while it is, so the stored choice is left alone; once
-        // persisting again, setting it back writes only the value that is already stored.
         check(row, !reason.shownOff() && stored);
-        row.setPersistent(!reason.shownOff());
     }
 
     /**
-     * Moves {@code row} to {@code on} without saving it: it only shows what is stored, and a save
-     * would run the setting's refresh, which shows the rows once more.
+     * Moves {@code row} to {@code on} without saving it, so a row shown off leaves the stored choice
+     * alone. It persists again straight after, greyed or not: Android keeps the position of a row that
+     * does not, and would save it over the choice when it rebuilds the page.
      */
     public static void check(@NonNull SwitchPreferenceCompat row, boolean on) {
         row.setPersistent(false);

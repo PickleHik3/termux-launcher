@@ -15,6 +15,9 @@
     <string name="settings_performance_glass_refraction_off">Glass stays frosted, with flat edges.</string>
     <string name="settings_performance_live_blur_title">Live blur</string>
     <string name="settings_performance_live_blur_on">Glass blurs whatever is behind it, and Video and Shader wallpapers play. Uses more battery and memory.</string>
+    <string name="settings_performance_live_blur_on_low_memory">Video and Shader wallpapers play. Glass blurs only the wallpaper while Low memory preset is on.</string>
+    <string name="settings_performance_live_blur_on_no_refraction">Video and Shader wallpapers play. Glass blurs only the wallpaper while Glass refraction is off.</string>
+    <string name="settings_performance_live_blur_on_other_wallpaper">Video and Shader wallpapers play. Glass needs a wallpaper set in the launcher to blur what moves.</string>
     <string name="settings_performance_live_blur_off">Glass blurs only the wallpaper. Video and Shader wallpapers stay still.</string>
     <string name="settings_performance_parallax_on">The wallpaper slides with your pages.</string>
     <string name="settings_performance_parallax_off">The wallpaper stays put. Smoother swipes.</string>
@@ -28,9 +31,7 @@
     <!-- A list row shows its value only here: the choice the preset wrote, by name. -->
     <string name="settings_performance_set_by_preset_value">Set by Low-memory preset · %1$s</string>
     <string name="settings_performance_off_while_idle">Off while Reduce idle activity is on</string>
-    <string name="settings_performance_off_while_low_memory">Off while Low memory preset is on</string>
     <string name="settings_performance_needs_android_13">Needs Android 13</string>
     <string name="settings_performance_needs_picked_wallpaper">Needs a wallpaper set in the launcher</string>
-    <string name="settings_performance_needs_refraction">Needs Glass refraction</string>
     <string name="settings_performance_needs_wallpaper">Needs a wallpaper</string>
 </resources>

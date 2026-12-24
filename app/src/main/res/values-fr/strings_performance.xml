@@ -10,6 +10,9 @@
     <string name="settings_performance_glass_refraction_off">Le verre reste givré, avec des bords plats.</string>
     <string name="settings_performance_live_blur_title">Flou en direct</string>
     <string name="settings_performance_live_blur_on">Le verre floute tout ce qui est derrière, et les fonds Vidéo et Shader s’animent. Consomme plus de batterie et de mémoire.</string>
+    <string name="settings_performance_live_blur_on_low_memory">Les fonds Vidéo et Shader s’animent. Le verre ne floute que le fond d’écran tant que Mémoire réduite est activé.</string>
+    <string name="settings_performance_live_blur_on_no_refraction">Les fonds Vidéo et Shader s’animent. Le verre ne floute que le fond d’écran tant que Réfraction du verre est désactivé.</string>
+    <string name="settings_performance_live_blur_on_other_wallpaper">Les fonds Vidéo et Shader s’animent. Pour flouter ce qui bouge, le verre a besoin d’un fond d’écran défini dans le lanceur.</string>
     <string name="settings_performance_live_blur_off">Le verre ne floute que le fond d’écran. Les fonds Vidéo et Shader restent fixes.</string>
     <string name="settings_performance_parallax_on">Le fond d’écran défile avec vos pages.</string>
     <string name="settings_performance_parallax_off">Le fond d’écran reste fixe. Balayages plus fluides.</string>
@@ -20,9 +23,7 @@
     <string name="settings_performance_set_by_preset">Défini par Mémoire réduite</string>
     <string name="settings_performance_set_by_preset_value">Défini par Mémoire réduite · %1$s</string>
     <string name="settings_performance_off_while_idle">Désactivé tant que Réduire l’activité au repos est activé</string>
-    <string name="settings_performance_off_while_low_memory">Désactivé tant que Mémoire réduite est activé</string>
     <string name="settings_performance_needs_android_13">Nécessite Android 13</string>
     <string name="settings_performance_needs_picked_wallpaper">Demande un fond d’écran défini dans le lanceur</string>
-    <string name="settings_performance_needs_refraction">Nécessite Réfraction du verre</string>
     <string name="settings_performance_needs_wallpaper">Demande un fond d’écran</string>
 </resources>

@@ -49,8 +49,9 @@ Under **Settings → System**, in **Glass** and **Battery & performance**:
   with little memory or a weak processor starts with it on; turn it off to get every effect back.
 
 The two glass switches are there from Android 13. While one can do nothing, it is greyed and says
-why: **Low memory preset** or **Reduce idle activity** is on, or the wallpaper was not set through
-the launcher.
+why: **Reduce idle activity** is on (**Low memory preset** turns it on), or, for **Glass
+refraction**, the wallpaper was not set through the launcher. **Live blur** says when it only plays
+Video and Shader wallpapers and the glass cannot follow.
 
 Why glass works this way: [ADR 0033](../adr/0033-glass-is-a-physical-material.md).
 

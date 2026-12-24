@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.R;
 import com.termux.app.fragments.settings.termux.PerformanceRowPolicy.Facts;
 import com.termux.app.fragments.settings.termux.PerformanceRowPolicy.Reason;
 
@@ -86,33 +87,26 @@ public class PerformanceRowPolicyTest {
             Reason.NONE, PerformanceRowPolicy.glassRefraction(facts));
     }
 
+    /** It plays Video and Shader wallpapers too, which only idle reduction and an old Android stop. */
     @Test
-    public void liveBlurIsOfferedWhereGlassRefractionWorksAndIsOn() {
-        assertEquals(Reason.NONE, PerformanceRowPolicy.liveBlur(new Facts(T, false, false, true, true, true)));
-    }
-
-    @Test
-    public void liveBlurTakesGlassRefractionsReasons() {
+    public void liveBlurIsTurnedDownOnlyWhereItDoesNothingAtAll() {
+        assertEquals(Reason.OFF_WHILE_IDLE_REDUCED,
+            PerformanceRowPolicy.liveBlur(new Facts(T, true, true, true, true, true)));
         assertEquals(Reason.NEEDS_ANDROID_13,
             PerformanceRowPolicy.liveBlur(new Facts(S, false, false, true, true, true)));
-        assertEquals(Reason.NEEDS_PICKED_WALLPAPER,
-            PerformanceRowPolicy.liveBlur(new Facts(T, false, false, false, true, true)));
+        assertEquals(Reason.NONE,
+            PerformanceRowPolicy.liveBlur(new Facts(T, false, true, false, false, true)));
     }
 
     @Test
-    public void liveBlurNeedsGlassRefractionOn() {
-        assertEquals(Reason.NEEDS_GLASS_REFRACTION,
-            PerformanceRowPolicy.liveBlur(new Facts(T, false, false, true, false, true)));
-    }
-
-    @Test
-    public void liveBlurIsOffWhileIdleIsReducedAndUnderThePreset() {
-        assertEquals(Reason.OFF_WHILE_IDLE_REDUCED,
-            PerformanceRowPolicy.liveBlur(new Facts(T, true, false, true, true, true)));
-        assertEquals(Reason.OFF_WHILE_LOW_MEMORY,
-            PerformanceRowPolicy.liveBlur(new Facts(T, false, true, true, true, true)));
-        assertEquals("the preset turned idle reduction on, so it is the one to turn off",
-            Reason.OFF_WHILE_LOW_MEMORY,
-            PerformanceRowPolicy.liveBlur(new Facts(T, true, true, true, true, true)));
+    public void liveBlurSaysWhatKeepsTheGlassFromFollowing() {
+        assertEquals(R.string.settings_performance_live_blur_on, PerformanceRowPolicy.liveBlurOnSummary(free()));
+        assertEquals("the preset holds it back whatever else does",
+            R.string.settings_performance_live_blur_on_low_memory,
+            PerformanceRowPolicy.liveBlurOnSummary(new Facts(T, false, true, false, false, true)));
+        assertEquals(R.string.settings_performance_live_blur_on_other_wallpaper,
+            PerformanceRowPolicy.liveBlurOnSummary(new Facts(T, false, false, false, true, true)));
+        assertEquals(R.string.settings_performance_live_blur_on_no_refraction,
+            PerformanceRowPolicy.liveBlurOnSummary(new Facts(T, false, false, true, false, true)));
     }
 }

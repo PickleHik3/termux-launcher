@@ -140,7 +140,7 @@ public class PerformancePreferencesFragment extends MaterialPreferenceFragment {
             R.string.settings_performance_glass_refraction_off);
         showSwitch(KEY_LIVE_BLUR, com.termux.app.chrome.LiveBlurSwitch.on(context, prefs),
             PerformanceRowPolicy.liveBlur(facts),
-            R.string.settings_performance_live_blur_on, R.string.settings_performance_live_blur_off);
+            PerformanceRowPolicy.liveBlurOnSummary(facts), R.string.settings_performance_live_blur_off);
         showSwitch(KEY_WALLPAPER_PARALLAX, prefs.isWallpaperParallaxEnabled(),
             PerformanceRowPolicy.wallpaperParallax(facts),
             R.string.settings_performance_parallax_on, R.string.settings_performance_parallax_off);
