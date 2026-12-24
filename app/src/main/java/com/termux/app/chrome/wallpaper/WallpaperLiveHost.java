@@ -884,7 +884,7 @@ public final class WallpaperLiveHost {
         return mPage == Page.EDITOR ? mListScrollX : mList.scrollX();
     }
 
-    /** {@link #restoreSide(boolean, int)} with the shader row's own offset, from its leading edge. */
+    /** Shows the page as it stood: the Shader side or not, and how far each way its list was scrolled. */
     public void restoreSide(boolean live, int gridScrollX, int gridScrollY) {
         if (mReleased || !mSupported) return;
         WallpaperMotion.Kind kind = WallpaperMotion.Kind.PHOTO;

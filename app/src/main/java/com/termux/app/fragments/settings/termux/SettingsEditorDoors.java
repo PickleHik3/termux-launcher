@@ -24,8 +24,7 @@ import com.termux.app.surfaces.EditorDoor;
  * a search hit on a row the editor holds (SettingsTree's Appearance door) opens it too. The launcher
  * comes forward growing out of the row that opened it (the window's scale-up from the row's
  * bounds: the container transform's equivalent across two activities), or at once under reduced
- * motion. Edit pages marks its Intent {@code EXTRA_APPEARANCE_FROM_SETTINGS}, so closing it comes
- * back to Settings.
+ * motion.
  */
 public final class SettingsEditorDoors {
 

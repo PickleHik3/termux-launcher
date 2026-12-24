@@ -215,8 +215,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public static final String EXTRA_SURFACE_EDITOR_SECTION =
         "com.termux.app.extra.DOCK_TUNING_SECTION";
     /** Opens the wallpaper picker page over the live launcher: Settings' one "Appearance" door. */
-    /** With {@link #EXTRA_WALLPAPER_STYLE}: the launch came from Settings, so closing the surface returns there. */
-    public static final String EXTRA_APPEARANCE_FROM_SETTINGS = "com.termux.app.extra.APPEARANCE_FROM_SETTINGS";
     public static final String EXTRA_WALLPAPER_STYLE =
         "com.termux.app.extra.WALLPAPER_STYLE";
     /** Opens the extra-keys row editor over the live terminal, from Settings. */
@@ -5891,7 +5889,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if ((which & WallpaperManager.FLAG_SYSTEM) != 0) {
                     LifecycleTrail.activity("wallpaper-colours", "system wallpaper colours changed");
                     readSystemWallpaperHint(colors);
-                    // A relaunch for the new theme may follow: the wallpaper page's Done waits for it.
+                    // A relaunch for the new theme may follow.
                 }
                 // The new id first, so nothing that runs from here on cuts a frame for the old one.
                 com.termux.app.chrome.WallpaperSourceFacts facts = refreshWallpaperSourceFacts();
@@ -24389,8 +24387,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Asks {@code title} (with {@code message}, which may be empty) on a confirm card standing over
      * {@code over} (null: the screen's middle); {@code confirmLabel} runs {@code onConfirm}, Cancel,
-     * Back or a tap outside does nothing. Where a layer stands over the popups' (Overview, edit mode,
-     * edit mode) or there is no view to stand the card in yet, it asks in a dialog.
+     * Back or a tap outside does nothing. Where a layer stands over the popups' (Overview, edit
+     * mode) or there is no view to stand the card in yet, it asks in a dialog.
      */
     void confirmOnCard(@NonNull String title, @NonNull String message, @NonNull String confirmLabel,
                        @Nullable Rect over, @NonNull Runnable onConfirm) {

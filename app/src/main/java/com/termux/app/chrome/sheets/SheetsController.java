@@ -42,7 +42,7 @@ public final class SheetsController {
 
         /** What the terminal is wearing, which the notice pill reads through. */
         @NonNull TerminalDress.Source terminalDressSource();
-        /** The surface editor, whose being open holds Always on's notice back. */
+        /** The wallpaper picker, whose being open holds Always on's notice back. */
         boolean isWallpaperPickerOpen();
         /** Raises a transient notice on the pill (quiet while notices are suppressed). */
         void showToast(String text, boolean longDuration);
