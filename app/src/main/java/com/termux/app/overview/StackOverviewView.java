@@ -860,6 +860,8 @@ final class StackOverviewView extends FrameLayout {
         }
         if (shared) {
             // Its line scrolls the places together: the cards stand in the block as they are.
+            // One with no cards (an empty Display) is still wide enough for its name.
+            block.setMinimumWidth(res(R.dimen.overview_stack_card_width) * 3 / 2);
             block.addView(cards, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
