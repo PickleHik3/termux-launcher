@@ -5,6 +5,13 @@ import com.termux.shared.termux.settings.preferences.LookGrid;
 
 import org.junit.Test;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.stream.Stream;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
@@ -76,6 +83,23 @@ public class SheetGlassTest {
         assertSame(global, global.withOpacityFloor(70));
     }
 
+    /** No production code reads the sheets' look from the grid or the surface slots. */
+    @Test
+    public void noSourceReadsTheSheetsStoredLook() throws IOException {
+        Path root = Paths.get(System.getProperty("user.dir"));
+        Path app = root.resolve("src/main/java");
+        if (!Files.isDirectory(app)) app = root.resolve("app/src/main/java");
+        try (Stream<Path> files = Files.walk(app)) {
+            for (Path file : (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java"))::iterator) {
+                String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+                assertFalse(file + " reads the sheets' look cell", text.contains("Element.SHEETS"));
+                assertFalse(file + " reads the SHEETS slot's values",
+                    text.contains("SurfaceSlot.SHEETS, SurfaceProperty")
+                        || text.contains("SurfaceSlot.SHEETS, TermuxAppSharedPreferences"));
+            }
+        }
+    }
+
     /** Live is asked whenever the tint lets anything through, at any Blur, as the widgets' glass. */
     @Test
     public void aGlassAsksForLiveAtAnyBlurUnlessItCovers() {
@@ -94,5 +118,25 @@ public class SheetGlassTest {
         assertTrue(SheetGlass.samplesBackdrop(0, 99));
         assertFalse("an opaque glass shows nothing beneath", SheetGlass.samplesBackdrop(0, 100));
         assertFalse(SheetGlass.samplesBackdrop(12, 100));
+    }
+
+    /**
+     * Every surface wears the widget cards' glass at any Blur (the developer, 2026-12-13): the bar
+     * asks Live by {@link SheetGlass#asksLive}, not the stored frame's test, and every Live
+     * picture, a pane's included, is bent through the program.
+     */
+    @Test
+    public void everyLiveGlassAsksAtAnyBlurAndBends() throws Exception {
+        java.io.File file = new java.io.File("src/main/java/com/termux/app/TermuxActivity.java");
+        if (!file.isFile()) file = new java.io.File("app/src/main/java/com/termux/app/TermuxActivity.java");
+        String text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
+            java.nio.charset.StandardCharsets.UTF_8);
+        java.io.File host = new java.io.File("src/main/java/com/termux/app/chrome/ChromeGlassHost.java");
+        if (!host.isFile()) host = new java.io.File("app/src/main/java/com/termux/app/chrome/ChromeGlassHost.java");
+        String chrome = new String(java.nio.file.Files.readAllBytes(host.toPath()),
+            java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(chrome.contains("boolean samples = SheetGlass.asksLive(opacityPercent);"));
+        assertTrue(text.contains("paneGlassSpec(radiusPx, blurDp, tintPercent, true), density, live, true);"));
+        assertTrue(chrome.contains("return TrmxGlassWear.overLive(glass, spec, density, live, true);"));
     }
 }

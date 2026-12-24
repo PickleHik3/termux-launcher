@@ -3,6 +3,7 @@ package com.termux.app.setup;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import com.termux.app.AppEdition;
 import com.termux.app.wayland.MesaWaylandOverlay;
@@ -135,5 +136,46 @@ public class MesaFirstSetupTest {
         assertEquals("112 MB", MesaFirstSetup.downloadSize(
             "Need to get 210 kB of archives.\n...\nNeed to get 112 MB of archives.\nAfter this operation"));
         assertEquals("45.67 MiB", MesaFirstSetup.downloadSize("Total Download Size:   45.67 MiB\n"));
+    }
+
+    /**
+     * Mesa installs on any network (the developer, 2026-11-28): Wi-Fi or mobile data, metered or
+     * not. Online means only that some network reaches the internet; nothing asks which kind.
+     */
+    @Test public void itInstallsOnEveryNetworkWithNoWifiOrMeteredWait() throws Exception {
+        for (String name : new String[] {"MesaSetupRun.java", "MesaFirstSetup.java"}) {
+            java.io.File source = new java.io.File("src/main/java/com/termux/app/setup/" + name);
+            if (!source.isFile()) source = new java.io.File("app/src/main/java/com/termux/app/setup/" + name);
+            String text = new String(java.nio.file.Files.readAllBytes(source.toPath()),
+                java.nio.charset.StandardCharsets.UTF_8);
+            for (String gate : new String[] {"NOT_METERED", "isActiveNetworkMetered", "TRANSPORT_WIFI",
+                    "TYPE_WIFI", "NET_CAPABILITY_NOT_ROAMING", "RestrictBackground"}) {
+                assertFalse(name + " gates on " + gate, text.contains(gate));
+            }
+        }
+        assertEquals(MesaFirstSetup.Step.INSTALL, next(MesaWaylandOverlay.State.MISSING, true, 0));
+    }
+
+    private static String source(String path) throws Exception {
+        java.io.File file = new java.io.File("src/main/java/" + path);
+        if (!file.isFile()) file = new java.io.File("app/src/main/java/" + path);
+        return new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The launcher only finishes a step an earlier version left pending, so a fresh install fetches
+     * no graphics unasked: they come with Linux apps.
+     */
+    @Test public void theLauncherNeverArmsItFromTheBootstrap() throws Exception {
+        String activity = source("com/termux/app/TermuxActivity.java");
+        int first = activity.indexOf("MesaSetupRun.");
+        assertTrue(first >= 0);
+        assertEquals("one call", first, activity.lastIndexOf("MesaSetupRun."));
+        assertTrue(activity.startsWith("MesaSetupRun.start(this, false);", first));
+        // The run waits behind any other install and goes through the one runner, with a time limit.
+        String run = source("com/termux/app/setup/MesaSetupRun.java");
+        assertTrue(run.contains("runner.busy()"));
+        assertTrue(run.contains(".limit(TIMEOUT_MS)"));
+        assertFalse("no process of its own", run.contains("ProcessBuilder"));
     }
 }
