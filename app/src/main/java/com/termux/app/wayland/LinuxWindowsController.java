@@ -240,11 +240,6 @@ public final class LinuxWindowsController implements WallLinux {
             return (flags & ILinuxWindows.WINDOW_X11) == 0;
         }
 
-        /** The whole scale the host's output takes from this window when it was the last told one. */
-        int outputFactor() {
-            return scales() ? Math.max(1, (int) Math.ceil(sentScale)) : 1;
-        }
-
         /**
          * A Wayland desktop's window, by its launch tag ({@link WaylandAppRunner#isWaylandDesktopWindow}).
          * Asked late rather than at creation: the runner matches the window to its launch in its
@@ -290,6 +285,7 @@ public final class LinuxWindowsController implements WallLinux {
                 sendConfigure(this, w, h);
                 service.setSurface(id, surface);
                 service.setVisible(id, drawsNow(this));
+                if (drawsNow(this)) outputScaleIs(this);
             } catch (RemoteException ignored) {
             }
         }
@@ -367,6 +363,8 @@ public final class LinuxWindowsController implements WallLinux {
     private final int[] dialogFrame = new int[4];
     private final int[] fixedFrame = new int[4];
     private final int[] fitSize = new int[2];
+    /** The scale of the host's output ({@link #outputScaleIs}); 0 before any window gave it one. */
+    private float outputScale;
     /** The page in front, as the wall last told ({@link #setFrontPage}). */
     @Nullable private PageKind frontKind;
     private int frontPageId = -1;
@@ -869,6 +867,7 @@ public final class LinuxWindowsController implements WallLinux {
         clipboard.setInFront(false);
         windows.clear();
         leastSizes.clear();
+        outputScale = 0f;
         icons.clear();
         windowsChanged();
     }
@@ -1016,6 +1015,7 @@ public final class LinuxWindowsController implements WallLinux {
         w.parentId = parentId;
         w.windowClass = LinuxWindowRow.windowClass(flags);
         windows.put(id, w);
+        outputScaleIs(w);
         // Starts the class's Paste shortcut resolving, so the first Paste key finds it kept.
         if (!w.appId.isEmpty()) pasteShortcuts.withShift(w.appId);
         if (LinuxWindowRow.isLayer(flags)) {
@@ -1185,6 +1185,7 @@ public final class LinuxWindowsController implements WallLinux {
         }
         windows.clear();
         leastSizes.clear();
+        outputScale = 0f;
         icons.clear();
         focusedId = 0;
         clipboard.hostGone();
@@ -1648,15 +1649,30 @@ public final class LinuxWindowsController implements WallLinux {
     }
 
     /**
-     * The longest side {@code w}'s view may have for its frame to come whole. A client that reads only
-     * the output's scale draws at that of whichever window was told one last (the host's
-     * {@code integer_scale_view}), so the largest any window was told counts.
+     * The longest side {@code w}'s view may have for its frame to come whole. A shrunk window is told
+     * scale 1, but a client that reads only the output's scale (GTK 3) draws at that one, whichever
+     * window it is from ({@link #outputScaleIs}).
      */
     private int largestSide(@NonNull Win w) {
-        if (!w.scales()) return ILinuxWindows.MAX_FRAME_SIDE;
-        int factor = 1;
-        for (int i = 0; i < windows.size(); i++) factor = Math.max(factor, windows.valueAt(i).outputFactor());
-        return ILinuxWindows.MAX_FRAME_SIDE / factor;
+        return w.scales() ? ILinuxWindows.MAX_FRAME_SIDE / outputFactor() : ILinuxWindows.MAX_FRAME_SIDE;
+    }
+
+    /** The output's scale as the host tells it, a whole number. */
+    private int outputFactor() {
+        return Math.max(1, (int) Math.ceil(outputScale));
+    }
+
+    /**
+     * The host's one output has the scale of the Wayland window that was opened, told a new scale or
+     * shown last, and keeps it when that window closes. Shrunk windows are laid out again for it.
+     */
+    private void outputScaleIs(@NonNull Win w) {
+        // The host opens a window at the page's scale until it is told one.
+        float scale = w.sentScale > 0f ? w.sentScale : sentPageScale;
+        if (!w.scales() || scale <= 0f) return;
+        int before = outputFactor();
+        outputScale = scale;
+        if (outputFactor() != before) main.post(replaceAll);
     }
 
     /** What {@code w}'s app says it cannot draw itself smaller than; null when it says nothing, and for a desktop, which takes any size. */
@@ -2003,10 +2019,9 @@ public final class LinuxWindowsController implements WallLinux {
         service.configure(w.id, width, height, scale);
         w.sentWidth = width;
         w.sentHeight = height;
-        int factor = w.outputFactor();
+        boolean rescaled = scale != w.sentScale;
         w.sentScale = scale;
-        // How long another window's frame may be went with it (largestSide).
-        if (w.outputFactor() != factor) main.post(replaceAll);
+        if (rescaled) outputScaleIs(w);
     }
 
     /** The scale {@link #sendConfigure} tells the host for a window sent {@code width} px. */
@@ -2046,9 +2061,12 @@ public final class LinuxWindowsController implements WallLinux {
         if (service == null) return;
         try {
             service.setVisible(w.id, visible);
+            if (visible) outputScaleIs(w);
             for (int i = 0; i < windows.size(); i++) {
                 Win d = windows.valueAt(i);
-                if (d.parentId == w.id && !d.inRow && !d.floating) service.setVisible(d.id, visible);
+                if (d.parentId != w.id || d.inRow || d.floating) continue;
+                service.setVisible(d.id, visible);
+                if (visible) outputScaleIs(d);
             }
         } catch (RemoteException ignored) {
         }

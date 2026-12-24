@@ -264,6 +264,17 @@ public class LinuxWindowsControllerFixedPaneTest {
         assertTrue("cut: " + lp.height, lp.height * Math.ceil(beside) <= ILinuxWindows.MAX_FRAME_SIDE);
         View v = slot.getChildAt(0);
         assertEquals("in its true shape", v.getScaleX(), v.getScaleY(), 0f);
+
+        // The host's output keeps the scale of a window that closed.
+        callback.onWindowDestroyed(7L);
+        idle();
+        layOut(frame, 210);
+        assertTrue("cut: " + lp(slot).height, lp(slot).height * Math.ceil(beside) <= ILinuxWindows.MAX_FRAME_SIDE);
+
+        // Told its own scale last, the output is at that one: the tile can be filled further.
+        textureCame(v);
+        layOut(frame, 200);
+        assertTrue("held short: " + lp(slot).height, lp(slot).height > ILinuxWindows.MAX_FRAME_SIDE / 2);
     }
 
     /**
