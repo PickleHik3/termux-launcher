@@ -25,9 +25,8 @@ import androidx.annotation.Nullable;
  * widget behind the subject) <b>scales</b> it by how far the fingers stand apart against where they began,
  * pressed, held or already moving (what the move did is kept); the gesture ends when the first
  * finger lifts.</li>
- * <li>A second finger before the gesture moved anything, on a thing that does not scale, watches
- * for a <b>pinch in</b> (the fingers closing to {@link #PINCH_IN_RATIO} of their start apart), the
- * pages view's door.</li>
+ * <li>A second finger before the gesture moved anything, on a thing that does not scale, ends it:
+ * nothing is selected or moved.</li>
  * <li>A press on no thing is not claimed ({@link #down} false): let go where it began it is a tap on
  * the surface there, and anything else is nothing.</li>
  * </ul>
@@ -61,9 +60,6 @@ public final class TouchDispatch {
         void size(@NonNull ThingRegistry.Hit hit, float x, float y);
 
         void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled);
-
-        /** Two fingers closed: the pages view's door. */
-        void pinchIn();
 
         /**
          * A second finger came down on {@code hit} (pressed, held or moving): true when its provider
@@ -119,10 +115,7 @@ public final class TouchDispatch {
         }
     }
 
-    /** The share of their starting distance two fingers close to for a pinch in. */
-    public static final float PINCH_IN_RATIO = 0.75f;
-
-    public enum State { IDLE, PRESSED, HELD, MOVING, SIZING, SWIPING, PINCHING, SCALING, SPENT }
+    public enum State { IDLE, PRESSED, HELD, MOVING, SIZING, SWIPING, SCALING, SPENT }
 
     @NonNull private final Target mTarget;
     private final float mSlopPx;
@@ -132,8 +125,8 @@ public final class TouchDispatch {
     private boolean mTravelCarries;
     private float mDownX;
     private float mDownY;
-    private float mPinchStart;
-    private float mPinchNow;
+    /** How far the fingers stood apart as a scale began, px. */
+    private float mScaleStart;
 
     public TouchDispatch(@NonNull Target target, float slopPx) {
         mTarget = target;
@@ -224,25 +217,16 @@ public final class TouchDispatch {
         boolean waiting = mState == State.PRESSED || mState == State.HELD;
         if (hit != null && spanPx > 0f && (waiting || mState == State.MOVING) && mTarget.beginScale(hit)) {
             mState = State.SCALING;
-            mPinchStart = spanPx;
-            mPinchNow = spanPx;
-            return;
-        }
-        if (waiting) {
-            mState = State.PINCHING;
-            mPinchStart = spanPx;
-            mPinchNow = spanPx;
+            mScaleStart = spanPx;
+        } else if (waiting) {
+            mState = State.SPENT;
         }
     }
 
     /** The two fingers stand {@code spanPx} apart now. */
     public void span(float spanPx) {
-        if (mState == State.PINCHING) mPinchNow = spanPx;
-        if (mState == State.SCALING && spanPx > 0f && mPinchStart > 0f) {
-            mPinchNow = spanPx;
-            ThingRegistry.Hit hit = mHit;
-            if (hit != null) mTarget.scale(hit, spanPx / mPinchStart);
-        }
+        ThingRegistry.Hit hit = mHit;
+        if (mState == State.SCALING && spanPx > 0f && hit != null) mTarget.scale(hit, spanPx / mScaleStart);
     }
 
     /** The last finger lifted. */
@@ -271,8 +255,6 @@ public final class TouchDispatch {
     private void finish(boolean canceled) {
         ThingRegistry.Hit hit = mHit;
         State state = mState;
-        float pinchStart = mPinchStart;
-        float pinchNow = mPinchNow;
         reset();
         if (hit == null) return;
         switch (state) {
@@ -298,11 +280,6 @@ public final class TouchDispatch {
             case SCALING:
                 mTarget.endScale(hit, canceled);
                 return;
-            case PINCHING:
-                if (!canceled && pinchStart > 0f && pinchNow <= pinchStart * PINCH_IN_RATIO) {
-                    mTarget.pinchIn();
-                }
-                return;
             default:
         }
     }
@@ -317,7 +294,6 @@ public final class TouchDispatch {
         mState = State.IDLE;
         mHit = null;
         mTravelCarries = false;
-        mPinchStart = 0f;
-        mPinchNow = 0f;
+        mScaleStart = 0f;
     }
 }

@@ -403,6 +403,27 @@ public class StackOverviewModelTest {
         assertEquals(-1, opened.rowIn(now, -1));
     }
 
+    @Test
+    public void aRowOfOneSplitWindowIsFoundByAnyOfItsPanes() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long left = stack.openIn(Place.workspace(2), SHELL, false);
+        long right = stack.openIn(Place.workspace(2), SHELL, false);
+        com.termux.app.tiling.Windows.Metrics room = new com.termux.app.tiling.Windows.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
+        com.termux.app.tiling.Windows.State windows = com.termux.app.tiling.Windows.sync(
+            java.util.Arrays.asList(new long[] {left}, new long[] {right}), null, left, room);
+        stack.setLayoutState(2, com.termux.app.tiling.Windows.encode(
+            com.termux.app.tiling.Windows.split(windows, left, right, false, room)));
+        stack.focusPane(right);
+        StackOverviewModel opened = StackOverviewModel.of(stack);
+        assertEquals("one window, lit for the pane in focus", 1, opened.rows().get(2).cards.size());
+        assertEquals(right, opened.rows().get(2).cards.get(0).paneId);
+
+        // The focused shell ends while Overview is up.
+        stack.close(right);
+
+        assertEquals(2, opened.rowIn(StackOverviewModel.of(stack), 2));
+    }
+
     // ---- drops onto a Float ------------------------------------------------------------------
 
     @Test

@@ -46,7 +46,7 @@ import java.util.List;
 /**
  * The one Add sheet through its real view: the Dock's entries whenever some target takes them
  * (placed and replaced through that target), a hold carrying an entry to the target under the
- * finger (the one in front before Home), the pages view's add before the fallback, the Widgets
+ * finger (the one in front before Home), the pages' own add before the fallback, the Widgets
  * section saying why it is empty, the Add and Replace titles kept while widgets load, and a sheet
  * closed mid-carry letting the target go.
  */
@@ -388,20 +388,20 @@ public class AddSheetControllerTest {
         assertEquals(Collections.singletonList(MotionEvent.ACTION_CANCEL), seen);
     }
 
-    @Test public void pagesGoThroughThePagesViewWhenItIsThere() {
+    @Test public void pagesGoThroughTheirOwnTargetWhenItIsThere() {
         Fixture f = new Fixture();
         FakeTarget fallback = new FakeTarget("page:", AddItem.KIND_PAGE);
         f.sheet.addTarget(fallback);
         AddItem home = new AddItem(AddItem.KIND_PAGE, AddSheetPolicy.PAGE_HOME, "Home page", null);
         f.sheet.open(null, null);
         f.sheet.pickForTest(home);
-        assertEquals("without the pages view, the fallback adds", 1, fallback.placed.size());
+        assertEquals("without it, the fallback adds", 1, fallback.placed.size());
 
         FakeTarget pages = new FakeTarget("page:", AddItem.KIND_PAGE);
         f.sheet.setPagesTarget(pages);
         f.sheet.open(null, null);
         f.sheet.pickForTest(home);
-        assertEquals("the pages view adds", 1, pages.placed.size());
+        assertEquals("the pages' target adds", 1, pages.placed.size());
         assertEquals(1, fallback.placed.size());
     }
 

@@ -696,8 +696,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** How far the outline runs on below the bounds on the bottom edge ({@link #setFootPx}). */
     private int mFootPx;
     private int mFootReachPx;
-    /** Edit mode's hand on the bar: while set, a tap on the bar calls it and nothing else answers. */
-    @Nullable private Runnable mEditTap;
+    /** Edit mode is open: the bar takes no icon dragged off Home (the miniature takes the touches). */
+    private boolean mEditing;
 
     // Placed by place(): the cells in view coordinates.
     @androidx.annotation.VisibleForTesting
@@ -986,7 +986,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private int mReorderAsked = -1;
     private float mDownX;
     private float mDownY;
-    private boolean mEditTapLive;
     /** A finger rested on Search (the A–Z rail's door): its tap is spent, a slide up still raises the rail. */
     private boolean mSearchHeld;
 
@@ -1051,13 +1050,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
         mFoldRow = new FoldTabRowView(context, mKit, mKindIcons, mTools, new FoldTabRowView.Listener() {
             @Override public void onTab(long paneId) {
-                if (mEditTap != null) mEditTap.run();
-                else mListener.onFoldTab(paneId);
+                mListener.onFoldTab(paneId);
             }
 
             @Override public void onMore() {
-                if (mEditTap != null) mEditTap.run();
-                else if (mOverviewTap) mListener.onOverviewAsked();
+                if (mOverviewTap) mListener.onOverviewAsked();
             }
         }, () -> {
             if (mFoldPillsMoved != null) mFoldPillsMoved.run();
@@ -4828,34 +4825,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /**
-     * Edit mode's tap: while {@code tap} is set, a tap on the bar calls it and no mark, tool,
-     * pinned app or reading answers (they would act while the bar is being edited); null stops.
+     * Edit mode is open: the bar takes no icon dragged from Home meanwhile ({@link #deckTakes}). A
+     * press under way when it opens does nothing more. Edit mode's own layer has every touch.
      */
-    /** A tap on the staged Dock while edit mode listens ({@link #setEditTap}): it runs the edit tap. */
-    private void stagedEditTap(@NonNull MotionEvent event) {
-        Runnable tap = mEditTap;
-        if (tap == null) return;
-        switch (event.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                mDownX = event.getX();
-                mDownY = event.getY();
-                mEditTapLive = true;
-                break;
-            case MotionEvent.ACTION_MOVE:
-                if (Math.hypot(event.getX() - mDownX, event.getY() - mDownY) > mTouchSlop) mEditTapLive = false;
-                break;
-            case MotionEvent.ACTION_UP:
-                if (mEditTapLive) tap.run();
-                mEditTapLive = false;
-                break;
-            default:
-                mEditTapLive = false;
-                break;
-        }
-    }
-
-    public void setEditTap(@Nullable Runnable tap) {
-        mEditTap = tap;
+    void setEditing(boolean editing) {
+        mEditing = editing;
         mTouch = TOUCH_NONE;
         removeCallbacks(mHold);
     }
@@ -6559,12 +6533,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Touches reach the cells in their room's coordinates: the row stands at the bottom. */
     @Override
     public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
-        // Staged for the Dock editor: its overlay takes the touches; nothing here acts on one, except
-        // that under edit mode a tap on the Dock's bare places selects the Dock.
-        if (mStaged) {
-            stagedEditTap(event);
-            return true;
-        }
+        // Staged for the Dock editor: its overlay takes the touches; nothing here acts on one.
+        if (mStaged) return true;
         // A top bar on its way out only draws: a new touch is for what stands under it.
         if (mTopSpot != null && mTopSpot.leaving() && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             return false;
@@ -6635,30 +6605,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (placement() == DockPlacement.Case.EMPTY) return false;
         float x = event.getX();
         float y = event.getY();
-        Runnable editTap = mEditTap;
-        if (editTap != null) {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    mDownX = x;
-                    mDownY = y;
-                    mEditTapLive = true;
-                    break;
-                case MotionEvent.ACTION_MOVE:
-                    if (Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) mEditTapLive = false;
-                    break;
-                case MotionEvent.ACTION_UP:
-                    if (mEditTapLive) {
-                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                        editTap.run();
-                    }
-                    mEditTapLive = false;
-                    break;
-                default:
-                    mEditTapLive = false;
-                    break;
-            }
-            return true;
-        }
         // A press on a button row is the rows' alone (the button under it, or nothing between
         // buttons) and never falls through to the bar's other gestures; one beside them falls through.
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
@@ -7142,7 +7088,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // Sideways on what turns pages is its own: the turning button rows, and the apps deck with more
         // than one page (its empty room too), however fast the flick.
         boolean paged = mDownOnTurning || (!mDownOnButtons && mDownOnDeck && mDeckShown && mDeck.pages > 1);
-        if (DockSwipePolicy.decide(true, mEditTap != null, mDownStart, ownSwipeUp(way), paged, sideways != mStripRail, way)
+        if (DockSwipePolicy.decide(true, mDownStart, ownSwipeUp(way), paged, sideways != mStripRail, way)
                 != DockSwipePolicy.Answer.NAVIGATE) {
             mSwipeOwned = true;
             navRelease();
@@ -7667,7 +7613,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Whether the deck takes a carried app now: shown, on screen, and not being edited. */
     boolean deckTakes() {
-        return !mStaged && mDeckShown && !mSearchShown && mEditTap == null && mDeck.perPage > 0 && getWidth() > 0
+        return !mStaged && mDeckShown && !mSearchShown && !mEditing && mDeck.perPage > 0 && getWidth() > 0
             && isShown();
     }
 
@@ -8597,7 +8543,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Gives {@code node} the hint as its hold, or as an action beside a hold of its own ({@code beside}). */
     private void addHint(@NonNull AccessibilityNodeInfoCompat node, boolean beside) {
-        if (!mHints || mEditTap != null) return;
+        if (!mHints) return;
         if (!beside) node.setLongClickable(true);
         node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
             beside ? HINT_ACTION : AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
@@ -8606,7 +8552,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Whether {@code action} on node {@code id} asks for its hint. */
     private boolean asksHint(int id, int action) {
-        if (!mHints || mEditTap != null) return false;
+        if (!mHints) return false;
         if (action == HINT_ACTION) return isButtonNode(id);
         if (action != AccessibilityNodeInfoCompat.ACTION_LONG_CLICK) return false;
         return isToolNode(id) || (isButtonNode(id) && !locks(id - BUTTON_BASE));
@@ -8661,7 +8607,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (dimmed) return;
         node.setClickable(true);
         node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
-        if (mEditTap != null) return;
         com.termux.app.controlbar.dock.DockAct up = button.up();
         if (up != null) {
             node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(SECOND_KEY_ACTION,
@@ -8774,11 +8719,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     boolean clickVirtualView(int id) {
         boolean opensOverview = id == BADGE_NODE || id == WORKSPACES_MORE_NODE;
         if (labelOf(id) == null || (opensOverview && !mOverviewTap) || id == DECK_NODE) return false;
-        // In edit mode a node's click is the bar's tap: it opens the card and launches nothing.
-        if (mEditTap != null) {
-            mEditTap.run();
-            return true;
-        }
         // The Workspace chip's tap: Overview, up for a choice.
         if (id == BADGE_NODE || id == WORKSPACES_MORE_NODE) {
             mListener.onOverviewAsked();
@@ -8942,20 +8882,18 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 }
                 // The steps through the places: the place above
                 // (back) and below (forward), each only where there is one.
-                if (mEditTap == null) {
-                    boolean up = mListener.canStepPlace(-1);
-                    boolean down = mListener.canStepPlace(1);
-                    if (up || down) node.setScrollable(true);
-                    boolean sideways = mListener.placesSideways();
-                    if (up) node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-                        AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD,
-                        getContext().getString(sideways ? R.string.control_bar_place_previous
-                            : R.string.control_bar_place_above)));
-                    if (down) node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-                        AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD,
-                        getContext().getString(sideways ? R.string.control_bar_place_next
-                            : R.string.control_bar_place_below)));
-                }
+                boolean up = mListener.canStepPlace(-1);
+                boolean down = mListener.canStepPlace(1);
+                if (up || down) node.setScrollable(true);
+                boolean sideways = mListener.placesSideways();
+                if (up) node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                    AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD,
+                    getContext().getString(sideways ? R.string.control_bar_place_previous
+                        : R.string.control_bar_place_above)));
+                if (down) node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                    AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD,
+                    getContext().getString(sideways ? R.string.control_bar_place_next
+                        : R.string.control_bar_place_below)));
                 return;
             }
             if (isButtonNode(id)) {
@@ -8987,7 +8925,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 return;
             }
             int pin = pinOfNode(id);
-            if (pin >= 0 && pin < mPinned.size() && mEditTap == null) {
+            if (pin >= 0 && pin < mPinned.size()) {
                 // The moves a drag makes, for a screen reader.
                 Context context = getContext();
                 if (pin > 0) addPinAction(node, Listener.PIN_MOVE_LEFT, context.getString(R.string.deck_pin_move_left));
@@ -9003,7 +8941,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         context.getString(R.string.home_multi_pick_add));
                 }
             }
-            if (pin >= 0 && pin < mPinned.size() && mEditTap == null && !mSearchShown) {
+            if (pin >= 0 && pin < mPinned.size() && !mSearchShown) {
                 // The hold's menu, a folder's or an app's.
                 node.setLongClickable(true);
                 node.addAction(mPinned.get(pin).folderId != null
@@ -9042,12 +8980,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
         @Override
         protected boolean onPerformActionForVirtualView(int id, int action, @Nullable Bundle arguments) {
-            if (mEditTap != null && action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK
-                    && labelOf(id) != null) {
-                // A hold is no menu while the bar is edited: it opens the card like a tap.
-                mEditTap.run();
-                return true;
-            }
             // The reader went on past an open card to something else on the Dock.
             mListener.onHintLeft();
             if (asksHint(id, action)) {
@@ -9055,7 +8987,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 if (shown) sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                 return shown;
             }
-            if (isButtonNode(id) && mEditTap == null
+            if (isButtonNode(id)
                     && (action == SECOND_KEY_ACTION || action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK)) {
                 boolean done = performButton(id - BUTTON_BASE, action == SECOND_KEY_ACTION,
                     action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
@@ -9108,7 +9040,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                 return true;
             }
-            if (pin >= 0 && mEditTap == null && action >= PIN_ACTION_BASE
+            if (pin >= 0 && action >= PIN_ACTION_BASE
                     && action <= PIN_ACTION_BASE + Listener.PIN_ADD_TO_MOVING) {
                 return mListener.onPinAction(pin, action - PIN_ACTION_BASE);
             }
@@ -9133,7 +9065,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (id == BADGE_NODE && (action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD
                     || action == AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD)) {
                 int step = action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD ? 1 : -1;
-                if (mEditTap != null || !mListener.canStepPlace(step)) return false;
+                if (!mListener.canStepPlace(step)) return false;
                 String landed = mListener.onStepPlace(step);
                 if (landed == null) return false;
                 announce(landed);

@@ -200,6 +200,9 @@
     <string name="edit_mode_strip_global">Global</string>
     <string name="edit_mode_preview_home">Montrer l’accueil</string>
     <string name="edit_mode_preview_workspace">Montrer un Workspace</string>
+    <string name="edit_mode_preview_next_home">Montrer la page d’accueil suivante</string>
+    <string name="edit_mode_preview_next_workspace">Montrer le Workspace suivant</string>
+    <string name="edit_mode_preview_step">%1$d sur %2$d</string>
     <string name="edit_mode_preview_keyboard">Montrer le clavier</string>
     <string name="edit_mode_preview_palette">Montrer la palette de commandes</string>
     <string name="edit_mode_back">Retour</string>

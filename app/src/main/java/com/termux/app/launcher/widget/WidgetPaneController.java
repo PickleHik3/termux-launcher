@@ -50,11 +50,6 @@ import com.termux.app.launcher.widget.builtin.BuiltinWidgetStyle;
 
 /** Production coordinator from the real picker through placement into the A-1 transaction. */
 public final class WidgetPaneController implements LauncherWidgetHostController.Listener {
-    /** Listens for a tap on Home's empty grid space (edit mode's wallpaper card); null stops. */
-    public void setEmptyTap(@Nullable Runnable tap) {
-        pane.grid().setEmptyTap(tap);
-    }
-
     public interface Host {
         boolean reducedMotion();
         /** The Add widget card has closed and is hidden; its frame stays in the sheets layer. */
@@ -2526,37 +2521,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return repository.setPages(repository.pageCount(), pages);
     }
 
-    /** What page {@code pageId} holds, as it stands (the pages view keeps it before a removal). */
-    @NonNull
-    public List<LauncherWidgetRecord> recordsOfPage(int pageId) {
-        int page = widgets.repository().indexOfPage(pageId);
-        return page < 0 ? new ArrayList<>() : new ArrayList<>(widgets.repository().recordsOnPage(page));
-    }
-
-    /**
-     * The pages view's Undo of a removal: {@code records}, kept from the removed page, go on page
-     * {@code pageId} at their cells. An app's widget never comes back (its id went back to Android
-     * with the removal), so such a record is refused whole; a key taken since is given a new one.
-     */
-    public boolean putBackOnPage(int pageId, @NonNull List<LauncherWidgetRecord> records) {
-        if (refusedWhileLocked(HomeLayoutLock.Edit.EDIT_PAGES)) return false;
-        LauncherWidgetRepository repository = widgets.repository();
-        int page = repository.indexOfPage(pageId);
-        if (page < 0) return false;
-        // New keys come from below every key the store and the batch hold, one each.
-        int free = repository.allocateBuiltinId();
-        for (LauncherWidgetRecord was : records) free = Math.min(free, was.appWidgetId - 1);
-        List<LauncherWidgetRecord> batch = new ArrayList<>(records.size());
-        for (LauncherWidgetRecord was : records) {
-            if (was.kind == LauncherWidgetRecord.Kind.APP_WIDGET) return false;
-            int id = repository.get(was.appWidgetId) == null ? was.appWidgetId : free--;
-            batch.add(HomeItemUndo.rekeyed(was, id).withPage(page));
-        }
-        if (!batch.isEmpty() && !repository.putRecords(batch)) return false;
-        render();
-        return true;
-    }
-
     /** Whether the drag under way made a page for what it carries, empty until it lands. */
     private boolean dragMadePage() {
         return carry != null && carry.turn.createdPage >= 0 || appDrop != null && appDrop.turn.createdPage >= 0;
@@ -3524,8 +3488,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * those that have gone and hold something again ({@code holding}, by their ids now) or were
      * empty. Which pages there were is what {@code opened} says: the layout of a Revert is only
      * taken at the visit's first widget change, and the visit can change the pages before that.
-     * With {@code pagesToCome} they keep the order they have. One the visit removed is left out:
-     * the pages' own history puts it back.
+     * With {@code pagesToCome} they keep the order they have.
      */
     @NonNull
     private List<Integer> pagesOf(@NonNull EditSnapshot layout, @NonNull EditSnapshot opened,
@@ -3537,8 +3500,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         for (int page : opened.emptyPages()) held.add(opened.pageId(page, visit));
         // A page that came since by itself, for what a smaller grid left no room for, is Home's too.
         List<Integer> order = joined(opened.pageIds(visit), layout.pageIds(visit));
-        order.removeIf(id -> !held.contains(id)
-            || (visit != null && !standing.contains(id) && visit.putsBack(id)));
+        order.removeIf(id -> !held.contains(id));
         return pagesToCome ? joined(standing, order) : joined(order, standing);
     }
 

@@ -366,7 +366,6 @@ public class WallpaperCardTest {
         }
         @Override public void size(@NonNull com.termux.app.things.ThingRegistry.Hit hit, float x, float y) { }
         @Override public void endSize(@NonNull com.termux.app.things.ThingRegistry.Hit hit, boolean canceled) { }
-        @Override public void pinchIn() { }
     }
 
     @Test

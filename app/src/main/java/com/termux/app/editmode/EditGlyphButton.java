@@ -172,6 +172,54 @@ final class EditGlyphButton extends FrameLayout {
         setAlpha(1f);
     }
 
+    /** The most dots shown at once: with more places they slide past the lit one. */
+    private static final int DOTS_MAX = 5;
+    private static final float DOT_DP = 3f;
+    private static final float DOT_GAP_DP = 3f;
+    /** From the face's bottom edge to the dots' middle, and how far the glyph rises off them. */
+    private static final float DOTS_RISE_DP = 6f;
+    private static final float DOTS_GLYPH_LIFT_DP = 2.5f;
+    private int mDots;
+    private int mDotAt;
+    @NonNull private final android.graphics.Paint mDotPaint =
+        new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+    /** {@code count} dots under the glyph, the one at {@code at} lit; none for 0. */
+    void dots(int count, int at) {
+        int shown = Math.max(0, count);
+        if (shown == mDots && at == mDotAt) return;
+        mDots = shown;
+        mDotAt = at;
+        mGlyph.setPadding(px(8), px(8) - (shown > 0 ? Math.round(DOTS_GLYPH_LIFT_DP * mDensity) : 0),
+            px(8), px(8) + (shown > 0 ? Math.round(DOTS_GLYPH_LIFT_DP * mDensity) : 0));
+        invalidate();
+    }
+
+    /** How many dots there are, and which is lit, as "at/count"; "" for none. For tests. */
+    @NonNull
+    String dotsText() {
+        return mDots == 0 ? "" : (mDotAt + 1) + "/" + mDots;
+    }
+
+    @Override
+    protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (mDots == 0) return;
+        int shown = Math.min(DOTS_MAX, mDots);
+        int first = Math.max(0, Math.min(mDots - shown, mDotAt - shown / 2));
+        float radius = DOT_DP * mDensity / 2f;
+        float pitch = (DOT_DP + DOT_GAP_DP) * mDensity;
+        float y = mGlyph.getBottom() - DOTS_RISE_DP * mDensity;
+        float middle = (mGlyph.getLeft() + mGlyph.getRight()) / 2f;
+        boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+        for (int i = 0; i < shown; i++) {
+            float off = (i - (shown - 1) / 2f) * pitch;
+            boolean lit = first + i == mDotAt;
+            mDotPaint.setColor(lit ? mOnAccent : (mOnAccent & 0x00FFFFFF) | (0x66 << 24));
+            canvas.drawCircle(middle + (rtl ? -off : off), y, radius, mDotPaint);
+        }
+    }
+
     /** The badge's count; 0 or less hides it. */
     void badge(int count) {
         String text = count > 0 ? String.valueOf(count) : "";

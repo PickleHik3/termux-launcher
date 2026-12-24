@@ -119,13 +119,6 @@ public final class EditModeController {
         EditSession.Home home();
 
         /**
-         * Calls {@code tap} when a finger taps empty Workspaces' air (not a drag, not a pane); null
-         * stops. A tap on empty Home is {@link EditSession.Home#onEmptyTap}.
-         * The desktop's own gestures are never held up by it.
-         */
-        void onWallpaperTap(@Nullable Runnable tap);
-
-        /**
          * What the launcher measures behind the keyboard now (the ink and the faces it stands on),
          * or null when nothing is measured. Cheap: arithmetic on the sample it already holds.
          */
@@ -158,12 +151,6 @@ public final class EditModeController {
 
         /** Puts a bar {@link #raiseBar} brought up back out of sight. */
         void lowerBar();
-
-        /**
-         * Calls {@code tap} when a finger taps the bar (the bar answers nothing else while edit
-         * mode is open); null stops.
-         */
-        void onBarTap(@Nullable Runnable tap);
 
         /** Calls {@code moved} after each write of the bar's translation; null stops. */
         default void onBarDrawnMoved(@Nullable Runnable moved) {
@@ -202,12 +189,6 @@ public final class EditModeController {
         /** The pane gap, rim colour, unfocused dim and the terminals' text look, or null when they cannot change here. */
         @Nullable
         EditSession.Keyed panes();
-
-        /**
-         * Calls {@code tap} when a finger taps any pane (its body acts on nothing meanwhile);
-         * null stops.
-         */
-        void onPaneTap(@Nullable Runnable tap);
 
         /** The font families already installed, as {id, name} pairs; none when there are none. */
         @NonNull
@@ -328,6 +309,26 @@ public final class EditModeController {
 
         /** Brings {@code place} to the front; false when it is not there. */
         boolean goToPlace(int place);
+
+        /** How many Workspaces a step goes round, numbered from 1: the empty one waiting at the end is not among them. */
+        default int workspacesToShow() {
+            return Math.max(0, workspaceCount() - 1);
+        }
+
+        /** How many pages Home has. */
+        default int homePageCount() {
+            return 1;
+        }
+
+        /** The Home page in front, or last in front, from 0. */
+        default int homePage() {
+            return 0;
+        }
+
+        /** Shows Home page {@code page}, Home in front; false when it is not there. */
+        default boolean goToHomePage(int page) {
+            return false;
+        }
     }
 
     /**
@@ -997,14 +998,13 @@ public final class EditModeController {
     }
 
     /**
-     * Back, one layer at a time: the pages layer, the wallpaper picker, the Add sheet, the list of
+     * Back, one layer at a time: the wallpaper picker, the Add sheet, the list of
      * everything, a palette or keyboard the preview buttons raised, a mode the selected thing's card
      * opened ({@link ThingProvider#back}), up one card ({@link ThingProvider#backTo}), then edit mode. Back never closes
      * the card: something is always selected. False when edit mode is not open.
      */
     public boolean onBack() {
         if (!isOpen()) return false;
-        if (mPagesBack != null && mPagesBack.getAsBoolean()) return true;
         if (mHost instanceof PickerHost && ((PickerHost) mHost).pickerBack()) return true;
         if (mArranging) {
             // The bar's Back and the system's take one path: a form or sheet of the Dock's goes first.
@@ -1113,7 +1113,6 @@ public final class EditModeController {
             if (journal != null && journal.revert() == EditJournal.RevertResult.REFUSED) {
                 android.widget.Toast.makeText(mHost.context(), R.string.edit_mode_revert_refused,
                     android.widget.Toast.LENGTH_SHORT).show();
-                if (mPagesChanged != null) mPagesChanged.run();
                 refresh();
                 return;
             }
@@ -1189,7 +1188,6 @@ public final class EditModeController {
         if ((mPreviewKeyboard || mCardKeyboard) && mHost.isKeyboardShown()) mHost.hideKeyboard();
         mPreviewKeyboard = false;
         mCardKeyboard = false;
-        if (mPagesLeave != null) mPagesLeave.run();
         if (mHost instanceof PickerHost) ((PickerHost) mHost).closePicker();
         if (mAddSheet != null) mAddSheet.close();
         dismissCopyMenu();
@@ -1231,12 +1229,7 @@ public final class EditModeController {
             mStrip.syncLook();
         }
         mHost.looks().removeListener(mLookListener);
-        mHost.onWallpaperTap(null);
-        EditSession.Home home = mHost.home();
-        if (home != null) home.onEmptyTap(null);
-        if (mHost instanceof BarHost) ((BarHost) mHost).onBarTap(null);
         if (mHost instanceof BarHost) ((BarHost) mHost).onBarDrawnMoved(null);
-        if (mHost instanceof PanesHost) ((PanesHost) mHost).onPaneTap(null);
         FrameLayout overlay = mOverlay;
         if (overlay != null) overlay.removeCallbacks(mOutlinesAgain);
         mOutlinesPosted = false;
@@ -1619,21 +1612,8 @@ public final class EditModeController {
         ViewCompat.requestApplyInsets(overlay);
         look().syncAll();
         mHost.looks().addListener(mLookListener);
-        // Taps the desktop itself reports, for a host with no miniature (on one, miniatureTapped
-        // hears them all): empty space selects its surface, the Dock and a pane select their things.
-        mHost.onWallpaperTap(() -> tapSurface(ThingIds.WALLPAPER));
-        EditSession.Home home = mHost.home();
-        if (home != null) home.onEmptyTap(() -> tapSurface(ThingIds.HOME));
-        // A tap on the bar selects the Dock; the bar answers nothing else meanwhile.
-        if (mHost instanceof BarHost && barSettings() != null) {
-            ((BarHost) mHost).onBarTap(() -> tapSurface(ThingIds.DOCK));
-        }
         // The outlines follow the bar wherever its translation is written (a ride, the lift).
         if (mHost instanceof BarHost) ((BarHost) mHost).onBarDrawnMoved(this::postOutlines);
-        // A tap on any pane selects the Workspace; a pane's body acts on nothing meanwhile.
-        if (mHost instanceof PanesHost && paneSettings() != null) {
-            ((PanesHost) mHost).onPaneTap(() -> tapSurface(ThingIds.WORKSPACE));
-        }
         mJournal.joining(() -> {
             for (ThingProvider provider : mThings.providers()) {
                 provider.attach(mJournal);
@@ -2317,7 +2297,7 @@ public final class EditModeController {
     /**
      * Puts a view under edit mode's touch owner, over the live screen, or takes it away (null): a
      * press the touch owner does not claim reaches it, and every two-finger gesture does, also
-     * one begun on a thing (the crop's move and zoom; no pinch opens the pages view meanwhile).
+     * one begun on a thing (the crop's move and zoom).
      * Dropped when edit mode closes.
      */
     public void setUnderTouch(@Nullable View view) {
@@ -2953,7 +2933,6 @@ public final class EditModeController {
                 mSettle.restart();
                 EditJournal journal = mJournal;
                 if (journal != null) journal.undo();
-                if (mPagesChanged != null) mPagesChanged.run();
                 refresh();
             }
             @Override public void onRevert() {
@@ -2963,7 +2942,6 @@ public final class EditModeController {
                     android.widget.Toast.makeText(mHost.context(), R.string.edit_mode_revert_refused,
                         android.widget.Toast.LENGTH_SHORT).show();
                 }
-                if (mPagesChanged != null) mPagesChanged.run();
                 refresh();
             }
             @Override public void onDone() {
@@ -3045,8 +3023,6 @@ public final class EditModeController {
     @Nullable private EditJournal mJournal;
     @Nullable private ThingTouchView mTouch;
     @Nullable private AddSheet mAddSheet;
-    /** The pages view's door: two fingers closing on a thing; null until its slice registers. */
-    @Nullable private Runnable mPagesView;
     /** The list of everything, its rows and its search; made the first time it opens in a visit. */
     @Nullable private LinearLayout mList;
     @Nullable private LinearLayout mListRows;
@@ -3154,54 +3130,6 @@ public final class EditModeController {
         mAddSheet = sheet;
     }
 
-    /** The pages view's door (a pinch in on a thing); null takes it away. */
-    public void setPagesView(@Nullable Runnable pinchIn) {
-        mPagesView = pinchIn;
-    }
-
-    @Nullable private java.util.function.BooleanSupplier mPagesBack;
-    @Nullable private Runnable mPagesLeave;
-    @Nullable private Runnable mPagesChanged;
-
-    /**
-     * The pages view's hooks: {@code back} runs first on Back and says whether the view took it;
-     * {@code leave} runs as edit mode closes, so the view goes with it; {@code changed} runs after Undo or Revert. Null takes them away.
-     */
-    public void setPagesHooks(@Nullable java.util.function.BooleanSupplier back, @Nullable Runnable leave,
-                              @Nullable Runnable changed) {
-        mPagesBack = back;
-        mPagesLeave = leave;
-        mPagesChanged = changed;
-    }
-
-    /** Whether edit mode's touch owner has a gesture claimed now. */
-    public boolean touchClaimed() {
-        return mTouch != null && mTouch.claims();
-    }
-
-    /** The one Dresser every edit surface wears its glass through. */
-    @NonNull
-    public com.termux.app.surfaces.EditSurfaceLook.Dresser dresser() {
-        return look();
-    }
-
-    /**
-     * Puts {@code view} in edit mode's overlay above its things and cards and under the bar, so the
-     * bar's Undo, Revert and Done stay in reach. False when edit mode is not open.
-     */
-    public boolean addPagesLayer(@NonNull View view) {
-        FrameLayout overlay = mOverlay;
-        if (overlay == null) return false;
-        int at = mStrip == null ? -1 : overlay.indexOfChild(mStrip);
-        overlay.addView(view, at, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT));
-        return true;
-    }
-
-    public void removePagesLayer(@NonNull View view) {
-        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
-    }
-
     /** What is selected now; read only. */
     @NonNull
     public Selection selection() {
@@ -3293,16 +3221,11 @@ public final class EditModeController {
     }
 
     /** A tap on a surface selects it, in one tap whatever was selected. */
-    private void tapSurface(@NonNull String thing) {
+    @androidx.annotation.VisibleForTesting
+    void tapSurface(@NonNull String thing) {
         if (!isOpen()) return;
         if (mListShown) hideList();
         selectThing(thing, false, false);
-    }
-
-    /** The host's empty-space taps, for a test: bare Home ({@code home}) or bare wallpaper. */
-    @androidx.annotation.VisibleForTesting
-    void tapEmpty(boolean home) {
-        tapSurface(home ? ThingIds.HOME : ThingIds.WALLPAPER);
     }
 
     /**
@@ -4392,9 +4315,6 @@ public final class EditModeController {
             hit.provider.endSize(canceled);
             refresh();
         }
-        @Override public void pinchIn() {
-            if (mPagesView != null) mPagesView.run();
-        }
         @Override public boolean beginScale(@NonNull ThingRegistry.Hit hit) {
             if (mArranging || !hit.provider.beginScale(hit.thing)) return false;
             // Two fingers on a thing that scales: it is the one selected, as a move makes it.
@@ -5393,7 +5313,7 @@ public final class EditModeController {
         int accent = stage.accent;
         int onAccent = stage.onAccent;
         mShowHome = previewButton(context, column, R.drawable.ic_ms_home, R.string.edit_mode_preview_home,
-            ink, accent, onAccent, view -> showPlace(EditPlaces.HOME));
+            ink, accent, onAccent, view -> showHome());
         mShowWorkspace = previewButton(context, column, R.drawable.ic_ms_desktop_windows,
             R.string.edit_mode_preview_workspace, ink, accent, onAccent, view -> showWorkspace());
         mShowKeyboard = previewButton(context, column, R.drawable.ic_ms_keyboard,
@@ -5432,12 +5352,43 @@ public final class EditModeController {
         place();
     }
 
-    /** The Workspace a Workspace card would bring ({@link EditPlaces#target}), else the last or the first. */
+    /** Home, or with Home itself showing already its next page, round to the first. */
+    private void showHome() {
+        if (!(mHost instanceof PlaceHost)) return;
+        PlaceHost host = (PlaceHost) mHost;
+        if (host.frontPlace() != EditPlaces.HOME || previewUp()) {
+            showPlace(EditPlaces.HOME);
+            return;
+        }
+        int next = EditPlaces.next(host.homePage(), 0, host.homePageCount());
+        if (next != EditPlaces.STAY) host.goToHomePage(next);
+        refresh();
+        place();
+    }
+
+    /**
+     * The Workspace a Workspace card would bring ({@link EditPlaces#target}), else the last or the
+     * first; with one showing already, the next one, round to the first.
+     */
     private void showWorkspace() {
         if (!(mHost instanceof PlaceHost)) return;
         PlaceHost host = (PlaceHost) mHost;
-        if (host.frontPlace() != EditPlaces.HOME) {
-            putPreviewsDown();
+        int front = host.frontPlace();
+        if (front != EditPlaces.HOME) {
+            int next = previewUp() ? EditPlaces.STAY : EditPlaces.next(front, 1, host.workspacesToShow());
+            if (next == EditPlaces.STAY) {
+                putPreviewsDown();
+            } else if (host.goToPlace(next)) {
+                // Among Workspaces the user moves on, and leaving stays there; only a visit that
+                // began on Home goes back to it.
+                if (mStartPlace > EditPlaces.HOME) {
+                    mStartPlace = next;
+                    mMovedTo = EditPlaces.STAY;
+                } else {
+                    mMovedTo = next;
+                }
+            }
+            refresh();
             place();
             return;
         }
@@ -5445,6 +5396,12 @@ public final class EditModeController {
             host.workspaceCount(), mHoldsPane, mHoldsTerminal);
         if (to == EditPlaces.STAY) to = host.lastWorkspace() > EditPlaces.HOME ? host.lastWorkspace() : 1;
         showPlace(to);
+    }
+
+    /** Whether the palette or a keyboard the preview raised covers the place: its button's tap only puts that down. */
+    private boolean previewUp() {
+        return (mHost instanceof MiniatureHost && ((MiniatureHost) mHost).paletteShown())
+            || ((mPreviewKeyboard || mCardKeyboard) && mHost.isKeyboardShown());
     }
 
     private void toggleKeyboardPreview() {
@@ -5519,8 +5476,19 @@ public final class EditModeController {
         syncPalettePreview();
         boolean placed = mHost instanceof PlaceHost;
         boolean onHome = placed && ((PlaceHost) mHost).frontPlace() == EditPlaces.HOME;
-        if (mShowHome != null) lightPreview(mShowHome, onHome);
-        if (mShowWorkspace != null) lightPreview(mShowWorkspace, placed && !onHome);
+        if (mShowHome != null) {
+            lightPreview(mShowHome, onHome);
+            stepPreview(mShowHome, onHome ? ((PlaceHost) mHost).homePage() : -1,
+                onHome ? ((PlaceHost) mHost).homePageCount() : 0,
+                R.string.edit_mode_preview_home, R.string.edit_mode_preview_next_home);
+        }
+        if (mShowWorkspace != null) {
+            boolean onWorkspace = placed && !onHome;
+            lightPreview(mShowWorkspace, onWorkspace);
+            stepPreview(mShowWorkspace, onWorkspace ? ((PlaceHost) mHost).frontPlace() - 1 : -1,
+                onWorkspace ? ((PlaceHost) mHost).workspacesToShow() : 0,
+                R.string.edit_mode_preview_workspace, R.string.edit_mode_preview_next_workspace);
+        }
         DockBoard board = mArranging ? board() : null;
         if (mShowKeyboard != null) {
             setVisible(mShowKeyboard, board != null || !onHome);
@@ -5530,6 +5498,19 @@ public final class EditModeController {
             setVisible(mShowPalette, !mArranging);
             lightPreview(mShowPalette, ((MiniatureHost) mHost).paletteShown());
         }
+    }
+
+    /**
+     * A place button whose place is showing says which of its {@code count} it is, {@code at} from
+     * 0, and that another tap shows the next; with one or none it only names its place.
+     */
+    private void stepPreview(@NonNull EditGlyphButton button, int at, int count, int name, int next) {
+        boolean steps = count > 1 && at >= 0 && at < count;
+        button.dots(steps ? count : 0, at);
+        Context context = button.getContext();
+        button.say(context.getString(steps ? next : name));
+        ViewCompat.setStateDescription(button, steps
+            ? context.getString(R.string.edit_mode_preview_step, at + 1, count) : null);
     }
 
     private static void lightPreview(@NonNull EditGlyphButton button, boolean lit) {

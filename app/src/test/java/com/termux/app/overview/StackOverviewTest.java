@@ -3,6 +3,7 @@ package com.termux.app.overview;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -129,6 +130,34 @@ public class StackOverviewTest {
                 return true;
             }
             @Nullable @Override public String pageName(int page) { return mPageNames.get(page); }
+            @Override public boolean refusesPageEdit() {
+                if (mLocked) mAsked.add("locked");
+                return mLocked;
+            }
+            @Override public boolean movePage(int from, int to) {
+                mAsked.add("move page " + from + " to " + to);
+                return true;
+            }
+            @Override public boolean addPage() {
+                mStack = TilingStack.firstStart(mStack.homePageCount() + 1, "/home");
+                return true;
+            }
+            @Override public boolean moveWorkspace(int from, int to) {
+                mAsked.add("move workspace " + from + " to " + to);
+                return mStack.moveWorkspace(from, to);
+            }
+            @Override public void renameWorkspace(long uid, @NonNull Runnable onChanged) {
+                mAsked.add("rename workspace " + mStack.numberOfUid(uid));
+                mStack.renameWorkspace(mStack.numberOfUid(uid), "Work");
+                onChanged.run();
+            }
+            @Override public void closeWorkspace(int number, @NonNull Runnable closed) {
+                mAsked.add("close workspace " + number);
+                for (com.termux.app.tiling.TilingPane pane : new ArrayList<>(mStack.workspace(number).panes())) {
+                    mStack.close(pane.id());
+                }
+                closed.run();
+            }
             @Override public boolean movePane(long paneId, @NonNull Place place, boolean whole) {
                 mAsked.add((whole ? "move window " : "move ") + paneId + " " + place);
                 return mStack.movePane(paneId, place);
@@ -1094,6 +1123,271 @@ public class StackOverviewTest {
         assertTrue(mAsked.contains("ai page true"));
     }
 
+    /** Home's layout is locked against moving and removing its pages. */
+    private boolean mLocked;
+
+    /** {@code v} held where it stands, then carried to screen point ({@code x}, {@code y}) and let go. */
+    private void holdAndCarry(@NonNull View v, float x, float y, int lastAction) {
+        int[] from = new int[2];
+        v.getLocationOnScreen(from);
+        float downX = from[0] + v.getWidth() / 2f;
+        float downY = from[1] + v.getHeight() / 2f;
+        long t = SystemClock.uptimeMillis();
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, downX, downY, 0));
+        assertTrue("held, it opens its menu", v.performLongClick());
+        assertNotNull(mStackOverview.menuShown());
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, (downX + x) / 2f, (downY + y) / 2f, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x, y, 0));
+        assertNull("the menu goes as the finger moves on", mStackOverview.menuShown());
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, lastAction, x, y, 0));
+        idle();
+        assertEquals("nothing of the carry is left", 1, ((ViewGroup) mSheets.getChildAt(0)).getChildCount());
+    }
+
+    @NonNull
+    private View rowOf(@NonNull String label) {
+        return (View) side(label).getParent();
+    }
+
+    /** Carries the row {@code label} to {@code part} of the way down the row {@code onto}. */
+    private void carryRow(@NonNull String label, @NonNull String onto, float part, int lastAction) {
+        View to = rowOf(onto);
+        int[] at = new int[2];
+        to.getLocationOnScreen(at);
+        holdAndCarry(rowOf(label), at[0] + to.getWidth() / 2f, at[1] + to.getHeight() * part, lastAction);
+    }
+
+    @Test public void aHeldWorkspacesRowTakesThePlaceOfTheOneItIsLetGoOn() {
+        mController.open();
+        idle();
+        mAsked.clear();
+
+        carryRow("Workspace 1", "Workspace 2", 0.25f, MotionEvent.ACTION_UP);
+
+        assertEquals("on any part of the row", Collections.singletonList("move workspace 1 to 2"), mAsked);
+        assertEquals("its panes went with it", Place.workspace(2), mStack.placeOf(mFirst));
+        assertTrue("Overview stays open", mController.isOpen());
+    }
+
+    @Test public void theLandingLineOfARowHalfOutOfSightStaysInTheSheet() {
+        for (int number = 3; number <= 6; number++) mStack.openIn(Place.workspace(number), PaneSpec.shell("/home"), false);
+        mController.open();
+        idle();
+        View held = rowOf("Workspace 1");
+        View scroll = held;
+        while (!(scroll instanceof android.widget.ScrollView)) scroll = (View) scroll.getParent();
+        scroll.scrollTo(0, 0);
+        int[] at = new int[2];
+        scroll.getLocationOnScreen(at);
+        float bottom = at[1] + scroll.getHeight();
+        held.getLocationOnScreen(at);
+        float x = at[0] + held.getWidth() / 2f;
+        float y = at[1] + held.getHeight() / 2f;
+        long t = SystemClock.uptimeMillis();
+        held.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        held.performLongClick();
+        held.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, x, bottom - 2f, 0));
+
+        View line = ((StackOverviewView) mSheets.getChildAt(0)).landingLine();
+        assertNotNull(line);
+        line.getLocationOnScreen(at);
+        assertTrue(at[1] + " under " + bottom, at[1] <= bottom - line.getLayoutParams().height);
+        held.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_CANCEL, x, y, 0));
+    }
+
+    @Test public void aWorkspaceCarriedOverHomeStandsFirst() {
+        mController.open();
+        idle();
+        mAsked.clear();
+
+        carryRow("Workspace 2", "Home", 0.25f, MotionEvent.ACTION_UP);
+
+        assertEquals(Collections.singletonList("move workspace 2 to 1"), mAsked);
+    }
+
+    @Test public void aWorkspaceStaysBeforeTheOneWaitingAtTheEnd() {
+        mController.open();
+        idle();
+        mAsked.clear();
+
+        carryRow("Workspace 1", "New Workspace", 0.75f, MotionEvent.ACTION_UP);
+
+        assertEquals(Collections.singletonList("move workspace 1 to 2"), mAsked);
+    }
+
+    @Test public void aWorkspaceLetGoWhereItStandsOrCancelledStays() {
+        mController.open();
+        idle();
+        mAsked.clear();
+
+        carryRow("Workspace 1", "Workspace 1", 0.95f, MotionEvent.ACTION_UP);
+        carryRow("Workspace 1", "Workspace 2", 0.75f, MotionEvent.ACTION_CANCEL);
+
+        assertTrue("nothing moved: " + mAsked, mAsked.isEmpty());
+    }
+
+    @Test public void aHeldHomePageTakesThePlaceOfTheOneItIsLetGoOn() {
+        mStack = TilingStack.firstStart(3, "/home");
+        mController.open();
+        idle();
+        mAsked.clear();
+
+        View page1 = (View) text("Page 1").getParent();
+        View page2 = (View) text("Page 2").getParent();
+        int[] at = new int[2];
+        page2.getLocationOnScreen(at);
+        holdAndCarry(page1, at[0] + page2.getWidth() * 0.25f, at[1] + page2.getHeight() / 2f, MotionEvent.ACTION_UP);
+
+        assertEquals(Collections.singletonList("move page 0 to 1"), mAsked);
+    }
+
+    @Test public void aHomePageIsNotCarriedAmongTheWorkspaces() {
+        mStack = TilingStack.firstStart(2, "/home");
+        mController.open();
+        idle();
+        mAsked.clear();
+
+        View row = rowOf("Workspace 1");
+        int[] at = new int[2];
+        row.getLocationOnScreen(at);
+        holdAndCarry((View) text("Page 1").getParent(), at[0] + row.getWidth() / 2f,
+            at[1] + row.getHeight() / 2f, MotionEvent.ACTION_UP);
+
+        assertTrue("nothing moved: " + mAsked, mAsked.isEmpty());
+    }
+
+    @Test public void aLockedHomesPageStaysPut() {
+        mStack = TilingStack.firstStart(2, "/home");
+        mLocked = true;
+        mController.open();
+        idle();
+        mAsked.clear();
+
+        View page2 = (View) text("Page 2").getParent();
+        int[] at = new int[2];
+        page2.getLocationOnScreen(at);
+        holdAndCarry((View) text("Page 1").getParent(), at[0] + page2.getWidth() * 0.75f,
+            at[1] + page2.getHeight() / 2f, MotionEvent.ACTION_UP);
+
+        assertEquals("said once, moved nowhere", Collections.singletonList("locked"), mAsked);
+    }
+
+    @Test public void aHeldWorkspaceIsRenamedAndClosedWhole() {
+        mController.open();
+        idle();
+        mAsked.clear();
+
+        assertTrue(rowOf("Workspace 1").performLongClick());
+        AppMenuCard menu = shownMenu();
+        assertEquals(java.util.Arrays.asList("Rename", "Close"), titles(menu));
+        click(menu, 0);
+        idle();
+        assertEquals(Collections.singletonList("rename workspace 1"), mAsked);
+
+        mAsked.clear();
+        assertTrue(rowOf("Workspace 2").performLongClick());
+        click(shownMenu(), 1);
+        assertTrue("nothing closes before the answer", mAsked.isEmpty());
+        androidx.appcompat.app.AlertDialog dialog = (androidx.appcompat.app.AlertDialog)
+            org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertEquals("Close Workspace 2?",
+            ((TextView) dialog.findViewById(androidx.appcompat.R.id.alertTitle)).getText().toString());
+        // While the question stands, the Workspaces change places: the one it named still closes.
+        mStack.moveWorkspace(2, 1);
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        idle();
+        assertEquals(Collections.singletonList("close workspace 1"), mAsked);
+        assertNull("its pane went", mStack.pane(mThird));
+        assertNotNull(mStack.pane(mFirst));
+    }
+
+    /** Workspaces 3 and 4 with a terminal each, and Workspace 2's one asked to close in its own time. */
+    private long[] twoMoreWhileTheSecondIsClosing() {
+        long[] more = {mStack.openIn(Place.workspace(3), PaneSpec.shell("/home"), false),
+            mStack.openIn(Place.workspace(4), PaneSpec.shell("/home"), false)};
+        mClosesLater = true;
+        mController.open();
+        idle();
+        dragToTrash(card(mThird));
+        mAsked.clear();
+        return more;
+    }
+
+    @Test public void anOpenMenuKeepsItsWorkspaceWhenOneAboveItGoes() {
+        long[] more = twoMoreWhileTheSecondIsClosing();
+        assertTrue(rowOf("Workspace 3").performLongClick());
+        AppMenuCard menu = shownMenu();
+        mClosing.run();
+        idle();
+
+        click(menu, 1);
+
+        androidx.appcompat.app.AlertDialog dialog = (androidx.appcompat.app.AlertDialog)
+            org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertEquals("by the number it has now", "Close Workspace 2?",
+            ((TextView) dialog.findViewById(androidx.appcompat.R.id.alertTitle)).getText().toString());
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        idle();
+        assertNull("the held one closed", mStack.pane(more[0]));
+        assertNotNull("not the one that took its number", mStack.pane(more[1]));
+    }
+
+    @Test public void aTapGoesToItsWorkspaceThoughOneAboveItWentMeanwhile() {
+        twoMoreWhileTheSecondIsClosing();
+        View pressed = rowOf("Workspace 3");
+        int[] at = new int[2];
+        pressed.getLocationOnScreen(at);
+        long t = SystemClock.uptimeMillis();
+        pressed.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, at[0] + 5f, at[1] + 5f, 0));
+        mClosing.run();
+        pressed.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_UP, at[0] + 5f, at[1] + 5f, 0));
+        idle();
+
+        assertEquals("by the number it has now", Collections.singletonList("go " + Place.workspace(2)), mAsked);
+    }
+
+    @Test public void aRowUnderAFingerStaysUntilItIsLetGo() {
+        twoMoreWhileTheSecondIsClosing();
+        View held = rowOf("Workspace 1");
+        int[] at = new int[2];
+        held.getLocationOnScreen(at);
+        long t = SystemClock.uptimeMillis();
+        held.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, at[0] + 5f, at[1] + 5f, 0));
+
+        mClosing.run();
+        idle();
+        assertSame("the finger keeps its row", held, rowOf("Workspace 1"));
+        assertNotNull(rowOf("Workspace 4"));
+
+        held.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_CANCEL, at[0] + 5f, at[1] + 5f, 0));
+        idle();
+        assertNotSame("let go, the rows are read again", held, rowOf("Workspace 1"));
+    }
+
+    @Test public void talkBackMovesAPlaceByAnAction() {
+        mStack.setHomePages(java.util.Arrays.asList(1, 2));
+        mController.open();
+        idle();
+        mAsked.clear();
+
+        assertTrue(act(rowOf("Workspace 1"), "Move down"));
+        assertFalse("the first has nowhere up", act(rowOf("Workspace 1"), "Move up"));
+        assertTrue(act((View) text("Page 2").getParent(), "Move left"));
+
+        assertEquals(java.util.Arrays.asList("move workspace 1 to 2", "move page 1 to 0"), mAsked);
+    }
+
+    /** Runs the TalkBack action {@code label} of {@code v}; false when it has none. */
+    private boolean act(@NonNull View v, @NonNull String label) {
+        for (AccessibilityNodeInfo.AccessibilityAction a : v.createAccessibilityNodeInfo().getActionList()) {
+            if (!label.contentEquals(String.valueOf(a.getLabel()))) continue;
+            boolean done = v.performAccessibilityAction(a.getId(), null);
+            idle();
+            return done;
+        }
+        return false;
+    }
+
     /** The Display place is added and taken away on the test's stack. */
     private void useDisplayEdit() {
         mStackOverview.setDisplayPlaceEdit(new com.termux.app.tiling.DisplayPlaceEdit() {
@@ -1274,6 +1568,21 @@ public class StackOverviewTest {
         View named = (View) text("Work").getParent();
         assertTrue(named.getContentDescription().toString().startsWith("Work"));
         assertNotNull(text("Page 1"));
+    }
+
+    @Test public void thePlusAfterHomesLastPageAddsOneUnlessHomeIsLocked() {
+        mStack = TilingStack.firstStart(2, "/home");
+        mLocked = true;
+        mController.open();
+        idle();
+        assertTrue(described("Add a page").get(0).performClick());
+        idle();
+        assertEquals(2, mStack.homePageCount());
+
+        mLocked = false;
+        assertTrue(described("Add a page").get(0).performClick());
+        idle();
+        assertNotNull("Overview stays up and shows it", text("Page 3"));
     }
 
     @Test public void aRemovedPageLeavesAndARefusedOneStays() {

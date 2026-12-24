@@ -17,21 +17,14 @@
     <string name="overview_stack_go_to">Ir para %1$s</string>
     <string name="overview_stack_card">%1$s em %2$s</string>
     <string name="overview_stack_close">Fechar</string>
+    <string name="overview_stack_close_workspace">Fechar %1$s?</string>
+    <string name="overview_stack_close_workspace_message">As janelas dele fecham e o que roda nelas termina.</string>
     <string name="overview_stack_awake">Mantém o telefone acordado</string>
     <string name="overview_stack_trash_description">Solte aqui para fechar</string>
     <string name="overview_stack_move_to">Mover para %1$s</string>
-    <string name="pages_view_workspaces">Workspaces</string>
-    <string name="pages_view_add_home_page">Adicionar uma página</string>
-    <string name="pages_view_add_workspace">Adicionar um Workspace</string>
-    <string name="pages_view_kind_home_page">Página do Início</string>
-    <string name="pages_view_kind_workspace">Workspace</string>
     <string name="display_place_name">Display</string>
     <string name="display_place_empty">Abrir um app Linux</string>
     <string name="overview_place_ai_page">Adicionar a página de IA</string>
     <string name="overview_place_display">Adicionar o Display</string>
     <string name="overview_ai_page_hide">Ocultar</string>
-    <string name="pages_view_close_workspace">Fechar %1$s?</string>
-    <string name="pages_view_close_workspace_message">As janelas dele fecham e o que roda nelas termina. Desfazer não as traz de volta.</string>
-    <string name="pages_view_remove_page_undoable">Os apps e as pastas vão junto. Desfazer os traz de volta.</string>
-    <string name="pages_view_remove_page_final">Os widgets somem de vez, com os apps e as pastas. Desfazer não os traz de volta.</string>
 </resources>

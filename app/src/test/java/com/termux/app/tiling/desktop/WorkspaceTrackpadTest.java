@@ -217,10 +217,6 @@ public class WorkspaceTrackpadTest {
             calls.add("touch " + name + " " + Math.round(x) + "," + Math.round(y));
         }
 
-        @Override public boolean panesTakeTaps() {
-            return false;
-        }
-
         @Override public void longPressAt(float x, float y) {
             calls.add("longPress " + Math.round(x) + "," + Math.round(y));
         }

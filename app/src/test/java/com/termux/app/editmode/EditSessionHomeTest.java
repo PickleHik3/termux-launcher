@@ -50,7 +50,6 @@ public class EditSessionHomeTest {
         @Override public void setNumerals(@NonNull String face) { numerals = face; }
         @NonNull @Override public String azEdge() { return az; }
         @Override public void setAzEdge(@NonNull String edge) { az = edge; }
-        @Override public void onEmptyTap(@Nullable Runnable tap) { }
         @Override public void change() { }
     }
 

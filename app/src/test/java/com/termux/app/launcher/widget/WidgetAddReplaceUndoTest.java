@@ -240,115 +240,6 @@ public class WidgetAddReplaceUndoTest {
         assertNotNull(f.repository.get(home));
     }
 
-    /** The first widget change comes after the pages were swapped: Revert still finds each widget's own page. */
-    @Test public void revertPutsWidgetsOnTheirOwnPagesAfterAPageMoved() {
-        Fixture f = new Fixture();
-        int one = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
-        assertTrue(f.repository.addPage() >= 0);
-        int two = f.putBuiltin(new WidgetCellRect(1, 1, 3, 3), 1);
-        f.names.put(f.repository.pageIdAt(1), "Two");
-        f.renderAndLayout();
-        f.open();
-        f.pages.attach(f.journal);
-        assertTrue(f.repository.movePage(0, 1));
-        f.pages.movedHomePage(0, 1);
-        assertEquals("[Two, null]", f.pageNames());
-        assertNotNull(f.target().place(builtin(), null));
-
-        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
-
-        assertEquals("[null, Two]", f.pageNames());
-        assertEquals(0, f.repository.get(one).page);
-        assertEquals(1, f.repository.get(two).page);
-        assertEquals(2, f.repository.records().size());
-        assertTrue(f.journal.undo());
-        assertEquals("[Two, null]", f.pageNames());
-        assertEquals(1, f.repository.get(one).page);
-        assertEquals(0, f.repository.get(two).page);
-        assertEquals(3, f.repository.records().size());
-    }
-
-    /** A page removed before the first widget change comes back whole, and the others keep their widgets. */
-    @Test public void revertPutsARemovedPageBackBesideTheOneAWidgetWasAddedTo() {
-        for (int removed = 0; removed < 2; removed++) {
-            for (boolean leaving : new boolean[] {false, true}) {
-                String at = "page " + removed + (leaving ? ", leaving" : ", Revert");
-                Fixture f = new Fixture();
-                int one = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
-                assertTrue(f.repository.addPage() >= 0);
-                int two = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 1);
-                f.names.put(f.repository.pageIdAt(0), "One");
-                f.names.put(f.repository.pageIdAt(1), "Two");
-                f.renderAndLayout();
-                f.open();
-                f.pages.attach(f.journal);
-                f.removePage(removed);
-                assertNotNull(f.target().place(builtin(), null));
-
-                assertEquals(at, EditJournal.RevertResult.DONE,
-                    leaving ? f.journal.revert() : f.journal.revertAsStep());
-
-                assertEquals(at, "[One, Two]", f.pageNames());
-                assertEquals(at, 0, f.repository.get(one).page);
-                assertEquals(at, 1, f.repository.get(two).page);
-                assertEquals(at, 2, f.repository.records().size());
-                if (leaving) continue;
-                assertTrue(f.journal.undo());
-                assertEquals(at, removed == 0 ? "[Two]" : "[One]", f.pageNames());
-                assertEquals(at, 2, f.repository.records().size());
-            }
-        }
-    }
-
-    /** The widget added since took the key the removed page's own widget had. */
-    @Test public void aPagePutBackKeepsItsWidgetWhenItsKeyWasTakenSince() {
-        Fixture f = new Fixture();
-        f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
-        assertTrue(f.repository.addPage() >= 0);
-        int kept = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 1);
-        java.util.List<LauncherWidgetRecord> records = f.controller.recordsOfPage(f.repository.pageIdAt(1));
-        assertTrue(f.controller.removePage(f.repository.pageIdAt(1)));
-        int since = kept;
-        assertTrue(f.repository.putRecord(LauncherWidgetRecord.builtin(since, "weather",
-            new WidgetCellRect(0, 3, 2, 4), 0, null)));
-        assertTrue(f.repository.addPage() >= 0);
-
-        assertTrue(f.controller.putBackOnPage(f.repository.pageIdAt(1), records));
-
-        assertEquals(3, f.repository.records().size());
-        assertEquals("weather", f.repository.get(since).builtinKind);
-        assertEquals(records.get(0).builtinKind, f.repository.recordsOnPage(1).get(0).builtinKind);
-    }
-
-    /** The page went after its widget was in the opening layout, and the next one added is not that widget. */
-    @Test public void revertTellsAWidgetAddedSinceFromOneThatWentWithItsPage() {
-        for (boolean leaving : new boolean[] {false, true}) {
-            String at = leaving ? "leaving" : "Revert";
-            Fixture f = new Fixture();
-            int one = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
-            assertTrue(f.repository.addPage() >= 0);
-            int two = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 1);
-            f.names.put(f.repository.pageIdAt(0), "One");
-            f.names.put(f.repository.pageIdAt(1), "Two");
-            f.renderAndLayout();
-            f.open();
-            f.pages.attach(f.journal);
-            f.controller.setCurrentPage(0);
-            assertNotNull(f.target().place(builtin(), null));
-            assertTrue(f.journal.undo());
-            f.removePage(1);
-            assertNotNull(f.target().place(builtin(), null));
-
-            assertEquals(at, EditJournal.RevertResult.DONE,
-                leaving ? f.journal.revert() : f.journal.revertAsStep());
-
-            assertEquals(at, "[One, Two]", f.pageNames());
-            assertEquals(at, 2, f.repository.records().size());
-            assertEquals(at, 0, f.repository.get(one).page);
-            assertEquals(at, 1, f.repository.get(two).page);
-        }
-    }
-
     /** A page with an app's widget on it goes for good; the one after it keeps its name. */
     @Test public void revertLeavesAPageThatWentForGoodOutAndTheOthersTheirNames() {
         Fixture f = new Fixture();
@@ -373,7 +264,7 @@ public class WidgetAddReplaceUndoTest {
     }
 
     /**
-     * Pages added, removed and moved, widgets added and carried between them, Undo, Revert and a
+     * Pages added, widgets added and carried between them, Undo, Revert and a
      * rebuilt window, in any order: Undo is Home before the step, on past a Revert too, and Revert
      * and leaving are Home as it opened.
      */
@@ -398,10 +289,6 @@ public class WidgetAddReplaceUndoTest {
          * lets go of steps that cancel out: Home before those made after one is not told then.
          */
         final java.util.Map<Object, java.util.List<String[]>> before = new java.util.IdentityHashMap<>();
-        /** The page each removal took, as Home told it: the step puts it back whole. */
-        final java.util.Map<Object, String[]> took = new java.util.IdentityHashMap<>();
-        /** The steps that are Reverts. */
-        final java.util.Set<Object> reverts = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         java.util.List<String[]> opened;
         /** Home opened with nothing on it: an added page takes the blank one's place, and its step is spent. */
         boolean bare;
@@ -464,16 +351,6 @@ public class WidgetAddReplaceUndoTest {
             java.util.List<Object> steps = steps();
             assertTrue(told.toString(), f.journal.undo());
             Object undone = steps.get(steps.size() - 1);
-            // What was binned while a Revert had its page back comes again with that page's own step.
-            if (reverts.contains(undone)) {
-                for (Object step : steps()) {
-                    String[] page = took.get(step);
-                    if (page == null) continue;
-                    gone.removeAll(widgets(page));
-                    spent.remove(page[0]);
-                    lost.remove(page[0]);
-                }
-            }
             java.util.List<String[]> was = before.get(undone);
             if (was != null) same(was);
         }
@@ -486,17 +363,7 @@ public class WidgetAddReplaceUndoTest {
             assertEquals(told.toString(), steps.size(), now.size());
             for (int i = 0; i < now.size(); i++) {
                 if (before.containsKey(steps.get(i))) before.put(now.get(i), before.get(steps.get(i)));
-                if (took.containsKey(steps.get(i))) took.put(now.get(i), took.get(steps.get(i)));
-                if (reverts.contains(steps.get(i))) reverts.add(now.get(i));
             }
-        }
-
-        static java.util.List<Integer> widgets(String[] page) {
-            java.util.List<Integer> ids = new java.util.ArrayList<>();
-            for (String widget : page[1].substring(1, page[1].length() - 1).split(", ")) {
-                if (!widget.isEmpty()) ids.add(Integer.parseInt(widget.split("@")[0]));
-            }
-            return ids;
         }
 
         /** The journal's entries, the oldest first. */
@@ -522,11 +389,8 @@ public class WidgetAddReplaceUndoTest {
                     before.put(step, home);
                 }
             }
-            for (Object step : now) {
-                if (steps.contains(step)) continue;
-                reverts.add(step);
-                if (step == now.get(now.size() - 1)) before.put(step, was);
-            }
+            Object last = now.isEmpty() ? null : now.get(now.size() - 1);
+            if (last != null && !steps.contains(last)) before.put(last, was);
         }
 
         void change() throws Exception {
@@ -535,9 +399,8 @@ public class WidgetAddReplaceUndoTest {
             int pages = ids.size();
             int at = random.nextInt(pages);
             boolean widgetsMoved = false;
-            String[] taken = null;
-            switch (random.nextInt(12)) {
-                case 11:
+            switch (random.nextInt(10)) {
+                case 8:
                     tell("carry an app to a new page");
                     f.carryAppToANewPage();
                     f.names.put(f.repository.pageIdAt(f.repository.pageCount() - 1), "S" + named);
@@ -549,33 +412,19 @@ public class WidgetAddReplaceUndoTest {
                     f.addPage("N" + named++);
                     break;
                 case 1:
-                    if (pages < 2) return;
-                    tell("remove page " + at);
-                    taken = was.get(at);
-                    f.removePage(at);
-                    break;
-                case 2: {
-                    int to = random.nextInt(pages);
-                    if (to == at) return;
-                    tell("move page " + at + " to " + to);
-                    assertTrue(f.repository.movePage(at, to));
-                    f.pages.movedHomePage(at, to);
-                    break;
-                }
-                case 3:
-                case 4:
+                case 2:
                     tell("add a widget on " + at);
                     f.controller.setCurrentPage(at);
                     if (f.target().place(builtin(), null) == null) return;
                     widgetsMoved = true;
                     break;
-                case 5:
-                case 6:
+                case 3:
+                case 4:
                     // The last place is past the last page, on one made for it.
                     if (!carry(random.nextInt(pages + 1))) return;
                     widgetsMoved = true;
                     break;
-                case 7: {
+                case 5: {
                     if (!f.journal.canUndo()) return;
                     if (f.journal.changes() > 0 && random.nextInt(4) == 0) {
                         tell("Revert");
@@ -589,7 +438,7 @@ public class WidgetAddReplaceUndoTest {
                     f.renderAndLayout();
                     return;
                 }
-                case 8: {
+                case 6: {
                     java.util.List<LauncherWidgetRecord> all = f.repository.records();
                     if (all.isEmpty()) return;
                     int id = all.get(random.nextInt(all.size())).appWidgetId;
@@ -600,7 +449,7 @@ public class WidgetAddReplaceUndoTest {
                     f.renderAndLayout();
                     return;
                 }
-                case 9: {
+                case 7: {
                     java.util.List<LauncherWidgetRecord> there = f.repository.recordsOnPage(at);
                     if (pages < 2 || there.isEmpty()) return;
                     tell("remove page " + at + " for good");
@@ -621,7 +470,6 @@ public class WidgetAddReplaceUndoTest {
             told.append(" -> ").append(text(home()));
             java.util.List<Object> steps = steps();
             before.put(steps.get(steps.size() - 1), was);
-            if (taken != null) took.put(steps.get(steps.size() - 1), taken);
             // Drawing trims a page left blank.
             java.util.List<Integer> drawn = f.repository.pageIds();
             f.renderAndLayout();
@@ -744,60 +592,6 @@ public class WidgetAddReplaceUndoTest {
         }
     }
 
-    /**
-     * The page left was blank, its widget binned for good, when Revert put the removed one back: once
-     * Undo has gone past that Revert and brought the removed page again, no blank one is left beside it.
-     */
-    @Test public void undoPastARevertLeavesNoBlankPageWhereABinnedWidgetStood() {
-        Fixture f = new Fixture();
-        f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
-        assertTrue(f.repository.addPage() >= 0);
-        int binned = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 1);
-        f.renderAndLayout();
-        f.open();
-        f.pages.attach(f.journal);
-        assertNotNull(f.target().place(builtin(), null));
-        int first = f.repository.pageIdAt(0);
-        f.removePage(0);
-        f.widgets.removeWidget(binned);
-        f.renderAndLayout();
-
-        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
-        assertTrue("the Revert", f.journal.undo());
-        assertTrue("the removal", f.journal.undo());
-
-        assertEquals(1, f.repository.pageCount());
-        assertEquals(f.pages.homePageNow(first), (int) f.repository.pageIdAt(0));
-    }
-
-    /** As above, with a widget step before the page went: the blank page is Home's only one again a part later. */
-    @Test public void undoPastARevertLeavesNoBlankPageAfterAWidgetStepEither() {
-        Fixture f = new Fixture();
-        f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
-        assertTrue(f.repository.addPage() >= 0);
-        int binned = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 1);
-        assertTrue(f.repository.addFreshPage() >= 0);
-        f.renderAndLayout();
-        f.open();
-        f.pages.attach(f.journal);
-        int first = f.repository.pageIdAt(0);
-        f.controller.setCurrentPage(2);
-        assertNotNull(f.target().place(builtin(), null));
-        int placed = f.repository.recordsOnPage(2).get(0).appWidgetId;
-        f.removePage(0);
-        f.widgets.removeWidget(placed);
-        f.widgets.removeWidget(binned);
-        f.renderAndLayout();
-        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
-
-        assertTrue("the Revert", f.journal.undo());
-        assertTrue("the removal", f.journal.undo());
-        f.renderAndLayout();
-
-        assertEquals(1, f.repository.pageCount());
-        assertEquals(f.pages.homePageNow(first), (int) f.repository.pageIdAt(0));
-    }
-
     /** The added page was Home's only one once the Revert took it back, and is one of the user's own again. */
     @Test public void undoOfARevertLeavesAnAddedPageTheUsersOwn() {
         Fixture f = new Fixture();
@@ -885,30 +679,6 @@ public class WidgetAddReplaceUndoTest {
         assertFalse(notice.getText().toString().isEmpty());
     }
 
-    /** The first widget change came while the page was away; Undo brought it back, and its widget left it. */
-    @Test public void revertPutsAWidgetBackOnAPageThatWasAwayAtTheFirstChange() {
-        Fixture f = new Fixture();
-        int one = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
-        assertTrue(f.repository.addPage() >= 0);
-        f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 1);
-        f.renderAndLayout();
-        f.open();
-        f.pages.attach(f.journal);
-        f.removePage(0);
-        assertNotNull(f.target().place(builtin(), null));
-        assertTrue(f.journal.undo());
-        assertTrue(f.journal.undo());
-        assertTrue(f.repository.putRecord(f.repository.get(one).withPage(1).withCell(new WidgetCellRect(2, 0, 4, 2))));
-        f.repository.trimEmptyPageIds();
-        assertNotNull(f.target().place(builtin(), null));
-
-        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
-
-        assertEquals(2, f.repository.pageCount());
-        assertEquals(0, f.repository.get(one).page);
-        assertEquals(new WidgetCellRect(0, 0, 2, 2), f.repository.get(one).cell);
-    }
-
     /** The layout before the visit's first widget change is Revert's too; as Undo's step it brings no page back. */
     @Test public void undoOfTheFirstChangeLeavesThePagesAsTheyWere() {
         Fixture f = new Fixture();
@@ -948,23 +718,7 @@ public class WidgetAddReplaceUndoTest {
         assertTrue(f.repository.records().isEmpty());
     }
 
-    @Test public void revertKeepsAnEmptyLastPageTheVisitHadRemoved() {
-        Fixture f = new Fixture();
-        f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
-        assertTrue(f.repository.addFreshPage() >= 0);
-        f.renderAndLayout();
-        f.open();
-        f.pages.attach(f.journal);
-        f.removePage(1);
-        assertNotNull(f.target().place(builtin(), null));
-
-        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
-
-        assertEquals(2, f.repository.pageCount());
-        assertEquals(1, f.repository.records().size());
-    }
-
-    /** The last page came to the front, then the widget of another moved onto it and that page went. */
+    /** A page came at the end, then the widget of another moved onto it and that page went. */
     @Test public void revertPutsAPageItsWidgetLeftBackBetweenItsNeighbours() {
         Fixture f = new Fixture();
         int[] ids = new int[3];
@@ -975,14 +729,16 @@ public class WidgetAddReplaceUndoTest {
         f.renderAndLayout();
         f.open();
         f.pages.attach(f.journal);
-        assertTrue(f.repository.movePage(2, 0));
-        f.pages.movedHomePage(2, 0);
+        f.addPage("New");
         f.controller.setCurrentPage(1);
         assertNotNull(f.target().place(builtin(), null));
         LauncherWidgetRecord carried = f.repository.get(ids[1]);
-        assertTrue(f.repository.putRecord(carried.withPage(0)));
+        int own = f.repository.pageIdAt(1);
+        for (LauncherWidgetRecord there : f.repository.recordsOnPage(1)) {
+            assertTrue(f.repository.putRecord(there.withPage(3)));
+        }
         f.repository.trimEmptyPageIds();
-        assertEquals("the page its widget left has gone", 2, f.repository.pageCount());
+        assertEquals("the page its widget left has gone", -1, f.repository.indexOfPage(own));
 
         assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
 
@@ -1109,36 +865,32 @@ public class WidgetAddReplaceUndoTest {
         assertEquals(new WidgetCellRect(0, 0, 2, 2), f.repository.get(old).cell);
     }
 
-    /** A page added or removed and taken back leaves no step, and the widgets' history still knows it. */
+    /** A page added and taken back leaves no step, and the widgets' history still knows it. */
     @Test public void revertAfterARebuildKeepsThePagesTheVisitOpenedOn() {
-        for (boolean adding : new boolean[] {true, false}) {
-            String at = adding ? "added" : "removed";
-            Fixture f = new Fixture();
-            int one = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
-            assertTrue(f.repository.addPage() >= 0);
-            int two = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 1);
-            f.names.put(f.repository.pageIdAt(0), "One");
-            f.names.put(f.repository.pageIdAt(1), "Two");
-            f.renderAndLayout();
-            f.open();
-            f.pages.attach(f.journal);
-            if (adding) f.addPage("New");
-            else f.removePage(0);
-            assertNotNull(f.target().place(builtin(), null));
-            assertTrue(f.journal.undo());
-            assertTrue(f.journal.undo());
-            assertEquals(at, "[One, Two]", f.pageNames());
+        Fixture f = new Fixture();
+        int one = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        assertTrue(f.repository.addPage() >= 0);
+        int two = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 1);
+        f.names.put(f.repository.pageIdAt(0), "One");
+        f.names.put(f.repository.pageIdAt(1), "Two");
+        f.renderAndLayout();
+        f.open();
+        f.pages.attach(f.journal);
+        f.addPage("New");
+        assertNotNull(f.target().place(builtin(), null));
+        assertTrue(f.journal.undo());
+        assertTrue(f.journal.undo());
+        assertEquals("[One, Two]", f.pageNames());
 
-            f.rebuild();
-            assertNotNull(f.target().place(builtin(), null));
+        f.rebuild();
+        assertNotNull(f.target().place(builtin(), null));
 
-            assertEquals(at, EditJournal.RevertResult.DONE, f.journal.revertAsStep());
+        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
 
-            assertEquals(at, "[One, Two]", f.pageNames());
-            assertEquals(at, 0, f.repository.get(one).page);
-            assertEquals(at, 1, f.repository.get(two).page);
-            assertEquals(at, 2, f.repository.records().size());
-        }
+        assertEquals("[One, Two]", f.pageNames());
+        assertEquals(0, f.repository.get(one).page);
+        assertEquals(1, f.repository.get(two).page);
+        assertEquals(2, f.repository.records().size());
     }
 
     @Test public void rebuiltPendingAddExpiresWithoutActivityResult() throws Exception {
@@ -1273,14 +1025,6 @@ public class WidgetAddReplaceUndoTest {
             pages.addedHomePage(at);
         }
 
-        void removePage(int index) {
-            int id = repository.pageIdAt(index);
-            HomePages home = new HomePages();
-            Object kept = home.keepHomePage(index);
-            assertTrue(home.removeHomePage(index));
-            pages.removedHomePage(id, index, kept);
-        }
-
         String pageNames() {
             java.util.List<String> out = new java.util.ArrayList<>();
             for (int id : repository.pageIds()) out.add(names.get(id));
@@ -1313,7 +1057,6 @@ public class WidgetAddReplaceUndoTest {
             @Override public int homePageCount() { return repository.pageCount(); }
             @Override public int homePageId(int index) { return repository.pageIdAt(index); }
             @Override public int homePageIndex(int id) { return repository.indexOfPage(id); }
-            @Override public boolean moveHomePage(int from, int to) { return repository.movePage(from, to); }
             @Override public int addHomePage(int at) {
                 int index = repository.addFreshPage();
                 if (at < index) repository.movePage(index, at);
@@ -1321,21 +1064,16 @@ public class WidgetAddReplaceUndoTest {
             }
             @Override public int homePageContents(int index) { return repository.recordsOnPage(index).size(); }
             @Override public boolean removeEmptyHomePage(int index) {
-                return repository.recordsOnPage(index).isEmpty() && removeHomePage(index);
-            }
-            @Override public boolean removeHomePage(int index) {
-                return controller.removePage(repository.pageIdAt(index));
+                return repository.recordsOnPage(index).isEmpty()
+                    && controller.removePage(repository.pageIdAt(index));
             }
             @Override public Object keepHomePage(int index) {
-                int id = repository.pageIdAt(index);
-                return new Object[] {names.get(id), controller.recordsOfPage(id)};
+                return new String[] {names.get(repository.pageIdAt(index))};
             }
             @Override public int putBackHomePage(@NonNull Object kept, int at) {
                 int id = repository.pageIdAt(addHomePage(at));
-                names.put(id, (String) ((Object[]) kept)[0]);
-                @SuppressWarnings("unchecked") java.util.List<LauncherWidgetRecord> records =
-                    (java.util.List<LauncherWidgetRecord>) ((Object[]) kept)[1];
-                return controller.putBackOnPage(id, records) ? id : -1;
+                names.put(id, ((String[]) kept)[0]);
+                return id;
             }
             @Override public int workspaceCount() { return 0; }
             @Override public long workspaceKey(int number) { return 0; }

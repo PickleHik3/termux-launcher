@@ -17,21 +17,14 @@
     <string name="overview_stack_go_to">Ir a %1$s</string>
     <string name="overview_stack_card">%1$s en %2$s</string>
     <string name="overview_stack_close">Cerrar</string>
+    <string name="overview_stack_close_workspace">¿Cerrar %1$s?</string>
+    <string name="overview_stack_close_workspace_message">Sus ventanas se cierran y termina lo que hay en ellas.</string>
     <string name="overview_stack_awake">Mantiene el teléfono despierto</string>
     <string name="overview_stack_trash_description">Suelta aquí para cerrar</string>
     <string name="overview_stack_move_to">Mover a %1$s</string>
-    <string name="pages_view_workspaces">Workspaces</string>
-    <string name="pages_view_add_home_page">Añadir una página</string>
-    <string name="pages_view_add_workspace">Añadir un Workspace</string>
-    <string name="pages_view_kind_home_page">Página de Inicio</string>
-    <string name="pages_view_kind_workspace">Workspace</string>
     <string name="display_place_name">Display</string>
     <string name="display_place_empty">Abre una app de Linux</string>
     <string name="overview_place_ai_page">Añadir la página de IA</string>
     <string name="overview_place_display">Añadir Display</string>
     <string name="overview_ai_page_hide">Ocultar</string>
-    <string name="pages_view_close_workspace">¿Cerrar %1$s?</string>
-    <string name="pages_view_close_workspace_message">Sus ventanas se cierran y termina lo que hay en ellas. Deshacer no puede recuperarlas.</string>
-    <string name="pages_view_remove_page_undoable">Sus apps y carpetas se van con ella. Deshacer las recupera.</string>
-    <string name="pages_view_remove_page_final">Sus widgets se pierden para siempre, con sus apps y carpetas. Deshacer no puede recuperarlos.</string>
 </resources>

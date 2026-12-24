@@ -256,6 +256,10 @@
     <string name="edit_mode_strip_global">Global</string>
     <string name="edit_mode_preview_home">Show Home</string>
     <string name="edit_mode_preview_workspace">Show a Workspace</string>
+    <string name="edit_mode_preview_next_home">Show the next Home page</string>
+    <string name="edit_mode_preview_next_workspace">Show the next Workspace</string>
+    <!-- Which of Home's pages, or of the Workspaces, is showing: said by a screen reader. -->
+    <string name="edit_mode_preview_step">%1$d of %2$d</string>
     <string name="edit_mode_preview_keyboard">Show the keyboard</string>
     <string name="edit_mode_preview_palette">Show the command palette</string>
     <string name="edit_mode_back">Back</string>

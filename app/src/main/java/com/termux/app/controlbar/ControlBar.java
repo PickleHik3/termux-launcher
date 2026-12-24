@@ -2478,9 +2478,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return true;
     }
 
-    /** Edit mode's tap on the bar; null stops ({@link ControlBarView#setEditTap}). */
-    public void setEditTap(@Nullable Runnable tap) {
-        mView.setEditTap(tap);
+    /** Edit mode is open, or gone ({@link ControlBarView#setEditing}). */
+    public void setEditing(boolean editing) {
+        mView.setEditing(editing);
     }
 
     /** The bar is out of sight, as full screen keeps it (#426), or back. */

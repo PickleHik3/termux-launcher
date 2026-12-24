@@ -164,17 +164,19 @@ it by tapping the Workspace number you are on, with the **Overview** button if y
 with leader+`Tab`.
 
 - **Tap a card** to go there.
-- **Drag a card** to another row to move that window there; drop it on another card to make tabs.
-- **Hold a card** for its menu: **Save**, **Set as home**, **Rename**, and **Close** or
-  **Remove**. Removing something that holds anything can be undone from the notice.
+- **Drag a window's card** to another row to move that window there; drop it on another card to make
+  tabs.
+- **Drag a Home page or a Workspace** to change their order: hold the page's card or the Workspace's
+  row, then move.
+- **Hold a Home page or a Workspace** for its menu: **Set as home**, **Rename**, and **Remove** for a
+  page or **Close** for a Workspace. Closing a Workspace closes every window in it, and asks first.
+- **+** after Home's last page adds a Home page.
 - **A cup** marks the terminal that ran `termux-wake-lock`, for as long as the phone is kept awake. It
   stands in the header when that terminal has closed, or when the notification's button was used.
   `termux-wake-unlock` in any terminal lets the phone sleep again.
-- **+** adds a Home page, a Workspace or the AI page.
 - While the AI page is off or there is no Display, its round sign stands in the header beside
   **Edit**: drag it onto the rows to place it, or tap it to put it where it usually goes. Hide the
   AI page from its card's menu, or remove the Display from its row's menu, and the sign comes back.
-- **Go to** finds a page by typing its name.
 - **Edit** opens [edit mode](Edit_Mode.md).
 
 Home is chosen in Overview too: **Set as home** on any Home page or on Workspace 1 makes it the
@@ -186,8 +188,7 @@ place the Home button goes to.
 Save a Workspace and it comes back later with its panes, layout and working directories. Linux apps
 open again, and each terminal pane starts again what was running in it when you saved.
 
-- **Save**: hold the Workspace in Overview and choose **Save**, or choose **Save Workspace** in
-  the Workspace's menu (hold its number in the Dock).
+- **Save**: choose **Save Workspace** in the Workspace's menu (hold its number in the Dock).
 - **Open**: saved Workspaces are cards in Overview's **Saved** row. Tap one to open it.
 - **Rename**, **Delete** and **Open at start**: hold a saved card.
 

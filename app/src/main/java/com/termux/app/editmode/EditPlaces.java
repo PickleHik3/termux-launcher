@@ -63,6 +63,16 @@ public final class EditPlaces {
     }
 
     /**
+     * The place after {@code at} among {@code count} numbered from {@code first}, round to the first;
+     * {@link #STAY} with no other.
+     */
+    public static int next(int at, int first, int count) {
+        if (count < 2) return STAY;
+        int from = at - first;
+        return from < 0 || from >= count - 1 ? first : at + 1;
+    }
+
+    /**
      * Where leaving edit mode goes: back to {@code start} (the place it was opened on) when edit
      * mode moved to {@code movedTo} and that is still in front; {@link #STAY} when it never moved,
      * the user moved on since, or {@code start}'s Workspace is gone.

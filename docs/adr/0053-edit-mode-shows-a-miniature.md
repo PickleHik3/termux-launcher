@@ -54,7 +54,7 @@ still turned under a swipe. That let the miniature be used: a terminal scrolled,
 a Linux app was touched. Now no touch, hover or wheel on the miniature reaches the desktop, and a press
 that begins while edit mode is up is on no bar, seam or pane where those stand at full size. A tap
 selects; widgets are still moved and sized, which is edit mode's own touch. Pages are changed with the
-buttons beside the miniature or in the pages view. A tap on the Dock selects it like any surface, where
+buttons beside the miniature, where a tap on the lit one steps to the next page. A tap on the Dock selects it like any surface, where
 it opened Edit Dock at once: that is a row of its card.
 
 ## Consequences

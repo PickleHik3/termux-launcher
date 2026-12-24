@@ -454,13 +454,22 @@ public final class StackOverviewModel {
         for (int r = 0; r < rows.size(); r++) {
             if (rows.get(r).isHome()) continue;
             int held = 0;
-            for (Card card : was.cards) if (now.rowOf(card.paneId) == r) held++;
+            for (Card card : was.cards) for (long pane : card.panes) if (now.rowOf(pane) == r) held++;
             if (held > most) {
                 most = held;
                 best = r;
             }
         }
         return best;
+    }
+
+    /** The row of {@code place} (any Home page: Home's), or -1. */
+    public int rowAt(@NonNull Place place) {
+        for (int r = 0; r < mRows.size(); r++) {
+            Place at = mRows.get(r).place;
+            if (place.isHome() ? at.isHome() : at.equals(place)) return r;
+        }
+        return -1;
     }
 
     /** The row of the place in front, or -1. */

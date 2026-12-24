@@ -260,8 +260,8 @@ public final class PageLook {
 
     /**
      * What page {@code pageId} holds of its own, by plain key ({@link Integer} or {@link String}
-     * values), for putting on a page later with {@link #putOverrides} (a removed page brought back
-     * by the pages view's Undo). Empty when it holds nothing of its own.
+     * values), for putting on a page later with {@link #putOverrides} (an added page brought back
+     * after edit mode's Undo took it). Empty when it holds nothing of its own.
      */
     @NonNull
     public static java.util.Map<String, Object> overridesOf(@NonNull LookStore store, int pageId) {
