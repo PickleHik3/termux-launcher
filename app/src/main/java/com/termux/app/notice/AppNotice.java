@@ -415,7 +415,15 @@ public final class AppNotice {
      */
     @MainThread
     public static boolean pillClaimsWindowDown(@NonNull Activity activity, float x, float y) {
-        ViewGroup anchor = anchorFor(activity);
+        return pillClaimsWindowDown(activity::findViewById, x, y);
+    }
+
+    /** {@link #pillClaimsWindowDown(Activity, float, float)}, the window's views found by {@code finder}. */
+    @MainThread
+    public static boolean pillClaimsWindowDown(@NonNull java.util.function.IntFunction<View> finder,
+                                               float x, float y) {
+        ViewGroup anchor = com.termux.app.window.WindowLayers.host(finder,
+            com.termux.app.window.WindowLayer.NOTICES);
         if (anchor == null) return false;
         Object existing = anchor.getTag(HOST_TAG_KEY);
         return existing instanceof AppNoticeHostView

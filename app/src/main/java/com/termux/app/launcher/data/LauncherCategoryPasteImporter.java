@@ -70,7 +70,7 @@ public final class LauncherCategoryPasteImporter {
     /**
      * Merges {@code reply} into the config file. Pasted assignments win over what the file already
      * says for the same package — the user just asked for this answer — but packages the reply
-     * never mentions keep their section. Records the run and invalidates the catalogue on success.
+     * never mentions keep their section. Records the run on success.
      */
     @NonNull
     public static Result apply(@NonNull Context context,
@@ -146,7 +146,6 @@ public final class LauncherCategoryPasteImporter {
         for (List<String> packages : written.values()) allPackages.addAll(packages);
         new LauncherCategorySortState(context).recordRun(System.currentTimeMillis(),
             allPackages.size(), LauncherCategorySortState.SOURCE_PASTED, null);
-        LauncherAppDataProvider.getInstance(context).invalidate();
 
         return new Result(applied, ignored, written.size(), null);
     }

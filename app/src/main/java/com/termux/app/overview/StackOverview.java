@@ -118,6 +118,8 @@ public final class StackOverview {
 
         /** Pane {@code paneId}'s shell title now; null for none and for other kinds. */
         @Nullable String titleOf(long paneId);
+        /** How a glass card comes and goes (the Look's); null with reduced motion, at once. */
+        @Nullable default com.termux.app.chrome.GlassMotion motion() { return null; }
         /** Whether the wake lock is held ({@code termux-wake-lock}). */
         boolean wakeLockHeld();
         /** The pane that asked for the wake lock; {@link TilingStack#NO_PANE} when none that is open did. */
@@ -304,17 +306,80 @@ public final class StackOverview {
         return mView != null;
     }
 
+    /**
+     * A finger went down where a tap opens Overview: the sheet is built and the panes on screen
+     * photographed while it is still down, so its lift has only to show them. A press that opens
+     * nothing lets both go.
+     */
+    public void prepareOpen() {
+        if (mView != null || mReady != null) return;
+        mTakeOnOpen.run();
+        mHost.savedWorkspaces(this::savedRead);
+        mReadying.start(() -> {
+            if (mView != null) return;
+            mReadyModel = read();
+            mReadyKey = standing(mReadyModel);
+            mReady = build(mReadyModel);
+        });
+        mHandler.removeCallbacks(mDropReady);
+        mHandler.postDelayed(mDropReady, READY_MS);
+    }
+
+    /** How long a sheet made ready waits for its tap. */
+    private static final long READY_MS = 2_000L;
+
+    @NonNull private final android.os.Handler mHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    @NonNull private final com.termux.app.window.IdleSteps mReadying = new com.termux.app.window.IdleSteps();
+    /** The sheet {@link #prepareOpen} built, the rows it shows and what they were read from. */
+    @Nullable private StackOverviewView mReady;
+    @Nullable private StackOverviewModel mReadyModel;
+    @Nullable private String mReadyKey;
+    @NonNull private final Runnable mDropReady = this::dropReady;
+
+    private void dropReady() {
+        mHandler.removeCallbacks(mDropReady);
+        mReadying.cancel();
+        mReady = null;
+        mReadyModel = null;
+        mReadyKey = null;
+    }
+
+    @NonNull
+    private StackOverviewView build(@NonNull StackOverviewModel model) {
+        StackOverviewView view = new StackOverviewView(mActivity, mHost.look(), mListener);
+        view.setSaved(mSavedCards);
+        view.apply(model);
+        view.setPlaceGlyphs(placeGlyphs());
+        return view;
+    }
+
+    /** What {@code model}'s rows say, to tell whether a sheet built from another still stands. */
+    @NonNull
+    private String standing(@NonNull StackOverviewModel model) {
+        StringBuilder key = new StringBuilder(mHost.stack().toJson().toString());
+        for (StackOverviewModel.Row row : model.rows()) {
+            key.append('\n').append(row.name).append(row.front).append(row.waiting).append(row.display)
+                .append(row.pageNames);
+            for (StackOverviewModel.Card card : row.cards) {
+                key.append('\t').append(card.paneId).append(card.kind).append(card.name).append(card.appId)
+                    .append(card.front);
+            }
+        }
+        return key.append(model.lines()).toString();
+    }
+
     /** Opens Overview over the place in front; nothing when it is up. */
     public void open() {
         if (mView != null) return;
         // Before the sheet covers them: the panes on screen are photographed as they stand.
         mTakeOnOpen.run();
-        StackOverviewView view = new StackOverviewView(mActivity, mHost.look(), mListener);
+        mModel = read();
+        boolean stands = mReady != null && standing(mModel).equals(mReadyKey);
+        if (stands) mModel = mReadyModel;
+        StackOverviewView view = stands ? mReady : build(mModel);
+        dropReady();
         // The sheet stands clear of the bar: above a row, beside a rail.
         view.setBarRoom(barRoom(WindowLayers.host(mActivity, WindowLayer.SHEETS)));
-        mModel = read();
-        view.apply(mModel);
-        view.setPlaceGlyphs(placeGlyphs());
         view.setWakeLock(mHost.wakeLockHeld(), mHost.wakeLockPane());
         // A sheet (spec, "Look"): over the pages and the chrome, so the control bar and the
         // keyboard never draw over it.
@@ -326,22 +391,43 @@ public final class StackOverview {
             return;
         }
         mView = view;
+        com.termux.app.chrome.GlassMotion motion = sheetMotion();
+        view.arrive(motion);
         // The pages stay drawn under the sheet, the panes and the bar among them, as the
         // prototype shows them; Overview writes no alpha there, so the desktop's own fade stays the
         // one writer of its alpha (ADR 0028). The chrome layer goes under it as before.
-        mUnder.hide(null, WindowLayers.host(mActivity, WindowLayer.CHROME));
+        View chrome = WindowLayers.host(mActivity, WindowLayer.CHROME);
+        if (motion == null) mUnder.hide(null, chrome);
+        else mUnder.fadeAway(null, chrome, motion.enterAlphaMs);
         view.requestFocus();
         readSaved();
         if (mOnClaimChanged != null) mOnClaimChanged.run();
+    }
+
+    /** How the sheet comes and goes at the chosen speed, the bar over it with it; null for no motion. */
+    @Nullable
+    private com.termux.app.chrome.GlassMotion sheetMotion() {
+        com.termux.app.chrome.GlassMotion motion = mHost.motion();
+        float speed = com.termux.app.AnimationSpeed.multiplier(mActivity);
+        return motion == null || speed <= 0f ? null : motion.forSheet(speed);
     }
 
     /** The Saved row is read again from the files. */
     private void readSaved() {
         StackOverviewView view = mView;
         if (view == null) return;
-        mHost.savedWorkspaces(saved -> {
-            if (mView == view) view.setSaved(saved);
-        });
+        mHost.savedWorkspaces(this::savedRead);
+    }
+
+    /** The saved Workspaces as last read: the next sheet is built with them. */
+    @NonNull private List<SavedCard> mSavedCards = new ArrayList<>();
+
+    private void savedRead(@NonNull List<SavedCard> saved) {
+        mSavedCards = saved;
+        StackOverviewView view = mView != null ? mView : mReady;
+        if (view != null) view.setSaved(saved);
+        // Taken since the sheet was built.
+        if (mView != null) mView.refreshPictures();
     }
 
     /** A held saved Workspace's menu: Rename, Delete and Open at start. */
@@ -691,9 +777,10 @@ public final class StackOverview {
         dismissMenu();
         mLanding.closed();
         mModel = null;
-        mUnder.restore();
         view.release();
-        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+        com.termux.app.chrome.GlassMotion motion = sheetMotion();
+        if (view.leave(motion)) mUnder.fadeBack(motion.exitAlphaMs);
+        else mUnder.restore();
         if (mOnClosed != null) mOnClosed.run();
         if (mOnClaimChanged != null) mOnClaimChanged.run();
     }

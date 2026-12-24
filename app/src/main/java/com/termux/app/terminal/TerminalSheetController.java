@@ -568,6 +568,7 @@ public final class TerminalSheetController
             mStack.get(mStack.size() - 1).card.setVisibility(View.GONE);
         // Under the card, so the drawer is the one thing in the area the scrim does not dim.
         if (scrim != null) mStackHost.addView(scrim);
+        com.termux.app.chrome.UnderGlass.whileAttached(card);
         mStackHost.addView(card);
         if (placement.foot) mFootCards++;
         if (placement.leading) mLeadingCards++;

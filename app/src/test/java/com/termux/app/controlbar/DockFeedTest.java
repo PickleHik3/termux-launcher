@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -86,7 +87,7 @@ public class DockFeedTest {
         feed.topShown.set(true);
         assertEquals(android.view.View.VISIBLE, top.getVisibility());
         feed.topShown.set(false);
-        assertEquals(android.view.View.GONE, top.getVisibility());
+        assertNotEquals(android.view.View.VISIBLE, top.getVisibility());
         assertFalse("the Dock has no top-spot state", dock.getVisibility() == android.view.View.GONE);
     }
 

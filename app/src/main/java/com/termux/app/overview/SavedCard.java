@@ -35,6 +35,18 @@ public final class SavedCard {
         this.paneCount = paneCount;
     }
 
+    /** Whether two reads of the saved Workspaces draw the same row of cards. */
+    static boolean alike(@NonNull java.util.List<SavedCard> a, @NonNull java.util.List<SavedCard> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            SavedCard one = a.get(i);
+            SavedCard two = b.get(i);
+            if (!one.name.equals(two.name) || one.openAtStart != two.openAtStart || one.paneCount != two.paneCount
+                || !CardFacts.alike(one.facts, two.facts)) return false;
+        }
+        return true;
+    }
+
     /**
      * Saved Workspace {@code name}'s card, drawn as its Workspace's schematic; {@code saved} null
      * for a file that would not read. Pure: built on the files' thread, off the main one.

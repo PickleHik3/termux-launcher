@@ -80,51 +80,31 @@ public class KeyboardMoveTest {
         }
     }
 
-    /** Parity: the panes' room ends on the keyboard's top, from the down rest to the up rest. */
-    @Test
-    public void theRoomRisesWithTheKeyboardTop() {
-        int keyboardPx = 600;
-        float down = 1800f;
-        float up = down - keyboardPx;
-        assertEquals(down, KeyboardMove.roomBottomPx(0f, down, up), EPS);
-        assertEquals(up, KeyboardMove.roomBottomPx(1f, down, up), EPS);
-        for (int i = 0; i <= 20; i++) {
-            float reveal = i / 20f;
-            // The room's bottom is the keyboard's top: its up rest plus what the stack is still down by.
-            assertEquals(up + KeyboardMove.keyboardOffsetPx(reveal, keyboardPx),
-                KeyboardMove.roomBottomPx(reveal, down, up), EPS);
-            assertEquals(KeyboardMove.keyboardOffsetPx(reveal, keyboardPx),
-                KeyboardMove.riseLeftPx(reveal, down, up), EPS);
-        }
-    }
-
     /**
-     * Parity: the clip every pane's visible bottom takes during the move (strips, slivers and
-     * folding panes alike) is the keyboard's top, read from the dock's own offset, at every
-     * reveal, both ways; it lands on the rest's room at either end.
+     * Emulator, 2026-12-24: the keyboard travelled 610 px, the Dock's top 568, and the panes, on the
+     * keyboard's share of the way, stood up to 39 px over the Dock: bare wallpaper showed between them.
+     * The panes' bottom is the Dock's top at every reveal, also where the two go equally far.
      */
     @Test
-    public void thePanesClipEndsOnTheKeyboardTopAtEveryReveal() {
-        int travel = 640;
-        float down = 1900f;
-        float up = down - travel;
-        for (int i = 0; i <= 50; i++) {
-            float reveal = i / 50f;
-            float clip = KeyboardMove.keyboardTopPx(down, travel, KeyboardMove.keyboardOffsetPx(reveal, travel));
-            assertEquals(KeyboardMove.roomBottomPx(reveal, down, up), clip, EPS);
+    public void thePanesEndOnTheDocksTopAtEveryReveal() {
+        int screen = 2400;
+        int bar = 250;
+        int keyboard = 610;
+        int stackUp = 675;
+        for (int downRest : new int[] {107, 65, 20}) {
+            float down = screen - ControlBarPlacement.bottomAbovePx(downRest,
+                ControlBarPlacement.drawnStackPx(stackUp, keyboard), 0) - bar;
+            float up = screen - ControlBarPlacement.bottomAbovePx(downRest,
+                ControlBarPlacement.drawnStackPx(stackUp, 0f), 0) - bar;
+            for (int i = 0; i <= 50; i++) {
+                float offset = KeyboardMove.keyboardOffsetPx(i / 50f, keyboard);
+                float dockTop = screen - ControlBarPlacement.bottomAbovePx(downRest,
+                    ControlBarPlacement.drawnStackPx(stackUp, offset), 0) - bar;
+                assertEquals("at " + i, dockTop, KeyboardMove.roomBottomPx(down, down - up, offset), 0.01f);
+                float share = KeyboardMove.panesShare(true, offset, down - up);
+                assertEquals("the panes at " + i, dockTop, down - (down - up) * share, 0.01f);
+                assertEquals(1f - share, KeyboardMove.panesShare(false, offset, down - up), EPS);
+            }
         }
-        assertEquals(up, KeyboardMove.keyboardTopPx(down, travel, 0f), EPS);
-        assertEquals(down, KeyboardMove.keyboardTopPx(down, travel, travel), EPS);
-        // Closing runs the same numbers backwards: the clip at each instant is the reveal's.
-        KeyboardMove.Run run = new KeyboardMove.Run(1f);
-        run.start(false, 0L, false);
-        float last = Float.NEGATIVE_INFINITY;
-        for (long t = 0; t <= 250; t += 10) {
-            float clip = KeyboardMove.keyboardTopPx(down, travel,
-                KeyboardMove.keyboardOffsetPx(run.revealAt(t), travel));
-            assertTrue("t=" + t, clip >= last - EPS);
-            last = clip;
-        }
-        assertEquals(down, last, EPS);
     }
 }

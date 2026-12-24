@@ -256,4 +256,20 @@ public class LayersUnderOverviewTest {
         assertEquals(0f, mSheets.getChildAt(0).getTranslationX(), 0f);
         assertHidden();
     }
+
+    /** Opened again while the last one is still fading the bar back in: it ends where it stood at rest. */
+    @Test public void aBarStillFadingBackIsNotTakenForItsRest() {
+        LayersUnderOverview under = new LayersUnderOverview();
+        under.fadeAway(null, mChrome, 100L);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals("gone with the sheet in", 0f, mChrome.getAlpha(), 0f);
+        under.fadeBack(100L);
+        mChrome.setAlpha(0.3f);
+        under.fadeAway(null, mChrome, 100L);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(0f, mChrome.getAlpha(), 0f);
+        under.fadeBack(100L);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(CHROME_REST, mChrome.getAlpha(), 0f);
+    }
 }

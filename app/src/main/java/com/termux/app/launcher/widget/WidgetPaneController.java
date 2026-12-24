@@ -493,12 +493,20 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             (int) (longDp - current.statusBarDp - navDp), current.statusBarDp, current.key);
     }
 
+    /** The system's {@code status_bar_height}, found once; every layout of the page asks for it. */
+    private static int statusBarHeightId = -1;
+
+    @android.annotation.SuppressLint({"DiscouragedApi", "InternalInsetResource"})
+    private static int statusBarHeightId(@NonNull android.content.res.Resources res) {
+        return res.getIdentifier("status_bar_height", "dimen", "android");
+    }
+
     /** The system's status bar height, dp, or a fallback where it names none. */
     private float statusBarDp() {
         android.content.res.Resources res = pane.getResources();
         float density = res.getDisplayMetrics().density;
-        @android.annotation.SuppressLint({"DiscouragedApi", "InternalInsetResource"})
-        int statusId = res.getIdentifier("status_bar_height", "dimen", "android");
+        int statusId = statusBarHeightId;
+        if (statusId < 0) statusBarHeightId = statusId = statusBarHeightId(res);
         return statusId != 0 && density > 0f
             ? res.getDimensionPixelSize(statusId) / density
             : WidgetGridCaps.FALLBACK_STATUS_BAR_DP;

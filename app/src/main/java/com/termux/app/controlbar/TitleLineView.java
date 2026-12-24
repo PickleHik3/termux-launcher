@@ -38,6 +38,7 @@ final class TitleLineView extends View {
     /** How much of its height shows, from the bar it joins (a swipe toward a split window). */
     private float mShare = 1f;
     @NonNull private final android.graphics.Rect mClip = new android.graphics.Rect();
+    @NonNull private final FadingView mShown = new FadingView(this, () -> { }, this::letGlassGo);
 
     TitleLineView(@NonNull Context context) {
         super(context);
@@ -133,13 +134,14 @@ final class TitleLineView extends View {
         setClipBounds(mClip);
     }
 
-    /** Shows or hides the line, its glass let go while hidden. */
+    /** Fades the line in or out, as the bar it joins does; its glass goes with the last of it. */
     void show(boolean shown) {
-        int visibility = shown ? VISIBLE : GONE;
-        if (getVisibility() == visibility) return;
-        setVisibility(visibility);
-        if (shown) dressGlass();
-        else letGlassGo();
+        if (mShown.show(shown) && shown) dressGlass();
+    }
+
+    /** Whether the line only draws on, sent away: it stays where it stood. */
+    boolean leaving() {
+        return mShown.leaving();
     }
 
     @Override
@@ -170,7 +172,7 @@ final class TitleLineView extends View {
         TopSpot.GlassSource source = mGlassSource;
         if (source != null && mGlassWorn) source.letGo(this);
         mGlassWorn = false;
-        if (getBackground() != null) setBackground(null);
+        FadingView.wearNothing(this);
     }
 
     @Override

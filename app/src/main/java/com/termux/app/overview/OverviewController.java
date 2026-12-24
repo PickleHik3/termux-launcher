@@ -295,6 +295,11 @@ public final class OverviewController implements OverlayRegistry.Overlay {
         else open();
     }
 
+    /** A finger went down where a tap opens Overview: the stack's is made ready for it. */
+    public void prepareOpen() {
+        if (mStack != null && mView == null) mStack.prepareOpen();
+    }
+
     /** Opens Overview in place, with no slide: the stack's, else the wall's. */
     public void open() {
         if (mStack != null) {

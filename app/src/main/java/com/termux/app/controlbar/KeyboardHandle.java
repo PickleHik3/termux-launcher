@@ -271,6 +271,19 @@ public final class KeyboardHandle {
         return Math.round(Math.max(foot, Math.min(line, keyboardTopAbovePx)));
     }
 
+    /**
+     * The keyboard's top on a frame where its rounded top corners show under the card's band, px up
+     * from the screen's bottom, else 0: the card fills what they leave open ({@code KeyboardPeekView}),
+     * which nothing drew, two dark notches under the band as the keyboard went. Its corners are
+     * {@code radiusPx} round; standing further than that over the card's foot line ({@code
+     * peekBottomPx}) they are above the cut ({@link #glassCutPx}).
+     */
+    public static int peekCornersTopPx(boolean peekOwns, float keyboardTopAbovePx,
+                                       float keyboardBottomAbovePx, float radiusPx, int peekBottomPx) {
+        if (!peekOwns || radiusPx <= 0f || !keyboardDrawn(keyboardTopAbovePx, keyboardBottomAbovePx)) return 0;
+        return keyboardTopAbovePx - radiusPx >= Math.max(0, peekBottomPx) ? 0 : Math.round(keyboardTopAbovePx);
+    }
+
     /** Whether the keyboard draws any glass above the screen's bottom on this frame. */
     private static boolean keyboardDrawn(float topAbovePx, float bottomAbovePx) {
         return topAbovePx > 0f && topAbovePx > Math.max(0f, bottomAbovePx);

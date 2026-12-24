@@ -30,3 +30,10 @@ model's provider.
 - 2026-12-22 · 7ac753ae42 · First drawer open after a cold start, on Categories · no visible wait or
   jump while the longer known-apps list is read, and apps don't change category after it opens ·
   pong, same build, screen recording and `scripts/perf-frametime.sh`.
+- 2026-12-24 · bdb2842e38 · Re-measure the swipes in the four slide timing scenarios (`pong.txt`,
+  `pong-home-terminal-swipe.txt`, `pong-home-swipe-widgets.txt`, `pong-home-float-swipe.txt`) · every
+  slide lands: `scripts/perf-frametime.sh` prints "Slides that landed" with both numbers equal and
+  exits 0. The first two still swipe sideways between Home and a Workspace, which is now up and down
+  on the Dock; correct the coordinates and comments, then update the scripted gestures baseline in
+  `docs/agents/performance.md` if `pong.txt` changed · pong, before the next slide timings, each
+  scenario with `DEVICE=<serial> ON_DEVICE=1`.

@@ -308,7 +308,7 @@ public final class LauncherCategorySortService extends Service {
             return;
         }
         try {
-            sortPending(manager, list, modelId, pending, labelByPackage, assignments, provider);
+            sortPending(manager, list, modelId, pending, labelByPackage, assignments);
         } finally {
             restoreRuntime(manager, modelId, residentBefore);
         }
@@ -464,8 +464,7 @@ public final class LauncherCategorySortService extends Service {
     private void sortPending(@NonNull TaiManager manager, @NonNull AppDrawerCategoryList list,
                              @Nullable String modelId,
                              @NonNull List<String> pending, @NonNull Map<String, String> labelByPackage,
-                             @NonNull Assignments assignments,
-                             @NonNull LauncherAppDataProvider provider) throws Exception {
+                             @NonNull Assignments assignments) throws Exception {
         update(s -> s.withPhase(LauncherCategorySortProgress.PHASE_SORTING));
         String stopError = null;
         boolean stalled = false;
@@ -500,8 +499,6 @@ public final class LauncherCategorySortService extends Service {
             ? getString(R.string.settings_app_drawer_category_sort_stopped, assigned, stopError)
             : getString(R.string.settings_app_drawer_category_sort_done, assigned, assignments.merged.size());
         update(s -> s.withOutcome(done));
-
-        provider.invalidate();
     }
 
     /**

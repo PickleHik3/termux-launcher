@@ -8,8 +8,8 @@ package com.termux.app.launcher.drawer;
  * where that layout put them, so the close lands on the keyboard-down rest with nothing left to
  * jump when the layout catches up.
  *
- * <p>One number, {@link #loweredFraction}, runs from 0 at {@code p = 1} to 1 at the glass
- * hand-off's end and stays there: the open's reveal brings the keyboard up after the plane has
+ * <p>One number, {@link #loweredFraction}, runs from 0 at {@code p = 1} to 1 where the
+ * sheet starts to fade and stays there: the open's reveal brings the keyboard up after the plane has
  * grown, so the close takes it down before the plane has shrunk, and the dock has reached its rest
  * by the time it fades back in. Every value below is that fraction of its whole distance.
  */
@@ -19,7 +19,7 @@ final class AppDrawerKeyboardLowering {
 
     /** How much of the lowering is done at progress {@code p}: 0 open, 1 from the hand-off down. */
     static float loweredFraction(float progress) {
-        return 1f - AppDrawerTransitionGeometry.ramp(progress, AppDrawerController.GLASS_FADE_END,
+        return 1f - AppDrawerTransitionGeometry.ramp(progress, AppDrawerController.CLOSE_FADE_FROM,
             1f);
     }
 

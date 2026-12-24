@@ -198,11 +198,11 @@ public class PaneLookTest {
     /** Round 3: navigation mode dims the panes (the prototype's brightness .82), not the screen. */
     @org.junit.Test public void navigationModeDimsEveryPaneTheFocusedOneToo() {
         // Review of round 3: the prototype darkens every pane, the focused one too.
-        assertEquals(Math.round(0.18f * 255f), PaneLook.veilAlpha(true, 40, true));
-        assertEquals(Math.round(0.18f * 255f), PaneLook.veilAlpha(false, 0, true));
+        assertEquals(Math.round(0.18f * 255f), PaneLook.veilAlpha(true, 40, 1f));
+        assertEquals(Math.round(0.18f * 255f), PaneLook.veilAlpha(false, 0, 1f));
         assertEquals("on top of the unfocused dim", Math.round((1f - (1f - 102 / 255f) * 0.82f) * 255f),
-            PaneLook.veilAlpha(false, 40, true));
-        assertEquals("off the mode, the dim alone", PaneLook.dimAlpha(false, 40), PaneLook.veilAlpha(false, 40, false));
+            PaneLook.veilAlpha(false, 40, 1f));
+        assertEquals("off the mode, the dim alone", PaneLook.dimAlpha(false, 40), PaneLook.veilAlpha(false, 40, 0f));
     }
 
     /**

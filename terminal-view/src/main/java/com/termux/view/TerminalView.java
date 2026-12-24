@@ -3796,7 +3796,7 @@ public final class TerminalView extends View {
         if (mTerminalSizeUpdatesPaused) {
             // Held (ADR 0019): the grid is what it was, so its recording stays good and this
             // redraw does not count as new content; the resize that ends the hold retires it.
-            holdGridAtTop(oldh);
+            holdGridAtTop(oldh > 0 ? oldh : h);
             mTerminalSizeUpdatePending = true;
             invalidateGeometryOnly();
         } else {
@@ -3829,6 +3829,7 @@ public final class TerminalView extends View {
      */
     private void updateSize(boolean allowZeroHeight, @NonNull String cause) {
         if (mTerminalSizeUpdatesPaused) {
+            takeRunningGrid();
             holdGridAtTop(getHeight());
             mTerminalSizeUpdatePending = true;
             invalidateGeometryOnly();
@@ -3887,6 +3888,24 @@ public final class TerminalView extends View {
             }
         }
         if (travelling) endTravelDisplacement(reflowed);
+    }
+
+    /**
+     * A view given a session that runs already, while sizes are held: it shows the session's grid
+     * as it stands, and only the resize waits. Without it a pane that came back into view stood
+     * empty until the hold ended.
+     */
+    private void takeRunningGrid() {
+        if (mEmulator != null || mTermSession == null || mRenderer == null) return;
+        TerminalEmulator running = mTermSession.getEmulator();
+        if (running == null) return;
+        mEmulator = running;
+        updateKittyAnimationVisibility();
+        mClient.onEmulatorSet();
+        reportFocus();
+        if (mTerminalCursorBlinkerRunnable != null) mTerminalCursorBlinkerRunnable.setEmulator(running);
+        mTopRow = 0;
+        clearScrollOffset();
     }
 
     /**
@@ -3997,6 +4016,16 @@ public final class TerminalView extends View {
         mTravelHeadroomChangePx = headroomChange;
         notifyCursorTrailSnap();
         invalidate();
+    }
+
+    /**
+     * How far down {@link #setTravelDisplacement} puts the grid by the end of that change of height.
+     * A caller that moves this whole view along the way holds the grid at one end of it instead, so
+     * nothing is drawn again until the travel lands.
+     */
+    public float travelDisplacementFor(int futureHeightDeltaPx) {
+        if (!mTravelActive) return 0f;
+        return predictResizeDisplacementPx(mTravelAnchorHeightPx, mTravelAnchorHeightPx + futureHeightDeltaPx);
     }
 
     /** How far down from its laid-out place the grid is drawn right now; 0 outside a travel. */
@@ -4465,6 +4494,8 @@ public final class TerminalView extends View {
      */
     private void holdGridAtTop(int heightPx) {
         if (mHeldGridSlackPx >= 0) return;
+        // Not laid out yet: the slack is the first height's.
+        if (heightPx <= 0 && getHeight() <= 0) return;
         if (mEmulator == null || mRenderer == null || heightPx <= 0) {
             mHeldGridSlackPx = 0;
             return;
@@ -4485,6 +4516,8 @@ public final class TerminalView extends View {
         mHeldGridSlackPx = -1;
         mTerminalSizeUpdatePending = false;
         mTerminalSizeUpdatesPaused = false;
+        // The resize the rows were travelling to is the one discarded.
+        endTravelDisplacement(false);
     }
 
     public void setSizeUpdateObserverForTests(SizeUpdateObserver observer) {

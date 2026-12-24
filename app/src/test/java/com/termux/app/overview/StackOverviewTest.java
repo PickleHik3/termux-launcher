@@ -82,6 +82,9 @@ public class StackOverviewTest {
     private float mCornerPx = -1f;
     private float mGlassRadiusPx = -1f;
 
+    /** How the sheet comes and goes; null, at once. */
+    @Nullable private com.termux.app.chrome.GlassMotion mMotion;
+
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout root = new FrameLayout(activity);
@@ -103,6 +106,7 @@ public class StackOverviewTest {
             @NonNull @Override public TilingStack stack() { return mStack; }
             @Nullable @Override public String titleOf(long paneId) { return mTitles.get(paneId); }
             @Override public boolean wakeLockHeld() { return mAwake; }
+            @Nullable @Override public com.termux.app.chrome.GlassMotion motion() { return mMotion; }
             @Override public long wakeLockPane() { return mAwakePane; }
             @Override public void openEditMode() { mAsked.add("edit"); }
             @Override public int cutoutClearPx(int cutoutPx) { return cutoutPx; }
@@ -480,6 +484,34 @@ public class StackOverviewTest {
             scrollAfterAKeyAndAShrink(android.view.KeyEvent.KEYCODE_UNKNOWN) > 0);
     }
 
+    /** Sideways the room is shorter than a place's row: the list went on to the place after the one in front. */
+    @Test public void aRoomShorterThanARowShowsTheOneInFrontFromItsTop() {
+        for (int n = 3; n <= 9; n++) mStack.openIn(Place.workspace(n), PaneSpec.shell("/home"), false);
+        mStack.goTo(Place.workspace(6));
+        int[] at = new int[2];
+        mBar.getLocationInWindow(at);
+        int barTop = mBarRestTop = at[1];
+        mController.open();
+        idle();
+        List<View> found = new ArrayList<>();
+        collect(mSheets, v -> v instanceof android.widget.ScrollView, found);
+        View rows = found.get(0);
+        View front = text("6");
+        View row = front;
+        while (((View) row.getParent()).getHeight() < rows.getHeight() && row.getParent().getParent() != rows) {
+            row = (View) row.getParent();
+        }
+        mBarRestTop = barTop - Math.max(0, rows.getHeight() - row.getHeight() * 2 / 3);
+        mStackOverview.barMoved();
+        idle();
+
+        assertTrue("shorter than a row", rows.getHeight() > 0 && rows.getHeight() < row.getHeight());
+        row.getLocationInWindow(at);
+        int top = at[1];
+        rows.getLocationInWindow(at);
+        assertEquals(at[1], top);
+    }
+
     private int scrollAfterAKeyAndAShrink(int keyCode) {
         for (int n = 3; n <= 9; n++) mStack.openIn(Place.workspace(n), PaneSpec.shell("/home"), false);
         mStack.goTo(Place.workspace(6));
@@ -531,6 +563,48 @@ public class StackOverviewTest {
         mController.close();
         assertAtRest();
         assertFalse("Back with it closed is not spent", mController.onBack());
+    }
+
+    /** The sheet built while the finger was down shows what is there as it lifts, not as it landed. */
+    @Test public void aSheetMadeReadyShowsWhatChangedSince() {
+        mController.prepareOpen();
+        // The main thread falls idle only behind a message.
+        new android.os.Handler(Looper.getMainLooper()).post(() -> {});
+        idle();
+        mTitles.put(mThird, "htop");
+        mStack.close(mFirst);
+        mController.open();
+        idle();
+        assertNotNull(text("htop"));
+        assertEquals(1, described("Terminal in Workspace 1").size());
+    }
+
+    /** On its way out the sheet is closed already: a tap goes to what is under it, and it is gone at the end. */
+    @Test public void aSheetOnItsWayOutTakesNoTouch() {
+        mMotion = com.termux.app.chrome.GlassMotion.CLASSIC;
+        mController.open();
+        idle();
+        View leaving = mSheets.getChildAt(0);
+        assertTrue(mController.onBack());
+        assertFalse(mController.isOpen());
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 200f, 300f, 0);
+        assertFalse(leaving.dispatchTouchEvent(down));
+        down.recycle();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+        assertEquals(0, mSheets.getChildCount());
+    }
+
+    /** Animation speed Off: the sheet is there, and gone, at once. */
+    @Test public void withAnimationsOffTheSheetComesAndGoesAtOnce() {
+        mMotion = com.termux.app.chrome.GlassMotion.CLASSIC;
+        com.termux.app.AnimationSpeed.set(mSheets.getContext(), com.termux.app.AnimationSpeed.OFF);
+        mController.open();
+        ViewGroup screen = (ViewGroup) mSheets.getChildAt(0);
+        for (int i = 0; i < screen.getChildCount(); i++) assertEquals(1f, screen.getChildAt(i).getAlpha(), 0f);
+        idle();
+        assertTrue(mController.onBack());
+        assertEquals(0, mSheets.getChildCount());
     }
 
     // ---- the look (terl-integration-1) ----------------------------------------------------------

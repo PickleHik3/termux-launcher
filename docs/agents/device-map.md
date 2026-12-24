@@ -93,7 +93,7 @@ as it does while no window exists).
 | Home | `ad home`, or `ad launch com.termux` (resumes where left). `ad home` over a window may need two presses | 4x5 grid at 420 dpi, first cell about 143,383. Do not press Back on Home: it leaves to the stock launcher's search |
 | Home actions sheet | Hold empty Home ~1.2-1.5 s (about 540,1200; where no widget or icon is) and screenshot at once | Terminal, Add a widget, Add an app, Add a page, Edit pages, Edit widgets, Wallpaper, Look/Appearance, Launcher settings. A dialog: tap coordinates, and rows shift up about 148 px with a Remove page cell or the "Set as default home" row. On a full page it opens only from the gap above the page dots (about 540,2030), elsewhere a hold enters edit mode |
 | Edit pages | Home actions sheet > Edit pages | Card menu (Set as home, Rename, Remove) from a 1.2 s body hold; reorder by one-call body drag; Add page / Add display / Add assistant are not in `ui` (y about 2257) |
-| Page swipes | The Terminal page exists only while a terminal window is open (a cleared app set up as "Home screen" has none: open one with `launcherctl window open -- bash` or the Dock's "+" first). Home to Terminal: one shell call, `ad adb shell 'input motionevent DOWN 900 1500; for x in 800 700 600 500 400 300 200 150; do input motionevent MOVE $x 1500; done; input motionevent UP 150 1500'`; reverse the x values to go back. An Assistant page between needs two | Split over several `ad` calls it becomes a long-press that selects text (tap empty terminal space to clear). Starts at x <= 100 or >= 1000 do not take. Window to Home with the keyboard up: the house key in the extra-keys row |
+| Page swipes | The Terminal page exists only while a terminal window is open (a cleared app set up as "Home screen" has none: open one with `launcherctl window open -- bash` or the Dock's "+" first). Home to a Workspace: up on the Dock (`input swipe 160 2060 160 1680 300`), and back: down on it (`input swipe 160 1600 160 2000 300` with the keyboard up, 1080x2400). Between pages side by side: one shell call, `ad adb shell 'input motionevent DOWN 900 1500; for x in 800 700 600 500 400 300 200 150; do input motionevent MOVE $x 1500; done; input motionevent UP 150 1500'`; reverse the x values to go back. An Assistant page between needs two | Split over several `ad` calls it becomes a long-press that selects text (tap empty terminal space to clear). Starts at x <= 100 or >= 1000 do not take. Window to Home with the keyboard up: the house key in the extra-keys row |
 | Command palette | Home: `ad tap Search` (the Dock's glyph). From a window: keyboard up, then `input swipe 540 2250 540 1950 400` on the space bar | Type to filter, `ad key DPAD_DOWN` selects. `ad type` reaches it only when opened from the Dock's Search field; otherwise tap the in-app keys (rows at y about 1826 / 1968 / 2081; symbols are corner flicks, `>` is an up-right flick on v). A tap outside closes it; Back may not. Entries: App drawer, Display, Overview (type `overview`), Assistant, Edit mode, Keyboard on/off |
 | App drawer | `app-driver.sh drawer`. By hand: on Home `ad swipe 540 1700 540 900 700`; in a Workspace up and down belong to the pane, so swipe up from the Dock. Verify with `ad find app_drawer_host`; `ad back` closes it (if it stays open, `ad home` then `am start -n com.termux/.app.TermuxActivity`) | Ids `app_drawer_host`, `app_drawer_glass`. A swipe on the dock's A-Z letters scrubs that letter's apps into the dock and does not open the drawer. "Open keyboard automatically" is `app_launcher_drawer_search_on_open`, default off |
 | Dock icons and pins | Hold an empty dock spot (about 700-800,2165) for the pin editor; hold a pinned icon for Change icon / Uninstall / Unpin / New float here; hold the status bar or the keyboard's frame margin for Edit/Hide | Popups and dialogs are not in `ad ui`: screenshot. `ad long` can launch the app or close the popup: use `input motionevent DOWN x y`, hold 1.2-1.5 s, UP in one call (an App menu opens on release: `input swipe X Y X Y 4000`, screenshot 3 s later; dismiss with Back, never a tap). Pin editor rows shift after each removal; space taps about 1.5 s. The Terminal entry's tap opens a Home float, hold > New window opens a window. The Dock's "+" (about 68,2173) makes a new window, inheriting the focused pane's folder |
@@ -128,6 +128,9 @@ under it.
 
 ## Device quirks
 
+This list is for Android, the emulator and other apps. A quirk of our own app is a bug: fix it or
+file it, and link the issue here.
+
 - The emulator renders on the CPU: judge looks there, never motion or frame time. Injected swipes
   release with zero velocity (use 600-800 ms for page drags; read the end state, not the fling).
 - `ad ui` does not see dialogs or popups, can be empty right after a launch, and truncates terminal
@@ -135,10 +138,9 @@ under it.
   stale frame; `adb exec-out screencap -p` is reliable. Dock crop: `ad zoom 0,1455,1080,1650`.
 - `ad logcat com.termux` prints the last 300 lines and ends (`--out FILE` for all, `--follow` to stream);
   a crash is `ad crash`. `ad -s emu stop PKG` force-stops a package.
-- Force-stop after a density or font-scale change. Rotation: `ad adb shell settings put system
-  user_rotation N` with `accelerometer_rotation 0` (restore `accelerometer_rotation 1`). Dark mode:
-  `cmd uimode night yes`; set it before entering Edit mode. Two-pane Settings: `wm size 1600x2560` +
-  `wm density 320`.
+- Rotation: `ad adb shell settings put system user_rotation N` with `accelerometer_rotation 0`
+  (restore `accelerometer_rotation 1`). Dark mode: `cmd uimode night yes`; set it before entering
+  Edit mode. Two-pane Settings: `wm size 1600x2560` + `wm density 320`.
 - Gesture nav's back edge eats touches at x < 30: enable the three-button overlay
   (`cmd overlay enable com.android.internal.systemui.navbar.threebutton`, disable afterwards).
 - Swipes near the dock toggle the Ctrl/Alt/Fn latches and the F-key layer; a force-stop clears them.

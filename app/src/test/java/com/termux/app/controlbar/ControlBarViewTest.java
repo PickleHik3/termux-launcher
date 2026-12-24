@@ -192,6 +192,32 @@ public class ControlBarViewTest {
         org.junit.Assert.assertFalse(view.placeMoving(now + PlaceMorph.HEIGHT_MS));
     }
 
+    /**
+     * Back to Home the dock grows out of the Workspace's row on the same clock. Its one row was
+     * taken for Home's own on the keyboard, which rides the keys and lands at once: the glass
+     * stood two rows tall a frame after the move began (pong, 12-24).
+     */
+    @Config(sdk = Build.VERSION_CODES.Q)
+    @Test public void aWorkspaceToHomeGrowsFromTheOneRow() {
+        activity.setContentView(view);
+        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, order, 2)));
+        view.setButtonRows(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(
+            com.termux.app.controlbar.dock.DockLayoutDefaults.terminal().rows()),
+            ControlBarPlacement.Place.WORKSPACE));
+        view.setForm(ControlBarForm.ONE_ROW);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(PlaceMorph.HEIGHT_MS,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        int oneRow = view.morphBoundsPx();
+
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 1)));
+        view.setForm(ControlBarForm.TWO_ROWS);
+
+        assertTrue("Home's room from the start", view.morphBoundsPx() > oneRow);
+        assertTrue(view.morphing());
+        // The rows stand from the outline's top, which starts at the Workspace's.
+        assertEquals(view.getHeight() - oneRow, view.contentTopPx(), 1f);
+    }
+
     /** Mark {@code index}'s centre, where the view placed it. */
     private float markX(int index) {
         return view.markCell(index).exactCenterX();

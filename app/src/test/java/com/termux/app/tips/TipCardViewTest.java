@@ -1,6 +1,7 @@
 package com.termux.app.tips;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 
 import android.app.Activity;
 import android.app.Application;
@@ -45,6 +46,26 @@ public class TipCardViewTest {
         card.show(Tip.BUTTON_HOLD, bar);
 
         assertEquals(atRest, bottomMargin(card));
+    }
+
+    /** A frame of words with no glass under them flashed as a hint came. */
+    @Test public void aHintsFirstFrameWearsItsGlass() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout host = new FrameLayout(activity);
+        host.setId(R.id.window_layer_chrome);
+        activity.setContentView(host);
+        View bar = new View(activity);
+        host.addView(bar);
+        host.layout(0, 0, 1080, 2400);
+        bar.layout(0, 1400, 1080, 1700);
+        TipCardView card = new TipCardView(activity, new Style(), () -> {});
+        card.show(Tip.HOME_HOLD, bar);
+
+        host.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY));
+        host.layout(0, 0, 1080, 2400);
+        host.getViewTreeObserver().dispatchOnPreDraw();
+        assertNotNull(card.getChildAt(0).getBackground());
     }
 
     private static int bottomMargin(@NonNull TipCardView card) {
