@@ -9571,6 +9571,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         unregisterPackageChangeReceiver();
         unregisterLauncherAppsCallback();
         mAzGestureHandler.removeCallbacks(mPackageRefreshRunnable);
+        // Home's icons hold a package callback the system keeps, and its widgets their feeds: left
+        // open, every relaunch kept the window before it alive.
+        if (mWidgetPaneController != null) mWidgetPaneController.destroy();
         super.onDestroy();
         Logger.logDebug(LOG_TAG, "onDestroy");
         if (sLiveActivity != null && sLiveActivity.get() == this) sLiveActivity = null;
