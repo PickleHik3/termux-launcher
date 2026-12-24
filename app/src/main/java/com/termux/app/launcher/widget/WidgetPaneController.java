@@ -3058,9 +3058,18 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** The layout when the gesture under way began; a change once it ends is one step of history. */
     @Nullable private EditSnapshot gestureMark;
 
+    /**
+     * The pages {@link #restoreLayout} let stand empty until the pages' own history had its turn, by
+     * wall id: the store counts them as the user's own, and they are not.
+     */
+    @NonNull private java.util.Set<Integer> waitingPages = java.util.Collections.emptySet();
+
     @NonNull private EditSnapshot layoutNow() {
         LauncherWidgetRepository repository = widgets.repository();
-        return new EditSnapshot(repository.records(), repository.pageIds(), repository.freshPages());
+        List<Integer> pageIds = repository.pageIds();
+        java.util.Set<Integer> own = new java.util.HashSet<>(repository.freshPages());
+        own.removeIf(page -> page < pageIds.size() && waitingPages.contains(pageIds.get(page)));
+        return new EditSnapshot(repository.records(), pageIds, own);
     }
 
     /** A move or resize begins: remember the layout it starts from. */
@@ -3425,19 +3434,25 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             }
         }
         java.util.Set<Integer> fresh = new java.util.HashSet<>();
-        // The one page of a bare Home stays beside an added one, or that one could not go again.
-        for (int page : pages.size() > 1 ? opened.emptyPages() : opened.freshPages) {
-            fresh.add(pages.indexOf(opened.pageId(page, visit)));
-        }
-        // What belongs on a page may come back only with the pages' turn: until then it stays.
-        if (pagesToCome) for (int id : opened.pageIds(visit)) fresh.add(pages.indexOf(id));
+        for (int page : opened.freshPages) fresh.add(pages.indexOf(opened.pageId(page, visit)));
         // An added page waits, empty, for its own step to take it away.
         for (int id : pages) if (visit != null && visit.takesBack(id)) fresh.add(pages.indexOf(id));
+        java.util.Set<Integer> own = new java.util.HashSet<>(fresh);
+        // The one page of a bare Home stays beside an added one, or that one could not go again.
+        if (pages.size() > 1) for (int page : opened.emptyPages()) fresh.add(pages.indexOf(opened.pageId(page, visit)));
+        // What belongs on a page may come back only with the pages' turn: until then it stays.
+        if (pagesToCome) for (int id : opened.pageIds(visit)) fresh.add(pages.indexOf(id));
         fresh.remove(-1);
         boolean restored = repository.restoreLayout(remove, batch, pages, fresh);
         List<Integer> stand = repository.pageIds();
+        if (restored) {
+            fresh.removeAll(own);
+            waitingPages = new java.util.HashSet<>();
+            for (int page : fresh) if (page < stand.size()) waitingPages.add(stand.get(page));
+        }
         for (int i = 0; restored && visit != null && i < pages.size() && i < stand.size(); i++) {
-            if (!standing.contains(pages.get(i))) visit.homePageCameBack(pages.get(i), stand.get(i));
+            if (standing.contains(pages.get(i))) continue;
+            visit.homePageCameBack(pages.get(i), stand.get(i), waitingPages.contains(stand.get(i)));
         }
         if (restored) {
             if (edit != null && remove.contains(edit.appWidgetId)) exitEditMode();

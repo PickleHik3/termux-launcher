@@ -637,6 +637,32 @@ public class WidgetAddReplaceUndoTest {
         }
     }
 
+    /**
+     * The page left was blank, its widget binned for good, when Revert put the removed one back: once
+     * Undo has gone past that Revert and brought the removed page again, no blank one is left beside it.
+     */
+    @Test public void undoPastARevertLeavesNoBlankPageWhereABinnedWidgetStood() {
+        Fixture f = new Fixture();
+        f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        assertTrue(f.repository.addPage() >= 0);
+        int binned = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 1);
+        f.renderAndLayout();
+        f.open();
+        f.pages.attach(f.journal);
+        assertNotNull(f.target().place(builtin(), null));
+        int first = f.repository.pageIdAt(0);
+        f.removePage(0);
+        f.widgets.removeWidget(binned);
+        f.renderAndLayout();
+
+        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
+        assertTrue("the Revert", f.journal.undo());
+        assertTrue("the removal", f.journal.undo());
+
+        assertEquals(1, f.repository.pageCount());
+        assertEquals(f.pages.homePageNow(first), (int) f.repository.pageIdAt(0));
+    }
+
     /** Taking the page's first widget off trims the blank page, and Home's last page would not go. */
     @Test public void aRemovedPageGoesThoughOnlyABlankOneIsLeft() {
         Fixture f = new Fixture();
