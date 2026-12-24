@@ -9,12 +9,10 @@ public class StackMotionTest {
 
     @Test public void normalAnimationsSlide() {
         assertEquals(StackMotion.Kind.SLIDE, StackMotion.kindFor(false));
-        assertEquals(StackMotion.MOVE_MS, StackMotion.durationMs(StackMotion.Kind.SLIDE));
     }
 
     @Test public void removeAnimationsFadeQuickly() {
         assertEquals(StackMotion.Kind.FADE, StackMotion.kindFor(true));
-        assertEquals(StackMotion.FADE_MS, StackMotion.durationMs(StackMotion.Kind.FADE));
         assertTrue(StackMotion.FADE_MS > 0 && StackMotion.FADE_MS < StackMotion.MOVE_MS);
     }
 

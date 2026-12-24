@@ -483,7 +483,7 @@ final class LandingSlide {
         }
         page.setHandlesShown(false);
         ValueAnimator slide = ValueAnimator.ofFloat(0f, 1f);
-        slide.setDuration(StackMotion.MOVE_MS);
+        slide.setDuration(StackMotion.moveMs(page.getContext()));
         slide.setInterpolator(new PathInterpolator(StackMotion.EASE[0], StackMotion.EASE[1], StackMotion.EASE[2],
             StackMotion.EASE[3]));
         slide.addUpdateListener(a -> {
@@ -498,7 +498,8 @@ final class LandingSlide {
         });
         mAnimator = slide;
         slide.start();
-        page.postDelayed(mBackstop, backstopMs(animatorScale()));
+        page.postDelayed(mBackstop, backstopMs(animatorScale()
+            * com.termux.app.AnimationSpeed.multiplier(page.getContext())));
     }
 
     /** Ends the slide where it is going: every frame laid out at its new place, the windows and handles back. */

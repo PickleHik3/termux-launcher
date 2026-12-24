@@ -20,7 +20,8 @@ import com.termux.shared.termux.TermuxConstants;
  * windows' depth ramp ({@code Motion.floatDepthMs}), window and session switches
  * ({@code TermuxActivity.windowSwitchMs}), the Dock's cues and its hints' pictures
  * ({@code DockCues}, {@code DockPreviewView}), Overview's sheet ({@code StackOverview.sheetMotion}),
- * what comes and goes by a fade ({@code Fade}), and the Home exit on a press the launcher
+ * every move and fade of the panes and between places ({@code StackMotion.moveMs} and
+ * {@code fadeMs}), and the Home exit on a press the launcher
  * animates ({@code HomeExitController}; a press the system
  * animates never reads it, ADR 0056). Each reads it when a motion starts, never per frame.
  */

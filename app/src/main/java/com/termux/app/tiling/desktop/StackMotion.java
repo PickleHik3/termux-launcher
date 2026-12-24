@@ -1,5 +1,11 @@
 package com.termux.app.tiling.desktop;
 
+import android.content.Context;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.AnimationSpeed;
+
 /**
  * The one motion for every move through the stack (#434): a place up or down, the strip sideways,
  * Home to a Workspace and back, Overview's tap-to-go, the Workspace list's go. They all end in
@@ -18,10 +24,20 @@ public final class StackMotion {
         FADE
     }
 
-    /** How long a slide takes, in ms. */
+    /** How long a slide takes, in ms, at the normal speed: a motion asks {@link #moveMs}. */
     public static final long MOVE_MS = 260L;
-    /** How long the fade that replaces a slide takes, in ms. */
+    /** How long the fade that replaces a slide takes, in ms, at the normal speed: {@link #fadeMs}. */
     public static final long FADE_MS = 120L;
+    /** How long a slide takes at the chosen Animation speed, in ms; 0 with it Off. */
+    public static long moveMs(@NonNull Context context) {
+        return AnimationSpeed.scale(context, MOVE_MS);
+    }
+
+    /** How long a fade takes at the chosen Animation speed, in ms; 0 with it Off. */
+    public static long fadeMs(@NonNull Context context) {
+        return AnimationSpeed.scale(context, FADE_MS);
+    }
+
     /** The alpha a fade starts from. */
     public static final float FADE_FROM = 0f;
     /** The slide's easing: a cubic Bezier through these control points (x1, y1, x2, y2). */
@@ -43,8 +59,8 @@ public final class StackMotion {
         return Math.abs(toLevel - fromPosition) > 1f ? Kind.FADE : kind;
     }
 
-    /** How long a move of {@code kind} runs, in ms. */
-    public static long durationMs(Kind kind) {
-        return kind == Kind.FADE ? FADE_MS : MOVE_MS;
+    /** How long a move of {@code kind} runs at the chosen Animation speed, in ms. */
+    public static long durationMs(@NonNull Context context, Kind kind) {
+        return kind == Kind.FADE ? fadeMs(context) : moveMs(context);
     }
 }

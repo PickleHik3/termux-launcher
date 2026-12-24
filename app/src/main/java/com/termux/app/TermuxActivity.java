@@ -6228,7 +6228,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The window's frame grows or shrinks meanwhile: the holes follow it frame by frame.
         armWorkspaceGround();
         android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        fade.setDuration(com.termux.app.tiling.desktop.StackMotion.MOVE_MS);
+        fade.setDuration(com.termux.app.tiling.desktop.StackMotion.moveMs(this));
         fade.addUpdateListener(a -> {
             float t = (float) a.getAnimatedValue();
             strip.setStackGround(com.termux.app.chrome.GroundBands.lerp(from, to, t));

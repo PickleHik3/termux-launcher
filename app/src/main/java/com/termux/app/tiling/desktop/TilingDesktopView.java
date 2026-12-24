@@ -320,8 +320,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     static final long PAN_STILL_MS = 100L;
     /** The focused pane's rim, in dp. */
     static final float RIM_DP = 2f;
-    /** How long a move between places takes, in ms. */
-    static final long MOVE_MS = StackMotion.MOVE_MS;
     /** The band along a gap a carried pane lands in as a column of its own, in dp. */
     static final float NAVIGATION_GAP_CATCH_DP = 28f;
     /** The band along the screen's edges where a carried pane keeps the view moving, in dp. */
@@ -1039,7 +1037,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         animate().cancel();
         setAlpha(StackMotion.FADE_FROM);
         mFading = true;
-        animate().alpha(1f).setDuration(StackMotion.FADE_MS).withEndAction(() -> {
+        animate().alpha(1f).setDuration(StackMotion.fadeMs(getContext())).withEndAction(() -> {
             if (!mFading) return;
             mFading = false;
             mListener.onMoveSettled();
@@ -1085,7 +1083,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // A navigation pan let go: the stack carries on at the finger's speed into its place on
             // the wall's page spring (critically damped, so it lands without a wobble).
             final SettleSpring spring = SettleSpring.page((mPosition - level) * extent,
-                mSettlePlaceVelocity * extent, 1f);
+                mSettlePlaceVelocity * extent, com.termux.app.AnimationSpeed.springTime(getContext()));
             mSettlePlaceVelocity = Float.NaN;
             final long duration = Math.max(1L, spring.durationMs(SettleSpring.PAGE_REST_PX));
             motion = ValueAnimator.ofFloat(0f, 1f);
@@ -1095,7 +1093,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 + spring.displacementAt(Math.min(duration, a.getCurrentPlayTime()) / 1000f) / extent));
         } else {
             motion = ValueAnimator.ofFloat(mPosition, level);
-            motion.setDuration(StackMotion.MOVE_MS);
+            motion.setDuration(StackMotion.moveMs(getContext()));
             motion.setInterpolator(new PathInterpolator(StackMotion.EASE[0], StackMotion.EASE[1],
                 StackMotion.EASE[2], StackMotion.EASE[3]));
             motion.addUpdateListener(a -> setPosition((float) a.getAnimatedValue()));
@@ -3587,7 +3585,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return;
         }
         android.animation.ValueAnimator slide = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        slide.setDuration(StackMotion.MOVE_MS);
+        slide.setDuration(StackMotion.moveMs(getContext()));
         slide.setInterpolator(new android.view.animation.PathInterpolator(StackMotion.EASE[0], StackMotion.EASE[1],
             StackMotion.EASE[2], StackMotion.EASE[3]));
         slide.addUpdateListener(a -> {
@@ -3888,6 +3886,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return drop == null ? null : slotFrame(level, drop.targetId);
     }
 
+    /** Whether panes slide to a new place: not with reduced motion, nor with Animation speed Off. */
+    private boolean panesSlide() {
+        return mMotionKind != StackMotion.Kind.FADE && StackMotion.moveMs(getContext()) > 0L;
+    }
+
     /**
      * A drop let go on {@code landing}: the page it lands on is armed to slide its frames there
      * from where they stand, the carried pane's from the pill at the finger, and the page it left
@@ -3896,7 +3899,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      */
     private void armSlides(@NonNull LandingPlan.Landing landing, long carried, int source) {
         finishSlides();
-        if (landing.home || mMotionKind == StackMotion.Kind.FADE) return;
+        if (landing.home || !panesSlide()) return;
         mSlidePage = landing.level;
         armSlide(landing.level, carried);
         if (source >= 0 && source != landing.page && source != landing.level) armSlide(source, carried);
@@ -3909,7 +3912,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * reduced motion, nor while a drop slides.
      */
     void armSplitSlide(int level, long opened) {
-        if (mMotionKind == StackMotion.Kind.FADE) return;
+        if (!panesSlide()) return;
         Page page = mPages.get(level);
         if (page == null || page.mFullScreen || !page.isShown()) return;
         Map<PaneFrame, float[]> from = null;
@@ -4070,7 +4073,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** Nothing landed: the pill flies from the finger ({@code pill}) to the pane's own slot ({@code home}) and the pane un-fades. */
     private void flyHome(long carried, @NonNull float[] pill, @Nullable float[] home) {
         PaneFrame frame = frameOf(carried);
-        long duration = StackMotion.durationMs(mMotionKind);
+        long duration = StackMotion.durationMs(getContext(), mMotionKind);
         if (frame != null) {
             // A render while it un-fades (the mode's exit) leaves the fade running.
             mUnfading = carried;
@@ -4722,7 +4725,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (animate && isShown() && mMotionKind == StackMotion.Kind.FADE) {
                     mStrip.setTranslationX(-scroll);
                     mStrip.setAlpha(StackMotion.FADE_FROM);
-                    mStrip.animate().alpha(1f).setDuration(StackMotion.FADE_MS)
+                    mStrip.animate().alpha(1f).setDuration(StackMotion.fadeMs(getContext()))
                         .withEndAction(TilingDesktopView.this::notifyRest).start();
                 } else if (animate && isShown() && !Float.isNaN(mSettleStripVelocity)
                     && mPages.get(mSettleStripLevel) == this) {
@@ -4731,7 +4734,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     mSettleStripVelocity = Float.NaN;
                     springStrip(-scroll, velocity);
                 } else if (animate && isShown()) {
-                    mStrip.animate().translationX(-scroll).setDuration(StackMotion.MOVE_MS)
+                    mStrip.animate().translationX(-scroll).setDuration(StackMotion.moveMs(getContext()))
                         .setUpdateListener(mScrollTrack)
                         .withEndAction(TilingDesktopView.this::notifyRest).start();
                 } else {
@@ -4906,7 +4909,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 return;
             }
             // Panes hear the change as the strip crosses the viewport's edges, not before it moves.
-            long ms = RowSwipePolicy.settleMs(from - target, Math.max(1f, roomOf(this).width()), StackMotion.MOVE_MS);
+            long ms = RowSwipePolicy.settleMs(from - target, Math.max(1f, roomOf(this).width()),
+                StackMotion.moveMs(getContext()));
             mStrip.animate().translationX(target).setDuration(ms).setUpdateListener(mSettleTrack)
                 .withEndAction(() -> {
                     trackVisibility(-target, false);
@@ -4927,7 +4931,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** Slides the strip to {@code target} from where it stands, starting at {@code velocity} px/s. */
         private void springStrip(float target, float velocity) {
-            final SettleSpring spring = SettleSpring.page(mStrip.getTranslationX() - target, velocity, 1f);
+            final SettleSpring spring = SettleSpring.page(mStrip.getTranslationX() - target, velocity,
+                com.termux.app.AnimationSpeed.springTime(getContext()));
             final long duration = Math.max(1L, spring.durationMs(SettleSpring.PAGE_REST_PX));
             ValueAnimator motion = ValueAnimator.ofFloat(0f, 1f);
             motion.setDuration(duration);
