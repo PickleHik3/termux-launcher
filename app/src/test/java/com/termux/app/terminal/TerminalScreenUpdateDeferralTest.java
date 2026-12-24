@@ -1,9 +1,11 @@
 package com.termux.app.terminal;
 
+import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.os.Build;
 import android.os.Looper;
+import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
@@ -13,8 +15,10 @@ import com.termux.view.TerminalView;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -48,7 +52,7 @@ public class TerminalScreenUpdateDeferralTest {
             super(context, host);
         }
 
-        /** When set, {@link #paneCanBeSeen} answers this instead of asking the view hierarchy. */
+        /** When set, {@link #paneCanBeSeen} answers this instead of asking the view. */
         Boolean paneVisibleOverride;
 
         @Override
@@ -163,6 +167,28 @@ public class TerminalScreenUpdateDeferralTest {
         assertEquals(0, client.updatesFor(secondView));
         assertTrue(view.isScreenMissed());
         assertTrue(secondView.isScreenMissed());
+    }
+
+    /**
+     * A split's new pane slides in from outside its frame. Its first prompt is drawn then: nothing
+     * tells the pane when the slide has brought it in, so a draw put off here was never made.
+     */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    public void aPaneStillSlidingInDrawsItsFirstOutput() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout page = new FrameLayout(activity);
+        activity.setContentView(page);
+        page.addView(view);
+        drainMainLooper();
+        page.layout(0, 0, 400, 800);
+        view.layout(0, 0, 400, 800);
+        view.setTranslationY(800);
+
+        client.onTextChanged(session);
+        drainMainLooper();
+
+        assertEquals(1, client.updatesFor(view));
     }
 
     /**
