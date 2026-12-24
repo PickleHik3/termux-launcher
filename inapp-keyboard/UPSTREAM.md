@@ -288,16 +288,13 @@ fails when the catalogue has gone stale.
   launcher's popup.
 - Logging, utilities, and haptics are reduced to the retained embedded needs.
 - Per-key color overrides (local addition: `KeyColorOverride`, the host's color-scheme
-  overrides and the keybind hint lighting with its breath and fade-out) reach the draw path as
-  primitives. `onDraw` resolves a key's overrides into one reused `OverrideSlots` (a set flag
-  and an `int` per slot) instead of passing boxed `Integer`s, and the hint fade-out blends into
-  that same instance instead of allocating a `KeyColorOverride` per lit key per frame. So
+  overrides) reach the draw path as primitives. `onDraw` resolves a key's overrides into one
+  reused `OverrideSlots` (a set flag and an `int` per slot) instead of passing boxed `Integer`s. So
   `drawKeyFrame`, `drawLabel` and `drawSubLabel` take `(boolean has…, int color)` pairs where
   upstream's `drawKeyFrame` takes no override and the labels take none. Upstream draws no
   overrides, so a refresh keeps upstream's drawing and re-applies these parameters.
   A border override on a theme whose border width is 0 (the launcher's palettes draw no key
-  borders) is stroked at 1dp, so the colour scheme's Border role is visible; the keybind hint
-  lighting's border does not add one.
+  borders) is stroked at 1dp, so the colour scheme's Border role is visible.
 - Enter's north swipe in the bundled `termux_launcher_qwerty.xml` (2026-10-09) is
   `tool:voice.dictate` — the launcher's own dictation — not upstream's `voice_typing`, which hands
   off to the voice engine the settings name (possibly the system's).

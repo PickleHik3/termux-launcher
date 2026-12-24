@@ -10624,7 +10624,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences == null ? null : mPreferences.getTrmxBarRailSide())
                 == com.termux.app.controlbar.ControlBarPlacement.RailSide.LEFT
                 ? PlaceLayout.Edge.LEFT : PlaceLayout.Edge.RIGHT;
-        }
         // The edge counts while something stands on it: letters joined to a rail take no room there.
         boolean stands = wantHost || tabShown;
         boolean changed = stands && mAzBarEdge != edge
@@ -12281,7 +12280,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             // A terminal as a Float on the Home page held (#421), focused, its glass over what is
-            // beneath it: the same door as the palette's Open terminal here.
+            // beneath it.
             @Override public void floatTerminal() {
                 openHomeFloatHere();
             }
@@ -21981,7 +21980,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Terminal on Home (its long-press menu, the Terminal entry's New float here and its tap into
-     * an empty Terminal, the palette's Open terminal here, and any new terminal or window a
+     * an empty Terminal, and any new terminal or window a
      * keybind or the local API asks for while Home is in front): a Home float on the Home page in
      * view, born a window inside the room between the status bar and the dock, focused, with the
      * keyboard overlay up and the float ending above it. It is a window of the current
@@ -26387,7 +26386,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (entry != null) openDockEntry(entry);
     }
 
-    /** An app on the Dock opens: on the desktop where there is one, else by its launch. */
+    /** An app on the Dock opens as a pane, or as its own full-screen app. */
     private void openDockEntry(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         openOnDesktop(entry);
     }

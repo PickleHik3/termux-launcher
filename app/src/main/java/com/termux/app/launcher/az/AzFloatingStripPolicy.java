@@ -52,7 +52,7 @@ public final class AzFloatingStripPolicy {
 
     /**
      * How far past a slot's boundary the finger must travel before the focus moves on. Mirrors
-     * {@code AzScrubRowView.LETTER_SLOT_HYSTERESIS_RATIO}, because it is the same thumb.
+     * {@link AzLetterTrack#SLOT_HYSTERESIS_RATIO}, because it is the same thumb.
      */
     public static final float SLOT_HYSTERESIS_RATIO = 0.22f;
 

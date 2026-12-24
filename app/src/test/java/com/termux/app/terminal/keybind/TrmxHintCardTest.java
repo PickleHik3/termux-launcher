@@ -193,6 +193,9 @@ public class TrmxHintCardTest {
         assertEquals("Ctrl+Shift", TrmxHintCardPresenter.leaderName(
             TrmxHintCardPresenter.Source.HARDWARE,
             Leader.custom(LeaderChord.parse("ctrl+shift").chord)));
+        assertEquals("it waits for a second key", "Ctrl+B \u25b8", TrmxHintCardPresenter.leaderName(
+            TrmxHintCardPresenter.Source.HARDWARE,
+            Leader.custom(LeaderChord.parse("ctrl+b").chord)));
         assertEquals("Super", TrmxHintCardPresenter.leaderName(
             TrmxHintCardPresenter.Source.SUPER, Leader.TRMX_KEY));
     }
