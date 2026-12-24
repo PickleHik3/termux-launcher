@@ -124,7 +124,7 @@ public class PlaceMorphTest {
         float[] pagesTrack = new float[4];
         float[] pagesThumb = new float[4];
         float[] along = new float[2];
-        assertTrue(PlaceMorph.pagesPill(strip, 100f, bandFrom, bandTo, 1f, DENSITY, pagesTrack, pagesThumb,
+        assertTrue(PlaceMorph.pagesPill(strip, 100f, 1000f, 0f, bandFrom, bandTo, 1f, DENSITY, pagesTrack, pagesThumb,
             along));
         float[] paneTrack = new float[4];
         float[] paneThumb = new float[4];
@@ -141,7 +141,7 @@ public class PlaceMorphTest {
             paneThumb));
         assertFalse(PlaceMorph.windowPill(strip, 0, 100f, bandFrom, bandTo, 0, DENSITY, paneTrack,
             paneThumb));
-        assertFalse(PlaceMorph.pagesPill(new MarkStrip(0, 0f, 0f, 0f), 0f, bandFrom, bandTo, 0f, DENSITY,
+        assertFalse(PlaceMorph.pagesPill(new MarkStrip(0, 0f, 0f, 0f), 0f, 0f, 0f, bandFrom, bandTo, 0f, DENSITY,
             pagesTrack, pagesThumb, along));
     }
 }
