@@ -27,9 +27,10 @@ import java.util.ArrayList;
  * <p>Two nodes hold it. The <em>record</em> node is {@link LiveBackdrop#recordBelow}'s recording,
  * in the surface's own coordinates plus a margin of one blur radius on every side (so the blur
  * at the glass's edge has real pixels to reach). The <em>blur</em> node draws the record node at a
- * quarter of its size and carries {@link RenderEffect#createBlurEffect} at a quarter of the radius
- * (and the frost colour filter, chained after it); it is the one GPU layer this picture costs. The
- * drawable draws the blur node back at four times, aimed so the recording's origin lands on the
+ * quarter of its size (half under a glass with no blur, {@link #scaleFor}) and carries
+ * {@link RenderEffect#createBlurEffect} at a quarter of the radius (and the frost colour filter,
+ * chained after it); it is the one GPU layer this picture costs. The
+ * drawable draws the blur node back at full size, aimed so the recording's origin lands on the
  * surface's. Both nodes are referenced, not copied: when the record node is re-recorded or anything
  * it references redraws, the frame being drawn picks it up without anyone invalidating the
  * surface.</p>
@@ -41,6 +42,14 @@ public final class LivePicture implements GlassPicture {
 
     /** The blur layer's scale against the recording: a quarter on each side, a sixteenth of the pixels. */
     public static final int SCALE = 4;
+
+    /**
+     * The same under a glass that does not blur ({@link #scaleFor}). A pane with a screen effect is
+     * a finished picture, and drawing one smaller reads two pixels by two for each it puts out: at
+     * a half that is every pixel, at a quarter one in four, which left the pane's text as specks of
+     * single colours. A blur hides them; clear glass showed them.
+     */
+    static final int CLEAR_SCALE = 2;
 
     @NonNull final View mSurface;
     @NonNull private final LiveDrawable mDrawable = new LiveDrawable(false);
@@ -66,6 +75,9 @@ public final class LivePicture implements GlassPicture {
     @Nullable private RenderNode mBlur;
     private int mBlurWidth = -1;
     private int mBlurHeight = -1;
+    /** The scale the blur node was last cut at ({@link #scaleFor}), and {@link #mShown} drew it at. */
+    private int mBlurScale = SCALE;
+    private int mShownScale = SCALE;
 
     /** What the last recording was made from; a pre-draw that finds the same skips re-recording. */
     @NonNull final ArrayList<View> mRecordedBeneath = new ArrayList<>();
@@ -329,7 +341,8 @@ public final class LivePicture implements GlassPicture {
         float radius = Math.max(0f, radiusPx);
         if (radius == mRadiusPx && mMarginPx > 0) return;
         mRadiusPx = radius;
-        mMarginPx = Math.max(1, (int) Math.ceil(radius));
+        // Whole px of the finest layer, so an unblurred picture is not shifted by half of one.
+        mMarginPx = Math.max(CLEAR_SCALE, (int) Math.ceil(radius));
         forgetRecording();
         if (mBlur != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) applyEffect();
     }
@@ -416,11 +429,41 @@ public final class LivePicture implements GlassPicture {
         return record;
     }
 
-    /** Re-cuts the quarter-scale blur node when the recording changes size; else it stands as is. */
+    /**
+     * The blur layer's scale for a {@code width} x {@code height} recording under a glass of
+     * {@code blurRadiusPx}: {@link #CLEAR_SCALE} where nothing is blurred and that layer still fits
+     * the picture's share of the budget ({@link LiveBackdrop#MAX_LAYER_BYTES}) beside a quarter-scale
+     * layer across the window (a scene ground, a page layer), else {@link #SCALE}. Pure.
+     */
+    static int scaleFor(float blurRadiusPx, int width, int height, int windowWidth) {
+        if (renderEffectRadius(blurRadiusPx) > 0f) return SCALE;
+        long bytes = LiveBackdrop.layerBytes(width, height, CLEAR_SCALE)
+            + LiveBackdrop.layerBytes(Math.max(width, windowWidth), height, SCALE);
+        return bytes <= LiveBackdrop.MAX_LAYER_BYTES ? CLEAR_SCALE : SCALE;
+    }
+
+    private int scaleFor(int width, int height) {
+        return scaleFor(mRadiusPx, width, height, mSurface.getRootView().getWidth());
+    }
+
+    /** Bytes the blur layer takes for a {@code width} x {@code height} recording, at its scale. */
+    long blurLayerBytes(int width, int height) {
+        return LiveBackdrop.layerBytes(width, height, scaleFor(width, height));
+    }
+
+    /** Re-cuts the blur node when the recording changes size or scale; else it stands as is. */
     @RequiresApi(Build.VERSION_CODES.S)
     private void ensureBlurNode(int width, int height) {
-        int w = Math.max(1, (width + SCALE - 1) / SCALE);
-        int h = Math.max(1, (height + SCALE - 1) / SCALE);
+        int scale = scaleFor(width, height);
+        if (scale != mBlurScale) {
+            mBlurScale = scale;
+            mBlurWidth = -1;
+            // The holders drew the node back at the old scale: they draw again in this frame.
+            mDrawable.invalidateSelf();
+            mAimed.invalidateSelf();
+        }
+        int w = scaled(width, scale);
+        int h = scaled(height, scale);
         boolean made = mBlur == null;
         if (made) mBlur = new RenderNode("LiveBackdrop.blur");
         if (!made && w == mBlurWidth && h == mBlurHeight && mBlur.hasDisplayList()) return;
@@ -430,7 +473,7 @@ public final class LivePicture implements GlassPicture {
         if (made) applyEffect();
         RecordingCanvas canvas = mBlur.beginRecording(w, h);
         try {
-            canvas.scale(1f / SCALE, 1f / SCALE);
+            canvas.scale(1f / scale, 1f / scale);
             canvas.drawRenderNode(mRecord);
         } finally {
             mBlur.endRecording();
@@ -1103,11 +1146,11 @@ public final class LivePicture implements GlassPicture {
         }
         mSceneSigmaPx = frameSigmaPx;
         if (frame == mGroundFrame && generation == mGroundGen && sceneInRoot.equals(mGroundRect)
-            && mSceneRegion.contains(region) && tint == mGroundTint
+            && holdsSceneRegion(region) && tint == mGroundTint
             && ((tint >>> 24) == 0 || mGroundFilter == mFilter) && ground.hasDisplayList()) {
             return;
         }
-        if (!mSceneRegion.contains(region)) mSceneRegion.set(region);
+        if (!holdsSceneRegion(region)) mSceneRegion.set(region);
         mGroundPrevious = null;
         mGroundFade.cancel();
         mGroundGlide = null;
@@ -1142,6 +1185,18 @@ public final class LivePicture implements GlassPicture {
         } finally {
             ground.endRecording();
         }
+    }
+
+    /**
+     * Whether the scene ground held now serves {@code region}: it covers it and, where it is the
+     * larger, still fits the picture's share beside the blur layer. A clear glass that shrank holds
+     * a finer blur layer ({@link #scaleFor}), which its old ground may leave no room for.
+     */
+    private boolean holdsSceneRegion(@NonNull Rect region) {
+        if (!mSceneRegion.contains(region)) return false;
+        return mSceneRegion.equals(region) || Math.max(0, mBlurWidth) * 4L * Math.max(0, mBlurHeight)
+            + LiveBackdrop.layerBytes(mSceneRegion.width(), mSceneRegion.height())
+            <= LiveBackdrop.MAX_LAYER_BYTES;
     }
 
     @NonNull private final android.graphics.Paint mScenePaint =
@@ -1245,19 +1300,20 @@ public final class LivePicture implements GlassPicture {
         if (pages && (mPagesAt == null || !mPagesAt.hasDisplayList())) return;
         if (mShown == null) mShown = new RenderNode("LiveBackdrop.layers");
         boolean resized = mShown.getWidth() != width || mShown.getHeight() != height;
-        if (!mLayered || pages != mShownPages || resized
+        if (!mLayered || pages != mShownPages || resized || mShownScale != mBlurScale
             || !mShown.hasDisplayList()) {
             mShown.setPosition(0, 0, width, height);
             RecordingCanvas canvas = mShown.beginRecording(width, height);
             try {
                 canvas.drawRenderNode(mGround);
                 if (pages) canvas.drawRenderNode(mPagesAt);
-                canvas.scale(SCALE, SCALE);
+                canvas.scale(mBlurScale, mBlurScale);
                 canvas.drawRenderNode(mBlur);
             } finally {
                 mShown.endRecording();
             }
             mShownPages = pages;
+            mShownScale = mBlurScale;
         }
         if (!mLayered) {
             mLayered = true;
@@ -1508,7 +1564,7 @@ public final class LivePicture implements GlassPicture {
         return mDrawable.getCallback() != null || mAimed.getCallback() != null;
     }
 
-    /** Draws the blur node at four times, the recording's origin on the surface's. */
+    /** Draws the blur node back at full size, the recording's origin on the surface's. */
     private final class LiveDrawable extends Drawable {
         private int mAlpha = 255;
         /** The second holder's: aimed by {@link #aimAt}, and never sets the picture's colour filter. */
@@ -1539,7 +1595,7 @@ public final class LivePicture implements GlassPicture {
             if (layers) {
                 ((RecordingCanvas) canvas).drawRenderNode(shown);
             } else {
-                canvas.scale(SCALE, SCALE);
+                canvas.scale(mBlurScale, mBlurScale);
                 ((RecordingCanvas) canvas).drawRenderNode(blur);
             }
             canvas.restoreToCount(save);
