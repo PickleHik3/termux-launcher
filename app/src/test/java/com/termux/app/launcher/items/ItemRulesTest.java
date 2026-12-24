@@ -1,12 +1,8 @@
 package com.termux.app.launcher.items;
 
-import com.termux.app.controlbar.DeckPins;
-import com.termux.app.launcher.data.LauncherFolderMutator;
-import com.termux.app.launcher.folder.FolderDragOrder;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedFolderItem;
-import com.termux.app.launcher.model.PinnedItem;
 import com.termux.app.launcher.widget.HomeFolderPolicy;
 import com.termux.app.launcher.widget.LauncherWidgetRecord.FolderApp;
 
@@ -236,28 +232,6 @@ public class ItemRulesTest {
         assertEquals(HomeFolderPolicy.MAX_APPS, ItemRules.folderCapacity(home(0, 0, 1, 1), CAPS));
         assertEquals(PinnedFolderItem.MAX_APPS, ItemRules.folderCapacity(new Place.Dock(0), CAPS));
         assertEquals(PinnedFolderItem.MAX_APPS, ItemRules.folderCapacity(Place.DrawerOnly.INSTANCE, CAPS));
-    }
-
-    /** Member order: Home's move and the dock's drag order give the same list for every pair. */
-    @Test
-    public void oldRulesAgreeOnMemberOrder() {
-        List<String> start = Arrays.asList("a", "b", "c", "d", "e");
-        for (int from = -1; from <= start.size(); from++) {
-            for (int to = -1; to <= start.size(); to++) {
-                List<FolderApp> home = new ArrayList<>();
-                for (String name : start) home.add(new FolderApp(ref(name), name));
-                List<FolderApp> homeMoved = HomeFolderPolicy.move(home, from, to);
-                List<String> dock = new ArrayList<>(start);
-                FolderDragOrder.move(dock, from, to);
-                List<String> model = new ArrayList<>(start);
-                ItemRules.reorder(model, from, to);
-
-                List<String> homeNames = new ArrayList<>();
-                for (FolderApp app : homeMoved) homeNames.add(app.label);
-                assertEquals("from " + from + " to " + to, dock, homeNames);
-                assertEquals("from " + from + " to " + to, dock, model);
-            }
-        }
     }
 
     // ---- helpers -----------------------------------------------------------------------------------

@@ -247,17 +247,6 @@ public class KeybindHintModelTest {
             new ArrayList<>(legend.groups.keySet()));
     }
 
-    @Test
-    public void litTokensAloneNeedsNoLegend() {
-        FakeColors colors = new FakeColors();
-        Map<String, Integer> lit = KeybindHintModel.litTokens(
-            hints("c", "window.new", "v", "pane.split_vertical", "x", "window.close"), colors);
-
-        assertEquals(Arrays.asList("c", "v", "x"), new ArrayList<>(lit.keySet()));
-        assertEquals(lit.get("c"), lit.get("x"));
-        assertEquals(2, colors.asked.size());
-    }
-
     // ------------------------------------------------------------------ the strip
 
     @Test

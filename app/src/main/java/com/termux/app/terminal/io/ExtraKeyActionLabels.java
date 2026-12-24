@@ -8,7 +8,6 @@ import com.termux.R;
 import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.tools.ToolAliases;
 import com.termux.shared.termux.extrakeys.ExtraKeyIcons;
-import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 import com.termux.shared.termux.font.NerdFontSpans;
 
 /**
@@ -244,13 +243,5 @@ public final class ExtraKeyActionLabels {
 
     private static String icon(int codePoint) {
         return ExtraKeyIcons.string(codePoint);
-    }
-
-    /** True for a name the row treats as a key rather than as text to type. */
-    public static boolean isNamedKey(@NonNull String spec) {
-        return ExtraKeysConstants.PRIMARY_KEY_CODES_FOR_STRINGS.containsKey(spec)
-            || ExtraKeysPresets.isModifier(spec)
-            || ExtraKeysPresets.isRowKey(spec)
-            || "DRAWER".equals(spec);
     }
 }

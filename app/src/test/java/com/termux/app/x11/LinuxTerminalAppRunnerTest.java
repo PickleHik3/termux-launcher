@@ -1,13 +1,9 @@
 package com.termux.app.x11;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -52,65 +48,7 @@ public class LinuxTerminalAppRunnerTest {
         assertTrue(LinuxTerminalAppRunner.tagFor(app).endsWith(app.id));
     }
 
-    @Test public void openArgumentsRunTheAppsOwnCommandUnderItsOwnName() throws IOException, JSONException {
-        LinuxAppCatalog.LinuxApp app = prefixTerminalApp();
-        JSONObject arguments = LinuxTerminalAppRunner.openArguments(app);
-        assertEquals(app.command(), arguments.getString("command"));
-        assertEquals("htop", arguments.getString("title"));
-        assertEquals(LinuxTerminalAppRunner.tagFor(app), arguments.getString("tag"));
-        assertTrue(arguments.getBoolean("focus"));
-    }
-
-    @Test public void findExistingPaneMatchesTheTaggedLivePaneOnlyAndCarriesItsPid() throws JSONException {
-        JSONObject list = new JSONObject()
-            .put("windows", new JSONArray()
-                .put(new JSONObject().put("panes", new JSONArray()
-                    // Not tagged: the user's own shell.
-                    .put(new JSONObject().put("id", "p0").put("pid", 100).put("running", true))
-                    // Tagged for a different app.
-                    .put(new JSONObject().put("id", "p1").put("pid", 101).put("running", true)
-                        .put("agent", new JSONObject().put("tag", "linux-terminal-app:other")))
-                    // Tagged for this app, but its shell already exited.
-                    .put(new JSONObject().put("id", "p2").put("pid", 102).put("running", false)
-                        .put("agent", new JSONObject().put("tag", "linux-terminal-app:htop")))
-                    // The one that should match.
-                    .put(new JSONObject().put("id", "p3").put("pid", 103).put("running", true)
-                        .put("agent", new JSONObject().put("tag", "linux-terminal-app:htop"))))));
-
-        LinuxTerminalAppRunner.ExistingPane found =
-            LinuxTerminalAppRunner.findExistingPane(list, "linux-terminal-app:htop");
-        assertEquals("p3", found.id);
-        assertEquals(103, found.pid);
-        assertNull(LinuxTerminalAppRunner.findExistingPane(list, "linux-terminal-app:nothing-open"));
-    }
-
-    @Test public void findExistingPaneIsNullWithNoWindows() throws JSONException {
-        assertNull(LinuxTerminalAppRunner.findExistingPane(new JSONObject(), "any-tag"));
-    }
-
     // --- the three-way reuse rule: focus / re-run / open fresh, never a wrong guess ------------
-
-    @Test public void aConfirmedRunningPaneIsFocusedNotTouched() {
-        assertEquals("idle=false (something other than the shell owns the foreground) means focus",
-            LinuxTerminalAppRunner.Action.FOCUS, LinuxTerminalAppRunner.actionFor(Boolean.FALSE));
-    }
-
-    @Test public void aConfirmedIdlePaneIsReRunInPlace() {
-        // The first bug the coordinator caught: the app already exited and the pane is sitting at
-        // a bare prompt (idle=true) — focusing it silently "does nothing" from the user's side.
-        assertEquals("idle=true (only the shell is in the foreground) means re-run in place",
-            LinuxTerminalAppRunner.Action.RERUN_IN_PLACE, LinuxTerminalAppRunner.actionFor(Boolean.TRUE));
-    }
-
-    @Test public void anUnknownReadingOpensAFreshPaneRatherThanGuessing() {
-        // The second, worse bug: with idle unknown (no privileged backend and no /proc reading —
-        // the common case for most installs before the procfs read was added), re-running in
-        // place would type the command's own keystrokes into whatever the pane turns out to be
-        // running, which is destructive when that is a live program rather than an idle shell.
-        // Unknown must open a fresh pane instead of ever choosing FOCUS or RERUN_IN_PLACE.
-        assertEquals("unknown means open fresh, never focus or re-run",
-            LinuxTerminalAppRunner.Action.OPEN_FRESH, LinuxTerminalAppRunner.actionFor(null));
-    }
 
     // --- the procfs read: idle iff the shell's own pid is (or ties) its pane's tpgid -----------
 

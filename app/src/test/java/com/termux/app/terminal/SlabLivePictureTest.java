@@ -23,40 +23,11 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import android.app.Application;
 
-/**
- * A floating window's glass asks for Live blur's picture while the slab is its own and shown; the slab holds the picture while it shows it and lets it go after.
- */
+/** A slab holds Live blur's picture while it shows it and lets it go after. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {Build.VERSION_CODES.TIRAMISU}, application = Application.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-public class FloatLiveGlassTest {
-
-    @Test
-    public void wantsOnlyAShownSlabInsideItsFloat() {
-        // Whether the float can be seen is no input: a minimise or a swipe never moves its kind.
-        for (int bits = 0; bits < 4; bits++) {
-            boolean inFloat = (bits & 1) != 0;
-            boolean slab = (bits & 2) != 0;
-            assertEquals("bits " + bits, bits == 3, FloatLiveGlass.wants(inFloat, slab));
-        }
-    }
-
-    @Test
-    public void insideFollowsTheParentsAndForgetsADockedBackPane() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        FrameLayout floatContainer = new FrameLayout(activity);
-        FrameLayout content = new LiveBackdropFrameLayout(activity);
-        FrameLayout tiled = new FrameLayout(activity);
-        PaneGlassBackdropView slab = new PaneGlassBackdropView(activity);
-        floatContainer.addView(content);
-        content.addView(slab);
-        assertTrue(FloatLiveGlass.inside(slab, floatContainer));
-        assertFalse(FloatLiveGlass.inside(slab, null));
-        // Docked back: the pane now lives in the tiled tree.
-        content.removeView(slab);
-        tiled.addView(slab);
-        assertFalse(FloatLiveGlass.inside(slab, floatContainer));
-    }
+public class SlabLivePictureTest {
 
     @Test
     public void theSlabHoldsThePictureWhileItShowsItAndFallsBackOnceReleased() {
@@ -92,30 +63,6 @@ public class FloatLiveGlassTest {
         slab.setLivePicture(picture);
         // Live feeds the refraction: without a look the slab keeps the stored frame's route.
         assertFalse(slab.drawsLive());
-    }
-
-    @Test
-    public void theRecordingReachesUpOverTheStripOnly() {
-        assertEquals(96, FloatLiveGlass.reachAbove(96, 0));
-        assertEquals(0, FloatLiveGlass.reachAbove(0, 0));
-        assertEquals(0, FloatLiveGlass.reachAbove(0, 40));
-    }
-
-    @Test
-    public void offsetInSumsTheParentsToTheFloat() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        FrameLayout floatContainer = new FrameLayout(activity);
-        FrameLayout content = new FrameLayout(activity);
-        PaneGlassBackdropView slab = new PaneGlassBackdropView(activity);
-        floatContainer.addView(content);
-        content.addView(slab);
-        content.layout(0, 90, 500, 600);
-        slab.layout(6, 4, 494, 500);
-        int[] out = new int[2];
-        assertTrue(FloatLiveGlass.offsetIn(slab, floatContainer, out));
-        assertEquals(6, out[0]);
-        assertEquals(94, out[1]);
-        assertFalse(FloatLiveGlass.offsetIn(slab, new FrameLayout(activity), out));
     }
 
     @Test

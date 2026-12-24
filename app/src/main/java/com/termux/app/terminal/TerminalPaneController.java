@@ -82,12 +82,6 @@ public class TerminalPaneController {
         /** The active pane changed; activity should refresh anything keyed off the current view. */
         void onActivePaneChanged();
         /**
-         * A touch moved focus to another pane of the window already shown ({@link
-         * PaneFocusNotice.Kind#PANE}): what is keyed off the active view.
-         */
-        default void onActivePaneMoved() { onActivePaneChanged(); }
-
-        /**
          * Whether a render/focus pass may move keyboard focus onto the terminal view. False while
          * a launcher-owned text field owns the system IME: stealing its focus mid-lifecycle is what
          * used to strand the system keyboard on screen after the screen turned off and on.
@@ -888,16 +882,6 @@ public class TerminalPaneController {
         return new int[]{0, 0};
     }
 
-    /** The pane the last focus wobble looked at, and its window: a wobble needs a change. */
-
-    /**
-     * Tells the host the active pane may have changed, and plays the focus wobble on the newly
-     * focused pane when focus moved between panes of one window that holds more than one.
-     */
-    private void activePaneChanged() {
-        activePaneChanged(PaneFocusNotice.Kind.FULL);
-    }
-
     /** The place in front when the active pane last changed, for {@link #snapTrailOnPlaceChange}. */
     @Nullable private Object mTrailPlace;
 
@@ -914,21 +898,15 @@ public class TerminalPaneController {
         if (changed) mMotionOverlay.snapCursorTrailOnNextFrame();
     }
 
-    /**
-     * {@link #activePaneChanged()} told only as much as {@code notice} says changed: nothing for
-     * a finger on the pane the host already shows, the chips alone for another pane of its window.
-     */
-    private void activePaneChanged(@NonNull PaneFocusNotice.Kind notice) {
-        if (notice == PaneFocusNotice.Kind.NONE) return;
+    /** Tells the host the active pane may have changed, and dims the others. */
+    private void activePaneChanged() {
         snapTrailOnPlaceChange();
         refreshPaneDims();
-        if (notice == PaneFocusNotice.Kind.PANE) mHost.onActivePaneMoved();
-        else mHost.onActivePaneChanged();
+        mHost.onActivePaneChanged();
     }
 
     /**
-     * Dims every pane of the window on screen but its focused one when it holds more than one
-     * ({@link PaneDimPolicy}); panes of other windows are off screen and stay undimmed. Snaps.
+     * Dims every pane of the window on screen but its focused one when it holds more than one; panes of other windows are off screen and stay undimmed. Snaps.
      */
     private void refreshPaneDims() {
         for (PaneContentFrame frame : mPaneFrames.values()) frame.setDimmed(false);

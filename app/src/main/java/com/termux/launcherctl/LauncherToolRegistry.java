@@ -372,32 +372,6 @@ public final class LauncherToolRegistry {
             return availability == null ? Availability.available() : availability.evaluate(context);
         }
 
-        /**
-         * UI-facing projection for the command palette, action sheet, and binding
-         * editor.
-         */
-        @NonNull
-        public JSONObject toUiJson() throws JSONException {
-            JSONObject json = new JSONObject();
-            json.put("name", name);
-            json.put("description", description);
-            json.put("risk", risk.label);
-            json.put("requiresConfirmation", requiresConfirmation);
-            json.put("executor", executor.label);
-            if (category != null) json.put("category", category);
-            if (titleRes != 0) json.put("titleRes", titleRes);
-            if (descriptionRes != 0) json.put("descriptionRes", descriptionRes);
-            JSONArray bindings = new JSONArray();
-            for (Binding binding : defaultBindings) {
-                JSONObject entry = new JSONObject();
-                entry.put("stroke", binding.stroke);
-                entry.put("condition", binding.condition.label);
-                bindings.put(entry);
-            }
-            json.put("defaultBindings", bindings);
-            return json;
-        }
-
     }
 
     // ---- The action ids (project-docs/active/action-set-2026-12-08.md) ----------------------------

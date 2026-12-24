@@ -27802,12 +27802,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             refreshSurfacesOnFocus();
         }
 
-        @Override public void onActivePaneMoved() {
-            adoptActivePane();
-            if (mTermuxTerminalSessionActivityClient != null)
-                mTermuxTerminalSessionActivityClient.onFrontPaneMaybeChanged();
-        }
-
         private void adoptActivePane() {
             TerminalView v = mPaneController.getActivePaneView();
             if (v != null) {

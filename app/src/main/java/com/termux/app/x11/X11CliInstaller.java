@@ -457,28 +457,6 @@ public final class X11CliInstaller {
         }
     }
 
-    void uninstall() {
-        removeDiversions();
-        if (isForeignCommand()) return;
-        File prefixDir = binDir.getParentFile();
-        if (prefixDir != null && isOurKeyboardDataLink(prefixDir)) {
-            File link = keyboardDataLink(prefixDir);
-            try {
-                Files.delete(link.toPath());
-            } catch (IOException e) {
-                Logger.logWarn(LOG_TAG, "Failed to remove " + link);
-            }
-        }
-        for (File file : new File[]{serverScript(), preferenceScript(), gpuSetupScript(),
-                imFocusScript(), wmScript(), loaderFile(), openboxRc(), markerFile()}) {
-            if (!file.exists() && !Files.isSymbolicLink(file.toPath())) continue;
-            file.setWritable(true, true);
-            if (!file.delete()) {
-                Logger.logWarn(LOG_TAG, "Failed to remove " + file);
-            }
-        }
-    }
-
     /** The package name our dpkg diversions are filed under. */
     static final String DIVERSION_PACKAGE = "termux-launcher";
 
@@ -530,27 +508,6 @@ public final class X11CliInstaller {
             if (changed) writeDiversions(file, lines);
         } catch (IOException e) {
             Logger.logWarn(LOG_TAG, "Failed to divert the upstream termux-x11: " + e.getMessage());
-        }
-    }
-
-    /** Remove exactly our two diversion entries; every other entry stays. */
-    private void removeDiversions() {
-        if (!isAptPrefix()) return;
-        File file = diversionsFile();
-        try {
-            List<String> lines = readDiversionLines(file);
-            boolean changed = false;
-            for (File command : divertedCommands()) {
-                String path = command.getAbsolutePath();
-                int at = diversionIndex(lines, path);
-                if (at >= 0 && DIVERSION_PACKAGE.equals(lines.get(at + 2))) {
-                    for (int i = 0; i < 3; i++) lines.remove(at);
-                    changed = true;
-                }
-            }
-            if (changed) writeDiversions(file, lines);
-        } catch (IOException e) {
-            Logger.logWarn(LOG_TAG, "Failed to remove our diversions: " + e.getMessage());
         }
     }
 

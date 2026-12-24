@@ -679,8 +679,7 @@ public final class FloatingKeyboardFrame extends FrameLayout {
             getResources().getDisplayMetrics().density, CornerBracket.color(getContext()));
     }
 
-    /** {@link R.drawable#floating_keyboard_grab_handle}'s colour at rest, the accent under a
-     *  finger. */
+    /** The handle's colour at rest, the accent under a finger. */
     private int gripColor() {
         if (mResizing)
             return MaterialColors.getColor(getContext(),

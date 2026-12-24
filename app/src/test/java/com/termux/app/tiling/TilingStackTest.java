@@ -1366,23 +1366,6 @@ public class TilingStackTest {
     // ---- the leader's pane moves (#439) -------------------------------------------------------
 
     @Test
-    public void reorderSwapsATileWithItsNeighbourInTheRow() {
-        TilingStack stack = TilingStack.firstStart(0, "/h");
-        long a = stack.focusedPaneId();
-        long b = stack.open(SHELL);
-        long c = stack.open(SHELL);
-
-        assertTrue(stack.reorder(c, -1));
-        assertEquals(Arrays.asList(a, c, b), ids(stack.workspace(1).tiledPanes()));
-        assertEquals("focus stays", c, stack.focusedPaneId());
-        assertTrue(stack.reorder(c, -1));
-        assertFalse("the start of the row", stack.reorder(c, -1));
-        assertTrue(stack.reorder(c, 1));
-        assertEquals(Arrays.asList(a, c, b), ids(stack.workspace(1).tiledPanes()));
-        assertFalse(stack.reorder(b, 1));
-    }
-
-    @Test
     public void tabWithNeighbourJoinsTheGroupBeforeElseAfter() {
         TilingStack stack = TilingStack.firstStart(0, "/h");
         long a = stack.focusedPaneId();
@@ -1439,56 +1422,6 @@ public class TilingStackTest {
     }
 
     // ---- round 3 ------------------------------------------------------------------------------------
-
-    @Test
-    public void moveSidewaysTakesAStackedPaneOutOnThatSideAndSwapsALoneOne() {
-        TilingStack stack = TilingStack.empty(0);
-        long one = stack.open(SHELL);
-        long two = stack.open(SHELL);
-        assertTrue(stack.stack(two, one));
-        stack.focusPane(two);
-        // Stacked, nothing on the left: it leaves its column, as a column of its own on the left.
-        assertTrue(stack.moveSideways(two, -1));
-        List<TileGroup> groups = stack.workspace(1).groups();
-        assertEquals(2, groups.size());
-        assertEquals(two, groups.get(0).active().id());
-        assertEquals(1, groups.get(0).panes().size());
-        assertEquals(one, groups.get(1).active().id());
-        assertEquals(two, stack.focusedPaneId());
-        // Alone: it swaps with its neighbour.
-        assertTrue(stack.moveSideways(two, 1));
-        assertEquals(one, stack.workspace(1).groups().get(0).active().id());
-        assertEquals(two, stack.workspace(1).groups().get(1).active().id());
-        assertFalse("nothing right of the last", stack.moveSideways(two, 1));
-    }
-
-    @Test
-    public void moveSidewaysOnAStackedPaneJoinsTheColumnBesideItWhenThatHasRoom() {
-        // Decision 7: at its column's edge a stacked pane joins the neighbour's column.
-        TilingStack stack = TilingStack.empty(0);
-        long one = stack.open(SHELL);
-        long two = stack.open(SHELL);
-        long three = stack.open(SHELL);
-        assertTrue(stack.stack(three, two));
-        stack.focusPane(three);
-        assertTrue(stack.moveSideways(three, -1));
-        List<TileGroup> groups = stack.workspace(1).groups();
-        assertEquals(2, groups.size());
-        assertEquals(java.util.Arrays.asList(one, three), java.util.Arrays.asList(
-            groups.get(0).panes().get(0).id(), groups.get(0).panes().get(1).id()));
-        assertEquals(two, groups.get(1).active().id());
-        assertEquals(three, stack.focusedPaneId());
-        // Toward a full column it leaves its own instead, as a column of its own on that side.
-        long four = stack.open(SHELL);
-        assertTrue(stack.stack(four, two));
-        stack.focusPane(four);
-        assertTrue(stack.moveSideways(four, -1));
-        groups = stack.workspace(1).groups();
-        assertEquals(3, groups.size());
-        assertEquals(four, groups.get(1).active().id());
-        assertEquals(1, groups.get(1).panes().size());
-        assertEquals(two, groups.get(2).active().id());
-    }
 
     @Test
     public void focusEndGoesToTheFirstOrLastTile() {

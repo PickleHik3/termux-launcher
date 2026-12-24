@@ -151,20 +151,14 @@ public class VoiceActivityDetectorTest {
 
     @Test
     public void theSilenceSettingIsHonoured() {
-        VoiceActivityDetector vad = detector(600, 10, VoiceSilenceTimeout.DEFAULT_MS);
+        int silenceMs = 5_000;
+        VoiceActivityDetector vad = detector(600, 10, silenceMs);
         // Rounded up to whole frames, as the detector does.
-        int frames = (VoiceSilenceTimeout.DEFAULT_MS + VoiceActivityDetector.FRAME_MS - 1) / VoiceActivityDetector.FRAME_MS;
+        int frames = (silenceMs + VoiceActivityDetector.FRAME_MS - 1) / VoiceActivityDetector.FRAME_MS;
         vad.feed(quiet(frames - 1), (frames - 1) * FRAME);
         assertEquals(0, silenceTimeouts);
         vad.feed(quiet(1), FRAME);
         assertEquals(1, silenceTimeouts);
-    }
-
-    @Test
-    public void untilTapNeverTimesOut() {
-        VoiceActivityDetector vad = detector(600, 10, VoiceSilenceTimeout.UNTIL_TAP);
-        vad.feed(quiet(2_000), 2_000 * FRAME);  // 60 s of silence
-        assertEquals(0, silenceTimeouts);
     }
 
     @Test

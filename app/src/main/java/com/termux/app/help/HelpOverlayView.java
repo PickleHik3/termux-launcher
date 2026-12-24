@@ -955,11 +955,6 @@ public final class HelpOverlayView extends FrameLayout {
 
     // ---- the extra keys ---------------------------------------------------------------------
 
-    /** Help's own chrome this pass: the exploration toolbar, or the overview's two buttons. */
-    private Rect chrome() {
-        return mode == Mode.OVERVIEW ? buttonsBounds : toolbarBounds;
-    }
-
     /** The wall, with a little room kept at top and bottom for the key cards' lanes. */
     private Rect band() {
         Rect band = new Rect(snapshot.wall);
@@ -1050,14 +1045,6 @@ public final class HelpOverlayView extends FrameLayout {
         }
         if (safe.width() <= 0 || safe.height() <= 0) return new Rect(0, 0, getWidth(), getHeight());
         return safe;
-    }
-
-    /** The gesture pill's own strip: exploration washes over it, and puts no card beneath it. */
-    private int bottomInset() {
-        android.view.WindowInsets insets = getRootWindowInsets();
-        if (insets == null) return 0;
-        return Math.max(0, Math.max(insets.getStableInsetBottom(),
-            insets.getSystemWindowInsetBottom()));
     }
 
     /** Which edge of the wall a control is past, if any; a dock that is a rail is one of these. */

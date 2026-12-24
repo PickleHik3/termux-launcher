@@ -5,10 +5,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.terminal.TerminalActionDispatcher;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
@@ -91,83 +87,10 @@ public final class LinuxTerminalAppRunner {
         }
     }
 
-    /** A pane found already tagged for this app: its id, and the pid its foreground is read by. */
-    static final class ExistingPane {
-        @NonNull final String id;
-        final int pid;
-
-        ExistingPane(@NonNull String id, int pid) {
-            this.id = id;
-            this.pid = pid;
-        }
-    }
-
-    /** What to do with an existing tagged pane, or that there is none to consider at all. */
-    enum Action { FOCUS, RERUN_IN_PLACE, OPEN_FRESH }
-
     /** The tag a pane running {@code app} is opened with; stable across taps. */
     @NonNull
     static String tagFor(@NonNull LinuxAppCatalog.LinuxApp app) {
         return TAG_PREFIX + app.id;
-    }
-
-    /**
-     * {@code pane.open}'s arguments for {@code app}: its own command as the pane's command line,
-     * its own name — what the drawer tile already shows — as the pane's title.
-     */
-    @NonNull
-    static JSONObject openArguments(@NonNull LinuxAppCatalog.LinuxApp app) {
-        try {
-            return new JSONObject()
-                .put("command", app.command())
-                .put("title", app.name)
-                .put("tag", tagFor(app))
-                .put("focus", true);
-        } catch (JSONException e) {
-            // put() only throws for a non-finite double; nothing here is one.
-            throw new AssertionError(e);
-        }
-    }
-
-    /**
-     * The still-alive pane already tagged for {@code tag} inside a {@code pane.list} result, or
-     * null when there is none. "Alive" here only means the pane's own shell has not exited
-     * ({@code running}); it says nothing about what is currently running inside it — that is
-     * {@link ForegroundState}'s job. Pure: the same shape {@code LauncherCtlApiServer} answers a
-     * client with.
-     */
-    @Nullable
-    static ExistingPane findExistingPane(@NonNull JSONObject paneListResult, @NonNull String tag) {
-        JSONArray windows = paneListResult.optJSONArray("windows");
-        if (windows == null) return null;
-        for (int w = 0; w < windows.length(); w++) {
-            JSONObject window = windows.optJSONObject(w);
-            JSONArray panes = window == null ? null : window.optJSONArray("panes");
-            if (panes == null) continue;
-            for (int p = 0; p < panes.length(); p++) {
-                JSONObject pane = panes.optJSONObject(p);
-                if (pane == null || !pane.optBoolean("running", false)) continue;
-                JSONObject agent = pane.optJSONObject("agent");
-                if (agent == null || !tag.equals(agent.optString("tag", ""))) continue;
-                String id = pane.optString("id", null);
-                if (id == null) continue;
-                return new ExistingPane(id, pane.optInt("pid", -1));
-            }
-        }
-        return null;
-    }
-
-    /**
-     * What to do with an existing tagged pane given what is known about it: focus only on a
-     * confirmed {@code false} (something other than the shell owns the foreground right now);
-     * re-run in place only on a confirmed {@code true} (confirmed idle); anything unknown opens a
-     * fresh pane instead of guessing, since a wrong guess here is either useless (focusing a dead
-     * prompt) or destructive (typing into a live program).
-     */
-    @NonNull
-    static Action actionFor(@Nullable Boolean idle) {
-        if (idle == null) return Action.OPEN_FRESH;
-        return idle ? Action.RERUN_IN_PLACE : Action.FOCUS;
     }
 
     /**

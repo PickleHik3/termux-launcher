@@ -178,49 +178,6 @@ public final class HomeMultiPick {
     }
 
     /**
-     * The folder a release over {@code target} makes when {@link #canMergeInto} allows it, under
-     * the target's key in its cell: onto an app icon, the picked apps in pick order then the
-     * target, named after the first picked as a single drop names it; onto a folder, the picked
-     * apps join at the end. Null when it does not merge.
-     */
-    @Nullable
-    public LauncherWidgetRecord mergedFolder(@Nullable LauncherWidgetRecord target, int capacity,
-                                             @NonNull String fallbackName) {
-        if (!canMergeInto(target, capacity)) return null;
-        List<LauncherWidgetRecord.FolderApp> picked = new ArrayList<>();
-        for (Item item : items) {
-            LauncherWidgetRecord.FolderApp app = HomeFolderPolicy.entryOf(item.origin);
-            if (app == null) return null;
-            picked.add(app);
-        }
-        if (target.isFolder()) {
-            List<LauncherWidgetRecord.FolderApp> apps = new ArrayList<>(target.folderApps());
-            apps.addAll(picked);
-            return target.withFolder(target.folderName(), apps);
-        }
-        LauncherWidgetRecord.FolderApp own = HomeFolderPolicy.entryOf(target);
-        if (own == null) return null;
-        picked.add(own);
-        return LauncherWidgetRecord.folder(target.appWidgetId,
-            HomeFolderPolicy.name(picked.get(0).label, fallbackName), picked, target.cell,
-            target.page);
-    }
-
-    /**
-     * The apps to pin on the dock, in the order to hand them to it: each is put down at the same
-     * slot, which pushes the one before it along, so the last picked goes first and the row reads
-     * in pick order. Folders and widgets are left out; they fly back.
-     */
-    @NonNull public List<Item> dockInsertOrder() {
-        ArrayList<Item> apps = new ArrayList<>();
-        for (int i = items.size() - 1; i >= 0; i--) {
-            LauncherWidgetRecord origin = items.get(i).origin;
-            if (origin.isApp() && origin.appRef() != null) apps.add(items.get(i));
-        }
-        return apps;
-    }
-
-    /**
      * Lays the stack out from the cell ({@code column}, {@code row}) on {@code dropPage} of a Home
      * of {@code pageCount} pages, in pick order. The items' own places count as free: they leave
      * them. A widget takes the first place where its whole span is free.

@@ -196,27 +196,6 @@ public final class KeybindHintModel {
         return added;
     }
 
-    /** Legend-group colours for every bound cap, without building any legend rows. */
-    @NonNull
-    public static Map<String, Integer> litTokens(
-            @NonNull Map<String, TerminalKeyBindingResolver.Hint> hints,
-            @NonNull GroupColors colors) {
-        EnumMap<KeybindGroupPalette.Group, Integer> groupColors =
-            new EnumMap<>(KeybindGroupPalette.Group.class);
-        Map<String, Integer> lit = new LinkedHashMap<>();
-        for (Map.Entry<String, TerminalKeyBindingResolver.Hint> hint : hints.entrySet()) {
-            KeybindGroupPalette.Group group =
-                KeybindGroupPalette.groupFor(hint.getValue().toolName);
-            Integer color = groupColors.get(group);
-            if (color == null) {
-                color = colors.colorFor(group);
-                groupColors.put(group, color);
-            }
-            lit.put(hint.getKey(), color);
-        }
-        return lit;
-    }
-
     /**
      * The essential binds the strip names, in strip order, with the label each chip wears:
      * {@code {tokens, label}} where tokens are space-separated stroke suffixes and a label may be

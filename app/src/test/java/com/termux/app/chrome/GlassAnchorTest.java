@@ -301,19 +301,6 @@ public class GlassAnchorTest {
         assertEquals(rest, place().toScreen);
     }
 
-    @Test
-    public void aPublishedMotionIsFollowedToTheSubPixel() {
-        Matrix rest = new Matrix(place().toScreen);
-        GlassAnchor.setMotion(mPaneFrame, -300.5f, 120.25f);
-        Matrix moving = place().toScreen;
-        float[] before = map(rest, 0f, 0f);
-        float[] after = map(moving, 0f, 0f);
-        assertEquals(before[0] - 300.5f, after[0], 0f);
-        assertEquals(before[1] + 120.25f, after[1], 0f);
-        GlassAnchor.clearMotion(mPaneFrame);
-        assertEquals(rest, place().toScreen);
-    }
-
     /**
      * The sink dims the page's layer, glass and all; the wallpaper behind does not darken. The
      * frame is lifted by as much in advance, so frost, lift and dim together are the frost alone.

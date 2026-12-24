@@ -859,31 +859,6 @@ public final class SurfacePresets {
     }
 
     /**
-     * A Look chosen on one half of the wall, as {@link #applyLook} chooses one for both: its
-     * per-half cells (material point, Global numbers, the dock's, status bar's and keyboard's own
-     * values) land on {@code half} alone. The values a Look sets that are not held per half (the
-     * glass ink, rim, motion, hue, vibrancy and edge, the terminal's own cells) have one value for
-     * the whole wall and are written for both, as is the reset of the per-surface extras.
-     */
-    public static void applyLook(@NonNull TermuxAppSharedPreferences prefs,
-                                 @NonNull Preset preset, @NonNull PageKind half) {
-        SharedPreferences store = prefs.getSharedPreferences();
-        Batch batch = store == null ? null : new Batch(store);
-        TermuxAppSharedPreferences into = batch == null ? prefs : writingInto(prefs, batch);
-        Preset look = halfOf(preset, half);
-        applyAtHalf(into, look, half);
-        resetSurfaceExtras(into);
-        if (batch != null)
-            batch.applyToStore();
-    }
-
-    /** A look, the same on every page (ADR 0031): {@link #applyHalf} for the wall. */
-    private static void applyAtHalf(@NonNull TermuxAppSharedPreferences prefs,
-                                    @NonNull Preset look, @NonNull PageKind half) {
-        applyHalf(prefs, look, half, false, false);
-    }
-
-    /**
      * Every cell back on Global and each named value written, for one half or (null) both. With
      * {@code cellsOnly} only the per-half cells are touched; otherwise a half write still writes
      * the values with no half for both, and leaves the terminal's cells (the Terminal's alone)

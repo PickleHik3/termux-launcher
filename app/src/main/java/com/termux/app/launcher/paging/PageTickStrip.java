@@ -20,8 +20,6 @@ public final class PageTickStrip {
 
     private PageTickStrip() {}
 
-    /** A capsule across the strip. */
-    public static final float THICKNESS_DP = 5f;
     /** The band the strip claims across itself: the tick and the air either side of it. */
     public static final float BAND_DP = 9f;
 

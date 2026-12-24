@@ -50,6 +50,8 @@ public final class VoiceActivityDetector {
     public static final int FRAME_MS = 30;
     public static final int FRAME_SAMPLES = SAMPLE_RATE * FRAME_MS / 1000;
     public static final int PAD_MS = 300;
+    /** A session silence that never ends the session: it waits for a tap (or another end cause). */
+    public static final int UNTIL_TAP = 0;
     /** 9 dB over the floor, as a linear RMS ratio: what opens a segment. */
     static final float VOICE_OVER_FLOOR = 2.8f;
     /** 6 dB over the floor: what keeps an open segment voiced. Room noise on pong sits 3–5 dB over it. */
@@ -142,7 +144,7 @@ public final class VoiceActivityDetector {
      * @param windowSeconds   the graph's window; segments are cut {@code 2 × PAD_MS} short of it so
      *                        the runtime's own padding never pushes speech past the window
      * @param sessionSilenceMs how long without speech ends the session ("Silence auto-stop" from
-     *                        settings); {@link VoiceSilenceTimeout#UNTIL_TAP} (0) or lower disables
+     *                        settings); {@link #UNTIL_TAP} (0) or lower disables
      *                        the timeout — the session then only ends on a tap or another cause
      */
     public VoiceActivityDetector(@NonNull Listener listener, int pauseMs, int windowSeconds,
@@ -170,7 +172,7 @@ public final class VoiceActivityDetector {
         this.pauseFrames = Math.max(1, pauseMs / FRAME_MS);
         int windowFrames = Math.max(2, windowSeconds) * 1000 / FRAME_MS;
         this.maxSegmentFrames = Math.max(CUT_SEARCH_FRAMES + 1, windowFrames - 2 * padFrames);
-        this.silenceTimeoutFrames = sessionSilenceMs <= VoiceSilenceTimeout.UNTIL_TAP
+        this.silenceTimeoutFrames = sessionSilenceMs <= UNTIL_TAP
             ? Integer.MAX_VALUE : (sessionSilenceMs + FRAME_MS - 1) / FRAME_MS;
     }
 
