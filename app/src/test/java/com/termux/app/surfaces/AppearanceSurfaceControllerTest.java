@@ -98,6 +98,24 @@ public class AppearanceSurfaceControllerTest {
         assertEquals("the editor's session is untouched", 0, editor.leaves);
     }
 
+    /** The page's light ground had the launcher's white status icons on it, which nobody could read. */
+    @Test
+    public void androidsStatusIconsReadOnThePagesGroundAndGoBackWithIt() {
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_Light_NoActionBar);
+        androidx.core.view.WindowInsetsControllerCompat bars = androidx.core.view.WindowCompat
+            .getInsetsController(activity.getWindow(), activity.getWindow().getDecorView());
+        assertFalse("the launcher's icons are white", bars.isAppearanceLightStatusBars());
+
+        host.pickerStandsAlone = true;
+        surface.resumeWallpaper();
+        settle();
+        assertTrue("dark icons on the light page", bars.isAppearanceLightStatusBars());
+
+        assertTrue(surface.onBack());
+        settle();
+        assertFalse("the launcher's again", bars.isAppearanceLightStatusBars());
+    }
+
     /** Setup's wallpaper step waits behind the picker: no editor it never opened comes up instead. */
     @Test
     public void backFromAPickerOpenedForItselfLeavesTheEditorToo() {
