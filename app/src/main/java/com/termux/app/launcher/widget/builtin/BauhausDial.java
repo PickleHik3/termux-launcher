@@ -7,10 +7,11 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 
 /**
- * The Bauhaus face: a half-disc whose middle points at the hour, a bar at the minute and a hub,
- * in three colours on a paper disc, with a mark for each hour. While Seconds is on a dot in the
- * hub's colour runs round the marks. The paper is its own ground, so its colours are the same on
- * every card, on glass and on the bare wallpaper. Every size is a share of the disc's radius.
+ * The Bauhaus face: a half-disc with a round notch in its curve at the hour, a bar at the minute
+ * and a hub, in three colours on a paper disc, with a mark for each hour. While Seconds is on a
+ * dot in the hub's colour runs round the marks. The paper is its own ground, so its colours are
+ * the same on every card, on glass and on the bare wallpaper. Every size is a share of the disc's
+ * radius.
  */
 final class BauhausDial {
     private BauhausDial() { }
@@ -23,6 +24,8 @@ final class BauhausDial {
     /** The drawing's disc radius, in its own units: every size below is over it. */
     private static final float R = 90f;
     static final float HOUR_RADIUS = 58f / R;
+    /** The bite out of the middle of the half-disc's curve: wider than the bar, which can cross it. */
+    static final float NOTCH_RADIUS = 8f / R;
     static final float MINUTE_LENGTH = 70f / R;
     static final float MINUTE_WIDTH = 9f / R;
     static final float HUB_RADIUS = 15f / R;
@@ -45,6 +48,10 @@ final class BauhausDial {
         float half = HOUR_RADIUS * radius;
         // A canvas angle starts at three o'clock, and the half reaches a quarter to either side.
         canvas.drawArc(cx - half, cy - half, cx + half, cy + half, hour - 180f, 180f, true, fill);
+        fill.setColor(PAPER);
+        double at = Math.toRadians(hour);
+        canvas.drawCircle(cx + half * (float) Math.sin(at), cy - half * (float) Math.cos(at),
+            NOTCH_RADIUS * radius, fill);
         fill.setColor(MINUTE);
         float marks = MARKS * radius;
         float square = SQUARE * radius / 2f;
