@@ -20,7 +20,7 @@ public enum WindowLayer {
     PAGES(R.id.activity_termux_root_relative_layout),
     /** The page switch panel. */
     CHROME(R.id.window_layer_chrome),
-    /** The drawer, the palette, the terminal sheet, the action sheets and the rename chip. */
+    /** The drawer, the palette, the terminal sheet, its action sheet and the rename chip. */
     SHEETS(R.id.window_layer_sheets),
     /** The Appearance editor and the setup sheet: the card, the bar, the picker. */
     EDITOR(R.id.window_layer_editor),

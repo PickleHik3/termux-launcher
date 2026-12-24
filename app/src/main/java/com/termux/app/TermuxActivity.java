@@ -19744,7 +19744,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Workspace Trackpad's cursor hides while any layer is up (a sheet, the palette, the drawer,
      * Overview, the Appearance editor). Called wherever a layer opens or closes: the typing claim
      * and the palette's and terminal sheet's doors, the palette's and the drawer's close landings,
-     * the actions sheets' open and close, the Add widget card's close, edit mode and the Appearance
+     * the actions sheet's open and close, the Add widget card's close, edit mode and the Appearance
      * editor's open and close, and the sheets layer's children.
      */
     private void syncTrackpadSheet() {
