@@ -135,12 +135,12 @@ public class FileReceiverActivity extends AppCompatActivity {
                     promptNameAndSave(new ByteArrayInputStream(sharedText.getBytes(StandardCharsets.UTF_8)), subject);
                 }
             } else {
-                showErrorDialogAndQuit("Send action without content - nothing to save.");
+                showErrorDialogAndQuit(getString(R.string.file_receiver_error_nothing));
             }
         } else {
             Uri dataUri = intent.getData();
             if (dataUri == null) {
-                showErrorDialogAndQuit("Data uri not passed.");
+                showErrorDialogAndQuit(getString(R.string.file_receiver_error_no_uri));
                 return;
             }
             if (UriScheme.SCHEME_CONTENT.equals(scheme)) {
@@ -150,7 +150,7 @@ public class FileReceiverActivity extends AppCompatActivity {
                 // Get full path including fragment (anything after last "#")
                 String path = UriUtils.getUriFilePathWithFragment(dataUri);
                 if (DataUtils.isNullOrEmpty(path)) {
-                    showErrorDialogAndQuit("File path from data uri is null, empty or invalid.");
+                    showErrorDialogAndQuit(getString(R.string.file_receiver_error_path));
                     return;
                 }
                 File file = new File(path);
@@ -163,10 +163,10 @@ public class FileReceiverActivity extends AppCompatActivity {
                     FileInputStream in = new FileInputStream(file);
                     promptNameAndSave(in, file.getName(), file.getAbsolutePath());
                 } catch (FileNotFoundException e) {
-                    showErrorDialogAndQuit("Cannot open file: " + e.getMessage() + ".");
+                    showErrorDialogAndQuit(getString(R.string.file_receiver_error_open, String.valueOf(e.getMessage() + ".")));
                 }
             } else {
-                showErrorDialogAndQuit("Unable to receive any file or URL.");
+                showErrorDialogAndQuit(getString(R.string.file_receiver_error_none));
             }
         }
     }
@@ -203,7 +203,7 @@ public class FileReceiverActivity extends AppCompatActivity {
                     mWorkInFlight = false;
                     dismissProgress();
                     if (isFinishing() || isDestroyed()) return;
-                    showErrorDialogAndQuit("Unable to handle shared content:\n\n" + e.getMessage());
+                    showErrorDialogAndQuit(getString(R.string.file_receiver_error_content, String.valueOf(e.getMessage())));
                 });
                 return;
             }
@@ -341,7 +341,7 @@ public class FileReceiverActivity extends AppCompatActivity {
 
             content.stream = getContentResolver().openInputStream(uri);
         } catch (Exception e) {
-            content.error = "Unable to handle shared content:\n\n" + e.getMessage();
+            content.error = getString(R.string.file_receiver_error_content, String.valueOf(e.getMessage()));
             Logger.logStackTraceWithMessage(LOG_TAG, "handleContentUri(uri=" + uri + ") failed", e);
         }
         return content;
@@ -350,7 +350,7 @@ public class FileReceiverActivity extends AppCompatActivity {
     @androidx.annotation.RequiresApi(api = android.os.Build.VERSION_CODES.O)
     void promptNameAndCopy(final Path SOURCE, @NonNull final ParcelFileDescriptor fd, final String attachmentFileName) {
         final TextInputDialogUtils.TextSetListener listener = (
-            text -> runOffMain(true, () -> copyDirectory(SOURCE, fd, text), outcome -> {
+            text -> runOffMain(true, () -> copyDirectory(getApplicationContext(), SOURCE, fd, text), outcome -> {
                 if (outcome.error != null) {
                     showErrorDialogAndQuit(outcome.error);
                     return;
@@ -380,18 +380,18 @@ public class FileReceiverActivity extends AppCompatActivity {
     /** Copies the shared directory under the receive directory; on {@link #IO}. */
     @NonNull
     @androidx.annotation.RequiresApi(api = android.os.Build.VERSION_CODES.O)
-    private static CopyOutcome copyDirectory(final Path SOURCE, @NonNull final ParcelFileDescriptor fd,
+    private static CopyOutcome copyDirectory(@NonNull Context context, final Path SOURCE, @NonNull final ParcelFileDescriptor fd,
                                              final String text) {
         CopyOutcome outcome = new CopyOutcome();
         try (final ParcelFileDescriptor fileDescriptor = fd) {
             if (DataUtils.isNullOrEmpty(text)) {
-                outcome.error = "File name cannot be null or empty";
+                outcome.error = context.getString(R.string.file_receiver_error_name);
                 return outcome;
             }
             final Path receiveDir = resolveReceiveDirectory(text);
             Files.createDirectories(receiveDir);
             if (!Files.isDirectory(receiveDir)) {
-                outcome.error = "Cannot create directory: " + receiveDir.toAbsolutePath().toString();
+                outcome.error = context.getString(R.string.file_receiver_error_folder, receiveDir.toAbsolutePath().toString());
                 return outcome;
             }
             try (Stream<Path> children = Files.list(SOURCE)) {
@@ -415,7 +415,7 @@ public class FileReceiverActivity extends AppCompatActivity {
             fileDescriptor.getFd();
             outcome.receiveDir = receiveDir;
         } catch (Exception e) {
-            outcome.error = "Error copying directory:\n\n" + e;
+            outcome.error = context.getString(R.string.file_receiver_error_copy, e.toString());
             Logger.logStackTraceWithMessage(LOG_TAG, "Error copying directory", e);
         }
         return outcome;
@@ -435,13 +435,13 @@ public class FileReceiverActivity extends AppCompatActivity {
     void promptNameAndSave(final InputStream in, final String attachmentFileName, final String sourcePath) {
         String message = sourcePath != null ? getString(R.string.msg_file_received_source, sourcePath) : null;
         TextInputDialogUtils.textInput(this, R.string.title_file_received, message, attachmentFileName, R.string.action_file_received_edit,
-            text -> runOffMain(true, () -> saveStreamWithName(in, text, true), saved -> {
+            text -> runOffMain(true, () -> saveStreamWithName(getApplicationContext(), in, text, true), saved -> {
                 if (saved.error != null) {
                     showErrorDialogAndQuit(saved.error);
                     return;
                 }
                 if (!saved.editorExists) {
-                    showErrorDialogAndQuit("The following file does not exist:\n$HOME/bin/termux-file-editor\n\n" + "Create this file as a script or a symlink - it will be called with the received file as only argument.");
+                    showErrorDialogAndQuit(getString(R.string.file_receiver_error_no_editor));
                     return;
                 }
                 final Uri scriptUri = UriUtils.getFileUri(EDITOR_PROGRAM);
@@ -452,7 +452,7 @@ public class FileReceiverActivity extends AppCompatActivity {
                 finish();
             }, null),
             R.string.action_file_received_open_directory,
-            text -> runOffMain(true, () -> saveStreamWithName(in, text, false), saved -> {
+            text -> runOffMain(true, () -> saveStreamWithName(getApplicationContext(), in, text, false), saved -> {
                 if (saved.error != null) {
                     showErrorDialogAndQuit(saved.error);
                     return;
@@ -483,12 +483,12 @@ public class FileReceiverActivity extends AppCompatActivity {
      * file system work after it.
      */
     @NonNull
-    static SaveOutcome saveStreamWithName(InputStream in, String attachmentFileName,
+    static SaveOutcome saveStreamWithName(@NonNull Context context, InputStream in, String attachmentFileName,
                                           boolean checkEditor) {
         SaveOutcome outcome = new SaveOutcome();
         File receiveDir = new File(TERMUX_RECEIVEDIR);
         if (!receiveDir.isDirectory() && !receiveDir.mkdirs()) {
-            outcome.error = "Cannot create directory: " + receiveDir.getAbsolutePath();
+            outcome.error = context.getString(R.string.file_receiver_error_folder, receiveDir.getAbsolutePath());
             return outcome;
         }
         try {
@@ -502,7 +502,7 @@ public class FileReceiverActivity extends AppCompatActivity {
             }
             outcome.outFile = outFile;
         } catch (IOException e) {
-            outcome.error = "Error saving file:\n\n" + e;
+            outcome.error = context.getString(R.string.file_receiver_error_save, e.toString());
             Logger.logStackTraceWithMessage(LOG_TAG, "Error saving file", e);
             return outcome;
         }
@@ -564,7 +564,7 @@ public class FileReceiverActivity extends AppCompatActivity {
     void handleUrlAndFinish(final String url) {
         final File urlOpenerProgramFile = new File(URL_OPENER_PROGRAM);
         if (!urlOpenerProgramFile.isFile()) {
-            showErrorDialogAndQuit("The following file does not exist:\n$HOME/bin/termux-url-opener\n\n" + "Create this file as a script or a symlink - it will be called with the shared URL as the first argument.");
+            showErrorDialogAndQuit(getString(R.string.file_receiver_error_no_opener));
             return;
         }
         // Do this for the user if necessary:

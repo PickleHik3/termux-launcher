@@ -138,7 +138,7 @@ _Avoid_: overscan, bleed, margin (margin is the layers' share of the reach)
 **Read-out**:
 A fleeting **notice** naming what a key just did or something still under way, such as a pane's
 size in cells during a resize drag. A new label swaps its words in place, and any real notice
-displaces it.
+displaces it. What a **Dock button** switched is one too, in the same pill at the top (2026-12-23).
 _Avoid_: size banner, resize overlay, hint
 
 **Slide depth**:
@@ -178,9 +178,9 @@ _Avoid_: terminal icon (in prose), Create Pane, Open Workspace
 
 **Use as**:
 Home screen (the default), Terminal Home screen or Terminal only, asked on the welcome sheet's first page and kept in
-Settings › General › Launcher beside **Start in** (`use_as`, policy in `UseAs`). Terminal Home screen
+Settings › System (`use_as`, policy in `UseAs`). Terminal Home screen
 is Home screen opening on Workspace 1 (choosing it sets Start in to Workspace; Home screen sets it
-back) with its own Workspace Dock: pinned apps, the A-Z strip, then Command palette, Keyboard and Mouse mode
+back) with its own Workspace Dock: pinned apps, the A-Z strip, then Search, Keyboard and Trackpad
 in one centred group. Terminal only takes
 Home off the stack, hides Home's settings and cards, drops Home from Start in and removes the Home
 card and both Match rows; the home press lands on the terminal. Whether the app is the phone's

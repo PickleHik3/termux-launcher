@@ -30,7 +30,23 @@ public final class PaneDrop {
                                     @NonNull Windows.Metrics metrics) {
         Windows.State before = book.get(workspace);
         if (before == null) before = Windows.decode(workspace.layoutState());
-        return Windows.sync(Windows.tilesOf(workspace), before, focusedTileOf(workspace), metrics, workspace.autoTile());
+        Windows.State now = Windows.sync(Windows.tilesOf(workspace), before, focusedTileOf(workspace), metrics,
+            workspace.autoTile(), linuxAppsOf(workspace));
+        // Whatever pushed them (Fit panes off, an older version), edges that trade space hold no push.
+        return Windows.fit(now, metrics.withFits(workspace.fitPanes()));
+    }
+
+    /** The panes of {@code workspace} that are Linux apps, and those that share a tile's tabs with one. */
+    @NonNull
+    private static java.util.Set<Long> linuxAppsOf(@NonNull TilingWorkspace workspace) {
+        java.util.Set<Long> linux = new java.util.HashSet<>();
+        for (TilingPane pane : workspace.panes()) if (pane.kind() == PaneKind.LINUX_APP) linux.add(pane.id());
+        for (long[] tile : Windows.tilesOf(workspace)) {
+            boolean holds = false;
+            for (long id : tile) holds |= linux.contains(id);
+            if (holds) for (long id : tile) linux.add(id);
+        }
+        return linux;
     }
 
     /** The focused tiled pane of {@code workspace}, or {@link Windows#NONE}. */

@@ -81,6 +81,7 @@ final class MediaBridge {
     @NonNull private final Map<String, Long> reportedAt = new HashMap<>();
 
     private boolean started;
+    private boolean channelNamed;
     @Nullable private MediaSession session;
     /** The full focus: other apps pause. */
     @Nullable private AudioFocusRequest focusRequest;
@@ -312,10 +313,12 @@ final class MediaBridge {
     private void postNotification(@NonNull PlayerState shown, @NonNull MediaSession current) {
         NotificationManager manager = NotificationUtils.getNotificationManager(context);
         if (manager == null) return;
-        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+        if (!channelNamed) {
+            // Once a run: an existing channel only takes the name, in today's language.
             NotificationUtils.setupNotificationChannel(context, CHANNEL_ID,
                 context.getString(R.string.launcher_media_channel_name),
                 NotificationManager.IMPORTANCE_LOW);
+            channelNamed = true;
         }
         boolean playing = shown.status == PlayerState.Status.PLAYING;
         List<Notification.Action> actions = new ArrayList<>();

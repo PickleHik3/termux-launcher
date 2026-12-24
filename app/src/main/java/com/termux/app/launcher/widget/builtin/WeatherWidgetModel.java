@@ -1,5 +1,7 @@
 package com.termux.app.launcher.widget.builtin;
 
+import android.content.Context;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -119,23 +121,26 @@ public final class WeatherWidgetModel {
     // ----- building -------------------------------------------------------------------------
 
     /** The widget's view of a valid forecast, read at {@code now}, with 24-hour times. */
-    @NonNull static WeatherWidgetModel from(@NonNull WeatherController.Weather weather,
+    @NonNull static WeatherWidgetModel from(@NonNull Context context,
+                                            @NonNull WeatherController.Weather weather,
                                             boolean fahrenheit, @NonNull Calendar now) {
-        return from(weather, fahrenheit, true, now);
+        return from(context, weather, fahrenheit, true, now);
     }
 
     /** The widget's view of a valid forecast, read at {@code now}, times in the user's habit. */
-    @NonNull static WeatherWidgetModel from(@NonNull WeatherController.Weather weather,
+    @NonNull static WeatherWidgetModel from(@NonNull Context context,
+                                            @NonNull WeatherController.Weather weather,
                                             boolean fahrenheit, boolean is24Hour,
                                             @NonNull Calendar now) {
-        return from(weather, fahrenheit, is24Hour, now, false);
+        return from(context, weather, fahrenheit, is24Hour, now, false);
     }
 
     /**
      * As above; {@code refreshFailed} says a refresh failed since the forecast was fetched, which
      * is what lets an old forecast say its age ({@link #staleMinutes}).
      */
-    @NonNull static WeatherWidgetModel from(@NonNull WeatherController.Weather weather,
+    @NonNull static WeatherWidgetModel from(@NonNull Context context,
+                                            @NonNull WeatherController.Weather weather,
                                             boolean fahrenheit, boolean is24Hour,
                                             @NonNull Calendar now, boolean refreshFailed) {
         String high = "", low = "";
@@ -184,7 +189,7 @@ public final class WeatherWidgetModel {
                 WeatherController.formatTemp(d.maxC, fahrenheit), range[0], range[1]));
         }
 
-        String condition = WeatherController.describe(weather.currentCode);
+        String condition = WeatherController.describe(context, weather.currentCode);
         if ("—".equals(condition)) condition = "";
         return new WeatherWidgetModel(shortPlace(weather.locationName),
             WeatherController.formatTemp(weather.currentC, fahrenheit),
@@ -211,8 +216,11 @@ public final class WeatherWidgetModel {
         return (int) Math.max(1L, Math.min(Integer.MAX_VALUE, age / 60000L));
     }
 
-    /** The design's sample: Kuwait City at 13:40 on a sunny Tuesday, the sun setting at 17:12. */
-    @NonNull static WeatherWidgetModel sample() {
+    /** The sample's five days, a Wednesday to a Sunday. */
+    private static final String[] SAMPLE_DAYS = {"2026-10-07", "2026-10-08", "2026-10-09", "2026-10-10", "2026-10-11"};
+
+    /** The design's sample: Kuwait City at 13:40 on a sunny Tuesday under {@code condition}, the sun setting at 17:12. */
+    @NonNull static WeatherWidgetModel sample(@NonNull String condition) {
         List<Hour> hours = new ArrayList<>();
         // hour, temperature, WMO code, is-day
         int[][] hourly = { {14, 35, 0, 1}, {15, 35, 0, 1}, {16, 34, 0, 1}, {17, 32, 3, 1},
@@ -223,17 +231,16 @@ public final class WeatherWidgetModel {
                 h[1] + "°"));
         }
         List<Day> days = new ArrayList<>();
-        String[] names = { "Wed", "Thu", "Fri", "Sat", "Sun" };
         // low, high, WMO code
         int[][] forecast = { {24, 36, 0}, {23, 35, 0}, {22, 33, 3}, {23, 34, 0}, {24, 35, 0} };
         for (int i = 0; i < forecast.length; i++) {
             int[] f = forecast[i];
             // The design's own scale for the sample: 20° to 40°.
             float[] range = range(f[0], f[1], 20, 40);
-            days.add(new Day(names[i], glyph(f[2], true), tone(f[2], true), f[0] + "°", f[1] + "°",
+            days.add(new Day(weekday(SAMPLE_DAYS[i]), glyph(f[2], true), tone(f[2], true), f[0] + "°", f[1] + "°",
                 range[0], range[1]));
         }
-        return new WeatherWidgetModel("Kuwait City", "34°", "34", WeatherController.describe(0),
+        return new WeatherWidgetModel("Kuwait City", "34°", "34", condition,
             glyph(0, true), Tone.SUN,
             "36", "24", 18, 14, -1, Sun.SET, "17:12", hours, days);
     }

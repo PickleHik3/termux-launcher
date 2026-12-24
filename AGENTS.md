@@ -18,6 +18,9 @@ glossary file to read for it.
   [`docs/agents/performance.md`](docs/agents/performance.md) for per-frame, at-rest and start-up work.
 - **Feel.** No continuously repainting animations and no layout work per frame. "Janky" from the
   developer means it looks wrong, not that it dropped frames.
+- **Finish.** A change that shows on screen is done when it looks like part of a current first-party
+  app: aligned, evenly spaced, at home beside its neighbours. Working but tacked on is unfinished.
+  Follow [UI finish](docs/agents/ui-finish.md) for each one, from before building to the pictures.
 - **Editions.** `main`, `nix-edition` and `io-vaj-package` each have their own package and prefix:
   name the package through `context.getPackageName()` or `TermuxConstants`, never `com.termux`.
 
@@ -35,12 +38,16 @@ glossary file to read for it.
 
 - Build with `gradle-slot <tasks>` in place of `./gradlew` (it queues builds across sessions).
   Never `./gradlew --stop`: it kills every session's daemon.
+- To see a change in the running app: `scripts/app-driver.sh` on a leased emulator (install, first
+  run, commands in the terminal, the main screens, screenshots).
 - Fast loop `gradle-slot :app:assembleDebug`; a phone build is `:app:assembleStaging` (a diagnostic
   round on pong may be debug; before a cut pong runs the base as staging, and
   `scripts/cut-prerelease.sh` checks it: [building](docs/agents/building.md)).
+- To compare with an older version, install its APK, don't build it: `apk-store get v2-redesign^1` prints the
+  path ([building](docs/agents/building.md), "An older version").
 - Tests: `gradle-slot :app:testDebugUnitTest --tests '<classes you touched>'`
   (`scripts/touched-tests.sh v2-redesign` prints the filters). The full suite is
-  `scripts/full-suite.sh`. Before handing work over, run `scripts/contract-tests.sh`
+  `scripts/full-suite.sh`. Before asking for a review, run `scripts/contract-tests.sh`
   (`--regenerate` after a settings declaration changes).
 - A test earns its place by going red on a regression no other test catches. A bug fix gets one,
   at the seam where the bug lived, red before the fix (that is also the failing test
@@ -73,13 +80,25 @@ Follow `.editorconfig` and the surrounding code.
 - `inapp-keyboard/` is vendored Unexpected Keyboard: record local changes in
   `inapp-keyboard/UPSTREAM.md`.
 
-Changes often work on the tested path only. Consider: both dock styles, keyboard up and down, one
-pane and many, inherited and own surface values, light/dark/Material You, font scale, editions.
+Changes often work on the tested path only. Try: both dock styles, keyboard up and down, one pane and
+many, two of the same item, inherited and own surface values, light/dark/Material You, font scale,
+the phone turned either way and back, gesture and three-button navigation, cancel and Undo, a second
+visit, editions.
 
 ## User-facing text
 
 A short title and one sentence saying what the user gets. No mechanism, protocol names or design
 history: "Arrange panes automatically as you open and move them", not "tiles like Hyprland".
+
+A place named in text ("Settings › Workspace") goes stale when that page moves or is renamed: search
+the whole repo for the old name in the same change (strings, Java help and error text, `assets/`,
+`docs/en`, `README.md`).
+
+The app is fully translated into Portuguese, French, Russian, Spanish and German. A commit that adds
+or changes a user-facing string does the same in `values-pt`, `values-fr`, `values-ru`, `values-es`
+and `values-de` (the file of the same name), and text goes in resources, counts as `plurals`.
+`scripts/check-translations.py` finds what is missing, not what is stale. Word choices are in
+[docs/agents/translations.md](docs/agents/translations.md).
 
 ## Already decided
 
@@ -88,6 +107,8 @@ Raise these if you think they are wrong; don't silently undo them.
 - No negative or concave corner radius. A stored `-1` radius means "follow the style", resolved only
   in `resolveAutoCornerRadiusDp`.
 - Z order is the window layer (`WindowLayer`, joined through `WindowLayers`); no `bringToFront`.
+- The launcher shell, edit mode included, stays left to right in every language; only the sheet plane
+  follows the locale (`activity_termux.xml`).
 - Shipped defaults are pinned for existing installs (`adoptShippedSurfaceDefaults()`). Only raising
   `AppearanceReset.NUMBER` resets carried-over appearance, and only on the developer's say.
 - `SettingsLayoutUtils.applyItemLayout` overwrites every preference's layout; a preference with its
@@ -105,6 +126,14 @@ Raise these if you think they are wrong; don't silently undo them.
 - The main checkout is on `v2-redesign` and shared with the developer and other sessions: work in a
   worktree. Never touch the local `pre` branch (the developer's testing branch).
 - Merge into `v2-redesign` with `scripts/merge-gated.sh <branch>` after a review (a hook enforces it).
+  Run it in the background: it waits for the merge before it. It merges and checks in its own
+  worktree, `../wt-merge-check` (never work there), and the main checkout moves only to a merge that
+  passed. Never merge there by hand. A push also carries earlier merges still waiting there;
+  `--no-push` is only for a merge the developer asked to hold.
+- Don't wait for the developer's go-ahead to merge a branch whose review found nothing to fix, above
+  all when it also passed its check on an emulator. Merge it (the script pushes too) and say so
+  afterwards. Ask first only when a finding or a failed check is still open.
 - Conventional-commit subjects, one concern per commit. A commit that changes what users of a
-  released build see ends with a `Notes:` trailer (its release-notes line).
+  released build see ends with a `Notes:` trailer (its release-notes line). One that makes an
+  unreleased commit's line untrue ends with `Notes-drop: <that commit>`.
 - Open a PR or cut a release only when the developer asks. Releases: [releasing.md](docs/agents/releasing.md).

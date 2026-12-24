@@ -74,6 +74,10 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     @Override public boolean frameSinglePane() { return mPreferences.isTrmxWindowsFrameSinglePane(); }
 
+    @Override public boolean frameSingleDisplay() { return mPreferences.isTrmxWindowsFrameSingleDisplay(); }
+
+    @Override public boolean linuxAppsAlone() { return mPreferences.isLinuxAppsAlone(); }
+
     /** A tiled window's glass: the windows beside the content ({@code Wearer.TILED_WINDOW}). */
     @Override public int glassOpacity() {
         return mLooks.wear(com.termux.app.look.Wearer.TILED_WINDOW).opacityPercent;
@@ -159,6 +163,19 @@ public final class PaneLookSettings implements PaneLook.Source {
     public String tintKey() {
         com.termux.app.look.TrmxGlass.Worn worn = mLooks.wear(com.termux.app.look.Wearer.TILED_WINDOW);
         return com.termux.app.chrome.TrmxGlassSpecs.hueName(worn) + "/" + worn.tintAmountPercent;
+    }
+
+    @Nullable private java.util.function.Supplier<com.termux.app.chrome.GlassRefraction.Look> mRefraction;
+
+    /** The refraction the panes' glass is built with now; the supplier answers null for none. */
+    public void setRefraction(@Nullable java.util.function.Supplier<com.termux.app.chrome.GlassRefraction.Look> look) {
+        mRefraction = look;
+    }
+
+    @NonNull @Override
+    public String materialKey() {
+        return mLooks.wear(com.termux.app.look.Wearer.TILED_WINDOW).grainStop + "/"
+            + (mRefraction == null ? null : mRefraction.get());
     }
 
     /** The rim is always drawn: its opacity is the colour's alpha ({@link RimColour}); the old switch is not read. */

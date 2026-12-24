@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tai_warn_background_apps">Pode fechar apps em segundo plano</string>
+    <string name="tai_callers_category_remote_summary">%1$s · enviado ao seu servidor remoto</string>
+    <string name="tai_callers_category_model_row">Modelo</string>
+</resources>

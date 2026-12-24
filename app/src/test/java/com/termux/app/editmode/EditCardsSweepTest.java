@@ -16,7 +16,6 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -25,7 +24,7 @@ import org.robolectric.annotation.Config;
 
 /** The control sweep over edit mode's cards (see {@link SweepBase}). */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w360dp-h740dp")
+@Config(sdk = Build.VERSION_CODES.TIRAMISU, application = Application.class, qualifiers = "w360dp-h740dp")
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 public class EditCardsSweepTest extends SweepBase {
 
@@ -77,31 +76,68 @@ public class EditCardsSweepTest extends SweepBase {
         org.junit.Assert.assertEquals(EditModeController.Card.WINDOWS, workspace.controller.openCard());
     }
 
+    // ------------------------------------------------------------------------------ Settings search
+
+    /** A Settings search hit opens its control's card on the tab that holds the control's row. */
+    @Test public void aSearchHitOpensTheTabItsRowIsOn() {
+        Rig rig = newRig(0);
+        for (String key : new String[] {EditSession.Keyed.DISPLAY_SCALE, EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD,
+                EditSession.Keyed.DISPLAY_AUTO_KEYBOARD}) rig.keyedOthers.put(key, 100);
+        rig.keyedOthers.put(EditSession.Keyed.TOUCH_MODE, com.termux.app.x11.X11AppSettings.TOUCH_TOUCH);
+        rig.keyedOthers.put(EditSession.Keyed.DISPLAY_KEYBOARD_MODE, com.termux.app.x11.DisplayInputSettings.MODE_RESIZE);
+        for (EditModeControls.Control control : EditModeControls.all()) {
+            String name = control.card + " " + rig.activity.getString(control.titleRes);
+            rig.controller.openAt(EditModeDoor.extraOf(control));
+            rig.idle();
+            org.junit.Assert.assertEquals(name, control.card, rig.controller.openCard());
+            EditCardTabs tabs = rig.controller.tabsOf(control.card);
+            if (tabs == null) continue;
+            View row = rig.controller.rowOf(control);
+            // The Look row is the strip of Looks, which its tab names.
+            int tab = control.setting.equals(EditSession.Setting.LOOK) ? 0 : row == null ? -1 : tabs.holding(row);
+            org.junit.Assert.assertEquals(name, tab, tabs.selected());
+        }
+    }
+
+    // ------------------------------------------------------------------------------ rows
+
+    /** Every card's rows end in one line: a row of chips or dots has no air after its last one. */
+    @Test public void aRowOfChipsEndsWhereItsRowDoes() {
+        List<String> short_ = new ArrayList<>();
+        int rows = 0;
+        for (String thing : new String[] {ThingIds.GLOBAL, ThingIds.KEYBOARD, ThingIds.HOME, ThingIds.WORKSPACE,
+                ThingIds.WALLPAPER, ThingIds.DOCK}) {
+            Rig rig = newRig(0);
+            rig.controller.openOn(thing);
+            rig.idle();
+            EditCardTabs tabs = rig.controller.tabsOf(rig.controller.openCard());
+            for (int tab = 0; tab < (tabs == null ? 1 : tabs.count()); tab++) {
+                if (tabs != null) tabs.select(tab);
+                rig.idle();
+                rows += RowEnds.under(overlayOf(rig), thing + " tab " + tab, short_);
+            }
+        }
+        org.junit.Assert.assertEquals(java.util.Collections.emptyList(), short_);
+        org.junit.Assert.assertTrue("rows seen: " + rows, rows >= 8);
+    }
+
     // ------------------------------------------------------------------------------ Workspace taps and list
 
-    /** What a tap the desktop reports does: the selection and the card that follows. */
-    private void tapCase(@NonNull String what, int front, @NonNull Function<Rig, Runnable> tap,
-                         @Nullable String expectThing, @Nullable EditModeController.Card expectCard) {
-        Rig rig = newRig(front);
-        rig.controller.openOn(null);
+    /** What a tap on a surface of the miniature does, {@code selected} before it: the selection and its card. */
+    private void tapCase(@NonNull String what, @Nullable String selected, @NonNull String surface,
+                         @NonNull EditModeController.Card expectCard) {
+        Rig rig = newRig(1);
+        rig.controller.openOn(selected);
         rig.idle();
-        Runnable hook = tap.apply(rig);
-        if (hook == null) {
-            String line = "Workspace taps / " + what + ": the host was never given the tap hook";
-            RED.add(line);
-            collector.addError(new AssertionError(line));
-            TABLE.add(new String[] {"Workspace taps", what, "tap", "-", "no hook", "-", "RED"});
-            return;
-        }
-        hook.run();
+        rig.controller.tapSurface(surface);
         rig.idle();
         String thing = rig.controller.selectedThing();
         EditModeController.Card card = rig.controller.openCard();
-        boolean ok = java.util.Objects.equals(expectThing, thing) && expectCard == card;
+        boolean ok = surface.equals(thing) && expectCard == card;
         TABLE.add(new String[] {"Workspace taps", what, "tap", "selection -> " + thing,
             "card " + card, "-", ok ? "ok" : "RED"});
         if (!ok) {
-            String line = "Workspace taps / " + what + ": expected " + expectThing + " with card " + expectCard
+            String line = "Workspace taps / " + what + ": expected " + surface + " with card " + expectCard
                 + ", got " + thing + " with card " + card;
             RED.add(line);
             collector.addError(new AssertionError(line));
@@ -109,30 +145,13 @@ public class EditCardsSweepTest extends SweepBase {
     }
 
     @Test public void workspaceTaps() {
-        // A pane's tap selects the Workspace; the Dock's the Dock; empty air with nothing selected the wallpaper.
-        tapCase("tap a window", 1, r -> r.paneTap, ThingIds.WORKSPACE, EditModeController.Card.WINDOWS);
-        tapCase("tap the Dock", 1, r -> r.barTap, ThingIds.DOCK, EditModeController.Card.BAR);
-        tapCase("tap empty air, nothing selected", 1, r -> r.wallpaperTap, ThingIds.WALLPAPER,
-            EditModeController.Card.WALLPAPER);
+        // A pane's tap selects the Workspace; the Dock's the Dock; empty air the wallpaper.
+        tapCase("tap a window", null, ThingIds.WORKSPACE, EditModeController.Card.WINDOWS);
+        tapCase("tap the Dock", null, ThingIds.DOCK, EditModeController.Card.BAR);
+        tapCase("tap empty air, nothing selected", null, ThingIds.WALLPAPER, EditModeController.Card.WALLPAPER);
         // With a pane selected, bare wallpaper selects the Wallpaper in one tap (miniature spec).
-        Rig rig = newRig(1);
-        rig.controller.openOn(ThingIds.WORKSPACE);
-        rig.idle();
-        Runnable air = rig.wallpaperTap;
-        boolean cleared = false;
-        if (air != null) {
-            air.run();
-            rig.idle();
-            cleared = ThingIds.WALLPAPER.equals(rig.controller.selectedThing());
-        }
-        TABLE.add(new String[] {"Workspace taps", "tap empty air, Workspace selected", "tap",
-            "selection -> " + rig.controller.selectedThing(), "card " + rig.controller.openCard(), "-",
-            cleared ? "ok" : "RED"});
-        if (!cleared) {
-            String line = "Workspace taps / tap empty air with the Workspace selected did not select the Wallpaper";
-            RED.add(line);
-            collector.addError(new AssertionError(line));
-        }
+        tapCase("tap empty air, Workspace selected", ThingIds.WORKSPACE, ThingIds.WALLPAPER,
+            EditModeController.Card.WALLPAPER);
         SWEPT.put("Workspace taps", 4);
     }
 

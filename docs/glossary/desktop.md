@@ -22,9 +22,16 @@ A **Workspace**'s switch, on by default and kept with it: on, a new pane splits 
 by hand. leader+T flips it for the Workspace in front. Code: `WindowPlacement`, `TilingDesktop.setAutoTile`.
 _Avoid_: auto layout, dwindle (the retired layout), tiling mode
 
+**Fit panes** (ADR 0069):
+A **Workspace**'s switch, on by default and kept with it: on, dragging a border gives one side what the
+other loses and every pane stays in view; off, a **window**'s outermost border pushes the panes beyond it
+off the window at their own size. A border inside a grid trades space either way. The `pane.fit` action
+and the Workspace's menu flip it. Code: `Windows.Metrics.trades`, `TilingDesktop.setFitPanes`.
+_Avoid_: fit width, push mode
+
 **A–Z index**:
 An item of the **Dock** like any other, placed in any row among its neighbours and given a width in
-cells (three at the least), added from the Layout tab's table, moved, carried and resized like a
+cells (three at the least), added from **Edit Dock**'s table, moved, carried and resized like a
 button. The Dock draws the letters in the item's own cells and owns its touch; a row holding only
 the item is a thin band that does not count toward the Dock's row limit. With too few cells for all
 the letters the item **folds** them: every few letters stand with a dot between, and the letters
@@ -50,10 +57,10 @@ The X11 Display is a **pane**, held full size in the **Display place** (ADR 0055
 Display page kind. The Assistant is no pane either: it is the **AI page** (ADR 0043).
 
 **Display place**:
-A place of its own in the stack for Linux apps' screen (ADR 0055): added from the pages
-view's + (Workspace or Display), it stands among the Workspaces wherever it is dragged, is passed as
+A place of its own in the stack for Linux apps' screen (ADR 0055): added from its **place glyph** in
+**Overview**, it stands among the Workspaces wherever it is dragged, is passed as
 one more stop by the moves through the stack (up and down Below Home, sideways Beside it), and has a
-row in Overview and a card in the pages view, both removed from their menu. It is named Display and
+row in Overview, whose menu removes it. It is named Display and
 never numbered: the Workspaces keep the numbers they are shown with around it, so Workspace 1 (home's
 Workspace) is the first Workspace, never the Display place. One at most, none until the user adds
 it. It holds one pane at most, full size and with no title bar: the X11 display, or under
@@ -80,7 +87,9 @@ on every Workspace.
 _Avoid_: Home float, floating pane
 
 **Full screen**:
-A pane's state that hides the bar for that pane, leaving a handle.
+A pane's state that hides the bar for that pane, leaving a handle; its ground runs to the screen's
+edges, its text clear of the camera. Also the setting that hides Android's bars: the top bar then
+stands beside the camera, and with none the panes start at the screen's top.
 
 **Home**:
 The top of the **Workspace** stack, above Workspace 1. The home press goes up to it, and sideways on
@@ -105,15 +114,20 @@ it in a new place.
 Letting go of a slide settles on the nearest pane; a tap on a pane focuses it and leaves the
 mode, as do the mode's button and Back. A picked-up pane dropped on another pane's side takes
 that side, in its centre joins it as a tab, in a gap becomes its own column, and can be carried to
-another Workspace.
+another Workspace. Carried into a window or a Workspace with nothing in it, it settles there full size
+by itself (2026-12-23).
 _Avoid_: pan mode, map mode, overview
 
 **Overview**:
 The stack seen whole: one row each for Home and every **Workspace**, a small card per pane. A card
-dragged to another row moves the pane there; dropped onto another card, the two become tabs.
-Opened by holding the **control bar**. Its header holds a **place glyph** for the **AI page** and the
-**Display place** while each is out of the layout. A hold opens the launcher's rounded menu card,
-the one an app's hold opens.
+dragged to another row moves the pane there; dropped onto another card, the two become tabs. A held
+Home page or Workspace row is carried to another place in the order, a **Workspace** is renamed or
+closed whole from its row's menu, and a + after Home's last page adds one (2026-12-24, the jobs of edit
+mode's pages view, which is gone).
+Opened by a tap on the place badge, the Dock's Overview button, leader+Tab or a pinch on Home's
+free area; there is only this one (code: `overview/StackOverview`). Its header holds a **place glyph**
+for the **AI page** and the **Display place** while each is out of the layout. A hold opens the
+launcher's rounded menu card, the one an app's hold opens.
 
 **Place glyph** (decided 2026-12-13):
 The round sign of a place not placed yet, in **Overview**'s header beside Edit: the **AI page** while it
@@ -167,13 +181,13 @@ _Avoid_: pill (the dictation pill), tabs, toggle
 **Switcher** (decided 2026-11-29, reworked the same day as a thumb switcher):
 Worked from the **control bar**'s four-arrow (navigation-mode) button. A tap still toggles navigation
 mode; a quick flick moves the focus one pane its way (on Home, sideways turns its pages, the
-**AI page** left of Home 1) with a tick and a hint that fades; a hold opens **Overview**, as a hold
-anywhere on the bar does. A tap on the place badge opens **Overview** too, to stay. Spec:
+**AI page** left of Home 1) with a tick and a hint that fades; a hold is its **Button hint**.
+A tap on the place badge opens **Overview**, to stay. Spec:
 `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`; code: `controlbar/Switcher`.
 _Workspace navigation (2026-12-09): the joystick and the navigator's map (#495) are gone; a pane
 moves to another Workspace by a drag in Overview. Planned, not built: Overview opens in the command
 palette's frame (`project-docs/active/workspace-navigation-2026-12-09.md`)._
-_Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
+_Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents
 
 **Tab group**:
 Several **panes** sharing one tile in **Auto**'s row, one shown at a time, its tabs on the left of the
@@ -187,7 +201,8 @@ One phone-sized group of **panes** inside a **Workspace**. A Workspace is a row 
 phone rests on exactly one. A new pane from the keys splits the focused one along its longer side
 until the window holds three (four in a window wider than tall); the next opens a full-screen window to
 the right, as leader+Shift+Return always does (ADR 0050). With the Workspace's **Auto tile** off every
-new pane is a window of its own. Panes pushed aside by a resize stay inside their own window. The Dock
+new pane is a window of its own. **One Linux app at a time** (Settings, Linux apps) gives each Linux app a
+window of its own whatever Auto tile says, and nothing opens beside one unasked; panes already placed stay. Panes pushed aside by a resize (**Fit panes** off) stay inside their own window. The Dock
 has a **window pip** per window and Overview a card per window; a hold on the pip opens the window's
 card, Rename and Close (spec `project-docs/active/windows-and-workspaces-2026-12-12.md`). Action ids
 say `window.*`. Code: `Windows` (`Windows.Window`, `Windows.Shape`), `WindowPlacement`. Spec:
@@ -206,7 +221,7 @@ nearest preset.
 Where the **Workspaces** sit against Home: Below Home (the default) or Beside Home. Below, up and
 down moves between places and sideways moves among a Workspace's windows and panes. Beside, the stack turns on
 its side: the next Workspace is to the right, past Home's last page, and the wallpaper drifts
-sideways. A Workspace can also be moved in the **pages view**; the waiting one stays last.
+sideways. A Workspace is moved by dragging its row in **Overview**; the waiting one stays last.
 _Avoid_: Workspace axis, orientation (the phone's)
 
 **Workspace Trackpad mode**:

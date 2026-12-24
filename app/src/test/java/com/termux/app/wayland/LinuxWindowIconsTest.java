@@ -2,7 +2,6 @@ package com.termux.app.wayland;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -177,51 +176,6 @@ public class LinuxWindowIconsTest {
     }
 
     @Test
-    public void theKeyNamesTheWindowAndChangesWheneverItsIconDoes() {
-        LinuxWindowIcons icons = new LinuxWindowIcons();
-        String none = icons.key(7);
-        icons.set(7, null, bitmap(8));
-        String first = icons.key(7);
-        icons.set(7, null, bitmap(8));
-        String second = icons.key(7);
-        icons.set(7, null, null);
-        String gone = icons.key(7);
-        assertNotEquals(none, first);
-        assertNotEquals(first, second);
-        assertNotEquals(second, gone);
-        for (String key : new String[] {none, first, second, gone}) {
-            assertEquals(7L, LinuxWindowIcons.windowOfKey(key));
-        }
-        assertNotEquals(icons.key(7), icons.key(8));
-    }
-
-    @Test
-    public void aChangedAppIdChangesTheKeyToo() {
-        LinuxWindowIcons icons = new LinuxWindowIcons();
-        String before = icons.key(7);
-        icons.appChanged(7);
-        assertNotEquals(before, icons.key(7));
-    }
-
-    @Test
-    public void everyChangeRaisesTheVersionAndNoChangeDoesNot() {
-        LinuxWindowIcons icons = new LinuxWindowIcons();
-        int v = icons.version();
-        icons.set(7, null, null);
-        assertEquals(v, icons.version());
-        icons.set(7, null, bitmap(8));
-        assertNotEquals(v, icons.version());
-    }
-
-    @Test
-    public void aDisplayPagesAppIdIsNotAWindowKey() {
-        assertEquals(0L, LinuxWindowIcons.windowOfKey("firefox"));
-        assertEquals(0L, LinuxWindowIcons.windowOfKey(null));
-        assertEquals(0L, LinuxWindowIcons.windowOfKey("linux-window:x:1"));
-        assertEquals(0L, LinuxWindowIcons.windowOfKey("linux-window:12"));
-    }
-
-    @Test
     public void theHeldPixelsOfBothFormsStayUnderTheBudgetAndTheLeastRecentGoesFirst() {
         LinuxWindowIcons icons = new LinuxWindowIcons();
         int fit = (int) (LinuxWindowIcons.BUDGET_BYTES / cost(96));
@@ -231,14 +185,11 @@ public class LinuxWindowIconsTest {
         assertTrue(icons.heldBytes() <= LinuxWindowIcons.BUDGET_BYTES);
         // Window 1 is asked, so window 2 is the least recent.
         icons.iconOf(1, "", COLOUR, new Lookup());
-        String before = icons.key(2);
         icons.set(1000, null, bitmap(96));
         assertTrue(icons.heldBytes() <= LinuxWindowIcons.BUDGET_BYTES);
         assertTrue(icons.has(1));
         assertFalse(icons.has(2));
         assertTrue(icons.has(1000));
-        // An evicted icon is a changed icon.
-        assertNotEquals(before, icons.key(2));
     }
 
     @Test

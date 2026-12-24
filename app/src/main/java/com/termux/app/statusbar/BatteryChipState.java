@@ -5,10 +5,10 @@ import android.os.BatteryManager;
 import androidx.annotation.NonNull;
 
 /**
- * What the status bar's battery chip shows for one battery reading: the percentage text, how full
+ * What the battery's reading shows: the percentage text, how full
  * the body draws and which mark (if any) sits inside it. Pure, so every state and the precedence
  * between them is tested without a device; {@link BatteryChipController} feeds it the sticky
- * {@code ACTION_BATTERY_CHANGED} extras and {@link BatteryIconDrawable} draws the answer.
+ * {@code ACTION_BATTERY_CHANGED} extras.
  *
  * <p>Precedence when several apply: {@link Kind#HOT} over {@link Kind#FULL} over
  * {@link Kind#CHARGING} over {@link Kind#LOW} over {@link Kind#PLAIN}. An unknown level is always
@@ -80,9 +80,6 @@ public final class BatteryChipState {
 
     /** "57%", or "--" when the level is unknown. */
     @NonNull public String text() { return mText; }
-
-    /** How much of the body the fill covers, 0..1, continuous. */
-    public float fill() { return mFill; }
 
     @NonNull public Kind kind() { return mKind; }
 

@@ -47,12 +47,12 @@ public class FirstRunTipsTest {
         @Override public void hide() { up = false; calls.add("hide"); }
     }
 
-    @Test public void freshHomeShowsTheBarHoldFirst() {
+    @Test public void freshHomeShowsTheButtonHoldFirst() {
         Fake fake = new Fake();
         FirstRunTips tips = new FirstRunTips(fake, fake);
         tips.refresh();
-        assertEquals(Tip.BAR_HOLD, tips.shown());
-        assertEquals("[show bar_hold]", fake.calls.toString());
+        assertEquals(Tip.BUTTON_HOLD, tips.shown());
+        assertEquals("[show button_hold]", fake.calls.toString());
     }
 
     @Test public void theAiPageHoldsHomesHintsUntilAnotherHomePageComes() {
@@ -65,7 +65,7 @@ public class FirstRunTipsTest {
         assertFalse(fake.up);
         fake.aiPage = false;
         tips.refresh();
-        assertEquals(Tip.BAR_HOLD, tips.shown());
+        assertEquals(Tip.BUTTON_HOLD, tips.shown());
         assertNull(fake.stored);
     }
 
@@ -73,9 +73,9 @@ public class FirstRunTipsTest {
         Fake fake = new Fake();
         FirstRunTips tips = new FirstRunTips(fake, fake);
         tips.refresh();
-        tips.onGesture(Tip.BAR_HOLD);
+        tips.onGesture(Tip.BUTTON_HOLD);
         assertEquals(Tip.MARK_SLIDE, tips.shown());
-        assertEquals("bar_hold", fake.stored);
+        assertEquals("button_hold", fake.stored);
     }
 
     @Test public void aGestureDoneBeforeItsCardCameKeepsItAway() {
@@ -83,7 +83,7 @@ public class FirstRunTipsTest {
         FirstRunTips tips = new FirstRunTips(fake, fake);
         tips.refresh();
         tips.onGesture(Tip.HOME_HOLD);
-        tips.onGesture(Tip.BAR_HOLD);
+        tips.onGesture(Tip.BUTTON_HOLD);
         tips.onGesture(Tip.MARK_SLIDE);
         assertNull(tips.shown());
         assertTrue(TipsDone.parse(fake.stored).has(Tip.HOME_HOLD));
@@ -98,7 +98,7 @@ public class FirstRunTipsTest {
         FirstRunTips later = new FirstRunTips(fake, fake);
         later.refresh();
         assertEquals(Tip.MARK_SLIDE, later.shown());
-        assertTrue(TipsDone.parse(fake.stored).has(Tip.BAR_HOLD));
+        assertTrue(TipsDone.parse(fake.stored).has(Tip.BUTTON_HOLD));
     }
 
     @Test public void nothingShowsOffHomeOrOverABusyScreen() {
@@ -113,19 +113,19 @@ public class FirstRunTipsTest {
         assertNull(tips.shown());
         fake.busy = false;
         tips.refresh();
-        assertEquals(Tip.BAR_HOLD, tips.shown());
+        assertEquals(Tip.BUTTON_HOLD, tips.shown());
     }
 
     @Test public void clearingTheStoreBringsTheHintsBack() {
         Fake fake = new Fake();
         FirstRunTips tips = new FirstRunTips(fake, fake);
-        tips.onGesture(Tip.BAR_HOLD);
+        tips.onGesture(Tip.BUTTON_HOLD);
         tips.onGesture(Tip.MARK_SLIDE);
         tips.onGesture(Tip.HOME_HOLD);
         assertNull(tips.shown());
         fake.stored = "";
         tips.refresh();
-        assertEquals(Tip.BAR_HOLD, tips.shown());
+        assertEquals(Tip.BUTTON_HOLD, tips.shown());
     }
 
     @Test public void aCardThatNeverCameUpIsShownAgain() {
@@ -134,14 +134,14 @@ public class FirstRunTipsTest {
         tips.refresh();
         fake.up = false;
         tips.refresh();
-        assertEquals("[show bar_hold, show bar_hold]", fake.calls.toString());
+        assertEquals("[show button_hold, show button_hold]", fake.calls.toString());
     }
 
     @Test public void theSlideHintIsPassedOverWhenThereIsNothingToSlideBetween() {
         Fake fake = new Fake();
         fake.slide = false;
         FirstRunTips tips = new FirstRunTips(fake, fake);
-        tips.onGesture(Tip.BAR_HOLD);
+        tips.onGesture(Tip.BUTTON_HOLD);
         assertEquals(Tip.HOME_HOLD, tips.shown());
         assertFalse(TipsDone.parse(fake.stored).has(Tip.MARK_SLIDE));
         fake.slide = true;
@@ -155,7 +155,7 @@ public class FirstRunTipsTest {
         fake.busy = true;
         tips.refresh();
         assertEquals(1, fake.soon);
-        fake.stored = "bar_hold,mark_slide,home_hold";
+        fake.stored = "button_hold,mark_slide,home_hold";
         tips.refresh();
         assertEquals(1, fake.soon);
     }
@@ -186,18 +186,18 @@ public class FirstRunTipsTest {
         Fake fake = new Fake();
         FirstRunTips tips = new FirstRunTips(fake, fake);
         tips.refresh();
-        assertEquals(Tip.BAR_HOLD, tips.shown());
+        assertEquals(Tip.BUTTON_HOLD, tips.shown());
         fake.navigating = true;
         fake.busy = true;
         tips.refresh();
         assertEquals(Tip.NAVIGATION, tips.shown());
         tips.dismiss();
         assertTrue(TipsDone.parse(fake.stored).has(Tip.NAVIGATION));
-        assertFalse("Home's own hints are not touched", TipsDone.parse(fake.stored).has(Tip.BAR_HOLD));
+        assertFalse("Home's own hints are not touched", TipsDone.parse(fake.stored).has(Tip.BUTTON_HOLD));
     }
 
     @Test public void theSituationsHintsAreNeverInHomesSequence() {
-        TipsDone done = TipsDone.none().with(Tip.BAR_HOLD).with(Tip.MARK_SLIDE).with(Tip.HOME_HOLD);
+        TipsDone done = TipsDone.none().with(Tip.BUTTON_HOLD).with(Tip.MARK_SLIDE).with(Tip.HOME_HOLD);
         assertNull(done.next(true, false, true));
         assertFalse(done.anyLeft(true));
     }
@@ -220,5 +220,20 @@ public class FirstRunTipsTest {
         tips.refresh();
         assertEquals(Tip.NAVIGATION, tips.shown());
         assertEquals("no timer for navigation's", 1, fake.later.size());
+    }
+
+    /** Developer, 12-23: the swipe is named once, to someone who keeps tapping for what it does. */
+    @Test public void theSwipeIsNamedOnceAfterAFewTapsAndNeverToSomeoneWhoSwipes() {
+        Fake fake = new Fake();
+        FirstRunTips tips = new FirstRunTips(fake, fake);
+        assertFalse(tips.onSwipeableTap());
+        assertFalse(tips.onSwipeableTap());
+        assertTrue(tips.onSwipeableTap());
+        for (int i = 0; i < 5; i++) assertFalse("once", tips.onSwipeableTap());
+
+        Fake swiper = new Fake();
+        FirstRunTips quiet = new FirstRunTips(swiper, swiper);
+        quiet.onGesture(Tip.DOCK_SWIPE);
+        for (int i = 0; i < 5; i++) assertFalse(quiet.onSwipeableTap());
     }
 }

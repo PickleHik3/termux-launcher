@@ -8,8 +8,11 @@ import com.termux.app.launcher.drawer.AppDrawerCategoryClassifier;
 import com.termux.app.x11.X11Apps;
 import com.termux.shared.logger.Logger;
 
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
+
 import java.io.File;
 import java.io.IOException;
+import java.util.Collection;
 
 /**
  * The drawer's USER-stage answer, read from two places at once: the in-app override store and the
@@ -19,38 +22,78 @@ import java.io.IOException;
  * category is a stated intent by a person holding the phone; a generated or scripted file may not
  * overrule it. The file only answers for packages the user never placed by hand.
  *
- * <p><b>Unknown sections.</b> A section name outside the current taxonomy resolves to null — "no
- * opinion" — and the classifier falls through to its later stages. It never degrades to
- * {@code other}, because free-form category titles land later and this class must not start
- * discarding those names now.
+ * <p><b>New sections.</b> A section someone typed that names no category the phone has (say
+ * {@code [Audio]}) makes that category, once, when the file is read after it changed: the file and
+ * the drawer can say the same things. A name is matched as a slug, as words ("Kuwait services"),
+ * or as the title a category shows.
  */
 public final class LauncherCategoryAssignmentSource
     implements AppDrawerCategoryClassifier.OverrideLookup {
 
     private static final String LOG_TAG = "LauncherCategoryAssignmentSource";
 
+    /** The phone's category list, and the way the file's new sections join it. */
+    public interface Categories {
+        @NonNull AppDrawerCategoryList current();
+
+        /** Makes a category for each name the list cannot resolve; returns the list after. */
+        @NonNull AppDrawerCategoryList adoptNames(@NonNull Collection<String> names);
+    }
+
     @NonNull private final LauncherCategoryOverrideStore overrides;
+    @NonNull private final Categories categories;
     @NonNull private final File categoryFile;
 
     @Nullable private LauncherCategoryFile parsed;
     private boolean loaded;
     private long cachedLastModified;
     private long cachedLength;
+    private int fileVersion;
 
-    public LauncherCategoryAssignmentSource(@NonNull LauncherCategoryOverrideStore overrides) {
-        this(overrides, LauncherCategoryFile.defaultFile());
+    public LauncherCategoryAssignmentSource(@NonNull LauncherCategoryOverrideStore overrides,
+                                            @NonNull LauncherCategoryListStore list) {
+        this(overrides, of(list), LauncherCategoryFile.defaultFile());
     }
 
     public LauncherCategoryAssignmentSource(@NonNull LauncherCategoryOverrideStore overrides,
+                                            @NonNull Categories categories,
                                             @NonNull File categoryFile) {
         this.overrides = overrides;
+        this.categories = categories;
         this.categoryFile = categoryFile;
+    }
+
+    @NonNull
+    static Categories of(@NonNull LauncherCategoryListStore store) {
+        return new Categories() {
+            @NonNull @Override public AppDrawerCategoryList current() {
+                return store.current();
+            }
+
+            @NonNull @Override public AppDrawerCategoryList adoptNames(@NonNull Collection<String> names) {
+                return store.adoptNames(names);
+            }
+        };
+    }
+
+    /** The user's choice for {@code packageName}, by the phone's current list. */
+    @Nullable
+    public AppDrawerCategory categoryForPackage(@NonNull String packageName) {
+        beforePass();
+        return categoryForPackage(packageName, categories.current());
+    }
+
+    /** Reads the file if it changed, so its new sections are categories before the pass reads the list. */
+    @Override
+    public void beforePass() {
+        file();
     }
 
     @Override
     @Nullable
-    public AppDrawerCategory categoryForPackage(@NonNull String packageName) {
-        AppDrawerCategory dragged = resolve(overrides.get(packageName));
+    public AppDrawerCategory categoryForPackage(@NonNull String packageName,
+                                                @NonNull AppDrawerCategoryList list) {
+        AppDrawerCategory dragged = resolve(list, overrides.get(packageName));
         if (dragged != null) return dragged;
         // x11:linux (X11Apps.PACKAGE) is the one package every Linux app shares; a bare line for it
         // in the file is never a person's choice, only a categoriser run that had to guess one
@@ -60,7 +103,13 @@ public final class LauncherCategoryAssignmentSource
         if (X11Apps.PACKAGE.equals(packageName)) return null;
         LauncherCategoryFile file = file();
         if (file == null) return null;
-        return resolve(file.categoryForPackage(packageName));
+        return resolve(list, file.categoryForPackage(packageName));
+    }
+
+    /** Moves on when the file has changed since it was last asked: a sort, a paste or a hand edit. */
+    public synchronized int fileVersion() {
+        file();
+        return fileVersion;
     }
 
     /** Forces the next read to hit the disk; call after writing the file. */
@@ -82,12 +131,17 @@ public final class LauncherCategoryAssignmentSource
         cachedLastModified = lastModified;
         cachedLength = length;
         loaded = true;
+        fileVersion++;
         if (!categoryFile.isFile()) {
             parsed = null;
             return null;
         }
         try {
             parsed = LauncherCategoryFile.parse(categoryFile);
+            // Sections someone added since the last read become categories, before any line in
+            // them is resolved. Only on a changed file, so a category deleted in the drawer is not
+            // brought back by the next read of a file that still names it.
+            categories.adoptNames(parsed.sectionOrder());
             // Logged once per file change, not per classify() call: this is read for every Linux
             // app on every drawer rebuild, and the file's own mtime/length cache above already
             // limits how often parsing (and so this check) actually runs.
@@ -104,9 +158,8 @@ public final class LauncherCategoryAssignmentSource
     }
 
     @Nullable
-    private static AppDrawerCategory resolve(@Nullable String slug) {
-        if (slug == null) return null;
-        AppDrawerCategory category = AppDrawerCategory.fromSlug(slug.trim());
+    private static AppDrawerCategory resolve(@NonNull AppDrawerCategoryList list, @Nullable String name) {
+        AppDrawerCategory category = list.resolveName(name);
         return category == null || category.synthetic ? null : category;
     }
 }

@@ -3,33 +3,28 @@ package com.termux.app.surfaces;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.place.Element;
-
 import java.util.Collections;
 import java.util.List;
 
 /**
  * Where a long-press opens the surface popup (editor-redesign §3, "Long-press: three targets"), as
- * a pure answer: which of the three targets is under the press, which of the dock's bars it is on,
- * and whether a child under the finger keeps a long-press of its own.
+ * a pure answer: which target is under the press, and whether a child under the finger keeps a
+ * long-press of its own.
  *
  * <pre>
  *   Answer answer = SurfaceLongPressRoute.route(x, y, zones, owners);
- *   if (answer.opensPopup()) ...   // DOCK on the A–Z host's margin, STATUS on bare bar, ...
+ *   if (answer.opensPopup()) ...   // LETTERS on the margin beside Home's letters, ...
  * </pre>
  *
- * <p>The rule table: anywhere on the dock's frame (the apps row, the A–Z and extra-keys strips,
- * between items), anywhere on the status bar, the keyboard's frame and top edge (the band above
- * its top row, the margins beside and under the rows and the gaps between keys; a Floating
- * keyboard's card with its handle row). What keeps its own long-press: app icons
- * (the App menu), extra keys, the A–Z letters (the scrub starts on the touch, so a press on them is
- * already a scrub), keyboard keys (each drawn key's core, {@link #POPUP_KEY_CORE_INSET_DP} inside its edges;
- * not its outer band nor the gaps), and on the status bar the window
- * chips and pinned notifications, which lift or open a menu on a hold. The terminal and Home are
- * no target at all, so their long-presses are never seen here.</p>
+ * <p>The rule table: the margin beside the A–Z letters standing on a side of Home, and the
+ * keyboard's frame and top edge (the band above its top row, the margins beside and under the rows
+ * and the gaps between keys; a Floating keyboard's card with its handle row). What keeps its own
+ * long-press: the letters (the scrub starts on the touch, so a press on them is already a scrub)
+ * and keyboard keys (each drawn key's core, {@link #POPUP_KEY_CORE_INSET_DP} inside its edges; not
+ * its outer band nor the gaps).</p>
  *
- * <p>Zones are given in priority order: the first that holds the point is the target, so a
- * keyboard standing inside the dock's stack is listed before the dock's frame. Every box is in
+ * <p>Zones are given in priority order: the first that holds the point is the target, so the
+ * keyboard, drawn over the letters, is listed before them. Every box is in
  * screen pixels. No views: held by JVM tests.</p>
  */
 public final class SurfaceLongPressRoute {
@@ -43,10 +38,10 @@ public final class SurfaceLongPressRoute {
      */
     public static final float POPUP_KEY_CORE_INSET_DP = 4f;
 
-    /** The three surfaces a long-press can open the popup on. */
+    /** The two surfaces a long-press can open the popup on. */
     public enum Target {
-        DOCK(EditorDoor.POPUP_DOCK, EditorCard.DOCK),
-        STATUS(EditorDoor.POPUP_STATUS, EditorCard.STATUS),
+        /** Home's A–Z letters on a side of the screen: a part of its Dock. */
+        LETTERS(EditorDoor.POPUP_DOCK, EditorCard.DOCK),
         KEYBOARD(EditorDoor.POPUP_KEYBOARD, EditorCard.KEYBOARD);
 
         /** The door the popup's Edit goes through. */
@@ -83,17 +78,6 @@ public final class SurfaceLongPressRoute {
             return !(right > left && bottom > top);
         }
 
-        /**
-         * This box less the band {@code px} tall along its top: the stack container's own top is
-         * laid out at the taller side's rows (the lane slack), and that band is empty air over the
-         * page, not the dock. Never past the bottom.
-         */
-        @NonNull
-        public Box belowTop(float px) {
-            if (!(px > 0f)) return this;
-            return new Box(left, Math.min(bottom, top + px), right, bottom);
-        }
-
         public boolean contains(float x, float y) {
             return !isEmpty() && x >= left && x < right && y >= top && y < bottom;
         }
@@ -111,17 +95,13 @@ public final class SurfaceLongPressRoute {
         }
     }
 
-    /** One surface on screen: what it opens, which of the dock's bars it is, and where. */
+    /** One surface on screen: what it opens, and where. */
     public static final class Zone {
         @NonNull public final Target target;
-        /** The dock's bar ({@link Element#APPS} or {@link Element#AZ}),
-         *  or null for the dock's frame between bars and for the other two targets. */
-        @Nullable public final Element bar;
         @NonNull public final Box box;
 
-        public Zone(@NonNull Target target, @Nullable Element bar, @NonNull Box box) {
+        public Zone(@NonNull Target target, @NonNull Box box) {
             this.target = target;
-            this.bar = bar;
             this.box = box;
         }
     }
@@ -130,7 +110,7 @@ public final class SurfaceLongPressRoute {
     public static final class Answer {
         public static final Answer NONE = new Answer(null, false);
 
-        /** The zone under the press, or null when the press is on none of the three targets. */
+        /** The zone under the press, or null when the press is on none. */
         @Nullable public final Zone zone;
         /** A child under the finger keeps its own long-press, so the popup stays shut. */
         public final boolean childOwns;
@@ -147,11 +127,6 @@ public final class SurfaceLongPressRoute {
         @Nullable
         public Target target() {
             return zone == null ? null : zone.target;
-        }
-
-        @Nullable
-        public Element bar() {
-            return zone == null ? null : zone.bar;
         }
     }
 
@@ -225,21 +200,6 @@ public final class SurfaceLongPressRoute {
     public static boolean stillHolding(float dx, float dy, float slopPx) {
         float slop = Math.max(0f, slopPx);
         return dx * dx + dy * dy <= slop * slop;
-    }
-
-    /**
-     * The element the popup's Hide puts away, the way the card's eye does: the status bar's for
-     * the status bar, the bar pressed on the dock (the apps row from the frame between bars, as
-     * the Dock card's eye does), and null for the keyboard, whose eye switches it off instead.
-     */
-    @Nullable
-    public static Element hides(@NonNull Target target, @Nullable Element bar) {
-        switch (target) {
-            case STATUS: return Element.STATUS;
-            case DOCK: return bar == null ? Element.APPS : bar;
-            case KEYBOARD:
-            default: return null;
-        }
     }
 
     /**

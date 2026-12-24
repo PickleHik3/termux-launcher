@@ -5,15 +5,34 @@
     <string name="first_launch_showcase_name">Welcome</string>
     <string name="first_launch_showcase_continue">Get started</string>
     <string name="first_launch_layout_name">Layout</string>
-    <string name="first_launch_first_time_setup_name">First time setup</string>
-    <string name="first_launch_permissions_name">Permissions</string>
+    <string name="first_launch_terminal_name">Terminal</string>
     <string name="first_launch_getting_around_name">Getting around</string>
-    <string name="first_launch_look_name">Look</string>
+    <string name="first_launch_look_name">Appearance</string>
     <string name="first_launch_done">Done</string>
 
-    <string name="first_launch_look_title">Pick a Look</string>
-    <string name="first_launch_look_line">Every bar, card and window wears it. Tap one to see it above.</string>
+    <string name="first_launch_look_title">Make it yours</string>
     <string name="first_launch_look_line_updater">This replaces the look you have now. Glass, corners and tint start again from the Look you pick. Your wallpaper, pages and layouts stay.</string>
+    <string name="first_launch_look_wallpaper">Blur your wallpaper</string>
+    <string name="first_launch_look_wallpaper_line">Android asks for storage access first. Without it, the bars stay plain.</string>
+    <string name="first_launch_look_font">Font</string>
+    <string name="first_launch_look_text_size">Text size</string>
+    <string name="first_launch_look_text_size_value">Text size · %1$d dp</string>
+    <string name="first_launch_look_font_android">Android monospace</string>
+    <string name="first_launch_look_font_now">The font you have now</string>
+    <string name="first_launch_look_font_download">A sample. The font downloads after setup, %1$s.</string>
+    <string name="first_launch_look_picture">Wallpaper</string>
     <string name="first_launch_look_foot">You can change it any time in Appearance.</string>
-    <string name="first_launch_look_apply">Apply</string>
+
+    <string name="first_launch_review_name">Review</string>
+    <string name="first_launch_review_attention">Needs your attention</string>
+    <string name="first_launch_review_key">Add a key to use the service you picked.</string>
+    <string name="first_launch_review_linux_account">Your Linux needs a username and a password.</string>
+    <string name="first_launch_review_under_way">Under way</string>
+    <string name="first_launch_review_installs">Installs when you finish</string>
+    <string name="first_launch_review_installs_none">Nothing to install</string>
+    <string name="first_launch_review_total">About %1$s to download</string>
+    <string name="first_launch_review_total_at_least">At least %1$s to download</string>
+    <string name="first_launch_review_follow_line">You can use Trmx while these install.</string>
+    <string name="first_launch_review_choices">Your choices</string>
+    <string name="first_launch_review_shell_installs">Trmx setup, with Fish. The terminal open now stays as it is; new ones open in Fish once it is installed.</string>
 </resources>

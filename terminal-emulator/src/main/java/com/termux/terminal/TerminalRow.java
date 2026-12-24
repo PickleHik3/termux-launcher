@@ -187,13 +187,31 @@ public final class TerminalRow {
         return (mHyperlinkIds == null) ? 0 : mHyperlinkIds[column];
     }
 
-    /** Mark every pool id referenced by this row without allocating a side table. */
-    void markUsedHyperlinkIds(boolean[] used) {
-        if (mHyperlinkIds == null) return;
+    /** Mark every pool id referenced by this row; returns how many were not marked before. */
+    int markUsedHyperlinkIds(boolean[] used) {
+        if (mHyperlinkIds == null) return 0;
+        int marked = 0;
         for (int hyperlinkId : mHyperlinkIds) {
-            if (hyperlinkId > TerminalHyperlinks.NO_LINK && hyperlinkId < used.length)
+            if (hyperlinkId > TerminalHyperlinks.NO_LINK && hyperlinkId < used.length && !used[hyperlinkId]) {
                 used[hyperlinkId] = true;
+                marked++;
+            }
         }
+        return marked;
+    }
+
+    /** Make every cell whose link is not in {@code kept} ordinary text, so its id can be issued again. */
+    void dropHyperlinkIdsNotIn(boolean[] kept) {
+        if (mHyperlinkIds == null) return;
+        mStamp++;
+        boolean any = false;
+        for (int column = 0; column < mHyperlinkIds.length; column++) {
+            int hyperlinkId = mHyperlinkIds[column];
+            if (hyperlinkId == TerminalHyperlinks.NO_LINK) continue;
+            if (hyperlinkId < kept.length && kept[hyperlinkId]) any = true;
+            else mHyperlinkIds[column] = TerminalHyperlinks.NO_LINK;
+        }
+        if (!any) mHyperlinkIds = null;
     }
 
     private void setDecorationColor(int column, int color) {
@@ -313,7 +331,14 @@ public final class TerminalRow {
         final char[] sourceChars = (this == line) ? Arrays.copyOf(line.mText, line.mText.length) : line.mText;
         final byte[] sourceWidths = (this == line)
             ? Arrays.copyOf(line.mCharWidths, line.mCharWidths.length) : line.mCharWidths;
+        // Within one row the copy may write over cells it has yet to read, their look included.
+        final long[] sourceStyles = (this == line) ? line.mStyle.clone() : line.mStyle;
+        final int[] sourceDecorations = (this == line && line.mDecorationColors != null)
+            ? line.mDecorationColors.clone() : line.mDecorationColors;
+        final int[] sourceHyperlinks = (this == line && line.mHyperlinkIds != null)
+            ? line.mHyperlinkIds.clone() : line.mHyperlinkIds;
         int latestNonCombiningWidth = 0;
+        boolean droppingHalvedCharacter = false;
         for (int i = x1; i < x2; i++) {
             int codePointStart = i;
             char sourceChar = sourceChars[i];
@@ -324,14 +349,20 @@ public final class TerminalRow {
                 codePoint = ' ';
                 w = 1;
                 startingFromSecondHalfOfWideChar = false;
+                droppingHalvedCharacter = true;
+            } else if (droppingHalvedCharacter) {
+                // What joined onto it, such as a flag's second letter, goes with it.
+                if (w <= 0) continue;
+                droppingHalvedCharacter = false;
             }
             if (w > 0) {
                 destinationX += latestNonCombiningWidth;
                 sourceX1 += latestNonCombiningWidth;
                 latestNonCombiningWidth = w;
             }
-            setChar(destinationX, codePoint, line.getStyle(sourceX1), line.getDecorationColor(sourceX1),
-                line.getHyperlinkId(sourceX1), w, true);
+            setChar(destinationX, codePoint, sourceStyles[sourceX1],
+                sourceDecorations == null ? TextStyle.DECORATION_COLOR_DEFAULT : sourceDecorations[sourceX1],
+                sourceHyperlinks == null ? 0 : sourceHyperlinks[sourceX1], w, true);
         }
     }
 
@@ -396,6 +427,13 @@ public final class TerminalRow {
     }
 
     public void clear(long style) {
+        blank(style);
+        mLineWrap = false;
+        dropKittyPlacements();
+    }
+
+    /** Every cell a plain blank and the mark gone, as {@link #clear} does, with the pictures anchored here left alone. */
+    private void blank(long style) {
         mStamp++;
         Arrays.fill(mText, ' ');
         Arrays.fill(mCharWidths, (byte) 1);
@@ -409,7 +447,31 @@ public final class TerminalRow {
         mHyperlinkIds = null;
         mTextSizes = null;
         mShellIntegrationMark = MARK_NONE;
-        dropKittyPlacements();
+    }
+
+    /**
+     * Cells {@code from} up to {@code to} as plain blanks of one style: what {@link #setChar} with
+     * a space leaves in each of them, without going cell by cell where the row allows it. Blanking
+     * the whole row takes its mark too.
+     */
+    void blankCells(int from, int to, long style) {
+        if (from >= to) return;
+        if (from == 0 && to == mColumns) {
+            blank(style);
+            return;
+        }
+        if (mHasNonOneWidthOrSurrogateChars) {
+            for (int column = from; column < to; column++) setChar(column, ' ', style);
+            return;
+        }
+        // One char of width one for each column, so a column is its own index.
+        mStamp++;
+        Arrays.fill(mText, from, to, ' ');
+        Arrays.fill(mStyle, from, to, style);
+        if (mDecorationColors != null)
+            Arrays.fill(mDecorationColors, from, to, TextStyle.DECORATION_COLOR_DEFAULT);
+        if (mHyperlinkIds != null) Arrays.fill(mHyperlinkIds, from, to, 0);
+        if (mTextSizes != null) Arrays.fill(mTextSizes, from, to, 0);
     }
 
     /**
@@ -503,17 +565,31 @@ public final class TerminalRow {
         setChar(column, codePoint, style, decorationColor, hyperlinkId, 1, true);
     }
 
+    /**
+     * Write a code point that is {@code displayWidth} cells wide here, whatever its own width is:
+     * the first letter of a flag is one cell wide alone and two once the flag is complete.
+     */
+    void setCharOfWidth(int column, int codePoint, long style, int decorationColor, int hyperlinkId,
+                        int displayWidth) {
+        setChar(column, codePoint, style, decorationColor, hyperlinkId, displayWidth, true);
+    }
+
     /** Attach a code point to the existing grapheme without consuming another terminal cell. */
     public void appendCodePointToCell(int column, int codePoint) {
         setChar(column, codePoint, 0, TextStyle.DECORATION_COLOR_DEFAULT, 0, 0, false);
     }
 
+    /** Whether {@link #widenCell} would widen the cell at {@code column}. */
+    boolean canWidenCell(int column) {
+        if (column >= mColumns - 1 || mCharWidths[findStartOfColumn(column)] != 1) return false;
+        // A sized block already owns how many cells it covers; widening would eat its neighbour.
+        return !isTextSizeCell(column) && !isTextSizeCell(column + 1);
+    }
+
     /** Promote a one-cell grapheme to two cells, overwriting the following cell safely. */
     public boolean widenCell(int column) {
+        if (!canWidenCell(column)) return false;
         int start = findStartOfColumn(column);
-        if (mCharWidths[start] != 1 || column >= mColumns - 1) return false;
-        // A sized block already owns how many cells it covers; widening would eat its neighbour.
-        if (isTextSizeCell(column) || isTextSizeCell(column + 1)) return false;
         mStamp++;
         if (wideDisplayCharacterStartingAt(column + 1))
             setChar(column + 1, ' ', mStyle[column + 1]);
@@ -526,9 +602,7 @@ public final class TerminalRow {
         mCharWidths[start] = 2;
         // The cell after this one is gone, so a hint that points at it no longer does.
         mHintColumn = mHintIndex = 0;
-        mStyle[column + 1] = mStyle[column];
-        setDecorationColor(column + 1, getDecorationColor(column));
-        setHyperlinkId(column + 1, getHyperlinkId(column));
+        giveSecondCellTheLookOf(column);
         mHasNonOneWidthOrSurrogateChars = true;
         return true;
     }
@@ -627,6 +701,9 @@ public final class TerminalRow {
                 if (!walked)
                     located = scanForColumn(columnToSet);
             }
+            // It joins the character there, whose style may just have changed on one cell alone.
+            if (updateCellMetadata && columnToSet + 1 < mColumns && mCharWidths[located >> 1] == 2)
+                giveSecondCellTheLookOf(columnToSet);
         } else {
             boolean textMoved = false;
             // Check if we are overwriting the second half of a wide character starting at the previous column:
@@ -651,6 +728,7 @@ public final class TerminalRow {
                     setChar(columnToSet + 1, ' ', style);
                     textMoved = true;
                 }
+                if (updateCellMetadata && columnToSet + 1 < mColumns) giveSecondCellTheLookOf(columnToSet);
             }
             if (textMoved) {
                 located = locateColumn(columnToSet);
@@ -754,7 +832,7 @@ public final class TerminalRow {
             } else {
                 // Overwrite the contents of the next column, which mean we actually remove java characters. Due to the
                 // check at the beginning of this method we know that we are not overwriting a wide char.
-                int newNextNextColumnIndex = newNextColumnIndex + (Character.isHighSurrogate(mText[newNextColumnIndex]) ? 2 : 1);
+                int newNextNextColumnIndex = endOfColumnText(newNextColumnIndex);
                 int nextLen = newNextNextColumnIndex - newNextColumnIndex;
                 // Shift the array leftwards.
                 System.arraycopy(text, newNextNextColumnIndex, text, newNextColumnIndex, mSpaceUsed - newNextNextColumnIndex);
@@ -763,6 +841,17 @@ public final class TerminalRow {
                 mSpaceUsed -= nextLen;
             }
         }
+    }
+
+    /**
+     * A wide character's second cell has its style, decoration color and link. With what stood
+     * there before, a tap on it would miss the link, and the blank left when something narrow takes
+     * the first cell would show the old colors.
+     */
+    private void giveSecondCellTheLookOf(int column) {
+        mStyle[column + 1] = mStyle[column];
+        setDecorationColor(column + 1, getDecorationColor(column));
+        setHyperlinkId(column + 1, getHyperlinkId(column));
     }
 
     private int zeroWidthCodePointsCount(int start, int end) {

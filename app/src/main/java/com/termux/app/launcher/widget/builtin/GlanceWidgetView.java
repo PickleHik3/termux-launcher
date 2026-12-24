@@ -88,7 +88,8 @@ public class GlanceWidgetView extends BuiltinWidgetView {
         if (!isPreview()) return reading.content();
         ZonedDateTime now = ZonedDateTime.now();
         GlanceLayoutPlanner.Words words = reading.words();
-        WeatherWidgetModel sample = WeatherWidgetModel.sample();
+        WeatherWidgetModel sample = WeatherWidgetModel.sample(
+            com.termux.app.statusbar.WeatherController.describe(getContext(), 0));
         long soon = now.toInstant().toEpochMilli() + 40L * 60_000L;
         GlanceLayoutPlanner.Item item = new GlanceLayoutPlanner.Item(
             GlanceLayoutPlanner.Kind.EVENT_SOON,

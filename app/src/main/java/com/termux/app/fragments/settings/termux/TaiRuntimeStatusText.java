@@ -60,7 +60,7 @@ final class TaiRuntimeStatusText {
      * message and the last crash. Empty when none of that applies.
      */
     @NonNull
-    static String brief(@Nullable JSONObject status) {
+    static String brief(@NonNull Context context, @Nullable JSONObject status) {
         JSONObject runtime = runtime(status);
         if (runtime == null) return "";
         StringBuilder body = new StringBuilder();
@@ -75,9 +75,11 @@ final class TaiRuntimeStatusText {
         long keepWarmRemaining = runtime.optLong("keepWarmRemainingMs", 0L);
         long idleRemaining = runtime.optLong("idleUnloadRemainingMs", 0L);
         if (keepWarmRemaining > 0L) {
-            body.append("Kept warm for ").append(formatDuration(keepWarmRemaining)).append('\n');
+            body.append(context.getString(R.string.termux_ai_status_kept_warm,
+                formatDuration(keepWarmRemaining))).append('\n');
         } else if (idleRemaining > 0L) {
-            body.append("Unloads in ").append(formatDuration(idleRemaining)).append('\n');
+            body.append(context.getString(R.string.termux_ai_status_unloads_in,
+                formatDuration(idleRemaining))).append('\n');
         }
         String message = runtime.optString("status", "");
         if (!message.isEmpty()) body.append(message).append('\n');

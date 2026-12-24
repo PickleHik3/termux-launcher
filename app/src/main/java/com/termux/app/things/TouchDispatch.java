@@ -19,15 +19,16 @@ import androidx.annotation.Nullable;
  * differently: a press on one of its things, selected or not, never moves it at once; travel before
  * the hold is a swipe or nothing at all, and only hold then travel carries it (the selection kept
  * when the thing is in it).</li>
+ * <li>A provider that {@link ThingProvider#carriesOnTravel carries on travel} (Edit Dock) waits for
+ * no hold: travel carries the thing at once and selects nothing, and a press let go is a tap.</li>
  * <li>A second finger on a thing whose provider {@link ThingProvider#beginScale scales} it (the
  * widget behind the subject) <b>scales</b> it by how far the fingers stand apart against where they began,
  * pressed, held or already moving (what the move did is kept); the gesture ends when the first
  * finger lifts.</li>
- * <li>A second finger before the gesture moved anything, on a thing that does not scale, watches
- * for a <b>pinch in</b> (the fingers closing to {@link #PINCH_IN_RATIO} of their start apart), the
- * pages view's door.</li>
- * <li>A press on no thing is not claimed ({@link #down} false): it belongs to the screen under edit
- * mode, which still turns pages; its taps reach edit mode as taps on empty space.</li>
+ * <li>A second finger before the gesture moved anything, on a thing that does not scale, ends it:
+ * nothing is selected or moved.</li>
+ * <li>A press on no thing is not claimed ({@link #down} false): let go where it began it is a tap on
+ * the surface there, and anything else is nothing.</li>
  * </ul>
  */
 public final class TouchDispatch {
@@ -45,11 +46,6 @@ public final class TouchDispatch {
         /** Selects {@code thing} alone. */
         void select(@NonNull ThingRegistry.Hit hit);
 
-        /** A tap on {@code thing}: a press let go where it began, before any hold. Selects it, unless the target reads a tap as more. */
-        default void tap(@NonNull ThingRegistry.Hit hit) {
-            select(hit);
-        }
-
         /** Adds {@code thing} to the selection. */
         void add(@NonNull ThingRegistry.Hit hit);
 
@@ -64,9 +60,6 @@ public final class TouchDispatch {
         void size(@NonNull ThingRegistry.Hit hit, float x, float y);
 
         void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled);
-
-        /** Two fingers closed: the pages view's door. */
-        void pinchIn();
 
         /**
          * A second finger came down on {@code hit} (pressed, held or moving): true when its provider
@@ -98,6 +91,11 @@ public final class TouchDispatch {
             return hit.provider.carriesOnHold(hit.thing);
         }
 
+        /** Whether {@code hit}'s provider carries a thing at once as the finger travels ({@link ThingProvider#carriesOnTravel}). */
+        default boolean carriesOnTravel(@NonNull ThingRegistry.Hit hit) {
+            return hit.provider.carriesOnTravel(hit.thing);
+        }
+
         /** The hold fired on {@code hit}: its provider ticks the finger. */
         default void held(@NonNull ThingRegistry.Hit hit) {
             hit.provider.held(hit.thing);
@@ -117,19 +115,18 @@ public final class TouchDispatch {
         }
     }
 
-    /** The share of their starting distance two fingers close to for a pinch in. */
-    public static final float PINCH_IN_RATIO = 0.75f;
-
-    public enum State { IDLE, PRESSED, HELD, MOVING, SIZING, SWIPING, PINCHING, SCALING, SPENT }
+    public enum State { IDLE, PRESSED, HELD, MOVING, SIZING, SWIPING, SCALING, SPENT }
 
     @NonNull private final Target mTarget;
     private final float mSlopPx;
     @NonNull private State mState = State.IDLE;
     @Nullable private ThingRegistry.Hit mHit;
+    /** What is pressed is carried as the finger travels: no hold is timed. */
+    private boolean mTravelCarries;
     private float mDownX;
     private float mDownY;
-    private float mPinchStart;
-    private float mPinchNow;
+    /** How far the fingers stood apart as a scale began, px. */
+    private float mScaleStart;
 
     public TouchDispatch(@NonNull Target target, float slopPx) {
         mTarget = target;
@@ -143,7 +140,7 @@ public final class TouchDispatch {
 
     /** Whether the owner should time a hold now (a press waiting on a thing). */
     public boolean waitsForHold() {
-        return mState == State.PRESSED;
+        return mState == State.PRESSED && !mTravelCarries;
     }
 
     /** A first finger down; true when edit mode claims the gesture. */
@@ -154,9 +151,10 @@ public final class TouchDispatch {
         mHit = hit;
         mDownX = x;
         mDownY = y;
+        mTravelCarries = hit.handle == null && mTarget.carriesOnTravel(hit);
         if (hit.handle != null) {
             mState = mTarget.beginSize(hit, x, y) ? State.SIZING : State.SPENT;
-        } else if (mTarget.isSelected(hit.thing.id) && !mTarget.carriesOnHold(hit)) {
+        } else if (mTarget.isSelected(hit.thing.id) && !mTravelCarries && !mTarget.carriesOnHold(hit)) {
             mState = mTarget.beginMove(hit, x, y) ? State.MOVING : State.PRESSED;
         } else {
             mState = State.PRESSED;
@@ -172,6 +170,11 @@ public final class TouchDispatch {
             case PRESSED:
             case HELD:
                 if (!travelled(x, y)) return;
+                if (mTravelCarries) {
+                    mState = mTarget.beginMove(hit, mDownX, mDownY) ? State.MOVING : State.SPENT;
+                    if (mState == State.MOVING) mTarget.move(hit, x, y);
+                    return;
+                }
                 // Quick travel its provider reads as its own swipe: nothing is selected or moved.
                 if (mState == State.PRESSED && mTarget.beginSwipe(hit, mDownX, mDownY, x, y)) {
                     mState = State.SWIPING;
@@ -203,7 +206,7 @@ public final class TouchDispatch {
 
     /** The hold timeout passed with the finger still down and still. */
     public void hold() {
-        if (mState != State.PRESSED) return;
+        if (!waitsForHold()) return;
         mState = State.HELD;
         if (mHit != null) mTarget.held(mHit);
     }
@@ -214,25 +217,16 @@ public final class TouchDispatch {
         boolean waiting = mState == State.PRESSED || mState == State.HELD;
         if (hit != null && spanPx > 0f && (waiting || mState == State.MOVING) && mTarget.beginScale(hit)) {
             mState = State.SCALING;
-            mPinchStart = spanPx;
-            mPinchNow = spanPx;
-            return;
-        }
-        if (waiting) {
-            mState = State.PINCHING;
-            mPinchStart = spanPx;
-            mPinchNow = spanPx;
+            mScaleStart = spanPx;
+        } else if (waiting) {
+            mState = State.SPENT;
         }
     }
 
     /** The two fingers stand {@code spanPx} apart now. */
     public void span(float spanPx) {
-        if (mState == State.PINCHING) mPinchNow = spanPx;
-        if (mState == State.SCALING && spanPx > 0f && mPinchStart > 0f) {
-            mPinchNow = spanPx;
-            ThingRegistry.Hit hit = mHit;
-            if (hit != null) mTarget.scale(hit, spanPx / mPinchStart);
-        }
+        ThingRegistry.Hit hit = mHit;
+        if (mState == State.SCALING && spanPx > 0f && hit != null) mTarget.scale(hit, spanPx / mScaleStart);
     }
 
     /** The last finger lifted. */
@@ -261,13 +255,11 @@ public final class TouchDispatch {
     private void finish(boolean canceled) {
         ThingRegistry.Hit hit = mHit;
         State state = mState;
-        float pinchStart = mPinchStart;
-        float pinchNow = mPinchNow;
         reset();
         if (hit == null) return;
         switch (state) {
             case PRESSED:
-                if (!canceled) mTarget.tap(hit);
+                if (!canceled) mTarget.select(hit);
                 return;
             case HELD:
                 if (canceled) return;
@@ -288,11 +280,6 @@ public final class TouchDispatch {
             case SCALING:
                 mTarget.endScale(hit, canceled);
                 return;
-            case PINCHING:
-                if (!canceled && pinchStart > 0f && pinchNow <= pinchStart * PINCH_IN_RATIO) {
-                    mTarget.pinchIn();
-                }
-                return;
             default:
         }
     }
@@ -306,7 +293,7 @@ public final class TouchDispatch {
     private void reset() {
         mState = State.IDLE;
         mHit = null;
-        mPinchStart = 0f;
-        mPinchNow = 0f;
+        mTravelCarries = false;
+        mScaleStart = 0f;
     }
 }

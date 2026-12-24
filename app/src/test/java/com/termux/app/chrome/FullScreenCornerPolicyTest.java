@@ -1,7 +1,5 @@
 package com.termux.app.chrome;
 
-import com.termux.app.statusbar.StatusRowKeepOut;
-
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -24,31 +22,28 @@ public class FullScreenCornerPolicyTest {
     private static final int BOX_BOTTOM = SAFE_TOP;
     private static final float E = 0.001f;
 
-    private static StatusRowKeepOut.Screen pong() {
-        return new StatusRowKeepOut.Screen(true, HOLE_LEFT, 0, HOLE_RIGHT, SAFE_TOP, SAFE_TOP,
-            R, R, R, R, StatusRowKeepOut.Mode.AUTO, 0, 0, 100, 11, 63);
+    @Test public void cornerInsetFollowsTheCircle() {
+        assertEquals(100f, FullScreenCornerPolicy.cornerInsetPx(100f, 0f), 1e-4f);
+        assertEquals(100f, FullScreenCornerPolicy.cornerInsetPx(100f, -5f), 1e-4f);
+        // r - sqrt(r² - (r - y)²) at y = 50: 100 - sqrt(7500).
+        assertEquals(100f - (float) Math.sqrt(7500), FullScreenCornerPolicy.cornerInsetPx(100f, 50f),
+            1e-3f);
+        assertEquals(0f, FullScreenCornerPolicy.cornerInsetPx(100f, 100f), 0f);
+        assertEquals(0f, FullScreenCornerPolicy.cornerInsetPx(100f, 140f), 0f);
+        assertEquals(0f, FullScreenCornerPolicy.cornerInsetPx(0f, 0f), 0f);
     }
 
-    /**
-     * Pong's Floating bar in Full screen: 26px in from each side, 79px tall (radius 39.5). It
-     * stood 5px from the top, where the screen's 115px corners cut its own; it now floats 26px
-     * down, the same as from the sides, and its corner arc stays inside the screen's curve.
-     */
-    @Test public void aFloatingBarInFullScreenFloatsOffTheTopAsFromTheSides() {
-        int gap = FullScreenCornerPolicy.floatingEdgeGapPx(true, 5, 26, 39.5f, R);
-        assertEquals(26, gap);
-        // Outside Full screen the system bar holds the edge: the bar keeps its own gap.
-        assertEquals(5, FullScreenCornerPolicy.floatingEdgeGapPx(false, 5, 26, 39.5f, R));
-        // Every point of the corner arc at that gap is inside the screen's curve.
+    /** Every point of a card's corner arc, at the gap the corner asks, is inside the screen's curve. */
+    @Test public void theGapACornerAsksKeepsItsArcInsideTheScreensCurve() {
+        int gap = FullScreenCornerPolicy.cornerClearGapPx(26, 39.5f, R);
+        assertTrue(gap > 5);
         for (int i = 0; i <= 90; i++) {
             double a = Math.toRadians(i);
             double x = 26 + 39.5 - 39.5 * Math.cos(a);
             double y = gap + 39.5 - 39.5 * Math.sin(a);
             assertTrue("arc at " + i + " deg", y + E
-                >= StatusRowKeepOut.cornerInsetPx(R, (float) x));
+                >= FullScreenCornerPolicy.cornerInsetPx(R, (float) x));
         }
-        // At 5px it was not.
-        assertTrue(FullScreenCornerPolicy.cornerClearGapPx(26, 39.5f, R) > 5);
     }
 
     @Test public void aBarHuggingTheSideNeedsTheGapItsCornerAsks() {
@@ -58,25 +53,6 @@ public class FullScreenCornerPolicyTest {
         assertEquals(0, FullScreenCornerPolicy.cornerClearGapPx(0, R, R));
         // No screen radius: nothing to clear.
         assertEquals(0, FullScreenCornerPolicy.cornerClearGapPx(0, 0f, 0f));
-        // Side gap 0, own 5: the corner's need wins over both.
-        assertEquals(115, FullScreenCornerPolicy.floatingEdgeGapPx(true, 5, 0, 0f, R));
-    }
-
-    @Test public void aStatusRowAtTheVeryTopStepsInByTheCornerAtItsTopEdge() {
-        // 115 at the row's top edge, ~6px at its bottom edge (y = 90): the deeper one counts.
-        assertEquals(115f, StatusRowKeepOut.cornerInsetPx(R, 0), E);
-        assertEquals(115f - (float) Math.sqrt(115 * 115 - 25 * 25),
-            StatusRowKeepOut.cornerInsetPx(R, 90), E);
-        StatusRowKeepOut.Answer answer = StatusRowKeepOut.answer(pong(), W, H, 0, 0, W, 90);
-        assertEquals(115, answer.leftInsetPx);
-        assertEquals(115, answer.rightInsetPx);
-    }
-
-    @Test public void theCornersHoldWhateverTheCameraModeIs() {
-        StatusRowKeepOut.Screen off = new StatusRowKeepOut.Screen(false, 0, 0, 0, 0, SAFE_TOP,
-            R, R, R, R, StatusRowKeepOut.Mode.OFF, 0, 0, 100, 11, 63);
-        StatusRowKeepOut.Answer answer = StatusRowKeepOut.answer(off, W, H, 0, 0, W, 90);
-        assertEquals(new StatusRowKeepOut.Answer(115, 115, 0, 0), answer);
     }
 
     @Test public void aKeyboardFrameInTheBottomBandCurvesWithTheScreen() {
@@ -89,8 +65,8 @@ public class FullScreenCornerPolicyTest {
     }
 
     @Test public void theKeyboardClipRaisesOnlyItsBottomCorners() {
-        LiveChromeShape.Clip card = LiveChromeShape.cardClip(40f);
-        LiveChromeShape.Clip raised = LiveChromeShape.atLeast(card, 0f,
+        KeyboardShape.Clip card = KeyboardShape.card(40f);
+        KeyboardShape.Clip raised = KeyboardShape.atLeast(card,
             FullScreenCornerPolicy.bottomCornerRadiusPx(true, 40f, H - 24, H, R));
         assertEquals(40f, raised.topLeft, E);
         assertEquals(40f, raised.topRight, E);
@@ -98,8 +74,8 @@ public class FullScreenCornerPolicyTest {
         assertEquals(115f, raised.bottomRight, E);
         org.junit.Assert.assertTrue(raised.perCorner);
         // A clip already round enough is handed back as it was: the outline stays a round rect.
-        LiveChromeShape.Clip round = LiveChromeShape.cardClip(140f);
-        org.junit.Assert.assertSame(round, LiveChromeShape.atLeast(round, 0f, 115f));
+        KeyboardShape.Clip round = KeyboardShape.card(140f);
+        org.junit.Assert.assertSame(round, KeyboardShape.atLeast(round, 115f));
     }
 
     @Test public void aKeyboardFrameAboveTheBandOrOutsideFullScreenKeepsItsRadius() {
@@ -107,12 +83,6 @@ public class FullScreenCornerPolicyTest {
         assertEquals(40f, FullScreenCornerPolicy.bottomCornerRadiusPx(true, 40f, H - 300, H, R), E);
         assertEquals(40f, FullScreenCornerPolicy.bottomCornerRadiusPx(false, 40f, H - 24, H, R), E);
         assertEquals(40f, FullScreenCornerPolicy.bottomCornerRadiusPx(true, 40f, H - 24, H, 0f), E);
-    }
-
-    @Test public void aPaneAtTheTopWearsTheScreensTopRadius() {
-        assertEquals(115f, FullScreenCornerPolicy.topCornerRadiusPx(true, 28f, 0, R), E);
-        assertEquals(28f, FullScreenCornerPolicy.topCornerRadiusPx(true, 28f, 126, R), E);
-        assertEquals(28f, FullScreenCornerPolicy.topCornerRadiusPx(false, 28f, 0, R), E);
     }
 
     @Test public void aPaneTopUnderTheCutoutStartsItsTextBelowTheBox() {
@@ -141,17 +111,5 @@ public class FullScreenCornerPolicyTest {
             BOX_LEFT, BOX_RIGHT, BOX_BOTTOM));
         assertEquals(0, FullScreenCornerPolicy.paneTextTopInsetPx(false, 0, 0, W,
             BOX_LEFT, BOX_RIGHT, BOX_BOTTOM));
-    }
-
-    @Test public void aWindowBarAtThePanesTopFlowsAroundTheCutoutLikeTheStatusRow() {
-        // The chip row standing at 0..84 across a full-width pane.
-        StatusRowKeepOut.Answer answer = StatusRowKeepOut.answer(pong(), W, H, 0, 0, W, 84);
-        assertEquals(new StatusRowKeepOut.Answer(115, 115, HOLE_LEFT - 11, HOLE_RIGHT + 11),
-            answer);
-        // In the right half of a split (540..1080) the hole is left of the row: no gap, only the
-        // right corner.
-        StatusRowKeepOut.Answer half = StatusRowKeepOut.answer(pong(), W, H, 560, 0, W, 84);
-        assertEquals(0, half.leftInsetPx);
-        assertEquals(115, half.rightInsetPx);
     }
 }

@@ -382,7 +382,7 @@ public final class ClockFaceDrawer {
                 }
                 ClockFaceRenderer current = renderer;
                 if (current == null) return false;
-                current.setFitBudget(width, height, false);
+                current.setFitBudget(width, height);
                 current.draw(canvas, width, height, frame);
                 return current.hasRunningAnimation(frame);
         }

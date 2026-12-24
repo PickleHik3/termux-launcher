@@ -51,32 +51,6 @@ public class GlassEffectGoldenTest {
     }
 
     @Test
-    public void theDocksEffectAsksTheProgramWhatItAlwaysHas() throws IOException {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        View backdrop = new View(activity);
-        DockHost host = new DockHost(backdrop);
-        GlassEffects effects = new GlassEffects(host);
-        effects.buildDockAndRemember(12f, 20f, 1800f, 1060f, 2000f, 48f);
-        note("built");
-        // A key's lens rebuilds the effect from the params remembered; with no shader to make
-        // one, the build is asked again directly.
-        host.lens = true;
-        effects.buildDock(12f, 20f, 1800f, 1060f, 2000f, 48f);
-        note("a key held: its lens");
-        host.lens = false;
-        effects.buildDock(12f, 20f, 1800f, 1060f, 2000f, 48f);
-        note("the key let go");
-        // A finger on the dock lights its glass where it rests, and the light goes when it lifts.
-        effects.touch(300f, 1900f, 0.8f);
-        effects.buildDock(12f, 20f, 1800f, 1060f, 2000f, 48f);
-        note("touched");
-        effects.clearTouch();
-        effects.buildDock(12f, 20f, 1800f, 1060f, 2000f, 48f);
-        note("let go");
-        GlassProgramGoldenTest.assertGolden("glass-effect-dock.txt", mOut.toString());
-    }
-
-    @Test
     public void aLiveSlabsEffectAsksTheProgramWhatItAlwaysHas() throws IOException {
         LiveGlassEffect effect = new LiveGlassEffect(2.75f);
         GlassPose pose = new GlassPose();
@@ -127,53 +101,6 @@ public class GlassEffectGoldenTest {
             }
             if (i < mNoted.size()) mNoted.set(i, now);
             else mNoted.add(now);
-        }
-    }
-
-    /** The activity's side of the dock's effect, with a key that can be held. */
-    private static final class DockHost implements GlassEffects.Host {
-        @NonNull private final View mBackdrop;
-        boolean lens;
-
-        DockHost(@NonNull View backdrop) {
-            mBackdrop = backdrop;
-        }
-
-        @Override public float density() {
-            return 2.75f;
-        }
-
-        @Nullable @Override public View dockBackdrop() {
-            return mBackdrop;
-        }
-
-        @Nullable @Override public GlassRefraction.Look fancierLook() {
-            return TINTED;
-        }
-
-        @Override public float dockCover() {
-            return 0.4f;
-        }
-
-        @Override public void slabSurface(@NonNull float[] out) {
-            out[0] = 6f;
-            out[1] = 0.5f;
-        }
-
-        @Override public boolean keyLensActive() {
-            return lens;
-        }
-
-        @Override public float keyLensIntensity() {
-            return lens ? 0.9f : 0f;
-        }
-
-        @Override public void keyLens(@NonNull float[] out) {
-            out[0] = 200f;
-            out[1] = 1900f;
-            out[2] = 60f;
-            out[3] = 50f;
-            out[4] = 30f;
         }
     }
 }

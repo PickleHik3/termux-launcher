@@ -14,15 +14,13 @@ import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.termux.ai.TaiReadAloud;
 import com.termux.app.notice.AppNotice;
-import com.termux.app.notice.AppNoticeItem;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.R;
-import com.termux.app.SuggestionBarCallback;
+import com.termux.app.TypedSearchListener;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.interact.MessageDialogUtils;
 import com.termux.shared.interact.ShareUtils;
@@ -122,7 +120,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         thread.setDaemon(true);
         return thread;
     });
-    private SuggestionBarCallback mSuggestionBarCallback;
+    private TypedSearchListener mTypedSearchListener;
     private final View.OnFocusChangeListener mTerminalFocusChangeListener;
     private final Handler mKeyChordHandler = new Handler(Looper.getMainLooper());
     private final Runnable mKeyChordTimeout = this::cancelPendingKeyChord;
@@ -144,8 +142,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         mInAppKeyboardController = controller;
     }
 
-    public void setSuggestionBarCallback(SuggestionBarCallback callback) {
-        mSuggestionBarCallback = callback;
+    public void setTypedSearchListener(TypedSearchListener callback) {
+        mTypedSearchListener = callback;
     }
 
     /**
@@ -160,7 +158,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         if (view != null)
             view.setTextSize(
                 mHost.preferences().getFontSize());
-        mHost.requestFlushDockGeometryUpdate();
         if (view != null) {
             view.setKeepScreenOn(mHost.preferences().shouldKeepScreenOn());
             applyCursorTrailPolicy(view);
@@ -294,7 +291,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      */
     @Override
     public void onEmulatorSet() {
-        mHost.requestFlushDockGeometryUpdate();
+        mHost.onPaneResized();
         if (!mTerminalCursorBlinkerStateAlreadySet) {
             // Start terminal cursor blinking if enabled
             // We need to wait for the first session to be attached that's set in
@@ -408,11 +405,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     @Override
-    public void copyModeChanged(boolean copyMode) {
-        // Selection handles and a floating Copy button are the whole interface, and neither says
-        // what the keys do or how to get out; the legend does.
-        mHost.showTerminalModeHint(copyMode ? TerminalModeHintCard.Mode.SELECTION : null);
-    }
+    public void copyModeChanged(boolean copyMode) { }
 
     @SuppressLint("RtlHardcoded")
     @Override
@@ -431,16 +424,16 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // while one is up the stroke belongs to it and not to the shell behind it.
         if (mHost.overlaysConsumeKeyDown(keyCode, e))
             return true;
-        if (mSuggestionBarCallback != null && mHost.shouldProcessSuggestionBarKeyEvent(keyCode)) {
+        if (mTypedSearchListener != null && mHost.typedSearchTakesKey(keyCode)) {
             if (keyCode == KeyEvent.KEYCODE_DEL) {
                 // TerminalView invokes the client before writing the backspace; refresh from the
                 // emulator on the next main-loop turn so deleting '%' removes focus immediately.
                 TerminalView terminalView = mHost.focusedView();
                 if (terminalView != null)
                     terminalView.post(() ->
-                        mSuggestionBarCallback.reloadSuggestionBar(true, false));
+                        mTypedSearchListener.onTypedKey(true, false));
             } else {
-                mSuggestionBarCallback.reloadSuggestionBar(false, keyCode == KeyEvent.KEYCODE_ENTER);
+                mTypedSearchListener.onTypedKey(false, keyCode == KeyEvent.KEYCODE_ENTER);
             }
         }
         if (handleVirtualKeys(keyCode, e, true))
@@ -672,7 +665,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // Several actions change nothing visible on their own - a rename prompt on a pane already
         // named, a layout cycle between two similar layouts - and without the read-out the stroke
         // and a dead key look the same.
-        if (handled)
+        if (handled && !com.termux.launcherctl.LauncherToolRegistry.saysItsState(match.toolName))
             AppNotice.readout(mContext, mContext.getString(R.string.terminal_key_binding_ran,
                 TerminalKeyBindingResolver.displaySequence(match.stroke),
                 bindingDisplayName(match)));
@@ -1110,10 +1103,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 }
             }
         }
-        if (mSuggestionBarCallback != null && mHost.shouldProcessSuggestionBarCodePoint(codePoint, ctrlDown)) {
+        if (mTypedSearchListener != null && mHost.typedSearchTakesCodePoint(codePoint, ctrlDown)) {
             char[] chars = Character.toChars(codePoint);
             if (chars.length == 1) {
-                mSuggestionBarCallback.reloadSuggestionBar(chars[0]);
+                mTypedSearchListener.onTypedChar(chars[0]);
             }
         }
         return false;
@@ -1156,7 +1149,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             view.setTextSize(
                 mHost.preferences().getFontSize());
         }
-        mHost.requestFlushDockGeometryUpdate();
     }
 
     public void changeFontSize(boolean increase) {
@@ -1182,7 +1174,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 if (view != null) view.setTextSize(size);
             }
         }
-        mHost.requestFlushDockGeometryUpdate();
     }
 
     /**
@@ -1194,7 +1185,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             mHost.preferences();
         int compact = FontCompactPolicy.compactSize(prefs.getStoredCompactFontSize(),
             prefs.getFontSize(), prefs.getMinFontSize(), prefs.getMaxFontSize());
-        if (mHost.toggleActivePaneCompact(compact)) mHost.requestFlushDockGeometryUpdate();
+        mHost.toggleActivePaneCompact(compact);
     }
 
     /**
@@ -1384,8 +1375,14 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     public boolean toggleKeyboardTurnedOff() {
         boolean off = !isKeyboardTurnedOff();
         setKeyboardTurnedOff(off);
-        AppNotice.show(mContext, R.drawable.ic_rl_keyboard, mContext.getString(off
-            ? R.string.notice_keyboard_turned_off : R.string.notice_keyboard_turned_on), false);
+        // Off tells how to get it back, which takes a notice's time to read.
+        if (off) {
+            AppNotice.show(mContext, R.drawable.ic_rl_keyboard,
+                mContext.getString(R.string.notice_keyboard_turned_off), false);
+        } else {
+            AppNotice.readout(mContext, R.drawable.ic_rl_keyboard,
+                mContext.getString(R.string.notice_keyboard_turned_on));
+        }
         return !off;
     }
 
@@ -1583,9 +1580,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     /** Show the keyboard-addressable URL/path/hash/line-reference hint picker. */
     public void showHintsOverlay() {
         TerminalSession session = mHost.currentSession();
-        if (session == null) return;
-        String text = ShellUtils.getTerminalSessionTranscriptText(session, true, true);
-        mHost.showHintsOverlay(text == null ? "" : text);
+        if (session == null || session.getEmulator() == null) return;
+        mHost.showHintsOverlay(session.getEmulator().getContent());
     }
 
     /**

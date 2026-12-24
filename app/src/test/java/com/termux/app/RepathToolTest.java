@@ -31,10 +31,10 @@ public class RepathToolTest {
 
     @Test
     public void anUpdateReplacesBothCopiesAndKeepsTheStockDpkgDeb() throws IOException {
-        RepathTool.place(prefix, bytes("tool 1"));
-        RepathTool.divert(prefix, PREFIX, bytes("tool 1"), "installed 1");
+        RepathTool.place(prefix, name -> bytes("tool 1"));
+        RepathTool.divert(prefix, PREFIX, name -> bytes("tool 1"), "installed 1");
 
-        assertTrue(RepathTool.refresh(prefix, "installed 2", () -> bytes("tool 2")));
+        assertTrue(RepathTool.refresh(prefix, "installed 2", name -> bytes("tool 2")));
 
         assertEquals("tool 2", read("libexec/tl-repath/tl-repath"));
         assertEquals("tool 2", read("bin/dpkg-deb"));
@@ -42,12 +42,12 @@ public class RepathToolTest {
         assertEquals("stock dpkg-deb", read("bin/dpkg-deb.distrib"));
         assertEquals(PREFIX + "/bin/dpkg-deb\n" + PREFIX + "/bin/dpkg-deb.distrib\n:\n", read("var/lib/dpkg/diversions"));
         assertFalse("the next start has nothing to do",
-            RepathTool.refresh(prefix, "installed 2", () -> { throw new IOException("read again"); }));
+            RepathTool.refresh(prefix, "installed 2", name -> { throw new IOException("read again"); }));
     }
 
     @Test
     public void aDpkgDebThatWasNeverDivertedIsLeftAlone() throws IOException {
-        assertFalse(RepathTool.refresh(prefix, "installed 2", () -> bytes("tool 2")));
+        assertFalse(RepathTool.refresh(prefix, "installed 2", name -> bytes("tool 2")));
         assertEquals("stock dpkg-deb", read("bin/dpkg-deb"));
     }
 

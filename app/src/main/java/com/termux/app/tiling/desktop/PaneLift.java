@@ -38,8 +38,8 @@ public final class PaneLift {
         /** How far the worn Look lets the floor lift a ground, percent; 0 for none (Clear, Prism). */
         int floorShare();
 
-        /** Whether the app is in its night mode. */
-        boolean night();
+        /** Whether the panes' text is held pale ({@code TerminalSurfacePolicy#holdsPaleInk}). */
+        boolean holdsPaleInk();
     }
 
     @NonNull private final Ground mGround;
@@ -67,8 +67,7 @@ public final class PaneLift {
         // A Look that owns no floor (Clear, Prism) keeps its Opacity: nothing to measure.
         int floorShare = mGround.floorShare();
         if (floorShare <= 0) return lookAlpha;
-        if (!com.termux.app.terminal.TerminalSurfacePolicy.holdsPaleInk(mGround.night()))
-            return lookAlpha;
+        if (!mGround.holdsPaleInk()) return lookAlpha;
         if (frame.getWidth() <= 0 || frame.getHeight() <= 0) {
             redressAfterLayout(frame);
             return lookAlpha;

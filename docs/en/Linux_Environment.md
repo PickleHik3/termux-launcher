@@ -46,7 +46,7 @@ own (below).
 <!-- asked: how do i get sound from linux terminal apps | no sound from linux terminal apps | linux app sound -->
 
 A terminal window, a background task (Termux:Boot, an app's command) and a Linux app from the app
-drawer also get these while **Sound** is on (**Settings › General › Audio**), `pulseaudio` is
+drawer also get these while **Sound** is on (**Settings › Workspace › Audio**), `pulseaudio` is
 installed and you have no PulseAudio setup of your own. A shell over ssh finds the same server
 through the prefix's PulseAudio client file.
 
@@ -106,7 +106,7 @@ sh $"($env.PREFIX)/libexec/termux-launcher/environment" --env | lines | where ($
 
 An app opened from the app drawer, or with `launcherctl linux-app open`, starts from the launcher
 rather than a shell. It gets the variables for the display it opens on, plus the ones below. The
-per-app settings (**Linux apps › Per-app settings**) choose which of them apply.
+per-app settings (**Settings → Workspace → Per app**) choose which of them apply.
 
 ### Display and toolkits
 <!-- asked: how do i force wayland for my gtk app | my qt app opens on x11 instead of wayland | app display backend -->
@@ -145,7 +145,7 @@ its own settings:
 | `MESA_GL_VERSION_OVERRIDE`, `MESA_GLES_VERSION_OVERRIDE`, `MESA_NO_ERROR` | The OpenGL versions the virgl profile reports, and fewer checks. |
 | `MESA_VK_WSI_DEBUG` | `sw` with Turnip under the Wayland display (as for shells, above); `blit` with the wrapper on Mali. |
 | `MESA_VK_WSI_PRESENT_MODE` | `mailbox` with the wrapper on Mali. |
-| `LD_LIBRARY_PATH` | The Mesa add-on's library first, when it matches the installed Mesa. |
+| `LD_LIBRARY_PATH` | The Mesa add-on's libraries first, when the add-on is in use. An add-on from before 26.3.3 is used only with the same Mesa version. |
 
 Start an app from a terminal with `TL_NO_HOST_BUFFERS=1` in front of its command to keep it
 drawing into its own buffers instead of the ones the launcher lends it. That costs the app a copy on every frame; it is for finding out

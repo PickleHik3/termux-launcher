@@ -73,52 +73,15 @@ public final class LinuxWindowRow {
 
     /**
      * Whether a dialog that opens over {@code parentId} takes the keys: the user is in that window
-     * or in another dialog over it, or is in none and the window is in front. A terminal or
-     * another tile the user is in keeps them.
+     * or in another dialog over it. A terminal or another tile the user is in keeps them.
      */
-    public static boolean dialogTakesFocus(long focusedId, long parentId, boolean focusedIsDialogOfParent,
-                                           boolean parentInFront) {
-        if (parentId == 0L) return false;
-        return focusedId == parentId || focusedIsDialogOfParent || focusedId == 0L && parentInFront;
+    public static boolean dialogTakesFocus(long focusedId, long parentId, boolean focusedIsDialogOfParent) {
+        return parentId != 0L && (focusedId == parentId || focusedIsDialogOfParent);
     }
 
     /** Whether a window of {@code windowClass} gets a page of its own in the row. */
     public static boolean ownsPage(int windowClass, long parentId, boolean parentOpen) {
         return placement(windowClass, parentId, parentOpen) == PLACE_ROW;
-    }
-
-    /**
-     * Whether the window bound to the Linux view holds its surface: only while its cell is the
-     * one in front or next to it ({@code LiveNeighbourPolicy}'s reach). Any other window, and a
-     * bound one the wall left further away, gives its buffers back; the compositor keeps its last
-     * frame and repaints it when the surface returns.
-     */
-    public static boolean holdsSurface(boolean bound, int windowCell, int currentCell) {
-        if (!bound || windowCell < 0 || currentCell < 0) return false;
-        return Math.abs(windowCell - currentCell) <= 1;
-    }
-
-    /**
-     * The row place of the terminal window nearest {@code front}, for a "Go to Terminal" from a
-     * Linux window's page ({@code linux[place]} is true for a Linux window); the earlier place
-     * wins a tie. -1 when the row holds no terminal window.
-     */
-    public static int nearestTerminalPlace(int front, @NonNull boolean[] linux) {
-        for (int d = 0; d < linux.length; d++) {
-            int before = front - d;
-            int after = front + d;
-            if (before >= 0 && before < linux.length && !linux[before]) return before;
-            if (after >= 0 && after < linux.length && !linux[after]) return after;
-        }
-        return -1;
-    }
-
-    /**
-     * Where the app's pixels start below the window's top: the status row's room and nothing more.
-     * The window controls live on the window's mark, so no band stands above the app for a tab.
-     */
-    public static int slotTopPx(int topInsetPx) {
-        return Math.max(0, topInsetPx);
     }
 
     /**
@@ -203,14 +166,46 @@ public final class LinuxWindowRow {
         return scale;
     }
 
+    /** Finest step of a scale the host carries (120ths, wp_fractional_scale_v1). */
+    private static final float SCALE_UNITS = 120f;
+
     /**
-     * Whether a window of {@code drawnW} x {@code drawnH} is bigger than its slot of {@code slotW} x
-     * {@code slotH} on either axis, so it is shown whole ({@link #fixedFrame}) instead of filling
-     * the slot. A window that has not drawn yet (0) or a slot not laid out fits.
+     * The scale a Main window draws at in a slot of {@code slotW} x {@code slotH} px, where it would
+     * draw at {@code scale} and its app cannot draw itself smaller than {@code leastW} x
+     * {@code leastH} of its own units (0: unsaid): finer than {@code scale} as far as the app needs to
+     * fit, but not under 1, where some apps stop following; {@link #fitFrame} does the rest.
      */
-    public static boolean overflowsSlot(int slotW, int slotH, int drawnW, int drawnH) {
-        if (slotW <= 0 || slotH <= 0 || drawnW <= 0 || drawnH <= 0) return false;
-        return drawnW > slotW || drawnH > slotH;
+    public static float fitScale(float scale, int leastW, int leastH, int slotW, int slotH) {
+        float fit = scale;
+        if (leastW > 0 && slotW > 0) fit = Math.min(fit, (float) slotW / leastW);
+        if (leastH > 0 && slotH > 0) fit = Math.min(fit, (float) slotH / leastH);
+        if (fit >= scale) return scale;
+        // Down to a step the host carries exactly: rounded up, the app would be a unit too big again.
+        return Math.min(scale, Math.max(1f, (float) Math.floor(fit * SCALE_UNITS) / SCALE_UNITS));
+    }
+
+    /**
+     * The size, into {@code out}, to lay out a Main window's view at in its slot when its app cannot
+     * draw itself smaller than {@code leastW} x {@code leastH} px, and the scale to show the view at:
+     * the slot's own size at 1 when the app fits it, else as much bigger, the same on both axes, as
+     * makes the app fit, so that shown smaller it fills the slot in its true shape. No side is laid
+     * out over {@code maxSide} unless the app needs it: past it a frame is cut, so in a thin slot the
+     * app stands in the slot's middle instead of filling it.
+     */
+    public static float fitFrame(int slotW, int slotH, float leastW, float leastH, int maxSide, @NonNull int[] out) {
+        out[0] = slotW;
+        out[1] = slotH;
+        if (slotW <= 0 || slotH <= 0) return 1f;
+        float over = Math.max(leastW / slotW, leastH / slotH);
+        // Up to a pixel over is a rounding of the scale, not an app that does not fit.
+        if (leastW <= slotW + 1f && leastH <= slotH + 1f) return 1f;
+        out[0] = fitSide(slotW * over, leastW, maxSide);
+        out[1] = fitSide(slotH * over, leastH, maxSide);
+        return 1f / over;
+    }
+
+    private static int fitSide(float side, float least, int maxSide) {
+        return (int) Math.ceil(Math.max(Math.min(side, maxSide), least) - 1e-3f);
     }
 
     /**

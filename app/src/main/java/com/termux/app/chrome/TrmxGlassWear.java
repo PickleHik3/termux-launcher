@@ -565,7 +565,9 @@ public final class TrmxGlassWear {
      * picture is drawn through the physical glass program as the dock's backdrop is
      * ({@link GlassRefraction}, the rim and the bent edge from the shader) and the material lays
      * no rim of its own: one rim. Without it, or where the program cannot run, the picture is
-     * plain and the material draws the rim, as v1's panels wear their Live picture.
+     * plain and the material draws the rim, as v1's panels wear their Live picture. A spec that
+     * draws the ground ({@link GlassStack.Spec#drawsGround}) lays the colour of a Linux window's
+     * keyboard over the picture ({@link BelowOverPicture}); the rest of the ground is in it.
      */
     @NonNull
     public static Drawable overLive(@NonNull GlassSurfaceFactory glass, @NonNull GlassStack.Spec spec,
@@ -583,8 +585,42 @@ public final class TrmxGlassWear {
         }
         Drawable material = GlassStack.build(glass, liveMaterialSpec(spec, program != null),
             density, null);
-        LayerDrawable layers = new LayerDrawable(new Drawable[] {shown, material});
+        LayerDrawable layers;
+        if (spec.drawsGround()) {
+            GroundUnderGlass below = GroundUnderGlass.belowOnly("live");
+            GroundUnderGlass.bind(below, live.surface());
+            layers = new BelowOverPicture(shown, below, material);
+        } else {
+            layers = new LayerDrawable(new Drawable[] {shown, material});
+        }
         return new OutlinedGlass(layers, spec.cornerRadiusPx);
+    }
+
+    /**
+     * A Live glass with the colour of a Linux window's keyboard between its picture and its
+     * material, as {@link GlassStack#build} lays it over a stored frame; the picture is not drawn
+     * where that colour covers it whole ({@link GroundUnderGlass#hidesFrame}).
+     */
+    static final class BelowOverPicture extends LayerDrawable {
+        @NonNull private final GroundUnderGlass mBelow;
+        @NonNull private final Drawable mMaterial;
+
+        BelowOverPicture(@NonNull Drawable picture, @NonNull GroundUnderGlass below,
+                         @NonNull Drawable material) {
+            super(new Drawable[] {picture, below, material});
+            mBelow = below;
+            mMaterial = material;
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            if (!mBelow.hidesFrame()) {
+                super.draw(canvas);
+                return;
+            }
+            mBelow.draw(canvas);
+            mMaterial.draw(canvas);
+        }
     }
 
     /**
@@ -618,15 +654,6 @@ public final class TrmxGlassWear {
     }
 
     /**
-     * A Live picture drawn through the physical glass program, as the dock's backdrop view is
-     * ({@code GlassEffects}): the picture is recorded into a node of its own whose effect is the
-     * program's runtime shader over it, so the rim, the bent edge and the light on it are the
-     * shader's. The node is recorded again on each draw (it holds the picture's blur node by
-     * reference, a handful of operations); the effect is built again only when the bounds move,
-     * since an effect copies the program's uniforms as they are. A software canvas draws the
-     * picture plain.
-     */
-    /**
      * How much smaller than the surface the refraction pass runs: half on each side. The picture
      * under it is the blur at a quarter (LivePicture.SCALE), so nothing of the picture is lost.
      * The pass's offscreen layer, a quarter of the surface's pixels, is counted with the surface's
@@ -643,23 +670,25 @@ public final class TrmxGlassWear {
     }
 
     /**
-     * A Live picture drawn through the physical glass program, as the dock's backdrop view is
-     * ({@code GlassEffects}): the picture is recorded into a node of its own, at
+     * A Live picture drawn through the physical glass program: the picture is recorded into a node of its own, at
      * {@link #REFRACTION_SCALE}, whose effect is the program's runtime shader over it, so the rim,
      * the bent edge and the light on it are the shader's; the node is drawn scaled back up. The
      * node is recorded again on each draw (it holds the picture's blur node by reference, a
-     * handful of operations); the effect is built again only when the bounds move, since an
-     * effect copies the program's uniforms as they are. A software canvas draws the picture plain.
+     * handful of operations); the effect is built again only when the bounds or the
+     * glass's top move (each frame of a Dock changing height), since an effect copies the program's
+     * uniforms as they are. A software canvas draws the picture plain.
      */
     @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
-    static final class RefractedPicture extends Drawable implements Drawable.Callback {
+    static final class RefractedPicture extends Drawable implements Drawable.Callback,
+            ScreenCurve.Curved, GlassTop.Topped, GlassEdge.Edged, GlassCorner.Rounded {
         @NonNull private final Drawable mPicture;
         @NonNull private final GlassRefraction.Program mProgram;
         @NonNull private final android.graphics.RenderNode mNode =
             new android.graphics.RenderNode("trmx-glass-bend");
-        private final float mRadiusPx;
+        private final float mDensity;
+        private float mRadiusPx;
         private final int mSeams;
-        private final float mReachPx;
+        private float mReachPx;
         @NonNull private final GlassRefraction.Look mLook;
         @NonNull private final float[] mRim = new float[4];
         private int mNodeWidth;
@@ -671,10 +700,10 @@ public final class TrmxGlassWear {
                          int seams) {
             mPicture = picture;
             mProgram = program;
-            mRadiusPx = radiusPx / REFRACTION_SCALE;
+            mDensity = density / REFRACTION_SCALE;
             mSeams = seams;
-            mReachPx = GlassRefraction.seamReachPx(look, density / REFRACTION_SCALE, mRadiusPx);
             mLook = look;
+            setRadius(radiusPx / REFRACTION_SCALE);
             program.setLook(look);
             picture.setCallback(this);
         }
@@ -685,13 +714,77 @@ public final class TrmxGlassWear {
             mNodeWidth = (bounds.width() + REFRACTION_SCALE - 1) / REFRACTION_SCALE;
             mNodeHeight = (bounds.height() + REFRACTION_SCALE - 1) / REFRACTION_SCALE;
             mNode.setPosition(0, 0, mNodeWidth, mNodeHeight);
+            makeEffect();
+        }
+
+        private float mCurveBend;
+        @NonNull private final float[] mCurveRect = new float[4];
+
+        @Override
+        public void setScreenCurve(float bend, float left, float top, float right, float bottom) {
+            float[] r = mCurveRect;
+            if (bend == mCurveBend && (bend == 0f
+                || (r[0] == left && r[1] == top && r[2] == right && r[3] == bottom))) return;
+            mCurveBend = bend;
+            r[0] = left;
+            r[1] = top;
+            r[2] = right;
+            r[3] = bottom;
+            makeEffect();
+            invalidateSelf();
+        }
+
+        /** The rim's top edge below the bounds' own, surface px ({@link GlassTop}). */
+        private int mTopPx;
+
+        @Override
+        public void setGlassTopPx(int topPx) {
+            if (mTopPx == topPx) return;
+            mTopPx = topPx;
+            makeEffect();
+            invalidateSelf();
+        }
+
+        private void setRadius(float radiusPx) {
+            mRadiusPx = radiusPx;
+            mReachPx = GlassRefraction.seamReachPx(mLook, mDensity, radiusPx);
+        }
+
+        @Override
+        public void setCornerRadiusPx(float radiusPx) {
+            if (mRadiusPx == radiusPx / REFRACTION_SCALE) return;
+            setRadius(radiusPx / REFRACTION_SCALE);
+            makeEffect();
+            invalidateSelf();
+        }
+
+        private float mEdgeOut = GlassEdge.AS_DRESSED;
+
+        @Override
+        public void setEdgeOut(float share) {
+            if (mEdgeOut == share) return;
+            mEdgeOut = share;
+            makeEffect();
+            invalidateSelf();
+        }
+
+        /** The effect copies its uniforms: made again as the bounds, the top, the edge, the corner or the curve moves. */
+        private void makeEffect() {
             if (mNodeWidth <= 0 || mNodeHeight <= 0) return;
-            GlassRefraction.rimRect(mRim, 0f, 0f, mNodeWidth, mNodeHeight, mReachPx, mSeams);
+            GlassRefraction.rimRect(mRim, 0f, mTopPx / (float) REFRACTION_SCALE, mNodeWidth, mNodeHeight, mReachPx, mSeams,
+                mEdgeOut);
             // The program is the surface's, shared with whatever picture replaced this one
             // (KeptPrograms): every uniform the effect copies is this picture's own.
             mProgram.setLook(mLook);
             mProgram.setRect(mRim[0], mRim[1], mRim[2], mRim[3],
                 GlassRefraction.rectRadiusPx(mRim[0], mRim[1], mRim[2], mRim[3], mRadiusPx));
+            // A curved picture reads past the node at the corners, which holds nothing there: the
+            // samples are held to its edge.
+            if (mCurveBend > 0f) mProgram.setFrameSize(mNodeWidth, mNodeHeight);
+            else mProgram.setFrameUnbounded();
+            float s = REFRACTION_SCALE;
+            mProgram.setCurve(mCurveBend, mCurveRect[0] / s, mCurveRect[1] / s, mCurveRect[2] / s,
+                mCurveRect[3] / s);
             mNode.setRenderEffect(mProgram.effect());
         }
 
@@ -770,7 +863,8 @@ public final class TrmxGlassWear {
      * event or a landed frame swaps the picture without the owner dressing again.
      */
     public static final class SwappingGlass extends DrawableWrapper
-            implements UnderLight.Lit, GlassCorner.Rounded {
+            implements UnderLight.Lit, GlassCorner.Rounded, ScreenCurve.Curved, GlassTop.Topped,
+            GlassEdge.Edged {
         /** The light beneath ({@link UnderLight}), handed to every glass this one shows. */
         private int mUnderColour;
         private float mUnderStrength;
@@ -790,6 +884,9 @@ public final class TrmxGlassWear {
             if (glass != null) {
                 glass.setBounds(bounds);
                 if (mCornerPx >= 0f) GlassCorner.apply(glass, mCornerPx);
+                if (mCurveBend > 0f) ScreenCurve.apply(glass, mCurveBend, mCurveRect);
+                if (mTopPx != 0) GlassTop.apply(glass, mTopPx);
+                if (mEdgeOut != GlassEdge.AS_DRESSED) GlassEdge.apply(glass, mEdgeOut);
                 lights = UnderLight.apply(glass, mUnderColour, mUnderStrength);
                 if (mOnLightsChanged != null) UnderLight.watch(glass, mGlassChanged);
             }
@@ -820,6 +917,40 @@ public final class TrmxGlassWear {
             Runnable listener = mOnLightsChanged;
             if (listener != null) listener.run();
         };
+
+        /** The screen effect's curve as last set, kept across a swap of the picture. */
+        private float mCurveBend;
+        @NonNull private final float[] mCurveRect = new float[4];
+
+        @Override
+        public void setScreenCurve(float bend, float left, float top, float right, float bottom) {
+            mCurveBend = bend;
+            mCurveRect[0] = left;
+            mCurveRect[1] = top;
+            mCurveRect[2] = right;
+            mCurveRect[3] = bottom;
+            ScreenCurve.apply(getDrawable(), bend, mCurveRect);
+        }
+
+        /** The rim's top as last set, kept across a swap of the picture. */
+        private int mTopPx;
+
+        @Override
+        public void setGlassTopPx(int topPx) {
+            if (mTopPx == topPx) return;
+            mTopPx = topPx;
+            GlassTop.apply(getDrawable(), topPx);
+        }
+
+        /** Where the edge stands as last set, kept across a swap of the picture. */
+        private float mEdgeOut = GlassEdge.AS_DRESSED;
+
+        @Override
+        public void setEdgeOut(float share) {
+            if (mEdgeOut == share) return;
+            mEdgeOut = share;
+            GlassEdge.apply(getDrawable(), share);
+        }
 
         /** The outline's corner as last set, kept across a swap of the picture; -1 until set. */
         private float mCornerPx = -1f;

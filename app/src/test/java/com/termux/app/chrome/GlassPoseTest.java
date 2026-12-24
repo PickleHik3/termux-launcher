@@ -9,7 +9,6 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 
 import com.termux.app.launcher.home.HomePageTransition;
-import com.termux.app.wall.WallPageTransition;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -76,12 +75,6 @@ public class GlassPoseTest {
                     GlassPose.read(slab, read);
                     String at = effect + " at " + position + (turning ? "" : " (band)");
                     assertTrue(at, owned.same(read));
-                    // The wall poses its pages through the same effect.
-                    WallPageTransition.pose(effect, position * WIDTH, WIDTH, turning, t);
-                    apply(page, t);
-                    GlassPose.of(t, owned);
-                    GlassPose.read(slab, read);
-                    assertTrue("wall " + at, owned.same(read));
                 }
             }
         }

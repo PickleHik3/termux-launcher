@@ -98,11 +98,6 @@ public class LinuxLayerPolicyTest {
     }
 
     @Test
-    public void aSettledOpaqueMainWindowAloneMayPromote() {
-        assertTrue(LinuxLayerPolicy.mayPromote(allowed()));
-    }
-
-    @Test
     public void everyNoWins() {
         LinuxLayerPolicy.Inputs in;
         in = allowed(); in.switchOn = false; assertFalse(LinuxLayerPolicy.mayPromote(in));

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="surface_popup_edit">Editar</string>
+    <string name="surface_popup_hide">Ocultar</string>
+    <string name="surface_popup_a11y_pane">Menú de %1$s</string>
+    <string name="app_menu_edit_dock">Editar Dock</string>
+    <string name="app_menu_remove_from_dock">Quitar del Dock</string>
+    <string name="app_menu_hidden">%s oculta</string>
+    <string name="app_menu_hide_from_frequent">Ocultar de aquí</string>
+</resources>

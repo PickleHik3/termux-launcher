@@ -256,12 +256,12 @@ final class DockEditorLook {
         LinearLayout.LayoutParams params = segment
             ? new LinearLayout.LayoutParams(0, dp(context, TOUCH_DP), 1f)
             : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(context, TOUCH_DP));
-        params.rightMargin = dp(context, 4);
         // A word shrinks to its room, at any font scale; segment chips may shrink further.
         com.termux.app.editmode.ChipFit.apply(chip, segment ? SEGMENT_MIN_SP : CHIP_MIN_SP, 14);
         // Chips line up by their boxes: a shrunk word's baseline would push its chip down, cut by the row.
         controls.setBaselineAligned(false);
-        controls.addView(chip, params);
+        com.termux.app.editmode.ChipFit.even(controls, false);
+        com.termux.app.editmode.ChipFit.add(controls, chip, params, dp(context, 4));
         return chip;
     }
 

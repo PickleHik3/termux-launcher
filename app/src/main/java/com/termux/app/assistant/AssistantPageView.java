@@ -12,7 +12,6 @@ import com.termux.app.page.Page;
 import com.termux.app.page.PageHost;
 import com.termux.app.page.PageKind;
 import com.termux.app.page.Rest;
-import com.termux.app.terminal.PaneBorderStyle;
 import com.termux.app.terminal.PaneContentFrame;
 import com.termux.app.terminal.PaneGlass;
 import com.termux.app.terminal.PaneGlassBackdropView;
@@ -178,7 +177,7 @@ public class AssistantPageView extends PaneContentFrame
             look == null ? null : look.widgetPolarity());
         AssistantUi.Palette dressed = AssistantInk.onSide(themePalette, dark);
         setPaneShape(radiusPx, true);
-        if (slab) rim.apply(this, true, radiusPx, PaneBorderStyle.lone(), look);
+        if (slab) rim.apply(this, true, radiusPx, look);
         else rim.clear(this);
         measureInk(look, slab, dark, radiusPx, dressed);
         if (!AssistantInk.same(palette, dressed)) {
@@ -200,27 +199,6 @@ public class AssistantPageView extends PaneContentFrame
     /** {@code attached} is false from onDetachedFromWindow, where the view still reads attached. */
     private void syncLiveGlass(boolean attached) {
         skin.syncLive(glass, slabWorn, attached && isShown(), liveBlurDp);
-    }
-
-    /**
-     * Holds the chat and the Chats list {@code rowPx} below the card's top, where the status bar
-     * stands as the thin row in the card (PaneRowPolicy.pageRoomPx, the room a Terminal's top
-     * pane holds); the glass and the veil keep the whole card. Compares first: a layout only on a
-     * change.
-     */
-    @Override
-    public void setStatusRowPx(int rowPx) {
-        super.setStatusRowPx(rowPx);
-        holdBelowRow(chat, statusRowPx());
-        holdBelowRow(chats, statusRowPx());
-    }
-
-    private static void holdBelowRow(@Nullable View view, int roomPx) {
-        if (view == null || !(view.getLayoutParams() instanceof MarginLayoutParams)) return;
-        MarginLayoutParams params = (MarginLayoutParams) view.getLayoutParams();
-        if (params.topMargin == roomPx) return;
-        params.topMargin = roomPx;
-        view.setLayoutParams(params);
     }
 
     /**
@@ -465,7 +443,6 @@ public class AssistantPageView extends PaneContentFrame
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        rim.cancel();
         skin.unwatchSystem();
         // Detached: the frame is put down and the slab gives its entry back; the next attach
         // dresses it again.

@@ -38,17 +38,10 @@ public enum FrameStep {
     /**
      * The bottom stack's writer: the container's translation and clip, the rows' and the glass
      * slab's sink and cut, the keyboard's clip, the bands under it and the plank's tilt, written
-     * from the stack's scene after the chrome commit has written the stack's structure. Its owned
+     * from the keyboard's scene after the chrome commit has written its structure. Its owned
      * properties are on the guards.
      */
     STACK,
-
-    /**
-     * The top stack's writer: the status bar host's ride, the strip behind the system bar, the
-     * window chips' slide and the top band's blend, written from {@code TopStackScene}. Its owned
-     * properties are on the guards.
-     */
-    TOP_STACK,
 
     /**
      * The Home exit's tick (ADR 0034): the group's alpha and scale, written once a frame by
@@ -79,7 +72,9 @@ public enum FrameStep {
     LINUX_LAYER,
 
     /**
-     * The Wallpaper tint's holes ({@code GroundStripView#followHoles}): armed while the tint is in
+     * What stands under the Workspace: the screen effect's tint of the wallpaper
+     * ({@code RetroVeilView#followBehind}) and the Wallpaper tint's holes
+     * ({@code GroundStripView#followHoles}): armed while either is in
      * sight on a Workspace, it reads where the windows stand before every drawn frame and redraws
      * the tint only when one moved, before the glass commit records what Live glass shows. Never
      * asks for a frame: at rest it costs nothing.

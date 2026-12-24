@@ -39,7 +39,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.termux.R;
 import com.termux.app.chrome.surface.PhysicalSurface;
 import com.termux.app.chrome.surface.PhysicalSurfaceViews;
-import com.termux.app.statusbar.SystemStatsCardView;
+import com.termux.app.statusbar.KernelProcessName;
 import com.termux.app.statusbar.TopPaneFeed;
 import com.termux.app.statusbar.TopPaneMediaState;
 import com.termux.app.statusbar.WeatherIconDrawable;
@@ -149,6 +149,12 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
 
         /** The More page opened or closed: the processes are listed only while it is open. */
         default void onProcesses(boolean open) { }
+
+        /** Whether the weather waits for the phone's location to be allowed. */
+        default boolean weatherNeedsLocation() { return false; }
+
+        /** The Weather tab's button was tapped: Android may ask for the location now. */
+        default void onAllowLocation() { }
     }
 
     @NonNull private final Listener mListener;
@@ -174,6 +180,10 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
     @NonNull private final RamPage mRam;
     @NonNull private final BatteryPage mBattery;
     @NonNull private final WeatherPage mWeather;
+    /** What the Weather tab shows until the location it needs is allowed. */
+    @NonNull private final View mWeatherAsk;
+    /** There is a forecast to show, however old: it is never hidden behind the offer. */
+    private boolean mWeatherKnown;
     @NonNull private final MorePage mMore;
     @NonNull private final StatusMediaPanel mMedia;
     @Nullable private Drawable mMediaIcon;
@@ -227,6 +237,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             mPages.addView(page, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
         }
+        mWeatherAsk = weatherAsk(context);
+        mPages.addView(mWeatherAsk, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
         mPages.addView(mMore.root, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT, Gravity.TOP));
         // Concentric with the card: its corner less the padding the art stands in by.
@@ -726,6 +739,27 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         }
     }
 
+    /** What the location is for, then the button that asks for it. */
+    @NonNull
+    private View weatherAsk(@NonNull Context context) {
+        LinearLayout page = page(context);
+        page.setGravity(Gravity.CENTER_VERTICAL);
+        TextView words = text(context, 14f, mSpec.ink);
+        words.setSingleLine(false);
+        words.setText(R.string.weather_card_location_ask);
+        page.addView(words, matchWrap(0f));
+        TextView button = text(context, 14f, mAccent);
+        button.setText(R.string.weather_card_allow_location);
+        button.setGravity(Gravity.CENTER);
+        button.setMinHeight(px(48f));
+        button.setBackground(box(WASH_ALPHA, EDGE_ALPHA));
+        button.setForeground(PhysicalSurfaceViews.rowStateLayer(context, mSpec));
+        button.setFocusable(true);
+        button.setOnClickListener(v -> mListener.onAllowLocation());
+        page.addView(button, matchWrap(GAP_DP));
+        return page;
+    }
+
     /** The Weather tab: now with its sky, today's high and low, the hours ahead, the place and the humidity. */
     private final class WeatherPage {
         @NonNull final LinearLayout root;
@@ -848,9 +882,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             boolean known = page.sky >= 0;
             sky.setVisibility(known ? VISIBLE : INVISIBLE);
             if (known) skyArt.set(WeatherIcons.forCode(page.sky, page.skyDay), WeatherIcons.Set.FILLED, palette);
-            StatusPopoverPage.Stat note = page.note;
             StatusPopoverPage.Stat feels = page.foot[0];
-            String words = note == null || note.value == null ? "" : note.value;
+            String words = known ? com.termux.app.statusbar.WeatherController.describe(context, page.sky) : "";
             String feelsShown = feels.value;
             setText(condition, feelsShown == null ? words : words.isEmpty()
                 ? label(feels) + " " + feelsShown
@@ -870,7 +903,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
                 hourArt[i].set(WeatherIcons.forCode(hour.code, hour.day), WeatherIcons.Set.FILLED, palette);
                 setText(hourTemps[i], hour.temperature);
                 hourCells[i].setContentDescription(time + ", "
-                    + com.termux.app.statusbar.WeatherController.describe(hour.code) + ", " + hour.temperature);
+                    + com.termux.app.statusbar.WeatherController.describe(getContext(), hour.code) + ", " + hour.temperature);
             }
             StatusPopoverPage.Stat placeStat = page.extra;
             setText(place, placeStat == null ? DASH : shownValue(placeStat));
@@ -1043,7 +1076,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             Name name;
             String app = row.kernel ? null : appLabel(row.name);
             if (row.kernel) {
-                name = new Name(SystemStatsCardView.friendlyKernelName(row.name), false);
+                name = new Name(KernelProcessName.friendly(row.name), false);
             } else if (app != null) {
                 name = new Name(app, true);
             } else {
@@ -1557,7 +1590,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         show(mCpu.root, !mMoreOpen && mTab == ReadingKind.CPU);
         show(mRam.root, !mMoreOpen && mTab == ReadingKind.RAM);
         show(mBattery.root, mTab == ReadingKind.BATTERY);
-        show(mWeather.root, mTab == ReadingKind.WEATHER);
+        boolean ask = !mWeatherKnown && mListener.weatherNeedsLocation();
+        show(mWeather.root, mTab == ReadingKind.WEATHER && !ask);
+        show(mWeatherAsk, mTab == ReadingKind.WEATHER && ask);
         show(mMore.root, mMoreOpen);
         int mediaShown = media ? VISIBLE : GONE;
         if (mMedia.getVisibility() != mediaShown) mMedia.setVisibility(mediaShown);
@@ -1570,6 +1605,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
 
     private void refresh() {
         refreshReadings();
+        // The location may have been allowed since.
+        showPage();
         refreshMedia();
     }
 
@@ -1582,7 +1619,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         mCpu.bind(StatusPopoverPage.of(ReadingKind.CPU, details, mFahrenheit, hour, now));
         mRam.bind(StatusPopoverPage.of(ReadingKind.RAM, details, mFahrenheit, hour, now));
         mBattery.bind(StatusPopoverPage.of(ReadingKind.BATTERY, details, mFahrenheit, hour, now));
-        mWeather.bind(StatusPopoverPage.of(ReadingKind.WEATHER, details, mFahrenheit, hour, now));
+        StatusPopoverPage weather = StatusPopoverPage.of(ReadingKind.WEATHER, details, mFahrenheit, hour, now);
+        mWeatherKnown = weather.sky >= 0;
+        mWeather.bind(weather);
         if (mMoreOpen) mMore.bind(mTab, mDetails);
     }
 
@@ -1633,6 +1672,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         TopPaneFeed.removeObserver(this);
         // The card is kept between openings: it lets go of the art and the playback until shown again.
         mMedia.clear();
+        // The app may be updated before it opens again.
+        mMediaIcon = null;
+        mMediaIconPackage = null;
         super.onDetachedFromWindow();
     }
 
@@ -1704,7 +1746,6 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             case CHARGE_RATE: return R.string.status_popover_charge_rate;
             case POWER_SOURCE: return R.string.status_popover_power_source;
             case NOW: return R.string.status_popover_now;
-            case CONDITION: return R.string.status_popover_condition;
             case HIGH_LOW: return R.string.status_popover_high_low;
             case FEELS_LIKE: return R.string.status_popover_feels_like;
             case HUMIDITY: return R.string.status_popover_humidity;

@@ -398,4 +398,30 @@ public class CommandPaletteTrmxSetTest {
         assertEquals(1, byName.size());
         assertEquals("Build box", byName.get(0).title);
     }
+
+    @Test
+    public void thePhonesSettingsAreNamedApartFromTrmxs() {
+        Context context = RuntimeEnvironment.getApplication();
+        org.robolectric.util.ReflectionHelpers.setStaticField(CommandPaletteTrmxSet.class,
+            "sAndroidSettings", java.util.Optional.of(
+                new android.content.ComponentName("com.android.settings", "Main")));
+        try {
+            LauncherAppEntry settings =
+                new LauncherAppEntry(new AppRef("com.android.settings", "Main"), "Settings", null);
+            for (String typed : new String[] {"settings", "android set"}) {
+                List<String> titles = new ArrayList<>();
+                for (CommandPaletteFilter.Entry entry : CommandPaletteTrmxSet.rankSearch(context,
+                    Arrays.asList(android("Notes"), settings), typed, false,
+                    CommandPaletteRanking.actionCandidates(Collections.singletonList(
+                        action("app.open_settings", "Trmx settings")), typed),
+                    NO_USAGE, NO_USAGE, NO_MEMORY, NONE_OPEN, Collections.emptyMap(), NO_LIMIT,
+                    new HashMap<>())) titles.add(entry.title);
+                assertEquals(typed, "Android Settings", titles.get(0));
+                if (typed.equals("settings")) assertTrue(titles.contains("Trmx settings"));
+            }
+        } finally {
+            org.robolectric.util.ReflectionHelpers.setStaticField(CommandPaletteTrmxSet.class,
+                "sAndroidSettings", null);
+        }
+    }
 }

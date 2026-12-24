@@ -59,14 +59,6 @@ public class TerminalActionDispatcherSignalsTest {
         dispatcher.detach(host);
     }
 
-    @Test
-    public void theSignalToolsAreHandled() {
-        assertTrue(TerminalActionDispatcher.handles("shell.notify"));
-        assertTrue(TerminalActionDispatcher.handles("shell.progress"));
-        assertTrue(TerminalActionDispatcher.handles("clipboard.write"));
-        assertTrue(TerminalActionDispatcher.handles("clipboard.read"));
-    }
-
     // --- progress ---
 
     @Test
@@ -194,6 +186,16 @@ public class TerminalActionDispatcherSignalsTest {
         assertEquals(400, dispatcher.execute("clipboard.write", new JSONObject()).getInt("_statusCode"));
     }
 
+    /** Android takes only so much in one clip, so a longer text is cut; the answer says so. */
+    @Test
+    public void clipboardWriteAnswersWithWhatTheClipboardHolds() throws JSONException {
+        String text = new String(new char[150_000]).replace('\0', 'x');
+        JSONObject result = dispatcher.execute("clipboard.write", new JSONObject().put("text", text));
+        assertTrue(result.toString(), result.getBoolean("ok"));
+        assertEquals(clipboardText().length(), result.getInt("length"));
+        assertTrue(result.toString(), result.getBoolean("truncated"));
+    }
+
     @Test
     public void clipboardReadFollowsTheOsc52Rules() throws JSONException {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(FakeTerminalHost.testContext(), false);
@@ -271,7 +273,7 @@ public class TerminalActionDispatcherSignalsTest {
             return panes.get(id);
         }
 
-        @Override public void scheduleWindowBarRefresh() {
+        @Override public void scheduleHeaderRefresh() {
             windowBarRefreshes++;
         }
     }

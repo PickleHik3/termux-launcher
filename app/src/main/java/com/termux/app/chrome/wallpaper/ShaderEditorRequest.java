@@ -19,7 +19,7 @@ import java.lang.ref.WeakReference;
  *
  * <pre>
  *   AppearanceEditorEntry.shaderIntent(context, id, true);   // the notification's side
- *   if (ShaderEditorRequest.send(value)) resumeWallpaper();   // the launcher's side
+ *   if (ShaderEditorRequest.send(value)) openEditModeWallpaper(null);   // the launcher's side
  * </pre>
  */
 public final class ShaderEditorRequest {

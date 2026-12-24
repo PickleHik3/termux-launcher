@@ -65,7 +65,7 @@ public final class EditModeSearch {
         for (EditModeControls.Control control : EditModeControls.all()) {
             entries.add(new SettingsSearchIndex.Entry(strings.apply(control.titleRes), wordsOf(control.id),
                 trail + SettingsSearchIndex.PATH_SEPARATOR + strings.apply(cardTitle(control.card)),
-                EditModeDoor.screenOf(control.card.name()), control.id, SettingsTree.Section.APPEARANCE));
+                EditModeDoor.screenOf(EditModeDoor.extraOf(control)), control.id, SettingsTree.Section.APPEARANCE));
         }
         return entries;
     }

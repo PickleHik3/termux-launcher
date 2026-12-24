@@ -10,9 +10,6 @@
     <string name="shared_user_label">&TERMUX_APP_NAME; ユーザ</string>
     <string name="permission_run_command_label">コマンドを &TERMUX_APP_NAME; 環境で実行する</string>
     <string name="bootstrap_installer_body">bootstrapパッケージをインストール中…</string>
-    <string name="bootstrap_error_title">bootstrapがインストールできませんでした</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; はbootstrapパッケージのインストールができませんでした。</string>
-    <string name="bootstrap_error_abort">中断</string>
     <string name="bootstrap_error_try_again">再試行</string>
     <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; はプライマリユーザのみ実行できます。
 \nbootstrapバイナリは &TERMUX_APP_NAME; のもつ $PREFIX パスがハードコードされコンパイルされており、他のパス配下ではインストールできません:

@@ -43,6 +43,30 @@ from the drawer opens on [the Linux display](X11_Display.md).
 launcherctl launch whatsapp
 ```
 
+## action
+<!-- asked: how do I go to a workspace from a script | launcherctl action says needs_user | run command palette action from shell -->
+
+```text
+launcherctl action list [--json]
+launcherctl action run <id> [NAME=VALUE...]
+```
+
+Runs what the command palette runs, by id: go Home or to a Workspace, open the app drawer, Overview,
+edit mode or Settings, change the focused pane's size. `list` prints one action per line, separated by
+tabs: its id, its name in the palette, and `NAME=` for each value it takes. The launcher has to be on
+screen.
+
+Not every action is open to a script. Closing a pane, pasting, copying or sharing a terminal's text,
+dictation, restarting the phone and a few more are refused with `needs_user`: pick those in the
+palette yourself. New panes and windows are refused too, since [`pane open`](#pane) and
+[`window open`](#window) do that and give the script a pane of its own.
+
+```sh
+launcherctl action run wall.widgets       # Home
+launcherctl action run workspace.go.2
+launcherctl action list | grep -i drawer
+```
+
 ## pane
 <!-- asked: how do I open a new terminal pane | I cannot write to a pane I did not open | list open panes -->
 
@@ -180,6 +204,8 @@ launcherctl clipboard paste
 Writes or reads the Android clipboard, the one the terminal, the keyboard, the display and every
 app share. `copy` works whether or not the launcher is on screen. `paste` only answers while the
 launcher is on screen and **Settings → Workspace → Clipboard → Let programs read the clipboard** is on.
+The clipboard holds 102,400 characters; `copy` keeps the start of a longer text and answers
+`"truncated": true`.
 
 ```sh
 git diff | launcherctl clipboard copy
@@ -482,7 +508,7 @@ reads the active network again now. With a private DNS host set in Android, the 
 8.8.8.8 instead of the network's servers and `dns` says so.
 
 ## Termux:API commands on top of launcherctl
-<!-- asked: how do I install termux api shims | tlstore refuses because termux-api is installed | install termux api shims -->
+<!-- asked: how do I install termux api shims | tlstore refuses because the Termux:API app is installed | install termux api shims -->
 
 The tlstore item `termux-api-shims` puts the familiar Termux:API commands in `~/.local/bin`, built
 on these commands, so scripts written for Termux:API run without the Termux:API app:
@@ -499,5 +525,5 @@ on these commands, so scripts written for Termux:API run without the Termux:API 
 | `termux-volume` | `volume` |
 | `termux-wallpaper` | `wallpaper set` |
 
-Install them with `tlstore install termux-api-shims`; tlstore refuses while the real `termux-api`
-package is installed. See [Tlstore](Tlstore.md#termux-api-commands).
+Install them with `tlstore install termux-api-shims`; tlstore refuses while the Termux:API
+app is installed. See [Tlstore](Tlstore.md#termux-api-commands).

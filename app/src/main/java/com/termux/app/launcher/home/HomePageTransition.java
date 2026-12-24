@@ -4,9 +4,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * How a page moves while a swipe turns it (Settings › General › Page transition): Home's pages,
- * and the wall's — the seam between Home and the Terminal and the Terminal's windows
- * ({@code WallPageTransition}). Both pages travel together: the swipe carries the page on
+ * How a page of Home moves while a swipe turns it (no setting offers the choice now). Both pages
+ * travel together: the swipe carries the page on
  * screen away while the page the finger is heading for comes in from the side in step with it,
  * each posed by the same effect at its own place, and on release the pair settles on the target
  * page (or back). Every effect is a pure function of where a page stands, so the drag, the

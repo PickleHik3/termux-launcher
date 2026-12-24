@@ -9,7 +9,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.termux.ai.TaiLoadBudget;
-import com.termux.app.AnimationSpeed;
 import com.termux.app.fragments.settings.termux.TaiGpuName;
 import com.termux.app.x11.X11GpuProbe;
 
@@ -18,14 +17,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * How capable this phone is, as the setup wizard pre-selects its Power, AI and Panes choices.
+ * How capable this phone is, as the first launch decides what it starts with ({@link SetupState}).
  * {@link #decide} is pure; {@link #read} is the thin Android reader.
  *
  * <p>Thresholds (the spec's "Device detection and tiers"):
  * <ul>
  * <li>LOW: RAM under 4.5 GB; or a GPU / SoC on the virgl freeze tables of
  *     {@link X11GpuProbe} (Mali-G52, MT6768); or a SoC on the short low list below.</li>
- * <li>HIGH: RAM of 8 GB or more and not LOW.</li>
+ * <li>HIGH: RAM of 8 GB or more, not LOW, and a GPU that is not {@link #modestGpu}.</li>
  * <li>MID: everything else.</li>
  * </ul>
  * The RAM is the phone's advertised class (an "8 GB" phone reports about 7.4 GB of total memory),
@@ -49,61 +48,10 @@ final class DeviceTier {
     /** Exynos 850, and the 1xxx line up to the 1280. */
     private static final Pattern EXYNOS = Pattern.compile("exynos\\s*-?(\\d{3,4})");
 
+    private static final Pattern ADRENO = Pattern.compile("adreno\\D*(\\d{3})");
+    private static final Pattern MODEST_MALI = Pattern.compile("mali-(t\\d|g(31|51|52|57)(?!\\d))");
+
     private DeviceTier() {}
-
-    /** What the reader found. */
-    static final class Detected {
-        @NonNull final String model;
-        final long ramBytes;
-        @Nullable final String gpu;
-        @NonNull final Tier tier;
-
-        Detected(@NonNull String model, long ramBytes, @Nullable String gpu, @NonNull Tier tier) {
-            this.model = model;
-            this.ramBytes = ramBytes;
-            this.gpu = gpu;
-            this.tier = tier;
-        }
-    }
-
-    /** What a tier pre-selects. Updaters keep their stored values instead. */
-    static final class Defaults {
-        final boolean ai;
-        final boolean fancierGlass;
-        final boolean parallax;
-        final boolean lazy;
-        final boolean lowMemory;
-        @NonNull final String animationSpeed;
-        final boolean autotiling;
-
-        Defaults(boolean ai, boolean fancierGlass, boolean parallax,
-                 boolean lazy, boolean lowMemory, @NonNull String animationSpeed,
-                 boolean autotiling) {
-            this.ai = ai;
-            this.fancierGlass = fancierGlass;
-            this.parallax = parallax;
-            this.lazy = lazy;
-            this.lowMemory = lowMemory;
-            this.animationSpeed = animationSpeed;
-            this.autotiling = autotiling;
-        }
-    }
-
-    @NonNull
-    static Defaults defaults(@NonNull Tier tier) {
-        switch (tier) {
-            case LOW:
-                return new Defaults(false, false, false, true, true,
-                    AnimationSpeed.SLOWER, true);
-            case MID:
-                return new Defaults(true, true, true, false, false,
-                    AnimationSpeed.NORMAL, true);
-            case HIGH:
-            default:
-                return new Defaults(true, true, true, false, false,
-                    AnimationSpeed.NORMAL, true);
-        }
-    }
 
     /**
      * @param ramBytes the phone's RAM class in bytes, 0 when unknown
@@ -123,7 +71,21 @@ final class DeviceTier {
         for (String bad : X11GpuProbe.knownFreezePlatforms())
             if (platform.contains(bad)) return Tier.LOW;
         if (onLowList(platform)) return Tier.LOW;
-        return ramBytes >= HIGH_RAM_BYTES ? Tier.HIGH : Tier.MID;
+        return ramBytes >= HIGH_RAM_BYTES && !modestGpu(renderer) ? Tier.HIGH : Tier.MID;
+    }
+
+    /**
+     * The GPUs of budget phones, however much RAM they come with: Adreno below 630 and the 702,
+     * Mali-T, G31, G51, G52 and G57, and PowerVR before the DXT series.
+     */
+    private static boolean modestGpu(@NonNull String renderer) {
+        Matcher adreno = ADRENO.matcher(renderer);
+        if (adreno.find()) {
+            int number = Integer.parseInt(adreno.group(1));
+            return number < 630 || number == 702;
+        }
+        return MODEST_MALI.matcher(renderer).find()
+            || renderer.contains("powervr") && !renderer.contains("dxt");
     }
 
     private static boolean onLowList(@NonNull String platform) {
@@ -144,7 +106,7 @@ final class DeviceTier {
      */
     @NonNull
     @WorkerThread
-    static Detected read(@NonNull Context context, boolean withGpu) {
+    static Tier read(@NonNull Context context, boolean withGpu) {
         long total = 0L;
         ActivityManager manager = context.getSystemService(ActivityManager.class);
         if (manager != null) {
@@ -155,7 +117,6 @@ final class DeviceTier {
         String soc = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Build.SOC_MODEL != null
             ? Build.SOC_MODEL : "";
         String gpu = withGpu ? TaiGpuName.get() : null;
-        String model = Build.MODEL == null ? "" : Build.MODEL;
-        return new Detected(model, total, gpu, decide(total, soc, Build.HARDWARE, gpu));
+        return decide(total, soc, Build.HARDWARE, gpu);
     }
 }

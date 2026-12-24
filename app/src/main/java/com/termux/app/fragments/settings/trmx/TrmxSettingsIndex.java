@@ -11,6 +11,7 @@ import com.termux.app.fragments.settings.SettingsSearchIndex;
 import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.R;
 import com.termux.app.terminal.keybind.ActionBindings;
+import com.termux.shared.termux.settings.registry.FontSizeSettingsAdapter;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
@@ -50,7 +51,8 @@ final class TrmxSettingsIndex {
                     SettingDeclaration declaration = registry.declaration(item.id);
                     if (declaration == null) continue;
                     entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
-                        declaration.title, declaration.summary + " " + String.join(" ",
+                        TrmxSettingWords.name(context, declaration),
+                        TrmxSettingWords.line(context, declaration) + " " + String.join(" ",
                         declaration.phrases), trail, group, declaration.id, null, null));
                 } else if (item.kind == TrmxSettingsTree.Item.Kind.LINK) {
                     entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.LINK,
@@ -72,8 +74,17 @@ final class TrmxSettingsIndex {
                 }
             }
         }
-        // Tips, the one row of System that is no declared setting (#443).
+        // Setup progress and Tips, the rows of System that are no declared setting (#529, #443).
         if (TrmxSettings.shows(context, TrmxSettingsTree.Group.SYSTEM)) {
+            entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
+                context.getString(R.string.setup_progress_title), null,
+                context.getString(TrmxSettingsTree.Group.SYSTEM.titleRes),
+                TrmxSettingsTree.Group.SYSTEM, TrmxSettingsTree.SETUP_PROGRESS_KEY, null, null));
+            entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
+                context.getString(R.string.setup_rerun_title),
+                context.getString(R.string.setup_rerun_summary),
+                context.getString(TrmxSettingsTree.Group.SYSTEM.titleRes),
+                TrmxSettingsTree.Group.SYSTEM, TrmxSettingsTree.SETUP_AGAIN_KEY, null, null));
             entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
                 context.getString(R.string.tips_settings_title),
                 context.getString(R.string.tips_settings_summary),
@@ -128,9 +139,10 @@ final class TrmxSettingsIndex {
         for (SettingsSearchIndex.Entry control : EditModeSearch.all(context)) {
             // A setting Settings has a row for is found there once, not again as edit mode's control.
             if (control.key != null && TrmxSettings.shows(context, control.key)) continue;
+            if (FontSizeSettingsAdapter.FONT_SIZE.equals(control.key)) continue;
             String card = EditModeDoor.extraOf(control.screenClass);
             boolean door = control.key == null && EditModeDoor.AT_REST.equals(card);
-            String trail = homeOff && EditModeController.Card.HOME.name().equals(card)
+            String trail = homeOff && EditModeDoor.cardOf(card) == EditModeController.Card.HOME
                 ? context.getString(R.string.trmx_settings_home_off_note, control.breadcrumb)
                 : control.breadcrumb;
             entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.EDIT_MODE, control.title,

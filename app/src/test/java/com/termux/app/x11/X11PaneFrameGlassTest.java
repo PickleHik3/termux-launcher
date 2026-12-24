@@ -115,6 +115,23 @@ public class X11PaneFrameGlassTest {
         assertEquals(View.GONE, mask.getVisibility());
     }
 
+    /** The window's frame wears the glass, rim and corners; the page's own stood under the title bar. */
+    @Test
+    public void inAWindowThePageWearsNoDressOfItsOwn() {
+        X11PaneFrame page = page(activity());
+        page.applyStyle(new Style(true));
+        page.joinWindow();
+        assertPlain(page);
+        page.applyStyle(new Style(true));
+        assertPlain(page);
+    }
+
+    private static void assertPlain(X11PaneFrame page) {
+        assertEquals("rim", null, page.getForeground());
+        assertEquals("glass", View.GONE, page.findViewById(R.id.x11_pane_glass).getVisibility());
+        assertEquals("corners", View.GONE, page.findViewById(R.id.x11_pane_corner_mask).getVisibility());
+    }
+
     /**
      * With the glass off but the border preference on, the page still wears its frame line — the
      * plain stroke, rounded to the same radius, with the arcs that round the surface — so the

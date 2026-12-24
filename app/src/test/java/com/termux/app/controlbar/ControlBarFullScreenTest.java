@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -14,6 +15,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.RelativeLayout;
 
 import androidx.annotation.NonNull;
@@ -47,6 +49,8 @@ public class ControlBarFullScreenTest {
     private Place front = Place.workspace(1);
     private final java.util.List<Boolean> changes = new java.util.ArrayList<>();
     private ControlBar bar;
+    @Nullable private Drawable glass;
+    private final java.util.List<View> letGo = new java.util.ArrayList<>();
 
     @Before public void setUp() {
         activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -288,6 +292,40 @@ public class ControlBarFullScreenTest {
         assertTrue(handleShown());
     }
 
+    /** They came back a keyboard handle too tall, their last row under the Dock, until the pass after. */
+    @Test public void leavingFullScreenGivesTheWorkspacesTheirHeightInOnePass() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 0);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { layout.setFullScreen(full); }
+            @Override public boolean surfaceOpen() { return false; }
+            @Override public boolean reducedMotion() { return true; }
+        });
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        assertTrue(bar.keyboardHandleShown());
+        int height = workspaces.getHeight();
+
+        enterFullScreen();
+        layout.sync();
+        lay(host);
+        assertTrue(workspaces.getHeight() > height);
+        fullScreen = false;
+        bar.onFrontChanged();
+        lay(host);
+        assertEquals(height, workspaces.getHeight());
+    }
+
     /**
      * The palette in the bar's glass (control bar refinement, wave 3): the bar's bounds grow over
      * the palette's height and the panes keep their size; they follow the bar's room once it
@@ -382,6 +420,106 @@ public class ControlBarFullScreenTest {
     }
 
     /**
+     * pong 12-23: the bar leaves the keyboard's peek card behind as it hides, and the handle was
+     * carried down with it, off the bottom of the screen.
+     */
+    @Test public void inFullScreenTheHandleIsDrawnClearOfAndroidsGesture() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 48);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        LayoutHost gestures = new LayoutHost() {
+            @Override public int keptBottomPx() { return 0; }
+            @Override public int gestureBottomPx() { return 84; }
+        };
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, gestures);
+        host.addView(bar.view(), layout.firstParams());
+        View handle = bar.handleView();
+        host.addView(handle, layout.handleParams());
+        bar.onFrontChanged();
+        assertTrue(bar.keyboardHandleShown());
+        for (int i = 0; i < 2; i++) { layout.sync(); lay(host); }
+        layout.ride(0f);
+        int height = workspaces.getHeight();
+        int growth = layout.fullScreenGrowthPx();
+        assertTrue("the bar's room", growth > 0);
+
+        fullScreen = true;
+        bar.onFrontChanged();
+        layout.setFullScreen(true);
+        lay(host);
+        layout.ride(0f);
+        assertEquals("told ahead as it comes out", height + growth, workspaces.getHeight());
+        assertTrue(handleShown());
+        assertEquals("the handle's foot stands on Android's gesture", host.getHeight() - 84,
+            handle.getBottom() + handle.getTranslationY(), 0.5f);
+
+        // Left and entered again: laid out at the same place, with nothing drawn or laid out to say so.
+        fullScreen = false;
+        bar.onFrontChanged();
+        layout.setFullScreen(false);
+        lay(host);
+        layout.ride(0f);
+        fullScreen = true;
+        bar.onFrontChanged();
+        layout.setFullScreen(true);
+        lay(host);
+        assertEquals("and the second time", host.getHeight() - 84,
+            handle.getBottom() + handle.getTranslationY(), 0.5f);
+    }
+
+    /** emulator 12-23: the keyboard put away in full screen left the handle where the keyboard had held it. */
+    @Test public void theHandleComesDownWithTheKeyboardInFullScreen() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 700);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        KeyboardHost keyboard = new KeyboardHost(600);
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+        host.addView(bar.view(), layout.firstParams());
+        View handle = bar.handleView();
+        host.addView(handle, layout.handleParams());
+        keyboard.downLaidOutPx = 600;
+        layout.sync();
+        lay(host);
+        host.getViewTreeObserver().dispatchOnGlobalLayout();
+        fullScreen = true;
+        bar.onFrontChanged();
+        layout.setFullScreen(true);
+        layout.ride(600f);
+        lay(host);
+        host.getViewTreeObserver().dispatchOnGlobalLayout();
+        float down = handle.getBottom() + handle.getTranslationY();
+
+        keyboard.shown = true;
+        keyboard.downLaidOutPx = 0;
+        layout.sync();
+        layout.ride(0f);
+        lay(host);
+        host.getViewTreeObserver().dispatchOnGlobalLayout();
+        assertEquals("over the keyboard", down - 600, handle.getBottom() + handle.getTranslationY(), 0.5f);
+
+        // The last frame of the fall is drawn, and the pass after it lays the handle out down there.
+        keyboard.shown = false;
+        keyboard.downLaidOutPx = 600;
+        layout.ride(600f);
+        layout.sync();
+        lay(host);
+        host.getViewTreeObserver().dispatchOnGlobalLayout();
+        assertEquals("back at the foot", down, handle.getBottom() + handle.getTranslationY(), 0.5f);
+    }
+
+    /**
      * 12-16: a trip to Home and back resized every pane (office: 46 rows on a Workspace, 44 after
      * Home, whose Dock is taller). The Workspaces keep the room a Workspace's Dock leaves them
      * while Home is in front; Home's pages end on Home's own.
@@ -420,7 +558,8 @@ public class ControlBarFullScreenTest {
         lay(host);
         assertTrue(bar.homeInFront());
         assertTrue("Home's Dock is not a Workspace's", bar.view().getHeight() != workspaceBar);
-        assertTrue("Home's pages end on Home's own Dock", layout.pageTopInsetPx(0, false) != workspacePages);
+        assertEquals("Home's pages stood on Home's own Dock all along, out of sight",
+            layout.pageTopInsetPx(0, false), workspacePages);
         assertEquals("the Workspaces keep their size on Home", height, workspaces.getHeight());
         int homePages = layout.pageTopInsetPx(0, false);
         bar.setPalette(600f);
@@ -439,6 +578,285 @@ public class ControlBarFullScreenTest {
         assertFalse(bar.homeInFront());
         assertEquals("and back on the Workspace", height, workspaces.getHeight());
         assertEquals("not one resize on the trip", 0, resized[0]);
+    }
+
+    /** Home's Dock thicker than a Workspace's, as three rows against one. */
+    private void thickHome() {
+        com.termux.app.controlbar.dock.DockLayouts set = com.termux.app.controlbar.dock.DockLayoutDefaults.sets(
+            false, StatusPlacement.TOP, false, false);
+        com.termux.app.controlbar.dock.DockLayoutKind kind = com.termux.app.controlbar.dock.DockLayoutKind.HOME;
+        List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>(set.of(kind).rows());
+        com.termux.app.controlbar.dock.DockRow last = rows.get(rows.size() - 1);
+        rows.add(last);
+        rows.add(last);
+        bar.setDockLayouts(set.with(kind, new com.termux.app.controlbar.dock.DockLayout(rows)));
+        bar.onFrontChanged();
+    }
+
+    /** Sideways the Docks are rails of their own widths: a trip Home moves neither place's pages. */
+    @Config(qualifiers = "w800dp-h360dp-land-mdpi")
+    @Test public void sidewaysATripHomeAndBackMovesNoPane() {
+        SideTrip trip = new SideTrip(800, 360);
+        int width = trip.workspaces.getWidth();
+        int beside = trip.beside[1];
+        assertEquals("they end at the rail", bar.view().getLeft(), trip.workspaces.getRight());
+        front = Place.home(0);
+        int rail = bar.view().getWidth();
+        trip.pass();
+        assertTrue("Home's rail is not a Workspace's", bar.view().getWidth() != rail);
+        assertEquals("the Workspaces keep their width", width, trip.workspaces.getWidth());
+        assertEquals("Home's pages stood clear of Home's rail all along", beside, trip.beside[1]);
+        assertEquals(800 - bar.view().getLeft(), beside);
+    }
+
+    /** Turned on its side on Home, the Workspaces take a Workspace's room there, a full-screen one all of it. */
+    @Test public void turnedOnHomeTheWorkspacesStandAsTheNextVisitFindsThem() {
+        for (boolean full : new boolean[] {false, true}) {
+            front = Place.workspace(1);
+            org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h800dp-port-mdpi");
+            SideTrip trip = new SideTrip(360, 800);
+            trip.layout.setFullScreen(full);
+            trip.pass();
+            front = Place.home(0);
+            trip.layout.setFullScreen(false);
+            trip.pass();
+
+            org.robolectric.RuntimeEnvironment.setQualifiers("w800dp-h360dp-land-mdpi");
+            trip.width = 800;
+            trip.height = 360;
+            trip.pass();
+            assertTrue("sideways, on Home", bar.homeInFront() && bar.form().isRail());
+            int width = trip.workspaces.getWidth();
+            int height = trip.workspaces.getHeight();
+            front = Place.workspace(1);
+            trip.layout.setFullScreen(full);
+            trip.pass();
+            assertEquals("full " + full, width, trip.workspaces.getWidth());
+            assertEquals("full " + full, height, trip.workspaces.getHeight());
+            trip.layout.setFullScreen(false);
+            trip.host.removeView(bar.view());
+        }
+    }
+
+    /** A wide screen's Home has a rail where its Workspaces have a row: each keeps to its own. */
+    @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    @Test public void onAWideScreenTheFirstVisitMovesNoPane() {
+        front = Place.home(0);
+        SideTrip trip = new SideTrip(1280, 800);
+        assertTrue("a rail on Home", bar.form().isRail());
+        int width = trip.workspaces.getWidth();
+        int height = trip.workspaces.getHeight();
+        int beside = trip.beside[1];
+        com.termux.app.tiling.KeyboardFold.Reserve reserve = trip.reserve;
+        front = Place.workspace(1);
+        trip.pass();
+        assertFalse("a row on a Workspace", bar.form().isRail());
+        assertEquals(width, trip.workspaces.getWidth());
+        assertEquals(height, trip.workspaces.getHeight());
+        assertEquals("a folded one keeps the room a row's tabs take", reserve, trip.reserve);
+        assertEquals("Home's pages stay beside its rail", beside, trip.beside[1]);
+        assertTrue(beside > 0 && trip.layout.besideHomePages());
+    }
+
+    /** Workspaces, stack and Dock in one host, laid out as the activity does. */
+    private final class SideTrip {
+        final RelativeLayout host = new RelativeLayout(activity);
+        final View workspaces = new View(activity);
+        final int[] beside = {-1, -1};
+        int width, height;
+        final ControlBarLayout layout;
+        com.termux.app.tiling.KeyboardFold.Reserve reserve;
+
+        SideTrip(int width, int height) {
+            this.width = width;
+            this.height = height;
+            thickHome();
+            View stack = new View(activity);
+            host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+            RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 0);
+            stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+            host.addView(stack, stackParams);
+            bar.view().setId(View.generateViewId());
+            layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost() {
+                @Override public void pagesBesideBar(int leftPx, int rightPx) {
+                    beside[0] = leftPx;
+                    beside[1] = rightPx;
+                }
+                @Override public void foldReserveChanged(
+                        @NonNull com.termux.app.tiling.KeyboardFold.Reserve told) {
+                    reserve = told;
+                }
+            });
+            host.addView(bar.view(), layout.firstParams());
+            lay(host, width, height);
+            pass();
+        }
+
+        void pass() {
+            bar.onFrontChanged();
+            for (int i = 0; i < 2; i++) {
+                layout.sync();
+                lay(host, width, height);
+            }
+        }
+    }
+
+    /**
+     * pong 12-23: a lone terminal lost two rows in the middle of the first slide, when the title
+     * line's place under a Workspace's row was first known.
+     */
+    @Test public void onHomeTheTitleLineIsToldWhereAWorkspacesRowWillPutIt() {
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP,
+            false, false));
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        root.addView(layer);
+        bar.attachTopBar(layer);
+        bar.setTitleLineHeightPx(40);
+        final java.util.List<android.graphics.Rect> told = new java.util.ArrayList<>();
+        bar.setTitleLineListener((band, corner, atBottom) -> { if (!atBottom) told.add(band); });
+        front = Place.home(0);
+        bar.onFrontChanged();
+        View decor = activity.getWindow().getDecorView();
+        lay(decor);
+        decor.getViewTreeObserver().dispatchOnGlobalLayout();
+        assertFalse("told while Home is in front", told.isEmpty());
+        android.graphics.Rect ahead = told.get(told.size() - 1);
+        told.clear();
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        lay(decor);
+        decor.getViewTreeObserver().dispatchOnGlobalLayout();
+        for (android.graphics.Rect band : told) assertEquals("the first visit finds it there", ahead, band);
+    }
+
+    /**
+     * A window that landed bare gives its own title to the line in that frame, told before the line's
+     * share of the screen is; one that comes in with a move fades in, as the bar does.
+     */
+    @Test public void aTitleTakenOverFromItsPaneShowsWithoutAFade() {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        root.addView(layer);
+        bar.attachTopBar(layer);
+        bar.setTitleLineHeightPx(40);
+        View decor = activity.getWindow().getDecorView();
+        bar.onFrontChanged();
+        bar.followTitleLine(0f, false);
+        lay(decor);
+        decor.getViewTreeObserver().dispatchOnGlobalLayout();
+        TitleLineView line = find(decor, TitleLineView.class);
+        assertNotNull(line);
+        TitleLine.Content title = new TitleLine.Content() {
+            @Override public void drawLine(@androidx.annotation.NonNull android.graphics.Canvas canvas,
+                                           @androidx.annotation.NonNull View on, int bandTopPx, int ink) { }
+            @Override public boolean wantsAttention() { return false; }
+            @Override public void watchLine(@androidx.annotation.Nullable View on) { }
+        };
+        for (boolean atOnce : new boolean[] {true, false}) {
+            bar.setTitleLine(java.util.Collections.singletonList(title), false, atOnce);
+            bar.followTitleLine(1f, false);
+            assertEquals("shown", View.VISIBLE, line.getVisibility());
+            assertEquals("at once " + atOnce, atOnce ? 1f : 0f, line.getAlpha(), 0f);
+            bar.setTitleLine(java.util.Collections.<TitleLine.Content>emptyList(), false, true);
+            bar.followTitleLine(0f, false);
+            assertFalse("gone at once", line.getVisibility() == View.VISIBLE);
+        }
+        // Told so while it shows already, it changes nothing: the next move away fades as ever.
+        for (int i = 0; i < 2; i++) {
+            bar.setTitleLine(java.util.Collections.singletonList(title), false, true);
+            bar.followTitleLine(1f, false);
+        }
+        bar.followTitleLine(0f, false);
+        assertEquals("fades out", View.VISIBLE, line.getVisibility());
+    }
+
+    @androidx.annotation.Nullable private static <T extends View> T find(View view, Class<T> type) {
+        if (type.isInstance(view)) return type.cast(view);
+        if (!(view instanceof ViewGroup)) return null;
+        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+            T found = find(((ViewGroup) view).getChildAt(i), type);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /**
+     * pong 12-23: after a start on Home the Workspaces stood on Home's taller Dock, so the first
+     * slide to one resized every pane (31 rows to 33) in the middle of the move.
+     */
+    @Test public void theFirstVisitAfterAStartOnHomeResizesNoWorkspace() {
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        front = Place.home(0);
+        bar.onFrontChanged();
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 100);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        layout.sync();
+        lay(host);
+        layout.sync();
+        lay(host);
+        assertTrue(bar.homeInFront());
+        int homeBar = bar.view().getHeight();
+        int height = workspaces.getHeight();
+
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        assertFalse(bar.homeInFront());
+        assertTrue("Home's Dock is not a Workspace's", bar.view().getHeight() != homeBar);
+        assertEquals("the Workspaces stood at their own size from the start", height, workspaces.getHeight());
+    }
+
+    /** Going Home leaves full screen before the bar's rows say Home; nothing rides again after. */
+    @Test public void homesDockStandsOnItsOwnFloorAfterAFullScreenWorkspace() {
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 48);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        host.addView(bar.handleView(), layout.handleParams());
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { layout.setFullScreen(full); }
+            @Override public boolean reducedMotion() { return true; }
+            @Override public boolean surfaceOpen() { return false; }
+        });
+        front = Place.home(0);
+        bar.onFrontChanged();
+        for (int i = 0; i < 2; i++) { layout.sync(); lay(host); }
+        layout.ride(0f);
+        float before = bar.view().getBottom() + bar.view().getTranslationY();
+
+        front = Place.workspace(1);
+        fullScreen = true;
+        bar.onFrontChanged();
+        lay(host);
+        front = Place.home(0);
+        fullScreen = false;
+        bar.onFrontChanged();
+        assertTrue(bar.homeInFront());
+        assertEquals("Home's Dock is drawn where it stood", before,
+            bar.view().getBottom() + bar.view().getTranslationY(), 0.5f);
     }
 
     /**
@@ -539,6 +957,45 @@ public class ControlBarFullScreenTest {
         lay(host);
         assertEquals("the Workspaces stood where the keyboard was going", full, workspaces.getHeight());
         assertEquals("one resize into full screen", 1, resized[0]);
+    }
+
+    /** The panes start on their way with the keyboard's first frame: they are told the room before it is laid out. */
+    @Test public void theRoomTheKeyboardTakesAndGivesIsToldAheadAsItIsLaidOut() {
+        for (boolean full : new boolean[] {false, true}) {
+            RelativeLayout host = new RelativeLayout(activity);
+            View stack = new View(activity);
+            View workspaces = new View(activity);
+            host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+            RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 610);
+            stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+            host.addView(stack, stackParams);
+            activity.setContentView(host);
+            if (bar.view().getParent() != null) ((android.view.ViewGroup) bar.view().getParent()).removeView(bar.view());
+            bar.view().setId(View.generateViewId());
+            KeyboardHost keyboard = new KeyboardHost(600);
+            keyboard.downLaidOutPx = 600;
+            ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+            host.addView(bar.view(), layout.firstParams());
+            layout.setFullScreen(full);
+            lay(host);
+            layout.sync();
+            lay(host);
+            int down = workspaces.getHeight();
+
+            keyboard.shown = true;
+            int told = layout.keyboardRoomChangePx(true);
+            layout.sync();
+            lay(host);
+            assertTrue("full screen " + full, workspaces.getHeight() < down - 400);
+            int up = workspaces.getHeight();
+            assertEquals("up, full screen " + full, up - down, told);
+
+            keyboard.headingUp = false;
+            told = layout.keyboardRoomChangePx(false);
+            layout.sync();
+            lay(host);
+            assertEquals("down, full screen " + full, workspaces.getHeight() - up, told);
+        }
     }
 
     /**
@@ -681,9 +1138,13 @@ public class ControlBarFullScreenTest {
     }
 
     private static void lay(@NonNull View host) {
-        host.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY));
-        host.layout(0, 0, 1080, 2340);
+        lay(host, 1080, 2340);
+    }
+
+    private static void lay(@NonNull View host, int width, int height) {
+        host.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        host.layout(0, 0, width, height);
     }
 
     /** Pong 12-10: the top bar stays while typing, and the panes' room under it stays put. */
@@ -723,6 +1184,96 @@ public class ControlBarFullScreenTest {
         assertTrue("a rail in landscape", bar.form().isRail());
         assertEquals(0, beside[0]);
         assertEquals(params.rightMargin + params.width, beside[1]);
+    }
+
+    /** Sideways with the camera on the Dock's edge, the window's root already pads for the camera. */
+    @Config(qualifiers = "land")
+    @Test public void aRailCountsTheCamerasRoomOnce() {
+        RelativeLayout host = new RelativeLayout(activity);
+        host.setPadding(0, 0, 136, 0);
+        bar.attachTopBar(new android.widget.FrameLayout(activity));
+        View stack = new View(activity);
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+            @Override public int cutoutClearPx(int cutoutPx) { return 136 + 11; }
+            @Override public int marginDp() { return 0; }
+        });
+        host.addView(bar.view(), layout.firstParams());
+        lay(host, 800, 360);
+        layout.sync();
+        lay(host, 800, 360);
+        assertTrue("a rail in landscape", bar.form().isRail());
+        assertEquals("clear of the camera by its room", host.getWidth() - 136 - 11,
+            bar.view().getRight());
+        assertEquals("the top bar, as wide as the window, ends beside it",
+            host.getWidth() - bar.view().getLeft(),
+            ((android.view.ViewGroup.MarginLayoutParams) bar.topBarView().getLayoutParams()).rightMargin);
+    }
+
+    /** Three buttons down the Dock's side: the host and the top bar's layer both stand clear of them already. */
+    @Config(qualifiers = "land")
+    @Test public void theTopBarEndsAtTheRailBesideAndroidsButtons() {
+        android.widget.FrameLayout window = new android.widget.FrameLayout(activity);
+        window.setPadding(0, 0, 126, 0);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        window.addView(host);
+        window.addView(layer);
+        activity.setContentView(window);
+        bar.attachTopBar(layer);
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+            @Override public int marginDp() { return 0; }
+        });
+        host.addView(bar.view(), layout.firstParams());
+        View decor = activity.getWindow().getDecorView();
+        lay(decor, 800, 360);
+        layout.sync();
+        lay(decor, 800, 360);
+        assertTrue("a rail in landscape", bar.form().isRail());
+        assertEquals(800 - 126, host.getWidth());
+        assertEquals("no second room for the buttons", host.getWidth() - bar.view().getLeft(),
+            ((android.view.ViewGroup.MarginLayoutParams) bar.topBarView().getLayoutParams()).rightMargin);
+    }
+
+    /** Sideways it stopped at the rail and left Android's own icons on the bare wallpaper. */
+    @Config(qualifiers = "land")
+    @Test public void aDockedTopBarSpansTheScreenAndTheRailStartsUnderIt() {
+        RelativeLayout host = new RelativeLayout(activity);
+        android.widget.FrameLayout window = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        window.addView(host);
+        window.addView(layer);
+        activity.setContentView(window);
+        bar.attachTopBar(layer);
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP,
+            false, false));
+        bar.onFrontChanged();
+        View stack = new View(activity);
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+            @NonNull @Override public ControlBarLayout.Stack stack() {
+                return new ControlBarLayout.Stack() {
+                    @Override public boolean docked() { return true; }
+                };
+            }
+        });
+        host.addView(bar.view(), layout.firstParams());
+        View decor = activity.getWindow().getDecorView();
+        lay(decor, 800, 360);
+        layout.sync();
+        lay(decor, 800, 360);
+        assertTrue("a rail in landscape", bar.form().isRail());
+        View top = bar.topBarView();
+        assertTrue(top.getHeight() > 0);
+        assertEquals(0, top.getLeft());
+        assertEquals(800, top.getRight());
+        int[] at = new int[2];
+        top.getLocationInWindow(at);
+        int bottom = at[1] + top.getHeight();
+        bar.view().getLocationInWindow(at);
+        assertTrue("the rail's top " + at[1] + " is under " + bottom, at[1] > bottom);
     }
 
     private class LayoutHost implements ControlBarLayout.Host {
@@ -787,7 +1338,7 @@ public class ControlBarFullScreenTest {
         }
     }
 
-    private static final class FakeHost implements ControlBar.Host {
+    private final class FakeHost implements ControlBar.Host {
         @Override public int homePageCount() { return 1; }
         @Override public int homePageInFront() { return 0; }
         @Override public void showHomePage(int page) { }
@@ -798,7 +1349,13 @@ public class ControlBarFullScreenTest {
         @Override public void openDrawer() { }
         @Override public void openOverview() { }
         @Override public boolean drawerToolShown() { return false; }
-        @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
+        @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return glass; }
+        @NonNull @Override public KeyboardHandle.Listener keyboardHandle() {
+            return new KeyboardHandle.Listener() {
+                @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { }
+                @Override public void letGlassGo(@NonNull View anchor) { letGo.add(anchor); }
+            };
+        }
         @Override public float cornerRadiusPx() { return 0f; }
         @Override public int ink() { return 0xFFFFFFFF; }
         @Override public int accent() { return 0xFF00FF00; }
@@ -811,5 +1368,44 @@ public class ControlBarFullScreenTest {
         assertTrue(pill instanceof android.graphics.drawable.GradientDrawable);
         assertEquals(0xFFFFFFFF & 0x00FFFFFF,
             ((android.graphics.drawable.GradientDrawable) pill).getColor().getDefaultColor() & 0x00FFFFFF);
+    }
+
+    /** The Linux pill stayed on for the frame before a terminal's glass was cut. */
+    @Test public void theHandleFirstShowsInTheSchemesInkOverATerminalAfterALinuxWindow() {
+        com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.firstStart(0, "/home");
+        List<TilingPane> terminal = new java.util.ArrayList<>(stack.workspace(1).panes());
+        frontPanes = Collections.singletonList(stack.pane(
+            stack.open(com.termux.app.tiling.PaneSpec.linuxApp("org.xfce.mousepad", "Mousepad"))));
+        bar.onFrontChanged();
+        frontPanes = terminal;
+        enterFullScreen();
+        Drawable pill = ((android.view.ViewGroup) bar.handleView()).getChildAt(0).getBackground();
+        assertEquals(0x99FFFFFF, ((android.graphics.drawable.GradientDrawable) pill).getColor().getDefaultColor());
+    }
+
+    /** The handle's glass, recording a Linux window beneath it, kept the window off its own layer (ADR 0058). */
+    @Test public void theHandleWearsGlassOverATerminalAndLetsItGoOverALinuxWindow() {
+        com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.firstStart(0, "/home");
+        List<TilingPane> terminal = new java.util.ArrayList<>(stack.workspace(1).panes());
+        long id = stack.open(com.termux.app.tiling.PaneSpec.linuxApp("org.xfce.mousepad", "Mousepad"));
+        List<TilingPane> app = Collections.singletonList(stack.pane(id));
+        View pill = ((android.view.ViewGroup) bar.handleView()).getChildAt(0);
+        pill.layout(0, 0, 64, 6);
+        glass = new android.graphics.drawable.ColorDrawable(0x33FFFFFF);
+
+        frontPanes = terminal;
+        enterFullScreen();
+        assertEquals(glass, pill.getBackground());
+
+        frontPanes = app;
+        bar.onFrontChanged();
+        assertTrue(letGo.contains(pill));
+        assertTrue(pill.getBackground() instanceof android.graphics.drawable.GradientDrawable);
+        bar.restyle();
+        assertTrue("a new look keeps it plain", pill.getBackground() instanceof android.graphics.drawable.GradientDrawable);
+
+        frontPanes = terminal;
+        bar.onFrontChanged();
+        assertEquals(glass, pill.getBackground());
     }
 }

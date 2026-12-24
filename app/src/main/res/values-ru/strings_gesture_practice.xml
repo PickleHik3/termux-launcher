@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="practice_line">Попробуйте здесь несколько жестов. На телефоне от этого ничего не изменится.</string>
+    <string name="practice_count">Упражнение %1$d из %2$d</string>
+    <string name="practice_places_title">Переходы</string>
+    <string name="practice_overview_title">Всё открытое сразу</string>
+    <string name="practice_leader_title">Панель клавишей Trmx</string>
+    <string name="practice_leader_title_keys">Панель с клавиатуры</string>
+    <string name="practice_swipe_up">Проведите вверх по Dock, чтобы перейти с главного экрана в Workspace. Или нажмите «Терминал».</string>
+    <string name="practice_swipe_down">Проведите вниз по Dock, чтобы перейти с главного экрана в Workspace. Или нажмите «Терминал».</string>
+    <string name="practice_swipe_left">Проведите по Dock влево, чтобы перейти к следующему окну. Или нажмите его значок.</string>
+    <string name="practice_swipe_right">Проведите по Dock вправо, чтобы перейти к следующему окну. Или нажмите его значок.</string>
+    <string name="practice_places_done">Вы в следующем окне. Проведите в обратную сторону, чтобы вернуться.</string>
+    <string name="practice_tap_number">Нажмите номер Workspace, чтобы открыть обзор.</string>
+    <string name="practice_tap_window">Здесь все страницы и окна. Нажмите любое, чтобы перейти.</string>
+    <string name="practice_overview_done">Вы там, куда нажали. Номер откроет обзор в любой момент.</string>
+    <string name="practice_leader_trmx">Проведите по Ctrl вверх-вправо и отпустите или нажмите Ctrl и Alt. На физической клавиатуре удерживайте Ctrl+Alt и нажмите %1$s.</string>
+    <string name="practice_leader_keys">Нажмите %1$s, затем %2$s.</string>
+    <string name="practice_leader_key">Теперь нажмите %1$s.</string>
+    <string name="practice_leader_done">В том же окне открылась вторая панель. «Новый терминал» в Dock делает то же самое.</string>
+    <string name="practice_show_me">Показать</string>
+    <string name="practice_again">Ещё раз</string>
+    <string name="practice_home">Главный экран</string>
+    <string name="practice_workspace">Workspace 1</string>
+    <string name="practice_terminal">Терминал</string>
+    <string name="practice_clock">Часы</string>
+    <string name="practice_new_terminal">Новый терминал</string>
+    <string name="everyday_section">На каждый день</string>
+    <string name="everyday_apps">Все приложения</string>
+    <string name="everyday_apps_line">Проведите вверх по пустому месту главного экрана.</string>
+    <string name="everyday_keyboard_line">В терминале нажмите «Клавиатура» в Dock. Ручка на верхнем крае её убирает.</string>
+    <string name="everyday_terminal">Ещё один терминал</string>
+    <string name="everyday_terminal_line">Нажмите «Новый терминал» в Dock.</string>
+    <string name="everyday_settings">Настройки</string>
+    <string name="everyday_settings_line">Удерживайте пустое место главного экрана и нажмите «Настройки».</string>
+    <string name="everyday_settings_line_terminal">Нажмите «Поиск» в Dock, введите «настройки» и нажмите «Настройки Trmx».</string>
+    <string name="practice_leader_done_key">В том же окне открылась вторая панель.</string>
+    <string name="everyday_terminal_line_key">В терминале нажмите клавишу Trmx, затем %1$s.</string>
+    <string name="practice_next">Следующий жест</string>
+</resources>

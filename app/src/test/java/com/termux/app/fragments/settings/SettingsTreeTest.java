@@ -107,7 +107,6 @@ public class SettingsTreeTest {
         {"GeneralPreferencesFragment", "app_launcher_help"},
         {"TerminalTextPreferencesFragment", "fullscreen"},
         {"LauncherPreferencesFragment", "app_haptics_enabled"},
-        {"LauncherPreferencesFragment", "app_launcher_most_used_page"},
         {"LauncherDockPreferencesFragment", "app_launcher_default_buttons"},
         {"LauncherPreferencesFragment", "app_launcher_input_char"},
         {"LauncherPreferencesFragment", "app_launcher_quick_reply_swipe"},
@@ -122,7 +121,6 @@ public class SettingsTreeTest {
         {"TerminalStatusPreferencesFragment", "status_widget_cpu"},
         {"TerminalStatusPreferencesFragment", "status_widget_gpu"},
         {"TerminalStatusPreferencesFragment", "status_widget_font_toggle"},
-        {"TerminalStatusPreferencesFragment", "lazy_mode"},
         {"KeyboardPreferencesFragment", "in_app_keyboard_haptics_enabled"},
         {"KeyboardPreferencesFragment", "keyboard_voice_engine"},
         {"KeyboardPreferencesFragment", "keyboard_voice_pause_ms"},
@@ -131,9 +129,6 @@ public class SettingsTreeTest {
         {"SpeechModelPreferencesFragment", "speech_output_voice"},
         {"SpeechModelPreferencesFragment", "speech_model_idle_unload"},
         {"SpeechModelPreferencesFragment", "speech_model_accelerator"},
-        {"AppBehaviorPreferencesFragment", "low_memory_preset"},
-        {"GeneralPreferencesFragment", "lazy_mode"},
-        {"GeneralPreferencesFragment", "low_memory_preset"},
         {"X11DisplayPreferencesFragment", "x11_drawer_apps"},
         {"X11DisplayLinuxAppsPreferencesFragment", "x11_window_manager"},
         {"X11DisplayPreferencesFragment", "displayScale"},
@@ -153,13 +148,20 @@ public class SettingsTreeTest {
         }
     }
 
+    /** Battery & performance is a section of Trmx's System page now, however an old link names it. */
+    @Test
+    public void linksToBatteryAndPerformanceOpenSystem() throws Exception {
+        String system = com.termux.app.fragments.settings.trmx.TrmxSettingsGroupFragment.className(
+            com.termux.app.fragments.settings.trmx.TrmxSettingsTree.Group.SYSTEM);
+        assertEquals(system, SettingsTree.redirect(PAGES + "PerformancePreferencesFragment", null));
+        assertEquals(system, SettingsTree.redirect(PAGES + "PerformancePreferencesFragment", "live_blur"));
+        assertEquals(system, SettingsTree.redirect(PAGES + "GeneralPreferencesFragment", "low_memory_preset"));
+        assertEquals(system, SettingsTree.redirect(PAGES + "TerminalStatusPreferencesFragment", "lazy_mode"));
+    }
+
     /** The 10-24 filing (spec §4): the sections in root order, Appearance a door, the lock under Home. */
     @Test
     public void theSectionsFollowTheRefiledRoot() {
-        assertEquals(java.util.Arrays.asList(SettingsTree.Section.HOME, SettingsTree.Section.DOCK_DRAWER,
-            SettingsTree.Section.TERMINAL, SettingsTree.Section.LINUX_APPS, SettingsTree.Section.APPEARANCE,
-            SettingsTree.Section.KEYBOARD, SettingsTree.Section.NOTIFICATIONS, SettingsTree.Section.AI,
-            SettingsTree.Section.PERFORMANCE, SettingsTree.Section.GENERAL), java.util.Arrays.asList(SettingsTree.Section.values()));
         assertTrue(SettingsTree.sectionPage(SettingsTree.Section.APPEARANCE).door);
         assertEquals(PAGES + "X11DisplayPreferencesFragment",
             SettingsTree.sectionPage(SettingsTree.Section.LINUX_APPS).className);

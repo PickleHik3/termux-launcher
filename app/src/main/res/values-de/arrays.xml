@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_keyboard_voice_language_entries">
+        <item>@string/settings_keyboard_voice_language_auto</item>
+        <item>English</item>
+        <item>Deutsch</item>
+        <item>Español</item>
+        <item>Français</item>
+        <item>Italiano</item>
+        <item>Português</item>
+        <item>Nederlands</item>
+        <item>Polski</item>
+        <item>Türkçe</item>
+        <item>Русский</item>
+        <item>Українська</item>
+        <item>العربية</item>
+        <item>فارسی</item>
+        <item>हिन्दी</item>
+        <item>中文</item>
+        <item>日本語</item>
+        <item>한국어</item>
+        <item>Bahasa Indonesia</item>
+        <item>Tiếng Việt</item>
+        <item>Svenska</item>
+    </string-array>
+    <string-array name="settings_keyboard_voice_pause_entries">
+        <item>400 ms</item>
+        <item>600 ms</item>
+        <item>800 ms</item>
+        <item>1,2 s</item>
+    </string-array>
+    <string-array name="settings_keyboard_voice_silence_timeout_entries">
+        <item>5 s</item>
+        <item>10 s</item>
+        <item>30 s</item>
+        <item>@string/settings_keyboard_voice_silence_timeout_until_tap</item>
+    </string-array>
+    <string-array name="termux_ai_accelerator_entries">
+        <item>@string/termux_ai_accelerator_auto_gpu_preferred</item>
+        <item>CPU</item>
+        <item>GPU</item>
+    </string-array>
+    <string-array name="termux_ai_idle_unload_entries">
+        <item>@string/termux_ai_disabled</item>
+        <item>5 Minuten</item>
+        <item>10 Minuten</item>
+        <item>30 Minuten</item>
+    </string-array>
+    <string-array name="termux_ai_stt_idle_unload_entries">
+        <item>@string/termux_ai_disabled</item>
+        <item>1 Minute</item>
+        <item>2 Minuten</item>
+        <item>5 Minuten</item>
+        <item>10 Minuten</item>
+    </string-array>
+    <string-array name="x11_touch_mode_entries">
+        <item>Touchpad</item>
+        <item>Touch</item>
+        <item>Direkt</item>
+    </string-array>
+    <string-array name="x11_filtering_entries">
+        <item>Weich</item>
+        <item>Scharf</item>
+    </string-array>
+    <string-array name="x11_resolution_mode_entries">
+        <item>Wie der Bildschirm</item>
+        <item>Skaliert (Standard)</item>
+        <item>Feste Größe</item>
+        <item>Eigene Größe</item>
+    </string-array>
+    <string-array name="appearance_editor_cursor_trail_entries">
+        <item>Aus</item>
+        <item>Standard</item>
+        <item>Bewegungsunschärfe</item>
+        <item>Railgun</item>
+        <item>Torpedo</item>
+        <item>Feenstaub</item>
+        <item>Komet</item>
+    </string-array>
+    <string-array name="appearance_editor_tint_hue_entries">
+        <item>Primär</item>
+        <item>Sekundär</item>
+        <item>Tertiär</item>
+    </string-array>
+    <string-array name="settings_terminal_retro_effect_entries">
+        <item>Keiner</item>
+        <item>CRT</item>
+        <item>CRT (grün)</item>
+        <item>CRT (bernstein)</item>
+        <item>CRT (Material-Farben)</item>
+        <item>TFT-Raster</item>
+        <item>Sternenfeld</item>
+    </string-array>
+</resources>

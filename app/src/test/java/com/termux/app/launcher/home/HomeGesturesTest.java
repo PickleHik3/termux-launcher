@@ -107,6 +107,15 @@ public class HomeGesturesTest {
     }
 
     @Test
+    public void aPinchInNeedsRealTravelAndAQuarterOfTheSpan() {
+        assertTrue(HomeGestures.isPinchIn(400f, 250f, 60f));
+        assertFalse("too little travel", HomeGestures.isPinchIn(400f, 360f, 60f));
+        assertFalse("not a quarter of the span", HomeGestures.isPinchIn(1000f, 900f, 60f));
+        assertFalse("spreading", HomeGestures.isPinchIn(400f, 500f, 60f));
+        assertFalse("no start", HomeGestures.isPinchIn(0f, 0f, 60f));
+    }
+
+    @Test
     public void aSecondTapLandsSoonAndNearTheFirst() {
         assertTrue(HomeGestures.isSecondTap(1000, 100, 100, 1200, 110, 95, 300, 50));
         assertFalse("too late", HomeGestures.isSecondTap(1000, 100, 100, 1301, 100, 100, 300, 50));
@@ -131,15 +140,4 @@ public class HomeGesturesTest {
         assertFalse(HomeGestures.movedBy(HomeSettings.KEY_PAGE_TRANSITION, Gesture.SWIPE_UP));
     }
 
-    @Test
-    public void aSwipeUpOpensTheDrawerUnlessAChoiceIsStored() {
-        assertEquals(HomeGestures.Action.DRAWER,
-            HomeGestures.parse(HomeGestures.Gesture.SWIPE_UP, null));
-        assertEquals(HomeGestures.Action.PALETTE,
-            HomeGestures.parse(HomeGestures.Gesture.SWIPE_UP, "swipe_up"));
-        assertEquals(HomeGestures.Action.NONE,
-            HomeGestures.parse(HomeGestures.Gesture.SWIPE_UP, "off"));
-        assertEquals(HomeGestures.Action.NONE,
-            HomeGestures.parse(HomeGestures.Gesture.TWO_FINGER_UP, null));
-    }
 }

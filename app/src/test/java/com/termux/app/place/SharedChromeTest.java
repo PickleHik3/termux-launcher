@@ -11,7 +11,6 @@ import android.content.SharedPreferences;
 import android.os.Build;
 
 import com.termux.app.dock.DockStyle;
-import com.termux.app.place.PlaceLayout.Edge;
 import com.termux.app.place.layout.KindLayout;
 import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.place.layout.LayoutStore;
@@ -121,45 +120,40 @@ public class SharedChromeTest {
     }
 
     @Test
-    public void theStoreFoldsOnceBehindItsFlagAndEveryKindReadsHomes() {
+    public void theStoreFoldsOnceBehindItsFlag() {
         LayoutStore documents = LayoutStore.shared(app);
         documents.replaceAll(layouts(
             kind("lens_beads", true, false, "bottom", true),
             kind(DockStyle.GLASS_TRAY.storageValue(), false, true, "top", false)));
         // Step 17 has already run for this install; the shared fold has not.
-        prefs.edit().putInt(PlaceLayoutStore.KEY_MIGRATED, PlaceLayoutStore.MIGRATION_VERSION).commit();
+        prefs.edit().putInt(PlaceLayoutUpgrade.KEY_MIGRATED, PlaceLayoutUpgrade.VERSION).commit();
 
-        PlaceLayoutStore store = store();
+        store();
 
         assertTrue(prefs.getBoolean(SharedChromeFold.KEY_MIGRATED, false));
-        for (LayoutVariant variant : new LayoutVariant[]{LayoutVariant.HOME, LayoutVariant.NORMAL,
-            LayoutVariant.MINIMAL}) {
-            PlaceLayoutStore view = store.forVariant(variant);
-            assertEquals("a retired design reads as the tray: " + variant, DockStyle.GLASS_TRAY,
-                view.dockStyle());
-            assertTrue(view.searchField());
-            assertFalse(view.drawerTile());
-            // The slot edge: a put-away bar (Terminal-minimal) still names the shared one.
-            assertEquals(variant.toString(), Edge.BOTTOM,
-                view.slot(PlaceOrientation.PORTRAIT, Element.STATUS).edge);
-            assertTrue(view.isStatusCompact(PlaceOrientation.PORTRAIT));
-        }
+        assertEquals("lens_beads",
+            documents.current().kind(LayoutKind.HOME).wide().string(LayoutsJson.DOCK_DESIGN));
+        assertFalse(documents.current().kind(LayoutKind.TERMINAL).wide()
+            .has(LayoutsJson.DOCK_DESIGN));
+
+        // A value the Terminal's document is given later is left alone: the fold ran.
+        documents.update(LayoutKind.TERMINAL, kind ->
+            kind.withWide(LayoutsJson.DOCK_DESIGN, "taskbar"));
+        store();
+        assertEquals("taskbar",
+            documents.current().kind(LayoutKind.TERMINAL).wide().string(LayoutsJson.DOCK_DESIGN));
     }
 
+    /** Whatever scope a key names, the shared fields are Home's: read there and written there. */
     @Test
-    public void aWriteFromAnyKindIsEveryKindsValue() {
-        PlaceLayoutStore store = store();
-        PlaceLayoutStore terminal = store.forVariant(LayoutVariant.NORMAL);
-        terminal.setSearchField(true);
-        terminal.setStatusBarEdge(PlaceOrientation.PORTRAIT, Edge.BOTTOM);
-        terminal.setStatusCompact(PlaceOrientation.PORTRAIT, true);
+    public void aSharedKeyInAnyScopeIsHomes() {
+        SharedPreferences keys = store().layoutPreferences();
+        keys.edit().putString("layout.dock_design", "lens_beads")
+            .putBoolean("layout.minimal." + P + "." + LayoutsJson.STATUS_COMPACT, true).commit();
 
-        PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
-        assertTrue(home.searchField());
-        assertEquals(Edge.BOTTOM, home.statusBarEdge(PlaceOrientation.PORTRAIT));
-        assertTrue(home.isStatusCompact(PlaceOrientation.PORTRAIT));
-        assertEquals(Edge.BOTTOM, home.slot(PlaceOrientation.PORTRAIT, Element.STATUS).edge);
-        assertEquals("the Terminal document holds no copy", null,
+        assertEquals("lens_beads", keys.getString("layout.home.dock_design", null));
+        assertTrue(keys.getBoolean("layout.home." + P + "." + LayoutsJson.STATUS_COMPACT, false));
+        assertNull("the Terminal document holds no copy",
             LayoutStore.shared(app).current().kind(LayoutKind.TERMINAL)
                 .wide().string(LayoutsJson.DOCK_DESIGN));
     }

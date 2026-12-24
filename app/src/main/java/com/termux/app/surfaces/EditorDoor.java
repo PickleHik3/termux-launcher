@@ -10,17 +10,16 @@ import java.util.Locale;
 import com.termux.app.page.PageKind;
 
 /**
- * Every door into the Appearance editor, and the card each one opens (editor-redesign §5, the
+ * Every door into edit mode, and the card each one opens (editor-redesign §5, the
  * Door · Today · After table). The rule: a screen's door opens that screen's card, and Global (the
- * palette's card, {@link EditorCard#APPEARANCE}) is always one tap further; the exception is the
- * Home sheet's Appearance, which names Global itself.
+ * palette's card, {@link EditorCard#APPEARANCE}) is always one tap further.
  *
  * <p>Every door logs one line under {@link #LOG_TAG} naming itself and the card, so a stray open
  * on a phone names its door:</p>
  *
  * <pre>
- *   EditorCard card = EditorDoor.HOME_SHEET_APPEARANCE.route(null, null);
- *   // logs "home-sheet-appearance -> APPEARANCE"
+ *   EditorCard card = EditorDoor.SETTINGS_LOOK.route(null, null);
+ *   // logs "settings-look -> APPEARANCE"
  * </pre>
  *
  * <p>Doors that cross from Settings carry their name in the editor's intent
@@ -28,10 +27,6 @@ import com.termux.app.page.PageKind;
  * No views and no {@code Context}: the table is held by JVM tests.</p>
  */
 public enum EditorDoor {
-    /** Long-press Home, then the Home sheet's Appearance: the Global card. */
-    HOME_SHEET_APPEARANCE("home-sheet-appearance"),
-    /** Long-press Home, then the Home sheet's Wallpaper: the picker. */
-    HOME_SHEET_WALLPAPER("home-sheet-wallpaper"),
     /**
      * The terminal's action sheet, then Appearance: what a long-press on the terminal raises and
      * what the menu key (the terminal's More) raises, one sheet and one handler.
@@ -39,7 +34,7 @@ public enum EditorDoor {
     TERMINAL_SHEET_APPEARANCE("terminal-sheet-appearance"),
     /**
      * The terminal's action sheet (the Terminal's More), then Wallpaper: the picker, for those
-     * who use the launcher as a terminal only and have no Home sheet.
+     * who use the launcher as a terminal only and have no Home to hold.
      */
     TERMINAL_SHEET_WALLPAPER("terminal-sheet-wallpaper"),
     /** The legacy terminal context-menu item for the editor, which no sheet lists today. */
@@ -82,8 +77,6 @@ public enum EditorDoor {
     SECTION_INTENT("section-intent"),
     /** Long-press the dock, then the popup's Edit: the Dock card, on the bar pressed. */
     POPUP_DOCK("popup-dock"),
-    /** Long-press the status bar, then the popup's Edit. */
-    POPUP_STATUS("popup-status"),
     /** Long-press the keyboard's frame, then the popup's Edit. */
     POPUP_KEYBOARD("popup-keyboard"),
     /** Long-press an app icon on the dock, then the App menu's Edit dock. */
@@ -112,8 +105,6 @@ public enum EditorDoor {
         switch (this) {
             case SETTINGS_HOME:
                 return EditorCard.HOME;
-            case HOME_SHEET_APPEARANCE:
-            case HOME_SHEET_WALLPAPER:
             case TERMINAL_SHEET_WALLPAPER:
             case LAUNCHERCTL_WALLPAPER:
             case EDITOR_PALETTE:
@@ -129,7 +120,6 @@ public enum EditorDoor {
             case POPUP_DOCK:
             case APP_MENU_EDIT_DOCK:
                 return EditorCard.DOCK;
-            case POPUP_STATUS:
             case SETTINGS_STATUS:
                 return EditorCard.STATUS;
             case EDITOR_PAGE_LABEL:
@@ -157,7 +147,6 @@ public enum EditorDoor {
      */
     public boolean opensWallpaperPicker() {
         switch (this) {
-            case HOME_SHEET_WALLPAPER:
             case TERMINAL_SHEET_WALLPAPER:
             case LAUNCHERCTL_WALLPAPER:
                 return true;
@@ -173,26 +162,9 @@ public enum EditorDoor {
     }
 
     /**
-     * The page the editor opens on. A card that stands on one screen only (Home's, the
-     * Terminal's, the terminal's) opens on that screen when the page on screen is the other; else
-     * {@code place}, null for the page on screen.
-     */
-    @Nullable
-    public static PageKind placeFor(@Nullable EditorCard card, @Nullable PageKind place,
-                                        @Nullable PageKind onScreen) {
-        if (place != null || card == null)
-            return place;
-        if (onScreen != null && card.standsOn(onScreen))
-            return null;
-        if (card == EditorCard.HOME) return PageKind.HOME;
-        if (card == EditorCard.TERMINAL) return PageKind.TERMINAL;
-        return null;
-    }
-
-    /**
      * The page's own object, as the page-led doors have always opened it: Home's card on Home,
      * the terminal's over a terminal, the editor at rest over the display. Over the AI page the
-     * caller passes {@code SeamDress.editorLookScreenOf}: Home while Home is shown (Home's card),
+     * caller passes {@code LookScreen.editorLookScreenOf}: Home while Home is shown (Home's card),
      * else the page itself, whose look is the Global one.
      */
     @Nullable

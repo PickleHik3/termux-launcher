@@ -333,6 +333,7 @@ public class WidgetEditModeThingsTest {
                 looksSteps.clear();
                 return true;
             }
+            @Override public boolean revertAsStep() { return true; }
             @Override public boolean revertAll() { return true; }
             @Override public void forget(long token) { looksSteps.remove(Long.valueOf(token)); }
             @Override public boolean survivesRebuild() { return true; }
@@ -366,15 +367,19 @@ public class WidgetEditModeThingsTest {
         Fixture fixture = new Fixture();
         fixture.put(1, new WidgetCellRect(0, 0, 1, 1));
         fixture.renderAndLayout();
+        com.termux.app.launcher.home.HomeSettings.setLayoutLocked(fixture.activity, true);
         fixture.controller.setLayoutLocked(true);
         EditJournal journal = fixture.open();
         fixture.select(1);
-        String locked = fixture.activity.getString(com.termux.R.string.home_layout_locked_refusal);
+        // A hold opens no menu in edit mode, so the notice names Settings there.
+        String locked = fixture.activity.getString(com.termux.R.string.home_layout_locked_refusal_editing);
 
         Thing thing = fixture.provider().find(ThingIds.widget(1));
         Rect from = fixture.screenBounds(new WidgetCellRect(0, 0, 1, 1));
         assertFalse("no move", fixture.provider().beginMove(thing, from.centerX(), from.centerY()));
         assertEquals("the lock says so", locked, fixture.noticeText());
+        fixture.controller.setLayoutLocked(true);
+        assertTrue("told again that it is locked, the widget stays selected", fixture.pane.widgetEditActive());
         assertFalse("no size", fixture.provider().beginSize(
             new ThingProvider.Handle(thing.id, WidgetEditPolicy.Handle.RIGHT.name()), from.right, from.centerY()));
         View head = fixture.provider().card(thing).build(fixture.activity, thing);
@@ -383,6 +388,11 @@ public class WidgetEditModeThingsTest {
         assertNotNull("the widget stays", fixture.repository.get(1));
         assertEquals(new WidgetCellRect(0, 0, 1, 1), fixture.repository.get(1).cell);
         assertEquals(0, journal.size());
+
+        fixture.controller.unlockLayout();
+        assertTrue("unlocked, it moves", fixture.provider().beginMove(thing, from.centerX(), from.centerY()));
+        assertFalse("and stays unlocked at the next start",
+            com.termux.app.launcher.home.HomeSettings.isLayoutLocked(fixture.activity));
     }
 
     @Test public void aHoldOnAWidgetEditsItInPlace() {
@@ -479,6 +489,45 @@ public class WidgetEditModeThingsTest {
         assertEquals("no step", 0, journal.size());
     }
 
+    @Test public void undoTakesBackWhatTheCardChangedAndLeavesTheWidgetsOwnState() {
+        Fixture fixture = new Fixture();
+        Bundle options = new Bundle();
+        options.putString("seconds", com.termux.app.launcher.widget.builtin.BuiltinWidgetView.ConfigField.OFF);
+        options.putString("kept_by_the_widget", "before");
+        int clock = fixture.addBuiltinWith(options, new WidgetCellRect(0, 0, 2, 1));
+        fixture.renderAndLayout();
+        fixture.open();
+        View card = fixture.cardOf(clock);
+        android.widget.CompoundButton seconds = null;
+        for (android.widget.CompoundButton toggle : switches(rows(card))) {
+            if (fixture.activity.getString(com.termux.R.string.bw_clock_seconds)
+                .contentEquals(toggle.getContentDescription())) seconds = toggle;
+        }
+        assertNotNull("the clock's own settings are on its card", seconds);
+
+        seconds.setChecked(true);
+        assertEquals("on", fixture.repository.get(clock).sizeOptions().getString("seconds"));
+        Bundle later = new Bundle(fixture.repository.get(clock).sizeOptions());
+        later.putString("kept_by_the_widget", "after");
+        assertTrue(fixture.widgets.updateBuiltinConfig(clock, later));
+
+        assertTrue(fixture.journal.undo());
+        Bundle back = fixture.repository.get(clock).sizeOptions();
+        assertEquals("off", back.getString("seconds"));
+        assertEquals("after", back.getString("kept_by_the_widget"));
+    }
+
+    @NonNull
+    private static java.util.List<android.widget.CompoundButton> switches(@NonNull ViewGroup group) {
+        java.util.List<android.widget.CompoundButton> found = new java.util.ArrayList<>();
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child instanceof android.widget.CompoundButton) found.add((android.widget.CompoundButton) child);
+            else if (child instanceof ViewGroup) found.addAll(switches((ViewGroup) child));
+        }
+        return found;
+    }
+
     @Test public void reselectingWidgetRebindsVisibleCard() {
         Fixture fixture = new Fixture();
         fixture.put(1, new WidgetCellRect(0, 0, 1, 1));
@@ -568,6 +617,24 @@ public class WidgetEditModeThingsTest {
             second.repository.get(1).cell);
     }
 
+    @Test public void undoAfterTheRevertButtonBringsTheMovesBack() {
+        Fixture f = new Fixture();
+        f.put(1, new WidgetCellRect(0, 0, 1, 1));
+        f.renderAndLayout();
+        EditJournal journal = f.open();
+        f.select(1);
+        f.moveTo(1, new WidgetCellRect(0, 0, 1, 1), new WidgetCellRect(1, 0, 2, 1));
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(new WidgetCellRect(0, 0, 1, 1), f.repository.get(1).cell);
+        assertEquals(0, journal.changes());
+
+        assertTrue(journal.undo());
+        assertEquals(new WidgetCellRect(1, 0, 2, 1), f.repository.get(1).cell);
+        assertTrue(journal.undo());
+        assertEquals("then the move itself", new WidgetCellRect(0, 0, 1, 1), f.repository.get(1).cell);
+    }
+
     @Test public void revertLeavesNoStepAndNothingToUndo() {
         Fixture f = new Fixture();
         f.put(1, new WidgetCellRect(0, 0, 1, 1));
@@ -599,8 +666,13 @@ public class WidgetEditModeThingsTest {
 
     @NonNull
     private static ViewGroup glassRow(@NonNull View column) {
-        // Head, Card or Bare, Opacity, size.
-        return (ViewGroup) ((ViewGroup) column).getChildAt(2);
+        // The rows under the head: Background, Glass, Opacity, then the widget's own.
+        return (ViewGroup) rows(column).getChildAt(2);
+    }
+
+    @NonNull
+    private static ViewGroup rows(@NonNull View column) {
+        return (ViewGroup) ((ViewGroup) column).getChildAt(1);
     }
 
     /** A slider row's slider and the box that takes its marker's tap: the row is head over that line. */
@@ -616,8 +688,8 @@ public class WidgetEditModeThingsTest {
 
     @NonNull
     private static View bin(@NonNull View head) {
-        // The card is the head (name, replace, gear, bin) over its option rows.
-        return ((ViewGroup) ((ViewGroup) head).getChildAt(0)).getChildAt(3);
+        // The card is the head (name, bin) over its option rows.
+        return ((ViewGroup) ((ViewGroup) head).getChildAt(0)).getChildAt(1);
     }
 
     /** Another domain of the journal (the looks), carried over a rebuild under the same tokens. */
@@ -654,6 +726,10 @@ public class WidgetEditModeThingsTest {
             if (steps.isEmpty()) return false;
             steps.removeLast();
             undos[0]++;
+            return true;
+        }
+
+        @Override public boolean revertAsStep() {
             return true;
         }
 
@@ -702,6 +778,9 @@ public class WidgetEditModeThingsTest {
                 @Override public void captureWidgetSurfaceOrigin() { }
                 @Override public void restoreWidgetSurfaceOrigin() { }
                 @Override public void onWidgetEditSessionChanged(boolean editing) { sessionShown = editing; }
+                @Override @NonNull public com.termux.app.chrome.wallpaper.CardRows cardRows() {
+                    return com.termux.app.editmode.EditRows.KIT;
+                }
                 @Override public boolean openEditModeOn(@Nullable String thingId) {
                     editModeOpens++;
                     open();

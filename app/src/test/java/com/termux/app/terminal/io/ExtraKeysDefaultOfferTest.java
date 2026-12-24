@@ -95,9 +95,4 @@ public class ExtraKeysDefaultOfferTest {
         assertEquals(model.keyCount(),
             ExtraKeysLayoutModel.parse(ExtraKeysDefaultOffer.normalise(CUSTOM_ROW)).keyCount());
     }
-
-    @Test
-    public void trmxLeavesCustomKeysForDockImport() {
-        assertTrue(ExtraKeysDefaultOffer.shouldOffer(CUSTOM_ROW, false, false));
-    }
 }

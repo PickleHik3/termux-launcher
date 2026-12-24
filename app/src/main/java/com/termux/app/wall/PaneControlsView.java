@@ -111,7 +111,7 @@ public final class PaneControlsView extends View implements com.termux.app.glass
 
     /**
      * A button's name read afresh each time a screen reader asks, for the buttons whose press
-     * does something different depending on state: minimal mode in or out, tiling on or off.
+     * does something different depending on state, such as tiling on or off.
      * It must name what a press does now, so a fixed string would go stale.
      */
     public interface Description {
@@ -290,6 +290,8 @@ public final class PaneControlsView extends View implements com.termux.app.glass
     @Nullable private ValueAnimator mAnimator;
     /** The radius the page is drawn at; 0 until a page says otherwise. */
     private float mPaneRadiusPx;
+    /** The radius the tab's free corner follows: the page's, or the look's round a square page. */
+    private float mTabRadiusPx;
     /** The border the page paints — the line the tab lines up inside, 0 when it paints none. */
     private float mPaneBorderPx;
     /**
@@ -459,11 +461,22 @@ public final class PaneControlsView extends View implements com.termux.app.glass
      * the tab lands on the bounding box, as a square page's always has.
      */
     public void setPaneBorder(float radiusPx, float strokePx) {
+        setPaneBorder(radiusPx, strokePx, radiusPx);
+    }
+
+    /**
+     * {@link #setPaneBorder(float, float)} for a page whose own corners are square while the look's
+     * are not (the Display in a window, whose frame rounds it): the tab's free corner turns
+     * {@code tabRadiusPx} all the same.
+     */
+    public void setPaneBorder(float radiusPx, float strokePx, float tabRadiusPx) {
         float radius = Math.max(0f, radiusPx);
         float stroke = Math.max(0f, strokePx);
-        if (mPaneRadiusPx == radius && mPaneBorderPx == stroke) return;
+        float tab = Math.max(0f, tabRadiusPx);
+        if (mPaneRadiusPx == radius && mPaneBorderPx == stroke && mTabRadiusPx == tab) return;
         mPaneRadiusPx = radius;
         mPaneBorderPx = stroke;
+        mTabRadiusPx = tab;
         invalidate();
     }
 
@@ -574,6 +587,7 @@ public final class PaneControlsView extends View implements com.termux.app.glass
         }
         mBounds.set(mFrame.bounds);
         mPaneRadiusPx = Math.max(0f, mFrame.radiusPx);
+        mTabRadiusPx = mPaneRadiusPx;
         mPaneBorderPx = Math.max(0f, mFrame.borderPx);
         return mBounds.width() > 0f && mBounds.height() > 0f;
     }
@@ -851,7 +865,8 @@ public final class PaneControlsView extends View implements com.termux.app.glass
 
         // The tab's one free corner; the frame owns the other three, including the arc between the
         // tab and the frame side, and the edge that meets the frame side is a straight T-junction.
-        float radius = CornerTabGeometry.tabCornerRadiusPx(arc, mTab.height(), mTab.width());
+        float radius = CornerTabGeometry.tabCornerRadiusPx(
+            CornerTabGeometry.innerRadiusPx(mTabRadiusPx, mPaneBorderPx), mTab.height(), mTab.width());
         // The fill runs a hair past the edge and is trimmed there by the clip, so no anti-aliased
         // seam opens up between the tab and the border it comes out from behind.
         CornerTabGeometry.buildTabFill(corner(), mClip, mTab, radius, dp(1), mPathPoints, mPath);

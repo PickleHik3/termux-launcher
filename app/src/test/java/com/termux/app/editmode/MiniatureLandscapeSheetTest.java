@@ -94,7 +94,6 @@ public class MiniatureLandscapeSheetTest {
             @Override public void warmIconPack(@NonNull String pack) { }
             @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
             @Nullable @Override public EditSession.Home home() { return null; }
-            @Override public void onWallpaperTap(@Nullable Runnable tap) { }
             @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
             @Override public void onLeft() { }
             @Nullable @Override public BottomInsetFrameLayout shell() { return shell; }
@@ -135,5 +134,20 @@ public class MiniatureLandscapeSheetTest {
         assertEquals("it starts at the pane", pose.paneLeft, params.leftMargin);
         assertTrue("it reaches the right edge, not as far in as it starts: " + params.rightMargin,
             params.rightMargin < layer.getWidth() / 4);
+    }
+
+    /** The ground covers the screen under the system's bars too: no strip of the desktop shows at an edge. */
+    @Test public void theGroundReachesUnderTheSystemBars() {
+        FrameLayout overlay = new FrameLayout(androidx.test.core.app.ApplicationProvider.getApplicationContext());
+        MiniatureStage stage = new MiniatureStage(overlay.getContext());
+        overlay.addView(stage);
+        // What the overlay keeps its other views out of: the bars.
+        overlay.setPadding(30, 0, 40, 20);
+        overlay.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY));
+        overlay.layout(0, 0, 800, 400);
+        assertEquals(0f, stage.getX(), 0f);
+        assertEquals(800, stage.getWidth());
+        assertEquals(400, stage.getHeight());
     }
 }

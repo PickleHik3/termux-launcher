@@ -27,12 +27,6 @@ public class DesktopRemoveScriptTest {
     }
 
     @Test
-    public void theManifestIsWhatComesOut() {
-        assertEquals(Arrays.asList("lxqt"),
-            plan(LXQT, Arrays.asList("lxqt"), Collections.emptySet()));
-    }
-
-    @Test
     public void aSharedPackageIsKept() {
         List<String> out = plan(XFCE, Arrays.asList("xfce4", "ristretto", "mousepad"), set("ristretto"));
         assertEquals(Arrays.asList("xfce4", "mousepad"), out);
@@ -238,9 +232,11 @@ public class DesktopRemoveScriptTest {
         java.io.File pidFile = java.io.File.createTempFile("session", ".pid");
         Process desktop = new ProcessBuilder("sh", "-c", "export "
             + X11LinuxAppRunner.SESSION_MARKER_VAR + "=$$ " + X11LinuxAppRunner.SESSION_DESKTOP_VAR
-            + "=xfce; echo $$ > '" + pidFile + "'; exec sleep 30").start();
+            + "=xfce; echo $$ > '" + pidFile + "'; exec sleep 60").start();
         try {
-            for (int i = 0; i < 50 && pidFile.length() == 0; i++) Thread.sleep(20);
+            // On a busy machine the shell takes seconds to get here.
+            for (int i = 0; i < 750 && !isUp(pidFile); i++) Thread.sleep(20);
+            assertTrue("XFCE is up", isUp(pidFile));
             assertTrue(runStop(LXQT, pidFile) == 0);
             assertTrue("XFCE keeps running", desktop.isAlive());
             assertTrue("and its pid file stays", pidFile.length() > 0);
@@ -250,6 +246,14 @@ public class DesktopRemoveScriptTest {
             desktop.destroyForcibly();
             pidFile.delete();
         }
+    }
+
+    /** Whether the stand-in wrote its pid and shows its name where the stop block looks, which is only after its exec. */
+    private static boolean isUp(java.io.File pidFile) throws Exception {
+        String pid = new String(java.nio.file.Files.readAllBytes(pidFile.toPath())).trim();
+        if (pid.isEmpty()) return false;
+        return new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("/proc", pid, "environ")))
+            .contains(X11LinuxAppRunner.SESSION_DESKTOP_VAR + "=xfce");
     }
 
     private static int runStop(DesktopCatalogue.Desktop removed, java.io.File pidFile) throws Exception {

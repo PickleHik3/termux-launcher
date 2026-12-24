@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tips_full_screen">Pantalla completa · desliza desde abajo para ver la barra</string>
+    <string name="tips_navigation">Arrastra para moverte · mantén pulsada una ventana para moverla</string>
+    <string name="tips_button_hold">Mantén pulsado un botón del Dock para ver qué hace.</string>
+    <string name="tips_mark_slide">Desliza por las marcas para pasar de una a otra.</string>
+    <string name="tips_home_hold">Mantén pulsado un hueco de Inicio para ver su menú: editar Inicio, añadir un widget, cambiar el fondo de pantalla o abrir una terminal flotante.</string>
+    <string name="tips_dismiss">Descartar consejo</string>
+    <string name="tips_settings_title">Consejos</string>
+    <string name="tips_settings_summary">Vuelve a mostrar los consejos en Inicio y en el Dock</string>
+    <string name="tips_settings_done">Los consejos se verán de nuevo</string>
+</resources>

@@ -6,7 +6,6 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.page.Page;
 import com.termux.view.TerminalView;
 import com.termux.x11.LorieView;
 
@@ -48,22 +47,9 @@ public final class DisplayPages {
     }
 
     @NonNull private final DisplayPageHost mHost;
-    /** The view stays attached through the slide out; it lets go once the wall is at rest. */
-    private boolean mDetachOwed;
 
     public DisplayPages(@NonNull DisplayPageHost host) {
         mHost = host;
-    }
-
-    @NonNull
-    DisplayPageHost host() {
-        return mHost;
-    }
-
-    /** A page for Display page {@code pageId}; the wall registers one per Display page. */
-    @NonNull
-    public Page page(int pageId) {
-        return new DisplayPage(pageId, this);
     }
 
     /**
@@ -75,9 +61,8 @@ public final class DisplayPages {
         View view = mHost.displayView();
         Link link = mHost.link();
         if (view == null || link == null) return;
-        // The message may be stale if a package landed in the prefix while the wall was away.
+        // The message may be stale if a package landed in the prefix meanwhile.
         mHost.refreshEmptyState();
-        mDetachOwed = false;
         DisplayViewFocus.admit(view);
         link.attachView(view);
         view.requestFocus();
@@ -90,6 +75,20 @@ public final class DisplayPages {
     }
 
     /**
+     * The launcher is on screen again after its stop let the view go: a display standing in a
+     * window takes its picture up, and the keys too when that window is in front.
+     */
+    public void resume() {
+        if (mHost.isDisplayShowing()) {
+            attach();
+            return;
+        }
+        View view = mHost.displayView();
+        Link link = mHost.link();
+        if (view != null && link != null && view.isAttachedToWindow()) link.attachView(view);
+    }
+
+    /**
      * The front left the Display pages: the keys go to the terminal once and the view can no
      * longer take them back; the view lets go of the server once the wall is at rest (it stays
      * attached under the still while the page slides out).
@@ -99,8 +98,7 @@ public final class DisplayPages {
         View view = mHost.displayView();
         Link link = mHost.link();
         if (view == null || link == null) return;
-        if (mHost.wallAtRest()) link.detachView();
-        else mDetachOwed = true;
+        link.detachView();
         link.placeLeft();
         mHost.restoreTypingClaim();
         // The phone's keyboard belongs to the place it was raised on; it goes down with it.
@@ -108,32 +106,16 @@ public final class DisplayPages {
         mHost.syncKeyboardRoute();
     }
 
-    /** The wall came to rest off the Display pages: a view kept through the slide lets go. */
-    public void detachIfOwed() {
-        if (!mDetachOwed) return;
-        mDetachOwed = false;
-        Link link = mHost.link();
-        if (link != null && !mHost.isDisplayShowing()) link.detachView();
-    }
-
-    /** Whether the view is still attached for a slide that has not come to rest; for tests. */
-    boolean isDetachOwed() {
-        return mDetachOwed;
-    }
-
     /**
      * The display's view stops being able to take the keys; unless a terminal holds them, they
      * are handed to the active pane, once, with no retry: a key that finds no holder is delivered
-     * by the per-key safety net. When the wall has committed to a Terminal the hand-back is left
-     * to that page's own front (TerminalPage.onFront).
+     * by the per-key safety net.
      */
     public void releaseFocus() {
         View view = mHost.displayView();
         if (view == null) return;
         DisplayViewFocus.release(view, focused -> focused instanceof TerminalView,
-            () -> {
-                if (mHost.committedKind() != com.termux.app.page.PageKind.TERMINAL) mHost.handKeysToTerminal();
-            });
+            mHost::handKeysToTerminal);
     }
 
     /** What Back on the front Display page does now; PASS leaves it to the chain. */

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glass_reset_nudge_title">Opciones de cristal</string>
+    <string name="glass_reset_nudge_line">Conviene restablecer las opciones de cristal para pasar sin problemas a la versión nueva. Elige una opción.</string>
+    <string name="glass_reset_nudge_decline">Rechazar</string>
+    <string name="glass_reset_nudge_accept">Aceptar</string>
+</resources>

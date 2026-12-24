@@ -36,13 +36,13 @@ import com.termux.app.wall.PaneWallLayout;
  *       is still left out: it is a finger resting on the slab, and the frost rides it.</li>
  *   <li>{@link #layout}: the laid-out position, plus the one or two transforms the caller
  *       names — the wall page's slide, read off the wall, and a lift the caller supplies. The
- *       accessory stack and the bands around the wall use this.</li>
+ *       keyboard's container and the bands around the wall use this.</li>
  *   <li>{@link #screen}: the framework's transform-inclusive position, for a surface nothing
  *       tilts and whose owner re-applies it whenever it moves — the top bars, the palette, the
  *       sheet, the drawer plane, the under-pill strip.</li>
  * </ul>
  *
- * <p>Transforms above the wall are left out of all three: the Appearance editor scales the
+ * <p>Transforms above the wall are left out of all three: edit mode scales the
  * container the wallpaper backdrop shares with the wall, so glass and backdrop already move
  * together there, and composing that scale would pull the glass off the backdrop beside it.</p>
  */
@@ -105,7 +105,7 @@ public final class GlassAnchor {
 
     /**
      * {@code view}'s rect on screen as laid out ({@link #layoutOriginOnScreen}): where an ink
-     * chosen on the glass under a dock row is measured. A crossing carries the accessory stack
+     * chosen on the glass under a dock row is measured. A crossing carries the keyboard's container
      * through its travel (its translationY, the rows' sink), and a row measured where the travel
      * has it is judged on wallpaper it will not rest on, so it rises in one ink and changes at
      * landing; measured here, the crossing and the landing judge the same rect. Never allocates.
@@ -294,7 +294,7 @@ public final class GlassAnchor {
 
     /**
      * The laid-out anchor: {@link #layoutOriginOnScreen} with the page's slide folded into x and
-     * {@code lift} added to y on every read. The accessory stack passes the travel translation it
+     * {@code lift} added to y on every read. The keyboard's container passes the travel translation it
      * writes itself, so the dock and the keyboard sample the wallpaper they are really over while
      * they slide between two places' states, and nothing else that transforms the stack — the
      * plank's press — moves the frost.
@@ -305,21 +305,6 @@ public final class GlassAnchor {
         return out -> {
             float slideX = layoutOriginOnScreen(view, out, root);
             out[0] += Math.round(slideX);
-            out[1] += Math.round(lift.px());
-        };
-    }
-
-    /**
-     * {@link #layout(View, Lift)} moved {@code shiftX} across as well: a card whose owner poses it
-     * off its layout on purpose (the bottom stack's scene slides a side's card with its side), so
-     * its glass samples the wallpaper where it is drawn.
-     */
-    @NonNull
-    public static Origin layout(@NonNull View view, @NonNull Lift lift, @NonNull Lift shiftX) {
-        final int[] root = new int[2];
-        return out -> {
-            float slideX = layoutOriginOnScreen(view, out, root);
-            out[0] += Math.round(slideX + shiftX.px());
             out[1] += Math.round(lift.px());
         };
     }

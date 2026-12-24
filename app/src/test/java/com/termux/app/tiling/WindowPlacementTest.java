@@ -27,11 +27,6 @@ public class WindowPlacementTest {
     }
 
     @Test
-    public void withAutoTileOffEveryNewPaneIsANewWindow() {
-        assertEquals(WindowPlacement.Kind.NEW_WINDOW, WindowPlacement.place(false, 1, false, 400f, 800f, GAP, 0f, 0f));
-    }
-
-    @Test
     public void aHalfUnderTheLeastPaneOpensANewWindow() {
         // (400 - 8) / 2 = 196 wide: under 200, a new window; at 196, the split.
         assertEquals(WindowPlacement.Kind.NEW_WINDOW, WindowPlacement.place(true, 1, false, 400f, 396f, GAP, 200f, 0f));

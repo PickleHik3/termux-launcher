@@ -3,6 +3,7 @@ package com.termux.app.chrome.wallpaper;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -186,6 +187,110 @@ public class WallpaperLiveHostTest {
         }
     }
 
+    /** In the card a shader's tile is a Photo tile's size, so the page must grow to hold what is under it. */
+    @Test
+    public void theShaderSideAsksForItsWholeHeight_soBackToPhotoIsNotClipped() {
+        ShaderStore.apply(mActivity, mStore, WallpaperMotion.video("127.gif"));
+        WallpaperLiveHost host = open(true);
+        host.forCard(com.termux.app.editmode.EditRows.KIT, () -> {});
+        MaterialButtonToggleGroup group = host.root().findViewById(R.id.segmented_pill_track);
+        group.check(R.id.segmented_pill_third);
+        host.list().showForTest(java.util.Arrays.asList("Rain window", "Slow Burn"), WallpaperMotion.video("127.gif"));
+        int width = 1100;
+        int asked = host.contentHeightPx(width);
+        assertTrue("Shader asks for a height of its own, not the fixed one", asked > 0);
+        View root = host.root();
+        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(asked, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, width, asked);
+        View back = root.findViewById(R.id.shader_list_back_to_photo);
+        assertEquals(View.VISIBLE, back.getVisibility());
+        int bottom = back.getHeight();
+        for (View v = back; v != root; v = (View) v.getParent()) bottom += v.getTop();
+        assertTrue("bottom " + bottom + " within " + asked, bottom <= asked);
+        host.release();
+    }
+
+    /** The card's Photo, Video and Shader pages end their rows where the card's own rows end. */
+    @Test
+    public void inTheCardARowOfChipsEndsWhereItsRowDoes() {
+        WallpaperLiveHost host = open(true);
+        host.picker().forCard();
+        host.forCard(com.termux.app.editmode.EditRows.KIT, () -> {});
+        MaterialButtonToggleGroup group = host.root().findViewById(R.id.segmented_pill_track);
+        java.util.List<String> early = new java.util.ArrayList<>();
+        int rows = 0;
+        for (int page : new int[] {R.id.segmented_pill_default, R.id.segmented_pill_capsule, R.id.segmented_pill_third}) {
+            group.check(page);
+            View root = host.root();
+            root.measure(View.MeasureSpec.makeMeasureSpec(1100, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(3000, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, 1100, 3000);
+            rows += com.termux.app.editmode.RowEnds.under(root, host.kind().name(), early);
+        }
+        assertEquals(java.util.Collections.emptyList(), early);
+        assertTrue("Frame rate is one", rows >= 1);
+        host.release();
+    }
+
+    @Test
+    public void inTheCardAFrameRateChipSetsTheRate() {
+        ShaderStore.writeVideoRate(mStore, 30);
+        WallpaperLiveHost host = open(true);
+        host.forCard(com.termux.app.editmode.EditRows.KIT, () -> {});
+        MaterialButtonToggleGroup group = host.root().findViewById(R.id.segmented_pill_track);
+        group.check(R.id.segmented_pill_capsule);
+        View chip = shownWith(host.root(), mActivity.getString(R.string.live_rate_60));
+        assertNotNull(chip);
+
+        tap(chip);
+
+        assertEquals(60, mStore.getInt(ShaderStore.KEY_VIDEO_RATE, 0));
+        assertTrue("and shows as the one in force", chip.isSelected());
+        host.release();
+    }
+
+    /** Live blur off stops every moving wallpaper: the card says so in a row that opens the setting, and the row goes once it is on. */
+    @Test
+    public void inTheCardLiveBlurOffIsARowThatOpensIt() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(mActivity, false);
+        prefs.setLiveBlurEnabled(false);
+        ShaderStore.apply(mActivity, mStore, WallpaperMotion.video("loop.mp4"));
+        WallpaperLiveHost host = open(true);
+        int[] opened = {0};
+        host.forCard(com.termux.app.editmode.EditRows.KIT, () -> opened[0]++);
+        String name = mActivity.getString(R.string.settings_performance_live_blur_title);
+        View row = shownWith(host.root(), name);
+        assertNotNull("the row stands while it is off", row);
+        while (row != null && !row.hasOnClickListeners()) row = (View) row.getParent();
+        assertNotNull(row);
+        row.performClick();
+        assertEquals(1, opened[0]);
+        int fits[] = {0};
+        host.setContentChangedListener(() -> fits[0]++);
+        prefs.setLiveBlurEnabled(true);
+        host.onWindowBack();
+        assertNull("gone once it is on", shownWith(host.root(), name));
+        assertEquals("the card fits its new height", 1, fits[0]);
+        host.release();
+    }
+
+    /** The first text reading {@code words} whose view and parents up to {@code root} are visible. */
+    private static View shownWith(View root, String words) {
+        if (root.getVisibility() != View.VISIBLE) return null;
+        if (root instanceof android.widget.TextView
+            && words.contentEquals(((android.widget.TextView) root).getText())) return root;
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = shownWith(group.getChildAt(i), words);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     @Test
     public void theVideoSideReportsAChangeWhenItsContentGrows() {
         WallpaperLiveHost host = open(true);
@@ -284,14 +389,6 @@ public class WallpaperLiveHostTest {
     public void alsoPhoneRowShowsInTerminalAppModeOnly() {
         assertEquals(View.GONE, open(true).editor().alsoRow().getVisibility());
         assertEquals(View.VISIBLE, open(false).editor().alsoRow().getVisibility());
-    }
-
-    @Test
-    public void theVideoSourceUntilWaveB_saysVideoIsNotReady() {
-        WallpaperLiveHost.VideoSource.Result r = WallpaperLiveHost.VideoSource.UNAVAILABLE
-            .importFile(mActivity, android.net.Uri.parse("content://x/y"));
-        assertFalse(r.ok);
-        assertEquals("Video arrives in the next build", r.error);
     }
 
     @Test
@@ -541,6 +638,28 @@ public class WallpaperLiveHostTest {
     }
 
     @Test
+    public void undoAfterARevertPlaysTheTriedVideoAgain() throws Exception {
+        storedVideo("a.mp4", "mine");
+        WallpaperLiveHost host = open(true);
+        java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
+        host.setStepRecorder(steps::add);
+        importInCard(host, steps, "b.mp4");
+        java.io.File b = ScenePreview.videoDir();
+
+        host.photoTries().putOpeningBack();
+        assertEquals("the stored video plays", null, ScenePreview.motion());
+        assertFalse("Done has nothing to set", host.hasPendingChanges());
+        assertEquals("one step", 2, steps.size());
+
+        assertTrue(steps.get(1).undo());
+        assertEquals(WallpaperMotion.video("b.mp4"), ScenePreview.motion());
+        assertEquals(b, ScenePreview.videoDir());
+        assertTrue("its file was kept", new java.io.File(b, "b.mp4").isFile());
+        assertTrue(host.hasPendingChanges());
+        host.release();
+    }
+
+    @Test
     public void undoAndBackDropStagingOnly() throws Exception {
         java.io.File a = storedVideo("a.mp4", "mine");
         WallpaperLiveHost host = open(true);
@@ -597,6 +716,40 @@ public class WallpaperLiveHostTest {
         assertTrue(a.isFile());
         assertEquals(WallpaperMotion.video("a.mp4"), stored());
         assertEquals(null, mStore.getString(com.termux.app.chrome.scene.VideoImport.KEY_VIDEO_FOLDER, null));
+    }
+
+    /** The copies a visit makes go when another wallpaper is chosen, but not one the user has edited. */
+    @Test
+    public void aCopyEditedThisVisitStaysWhenAnotherWallpaperIsChosen() throws Exception {
+        java.util.List<String> slugs = new java.util.ArrayList<>();
+        for (com.termux.app.chrome.scene.ShaderExamples.Example e
+            : com.termux.app.chrome.scene.ShaderExamples.load(mActivity)) if (!e.overPhoto()) slugs.add(e.slug);
+        WallpaperLiveHost host = open(true);
+        String edited = pickedCopy(host, slugs.get(0));
+        String untouched = pickedCopy(host, slugs.get(1));
+        String source = ShaderStore.readText(ShaderStore.sourceFile(mActivity, edited));
+        ShaderStore.writeSource(mActivity, edited, source + "\n// mine");
+
+        host.previewMotion(WallpaperMotion.photo());
+        host.release();
+
+        for (int i = 0; i < 100 && ShaderStore.sourceFile(mActivity, untouched).isFile(); i++) Thread.sleep(50);
+        assertFalse("the untouched copy goes", ShaderStore.sourceFile(mActivity, untouched).isFile());
+        assertTrue("the edited one stays", ShaderStore.sourceFile(mActivity, edited).isFile());
+    }
+
+    /** Taps the bundled shader {@code slug} and waits for the copy that plays it. */
+    @NonNull
+    private String pickedCopy(@NonNull WallpaperLiveHost host, @NonNull String slug) throws Exception {
+        WallpaperMotion before = stored();
+        host.pickExample(slug);
+        for (int i = 0; i < 100 && before.equals(stored()); i++) {
+            Thread.sleep(50);
+            ShadowLooper.idleMainLooper();
+        }
+        assertEquals(slug + " plays", WallpaperMotion.Kind.SHADER, stored().kind);
+        assertFalse(before.equals(stored()));
+        return stored().id;
     }
 
     @Test

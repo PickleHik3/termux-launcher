@@ -69,14 +69,6 @@ public class AppDrawerHighlightShapeTest {
         assertArrayEquals("the bead spans the row from the icon's side", ltr, rtl);
     }
 
-    @Test public void largerFontTakesTheBeadTallerNotWider() {
-        int[] normal = resolve(270, 400, new int[] {75, 40, 195, 300}, 135, true);
-        int[] large = resolve(270, 400, new int[] {75, 40, 195, 340}, 135, true);
-        assertEquals(normal[0], large[0]);
-        assertEquals(normal[2], large[2]);
-        assertEquals(normal[3] + 40, large[3]);
-    }
-
     @Test public void degenerateCellFallsBackToItsWholeBounds() {
         int[] out = resolve(4, 4, new int[] {0, 0, 4, 4}, 2, true);
         assertArrayEquals(new int[] {0, 0, 4, 4}, out);

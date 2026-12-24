@@ -29,7 +29,8 @@ import java.util.Set;
 /**
  * With Live blur on over a still wallpaper, glass that follows what is beneath it draws the stored
  * frame (the parity route, no Live slot) while only the wallpaper is there, and goes live as soon
- * as other glass stands where its blur reads or a scene plays; looked at only at rest.
+ * as other glass stands where its blur reads or a scene plays: coming in is seen at the next frame,
+ * leaving at rest.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, qualifiers = "w800dp-h800dp-mdpi")
@@ -48,7 +49,11 @@ public class GlassServiceBeneathTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         root = new FrameLayout(activity);
         activity.setContentView(root);
-        glass = new GlassService((FramePipeline) null);
+        // A real pipeline on the window: glass coming in is looked for by the glass commit, armed
+        // before each drawn frame while a surface is on the stored frame.
+        FramePipeline frames = new FramePipeline();
+        frames.attach(activity.getWindow().getDecorView());
+        glass = new GlassService(frames);
         GlassService.install(activity.getWindow().getDecorView(), glass);
         glass.setLiveOn(true);
         glass.setGroundStill(true);
@@ -141,6 +146,24 @@ public class GlassServiceBeneathTest {
         pane.requestLayout();
         rest();
         assertEquals(GlassRoute.PARITY, glass.route("dock"));
+    }
+
+    @Test
+    public void aFloatDraggedIntoTheDocksReachMakesItLiveAtTheNextFrameNotAtRest() {
+        View dock = dock();
+        View pane = surface("float", GlassEntry.PRIORITY_FLOAT, 100, 100, 300, 300);
+        under(dock, pane);
+        rest();
+        assertEquals(GlassRoute.PARITY, glass.route("dock"));
+        // The frame that rest booked is drawn: the next one is asked by nothing but the drag.
+        root.getViewTreeObserver().dispatchOnPreDraw();
+        shadowOf(Looper.getMainLooper()).idle();
+
+        // Dragged down by translation (no layout, as a drag moves it), into the blur's reach.
+        pane.setTranslationY(700 - BLUR / 2 - 400);
+        root.getViewTreeObserver().dispatchOnPreDraw();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("live at the frame it enters, mid-gesture", GlassRoute.EFFECT, glass.route("dock"));
     }
 
     @Test

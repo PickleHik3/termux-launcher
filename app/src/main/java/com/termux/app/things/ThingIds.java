@@ -25,7 +25,7 @@ public final class ThingIds {
     public static final String STATUS = "status";
     /** The kind of every widget thing. */
     public static final String WIDGET = "widget";
-    /** The kind of every page in the pages view; its id is the pages provider's own. */
+    /** The kind of a page the Add sheet puts in. */
     public static final String PAGE = "page";
 
     public static final String WIDGET_PREFIX = "widget:";

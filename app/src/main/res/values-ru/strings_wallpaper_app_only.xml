@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_picker_slot_launcher">Trmx Launcher</string>
+    <string name="wallpaper_picker_also_set_phone">Поставить и как обои телефона</string>
+    <string name="wallpaper_picker_also_set_phone_line">Устанавливает обои экрана блокировки и главного экрана.</string>
+    <string name="wallpaper_picker_also_set_phone_hint">Без этой отметки на главном экране и экране блокировки останутся прежние обои.</string>
+</resources>

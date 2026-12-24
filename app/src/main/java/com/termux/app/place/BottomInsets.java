@@ -2,50 +2,36 @@ package com.termux.app.place;
 
 /**
  * The one owner of the navigation inset at the screen's bottom (ADR 0018 §1, D3, D8): how much of
- * it the content keeps clear and how much the dock's surface takes.
+ * it the content keeps clear and how much the keyboard's own surface takes.
  *
- * <p>The root no longer pads its children by the navigation inset. With the system keyboard
- * visible it fits the window exactly as before (nothing reaches under the keyboard, D8). With it
- * away the root pads nothing at the bottom and the content container keeps the band clear for
- * every child but the stack's layout, which reaches the screen's bottom edge; in it the dock's
- * surface alone continues down into the band while the dock stands on the edge with the in-app
- * keyboard down ({@code dockFoot}). Everything the stack's rows and the keyboard stand on stays
- * where it was: {@link #rowsBottomFromScreenBottomPx} is the same with or without the foot.
+ * <p>The root does not pad its children by the navigation inset. With the system keyboard visible
+ * it fits the window (nothing reaches under the keyboard, D8). With it away the root pads nothing
+ * at the bottom and the content container keeps the band clear for every child but the layout the
+ * in-app keyboard stands in, which reaches the screen's bottom edge; there a Docked keyboard's
+ * surface continues down into the band as its foot. Its keys stand at the same height either way.
  */
 public final class BottomInsets {
 
-    /** The root's own bottom padding. */
-    public final int rootPaddingPx;
-    /** The band the content container keeps clear below every child but the stack's layout. */
-    public final int keptPx;
-    /** The stack container's bottom margin, the height added to it, and its bottom padding. */
-    public final int stackMarginPx;
-    public final int stackExtraHeightPx;
-    public final int stackPaddingPx;
-    /** The bottom margin of the keyboard column, which the rows stand above. */
-    public final int keyboardColumnMarginPx;
-    /** The dock surface's foot: how far it runs below the rows' bottom. */
-    public final int dockFootPx;
+    /** The keyboard container's bottom margin. */
+    public final int containerMarginPx;
+    /** The kept band the container is laid out taller by, whether or not the keyboard wears it. */
+    public final int containerExtraPx;
+    /** The keyboard's bottom margin in its container: the kept band it does not wear itself. */
+    public final int keyboardMarginPx;
     /**
      * The keyboard's foot: the kept band the in-app keyboard's own host reaches down by, below its
-     * keys, while it is laid out in the stack's column as a Docked slice (shown, or down and still
-     * laid out). A keyboard that wears its own material then reaches the screen's bottom itself.
-     * The foot is inside the keyboard's measured height; the stack's own numbers (its height, the
-     * rooms, the keyboard's translation) all count the keys alone ({@link #keyboardKeysPx}).
+     * keys, while it is laid out in its container as a Docked slice (shown, or down and still laid
+     * out). A keyboard that wears its own material then reaches the screen's bottom itself. The foot
+     * is inside the keyboard's measured height; the pass's own numbers (its height, the rooms, the
+     * keyboard's translation) all count the keys alone ({@link #keyboardKeysPx}).
      */
     public final int keyboardFootPx;
 
-    private BottomInsets(int rootPaddingPx, int keptPx, int stackMarginPx,
-                         int stackExtraHeightPx, int stackPaddingPx, int keyboardColumnMarginPx,
-                         int dockFootPx, int keyboardFootPx) {
+    private BottomInsets(int containerMarginPx, int containerExtraPx, int keyboardFootPx) {
+        this.containerMarginPx = containerMarginPx;
+        this.containerExtraPx = containerExtraPx;
+        this.keyboardMarginPx = containerExtraPx - keyboardFootPx;
         this.keyboardFootPx = keyboardFootPx;
-        this.rootPaddingPx = rootPaddingPx;
-        this.keptPx = keptPx;
-        this.stackMarginPx = stackMarginPx;
-        this.stackExtraHeightPx = stackExtraHeightPx;
-        this.stackPaddingPx = stackPaddingPx;
-        this.keyboardColumnMarginPx = keyboardColumnMarginPx;
-        this.dockFootPx = dockFootPx;
     }
 
     /**
@@ -87,19 +73,14 @@ public final class BottomInsets {
     }
 
     /**
-     * The stack's placement for the fit, the stack pass's own margin and flush padding, and the
-     * dock owning the foot or not ({@code DockPlacement#footExists}).
+     * The container's placement for a kept band, the pass's own margin, and whether the keyboard
+     * wears the band ({@link #keyboardWearsFoot}). The band is laid out the same either way, so the
+     * foot changing hands moves no layout number: with it the band is inside the keyboard's host
+     * instead of under it.
      */
-    public static BottomInsets of(boolean imeVisible, int fitPx, int restPx, boolean dockFoot,
-                                  int stackPassMarginPx, int flushPaddingPx) {
-        return forKept(rootPaddingPx(imeVisible, fitPx, restPx), keptPx(imeVisible, fitPx, restPx),
-            dockFoot, stackPassMarginPx, flushPaddingPx);
-    }
-
-    /** {@link #of} for a root padding and a kept band already worked out from the insets. */
-    public static BottomInsets forKept(int root, int kept, boolean dockFoot,
-                                       int stackPassMarginPx, int flushPaddingPx) {
-        return forKept(root, kept, dockFoot, stackPassMarginPx, flushPaddingPx, false);
+    public static BottomInsets forKept(int keptPx, int passMarginPx, boolean keyboardFoot) {
+        return new BottomInsets(Math.max(0, passMarginPx), Math.max(0, keptPx),
+            keyboardFootPx(keptPx, keyboardFoot));
     }
 
     /**
@@ -112,16 +93,14 @@ public final class BottomInsets {
     }
 
     /**
-     * Whether the keyboard wears the kept band as its own foot: it is laid out in the stack's
-     * column ({@code laidOut}: shown, or down and still laid out) as a Docked slice (not a
-     * {@code capsule}, not in its floating frame), no bands stand under it and the system keyboard
-     * is away. The one question the dress phase and the stack pass both ask.
+     * Whether the keyboard wears the kept band as its own foot: it is laid out in its container
+     * ({@code laidOut}: shown, or down and still laid out) as a Docked slice (not a {@code capsule},
+     * not in its floating frame) and the system keyboard is away. The one question the dress and the
+     * geometry pass both ask.
      */
     public static boolean keyboardWearsFoot(boolean capsule, boolean floatingForm,
-                                            boolean imeVisible, boolean underBandsShown,
-                                            boolean laidOut) {
-        if (capsule || floatingForm || imeVisible || underBandsShown) return false;
-        return laidOut;
+                                            boolean imeVisible, boolean laidOut) {
+        return laidOut && !capsule && !floatingForm && !imeVisible;
     }
 
     /** The keyboard's keys, without its foot, of a laid-out height. */
@@ -130,42 +109,10 @@ public final class BottomInsets {
     }
 
     /**
-     * {@link #forKept(int, int, boolean, int, int)} with the keyboard wearing the band as its own
-     * foot ({@code keyboardFoot}, {@link #keyboardFootPx(int, boolean)}). The band leaves the
-     * column's margin for the keyboard's host, so the keys stand where they did.
-     */
-    public static BottomInsets forKept(int root, int kept, boolean dockFoot,
-                                       int stackPassMarginPx, int flushPaddingPx,
-                                       boolean keyboardFoot) {
-        int flush = Math.max(0, flushPaddingPx);
-        int margin = Math.max(0, stackPassMarginPx);
-        if (kept <= 0) return new BottomInsets(root, kept, margin, 0, flush, 0, 0, 0);
-        int foot = keyboardFootPx(kept, keyboardFoot);
-        // The kept band is laid out the same with or without the foot, so the foot changing hands
-        // at a landing moves no layout number: the container is the band taller and stands on the
-        // screen's edge, the column one band up. Only the foot's surface (and where the flush
-        // remainder sits) is the foot's. With the keyboard's own foot the band is inside its host
-        // instead of under its column.
-        if (!dockFoot) return new BottomInsets(root, kept, margin, kept - foot, flush,
-            kept - foot, 0, foot);
-        return new BottomInsets(root, kept, margin, kept - foot, 0, flush + kept - foot,
-            flush + kept, foot);
-    }
-
-    /**
-     * The band the container is laid out taller by than the stack and the keyboard's keys: the
-     * kept band, whoever draws it. The container's height is the same with or without the
-     * keyboard's foot.
-     */
-    public int containerExtraPx() {
-        return stackExtraHeightPx + keyboardFootPx;
-    }
-
-    /**
      * How far a Home page's content column reaches below where it stands with the keyboard down
      * and no band kept, for the system keyboard's take on the root {@code systemImeTakePx}
      * ({@link KeyboardOverlayPolicy#systemImeTakePx}) and the band kept {@code keptPx}. The column
-     * hangs above the accessory stack, which stands on the kept band (by its margin, or by its
+     * hangs above the keyboard's container, which stands on the kept band (by its margin, or by its
      * foot's height), and the root's padding grows by the take plus the band whenever the system
      * keyboard comes up ({@link #rootPaddingPx}): both moves have to be answered together, or the
      * frame between this inset dispatch and the stack's pass lays the grid out a band short
@@ -177,48 +124,12 @@ public final class BottomInsets {
     }
 
     /**
-     * How much of the in-app keyboard's bottom is cut while the wall's travel has the accessory
-     * stack {@code travelPx} below where it is laid out: whatever has slid past the keyboard
-     * column's laid-out bottom, which stands {@code belowKeyboardPx} under the keyboard (the bands
-     * under it, their air, the column's padding) and {@link #stackPaddingPx} above the stack's
-     * own laid-out bottom. The stack's clip cuts at its own bottom, which with the dock's foot
-     * reaches the screen's edge; the column stands the foot's band higher
-     * ({@link #keyboardColumnMarginPx}), so a keyboard slid down off a crossing to a keyboard-down
-     * page would show its top row in that band under the gesture pill. Without a foot the column
-     * margin is 0 and this cuts exactly where the stack's clip does. {@code keyboardSharePx} is
-     * the keyboard's own share, which hides it behind bands held up under it; the larger cut wins.
+     * How much of a docked keyboard the travel hides at its bottom: what its container has sunk by,
+     * and its foot with the share of the keys that is gone, so the foot goes under the pill with them.
      */
-    public static int keyboardTravelHiddenPx(float travelPx, float keyboardSharePx,
-                                             int belowKeyboardPx, int stackPaddingPx) {
-        float slidPast = Math.max(0f, travelPx) - Math.max(0, belowKeyboardPx)
-            - Math.max(0, stackPaddingPx);
-        return Math.round(Math.max(Math.max(0f, keyboardSharePx), slidPast));
-    }
-
-    /**
-     * {@link #keyboardTravelHiddenPx(float, float, int, int)} for a keyboard that wears a foot
-     * ({@code footPx}) below its {@code keysPx}: the cut also eats the foot in proportion to the
-     * share of the keys that has slid ({@code keyboardSharePx / keysPx}), so no top row shows in
-     * the band under the pill at rest or on a crossing; at no share nothing is cut, and at the
-     * keys' whole share the whole keyboard, foot included, is.
-     */
-    public static int keyboardTravelHiddenPx(float travelPx, float keyboardSharePx,
-                                             int belowKeyboardPx, int stackPaddingPx, int footPx,
-                                             int keysPx) {
-        float share = Math.max(0f, keyboardSharePx);
-        float withFoot = share;
-        if (footPx > 0 && keysPx > 0) withFoot += footPx * Math.min(1f, share / keysPx);
-        float slidPast = Math.max(0f, travelPx) - Math.max(0, belowKeyboardPx)
-            - Math.max(0, stackPaddingPx);
-        return Math.round(Math.max(withFoot, slidPast));
-    }
-
-    /**
-     * Where the rows' bottom stands above the screen's bottom edge: the parity number. The
-     * keyboard's foot stands under the keys, so it counts as much as the margin it replaced.
-     */
-    public int rowsBottomFromScreenBottomPx() {
-        return rootPaddingPx + stackMarginPx + stackPaddingPx + keyboardColumnMarginPx
-            + keyboardFootPx;
+    public static int keyboardHiddenPx(float travelPx, int footPx, int keysPx) {
+        float hidden = Math.max(0f, travelPx);
+        if (footPx > 0 && keysPx > 0) hidden += footPx * Math.min(1f, hidden / keysPx);
+        return Math.round(hidden);
     }
 }

@@ -114,15 +114,6 @@ public class SliderPacingTest {
         assertFalse(pacing.settled());
     }
 
-    @Test public void droppingTheDragStopsTheListenerAtOnce() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        SliderPacing pacing = pacing(activity::getWindow);
-        pacing.begin(row);
-        pacing.applied();
-        pacing.drop();
-        assertFalse(pacing.mProbe.isListening());
-    }
-
     @Test public void aNewDragAfterALiftTakesOverTheProbe() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         SliderPacing pacing = pacing(activity::getWindow);

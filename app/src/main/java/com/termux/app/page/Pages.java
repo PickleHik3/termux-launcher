@@ -22,23 +22,9 @@ import java.util.function.BooleanSupplier;
  */
 public final class Pages {
 
-    /** The pages of a cell that holds several, one in front at a time: the Terminal's windows. */
-    public interface Stops {
-        /** The page in front inside the cell, or null when it holds none. */
-        @Nullable Page current();
-
-        /**
-         * The page that declares the cell's glass: the one in front, or any the cell holds while
-         * none is in front for a moment, so a window closing never lets go of the others' glass.
-         */
-        @Nullable
-        default Page glassPage() { return current(); }
-    }
-
     @NonNull private final PageHost mHost;
     @NonNull private final Runnable mRequestFrontStep;
     @NonNull private final Map<Integer, Page> mPages = new HashMap<>();
-    @NonNull private final Map<Integer, Stops> mStops = new HashMap<>();
     @Nullable private BooleanSupplier mHomeDefault;
     @Nullable private GlassService mGlass;
     private static final String GLASS_OWNER = "pages";
@@ -66,14 +52,8 @@ public final class Pages {
         declareGlass(true);
     }
 
-    /** Puts the pages of cell {@code cellId} behind {@code stops}; {@link #resolve} asks it. */
-    public void putStops(int cellId, @NonNull Stops stops) {
-        mStops.put(cellId, stops);
-    }
-
     public void remove(int pageId) {
         mPages.remove(pageId);
-        mStops.remove(pageId);
         declareGlass(true);
     }
 
@@ -85,8 +65,7 @@ public final class Pages {
     }
 
     /**
-     * Declares the glass of every registered page and of each cell's current page: it lives as
-     * long as the page is registered, not as long as it is in front. Several Home pages share one
+     * Declares the glass of every registered page: it lives as long as the page is registered, not as long as it is in front. Several Home pages share one
      * view and declare the same entries, so the first of an element wins.
      */
     public void declareGlass() {
@@ -98,10 +77,6 @@ public final class Pages {
         if (glass == null) return;
         List<GlassEntry> all = new ArrayList<>();
         for (Page page : mPages.values()) page.declareGlass(all);
-        for (Stops stops : mStops.values()) {
-            Page page = stops.glassPage();
-            if (page != null) page.declareGlass(all);
-        }
         HashSet<String> seen = new HashSet<>();
         List<GlassEntry> list = new ArrayList<>(all.size());
         for (int i = 0; i < all.size(); i++) {
@@ -117,37 +92,16 @@ public final class Pages {
 
     /**
      * A page of {@code kind}: the committed page when it is of that kind, else any registered page
-     * or cell's current page of it; null when none is. Pages of a kind share one rest, so any will do.
+     * of it; null when none is. Pages of a kind share one rest, so any will do.
      */
     @Nullable
     public Page anyOf(@NonNull PageKind kind) {
-        Page committed = mCommittedKind == null ? null : resolve(mCommittedId);
+        Page committed = mCommittedKind == null ? null : mPages.get(mCommittedId);
         if (committed != null && committed.kind() == kind) return committed;
         for (Page page : mPages.values()) {
             if (page.kind() == kind) return page;
         }
-        for (Stops stops : mStops.values()) {
-            Page page = stops.current();
-            if (page != null && page.kind() == kind) return page;
-        }
         return null;
-    }
-
-    /** The page put under {@code id}, else the current page of the stops under it, else null. */
-    @Nullable
-    private Page resolve(int id) {
-        Page page = mPages.get(id);
-        if (page != null) return page;
-        Stops stops = mStops.get(id);
-        return stops == null ? null : stops.current();
-    }
-
-    /**
-     * The page in front inside a cell changed (a window step, a window opened or closed): asks for
-     * the front step when that made the front differ from the applied page. Does nothing otherwise.
-     */
-    public void innerChanged() {
-        if (front() != mApplied) mRequestFrontStep.run();
     }
 
     /**
@@ -158,7 +112,7 @@ public final class Pages {
     public void committed(int pageId, @NonNull PageKind kind) {
         recordCommit(pageId, kind);
         Page applied = mApplied;
-        if (applied != null && resolve(pageId) != applied) {
+        if (applied != null && mPages.get(pageId) != applied) {
             mApplied = null;
             applied.offFront();
         }
@@ -213,7 +167,7 @@ public final class Pages {
     @Nullable
     public Page front() {
         // Kind-only rows register their pages under negative ids: no kind is what means no front.
-        return mFrontKind == null ? null : resolve(mFrontId);
+        return mFrontKind == null ? null : mPages.get(mFrontId);
     }
 
     /** How far the wall has moved from the front page, clamped to 0..1; 0 at rest. */

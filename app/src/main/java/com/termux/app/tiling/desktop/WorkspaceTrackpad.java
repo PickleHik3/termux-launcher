@@ -52,9 +52,6 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
          */
         void pointerTouch(int action, float x, float y, long time);
 
-        /** Whether a press on a pane's body is the desktop's (edit mode's tap) rather than its content's. */
-        boolean panesTakeTaps();
-
         /** A right click on a gap or the air at ({@code x}, {@code y}): what a hold there does, at once. */
         void longPressAt(float x, float y);
 
@@ -99,6 +96,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
     @NonNull private final float[] mArea = new float[4];
     @NonNull private final int[] mDeskAt = new int[2];
     @NonNull private final int[] mViewAt = new int[2];
+    @NonNull private final float[] mPicturePoint = new float[2];
     @NonNull private final MotionEvent.PointerProperties[] mProps = {new MotionEvent.PointerProperties()};
     @NonNull private final MotionEvent.PointerCoords[] mCoords = {new MotionEvent.PointerCoords()};
     private final Runnable mHold = this::holdDue;
@@ -275,7 +273,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
                 return;
             }
             CursorTarget.at(mScene, x, y, mTarget);
-            if (CursorTarget.isChrome(mTarget.part) || mDesk.panesTakeTaps()) {
+            if (CursorTarget.isChrome(mTarget.part)) {
                 pressChrome(button, x, y, time);
                 return;
             }
@@ -299,7 +297,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
     }
 
     /**
-     * A button went down on the chrome (or, in edit mode, anywhere): the left opens the pointer
+     * A button went down on the chrome: the left opens the pointer
      * touch, the right does what a long press there does.
      */
     private void pressChrome(int button, float x, float y, long time) {
@@ -308,7 +306,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
             mStreamPart = mTarget.part;
             mStreamGrabbable = grabbable();
             mDesk.pointerTouch(MotionEvent.ACTION_DOWN, x, y, time);
-        } else if (button == TrackpadGesture.RIGHT && !mDesk.panesTakeTaps()) {
+        } else if (button == TrackpadGesture.RIGHT) {
             switch (mTarget.part) {
                 case HEADER:
                     // A pill's or a tab's long press lifts its pane: the cursor carries it to the next click.
@@ -392,6 +390,15 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
     public void holdEnded(boolean drop, long time) {
         if (!mCarrying) return;
         endCarry(drop);
+    }
+
+    /** The carried pane settled by itself in an empty place: the cursor holds nothing, and no click is owed. */
+    void carrySettled() {
+        if (!mCarrying) return;
+        mCarrying = false;
+        mClickCarry = false;
+        mDesk.fillScene(mScene);
+        refreshShape();
     }
 
     /** The cursor's carry ends: dropped at the cursor, or put back. */
@@ -518,7 +525,10 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         }
     }
 
-    /** Desktop point into {@code view}'s own px, in {@link #mCoords}; false when the view is not on screen. */
+    /**
+     * Desktop point into {@code view}'s own px, in {@link #mCoords}; false when the view is not on
+     * screen. A terminal whose picture is bent gets the point that shows there, as a touch does.
+     */
     private boolean toView(@NonNull View view, float x, float y) {
         if (!view.isAttachedToWindow()) return false;
         mDesk.locationInWindow(mDeskAt);
@@ -526,6 +536,15 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         mCoords[0].clear();
         mCoords[0].x = x + mDeskAt[0] - mViewAt[0];
         mCoords[0].y = y + mDeskAt[1] - mViewAt[1];
+        TerminalView.PictureMap map = view instanceof TerminalView
+            ? ((TerminalView) view).getPictureMap() : null;
+        if (map != null) {
+            mPicturePoint[0] = mCoords[0].x;
+            mPicturePoint[1] = mCoords[0].y;
+            map.source(mPicturePoint);
+            mCoords[0].x = mPicturePoint[0];
+            mCoords[0].y = mPicturePoint[1];
+        }
         return true;
     }
 

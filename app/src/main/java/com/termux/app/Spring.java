@@ -3,9 +3,8 @@ package com.termux.app;
 /**
  * A single critically-damped spring channel integrated with a clamped, substepped timestep.
  *
- * <p>Extracted from {@link DockPlankController} so every spring-driven surface in the app —
- * the dock plank, the command palette sprout — shares one integrator, one settle epsilon, and
- * one reduce-motion rule (when the animator duration scale is 0 the channel snaps to target).
+ * <p>Every spring-driven surface in the app (a pressed pane, the command palette's sprout) shares
+ * this one integrator, one settle epsilon, and one reduce-motion rule (when the animator duration scale is 0 the channel snaps to target).
  *
  * <p>The frame delta is integrated in substeps of at most {@link #MAX_STEP} rather than in one
  * jump. Semi-implicit Euler on this system is only stable while
@@ -46,6 +45,16 @@ public final class Spring {
     /** Clamps a raw frame delta into the range the integrator stays stable over. */
     public static float clampDelta(float dt) {
         return Math.max(MIN_DT, Math.min(MAX_DT, dt));
+    }
+
+    /** The furthest the value can still get from its target, critically damped or slacker by little. */
+    public float reach() {
+        return Math.abs(target - value) + Math.abs(vel) / (float) Math.sqrt(stiffness);
+    }
+
+    /** Lands on the target now. */
+    public void settle() {
+        reset(target);
     }
 
     /** @return true if the spring is still in motion and needs another frame. */

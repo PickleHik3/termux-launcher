@@ -3,8 +3,7 @@ package com.termux.app.dock;
 import androidx.annotation.NonNull;
 
 import com.termux.app.place.layout.IconSize;
-
-import java.util.Collection;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 /**
  * The cap the pinned-app count puts on the one icon size (ADR 0020 §3, developer 2026-11-01).
@@ -26,62 +25,60 @@ public final class IconSizeCap {
     /** The density the fit is measured at. */
     static final float REFERENCE_DENSITY = 2.75f;
 
+    /** The side gap the fit is measured at, dp: the shipped one, whatever the user's is. */
+    private static final int DEFAULT_SIDE_GAP_DP =
+        TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_HORIZONTAL_INSET;
+    /** The padding between a capsule's border and its icons, dp. */
+    private static final float CAPSULE_PADDING_DP = 14f;
+
     private IconSizeCap() {}
 
     /**
      * Whether {@code count} pinned icons of {@code step} stand in a row {@code widthDp} wide with
-     * the least gap, on each of {@code designs} in the style the dock wears. Zero or fewer pins
-     * always fit.
+     * the least gap, in the style the dock wears. Zero or fewer pins always fit.
      *
      * @param floating whether the dock is Floating (its capsule form) rather than Docked
      * @param gridEdgeDp the Home grid's side margin, dp (the dock's least side inset)
      * @param gridColumns the Home grid's columns (a row of that many stands on the grid's margin)
      */
-    public static boolean fits(@NonNull Collection<DockStyle> designs, @NonNull IconSize step,
-                               int count, int widthDp, float gridEdgeDp, int gridColumns,
-                               boolean floating) {
+    public static boolean fits(@NonNull IconSize step, int count, int widthDp, float gridEdgeDp,
+                               int gridColumns, boolean floating) {
         if (count <= 0 || widthDp <= 0) return true;
-        for (DockStyle design : designs) {
-            if (!fits(design, floating, step, count, widthDp, gridEdgeDp, gridColumns)) {
-                return false;
-            }
-        }
-        return true;
+        float density = REFERENCE_DENSITY;
+        int usablePx = Math.max(0, Math.round(widthDp * density)
+            - 2 * sideInsetPx(count, gridEdgeDp, gridColumns, floating, density));
+        return !DockLayoutPolicy.overflows(Math.round(step.dp * density), usablePx, count, density);
     }
 
-    /** Whether the row fits at {@code step} on one design and style. */
-    static boolean fits(@NonNull DockStyle design, boolean capsule, @NonNull IconSize step,
-                        int count, int widthDp, float gridEdgeDp, int gridColumns) {
-        float least = capsule ? gridEdgeDp
+    /**
+     * The row's side inset: the style's own, but never less than the least inset from the screen
+     * edge. A row of as many icons as the grid has columns stands on the grid's column centres: the
+     * grid shares its width less the gaps between its columns, so slots of its pitch start half a
+     * gap outside its margin, and the icon, centred in its slot, still stands well inside it.
+     */
+    private static int sideInsetPx(int count, float gridEdgeDp, int gridColumns, boolean floating,
+                                   float density) {
+        float leastDp = floating ? gridEdgeDp
             : Math.max(gridEdgeDp, DockLayoutPolicy.DOCKED_MIN_SIDE_INSET_DP);
-        DockLayout l = DockLayoutPolicy.compute(DockLayoutPolicy.DockInputs.builder()
-            .preferencesAvailable(true)
-            .capsule(capsule)
-            .surface(DockSurfaceSpec.forStyle(design))
-            .appsRowEnabledPref(true)
-            .azRowEnabledPref(true)
-            .appsRowAlone(false)
-            .appsRowPageStripShown(true)
-            .density(REFERENCE_DENSITY)
-            .barHeightScale(DockLayoutPolicy.sizePreset(2))
-            .baseToolbarHeightPx(DockLayoutPolicy.baseToolbarHeightPx(REFERENCE_DENSITY))
-            .rowWidthPx(Math.round(widthDp * REFERENCE_DENSITY))
-            .slotCount(count)
-            .iconDp(step.dp)
-            .minSideInsetDp(least)
-            .alignToGridDp(gridColumns > 0 && count == gridColumns ? least : 0f)
-            .build());
-        return !l.iconsOverflow;
+        int leastPx = Math.max(0, Math.round(leastDp * density));
+        if (count == gridColumns && leastDp > 0f)
+            return Math.max(0, leastPx
+                - Math.round(com.termux.app.launcher.widget.WidgetGridMetrics.GAP_DP * density) / 2);
+        // The dock's own side gap and the capsule's inner padding, trimmed: the icons share their
+        // width evenly, so each end already holds half a slot of empty space.
+        int ownPx = floating ? DockLayoutPolicy.appsRowSideInsetPx(
+            DockLayoutPolicy.surfaceHorizontalInsetPx(DEFAULT_SIDE_GAP_DP, true, density)
+                + Math.round(density * CAPSULE_PADDING_DP)) : 0;
+        return Math.max(ownPx, leastPx);
     }
 
     /** The largest step at which {@code count} pins fit; {@link IconSize#S} when none does. */
     @NonNull
-    public static IconSize largestFitting(@NonNull Collection<DockStyle> designs, int count,
-                                          int widthDp, float gridEdgeDp, int gridColumns,
-                                          boolean floating) {
+    public static IconSize largestFitting(int count, int widthDp, float gridEdgeDp,
+                                          int gridColumns, boolean floating) {
         IconSize[] steps = IconSize.values();
         for (int i = steps.length - 1; i > 0; i--) {
-            if (fits(designs, steps[i], count, widthDp, gridEdgeDp, gridColumns, floating)) {
+            if (fits(steps[i], count, widthDp, gridEdgeDp, gridColumns, floating)) {
                 return steps[i];
             }
         }
@@ -94,44 +91,16 @@ public final class IconSizeCap {
         return chosen.dp <= cap.dp ? chosen : cap;
     }
 
-    /**
-     * The most icons, up to {@code upTo}, that stand in the row at {@code step} with the least
-     * gap on every one of {@code designs} in the style the dock wears; 0 when none does. The
-     * Dock card's Apps in the dock stops there.
-     */
-    public static int mostFitting(@NonNull Collection<DockStyle> designs, @NonNull IconSize step,
-                                  int upTo, int widthDp, float gridEdgeDp, int gridColumns,
-                                  boolean floating) {
-        for (int count = upTo; count > 0; count--) {
-            if (fits(designs, step, count, widthDp, gridEdgeDp, gridColumns, floating))
-                return count;
-        }
-        return 0;
-    }
-
-    /** What the launcher last measured the fit on; null designs before it measured. */
-    @androidx.annotation.Nullable private static volatile Collection<DockStyle> sFitDesigns;
+    /** What the launcher last measured the fit on; no width before it measured. */
     private static volatile int sFitWidthDp;
     private static volatile float sFitEdgeDp;
     private static volatile int sFitColumns;
 
     /** The launcher publishes what it measures the fit on, for the editor's Apps in the dock. */
-    public static void publishFit(@NonNull Collection<DockStyle> designs, int widthDp,
-                                  float gridEdgeDp, int gridColumns) {
-        sFitDesigns = designs;
+    public static void publishFit(int widthDp, float gridEdgeDp, int gridColumns) {
         sFitWidthDp = widthDp;
         sFitEdgeDp = gridEdgeDp;
         sFitColumns = gridColumns;
-    }
-
-    /**
-     * {@link #mostFitting} on what the launcher last measured, in the style {@code floating};
-     * {@code upTo} before it measured anything.
-     */
-    public static int publishedMostFitting(@NonNull IconSize step, boolean floating, int upTo) {
-        Collection<DockStyle> designs = sFitDesigns;
-        if (designs == null) return upTo;
-        return mostFitting(designs, step, upTo, sFitWidthDp, sFitEdgeDp, sFitColumns, floating);
     }
 
     /** The cap the launcher last measured, and the pinned count it measured it for. */

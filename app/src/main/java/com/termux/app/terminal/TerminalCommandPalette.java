@@ -61,7 +61,7 @@ public final class TerminalCommandPalette {
     static final int APP_ROWS_UNFILTERED = 8;
     /** Upper bound on the ranked rows (apps, actions, sessions, contacts) a query shows. */
     static final int SEARCH_ROWS = 20;
-    /** Minimum fuzzy score for an app row, matching the suggestion bar. */
+    /** Minimum fuzzy score for an app row, matching app search. */
 
     /** Display-only grouping key for live sessions; not a registry category. */
     public static final String CATEGORY_SESSIONS = "sessions";
@@ -79,6 +79,8 @@ public final class TerminalCommandPalette {
     private static final String TOOL_CONTACT_OPEN = LauncherToolRegistry.TOOL_CONTACT_OPEN;
     /** Sentinel tool name for the row that asks for contact access. */
     static final String TOOL_CONTACTS_ALLOW = "contact.allow";
+    /** The row that hands what was typed to the shell; the palette runs it, no tool does. */
+    static final String TOOL_RUN_IN_SHELL = "palette.run_in_shell";
 
     private TerminalCommandPalette() {
     }
@@ -398,6 +400,16 @@ public final class TerminalCommandPalette {
                 arguments));
         }
         return entries;
+    }
+
+    /** The row that runs {@code command} in the shell in front; {@code hint} says which keys do. */
+    @NonNull
+    static CommandPaletteFilter.Entry buildShellEntry(@NonNull Context context,
+                                                      @NonNull String command, @NonNull String hint) {
+        return new CommandPaletteFilter.Entry(TOOL_RUN_IN_SHELL,
+            context.getString(R.string.palette_run_in_shell, command), "",
+            LauncherToolRegistry.CATEGORY_APP, Collections.<String>emptyList(), true, null, false,
+            LauncherToolRegistry.ToolRisk.LOW, null).withHint(hint);
     }
 
     /**

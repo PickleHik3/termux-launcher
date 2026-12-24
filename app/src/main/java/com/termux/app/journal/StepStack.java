@@ -37,6 +37,12 @@ public final class StepStack<T> {
         return mSteps.isEmpty() ? null : mSteps.get(mSteps.size() - 1);
     }
 
+    /** The steps, oldest first; a copy. */
+    @NonNull
+    public List<T> steps() {
+        return new ArrayList<>(mSteps);
+    }
+
     /** The token of the last step, or 0 when there is none. */
     public long lastToken() {
         return mTokens.isEmpty() ? 0 : mTokens.get(mTokens.size() - 1);

@@ -14,6 +14,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
@@ -128,6 +129,43 @@ public class HostedFloatTest {
     }
 
     @Test
+    @Config(sdk = android.os.Build.VERSION_CODES.TIRAMISU)
+    public void aWidgetKeepsItsOwnScreenEffectAndAFloatFollowsTheOneTheTerminalsShare() {
+        TerminalSession inWidget = terminal();
+        TerminalSession inFloat = terminal();
+        FrameLayout floatFrame = new FrameLayout(mCell.getContext());
+        mCell.addView(floatFrame);
+        mSlot.effect = PaneRetroStyle.NONE;
+        mController.attachHostedFloat(mController.openHostedFloat(inWidget,
+            HostedOwner.terminalWidget(WIDGET_ID)), mSlot);
+        mController.attachHostedFloat(mController.openHostedFloat(inFloat,
+            HostedOwner.workspacePane(1)), new Slot(floatFrame, mCell));
+
+        mController.setRetroEffectPreference("crt_green");
+        assertEquals("not asked for", PaneRetroStyle.NONE, effectOn(mSlot.paneFrame));
+        assertEquals(PaneRetroStyle.CRT_GREEN, effectOn(floatFrame));
+
+        // Chosen in the widget's settings: it is dressed again in place.
+        mSlot.effect = PaneRetroStyle.TFT;
+        mController.attachHostedFloat(mController.hostedFloatFor(
+            HostedOwner.terminalWidget(WIDGET_ID)), mSlot);
+        assertEquals(PaneRetroStyle.TFT, effectOn(mSlot.paneFrame));
+        mController.setRetroEffectPreference("none");
+        assertEquals("its own outlasts the shared one", PaneRetroStyle.TFT, effectOn(mSlot.paneFrame));
+        assertEquals(PaneRetroStyle.NONE, effectOn(floatFrame));
+    }
+
+    @NonNull
+    private static PaneRetroStyle effectOn(@NonNull ViewGroup slot) {
+        for (int i = 0; i < slot.getChildCount(); i++) {
+            View child = slot.getChildAt(i);
+            if (child instanceof PaneContentFrame) return ((PaneContentFrame) child).retroStyle();
+            if (child instanceof ViewGroup) return effectOn((ViewGroup) child);
+        }
+        throw new AssertionError("no pane in the slot");
+    }
+
+    @Test
     public void itsPaneIsDrawnInItsWidgetAndLeavesWithIt() {
         TerminalSession shell = terminal();
         TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
@@ -145,6 +183,41 @@ public class HostedFloatTest {
 
         mController.attachHostedFloat(window, mSlot);
         assertTrue("back with the widget, the same shell", holdsShell(mSlot.paneFrame, shell));
+    }
+
+    /** Floated, a pane kept its cursor while the keys went to the next terminal in the window. */
+    @Test
+    public void thePaneTypedInKeepsTheKeysInItsNewFrame() {
+        TerminalSession typedIn = terminal();
+        TerminalPaneController.Window window =
+            mController.openHostedFloat(typedIn, HostedOwner.workspacePane(1));
+        mController.attachHostedFloat(window, mSlot);
+        TerminalSession other = terminal();
+        FrameLayout beside = new FrameLayout(mCell.getContext());
+        beside.setFocusable(true);
+        mGrid.addView(beside, new FrameLayout.LayoutParams(SCREEN_WIDTH, CELL_HEIGHT));
+        mController.attachHostedFloat(mController.openHostedFloat(other, HostedOwner.workspacePane(2)),
+            new Slot(beside, beside));
+        idle();
+        mController.focusSession(typedIn);
+        assertTrue(mController.getViewForSession(typedIn).isFocused());
+
+        FrameLayout floated = new FrameLayout(mCell.getContext());
+        mGrid.addView(floated, new FrameLayout.LayoutParams(SCREEN_WIDTH, CELL_HEIGHT));
+        mCell.removeView(mSlot.paneFrame);
+        assertFalse(mController.getViewForSession(typedIn).isFocused());
+        mController.attachHostedFloat(window, new Slot(floated, floated));
+        idle();
+        assertTrue(mController.getViewForSession(typedIn).isFocused());
+
+        android.widget.EditText field = new android.widget.EditText(mCell.getContext());
+        mGrid.addView(field, new FrameLayout.LayoutParams(SCREEN_WIDTH, CELL_HEIGHT));
+        field.requestFocus();
+        mGrid.removeView(floated);
+        mCell.addView(mSlot.paneFrame);
+        mController.attachHostedFloat(window, mSlot);
+        idle();
+        assertTrue("a name being typed is not cut short", field.isFocused());
     }
 
     @Test
@@ -256,9 +329,7 @@ public class HostedFloatTest {
         assertEquals(31, mHost.stampedSize);
 
         // Review P3-3: the font toggle acts on the same pane.
-        assertTrue(mController.canToggleActivePaneCompact());
         assertTrue(mController.toggleActivePaneCompact(12));
-        assertTrue(mController.isActivePaneCompact());
         assertEquals(12, mController.getActivePaneFontSize());
         assertTrue(mController.toggleActivePaneCompact(12));
         assertEquals("back to its own size", 31, mController.getActivePaneFontSize());
@@ -290,9 +361,26 @@ public class HostedFloatTest {
         assertTrue("risen: " + lift, lift > 0f);
         assertTrue("no higher than the grid's top", CELL_TOP - lift >= GRID_TOP);
 
+        // Told again while the page still slides in from below: it is lifted for where it will rest,
+        // not by what the slide has left, which would stand it over the pane above it.
+        mController.setHomeFloatObstructions(page + 80, page + 880, -1);
+        mGrid.setTranslationY(700f);
+        mController.setHomeFloatObstructions(page + 80, page + 880, page + 450);
+        assertEquals("the same lift part-way through a slide", -lift, mCell.getTranslationY(), 0f);
+        mGrid.setTranslationY(0f);
+
         mController.setHomeFloatObstructions(page + 80, page + 880, -1);
         assertEquals("the keyboard down: back where the grid put it", 0f,
             mCell.getTranslationY(), 0f);
+
+        // A Workspace's tiled pane rides the keyboard up by itself: a lift would throw it too high.
+        mSlot.tiled = true;
+        mController.holdGridForRide();
+        mController.setHomeFloatObstructions(page + 80, page + 880, page + 450);
+        assertEquals("riding: not lifted too", 0f, mCell.getTranslationY(), 0f);
+        mController.releaseGridForRide();
+        mController.setHomeFloatObstructions(page + 80, page + 880, -1);
+        mSlot.tiled = false;
 
         mController.setHomeFloatObstructions(page + 80, page + 880, page + 450);
         assertTrue(mCell.getTranslationY() < 0f);
@@ -471,6 +559,85 @@ public class HostedFloatTest {
         return false;
     }
 
+    /** A slide holds the cursor as it is: a blinker started meanwhile still shows its cursor at once. */
+    @Test
+    public void aBlinkerStartedInASlideShowsTheCursor() {
+        TerminalView view = new TerminalView(FakeTerminalHost.testContext(), null);
+        view.setTerminalViewClient(new com.termux.shared.termux.terminal.TermuxTerminalViewClientBase());
+        view.mEmulator = new TerminalEmulator(new SilentOutput(), false, 40, 10, 10, 20, 100, null);
+        view.setTerminalCursorBlinkerRate(500);
+        view.mEmulator.setCursorBlinkState(false);
+        view.holdBlink(true);
+
+        view.setTerminalCursorBlinkerState(true, true);
+
+        assertTrue(view.mEmulator.shouldCursorBeVisible());
+        view.setTerminalCursorBlinkerState(false, false);
+    }
+
+    /** A Workspace attaches its panes at every pass; only one with something new to show is drawn. */
+    @Test
+    public void aPaneAttachedWhereItStandsIsDrawnAgainOnlyForOutputItMissed() {
+        TerminalSession shell = terminal();
+        TerminalPaneController.Window window =
+            mController.openHostedFloat(shell, HostedOwner.workspacePane(1));
+        mController.attachHostedFloat(window, mSlot);
+        TerminalView view = mController.getViewForSession(shell);
+        view.mEmulator = new TerminalEmulator(new SilentOutput(), false, 40, 10, 10, 20, 100, null);
+        idle();
+
+        Shadows.shadowOf(view).clearWasInvalidated();
+        mController.attachHostedFloat(window, mSlot);
+        assertFalse("nothing new", Shadows.shadowOf(view).wasInvalidated());
+
+        view.noteScreenMissed();
+        mController.attachHostedFloat(window, mSlot);
+        assertTrue("output came while it was out of sight", Shadows.shadowOf(view).wasInvalidated());
+
+        Shadows.shadowOf(view).clearWasInvalidated();
+        mController.detachHostedFloat(window, mSlot);
+        mController.attachHostedFloat(window, mSlot);
+        assertTrue("it came back", Shadows.shadowOf(view).wasInvalidated());
+    }
+
+    /**
+     * Pong 12-23: the next Workspace waits laid out past the edge of the one in front, under the
+     * Dock, and every press on the Dock tipped its terminal.
+     */
+    @Test
+    public void aPressTipsOnlyAPaneThatShowsUnderTheFinger() {
+        mController.setSurfaceStyle(new PaneRimBorderTest.Style(false));
+        mController.attachHostedFloat(mController.openHostedFloat(terminal(),
+            HostedOwner.workspacePane(1)), mSlot);
+        idle();
+        View pane = mSlot.paneFrame.findViewById(R.id.terminal_pane_glass);
+        while (!(pane instanceof PaneContentFrame)) pane = (View) pane.getParent();
+        int[] at = new int[2];
+
+        mCell.setTranslationY(-CELL_TOP);
+        pane.getLocationOnScreen(at);
+        press(at[0] + 10f, at[1] + 10f);
+        assertTrue("in sight it tips", pane.getRotationY() != 0f);
+        mController.cancelPaneGlassTouch();
+        idleFor(1500);
+
+        mCell.setTranslationY(SCREEN_HEIGHT);
+        pane.getLocationOnScreen(at);
+        press(at[0] + 10f, at[1] + 10f);
+        assertEquals("past the page's edge it does not", 0f, pane.getRotationY(), 0f);
+    }
+
+    private void press(float x, float y) {
+        MotionEvent down = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, x, y, 0);
+        mController.dispatchPaneGlassTouch(down, false);
+        down.recycle();
+        idleFor(200);
+    }
+
+    private static void idleFor(long ms) {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms));
+    }
+
     private static void idle() {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
@@ -488,6 +655,10 @@ public class HostedFloatTest {
     private static final class Slot implements HostedFloatSlot {
         final FrameLayout paneFrame;
         final View cell;
+        /** Its own screen effect; null for a slot that has none of its own. */
+        @Nullable PaneRetroStyle effect;
+        /** A tile of a Workspace. */
+        boolean tiled;
 
         Slot(@NonNull FrameLayout paneFrame, @NonNull View cell) {
             this.paneFrame = paneFrame;
@@ -496,6 +667,8 @@ public class HostedFloatTest {
 
         @Override @NonNull public FrameLayout paneFrame() { return paneFrame; }
         @Override @NonNull public View liftTarget() { return cell; }
+        @Override public boolean tiled() { return tiled; }
+        @Override @Nullable public PaneRetroStyle ownScreenEffect() { return effect; }
         @Override public float cornerRadiusPx() { return 24f; }
         @Override public int groundAlpha() { return 255; }
     }
@@ -509,24 +682,19 @@ public class HostedFloatTest {
         @Nullable TerminalSession stampedSession;
         int stampedSize;
 
-        @Override public TerminalSession createShell(String cwd) { return terminal(); }
         @Override public void configurePaneView(TerminalView view) {}
         @Override public void configureAttachedPaneView(TerminalView view, TerminalSession session,
                                                         int pinnedFontSize) {
             stampedSession = session;
             stampedSize = pinnedFontSize;
         }
-        @Override public void removeShell(TerminalSession session) {}
         @Override public void onActivePaneChanged() {}
-        @Override public void onTreesChanged() {}
-        @Override public String defaultCwd() { return "/"; }
         @Override public void onTerminalFocusGivenUp(
             com.termux.app.terminal.TerminalFocus.Change change) {
             if (com.termux.app.terminal.inappkeyboard.KeyboardOwner.eventFor(change.cause)
                 == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY)
                 focusReleased++;
         }
-        @Override public void onHomeFloatsChanged() { floatsChanged++; }
         @Override public void onTapBesideHomeFloats() { tapsBeside++; }
         @Override public void onHostedFloatEnded(HostedOwner owner) {
             endedOwner = owner;

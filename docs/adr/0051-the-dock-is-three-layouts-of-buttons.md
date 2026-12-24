@@ -112,7 +112,8 @@ terminal and others only on Home), and each answer was wrong for someone.
 - **One smooth line, rows from their items (2026-12-11).** The Dock is one smooth canvas: no columns,
   no cell count, no row height. Every line is `DockLayout.UNITS` (2520) units across, so an item is
   as wide as it is dragged; only each kind's least width and least height are defined. An edge
-  dragged within a few dp of a neighbour's edge or the line's end clicks flush to it. Up and down
+  dragged within a few dp of a neighbour's edge or the line's end clicks flush to it (and, since
+  2026-12-22, of a twelfth of the line; see "Edit Dock's list and its cells"). Up and down
   snap to rows (lines): a line is as tall as the tallest least height among its items (a button 44
   dp, status 32, pinned apps 68, Now playing 56, the A-Z letters alone 24), and every item is drawn
   1.5 dp in from its place so none touch. The Dock grows and shrinks by whole rows through a grip on
@@ -121,3 +122,41 @@ terminal and others only on Home), and each answer was wrong for someone.
   the line (`esc*16.67%`), `.cells` and `.row_height` are gone, and a
   format-3 layout is read in cells and converted exactly. The Cells, Rows and Row height controls
   are removed (`project-docs/active/dock-canvas-2026-12-11.md`).
+- **Neighbours part, and a held button moves (2026-12-22).** Something let go among others is let in:
+  each neighbour moves aside no further than it must, a group moves in one piece, and what has room
+  stays where it is (`DockParting`). On a full line the Apps item gives up the width, down to its least,
+  and the apps that no longer fit go to its next page. Without an Apps item to give, an item of the same
+  size swaps places, and anything else is refused. A button leaving the middle of a group closes the
+  group up. The Dock shows all this while the finger carries, over the layout stored: nothing is saved
+  until it lifts.
+  A hold on a grouped button lifts that button. A tap selects its group, and a drag then moves the group.
+  On the live Dock a held button (its hint up) slid along the Dock lifts the same way; up is still the
+  hint card's, or Search's letters. Each such move offers Undo. With Button hints off a hold is the
+  key's own and nothing lifts. On a rail and in the top bar buttons are moved in Edit Dock alone.
+- **A mode's button shows what it changed (2026-12-24, #551).** Fit panes and Auto tile are lit while on,
+  as the tools are, and have an icon of their own while off. What a mode changes shows only at the next
+  gesture, so the first time it changes the button plays it once as a small scene, then never again. The
+  hint has the same scenes to replay. Both are drawn from what the Dock's feed says is on, so a shortcut
+  or a menu counts as the button does and a refused action shows nothing. The other pane and window
+  buttons have no cue: the panes' own movement is the answer. Keys and modifiers have neither.
+- **Edit Dock is one page (2026-12-22).** The Dock stands at the bottom of the page, where it is in
+  use, and the sheet over it lists what can be added, a widget drawn as it looks on the Dock. A drag
+  picks an item up at once: the page has nothing to swipe, so the hold guarded against nothing.
+  Rows come and go with what stands in them: let go over the Dock, an item gets a row, and a row left
+  empty goes in the same step. Every thing picked has one card. A group is made from an item's card
+  with the item beside it, so no new group spans two rows; those that exist stay. Height is pulled
+  at an item's top edge, since the Dock grows upwards: the Dock adds the line, and takes it back when
+  the item shrinks out of it. Same as Terminal turns on at once, with Undo in place of a question. Gone: the Group and
+  Divider tools, Replace, the Width and Height steppers (the edges size; a screen reader has Wider,
+  Narrower, Taller and Shorter), the row grip, Revert, Help, aiming the table at a free cell, and Copy
+  as terl.conf on this page.
+- **Edit Dock's list and its cells (2026-12-22).** The list lays every widget and button on one grid of
+  twelve columns, each widget the width it wants there, on the Dock's own glass. A widget that can go in
+  once per keyboard state is greyed while it stands and a tap on it lights the one on the Dock; each
+  layout counts its own, so it can stand on Home, Terminal and Display alike. Buttons go in as often as
+  wanted; one on the top row stands only there, so it is greyed too. While something is carried the Dock shows twelve cells a line in the rows
+  that take it, free cells brighter, and holds its size. What is let go lands flush with a neighbour or
+  the line's end when it is that near, else where it was lifted from, else on the nearest cell; a width
+  is still free. The cells are a landing aid, not a saved grid: the layout keeps units. A tap adds to the
+  first free place and makes a row when there is none. Icon size is a slider. In landscape the page only
+  says to turn the phone.

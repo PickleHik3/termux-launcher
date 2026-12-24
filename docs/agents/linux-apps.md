@@ -23,13 +23,20 @@ reaches it. Each distro gets a matching drop-in pointing at `127.0.0.1:4713` wit
 cookie, which also works in an isolated login. Read `SoundFiles` before proposing sound work.
 Termux's PulseAudio has no `module-x11-publish`; PipeWire is not used.
 
+Most desktops and browsers in Termux's repositories pull `pulseaudio` in (`xfce4` through
+`libcanberra`). The launcher starts its server when that install lands (`ServerArrival`), because
+the terminal it was typed in has no `PULSE_SERVER` and any client there would autospawn Termux's own.
+
 Termux's `module-aaudio-sink` deadlocks when the sink suspends after a pause (5 s idle), and the
 server stops answering until the launcher next restarts it. tlstore's `pulse-aaudio-sink` item
 holds the fixed module (`recipes/cross/build-pulse-aaudio-sink.sh` there); `SoundOverlay` uses it
 while its `PULSEAUDIO_VERSION` names the installed release, through the server's module search
 path (PulseAudio finds a module's entry points by its file name, so it cannot be loaded by path).
 A fixed module that will not load falls back to Termux's, then to OpenSL ES. Linux-app setup
-installs the item; an existing install needs `tlstore install pulse-aaudio-sink` once.
+installs the item, and `SoundAddOn` installs it for any other server that runs without it (Termux
+edition, when the store's copy fits; a server with nothing streaming restarts to use it).
+`$PREFIX/var/lib/termux-launcher/sound/had-pulse-aaudio-sink` marks that it was here once, so one
+the user removes stays removed; delete the marker to test the install again.
 
 ## proot-distro behaves differently from its help text
 
@@ -74,6 +81,59 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
   `set_acquire_fence` per commit. Zink GL never sends one (EGL's shm path).
 - The primary selection (select, middle-click to paste) crosses between Wayland and X11 clients
   only, never to Android's clipboard.
+- A window of several surfaces (subsurfaces, an open menu) is composed, and a frame draws only what
+  changed since the last one (`wayland-host/src/tree_damage.rs`); one that changes nothing is not
+  posted. `tlwayland-testclient --tree` opens such a window with everything moving, `--tree caret`
+  or `--tree menu` with one small change at a time, `--tree alone` the same window with nothing over
+  it; a pixel left stale on it is a host bug.
+- Both displays keep changes that lie apart as separate rectangles, up to eight (Wayland Display
+  `wayland-host/src/region.rs`, X11 Display `damage.h` in `ci/x11-patch/0006-*`), so a panel clock
+  and a caret cost their own pixels. X11 Display needs the driver's buffer ages for that: the
+  emulators' own driver gives none and draws whole frames, ANGLE does
+  (`settings put global angle_gl_driver_selection_pkgs com.termux` and `..._values angle`; on
+  `omen`, as `emu` has no Vulkan and the app then dies at start). A stale pixel after a pointer
+  moved or a window closed is that code's bug.
+- An emulator cannot show what a Wayland frame costs. Its graphics driver copies the whole buffer from
+  the machine it runs on at each lock: on `emu` (2026-12-23) one counter changing in a corner of XFCE
+  kept the compositor process at 90 % of a core, 97 % of it in the driver's pipe `read`, the same
+  before and after the separate rectangles. Time the copy alone on a build machine, and whole frames
+  on a phone.
+- `AHardwareBuffer_lock` and `_unlock` walk the CPU's caches over the whole buffer, once per device
+  that has it mapped: 3 to 3.7 ms a frame for 1080x2218 on pong, whatever changed. A program that
+  times them on a buffer no GPU has imported sees 0.2 ms. Both displays keep the buffer locked and clean
+  the written lines themselves (`wayland-host/src/flush.rs`, `LorieBuffer_flush` in
+  `ci/x11-patch/0007-*`): 0.02 ms for a clock. That needs 64-bit ARM and a dma-buf mapping; elsewhere
+  the whole buffer is locked for each frame (`logcat -s TLWayland`: `layer: flushes only the lines it
+  writes` or `layer: locks a whole buffer for each frame`). Pixels that show old content until
+  something else moves are this code's bug.
+- What a full-screen window costs the launcher, on pong with one line changing 25 times a second
+  (2026-12-23, `simpleperf stat -e instructions` and `/proc/PID/stat` over 15 s): on its view 421
+  million instructions and 479 ms of processor time a second, on its layer 1.7 million and 8 ms, which is the
+  launcher at rest; 470 mA against 366 mA. What is left is Android's: SurfaceFlinger takes about 200 ms a
+  second for 25 frames, the same with every layer composed by the display hardware and the
+  screen effect off. Processor time for the same work differs by several times with the clock the core runs
+  at: compare instructions.
+- XFCE's window manager joins what changed into one rectangle before it repaints: two counters in
+  opposite corners redraw 901x1863 pixels on either display, 15 times the work of two beside each
+  other. The server is told of one repaint, so neither display can split it.
+- A GPU app on X11 Display is copied by the processor. Turnip hands the server dma-bufs, and only
+  Android's own buffers take the GPU copy (`logcat -s LorieNative`: `0/449 present copies offloaded to
+  GPU`). es2gears over the whole screen on pong at 90 frames a second (2026-12-23): 996 million
+  instructions a second in the server under XFCE's compositor, 374 with it off, and 113 with the frame
+  shown as it is, which is the floor. Dead ends: the phone's driver has no dma-buf import and refuses a
+  foreign one as an opaque fd (`GL_EXT_memory_object_fd` 0x501, Vulkan `INVALID_EXTERNAL_HANDLE`);
+  letting `loriePresentFlip` through for such a buffer moves the copy into the launcher (51 to 1174
+  million). What is left is what Wayland Display does (ADR 0059): the server lends buffers through DRI3 and
+  Mesa's X11 swapchain draws into them, a change in tlstore's Mesa add-on too.
+- A shm buffer goes back to its app as soon as it is copied, on the same tick and before the frame
+  callback (`Paced::give_back`); the host still reads it for a repaint, and copies the next commit
+  whole after one. Held until the next commit instead, GTK 3 makes a new buffer and copies the old
+  picture into it for every frame: a blinking caret cost six times the processor time on pong. A
+  window with a popup or subsurface keeps its buffer, since each of their frames reads it again.
+- A window on its view is locked whole and drawn where the buffer it got back is behind
+  (`wayland-host/src/buffer_age.rs`): the platform's partial lock copies the rest of the frame every
+  time (5.4 ms for a caret in a 1038x1798 window on pong, 0.33 ms this way). A phone whose buffers
+  have no row padding draws every such frame whole.
 - Pointer looks: a client's `wp_cursor_shape_v1` name becomes Android's pointer icon on the
   window's view (`wayland-host/src/cursor.rs`); a cursor picture of the app's own (Xwayland, old
   toolkits) shows the arrow, and the Trackpad mode's drawn pointer ignores both. Check without an
@@ -82,9 +142,25 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
   injected move never reaches the view), then `logcat -s TLWayland` shows
   `pointer: window N shows icon 1008`.
 
+## An app wider than its tile
+
+An app tells the host the least size it can draw itself at (`xdg_toplevel.set_min_size`, X11's
+`WM_NORMAL_HINTS`), and the launcher hears it before the window is announced (`onWindowLeastSize`).
+Placement keeps such an app out of a half it does not fit (`Windows.Metrics.withLeast`). In a tile that
+is smaller all the same, a Wayland app draws at a finer scale, down to 1 (`LinuxWindowRow.fitScale`);
+what is still missing, and all of it for an X11 app, is made up by a view laid out bigger than the
+tile and shown smaller, the same on both axes (`fitFrame`). That view stays within the longest frame the
+host puts in a window (`MAX_FRAME_SIDE`), so in a very thin tile the app stands in the middle and does not
+fill it; `frame WxH is over the limit` in the log means it was cut all the same. The limit is met sooner
+when another window draws at 2 or 3, since GTK 3 follows the output's scale and that is the last window's
+told one. A dialog is cut to its parent's tile but not under its least size
+(`geometry::kept_size`). An app that looks squeezed on one axis drew
+itself bigger than it was told without saying it needs to.
+
 ## Own layers (ADR 0058)
 
-A Linux window at rest stands on its own layer; in motion it is on its `TextureView`. Read the
+A Linux window at rest, an app's or a whole desktop's, stands on its own layer; in motion it is on
+its `TextureView`, where the launcher draws it again for every frame. Read the
 log with `logcat -s TLWayland`: `layer: own layers on, budget N MiB` at start-up, then per window
 `not promoted: <reason>` (the first "no" of `LinuxLayerPolicy.firstNo`, logged when it changes),
 `may promote; waiting out the dwell`, `promoted`, and from the host `layer: frame WxH fills WxH`
@@ -99,6 +175,16 @@ On pong (2026-12-17 spike): about 120 presents/s with no skipped frame, four buf
 (three ran dry at 120 Hz), the layer followed a keyboard resize, and no blank frame across a
 Workspace switch. A host-created child of a launcher `SurfaceView`'s surface works across
 processes (`ASurfaceControl_createFromWindow`).
+
+## The keyboard's colours over a window
+
+The launcher's keyboard takes its colours from the Linux window it types into (the developer,
+2026-12-23), and on Wayland Display only. The launcher cannot read the window itself: on its own
+layer its `TextureView` holds an old picture. So the host draws the window small (64 px on its
+longer side) and hands the pixels over (`ILinuxWindows.followPicture`): one picture as a window
+takes the focus, then, while the keyboard is up, one after a change, once the window drew nothing
+more for 0.4 s (XFCE shows a black frame as it resizes), at most one a second and only when it
+differs. With the keyboard down or the window still, nothing is read.
 
 ## Set up Linux apps: display and graphics check
 
@@ -119,7 +205,18 @@ A display change on the Linux apps page (or Trmx's Workspace group) asks, throug
 piece only it uses (`DisplaySwitchPolicy`: Xwayland and the graphics add-on; openbox under X11); the
 row says the same until nothing is missing. Phones that never ran set-up or chose a display get neither.
 
+What a phone that never ran set-up lacks is offered when a Linux app opens (`LinuxAppPiecesOffer`):
+one notice for the packages this open would use and a desktop's own missing pieces, each told once
+(`launcher_install_pieces_told`), its tap installing all of them. A missing Xwayland or graphics
+add-on has a notice of its own (`X11LinuxAppRunner`), once per launcher process, and this one is quiet then.
+What was told and never installed, or a finished set-up lacks, is Settings' **Finish setting up** row
+(`LinuxAppPartsLeft`, `FinishSettingUpRow`) until it is installed or hidden.
+
 ## Buffers the host lends (ADR 0059)
+
+The add-on is an overlay over the installed `mesa` (`MesaWaylandOverlay`): `libEGL_mesa.so.0`, Turnip
+and, from 26.3.3, the `libgallium` they load, LLVM linked in. From then on it works beside any
+`mesa`, and only that package's presence is checked; an older one needs the same Mesa release.
 
 A Vulkan app (and GL on Zink) under the tlstore `mesa-wayland-egl` add-on (26.3.1+tl.4) asks the
 host for its swapchain buffers over `tl_buffer_pool_v1` and draws into them; a window on its

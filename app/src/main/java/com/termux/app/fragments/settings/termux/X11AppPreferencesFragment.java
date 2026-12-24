@@ -293,7 +293,7 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
     }
 
     /**
-     * Opens in: Default, Windows (Wayland Display) or Single screen (X11 Display), where {@link LinuxAppDisplayRow#offered}
+     * Display server: Default, X11 (X11 Display) or Wayland (Wayland Display), where {@link LinuxAppDisplayRow#offered}
      * says the choice can change a launch. Kept apart from the other rows: it has its own store
      * call and listener.
      */
@@ -319,8 +319,9 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
         row.setPersistent(false);
         row.setTitle(R.string.settings_x11_app_display_title);
         row.setDialogTitle(R.string.settings_x11_app_display_title);
-        row.setEntryValues(new CharSequence[] {VALUE_DEFAULT, LinuxAppDisplayRow.VALUE_WAYLAND,
-            LinuxAppDisplayRow.VALUE_X11});
+        // In the Workspace row's order: X11, then Wayland.
+        row.setEntryValues(new CharSequence[] {VALUE_DEFAULT, LinuxAppDisplayRow.VALUE_X11,
+            LinuxAppDisplayRow.VALUE_WAYLAND});
         row.setOnPreferenceChangeListener((preference, newValue) -> {
             LinuxAppDisplayRow.set(kept, id, String.valueOf(newValue));
             handler.post(this::refreshRows);
@@ -335,8 +336,8 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
     static final String VIA_AUTOMATIC = "automatic";
 
     /**
-     * Run through X11: Automatic, On or Off, directly under Opens in. Shown only while the app
-     * opens in Windows ({@link #refreshViaX11Row}); its stored value is kept while it is hidden.
+     * Compatibility mode: Automatic, On or Off, directly under Display server. It matters only while the
+     * app runs on Wayland, and says so otherwise ({@link #refreshViaX11Row}).
      */
     private void addViaX11Row(@NonNull Context context, @NonNull PreferenceScreen screen,
                               boolean desktop, boolean waylandDesktop) {
@@ -365,11 +366,12 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
                                          @NonNull X11AppSettingsStore kept, @NonNull String id) {
         ListPreference row = screen.findPreference(KEY_VIA_X11);
         if (row == null) return;
-        boolean shown = LinuxAppDisplayRow.opensInWindows(context, kept, id, !X11Apps.containerOf(id).isEmpty());
-        if (row.isVisible() != shown) row.setVisible(shown);
+        // Shown on X11 too, where it has no effect: a hidden row hid its value.
+        boolean windows = LinuxAppDisplayRow.opensInWindows(context, kept, id, !X11Apps.containerOf(id).isEmpty());
         String value = LinuxAppDisplayRow.viaX11Value(kept, id);
         row.setValue(value == null ? VIA_AUTOMATIC : value);
-        row.setSummary(context.getString(R.string.settings_x11_app_via_x11_summary, row.getEntry()));
+        row.setSummary(context.getString(windows ? R.string.settings_x11_app_via_x11_summary
+            : R.string.settings_x11_app_via_x11_summary_single_screen, row.getEntry()));
     }
 
     static final String KEY_REMOVE = "x11_desktop_remove";
@@ -459,7 +461,7 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
         row.setEntries(new CharSequence[] {
             context.getString(R.string.settings_x11_app_follow_named,
                 context.getString(R.string.settings_x11_app_display_default), meant),
-            wayland, x11});
+            x11, wayland});
         row.setValue(value == null ? VALUE_DEFAULT : value);
         row.setSummary(row.getEntry());
     }

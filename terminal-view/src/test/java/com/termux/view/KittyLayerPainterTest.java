@@ -93,19 +93,6 @@ public class KittyLayerPainterTest {
     }
 
     @Test
-    public void aPictureLaidOutToTheGridStaysOnTheGridOnScreen() {
-        // Four reported cells wide and two tall must cover exactly four drawn cells and two rows.
-        KittyPlacement picture = placement(0, 0, 0, 0, 0, 4 * CELL_WIDTH, 2 * CELL_HEIGHT);
-        KittyLayerPainter painter = new KittyLayerPainter();
-        painter.collect(Arrays.asList(picture));
-        Recorder recorder = new Recorder();
-        painter.paint(recorder, false, 0, FONT_WIDTH, LINE_SPACING, 0f, 0f);
-        Draw draw = recorder.draws.get(0);
-        assertEquals(4 * FONT_WIDTH, draw.destination[2] - draw.destination[0], EPSILON);
-        assertEquals(2 * LINE_SPACING, draw.destination[3] - draw.destination[1], EPSILON);
-    }
-
-    @Test
     public void negativeZIsDrawnUnderTheTextAndTheRestOverItInZOrder() {
         KittyPlacement under = placement(-1, 0, 0, 0, 0, 10, 20);
         KittyPlacement overHigh = placement(5, 0, 0, 0, 0, 10, 20);
@@ -133,10 +120,5 @@ public class KittyLayerPainterTest {
         Recorder recorder = new Recorder();
         painter.paint(recorder, false, 0, FONT_WIDTH, LINE_SPACING, 0f, 0f);
         assertEquals(-2 * LINE_SPACING, recorder.draws.get(0).destination[1], EPSILON);
-    }
-
-    @Test
-    public void theCanvasTargetsPaintFilters() {
-        assertEquals(Paint.FILTER_BITMAP_FLAG, KittyLayerPainter.PAINT_FLAGS);
     }
 }

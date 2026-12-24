@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="finish_setup_title">Termina la configuración</string>
+    <plurals name="finish_setup_linux_parts">
+        <item quantity="one">A las apps de Linux les falta %d pieza</item>
+        <item quantity="many">A las apps de Linux les faltan %d piezas</item>
+        <item quantity="other">A las apps de Linux les faltan %d piezas</item>
+    </plurals>
+    <string name="finish_setup_linux_message">Se instalará: %1$s.</string>
+    <string name="finish_setup_graphics_add_on">complemento de gráficos</string>
+    <string name="finish_setup_hide">No volver a mostrar</string>
+</resources>

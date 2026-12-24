@@ -56,6 +56,51 @@ public class X11GpuSetupScriptTest {
             + "; then echo pacman; else echo apt; fi\n"));
     }
 
+    private static String function(String name) throws Exception {
+        String s = script();
+        int start = s.indexOf(name + "() {");
+        return s.substring(start, s.indexOf("\n}\n", start) + 3);
+    }
+
+    private static String bash(String body) throws Exception {
+        File dir = Files.createTempDirectory("gpu").toFile();
+        Process p = new ProcessBuilder("bash", "-c", "set -uo pipefail\nexport TMPDIR=" + dir.getAbsolutePath() + "\n" + body)
+            .redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        p.waitFor();
+        return out;
+    }
+
+    /**
+     * "tlstore display" typed while the launcher installs Mesa: it waits its turn, says so once, and
+     * counts only what its own install added, so its clean-up never takes the launcher's Mesa out.
+     */
+    @Test public void aBusyPackageManagerIsWaitedForAndItsPackagesAreNotCountedAsOurs() throws Exception {
+        String waits = "LOCK_WAIT=5; LOCK_POLL=1; MINE=; INSTALLING=0; BEFORE=\nsleep() { :; }\ndetail() { echo \"$*\"; }\n"
+            + "echo bash > $TMPDIR/db; installed_now() { tr '\\n' ' ' < $TMPDIR/db; }\n"
+            + function("set_minus") + function("pacman_runs") + function("pm_waits")
+            + "tries() { echo x >> $TMPDIR/n; wc -l < $TMPDIR/n; }\n";
+        assertEquals("Another install is running. Waiting for it to finish.\nrc 0 mine glmark2",
+            bash(waits + "get() { [ $(tries) = 3 ] && { echo glmark2 >> $TMPDIR/db; return 0; }\n"
+                // The other install goes on, both during a refused try and between two.
+                + "  echo mesa$(wc -l < $TMPDIR/n) >> $TMPDIR/db; echo 'E: Could not get lock /x' >&2; return 100; }\n"
+                + "sleep() { echo turnip$(wc -l < $TMPDIR/n) >> $TMPDIR/db; }\n"
+                + "pm_waits --own get; echo \"rc $? mine $MINE\""));
+        assertEquals("E: no network\nrc 100 tries 1",
+            bash(waits + "get() { tries > /dev/null; echo 'E: no network' >&2; return 100; }\n"
+                + "pm_waits get; echo \"rc $? tries $(wc -l < $TMPDIR/n)\""));
+        assertTrue(bash(waits + "get() { tries > /dev/null; echo 'E: Could not get lock /x' >&2; return 100; }\n"
+            + "pm_waits get; echo \"rc $? tries $(wc -l < $TMPDIR/n)\"").endsWith("rc 100 tries 6"));
+    }
+
+    /** A second run at once is refused; a pid left by a run long gone, or now another program's, is not, and says nothing. */
+    @Test public void onlyALiveRunOfTheScriptRefusesAnother() throws Exception {
+        String asks = function("already_running") + "asks() { echo $1 > $TMPDIR/pid; already_running $TMPDIR/pid && echo running || echo free; }\n";
+        assertEquals("free\nfree\nfree\nrunning", bash(asks + "already_running $TMPDIR/none && echo running || echo free\n"
+            + "asks 99999999\n(exec -a other sleep 20) & asks $!; kill $!\n"
+            + "(exec -a termux-x11-gpu-setup sleep 20) & sleep 0.5; asks $!; kill $!"));
+    }
+
     /**
      * The published pacman file lists "./.PKGINFO" and a version with no release, which pacman
      * refuses as "missing package metadata": repacked, the metadata comes first under its own

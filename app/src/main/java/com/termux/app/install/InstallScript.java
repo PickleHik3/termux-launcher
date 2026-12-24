@@ -133,7 +133,26 @@ public final class InstallScript {
             + "  esac\n"
             + "  command pacman \"$@\"\n"
             + "}\n"
-            + "apt-get() { command apt-get " + APT_LOCK_WAIT + " \"$@\"; }\n"
+            // apt's wait does not cover refreshing the package lists: that fails at once while
+            // another refresh holds them, so it is tried again until they are free.
+            + "tl_lists() {\n"
+            + "  tl_n=0; tl_e=$(mktemp) || { \"$@\"; return; }\n"
+            + "  while :; do\n"
+            // Under pkg's set -e, which would end it at a bare failure.
+            + "    if \"$@\" 2>\"$tl_e\"; then tl_r=0; else tl_r=$?; fi\n"
+            + "    [ $tl_r != 0 ] && [ $tl_n -lt " + (LOCK_WAIT_SECONDS / 5) + " ] && grep -q 'Could not get lock' \"$tl_e\" || break\n"
+            + "    [ $tl_n = 0 ] && echo \"Waiting for another package install to finish\"\n"
+            + "    tl_n=$((tl_n + 1)); sleep 5\n"
+            + "  done\n"
+            + "  cat \"$tl_e\" >&2; rm -f \"$tl_e\"; return $tl_r\n"
+            + "}\n"
+            + "apt-get() {\n"
+            + "  if [ \"$1\" = update ]; then tl_lists command apt-get " + APT_LOCK_WAIT + " \"$@\"\n"
+            + "  else command apt-get " + APT_LOCK_WAIT + " \"$@\"; fi\n"
+            + "}\n"
+            // Exported: pkg is a bash script that refreshes the lists itself, through apt.
+            + "apt() { if [ \"$1\" = update ]; then tl_lists command apt \"$@\"; else command apt \"$@\"; fi; }\n"
+            + "export -f tl_lists apt\n"
             + "pkg() {\n"
             + "  case \"$1\" in\n"
             + "    install|add|i)\n"

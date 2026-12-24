@@ -17,11 +17,11 @@ features you do not use.
 | Permission | What it is for |
 | --- | --- |
 | Default home app | Trmx Launcher as the home screen. Set it in Android's settings (**Apps → Default apps → Home app**). |
-| Approximate location | The Dock's Weather item and the Weather widget, and only while no location is picked. Pick a city in **Settings → Terminal → Status bar → Weather → Location** and no location permission is asked for. |
+| Approximate location | The Dock's Weather item and the Weather widget, and only while no location is picked. Tap the Dock's weather, then **Allow location**. To do without the permission, tap the Weather widget and pick a city. |
 | Microphone | [Voice input](Voice_Input.md): the Enter-key swipe on the built-in keyboard and the **Dictate** action, while a dictation listens. |
 | Notification access | Notification dots, media controls, pinned notifications and, if you choose apps for it, **Settings → Home → Notification history**, which `launcherctl notifications` reads. See [Notifications](Notifications.md). |
 | Notifications (app notifications) | The launcher's own notices, and messages and progress sent from the shell (`launcherctl notify`, `launcherctl progress`, the OSC 99 escape). |
-| Wallpaper access | Lets the glass bars blur the system wallpaper; without it they render flat. |
+| Wallpaper access | Lets the glass bars blur the system wallpaper; without it they render flat. Setup offers it beside the Look you pick; Solid does not need it. |
 | Set wallpaper | The wallpaper picker's Home and Lock wallpapers, and `launcherctl wallpaper set`. See [Wallpaper](Wallpaper.md). |
 | Calendar | The built-in Agenda and Calendar widgets, asked when you place one. |
 | Bind app widgets | Android widgets on Home pages; Android asks when you place one. |

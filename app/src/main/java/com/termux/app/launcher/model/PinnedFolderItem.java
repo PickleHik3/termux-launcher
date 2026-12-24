@@ -47,6 +47,19 @@ public final class PinnedFolderItem implements PinnedItem {
         this.apps = new ArrayList<>();
     }
 
+    /** Another folder like this one, under {@code id}, with none of its apps: every copy starts here. */
+    @NonNull
+    public PinnedFolderItem emptyCopy(@NonNull String id) {
+        PinnedFolderItem copy = new PinnedFolderItem(id, title);
+        copy.rows = rows;
+        copy.cols = cols;
+        copy.tintOverrideEnabled = tintOverrideEnabled;
+        copy.tintColor = tintColor;
+        copy.drawerAnchor = drawerAnchor;
+        copy.dockOnly = dockOnly;
+        return copy;
+    }
+
     public boolean containsApp(@NonNull AppRef appRef) {
         String stableId = appRef.stableId();
         for (PinnedAppItem app : apps) {

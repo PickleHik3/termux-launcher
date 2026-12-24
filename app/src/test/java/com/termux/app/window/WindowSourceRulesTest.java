@@ -43,15 +43,7 @@ public class WindowSourceRulesTest {
         // page and element edge: cut as the page steps (5 to 7) land
         "ai <-> terminal",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
-        "chrome <-> dock",
-        // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> launcher",
-        // chrome holds glass and the pipeline: steps 2 and 4 move them out
-        "chrome <-> layouteditor",
-        // chrome holds glass and the pipeline: steps 2 and 4 move them out
-        "chrome <-> place",
-        // chrome holds glass and the pipeline: steps 2 and 4 move them out
-        "chrome <-> statusbar",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> surfaces",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
@@ -61,11 +53,8 @@ public class WindowSourceRulesTest {
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> wall",
         // page and element edge: cut as the page steps (5 to 7) land
-        "dock <-> launcher",
-        // page and element edge: cut as the page steps (5 to 7) land
         "dock <-> place",
         // page and element edge: cut as the page steps (5 to 7) land
-        "dock <-> statusbar",
         // element edge: cut when either side takes a Host
         "fragments <-> launcher",
         // element edge: cut when either side takes a Host
@@ -77,7 +66,6 @@ public class WindowSourceRulesTest {
         // element edge: cut when either side takes a Host
         "launcher <-> launcherctl",
         // page and element edge: cut as the page steps (5 to 7) land
-        "launcher <-> statusbar",
         // element edge: cut when either side takes a Host
         "launcher <-> surfaces",
         // page and element edge: cut as the page steps (5 to 7) land
@@ -97,10 +85,6 @@ public class WindowSourceRulesTest {
         // element edge: cut when either side takes a Host
         "sound <-> x11",
         // page and element edge: cut as the page steps (5 to 7) land
-        "statusbar <-> surfaces",
-        // page and element edge: cut as the page steps (5 to 7) land
-        "statusbar <-> terminal",
-        // page and element edge: cut as the page steps (5 to 7) land
         "terminal <-> theme",
         // page and element edge: cut as the page steps (5 to 7) land
         "terminal <-> wall",
@@ -111,16 +95,14 @@ public class WindowSourceRulesTest {
 
     /** Longer cycles that no pair explains. */
     static final List<String> LONGER_CYCLES = Arrays.asList(
-        // the terminal reads launcher.properties from settings; the Dock layouts' adapter
-        // (settings) reads the store in controlbar/dock, which reaches the terminal. Cut either way
-        // and the entry goes
-        "controlbar -> dock -> terminal -> settings -> controlbar"
+        // the Dock's editor is part of Edit mode, whose look the surface popup shares; the popup
+        // knows the floating keyboard's frame, the leader key's setting is in terminal, and
+        // Settings draws the Dock's layout
+        "controlbar -> editmode -> surfaces -> terminal -> settings -> controlbar"
     );
 
     /** Files outside the activity's package that name TermuxActivity. */
     static final List<String> ACTIVITY_USERS = Arrays.asList(
-        // names the activity: takes a Host or PageHost instead
-        "app/dock/PromptLineFieldView.java:1",
         // names the activity: takes a Host or PageHost instead
         "app/fonts/FontInstallCoordinator.java:1",
         // names the activity: takes a Host or PageHost instead
@@ -131,7 +113,6 @@ public class WindowSourceRulesTest {
         "app/fragments/settings/termux/KeyboardPreferencesFragment.java:1",
         // names the activity: takes a Host or PageHost instead
         "app/fragments/settings/termux/LauncherPreferencesFragment.java:1",
-        // names the activity: takes a Host or PageHost instead
         // names the activity: takes a Host or PageHost instead
         "app/fragments/settings/termux/ServicesPermissionsPreferencesFragment.java:1",
         // names the activity: takes a Host or PageHost instead
@@ -157,7 +138,6 @@ public class WindowSourceRulesTest {
         // names the activity: takes a Host or PageHost instead
         "app/terminal/TermuxActivityRootView.java:1",
         // names the activity: takes a Host or PageHost instead
-        // names the activity: takes a Host or PageHost instead
         "app/terminal/io/TermuxTerminalExtraKeys.java:1",
         // names the activity: takes a Host or PageHost instead
         "launcherctl/DeviceControlRoutes.java:1"
@@ -167,12 +147,6 @@ public class WindowSourceRulesTest {
     static final List<String> FRAME_HOOKS = Arrays.asList(
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/AzPullTabLayer.java:2",
-        // own frame tick or fling step: moves into the pipeline table or the helper
-        "app/DockPlankController.java:1",
-        // local first-layout wait: moves onto the first-layout helper
-        "app/DockShelfView.java:1",
-        // own frame tick or fling step: moves into the pipeline table or the helper
-        "app/SuggestionBarView.java:1",
         // shared chrome or gate: becomes a pipeline step or Hold (ADR 0028 s3)
         "app/AzEngine.java:1",
         "app/TermuxActivity.java:1",
@@ -193,20 +167,20 @@ public class WindowSourceRulesTest {
         // local first-layout wait: moves onto the first-layout helper
         "app/launcher/widget/WidgetPaneView.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
-        "app/setup/SetupWizardController.java:2",
+        "app/setup/SetupWizardController.java:1",
         // the slider preview's per-frame coalescer: it must apply before the frame's layout, which
         // only a table step ahead of CHROME_COMMIT could do (ADR 0028 s1 pins that order)
-        "app/surfaces/SurfaceEditorController.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/terminal/CommandPaletteView.java:2",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/terminal/PaneMotionOverlayView.java:1",
+        // own frame tick or fling step: moves into the pipeline table or the helper
+        "app/terminal/PanePlank.java:1",
         // local first-layout wait: moves onto the first-layout helper
         "app/terminal/PreDrawHook.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/terminal/TerminalCommandPaletteController.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
-        "app/terminal/TerminalWindowBar.java:2",
         // Workspace Trackpad's pointer motion to a Linux window, once a frame with the last position
         "app/tiling/desktop/WorkspaceTrackpad.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
@@ -224,12 +198,10 @@ public class WindowSourceRulesTest {
 
     /** Files that write elevation or translationZ (shadow or order), with the count of writes. */
     static final List<String> Z_WRITES = Arrays.asList(
-        // Z doubles as draw order: the A-Z row is being rebuilt
-        "app/AzScrubRowView.java:2",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/SuggestionBarView.java:2",
         // elevation for a shadow or lift: classify when its layer moves
         "app/fragments/settings/termux/GraphicsAccelerationFragment.java:1",
+        // lift shadow of a widget carried off Edit Dock's list (it draws over the rest by child order)
+        "app/editmode/add/DockShelfFlow.java:1",
         // Z doubles as draw order: the layer number replaces it
         "app/help/HelpOverlayView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
@@ -249,7 +221,6 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/notice/AppNoticeHostView.java:1",
         // Z doubles as draw order: the row stacks are being rebuilt
-        "app/place/EdgeStackView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/setup/AppearanceResetCard.java:1",
         // elevation for a shadow or lift: classify when its layer moves
@@ -259,39 +230,24 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/setup/SetupCardSheet.java:1",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/setup/SetupSheetView.java:1",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/surfaces/EditorBar.java:3",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/surfaces/EditorCardSheet.java:1",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/terminal/DepartureCard.java:2",
-        // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalCommandPaletteController.java:2",
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalHintPanelView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/terminal/TerminalModeHintCard.java:1",
         // a recycled pane frame's lift is put back to flat
         "app/terminal/TerminalPaneController.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalSheetController.java:1",
         // the lifted chip's shadow (it draws last by the strip's draw order)
-        "app/terminal/TerminalWindowBar.java:3",
         // the raised glass's lift shadow on the key's page bar (its child; the bar's layer orders it)
-        "app/wall/pageswitch/PageBarView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/terminal/inappkeyboard/voice/VoiceListeningIndicator.java:1",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/terminal/keybind/KeybindHintPresenter.java:1"
+        "app/terminal/inappkeyboard/voice/VoiceListeningIndicator.java:1"
     );
 
     /** Files that reach the decor or the content view while adding views, with the count of sites. */
     static final List<String> DECOR_OR_CONTENT_ADDS = Arrays.asList(
         // decor and content view: moves into the layer hosts
-        "app/TermuxActivity.java:64",
-        // reads the decor to find the keys under a gesture; its debug recorder now wraps the window root
-        "app/chrome/scene/SceneController.java:1",
+        "app/TermuxActivity.java:58",
         // decor and content view: moves into the layer hosts
         "app/chrome/sheets/SheetsController.java:1"
     );
@@ -301,25 +257,13 @@ public class WindowSourceRulesTest {
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/chrome/sheets/SheetsController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/dock/DockController.java#Host:1",
-        // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/launcher/drawer/AppDrawerController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/launcher/widget/WidgetPaneController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/place/CrossingController.java#Host:1",
-        // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/statusbar/StatusBarController.java#Host:1",
-        // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/surfaces/SurfaceEditorController.java#Host:1",
-        // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/surfaces/cards/DockCard.java#Host:1",
-        // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/terminal/TerminalCommandPaletteController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/terminal/TerminalHost.java#TerminalHost:1",
-        // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/terminal/TerminalPaneController.java#Host:1"
+        "app/terminal/TerminalHost.java#TerminalHost:1"
     );
 
     private static Map<String, String> sources;
@@ -353,10 +297,7 @@ public class WindowSourceRulesTest {
     }
 
     /** Files that write a negative bottom margin, with the count of writes. */
-    static final List<String> NEGATIVE_BOTTOM_MARGINS = Arrays.asList(
-        // the frame glass grows under the system bars: moves to a reaching container like the content column's
-        "app/TermuxActivity.java:1"
-    );
+    static final List<String> NEGATIVE_BOTTOM_MARGINS = java.util.Collections.emptyList();
 
     @Test
     public void noViewReachesThroughANegativeBottomMargin() throws IOException {
@@ -405,16 +346,6 @@ public class WindowSourceRulesTest {
         Map<String, Integer> hosts = new TreeMap<>();
         for (String key : SourceRules.bigHosts(sources(), HOST_METHOD_CAP).keySet()) hosts.put(key, 1);
         assertNone(SourceRules.compare("Host over " + HOST_METHOD_CAP + " methods", hosts, BIG_HOSTS));
-    }
-
-    @Test
-    public void theActivityHasNoDisplayLandingAndTheBindingHostNoLand() throws IOException {
-        List<String> problems = new ArrayList<>();
-        if (sources().get("app/TermuxActivity.java").contains("onDisplayPageLandedAt("))
-            problems.add("TA has onDisplayPageLandedAt");
-        if (sources().get("app/x11/DisplayPageBinding.java").contains("void land("))
-            problems.add("DisplayPageBinding.Host has land(");
-        assertNone(problems);
     }
 
     @Test
@@ -515,95 +446,6 @@ public class WindowSourceRulesTest {
         }
         assertTrue("the landing re-reads the pages at every commit",
             !activity.substring(open, end).contains("refreshPages()"));
-    }
-
-    @Test
-    public void theBarsHaveNoWallpaperTwin() throws IOException {
-        Path layout = root().resolve("../../../../main/res/layout/activity_termux.xml").normalize();
-        String xml = new String(Files.readAllBytes(layout), java.nio.charset.StandardCharsets.UTF_8);
-        List<String> problems = new ArrayList<>();
-        for (String twin : new String[]{"terminal_status_bar_wallpaper_backdrop",
-            "terminal_window_bar_wallpaper_backdrop", "terminal_window_bar_wallpaper_backdrop_side"}) {
-            if (xml.contains("@+id/" + twin + "\"")) problems.add("twin still declared: " + twin);
-        }
-        for (String glass : new String[]{"terminal_status_bar_glass_surface",
-            "terminal_window_bar_background", "terminal_window_bar_background_side"}) {
-            java.util.regex.Matcher tag = java.util.regex.Pattern
-                .compile("<([\\w.]+)[^>]*?@\\+id/" + glass + "\"", java.util.regex.Pattern.DOTALL)
-                .matcher(xml);
-            if (!tag.find() || !"com.termux.app.chrome.BarGlassView".equals(tag.group(1)))
-                problems.add(glass + " is not a BarGlassView");
-        }
-        assertNone(problems);
-    }
-
-    @Test
-    public void theAppsRowWritesNoParentClipFocusOrLiftTarget() throws IOException {
-        List<String> problems = new ArrayList<>();
-        String row = new String(Files.readAllBytes(root().resolve("app/SuggestionBarView.java")),
-            java.nio.charset.StandardCharsets.UTF_8);
-        for (String write : new String[]{"parentGroup.setClip", "grandParentGroup.setClip",
-            "azFocusedView.set", "azFocusedView.animate", "target.setScaleX", "target.setAlpha",
-            "ObjectAnimator.ofFloat(target", "LIFT_SOURCE_SHADE", "slot.setAlpha"}) {
-            if (row.contains(write)) problems.add("SuggestionBarView still writes: " + write);
-        }
-        Path layout = root().resolve("../../../../main/res/layout/activity_termux.xml").normalize();
-        String xml = new String(Files.readAllBytes(layout), java.nio.charset.StandardCharsets.UTF_8);
-        for (String id : new String[]{"apps_bar_viewpager", "place_apps_bar_host"}) {
-            java.util.regex.Matcher tag = java.util.regex.Pattern
-                .compile("<([\\w.]+)[^>]*?@\\+id/" + id + "\"([^>]*)>", java.util.regex.Pattern.DOTALL)
-                .matcher(xml);
-            if (!tag.find()) {
-                problems.add(id + " is not declared");
-                continue;
-            }
-            String attrs = tag.group(0);
-            if (!attrs.contains("android:clipChildren=\"false\""))
-                problems.add(id + " does not declare clipChildren false");
-            if (!attrs.contains("android:clipToPadding=\"false\""))
-                problems.add(id + " does not declare clipToPadding false");
-        }
-        assertNone(problems);
-    }
-
-    @Test
-    public void theAppsRowHasNoCrossingMorph() throws IOException {
-        List<String> problems = new ArrayList<>();
-        for (String file : new String[]{"app/SuggestionBarView.java", "app/place/Crossing.java",
-            "app/place/CrossingViews.java"}) {
-            String text = new String(Files.readAllBytes(root().resolve(file)),
-                java.nio.charset.StandardCharsets.UTF_8);
-            for (String word : new String[]{"DockMorph", "beginDockMorph", "dockMorphFrame",
-                "endDockMorph", "slotMorph"}) {
-                if (text.contains(word)) problems.add(file + " still mentions " + word);
-            }
-        }
-        assertNone(problems);
-    }
-
-    @Test
-    public void theAppsRowHasNoStableBoundsWait() throws IOException {
-        String file = "app/SuggestionBarView.java";
-        String text = new String(Files.readAllBytes(root().resolve(file)),
-            java.nio.charset.StandardCharsets.UTF_8);
-        List<String> problems = new ArrayList<>();
-        for (String word : new String[]{"suppressDrawUntilStableLayout", "hasStableRenderBounds",
-            "renderLostWhileUnstable", "getParent().getHeight", "host.getHeight"}) {
-            if (text.contains(word)) problems.add(file + " still mentions " + word);
-        }
-        assertNone(problems);
-    }
-
-    @Test
-    public void theAppsRowWritesNoTickStrip() throws IOException {
-        String file = "app/SuggestionBarView.java";
-        String text = new String(Files.readAllBytes(root().resolve(file)),
-            java.nio.charset.StandardCharsets.UTF_8);
-        List<String> problems = new ArrayList<>();
-        if (text.contains("PageTickStripView")) {
-            problems.add(file + " still mentions PageTickStripView");
-        }
-        assertNone(problems);
     }
 
     /**

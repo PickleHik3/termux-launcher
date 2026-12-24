@@ -7,7 +7,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.journal.EditJournal;
-import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.PaneSpec;
@@ -18,7 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** The pages domain: each change a step in the one history, Undo and Revert putting the order back. */
+/** The pages domain: each added page a step in the one history, Undo and Revert taking them away. */
 public class PagesJournalTest {
 
     /**
@@ -29,13 +28,13 @@ public class PagesJournalTest {
         final List<String> home = new ArrayList<>(Arrays.asList("a", "b", "c"));
         final List<Integer> ids = new ArrayList<>(Arrays.asList(10, 11, 12));
         final List<String> workspaces = new ArrayList<>(Arrays.asList("x", "y"));
-        /** A page's look and what it holds, by name. */
+        /** A page's look and how much it holds, by name. */
         final java.util.Map<String, String> looks = new java.util.HashMap<>();
         final java.util.Map<String, Integer> contents = new java.util.HashMap<>();
         int nextId = 100;
+        char nextWorkspace = 'z';
         boolean refuse;
         boolean refuseClose;
-        boolean locked;
 
         @Override public int homePageCount() { return home.size(); }
         @Override public int homePageId(int index) { return index >= 0 && index < ids.size() ? ids.get(index) : -1; }
@@ -48,14 +47,7 @@ public class PagesJournalTest {
             for (int i = 0; i < workspaces.size(); i++) if (workspaces.get(i).charAt(0) == key) return i + 1;
             return 0;
         }
-        @Override public boolean moveHomePage(int from, int to) {
-            if (refuse || locked) return false;
-            home.add(to, home.remove(from));
-            ids.add(to, ids.remove(from));
-            return true;
-        }
         @Override public boolean moveWorkspace(int from, int to) {
-            if (refuse) return false;
             workspaces.add(to - 1, workspaces.remove(from - 1));
             return true;
         }
@@ -65,11 +57,16 @@ public class PagesJournalTest {
             ids.add(index, nextId++);
             return index;
         }
+        @Override public int homePageContents(int index) { return contents.getOrDefault(home.get(index), 0); }
         @Override public boolean removeEmptyHomePage(int index) {
-            if (contents.getOrDefault(home.get(index), 0) > 0) return false;
+            if (refuse || home.size() == 1 || contents.getOrDefault(home.get(index), 0) > 0) return false;
             home.remove(index);
             ids.remove(index);
             return true;
+        }
+        @Override public int addWorkspace() {
+            workspaces.add(String.valueOf(nextWorkspace++));
+            return workspaces.size();
         }
         @Override public long newestPaneId() { return 0; }
         @Override public long freshPane(int number) { return workspaceKey(number); }
@@ -79,8 +76,7 @@ public class PagesJournalTest {
             return true;
         }
         @Override public Object keepHomePage(int index) {
-            String name = home.get(index);
-            return new String[] {name, looks.get(name), String.valueOf(contents.getOrDefault(name, 0))};
+            return new String[] {home.get(index), looks.get(home.get(index))};
         }
         @Override public int putBackHomePage(Object kept, int at) {
             String[] page = (String[]) kept;
@@ -88,19 +84,14 @@ public class PagesJournalTest {
             home.add(index, page[0]);
             ids.add(index, nextId);
             if (page[1] != null) looks.put(page[0], page[1]);
-            contents.put(page[0], Integer.parseInt(page[2]));
             return nextId++;
         }
 
-        /** Removes Home page {@code index} as the view does, with what it held, as a step of {@code domain}. */
-        void removeHomePage(int index, PagesJournal domain) {
-            int id = ids.get(index);
-            Object kept = keepHomePage(index);
-            String name = home.remove(index);
-            ids.remove(index);
-            looks.remove(name);
-            contents.remove(name);
-            domain.removedHomePage(id, index, kept);
+        /** Adds a Home page after the others, called {@code name}, as a step of {@code domain}. */
+        void addHomePage(String name, PagesJournal domain) {
+            int at = addHomePage(home.size());
+            home.set(at, name);
+            domain.addedHomePage(at);
         }
     }
 
@@ -112,56 +103,65 @@ public class PagesJournalTest {
         domain.attach(journal);
     }
 
-    @Test public void undoTakesTheNewestPageStepBack() {
+    @Test public void undoTakesTheNewestPageAwayAndRevertTheRest() {
         open();
-        pages.moveHomePage(0, 2);
-        domain.movedHomePage(0, 2);
-        pages.moveWorkspace(1, 2);
-        domain.movedWorkspace(1, 2);
-        assertEquals(2, journal.size());
+        pages.addHomePage("d", domain);
+        domain.addedWorkspace(pages.addWorkspace());
+        pages.addHomePage("e", domain);
 
         assertTrue(journal.undo());
-        assertEquals(Arrays.asList("x", "y"), pages.workspaces);
-        assertEquals(Arrays.asList("b", "c", "a"), pages.home);
-        assertTrue(journal.undo());
-        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
-        assertFalse(journal.canUndo());
-    }
-
-    @Test public void revertRestoresTheOpeningOrderAfterAddsMovesAndRemovals() {
-        open();
-        int at = pages.addHomePage(3);
-        domain.addedHomePage(at);
-        pages.moveHomePage(at, 0);
-        domain.movedHomePage(at, 0);
-        pages.workspaces.add("z");
-        domain.addedWorkspace(3);
-        pages.moveWorkspace(3, 1);
-        domain.movedWorkspace(3, 1);
-
+        assertEquals(Arrays.asList("a", "b", "c", "d"), pages.home);
         assertEquals(EditJournal.RevertResult.DONE, journal.revert());
 
         assertEquals(Arrays.asList("a", "b", "c"), pages.home);
         assertEquals(Arrays.asList("x", "y"), pages.workspaces);
-        assertEquals(0, journal.size());
         assertFalse("Revert is no step of its own", journal.canUndo());
         assertEquals(EditJournal.RevertResult.NOTHING, journal.revert());
     }
 
-    @Test public void aRemovedEmptyPageComesBackAtItsPlaceOnUndo() {
-        pages.home.set(1, "new");
+    @Test public void undoAfterTheRevertButtonMakesEveryPageAgain() {
         open();
-        pages.removeHomePage(1, domain);
+        pages.addHomePage("d", domain);
+        pages.looks.put("d", "glass");
+        domain.addedWorkspace(pages.addWorkspace());
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
+        assertEquals(Arrays.asList("x", "y"), pages.workspaces);
+        assertEquals(0, journal.changes());
+        pages.looks.clear();
 
         assertTrue(journal.undo());
+        assertEquals("under the name it had", Arrays.asList("a", "b", "c", "d"), pages.home);
+        assertEquals("and in its own look", "glass", pages.looks.get("d"));
+        assertEquals(3, pages.workspaces.size());
 
-        assertEquals(Arrays.asList("a", "new", "c"), pages.home);
+        // The steps before the Revert still know their pages, made again under new ids.
+        while (journal.canUndo()) assertTrue(journal.undo());
+        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
+        assertEquals(Arrays.asList("x", "y"), pages.workspaces);
+    }
+
+    @Test public void aWorkspaceThatStaysOpenLeavesTheRevertRefused() {
+        open();
+        domain.addedWorkspace(pages.addWorkspace());
+        pages.addHomePage("d", domain);
+        pages.refuseClose = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revertAsStep());
+        assertEquals("what could go did", Arrays.asList("a", "b", "c"), pages.home);
+        assertEquals(3, pages.workspaces.size());
+        assertTrue("the Workspace that stayed is still a change", journal.changes() > 0);
+
+        pages.refuseClose = false;
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("x", "y"), pages.workspaces);
+        assertEquals(0, journal.changes());
     }
 
     @Test public void aRefusedUndoKeepsTheStepForALaterRevert() {
         open();
-        pages.moveHomePage(0, 1);
-        domain.movedHomePage(0, 1);
+        pages.addHomePage("d", domain);
         pages.refuse = true;
 
         assertFalse(journal.undo());
@@ -172,28 +172,28 @@ public class PagesJournalTest {
         assertEquals(Arrays.asList("a", "b", "c"), pages.home);
     }
 
+    /** The page Home had went with its last widget: the added one is all there is. */
+    @Test public void anAddedPageLeftAloneStays() {
+        pages.home.subList(1, 3).clear();
+        pages.ids.subList(1, 3).clear();
+        open();
+        pages.addHomePage("d", domain);
+        pages.home.remove(0);
+        pages.ids.remove(0);
+
+        assertTrue("there is nothing more to take", journal.undo());
+        assertEquals("Home keeps a page", Arrays.asList("d"), pages.home);
+        assertFalse(journal.canUndo());
+    }
+
     @Test public void aNewVisitStartsWithNoSteps() {
         open();
-        domain.movedHomePage(0, 1);
+        pages.addHomePage("d", domain);
         EditJournal next = new EditJournal();
         domain.attach(next);
         assertEquals(0, next.size());
         assertEquals(EditJournal.RevertResult.NOTHING, next.revert());
-    }
-
-    @Test public void undoAddAfterEarlierPageWasDeleted() {
-        open();
-        int at = pages.addHomePage(3);
-        domain.addedHomePage(at);
-        // An earlier page goes (as a step of its own): the added page now stands one place lower.
-        pages.removeHomePage(0, domain);
-        assertEquals(Arrays.asList("b", "c", "new"), pages.home);
-
-        assertTrue(journal.undo());
-        assertEquals(Arrays.asList("a", "b", "c", "new"), pages.home);
-        assertTrue(journal.undo());
-        assertEquals("the added page goes, not the one at its old index",
-            Arrays.asList("a", "b", "c"), pages.home);
+        assertEquals("the last visit's page stands", 4, pages.home.size());
     }
 
     @Test public void undoAddAfterEarlierPageWentOutsideTheJournal() {
@@ -205,20 +205,6 @@ public class PagesJournalTest {
 
         assertTrue(journal.undo());
         assertEquals(Arrays.asList("b", "c"), pages.home);
-    }
-
-    @Test public void undoMoveFollowsTheWorkspaceAfterRenumbering() {
-        pages.workspaces.add("z");
-        open();
-        pages.moveWorkspace(3, 2);
-        domain.movedWorkspace(3, 2);
-        assertEquals(Arrays.asList("x", "z", "y"), pages.workspaces);
-        // Workspace 1 closes on its own: the others renumber.
-        pages.workspaces.remove(0);
-
-        assertTrue(journal.undo());
-        assertEquals("z goes back below y, not whatever now stands at 2",
-            Arrays.asList("y", "z"), pages.workspaces);
     }
 
     /** Workspaces as a real stack does it: identity of its own, the empty one waiting at the end. */
@@ -248,89 +234,6 @@ public class PagesJournalTest {
         @Override public boolean moveWorkspace(int from, int to) { return stack.moveWorkspace(from, to); }
     }
 
-    @Test public void undoMoveAfterAnchorCloses() {
-        StackPages pages = new StackPages();
-        long a = pages.open(1);
-        long b1 = pages.open(2);
-        long b2 = pages.open(2);
-        long c = pages.open(3);
-        PagesJournal domain = new PagesJournal(pages);
-        domain.attach(journal);
-        assertTrue(pages.moveWorkspace(2, 1));
-        domain.movedWorkspace(2, 1);
-        assertEquals(Place.workspace(1), pages.stack.placeOf(b1));
-        // The pane that stood for Workspace B closes; B goes on by its other.
-        pages.stack.close(b1);
-
-        assertTrue(journal.undo());
-
-        assertEquals("B is back at 2", Place.workspace(2), pages.stack.placeOf(b2));
-        assertEquals(Place.workspace(1), pages.stack.placeOf(a));
-        assertEquals(Place.workspace(3), pages.stack.placeOf(c));
-        assertFalse(journal.canUndo());
-    }
-
-    @Test public void undoMoveToTheFrontNeverTargetsTheWaitingWorkspace() {
-        StackPages pages = new StackPages();
-        long a = pages.open(1);
-        long b = pages.open(2);
-        long c = pages.open(3);
-        PagesJournal domain = new PagesJournal(pages);
-        domain.attach(journal);
-        assertEquals("A, B, C and the one waiting", 4, pages.stack.workspaceCount());
-        assertTrue(pages.moveWorkspace(3, 1));
-        domain.movedWorkspace(3, 1);
-        // A closes on its own: C, B and the waiting one remain.
-        pages.stack.close(a);
-
-        assertTrue(journal.undo());
-
-        assertEquals(Place.workspace(1), pages.stack.placeOf(b));
-        assertEquals("C goes back below B, not into the waiting slot", Place.workspace(2), pages.stack.placeOf(c));
-        assertFalse("the step is consumed", journal.canUndo());
-    }
-
-    @Test public void undoRemoveRestoresNamedHomePage() {
-        pages.looks.put("b", "dim 40");
-        open();
-        pages.removeHomePage(1, domain);
-        assertEquals(Arrays.asList("a", "c"), pages.home);
-
-        assertTrue(journal.undo());
-
-        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
-        assertEquals("dim 40", pages.looks.get("b"));
-    }
-
-    @Test public void undoRemoveOfAPopulatedPagePutsItsContentsBack() {
-        pages.contents.put("c", 3);
-        open();
-        pages.removeHomePage(2, domain);
-
-        assertTrue(journal.undo());
-
-        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
-        assertEquals(3, (int) pages.contents.get("c"));
-    }
-
-    @Test public void aPageThatCannotComeBackIsNoStep() {
-        open();
-        domain.removedHomePage(10, 0, null);
-        assertFalse(journal.canUndo());
-    }
-
-    @Test public void stepsBeforeARemovalFollowThePagePutBack() {
-        open();
-        pages.moveHomePage(0, 2);
-        domain.movedHomePage(0, 2);
-        pages.removeHomePage(2, domain);
-        assertEquals(Arrays.asList("b", "c"), pages.home);
-
-        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
-
-        assertEquals(Arrays.asList("a", "b", "c"), pages.home);
-    }
-
     @Test public void undoAddedWorkspaceCloseRefused() {
         open();
         pages.workspaces.add("z");
@@ -344,16 +247,6 @@ public class PagesJournalTest {
         pages.refuseClose = false;
         assertTrue(journal.undo());
         assertEquals(Arrays.asList("x", "y"), pages.workspaces);
-    }
-
-    @Test public void undoOfAMoveIsRefusedWhileHomeIsLocked() {
-        open();
-        pages.moveHomePage(0, 1);
-        domain.movedHomePage(0, 1);
-        pages.locked = true;
-
-        assertFalse(journal.undo());
-        assertEquals(Arrays.asList("b", "a", "c"), pages.home);
     }
 
     /** A domain that outlives a rebuild with its steps carried by token, as the widgets' do. */
@@ -377,6 +270,7 @@ public class PagesJournalTest {
             undone.add("widget " + steps.remove(steps.size() - 1));
             return true;
         }
+        @Override public boolean revertAsStep() { return true; }
         @Override public boolean revertAll() { return true; }
         @Override public void forget(long token) { steps.remove(token); }
         @Override public boolean survivesRebuild() { return true; }
@@ -387,11 +281,9 @@ public class PagesJournalTest {
         Other widgets = new Other(undone);
         journal.register(widgets);
         open();
-        pages.moveHomePage(0, 2);
-        domain.movedHomePage(0, 2);
+        pages.addHomePage("d", domain);
         journal.recorded(widgets, widgets.step());
-        int at = pages.addHomePage(3);
-        domain.addedHomePage(at);
+        pages.addHomePage("e", domain);
 
         // The window is rebuilt: the journal's order goes as text, the steps are parked.
         String carried = journal.save();
@@ -407,7 +299,7 @@ public class PagesJournalTest {
 
         assertEquals(3, rebuilt.size());
         assertTrue(rebuilt.undo());
-        assertEquals(Arrays.asList("b", "c", "a"), pages.home);
+        assertEquals(Arrays.asList("a", "b", "c", "d"), pages.home);
         assertTrue(rebuilt.undo());
         assertEquals(Arrays.asList("widget 1"), undone);
         assertTrue(rebuilt.undo());
@@ -417,32 +309,13 @@ public class PagesJournalTest {
 
     @Test public void aNewVisitDoesNotTakeAnotherVisitsParkedSteps() {
         open();
-        pages.moveHomePage(0, 1);
-        domain.movedHomePage(0, 1);
+        pages.addHomePage("d", domain);
         domain.park();
         domain.attach(null);
         PagesJournal next = new PagesJournal(pages);
         EditJournal fresh = new EditJournal();
         next.attach(fresh);
         assertFalse(fresh.canUndo());
-    }
-
-    @Test public void cardsSplitHomePagesFromWorkspacesAndSkipTheWaitingOne() {
-        TilingStack stack = TilingStack.empty(2);
-        PagesModel model = PagesModel.of(StackOverviewModel.of(stack));
-        assertEquals(2, model.homePages().size());
-        assertTrue("an empty stack has only the waiting Workspace, which has no card",
-            model.workspaces().isEmpty());
-        assertTrue(model.canMove(model.homePages().get(0)));
-    }
-
-    @Test public void aDragLandsOnTheNearestSlotAndRowsFollowTheAxis() {
-        float[] centres = {50f, 150f, 250f};
-        assertEquals(1, PagesModel.slotAt(centres, 3, 170f));
-        assertEquals(2, PagesModel.slotAt(centres, 3, 900f));
-        assertEquals(-1, PagesModel.slotAt(centres, 0, 10f));
-        assertTrue(PagesModel.oneRow(StackAxis.BESIDE));
-        assertFalse(PagesModel.oneRow(StackAxis.BELOW));
     }
 
     @Test public void undoAddDoesNotCloseReplacementPane() {

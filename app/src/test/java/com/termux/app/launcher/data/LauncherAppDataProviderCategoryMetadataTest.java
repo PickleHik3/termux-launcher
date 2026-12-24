@@ -1,6 +1,7 @@
 package com.termux.app.launcher.data;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 
 import android.app.Application;
@@ -13,7 +14,6 @@ import android.content.pm.ResolveInfo;
 import android.content.pm.TestLauncherActivityInfo;
 import android.os.Build;
 
-import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
 import org.junit.Before;
@@ -104,6 +104,17 @@ public class LauncherAppDataProviderCategoryMetadataTest {
         assertEquals(101L, neighbor.firstInstallTimeEpochMs);
     }
 
+    /** Another profile's update times are not readable: a new install path is what tells an update. */
+    @Test public void anUpdateInAnotherProfileIsAnotherArtworkVersion() {
+        ApplicationInfo info = new ApplicationInfo();
+        info.sourceDir = "/data/app/one/base.apk";
+        long before = LauncherAppDataProvider.readProfileMetadata(
+            new TestLauncherActivityInfo(info, 99L, false, false), 28).artworkVersion;
+        info.sourceDir = "/data/app/two/base.apk";
+        assertNotEquals(before, LauncherAppDataProvider.readProfileMetadata(
+            new TestLauncherActivityInfo(info, 99L, false, false), 28).artworkVersion);
+    }
+
     @Test public void flagIsGameFillsInOnlyWhenTheDeclaredCategoryIsUndefined() {
         ApplicationInfo game = new ApplicationInfo();
         game.category = ApplicationInfo.CATEGORY_UNDEFINED;
@@ -131,13 +142,6 @@ public class LauncherAppDataProviderCategoryMetadataTest {
             new TestLauncherActivityInfo(info, 55L, true, false), 25);
         assertEquals(ApplicationInfo.CATEGORY_UNDEFINED, metadata.applicationCategory);
         assertEquals(55L, metadata.firstInstallTimeEpochMs);
-    }
-
-    @Test public void oldConstructorsRemainUndefinedAndZero() {
-        LauncherAppEntry entry = new LauncherAppEntry(
-            new AppRef("com.example.old", "Main"), "Old", null);
-        assertEquals(ApplicationInfo.CATEGORY_UNDEFINED, entry.applicationCategory);
-        assertEquals(0L, entry.firstInstallTimeEpochMs);
     }
 
     private void addLauncher(String pkg, String activity, int category) {

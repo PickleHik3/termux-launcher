@@ -210,16 +210,6 @@ public class TerminalKeyBindingLeaderTest {
     }
 
     @Test
-    public void theTrmxKeyContinuesASequenceUnderTheLeader() {
-        TerminalKeyBindingResolver resolver = under("terl", null);
-        TerminalKeyBindingResolver.Step first =
-            resolver.advanceLeaderKey(key(KeyEvent.KEYCODE_SPACE, 0), SPLITS_ON);
-        // Trmx's table owns leader+Space (search, #439), so the old space>p prefix is gone.
-        assertEquals(TerminalKeyBindingResolver.Step.Kind.MATCH, first.kind);
-        assertEquals("bar.search", first.match.toolName);
-    }
-
-    @Test
     public void theHintCardListsTheLeadersBindingsUnderAnyLeader() {
         TerminalKeyBindingResolver resolver = under("custom", "ctrl+b");
         TerminalKeyBindingResolver.Hint hint = resolver.hintsForPrefix(

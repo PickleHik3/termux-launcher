@@ -80,7 +80,7 @@ for arg in "$@"; do
     --install-wrapper) INSTALL_WRAPPER=1 ;;
     --estimate) ESTIMATE=1 ;;
     --lent-only) LENT_ONLY=1; KEEP=1 ;;
-    --on-home) ON_HOME=1; rm -f "${TMPDIR:-/tmp}/tl-bench-interrupted" ;;
+    --on-home) ON_HOME=1 ;;
     -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)"; exit 2 ;;
   esac
@@ -119,6 +119,24 @@ step()   { printf '\n== Step %s of 8: %s ==\n' "$1" "$2"; }
 detail() { printf '   %s\n' "$*"; }
 result() { printf '   -> %s\n' "$*"; }
 
+# Two runs at once would measure each other and remove each other's packages. The pid of the last
+# run is kept and believed only while that process is this script.
+already_running() {
+  local pid
+  pid=$(cat "$1" 2>/dev/null) && [ -n "$pid" ] && [ "$pid" != $$ ] &&
+    { tr '\0' ' ' < "/proc/$pid/cmdline"; } 2>/dev/null | grep -q 'gpu-setup'
+}
+# What installs nothing (an estimate, the launcher's own --lent-only check) or only the wrapper goes on.
+if [ $INSTALL_WRAPPER = 0 ] && [ $ESTIMATE = 0 ] && [ $LENT_ONLY = 0 ]; then
+  RUN_PID="${TMPDIR:-$PREFIX/tmp}/tl-gpu-setup.pid"
+  if already_running "$RUN_PID"; then
+    say "The graphics setup is already running. Wait for it to finish, then run this again if you still need to."
+    exit 1
+  fi
+  echo $$ > "$RUN_PID"
+fi
+[ $ON_HOME = 1 ] && rm -f "${TMPDIR:-/tmp}/tl-bench-interrupted"
+
 # A fresh log per benchmark run; installing only the wrapper adds to the last run's.
 [ $INSTALL_WRAPPER = 1 ] || [ $ESTIMATE = 1 ] || : > "$LOG"
 
@@ -139,7 +157,48 @@ PM=$(detect_pm)
 # the dpkg question about it. Packages go straight through apt-get, not "pkg", whose wrapper
 # would pick a mirror and refresh the lists again on every call.
 export DEBIAN_FRONTEND=noninteractive
-APT_OPTS=(-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+# Another install (the launcher's own, or one in another terminal) may hold the package manager. Each
+# step is tried until it gets its turn (pm_waits), so apt is told not to wait on its own.
+LOCK_WAIT=600
+LOCK_POLL=5
+APT_OPTS=(-y -o DPkg::Lock::Timeout=0 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+# pacman's lock with no pacman running was left by a stopped run: not one to wait for.
+pacman_runs() {
+  local c x
+  for c in /proc/[0-9]*/cmdline; do
+    x=; { IFS= read -r -d '' x < "$c"; } 2>/dev/null; [ "${x##*/}" = pacman ] && return 0
+  done
+  return 1
+}
+# pm_waits [--own] CMD... — runs a package command, again every few seconds while another install
+# holds the lock. The lock is never taken away. With --own, the packages it adds are counted as this
+# run's (MINE): the list is read again before each try, so what another install added while this one
+# waited is never among them, and never removed at the end.
+MINE=""; INSTALLING=0; BEFORE=""
+pm_waits() {
+  local own=0 err n=0 rc refused
+  [ "$1" = --own ] && { own=1; shift; }
+  err=$(mktemp "${TMPDIR:-/tmp}/tl-pm.XXXXXX") || err=/dev/null
+  while :; do
+    if [ $own = 1 ]; then BEFORE=$(set_minus "$(installed_now)" "$MINE"); INSTALLING=1; fi
+    LC_ALL=C "$@" 2>"$err"; rc=$?
+    refused=0
+    if [ $rc != 0 ]; then
+      if grep -q 'Could not get lock' "$err"; then refused=1
+      elif grep -q 'unable to lock database' "$err"; then refused=2; fi
+    fi
+    # A refused try installed nothing: what appeared meanwhile is the other install's.
+    [ $own = 1 ] && [ $refused = 0 ] && [ -n "$BEFORE" ] && MINE=$(set_minus "$(installed_now)" "$BEFORE")
+    INSTALLING=0
+    [ $refused != 0 ] && [ $n -lt $((LOCK_WAIT / LOCK_POLL)) ] || break
+    # pacman's: wait while a pacman runs, or try again when the lock went meanwhile.
+    [ $refused = 1 ] || pacman_runs || [ ! -e "$PREFIX/var/lib/pacman/db.lck" ] || break
+    [ $n = 0 ] && detail "Another install is running. Waiting for it to finish."
+    n=$((n + 1)); sleep $LOCK_POLL
+  done
+  cat "$err" >&2; [ "$err" = /dev/null ] || rm -f "$err"
+  return $rc
+}
 installed_before() {
   if [ $PM = pacman ]; then pacman -Qq "$1" >/dev/null 2>&1
   else dpkg -s "$1" 2>/dev/null | grep -q '^Status: install ok installed'; fi
@@ -152,12 +211,12 @@ installed_before() {
 # This is the one refresh of the package lists; installs after it never refresh again (apt:
 # x11-repo's own list is the exception, see pm_refresh).
 pm_upgrade() {
-  if [ $PM = pacman ]; then pacman -Syu --noconfirm
-  else apt-get update && apt-get "${APT_OPTS[@]}" full-upgrade; fi
+  if [ $PM = pacman ]; then pm_waits pacman -Syu --noconfirm
+  else pm_waits apt-get update && pm_waits apt-get "${APT_OPTS[@]}" full-upgrade; fi
 }
 # apt only: the lists of a repository that was added as a package arrive with another update.
-pm_refresh() { if [ $PM = pacman ]; then true; else apt-get update; fi; }
-pm_install() { if [ $PM = pacman ]; then pacman -S --needed --noconfirm "$@"; else apt-get install "${APT_OPTS[@]}" "$@"; fi; }
+pm_refresh() { if [ $PM = pacman ]; then true; else pm_waits apt-get update; fi; }
+pm_install() { if [ $PM = pacman ]; then pm_waits --own pacman -S --needed --noconfirm "$@"; else pm_waits --own apt-get install "${APT_OPTS[@]}" "$@"; fi; }
 # With apt the X11 packages live in a repository that is itself a package; pacman has it built in.
 REPO_PKG=""; [ $PM = apt ] && REPO_PKG=x11-repo
 
@@ -275,8 +334,8 @@ install_wrapper() {
     return 1
   fi
   if [ $PM = pacman ]; then
-    repacked=$(repack_wrapper "$file") && pacman -U --noconfirm "$repacked"
-  else apt-get install "${APT_OPTS[@]}" "$file"; fi
+    repacked=$(repack_wrapper "$file") && pm_waits --own pacman -U --noconfirm "$repacked"
+  else pm_waits --own apt-get install "${APT_OPTS[@]}" "$file"; fi
   rc=$?
   drop_wrapper_download
   return $rc
@@ -383,7 +442,7 @@ estimate() {
 
   if [ $PM = apt ]; then
     detail "Refreshing the package lists (nothing is installed)."
-    apt-get update || est_fail "could not refresh the package lists (is there a network connection?)"
+    pm_waits apt-get update || est_fail "could not refresh the package lists (is there a network connection?)"
     if ! installed_before x11-repo; then
       est_apt_x11 || est_fail "could not read the X11 repository's package list"
     fi
@@ -525,10 +584,11 @@ stop_display() {
 }
 
 # ---------------------------------------------------------------------------------------------
-# Putting things back. BEFORE is the package list taken just before the first install (step 3),
+# Putting things back. MINE is what this run's own installs added, BEFORE the package list taken
+# just before the install going on now (pm_waits),
 # PROOT_BEFORE the container's, taken just before its install (step 7). Whatever is installed at
 # the end and was not in that list is this run's. Empty means "nothing to put back".
-BEFORE=""; PROOT_BEFORE=""; PROOT_TEST_PKGS="glmark2-es2 libgl1-mesa-dri"
+PROOT_BEFORE=""; PROOT_TEST_PKGS="glmark2-es2 libgl1-mesa-dri"
 ALL_PKGS=""; CHOSEN=""; PROOT_WINNER=""; FINISHED=0; CLEANED=0; TOOK_OUT=0
 
 # take_out WHERE NEW NAMED KEEP — remove this run's packages from WHERE ("" = Termux, "pd" = the
@@ -607,7 +667,9 @@ cleanup_prefix() {
   KEEP_PKGS="$REPO_PKG xkeyboard-config"
   [ -n "$CHOSEN" ] && KEEP_PKGS="$KEEP_PKGS ${PKGS[$CHOSEN]}"
   [ "$PROOT_WINNER" = virgl ] && KEEP_PKGS="$KEEP_PKGS virglrenderer-android"
-  new=$(set_minus "$(installed_now)" "$before")
+  # An install cut off halfway has not been added to this run's yet.
+  if [ $INSTALLING = 1 ]; then new=$(set_minus "$(installed_now)" "$before")
+  else new=$(set_and "$MINE" "$(installed_now)"); fi
   # A kept package that first came in as another's dependency is marked as wanted for itself, so
   # neither this dry run nor a later autoremove counts it, or what it needs, as left over.
   keep_new=$(set_and "$KEEP_PKGS" "$new")
@@ -666,7 +728,7 @@ else
 fi
 case $TABLE in
   *"PKGS['software']="*) eval "$TABLE" ;;
-  *) say "Could not get the list of graphics settings from the launcher. Open Settings > Linux apps >"
+  *) say "Could not get the list of graphics settings from the launcher. Open Settings > Workspace >"
      say "Graphics acceleration and tap Run benchmark there."
      exit 1 ;;
 esac
@@ -962,7 +1024,7 @@ windowed_pass() {
   fi
   wait_home; case $? in
     0) ;;
-    2) detail "The test in a window needs the home screen: run the benchmark from Settings > Linux apps > Graphics acceleration to include it."
+    2) detail "The test in a window needs the home screen: run the benchmark from Settings > Workspace > Graphics acceleration to include it."
        windows_skipped; return 0 ;;
     *) detail "The home screen did not come to the front, so the test in a window was skipped."
        interrupted; return 0 ;;

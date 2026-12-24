@@ -1,8 +1,6 @@
 package com.termux.app.controlbar.dock.editor;
 
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
@@ -91,10 +89,20 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @Override public boolean typing() { return mTyping.getAsBoolean(); }
     @Override public int dockInk() { return mDockInk.getAsInt(); }
 
-    @Override
-    public void copyText(@NonNull String text) {
-        ClipboardManager clipboard = (ClipboardManager) mActivity.getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("terl.conf", text));
+    /** Cuts the Dock's own glass at a corner radius, for a tile so far in from the list's left edge. */
+    public interface DockGlass {
+        @Nullable android.graphics.drawable.Drawable cut(float radiusPx, @NonNull java.util.function.IntSupplier leftPx);
+    }
+
+    @Nullable private DockGlass mDockGlass;
+
+    public void setDockGlass(@Nullable DockGlass glass) {
+        mDockGlass = glass;
+    }
+
+    @Nullable
+    android.graphics.drawable.Drawable dockGlass(float radiusPx, @NonNull java.util.function.IntSupplier leftPx) {
+        return mDockGlass == null ? null : mDockGlass.cut(radiusPx, leftPx);
     }
 
     @Override

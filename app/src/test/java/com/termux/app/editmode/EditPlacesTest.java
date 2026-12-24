@@ -94,6 +94,11 @@ public class EditPlacesTest {
     }
 
     @Test
+    public void aStepFromTheEmptyWorkspaceWaitingAtTheEndGoesToTheFirst() {
+        assertEquals(1, EditPlaces.next(4, 1, 3));
+    }
+
+    @Test
     public void leavingGoesBackToWhereEditModeOpened() {
         assertEquals(EditPlaces.HOME, EditPlaces.back(EditPlaces.HOME, 2, 2, 3));
         assertEquals(3, EditPlaces.back(3, EditPlaces.HOME, EditPlaces.HOME, 3));

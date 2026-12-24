@@ -28,6 +28,8 @@ public final class PillThumb {
     private long mStart;
     private long mDuration;
     private boolean mFade;
+    /** How far a finger moving the screen holds it off its pip, in slots. */
+    private float mLean;
 
     /** Whether a pip change cross-fades instead of travelling. */
     public static boolean fades(boolean animationOff, boolean reducedMotion) {
@@ -49,6 +51,37 @@ public final class PillThumb {
         mFrom = lit;
         mDuration = 0L;
         mFade = false;
+        mLean = 0f;
+    }
+
+    /** A finger moves the screen toward another pip: the thumb stands {@code slots} off its own, where a move had it at rest. */
+    public void lean(float slots) {
+        if (mTo < 0) return;
+        mFrom = mTo;
+        mDuration = 0L;
+        mFade = false;
+        mLean = slots;
+    }
+
+    /**
+     * The finger let go with the pip unchanged: the thumb goes back from where it leans, at once when
+     * {@code fade} or with no time. A pip that changed takes it from there instead ({@link #retarget}).
+     * True while it moves.
+     */
+    public boolean settle(long now, boolean fade, long durationMs) {
+        if (mLean == 0f) return movingAt(now);
+        float from = slotAt(now);
+        snap(mTo);
+        if (fade || durationMs <= 0L) return false;
+        mFrom = from;
+        mStart = now;
+        mDuration = durationMs;
+        return true;
+    }
+
+    /** Whether a finger holds it off its pip. */
+    public boolean leaning() {
+        return mLean != 0f;
     }
 
     /**
@@ -66,6 +99,7 @@ public final class PillThumb {
         mFrom = mFade && movingAt(now)
             ? (fractionAt(now) < 0.5f ? mFrom : mTo)
             : slotAt(now);
+        mLean = 0f;
         mTo = lit;
         mStart = now;
         mDuration = durationMs;
@@ -93,7 +127,7 @@ public final class PillThumb {
     public float slotAt(long now) {
         if (mTo < 0) return -1f;
         if (mFade) return mTo;
-        return mFrom + (mTo - mFrom) * CubicCurve.EMPHASIZED.at(fractionAt(now));
+        return mFrom + (mTo - mFrom) * CubicCurve.EMPHASIZED.at(fractionAt(now)) + mLean;
     }
 
     /** The thumb's opacity at {@link #slotAt}: 1 once there, rising over a cross-fade, 0 with none. */

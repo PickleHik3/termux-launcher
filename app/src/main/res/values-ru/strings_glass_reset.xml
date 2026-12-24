@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glass_reset_nudge_title">Параметры стекла</string>
+    <string name="glass_reset_nudge_line">Рекомендуем сбросить параметры стекла, чтобы безопасно перейти на новую версию. Выберите ниже.</string>
+    <string name="glass_reset_nudge_decline">Отказаться</string>
+    <string name="glass_reset_nudge_accept">Принять</string>
+</resources>

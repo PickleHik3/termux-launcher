@@ -1,7 +1,6 @@
 package com.termux.app.launcher.widget;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -41,7 +40,8 @@ import java.util.List;
  * a {@link CoordinatorLayout} that fills the widget pane, so the stock bottom-sheet drag, swipe
  * to dismiss and nested scroll apply without the sheet taking a window (and with it, the
  * keyboard). It opens and closes by {@link ModalSheetSlide} in {@link ModalSheetMotion}'s time and
- * curves, the same as Home's sheet; the behavior stays expanded and only the drag is its own.
+ * curves, the same as the terminal's More sheet; the behavior stays expanded and only the drag is
+ * its own.
  *
  * <p>It carries one text field, for searching the catalog, and it refuses to be the thing that
  * takes the keyboard: the field is not focusable until it is tapped, and when it is, the focus is
@@ -271,24 +271,12 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
     public void setReducedMotion(boolean value) { }
     public boolean isOpen() { return open; }
 
-    /**
-     * The band at the bottom the dock stands over: the sheet and its scrim end above it, as the
-     * widget grid does, so the dock never covers the last app group. The padding clips the sheet
-     * (clipToPadding) and the bottom-sheet behaviour measures its travel from what is left.
-     */
-    public void setDockReservePx(int px) {
-        int wanted = Math.max(0, px);
-        if (getPaddingBottom() == wanted) return;
-        setPadding(getPaddingLeft(), getPaddingTop(), getPaddingRight(), wanted);
-        applyListBottomFromWindow();
-    }
-
     private int listBaseBottom;
     private int listNavBottom;
 
     /**
      * The list's extra bottom padding: the navigation bar's height less the room between the
-     * list's foot and the window's bottom (the Dock band, or a keyboard the sheet ends above).
+     * list's foot and the window's bottom (a keyboard the sheet ends above).
      */
     static int listExtraBottomPx(int navigationPx, int roomBelowPx) {
         return Math.max(0, Math.max(0, navigationPx) - Math.max(0, roomBelowPx));

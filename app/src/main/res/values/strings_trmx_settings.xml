@@ -54,17 +54,13 @@
     <!-- Links to v1's pages. -->
     <string name="trmx_settings_drawer_title">Drawer</string>
     <string name="trmx_settings_drawer_summary">Categories and how apps are sorted</string>
-    <string name="trmx_settings_clipboard_title">Clipboard</string>
     <string name="trmx_settings_clipboard_summary">What programs may read from the clipboard</string>
-    <string name="trmx_settings_custom_layout_title">Your layout</string>
     <string name="trmx_settings_custom_layout_summary">Edit the keys and their swipes</string>
-    <string name="trmx_settings_layouts_title">Keyboard layouts</string>
     <string name="trmx_settings_layouts_summary">The layouts you switch between</string>
     <string name="trmx_settings_voice_summary">Speak instead of typing</string>
     <string name="trmx_settings_hardware_summary">How Trmx works with a keyboard you plug in</string>
     <string name="trmx_settings_linux_setup_summary">Install what Linux apps need</string>
     <string name="trmx_settings_desktops_summary">Full desktops to run in a window</string>
-    <string name="trmx_settings_linux_apps_title">Each app</string>
     <string name="trmx_settings_linux_apps_summary">Scale and settings for one app at a time</string>
     <string name="trmx_settings_history_summary">Notifications your shell can read</string>
     <string name="trmx_settings_permissions_summary">Shizuku, root, Termux:API and Android access</string>
@@ -72,7 +68,6 @@
     <string name="trmx_settings_tool_colours_summary">Colours for programs that bring their own theme</string>
     <string name="trmx_settings_graphics_summary">Faster drawing for Linux apps</string>
     <string name="trmx_settings_on_device_ai_summary">Models, runtime, local API and read aloud</string>
-    <string name="trmx_settings_keyboard_style_title">Keyboard style</string>
     <string name="trmx_settings_keyboard_style_summary">Theme, key colours and typeface</string>
     <string name="trmx_settings_display_input_summary">How the keyboard and touch work in a Linux app</string>
 
@@ -120,7 +115,7 @@
         <item>Termux</item>
         <item>libghostty</item>
     </string-array>
-    <string-array name="trmx_settings_keyboard_layout_labels" translatable="false">
+    <string-array name="trmx_settings_keyboard_layout_labels">
         <item>QWERTY</item>
         <item>QWERTZ</item>
         <item>AZERTY</item>
@@ -146,7 +141,6 @@
     <!-- The root: search, then Appearance and the groups. -->
     <string name="trmx_settings_search_hint">Search settings</string>
     <string name="trmx_settings_edit_summary">Change how Home and the windows look</string>
-    <string name="trmx_settings_changed_title">Changed</string>
     <string name="trmx_settings_changed_row_title">Changed settings</string>
     <string name="trmx_settings_changed_row_summary">See what differs from its default, and reset it</string>
     <string name="trmx_settings_changed_none">Every setting is at its default</string>

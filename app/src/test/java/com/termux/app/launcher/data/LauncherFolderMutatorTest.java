@@ -11,7 +11,7 @@ public class LauncherFolderMutatorTest {
     private static PinnedAppItem app(int i) { return new PinnedAppItem(new AppRef("p" + i, "A")); }
 
     @Test public void targetFirstAppendCapacityDuplicateAndStaleContracts() {
-        PinnedFolderItem folder = LauncherFolderMutator.create("f", app(1), app(2));
+        PinnedFolderItem folder = LauncherFolderMutator.create("f", "Folder", app(1), app(2));
         assertEquals("p1", folder.apps.get(0).appRef.packageName);
         assertEquals("p2", folder.apps.get(1).appRef.packageName);
         assertFalse(LauncherFolderMutator.append(folder, app(2)));

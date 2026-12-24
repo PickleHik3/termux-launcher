@@ -134,6 +134,14 @@
         app:persistent="false"
         app:title="@string/settings_terminal_retro_effect_title" />
     <Preference
+        app:key="terminal_retro_strength"
+        app:persistent="false"
+        app:title="@string/edit_mode_effect_strength" />
+    <Preference
+        app:key="terminal_retro_curve"
+        app:persistent="false"
+        app:title="@string/edit_mode_effect_curve" />
+    <Preference
         app:key="terminal_screen_events"
         app:persistent="false"
         app:title="@string/settings_terminal_screen_events_title" />
@@ -153,10 +161,6 @@
         app:key="pane_focus_grows"
         app:persistent="false"
         app:title="@string/settings_pane_focus_grows_title" />
-    <Preference
-        app:key="fonts_size"
-        app:persistent="false"
-        app:title="@string/termux_fonts_size_title" />
     <!-- From the Keyboard card (SettingsEditorDoors.cardForSearchKey). -->
     <Preference
         app:key="in_app_keyboard_floating_width"

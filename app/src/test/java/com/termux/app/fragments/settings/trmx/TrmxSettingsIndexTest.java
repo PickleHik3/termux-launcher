@@ -11,6 +11,9 @@ import android.os.Build;
 
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 
+import com.termux.app.editmode.EditModeController;
+import com.termux.app.editmode.EditModeDoor;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -84,30 +87,6 @@ public class TrmxSettingsIndexTest {
     }
 
     @Test
-    public void aSettingIsFoundByItsTitleInItsGroup() {
-        TrmxSettingsSearch.Entry hit = first(TrmxSettingsIndex.build(context), "scrollback");
-        assertEquals(SettingDeclarations.TERMINAL_SCROLLBACK.id, hit.id);
-        assertEquals(TrmxSettingsTree.Group.WORKSPACE, hit.group);
-    }
-
-    @Test
-    public void homesIconRowsTheAiPageAndTheFreeAssistantAreFoundWhereTheyStand() {
-        TrmxSettingsSearch search = TrmxSettingsIndex.build(context);
-        TrmxSettingsSearch.Entry mono = first(search, "monochrome");
-        assertEquals(SettingDeclarations.HOME_MONOCHROME_ICONS.id, mono.id);
-        assertEquals(TrmxSettingsTree.Group.HOME, mono.group);
-        TrmxSettingsSearch.Entry ai = first(search, "AI page");
-        assertEquals(SettingDeclarations.HOME_AI_PAGE.id, ai.id);
-        assertEquals(TrmxSettingsTree.Group.HOME, ai.group);
-        TrmxSettingsSearch.Entry free = first(search, "free online assistant");
-        assertEquals(TrmxSettingsTree.FREE_ASSISTANT_PAGE, free.page);
-        assertEquals(TrmxSettingsTree.Group.AI, free.group);
-        TrmxSettingsSearch.Entry keyboard = first(search, "phone's keyboard");
-        assertEquals(com.termux.app.settings.InputMethodAdapter.ID, keyboard.id);
-        assertEquals(TrmxSettingsTree.Group.KEYBOARD, keyboard.group);
-    }
-
-    @Test
     public void theGestureRowsAreFoundOnGesturesOwnPage() {
         TrmxSettingsSearch search = TrmxSettingsIndex.build(context);
         TrmxSettingsSearch.Entry dock = first(search, "swipe on the dock");
@@ -126,16 +105,6 @@ public class TrmxSettingsIndexTest {
             assertEquals(row[0], TrmxSettingsSearch.Kind.SETTING, hit.kind);
             assertEquals(row[0], TrmxSettingsTree.Group.GESTURES, hit.group);
         }
-    }
-
-    @Test
-    public void aCardRowIsFoundAsEditModeOnItsCard() {
-        TrmxSettingsSearch.Entry pack = null;
-        for (TrmxSettingsSearch.Entry entry : TrmxSettingsIndex.build(context).search("icon pack", 20)) {
-            if (entry.kind == TrmxSettingsSearch.Kind.EDIT_MODE && entry.breadcrumb.startsWith("Home")) pack = entry;
-        }
-        assertNotNull(pack);
-        assertEquals("GLOBAL", pack.card);
     }
 
     @Test
@@ -165,18 +134,18 @@ public class TrmxSettingsIndexTest {
     @Test
     public void opacityFindsTheBarsKeyboardsAndWindowsControlsEachWithItsCard() {
         List<TrmxSettingsSearch.Entry> hits = TrmxSettingsIndex.build(context).search("opacity", 40);
-        java.util.Map<String, String> cards = new java.util.HashMap<>();
+        java.util.Map<String, EditModeController.Card> cards = new java.util.HashMap<>();
         for (TrmxSettingsSearch.Entry hit : hits) {
-            if (hit.kind == TrmxSettingsSearch.Kind.EDIT_MODE) cards.put(hit.id, hit.card);
+            if (hit.kind == TrmxSettingsSearch.Kind.EDIT_MODE) cards.put(hit.id, EditModeDoor.cardOf(hit.card));
         }
-        assertEquals("BAR", cards.get("look.control-bar.opacity"));
-        assertEquals("KEYBOARD", cards.get("look.keyboard.opacity"));
-        assertEquals("WINDOWS", cards.get("look.windows.opacity"));
+        assertEquals(EditModeController.Card.BAR, cards.get("look.control-bar.opacity"));
+        assertEquals(EditModeController.Card.KEYBOARD, cards.get("look.keyboard.opacity"));
+        assertEquals(EditModeController.Card.WINDOWS, cards.get("look.windows.opacity"));
         for (TrmxSettingsSearch.Entry hit : hits) {
             if (hit.kind != TrmxSettingsSearch.Kind.EDIT_MODE) continue;
             assertTrue(hit.breadcrumb, hit.breadcrumb.startsWith("Edit mode"));
             // A hit opens the launcher's edit mode on that card, through the one door.
-            assertEquals(com.termux.app.editmode.EditModeController.Card.valueOf(hit.card),
+            assertEquals(EditModeDoor.cardOf(hit.card),
                 com.termux.app.editmode.EditModeControls.cardOf(hit.id));
         }
     }

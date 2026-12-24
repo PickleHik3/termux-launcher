@@ -1,7 +1,7 @@
 package com.termux.app.controlbar;
 
-import com.termux.app.dock.DockDropPolicy;
-import com.termux.app.dock.DockReorderPolicy;
+import com.termux.app.launcher.items.carry.DockDropPolicy;
+import com.termux.app.launcher.items.carry.DockReorderPolicy;
 
 /**
  * An app icon carried over Home's App deck under Trmx: one carried in from Home or the app drawer,

@@ -54,9 +54,7 @@ public final class ClipboardReadConsent {
     public interface Ui {
         /** Whether "Let programs read the clipboard" is on. */
         boolean isReadSettingOn();
-        /** Whether the terminal is the page on screen, at rest. */
-        boolean isTerminalShowing();
-        /** The session of the pane in front, or null. */
+        /** The session of the pane the user is looking at, or null. */
         @Nullable Object frontSession();
         /**
          * Finds the foreground program of the session's pty as it is now and hands its name (null
@@ -190,7 +188,6 @@ public final class ClipboardReadConsent {
     }
 
     private void pump() {
-        if (!mUi.isTerminalShowing()) return;
         Object front = mUi.frontSession();
         if (front == null) return;
         List<Entry> queue = mQueues.get(front);

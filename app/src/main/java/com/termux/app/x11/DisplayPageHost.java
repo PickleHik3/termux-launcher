@@ -5,8 +5,6 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.page.PageKind;
-
 /** What the Display pages ask of their window; never the activity. At most fifteen methods. */
 public interface DisplayPageHost {
 
@@ -18,12 +16,6 @@ public interface DisplayPageHost {
 
     /** Whether the display server runs. */
     boolean isRunning();
-
-    /** The kind the wall last committed to, or null before any commit. */
-    @Nullable PageKind committedKind();
-
-    /** Whether the wall is at rest: no drag, no slide. */
-    boolean wallAtRest();
 
     /** Whether the wall is on a Display page, mid-slide the one it committed to. */
     boolean isDisplayShowing();

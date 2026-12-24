@@ -224,6 +224,9 @@ public class X11GpuBenchmarkContractTest {
             + "echo \"$1\" > \"$TMPDIR/url\"; printf '%s' '" + download + "' > \"$out\"; }\n"
             + "pacman() { echo \"pacman $*\" >> \"$TMPDIR/calls\"; }\n"
             + "apt-get() { echo \"apt-get $*\" >> \"$TMPDIR/calls\"; }\n"
+            + "LOCK_WAIT=5; LOCK_POLL=1; MINE=; INSTALLING=0; BEFORE=\n"
+            + "installed_now() { :; }\n"
+            + function("set_minus") + function("pacman_runs") + function("pm_waits")
             + m.group() + function("wrapper_file") + function("drop_wrapper_download")
             + function("repack_wrapper") + function("install_wrapper");
     }
@@ -305,7 +308,8 @@ public class X11GpuBenchmarkContractTest {
             run(wrapperPrelude("pacman", "aarch64", "the wrapper")
                 + "repack_wrapper() { echo \"$WRAPPER_DIR/$WRAPPER_PKG-$WRAPPER_VERSION.pkg.tar\"; }\n" + body));
         assertEquals("installed\n"
-                + "apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+                + "apt-get install -y -o DPkg::Lock::Timeout=0"
+                + " -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
                 + " <tmp>/vulkan-wrapper-android_25.0.0-3_aarch64.deb\n"
                 + url + "vulkan-wrapper-android_25.0.0-3_aarch64.deb\n"
                 + "download-deleted\n",

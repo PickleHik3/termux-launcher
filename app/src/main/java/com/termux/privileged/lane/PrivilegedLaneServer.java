@@ -133,7 +133,7 @@ public final class PrivilegedLaneServer {
             try {
                 request = LaneRequest.parse(line);
                 if (!PrivilegedPolicyStore.isLaneEnabled(appContext)) {
-                    throw new LaneRequest.Refused("the privileged lane is turned off in Settings › Shizuku");
+                    throw new LaneRequest.Refused("the privileged lane is turned off in Settings › System › Permissions & services › Shizuku and root");
                 }
                 resolved = allowlist.resolve(request.path);
                 lane = PrivilegedLaneBinding.getInstance().acquire(BIND_TIMEOUT_MS);

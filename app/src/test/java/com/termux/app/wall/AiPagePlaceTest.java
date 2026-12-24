@@ -79,7 +79,7 @@ public class AiPagePlaceTest {
             return added.page.id;
         }
         @Override public void removePage(int id) {
-            WallPages.Result removed = pages.remove(id, 0, true);
+            WallPages.Result removed = pages.remove(id);
             if (removed.ok()) pages = removed.pages.commitRemoval(id).pages;
         }
         @Override public void goToPageId(int id, boolean animate) {

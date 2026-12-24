@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_launch_showcase_name">Boas-vindas</string>
+    <string name="first_launch_showcase_continue">Começar</string>
+    <string name="first_launch_layout_name">Layout</string>
+    <string name="first_launch_terminal_name">Terminal</string>
+    <string name="first_launch_getting_around_name">Como se mover</string>
+    <string name="first_launch_look_name">Aparência</string>
+    <string name="first_launch_done">Concluído</string>
+    <string name="first_launch_look_title">Deixe do seu jeito</string>
+    <string name="first_launch_look_line_updater">Isto substitui a aparência atual. Vidro, cantos e tom recomeçam do Look que você escolher. O papel de parede, as páginas e os layouts ficam.</string>
+    <string name="first_launch_look_wallpaper">Desfocar o papel de parede</string>
+    <string name="first_launch_look_wallpaper_line">O Android pede acesso ao armazenamento antes. Sem ele, as barras ficam lisas.</string>
+    <string name="first_launch_look_font">Fonte</string>
+    <string name="first_launch_look_text_size">Tamanho do texto</string>
+    <string name="first_launch_look_text_size_value">Tamanho do texto · %1$d dp</string>
+    <string name="first_launch_look_font_android">Monoespaçada do Android</string>
+    <string name="first_launch_look_font_now">A fonte atual</string>
+    <string name="first_launch_look_font_download">Uma amostra. A fonte é baixada depois da configuração, %1$s.</string>
+    <string name="first_launch_look_picture">Papel de parede</string>
+    <string name="first_launch_look_foot">Você pode mudá-lo quando quiser em Aparência.</string>
+
+    <string name="first_launch_review_name">Revisão</string>
+    <string name="first_launch_review_attention">Precisa da sua atenção</string>
+    <string name="first_launch_review_key">Adicione uma chave para usar o serviço que você escolheu.</string>
+    <string name="first_launch_review_linux_account">Seu Linux precisa de um nome de usuário e uma senha.</string>
+    <string name="first_launch_review_under_way">Em andamento</string>
+    <string name="first_launch_review_installs">É instalado quando você concluir</string>
+    <string name="first_launch_review_installs_none">Nada para instalar</string>
+    <string name="first_launch_review_total">Cerca de %1$s para baixar</string>
+    <string name="first_launch_review_total_at_least">Pelo menos %1$s para baixar</string>
+    <string name="first_launch_review_follow_line">Você pode usar o Trmx durante a instalação.</string>
+    <string name="first_launch_review_choices">Suas escolhas</string>
+    <string name="first_launch_review_shell_installs">Configuração Trmx, com Fish. O terminal aberto agora continua como está; os novos abrem no Fish quando ele estiver instalado.</string>
+</resources>

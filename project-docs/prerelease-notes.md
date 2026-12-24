@@ -10,6 +10,17 @@ release-notes voice (one line per item, what you can now do, no mechanism).
 
 Latest stable: v1.3.0.
 
+## Highlights
+<!-- The whole Discord post: at most five short lines on what users will notice in this drop, in plain
+words, then "Performance and bug fixes" when the drop has changes or fixes. Replace at every drop;
+fact-checked with the rest. -->
+- Shader wallpapers play when you use the phone and rest otherwise, so they barely use battery; new built-ins come with Speed and Intensity sliders
+- Choose what stands in front of a depth photo, and put any widget behind it
+- Set how big the Dock's app icons are and how far apart they stand
+- Put Dock actions on keyboard keys
+- The app is now called Trmx Launcher, and Minimal mode and the Depth, Fade and Stack page transitions are gone
+- Performance and bug fixes
+
 ## New in this drop
 <!-- Only what this drop adds over the one before it; replace the whole list at every drop. -->
 Everything pre.11, pre.10, pre.9 and pre.8 brought is still here, summed up under Experimental below.

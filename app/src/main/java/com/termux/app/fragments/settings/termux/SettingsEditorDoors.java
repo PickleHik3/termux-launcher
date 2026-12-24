@@ -24,29 +24,27 @@ import com.termux.app.surfaces.EditorDoor;
  * a search hit on a row the editor holds (SettingsTree's Appearance door) opens it too. The launcher
  * comes forward growing out of the row that opened it (the window's scale-up from the row's
  * bounds: the container transform's equivalent across two activities), or at once under reduced
- * motion. Every one of these marks its Intent {@code EXTRA_APPEARANCE_FROM_SETTINGS}, so closing
- * the editor comes back to Settings.
+ * motion.
  */
 public final class SettingsEditorDoors {
 
     private SettingsEditorDoors() {}
 
     /**
-     * The Intent that opens the Appearance editor on {@code card} (null: at rest), marked as coming
-     * from Settings and naming {@code door}, whose line the launcher logs. Every Settings door into
-     * the editor is built here.
+     * The Intent that opens edit mode on {@code card} (null: the Global look), naming {@code door},
+     * whose line the launcher logs. Every Settings door into the looks is built here.
      */
     @NonNull
     public static Intent editorIntent(@NonNull Context context, @Nullable EditorCard card,
                                       @NonNull EditorDoor door) {
-        return AppearanceEditorEntry.intent(context, card, true, door);
+        return AppearanceEditorEntry.intent(context, card, door);
     }
 
     /**
      * The card that holds a searchable Settings row the editor owns (SettingsTree's Appearance
      * door), by the row's key. Home's rows (icon and label size, folders, widget numerals, page
      * indicator, wallpaper scrolling, widgets on glass) are the Home card's; the status bar's
-     * switches and clock the Status bar card's; the terminal's effects, panes and font size the
+     * switches and clock the Status bar card's; the terminal's effects and panes the
      * Terminal card's; the floating and split keyboard sizes the Keyboard card's. Every other row
      * the editor holds (theme, wallpaper, colours, icons, full screen), and any key not listed,
      * is Global's.
@@ -69,12 +67,13 @@ public final class SettingsEditorDoors {
                 return EditorCard.STATUS;
             case "terminal_cursor_trail_style":
             case "terminal_retro_effect":
+            case "terminal_retro_strength":
+            case "terminal_retro_curve":
             case "terminal_screen_events":
             case "terminal_retro_composite":
             case "split_pane_controls":
             case "pane_dwindle_default":
             case "pane_focus_grows":
-            case "fonts_size":
                 return EditorCard.TERMINAL;
             case "in_app_keyboard_floating_width":
             case "in_app_keyboard_floating_height":
@@ -117,16 +116,6 @@ public final class SettingsEditorDoors {
         open(page, row, editorIntent(context, door.cardFor(null, null), door));
     }
 
-    /** The Intent that opens Edit pages over Home, marked as coming from Settings. */
-    @NonNull
-    public static Intent homePagesEditorIntent(@NonNull Context context) {
-        Intent intent = new Intent(context, TermuxActivity.class);
-        intent.putExtra(TermuxActivity.EXTRA_HOME_PAGES_EDITOR, true);
-        intent.putExtra(TermuxActivity.EXTRA_APPEARANCE_FROM_SETTINGS, true);
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        return intent;
-    }
-
     /**
      * The Intent that opens edit mode over the live desktop on the card {@code card} names
      * ({@link com.termux.app.editmode.EditModeDoor#EXTRA_CARD}): a Settings search hit on a look.
@@ -150,6 +139,14 @@ public final class SettingsEditorDoors {
         intent.putExtra(TermuxActivity.EXTRA_EDIT_EXTRA_KEYS, true);
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return intent;
+    }
+
+    /** Setup's pages over the launcher, with the choices as they stand. */
+    @NonNull
+    public static Intent rerunSetupIntent(@NonNull Context context) {
+        return new Intent(context, TermuxActivity.class)
+            .putExtra(TermuxActivity.EXTRA_RERUN_SETUP, true)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     }
 
     /** Starts {@code intent} from {@code row} on {@code page}, growing out of the row. */

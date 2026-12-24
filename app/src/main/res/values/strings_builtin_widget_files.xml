@@ -2,7 +2,8 @@
 <resources>
     <!-- Tasks and Notes: built-in widgets that show a file from the home folder. -->
     <string name="bw_files_path_label">File</string>
-    <string name="bw_files_notes_files_label">More files to switch between, separated by commas</string>
+    <string name="bw_files_notes_files_label">More files</string>
+    <string name="bw_files_notes_files_hint">Separate them with commas</string>
     <string name="bw_files_editor_unavailable">The editor couldn\'t open right now</string>
     <string name="bw_files_save">Save</string>
 

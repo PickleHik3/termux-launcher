@@ -24,7 +24,6 @@
     <string name="status_popover_charge_rate">Charge rate</string>
     <string name="status_popover_power_source">Power source</string>
     <string name="status_popover_now">Current weather</string>
-    <string name="status_popover_condition">Sky</string>
     <string name="status_popover_condition_feels">%1$s · Feels like %2$s</string>
     <string name="status_popover_high_low">High / Low</string>
     <string name="status_popover_feels_like">Feels like</string>

@@ -11,6 +11,8 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 |---|---|---|---|---|
 | Theme | `theme.mode` | system, light, dark, black | system | Whether the launcher follows the system's light or dark setting, stays light or dark, or goes dark on true black. |
 | Terminal contrast | `terminal.contrast` | softer, default, harder | default | How hard the terminal's colours are, from soft pastels to the deepest background and brightest text. |
+| Effect strength | `terminal.effect_strength` | 0 to 100 | 50 | How strong the terminal effect looks, in percent. |
+| Screen curve | `terminal.effect_curve` | 0 to 100 | 35 | How far a CRT effect bends the terminal, in percent. |
 | Glance in search | `search.glance` | false, true | true | Shows the date, the weather and what is next when search opens. |
 | Cursor | `terminal.cursor_style` | block, bar, underline | block | The terminal cursor's shape: a block, a bar or an underline. |
 | Cursor blink | `terminal.cursor_blink` | off, on | off | Whether the terminal cursor blinks. |
@@ -18,6 +20,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Extra keys row | `terl.extra_keys` | false, true | false | The old extra-keys strip. It never shows: its keys are Dock buttons, arranged in the Dock editor. |
 | Drawer item | `terl.drawer_tool` | false, true | false | Shows the drawer's button in Home's bottom row. |
 | Dock side in landscape | `bar.rail_side` | right, left | right | Which side of the screen the Dock stands on when the phone is turned sideways. |
+| Dock size in landscape | `bar.rail_size` | 60 to 150 | 100 | How big the Dock and its icons are when the phone is turned sideways, in percent; smaller leaves more room for your windows. |
 | Status shown | `bar.reading` | false, true | true | Shows status where it last stood, or hides it. Status says where. |
 | Reading shown | `bar.reading_kind` | cpu, ram, battery, weather, media | battery | Which reading stands at the end of the bar's top row. |
 | Indicators | `bar.reading_detail` | glyphs, values | glyphs | Shows the processor, memory and battery as glyphs, or with their percentage beside them. |
@@ -27,22 +30,28 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Weather | `bar.show_weather` | false, true | true | Shows the weather and temperature in the dock's status. |
 | Now playing | `bar.show_media` | false, true | true | Shows what is playing in the dock's status, in the weather's place. |
 | Apps per page | `bar.apps_per_page` | 0 to 12 | 0 | How many apps each page of the dock holds; 0 fits as many as the dock has room for. |
-| Dock icon size | `bar.app_icon_size` | 70 to 150 | 100 | How big the app icons in the dock are, in percent; the dock keeps them to what its row fits. |
+| Dock icon size | `bar.app_icon_size` | 70 to 200 | 100 | How big the app icons in the dock are, in percent; 200 makes them as big as the dock has room for. |
 | Dock icon spacing | `bar.app_gap` | -1 to 32 | -1 | The space between the app icons in the dock, in dp; -1 spreads them evenly across it. |
-| Rows of apps | `bar.app_rows` | false, true | true | Shows a row of apps on each line of a taller Apps item in the dock; off, it shows one row of bigger icons. |
 | Status | `bar.status_place` | dock, top, hidden | top | Shows the indicators and weather in the dock, in a bar at the top, or not at all. |
-| Swipe on the Dock to move | `gestures.dock_swipe` | false, true | true | Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace. |
+| Button hints | `gestures.dock_hints` | false, true | true | Hold a Dock button to see what it does. Turn this off to hold the key itself, as in Termux. |
+| Swipe on the Dock to move | `gestures.dock_swipe` | false, true | true | Swipe the Dock or a window's title bar to move to the next window or Workspace. |
 | Swipe direction | `gestures.dock_swipe_direction` | natural, directional | natural | Whether a swipe on the Dock moves the screen with your finger, as Home's pages do, or goes the way you swipe. |
 | Margin | `windows.gap` | 0 to 24 | 8 | The air around the dock at the screen's edges, in dp. 0 stands the dock flush. |
 | Gap | `windows.tile_gap` | 0 to 24 | 4 | The air between windows, in dp. |
 | Corners | `windows.corners` | -1 to 24 | -1 | How round the windows' corners are, in dp; -1 follows Global's Corners. |
 | Title bar | `windows.title_bar` | top, bottom, off | top | Whether each window's title bar sits at its top or its bottom edge, or is off. |
-| Frame a single pane | `windows.frame_single_pane` | false, true | false | Show the border and title bar when a window holds one pane. |
+| Frame a single terminal | `windows.frame_single_pane` | false, true | false | Show the border and title bar when a window holds one terminal. |
+| Frame a single Display | `windows.frame_single_display` | false, true | false | Show the border and title bar when a window holds one Linux app or the Display. |
 | Rim | `windows.rim` | false, true | true | A line round the window that has the keys. |
 | Border colour | `windows.rim_colour` | primary, secondary, tertiary | primary | The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode. |
-| Dim other windows | `windows.unfocused_dim` | 0 to 60 | 0 | How much the windows you are not typing in are darkened, in percent. |
-| Fold panes into tabs | `windows.keyboard` | false, true | false | The other panes wait as tabs above the Dock. |
+| Dim other panes | `windows.unfocused_dim` | 0 to 60 | 0 | How much the panes you are not typing in are darkened, in percent. |
+| Fold panes into tabs | `windows.keyboard` | false, true | false | Shows one pane at a time, full size, with the others as pills above the Dock. |
 | Workspaces | `workspaces.place` | below, beside | below | Whether Workspaces stand below Home's pages, or beside them on one sideways row. |
+| Allow vibration | `system.vibration` | false, true | true | Lets the launcher and its keyboard vibrate. Off silences both. |
+| Launcher vibration | `system.launcher_vibration` | false, true | true | Gives a light tick as you slide over the Dock and the app index. |
+| Show in Recents when not the default launcher | `system.show_in_recents` | false, true | true | Keeps the launcher in the Recents screen while another app is your home screen. |
+| Sound | `sound.enabled` | false, true | true | Plays sound from the terminal and Linux apps. |
+| Media controls | `sound.media_controls` | false, true | true | Shows what is playing in the terminal or a Linux app and lets you control it from notifications. |
 | Terminal font size | `terminal.font_size` | From a third of the default size up to 256 px | About 12 dp of text, whatever the screen | How large the terminal's text is, in pixels. |
 | Compact font size | `terminal.compact_font_size` | From a third of the default size up to 256 px | About 12 dp of text, whatever the screen | How large text is in Compact windows; until you set one it follows the terminal's. |
 | Scratchpad font size | `terminal.scratchpad_font_size` | From a third of the default size up to 256 px | About 12 dp of text, whatever the screen | How large text is in the scratchpad; until you set one it follows the terminal's. |
@@ -58,13 +67,12 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Idle glitch rate | `motion.idle_tear_rate` | rare, sometimes, often | rare | How often the idle animations glitch the terminal. |
 | Cursor trail | `motion.cursor_trail` | false, true | true | Draws a trail behind the terminal's cursor as it moves. |
 | Wallpaper parallax | `motion.wallpaper_parallax` | false, true | true | Moves the wallpaper a little as pages and windows slide. |
-| Live windows while swiping | `motion.live_windows` | false, true | true | Shows the live output of the windows beside the one in front while you swipe between them. |
 | Reduce idle activity | `battery.reduce_idle` | false, true | false | Lets the launcher do less in the background while you are not using it. |
 | Glass refraction | `glass.refraction` | false, true | true | Makes glass surfaces bend and shine the way real glass does. |
 | Terminal effect | `terminal.effect` | none, crt, crt_green, crt_amber, crt_material, tft, starfield | none | Gives the terminal an old monitor look, stars in its glass, or none. |
 | Screen events | `terminal.screen_events` | false, true | true | Lets the terminal's bell and other events flicker the screen effect. |
 | Effect blending | `terminal.effect_composite` | false, true | false | Blends the retro effect into the terminal's colours. |
-| Low memory preset | `battery.low_memory_preset` | false, true | false | Switches off the costliest effects and wears plain frosted glass so the launcher runs on less. |
+| Effects | `battery.effects` | low_memory, balanced, full; reads custom for your own mix | full on a phone with more than 6 GB of RAM, else balanced | Sets the glass, wallpaper and terminal effects together. |
 | Live blur | `glass.live_blur` | true or false | true on a phone with more than 6 GB of RAM, else false | Blurs whatever moves behind glass surfaces, not just the wallpaper, and lets Video and Shader wallpapers play. |
 
 ## Status bar, dock and Home
@@ -80,9 +88,9 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Notification badge | `notifications.badge_style` | dot, count | dot | Whether an app icon shows a dot or the number of notifications. |
 | Quick reply swipe | `home.quick_reply_swipe` | false, true | true | Swipe up on an app icon that has a notification to reply from the dock. |
 | Auto-open keyboard | `drawer.search_on_open` | false, true | false | Automatically show the keyboard when opening the app drawer. |
-| Frequent apps in dock | `drawer.most_used_page` | false, true | false | Adds a page to the dock with the apps you open most. |
 | Open the only match | `drawer.open_only_match` | false, true | false | Opens the app by itself when a search finds just one. |
 | Search apps from the terminal | `drawer.search_prefix_enabled` | false, true | true | Type the prefix in the terminal to search your apps. |
+| Button names | `dock.button_names` | false, true | true | Shows a small name under each icon on the Dock. |
 | Labels | `home.labels` | false, true | true | Shows the names under Home's icons and folders. |
 | Label size | `home.label_size` | small, default, large | default | How large the names under Home's icons and folders are. |
 | Label shadow | `home.label_shadow` | false, true | true | Puts a soft shadow under Home's names, so they read on a light wallpaper. |
@@ -90,8 +98,10 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Folders | `home.folders` | compact, default, comfortable | default | How tightly a Home folder packs its apps. |
 | Widget numerals | `home.numerals` | sans, mono | sans | Whether Home's clock and widgets draw their numbers in a sans or a monospaced face. |
 | AI page | `home.ai_page` | false, true | false | Adds the Assistant as a page to the left of your first Home page. |
+| Lock Home layout | `home.lock_layout` | false, true | false | Stops icons and widgets from being moved by accident. Taps still open them. |
 | Monochrome icons | `home.monochrome_icons` | false, true | false | Draws every app icon in grey. |
 | Dock clock face | `dock.clock_face` | analog, slab, flip, lcd, led, minimal | slab | The face the clock in the dock wears when it is two or three rows tall. |
+| Navigation button look | `dock.navigation_look` | arrows, line | arrows | Whether the navigation button in the dock is four arrows or a line; both point the way you are heading as you swipe. |
 | App search prefix | `drawer.search_prefix` | any characters; the first one starts the search | % | Type this character in the terminal to start app search. |
 | Use Trmx as | `home.use_as` | home, terminal_home, terminal | home | Whether Trmx is your home screen with Home pages, your home screen opening on a terminal, or a terminal that opens on its windows. |
 | Home | `home.start_in` | home, workspace | home | Where the launcher opens and where the Home button takes you: a Home page or Workspace 1. Chosen in Overview: hold its card and pick Set as home. |
@@ -119,6 +129,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Scrollback | `terminal.scrollback` | 100 to 50000 | 2000 | How many lines a terminal keeps for scrolling back. |
 | Bell | `terminal.bell` | vibrate, beep, ignore | vibrate | What a terminal does when a program rings its bell. |
 | Display server | `linux.display_server` | x11, wayland | x11 | Whether Linux apps open on X11 or on Wayland, each app in its own window. |
+| One Linux app at a time | `linux.one_at_a_time` | false, true | true | Opens each Linux app full size. You can still split or float it yourself. |
 | Camera cutout | `cutout.mode` | automatic, custom | automatic | Keeps clear of the camera where the phone reports it, or where you place it. |
 | Room around the camera | `cutout.inset` | 0 to 24 | 4 | How much space is kept clear around the camera cutout, in dp. |
 | Key sound | `keyboard.key_sound` | false, true | false | Plays a click as you type on the launcher keyboard. |

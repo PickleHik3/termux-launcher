@@ -2,7 +2,6 @@ package com.termux.app.terminal;
 
 import android.os.Handler;
 import android.os.Looper;
-import android.view.KeyEvent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -66,7 +65,7 @@ public final class TerminalActionDispatcher {
     /** Upper bound on how long a caller thread waits for the main thread. */
     private static final long MAIN_THREAD_TIMEOUT_MS = 5_000L;
 
-    /** Minimum fuzzy score for {@code app.launch}, matching the suggestion bar. */
+    /** Minimum fuzzy score for {@code app.launch}, matching app search. */
     private static final int APP_MATCH_TOLERANCE = 70;
 
     /**
@@ -713,8 +712,12 @@ public final class TerminalActionDispatcher {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalSession target = paneArgument(host, arguments);
                     if (target == null) return paneNotFound(arguments);
-                    // Like pane.list, which only shows the current session: a pane of another
-                    // session has no window here to report.
+                    TrmxPanes trmx = host.trmxPanes();
+                    int index = trmx == null ? -1 : trmxIndexOfShell(trmx, target.mHandle);
+                    if (index >= 0) {
+                        return ok().put("pane", paneRecord(host, target).put("window", trmx.panes().get(index).id));
+                    }
+                    // A shell no window holds (a scratchpad's, a Terminal widget's) has nothing to report.
                     return error(404, "pane_not_found", "No pane with id "
                         + arguments.optString("id", "") + " in the current session");
                 }
@@ -810,6 +813,15 @@ public final class TerminalActionDispatcher {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalSession target = paneArgument(host, arguments);
                     if (target == null) return paneNotFound(arguments);
+                    // A pane of the stack is focused by the stack, which goes to its place.
+                    TrmxPanes trmx = host.trmxPanes();
+                    int index = trmx == null ? -1 : trmxIndexOfShell(trmx, target.mHandle);
+                    if (index >= 0) {
+                        TrmxPanes.Pane pane = trmx.panes().get(index);
+                        if (!pane.current && !trmx.focus(pane.id)) return paneNotFound(arguments);
+                        return ok().put("pane", paneRecord(host, target).put("window", pane.id))
+                            .put("changed", !pane.current);
+                    }
                     // activateSessionInPanes reports whether focus CHANGED, so a redundant focus on
                     // the already-focused pane returns false. Only a pane that is genuinely not on
                     // screen afterwards is a refusal.
@@ -956,8 +968,10 @@ public final class TerminalActionDispatcher {
                         return error(400, "bad_request", "Missing 'text'");
                     }
                     String text = arguments.optString("text", "");
-                    client.signals().clipboardWriteFromApi(text);
-                    return ok().put("length", text.length());
+                    int copied = client.signals().clipboardWriteFromApi(text);
+                    JSONObject answer = ok().put("length", copied);
+                    if (copied < text.length()) answer.put("truncated", true);
+                    return answer;
                 }
                 case TOOL_CLIPBOARD_READ: {
                     TermuxTerminalSessionActivityClient client = host.sessionClient();
@@ -965,7 +979,7 @@ public final class TerminalActionDispatcher {
                     String refusal = client.signals().clipboardReadRefusal();
                     if (ShellSignals.REFUSAL_READ_DISABLED.equals(refusal)) {
                         return error(403, refusal,
-                            "Reading the clipboard is switched off in Settings > Terminal > Let programs read the clipboard");
+                            "Reading the clipboard is switched off in Settings > Workspace > Clipboard & compatibility > Let programs read the clipboard");
                     }
                     if (refusal != null) {
                         return error(409, refusal, "The launcher is not on screen, so the clipboard cannot be read");
@@ -1088,7 +1102,7 @@ public final class TerminalActionDispatcher {
                     if (!LauncherAppLauncher.launchEntry(host.context(), app)) {
                         return error(500, "execution_failed", "Could not launch " + app.label);
                     }
-                    // Same bookkeeping the suggestion bar does, so a launch from a
+                    // Same bookkeeping the Dock does, so a launch from a
                     // binding or the palette also shapes the usage ranking.
                     LauncherUsageStatsStore.getInstance(host.context())
                         .recordLaunch(app.appRef.stableId());
@@ -1168,7 +1182,7 @@ public final class TerminalActionDispatcher {
                     }
                     int index = arguments.optInt("index", -1);
                     return error(400, "bad_request", "No window at index " + index
-                        + "; the current session has " + host.currentWindowCount());
+                        + "; a Workspace has no windows");
                 }
 
                 case TOOL_WINDOW_RENAME: {
@@ -1411,8 +1425,8 @@ public final class TerminalActionDispatcher {
             state.put("visiblePanes", 0);
             state.put("floatingPanes", 0);
             state.put("focusedPaneFloating", false);
-            state.put("windows", host.currentWindowCount());
-            state.put("currentWindow", host.currentWindowIndex());
+            state.put("windows", 0);
+            state.put("currentWindow", -1);
             // The retained automatic layout, absent when the window is manually managed. Without
             // this the policy is invisible to agents and to any device check.
             String paneLayout = host.activePaneLayoutPolicy();
@@ -1453,14 +1467,15 @@ public final class TerminalActionDispatcher {
         performance.put("windowFrames", frames);
 
         JSONArray panes = new JSONArray();
-        java.util.List<TerminalView> visiblePanes = host.paneViews();
+        java.util.List<TerminalView> paneViews = host.paneViews();
         TerminalView activePane = host.focusedView();
-        for (int i = 0; i < visiblePanes.size(); i++) {
-            TerminalView pane = visiblePanes.get(i);
+        for (int i = 0; i < paneViews.size(); i++) {
+            TerminalView pane = paneViews.get(i);
             TerminalRenderMetrics.Snapshot render = pane.getRenderMetricsSnapshot();
             JSONObject item = new JSONObject();
             item.put("index", i);
             item.put("active", pane == activePane);
+            item.put("visible", pane.isShown());
             item.put("drawCount", render.drawCount);
             item.put("frameBudgetMs", nanosToMillis(render.frameBudgetNanos));
             item.put("averageRenderMs", averageMillis(render.totalRenderNanos, render.drawCount));

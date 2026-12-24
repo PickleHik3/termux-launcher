@@ -13,9 +13,9 @@ import java.util.ArrayList;
  *
  * <p>A kind is granted at registration, from the policy and the slot budget, and granted again
  * only on a policy event: the Live switch (with battery saver and what else puts Live out), a
- * memory trim, the Compositor's availability, a Live slot freeing, or a sheet coming to rest over
- * the page or leaving it. Motion and a landing are not inputs, so they can never change a kind;
- * what sits above a surface counts only as a sheet at rest that hides it.</p>
+ * memory trim, a Live slot freeing, or a sheet coming to rest over the page or leaving it. Motion
+ * and a landing are not inputs, so they can never change a kind; what sits above a surface counts
+ * only as a sheet at rest that hides it.</p>
  *
  * <p>At most {@link #LIVE_SLOTS} surfaces are Live, whatever they are: the dock, a panel, a float
  * or a widget all take one of the same slots, so nothing else can push a surface off Live. A
@@ -162,7 +162,6 @@ public final class GlassRegistry {
     private long mNextOrder;
     private boolean mLiveOn;
     private boolean mMemoryShort;
-    private boolean mCompositorOn;
     /** The ground beneath every glass stands still: no scene or video plays on it. */
     private boolean mGroundStill;
     /**
@@ -231,16 +230,14 @@ public final class GlassRegistry {
         regrant();
     }
 
-    /** Whether the system can blur behind the window now (the Compositor kind): a policy event. */
-    public void setCompositorOn(boolean on) {
-        if (on == mCompositorOn) return;
-        mCompositorOn = on;
-        regrant();
-    }
-
     /** The Live policy's answer, as last told. */
     public boolean liveOn() {
         return mLiveOn;
+    }
+
+    /** Whether the ground beneath the glass stands still ({@link #setGroundStill}). */
+    public boolean groundStill() {
+        return mGroundStill;
     }
 
     /**
@@ -451,6 +448,17 @@ public final class GlassRegistry {
         return routing(mSlots.get(index));
     }
 
+    /** Whether the slot at {@code index} was last seen with only a still ground beneath it. */
+    public boolean clearBeneathAt(int index) {
+        return mSlots.get(index).clearBeneath;
+    }
+
+    /** Whether any surface is on the stored frame for want of anything beneath it. */
+    public boolean anyClearBeneath() {
+        for (int i = 0; i < mSlots.size(); i++) if (mSlots.get(i).clearBeneath) return true;
+        return false;
+    }
+
     // ---- Grants ------------------------------------------------------------------------------
 
     /** What {@code slot} wants under the policy now, before the slot budget. */
@@ -466,8 +474,6 @@ public final class GlassRegistry {
                 }
                 return mLiveOn && !mMemoryShort && !slot.covered
                     ? GlassKind.LIVE : GlassKind.WALLPAPER;
-            case COMPOSITOR:
-                return mCompositorOn ? GlassKind.COMPOSITOR : GlassKind.WALLPAPER;
             default:
                 return slot.entry.wants;
         }

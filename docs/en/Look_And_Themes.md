@@ -39,22 +39,42 @@ Wallpaper card, or `launcherctl wallpaper set`); with any other wallpaper the gl
 motion follows **Animation speed**, and reduced motion, battery saver and **Reduce idle activity**
 keep it still.
 
-Under **Settings → System → Battery & performance**:
+Under **Settings → System**, in **Glass** and **Battery & performance**:
 
 - **Glass refraction** off makes the glass flat frosted glass, with no bending and no light from
   the wallpaper, and swipes get smoother on a weaker phone.
 - **Live blur** blurs whatever moves behind glass, not just the wallpaper, and lets Video and
   Shader wallpapers play. It costs battery and memory.
-- **Low memory preset** switches off the costliest effects and wears plain frosted glass.
+
+The two glass switches are there from Android 13. **Reduce idle activity** turns both off, and
+turning either on again turns **Reduce idle activity** off. Each says so when the glass still waits
+for something, such as a wallpaper set through the launcher.
 
 Why glass works this way: [ADR 0033](../adr/0033-glass-is-a-physical-material.md).
+
+## Effects
+<!-- asked: my phone feels slow | the launcher uses too much memory | how do I turn all the effects off | make it lighter for my old phone | low memory preset -->
+
+**Settings → System → Effects** sets the effects together:
+
+- **Low memory** switches off the costliest effects and wears plain frosted glass.
+- **Balanced** bends the glass and slides the wallpaper with your pages, but keeps **Live blur** off,
+  so Video and Shader wallpapers stay still.
+- **Full** adds **Live blur**. It is there from Android 13.
+
+A preset moves the switches on the page and locks none of them. Change any one yourself and
+**Effects** shows the preset that matches, or none for your own mix. Leaving **Low memory** brings
+back the look and effects it replaced, except what you changed in the meantime.
+
+A phone with 8 GB of memory or more and a strong graphics chip starts on **Full**. Any other starts
+on **Balanced**, and the last page of setup lets you pick another. An update never changes your choice.
 
 ## A surface's own look
 <!-- asked: how do I give the dock its own blur | my dock keeps following the global look | set dock blur only -->
 
 The Dock, the keyboard and windows may each hold their own **Opacity** and **Blur** instead of
-following Global; set them on that thing's card in edit mode. A hollow ring by the row means it
-follows Global, a filled dot that the value is its own; tap the dot for **Follow Global**. Sheets,
+following Global; set them on that thing's card in edit mode. A link by the row means it follows
+Global, a broken link that the value is its own; tap the broken link for **Follow Global**. Sheets,
 menus and Home widgets always wear the Look.
 
 **Wallpaper tint**, on the Workspace card, shades the wallpaper between and around windows only.
@@ -84,20 +104,42 @@ To make the launcher's text larger, use Android's own **Font size**; the launche
 of its own. A pinch zooms a terminal.
 
 ## The terminal's look
-<!-- asked: how do I add a cursor trail | terminal effects make the text blurry | change cursor trail -->
+<!-- asked: how do I add a cursor trail | change cursor trail -->
 
-On the Workspace card's **Terminal** tab, for every terminal: the font, its size, colours, cursor
-and effects.
+On the Workspace card's **Terminal** tab, for every terminal: the font, its size and the cursor.
+Their colours are on the Global card's **Colour** tab.
 
 - **Cursor trail**: **Off**, **Default**, **Motion blur**, **Railgun**, **Torpedo**, **Pixie dust**,
-  **Comet**. The trail follows you into another pane after a pause.
-- **Terminal effect**: **None**, **CRT**, **CRT (green)**, **CRT (amber)**, **TFT grid**, with
-  scanlines fixed to the screen.
+  **Comet**, each shown on a small terminal; tap one to use it. The trail follows you into another
+  pane after a pause.
+
+Fonts are on [Terminal fonts](Terminal_Fonts.md).
+
+## The screen effect
+<!-- asked: terminal effects make the text blurry | make the scanlines weaker | make the CRT screen flat | where did the CRT effect go -->
+
+On the Workspace card's **Look** tab, under the panes' own glass (**Opacity**, **Blur**,
+**Border colour**, **Wallpaper tint** and **Dim other panes**). Each effect is shown on a small
+terminal; tap one to use it.
+
+- **Screen effect**: **None**, **CRT**, **CRT (green)**, **CRT (amber)**, **CRT (Material colours)**,
+  **TFT grid** and **Starfield**. The lines run over the whole Workspace, Dock and keyboard included,
+  and fade out as you go Home. Needs Android 13 or newer.
+- **Effect strength**: how much of the effect you see.
+- **Screen curve** (CRT only): how far the picture bends, from flat to deeply curved.
 - **Composite signal** (CRT only, off by default): blends neighbouring pixels sideways so dithering
   and pixel art read as shades; text gets a little softer.
 
-The panes' own glass (**Opacity**, **Blur**, the gap, **Rim colour** and the dim on unfocused panes)
-is on the **Pane** tab. Fonts are on [Terminal fonts](Terminal_Fonts.md).
+## A border round a single window
+<!-- asked: how do I put a border around one window | my Linux app has no border | the CRT effect looks better with a border | hide the border of a single terminal -->
+
+A terminal or Linux app alone in its window fills the screen with no border or title bar. To give
+it both, turn on, on the Workspace card:
+
+- **Frame a single terminal**, on the **Shape** tab, for terminals;
+- **Frame a single Display**, on the same tab, for Linux apps and the X11 Display.
+
+A Linux app in the Display place always has them.
 
 ## Icon pack
 <!-- asked: how do I install a new icon pack | all my icons turned grey | change icon pack -->

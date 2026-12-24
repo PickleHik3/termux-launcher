@@ -2,7 +2,6 @@ package com.termux.app.chrome.wallpaper;
 
 import android.content.Context;
 import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -14,8 +13,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.surfaces.AppearanceSurfaceController;
-import com.termux.app.surfaces.EditSurfaceLook;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingCard;
 import com.termux.app.things.ThingProvider;
@@ -47,8 +44,8 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
          * Builds the picker's page for the card, handing it to {@code ready} on the main thread;
          * never when it could not be built. Only called while edit mode is open.
          */
-        void buildPicker(@NonNull AppearanceSurfaceController.Navigator navigator,
-                         @NonNull Consumer<AppearanceSurfaceController.OverviewPage> ready);
+        void buildPicker(@NonNull PickerNavigator navigator,
+                         @NonNull Consumer<PickerPage> ready);
 
         /** Puts {@code view} over the live screen under edit mode's touch owner; null takes it away. */
         void mount(@Nullable View view);
@@ -63,7 +60,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         @NonNull CardRows rows();
     }
 
-    /** The picker's height in the card, dp, on Shader (Photo and Video measure their own). */
+    /** The picker's height in the card, dp, in the shader editor (the other pages measure their own). */
     static final int PICKER_HEIGHT_DP = 280;
     private static final int CRIMP_DP = 8;
     private static final int CARD_PAD_DP = 16;
@@ -78,7 +75,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     @Nullable private LinearLayout mDepthHolder;
     /** Where the picker's own last row (Also set as phone wallpaper) goes: after the looks. */
     @Nullable private LinearLayout mTrailHolder;
-    @Nullable private AppearanceSurfaceController.OverviewPage mPage;
+    @Nullable private PickerPage mPage;
     private boolean mLoading;
     /** The card is on screen (shown and not hidden since): only then does Back reach its page. */
     private boolean mShowing;
@@ -126,12 +123,12 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
             }
 
             @Override public boolean pending() {
-                AppearanceSurfaceController.OverviewPage page = mPage;
+                PickerPage page = mPage;
                 return page != null && page.hasPendingChanges();
             }
 
             @Override public void commit() {
-                AppearanceSurfaceController.OverviewPage page = mPage;
+                PickerPage page = mPage;
                 if (page != null) page.commit(() -> { }, () -> { });
             }
 
@@ -151,17 +148,9 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         root.setPadding(pad, pad, pad, dp(context, CRIMP_DP));
         mRoot = root;
 
-        LinearLayout head = new LinearLayout(context);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = new TextView(context);
-        title.setText(R.string.edit_mode_card_wallpaper);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        title.setTextColor(EditSurfaceLook.ink(context));
-        title.setSingleLine(true);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        root.addView(head);
+        // The lit icon in the strip says which card this is; a screen reader hears it as its name.
+        androidx.core.view.ViewCompat.setAccessibilityPaneTitle(root,
+            context.getString(R.string.edit_mode_card_wallpaper));
 
         FrameLayout frame = new FrameLayout(context);
         mPickerFrame = frame;
@@ -205,7 +194,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         if (mPage != null || mLoading || mRoot == null) return;
         mLoading = true;
         final int visit = mVisit;
-        mHost.buildPicker(new AppearanceSurfaceController.Navigator() {
+        mHost.buildPicker(new PickerNavigator() {
             @Override public boolean isLive() {
                 return visit == mVisit;
             }
@@ -225,7 +214,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     }
 
     @MainThread
-    private void onPage(int visit, @NonNull AppearanceSurfaceController.OverviewPage page) {
+    private void onPage(int visit, @NonNull PickerPage page) {
         FrameLayout frame = mPickerFrame;
         if (visit != mVisit || frame == null) {
             mLoading = false;
@@ -265,10 +254,10 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     /** Sets the picker frame's height for what Photo shows; compared first, so nothing relays out for the same one. */
     private void fitPickerHeight() {
         FrameLayout frame = mPickerFrame;
-        AppearanceSurfaceController.OverviewPage page = mPage;
+        PickerPage page = mPage;
         if (frame == null || page == null) return;
         Context context = frame.getContext();
-        // Photo and Video are as tall as their own content; Shader fills the fixed height.
+        // A page is as tall as its own content; the shader editor fills the fixed height.
         int width = frame.getWidth() > 0 ? frame.getWidth()
             : context.getResources().getDisplayMetrics().widthPixels - 2 * dp(context, CARD_PAD_DP);
         int content = page.contentHeightPx(width);
@@ -287,7 +276,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         mShowing = false;
         // Another thing is selected: a framing in progress is cut as it stands.
         mFramer.end(true);
-        AppearanceSurfaceController.OverviewPage page = mPage;
+        PickerPage page = mPage;
         if (page != null) page.onHidden();
     }
 
@@ -296,7 +285,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         mFramer.end(false);
         mVisit++;
         mLoading = false;
-        AppearanceSurfaceController.OverviewPage page = mPage;
+        PickerPage page = mPage;
         mPage = null;
         if (page != null) {
             page.setContentChangedListener(null);
@@ -346,19 +335,19 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
             mFramer.end(false);
             return true;
         }
-        AppearanceSurfaceController.OverviewPage page = mPage;
+        PickerPage page = mPage;
         return page != null && page.consumeBack();
     }
 
     /** The picker's page while it is up; null otherwise. */
     @Nullable
-    public AppearanceSurfaceController.OverviewPage page() {
+    public PickerPage page() {
         return mPage;
     }
 
     /** Whether a pick or framing step the picker launched has not answered yet. */
     public boolean awaitingResult() {
-        AppearanceSurfaceController.OverviewPage page = mPage;
+        PickerPage page = mPage;
         return page != null && page.awaitingResult();
     }
 

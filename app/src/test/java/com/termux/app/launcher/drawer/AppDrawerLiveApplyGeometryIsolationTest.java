@@ -13,7 +13,7 @@ public class AppDrawerLiveApplyGeometryIsolationTest {
         String apply = controller.substring(controller.indexOf("private void applyLayoutConfig()"),
             controller.indexOf("private float resolveCellLabelHeightPx"));
         for (String forbidden : new String[]{"reloadActivityStyling", "setMargins(",
-                "applySuggestionBar", "requestAccessoryGeometrySync", "updateSize(", "recreate("})
+                "requestAccessoryGeometrySync", "updateSize(", "recreate("})
             assertFalse(forbidden, apply.contains(forbidden));
         String activity = source("app/src/main/java/com/termux/app/TermuxActivity.java");
         int action = activity.indexOf("case TERMUX_ACTIVITY.ACTION_RELOAD_APP_DRAWER:");

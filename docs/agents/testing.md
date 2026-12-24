@@ -19,18 +19,19 @@ emulator cannot show (below).
 Use the host's android-control skill (`ad`) rather than re-deriving the setup. What must hold:
 
 - An AVD such as `tl16`, with a GPU mode that survives the app's blur (swiftshader segfaults).
-- Install the **x86_64** split. Always pass `-s emulator-5554`: if qemu dies, adb silently falls
-  back to the phone.
+- Install the **x86_64** split, and name the device on every call: if qemu dies, bare adb silently
+  falls back to the phone.
 - This launcher becomes the emulator's home screen when installed. Set the stock launcher back
   as home before you hand the emulator over.
-- Simulate other phones with `wm size` / `wm density` / `font_scale`, and force-stop the app
-  after a density or font change, or the layout keeps the old dp scale.
+- Simulate other phones with `wm size` / `wm density` / `font_scale`.
 - Swap checks (stable → drop → stable) need release builds of both; they install over each other
   because every build shares one signing key.
-- `scripts/edit-mode-smoke.sh <slot> <out-dir>` opens edit mode, taps each surface on its strip,
-  saves a screenshot of each and checks for a crash: a quick look before a device round.
-- When you are done, force-stop the app and release the lease (which stops an emulator it
-  started), and stop any background monitor or logcat loop.
+- `SLOT=<slot> scripts/app-driver.sh fresh` puts the debug build on a clean emulator and gets past the
+  first run; `smoke` then opens Home, a terminal, the drawer and Settings, and `smoke edit` every
+  page of every edit mode card in light, dark and large text (`smoke edit dark` for one), with a
+  screenshot of each and a crash check: a quick look before a device round. The rest of its commands are in its header.
+- When you are done, force-stop the app and release the lease (`app-driver.sh done` does
+  both and sets the stock home back), and stop any background monitor or logcat loop.
 
 What the emulator cannot tell you:
 
@@ -88,6 +89,9 @@ Approved items go on:
 - `project-docs/device-checks.md`, for an item an agent can drive over adb;
 - `project-docs/developer-checks.md`, for one that needs the developer's hand (feel, a thumb
   mid-gesture that adb cannot reproduce, a lock screen, taste).
+
+A doubt no check can settle now (a setup nobody here runs) goes, on the same yes, to
+`project-docs/possible-bugs.md`; read it when a report comes in.
 
 Frame timing and Perfetto traces of scripted gestures are agent work: `scripts/perf-frametime.sh`
 and the `device-checker` play the swipes with `adb shell input`, and a Perfetto trace is recorded

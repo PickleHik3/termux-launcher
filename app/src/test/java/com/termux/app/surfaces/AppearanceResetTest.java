@@ -34,10 +34,8 @@ import org.robolectric.annotation.Config;
 
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 
 import static org.junit.Assert.assertEquals;
@@ -332,18 +330,6 @@ public class AppearanceResetTest {
         assertFalse(AppearanceReset.inScope("layout.portrait.voice_pill_x"));
         assertFalse(AppearanceReset.inScope(GlassResetNudge.KEY));
         assertFalse(AppearanceReset.inScope(AppearanceReset.KEY_SEEN));
-    }
-
-    @Test
-    public void everyValueTheEditorsSnapshotWritesIsInScope() {
-        TermuxAppSharedPreferences[] prefs = new TermuxAppSharedPreferences[1];
-        upgradedAndCustomised(prefs);
-        SharedPreferences empty = store("appearance-reset-snapshot");
-        AppearanceSnapshot.capture(prefs[0]).restore(new TermuxAppSharedPreferences(app, empty, null));
-        Set<String> outside = new HashSet<>();
-        for (String key : empty.getAll().keySet())
-            if (!AppearanceReset.inScope(key)) outside.add(key);
-        assertEquals(Collections.emptySet(), outside);
     }
 
     // ------------------------------------------------------------------------------ (c) once

@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.notice.AppNotice;
+import com.termux.shared.data.DataUtils;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.terminal.KittyNotification;
@@ -17,7 +18,7 @@ import com.termux.terminal.TerminalSession;
 
 /**
  * The one path for each thing a program says to the user around the terminal rather than in it:
- * a notification in the phone's shade, the progress ring on a window chip, and the clipboard.
+ * a notification in the phone's shade, the progress a program reports, and the clipboard.
  *
  * <p>Two kinds of caller arrive here. A program with a terminal writes an escape ({@code OSC 99},
  * {@code OSC 9;4}, {@code OSC 52}) and the session client's callbacks land here. A process with
@@ -96,7 +97,7 @@ public final class ShellSignals {
         }
 
         @Nullable @Override public Object frontPane() {
-            return mHost.isVisible() && mHost.isTerminalShowing() ? mHost.currentSession() : null;
+            return mHost.shellInFront();
         }
 
         @NonNull @Override public String windowKey(@NonNull Object pane) {
@@ -142,7 +143,7 @@ public final class ShellSignals {
     public boolean notify(@NonNull TerminalSession session, @NonNull KittyNotification notification) {
         mHost.noteShellAttention(session);
         boolean visible = mHost.isVisible();
-        boolean terminalShowing = visible && mHost.isTerminalShowing();
+        boolean terminalShowing = mHost.shellInFront() != null;
         if (!TerminalNoticePolicy.occasionAllows(notification.getOccasion(), visible, terminalShowing))
             return false;
         if (mNotifier.kitty(session, notification)) return true;
@@ -214,7 +215,7 @@ public final class ShellSignals {
                                 @Nullable String detail) {
         if (!mHost.isVisible())
             return false;
-        return raiseStatusNotice(session, headline == null ? null : headline.trim(),
+        return raiseShellNotice(session, headline == null ? null : headline.trim(),
             detail == null ? "" : detail.trim());
     }
 
@@ -224,22 +225,13 @@ public final class ShellSignals {
         return mNotices.describe(session);
     }
 
+    /**
+     * A tap always goes to the pane, the current session's too: it can be out of sight, with Home
+     * in front.
+     */
     private boolean raiseShellNotice(@NonNull TerminalSession session, @Nullable String headline,
                                      @NonNull String detail) {
-        return raiseShellNotice(headline, detail,
-            session == mHost.currentSession() ? null : () -> mNotices.bringToFront(session));
-    }
-
-    /**
-     * A status notice is raised only when its pane is not on screen, which includes its pane being
-     * the current one while Home is showing: a tap always brings the pane and the terminal in.
-     */
-    private boolean raiseStatusNotice(@NonNull TerminalSession session, @Nullable String headline,
-                                      @NonNull String detail) {
-        return raiseShellNotice(headline, detail, () -> {
-            if (session != mHost.currentSession()) mNotices.bringToFront(session);
-            mHost.goToWallPage("terminal");
-        });
+        return raiseShellNotice(headline, detail, () -> mNotices.bringToFront(session));
     }
 
     private boolean raiseShellNotice(@Nullable String headline, @NonNull String detail,
@@ -256,16 +248,15 @@ public final class ShellSignals {
     // --- Progress ---
 
     /**
-     * The progress ring on the chip of the window {@code session} lives in, as {@code OSC 9;4}
-     * sets it: {@code state} is a {@link TerminalEmulator}{@code .PROGRESS_STATE_*} constant,
+     * The progress of the pane {@code session} lives in, as {@code OSC 9;4} sets it: {@code state} is a {@link TerminalEmulator}{@code .PROGRESS_STATE_*} constant,
      * {@code percent} the value or negative to keep the last one. The report is stored on the
-     * shell's emulator, which is what the window bar reads, and the bar is asked to repaint.
+     * shell's emulator, which is where its readers find it, and the headers are asked to repaint.
      * False when the shell has no emulator yet or the state is not one this terminal knows.
      */
     public boolean progress(@NonNull TerminalSession session, int state, int percent) {
         TerminalEmulator emulator = session.getEmulator();
         if (emulator == null || !emulator.setProgress(state, percent)) return false;
-        mHost.scheduleWindowBarRefresh();
+        mHost.scheduleHeaderRefresh();
         return true;
     }
 
@@ -304,10 +295,13 @@ public final class ShellSignals {
      * {@code termux-clipboard-set} shim over it), which writes whether or not the launcher is on
      * screen. Termux:API always has, and a script run from another app's foreground is asking on
      * purpose. The escape keeps the on-screen rule: any program printing to a pane can emit it.
+     *
+     * @return how many characters of {@code text} went on the clipboard, which cuts a long one
      */
-    public void clipboardWriteFromApi(@NonNull String text) {
+    public int clipboardWriteFromApi(@NonNull String text) {
         ShareUtils.copyTextToClipboard(mContext, text);
         mHistory.record(text);
+        return Math.min(text.length(), DataUtils.TRANSACTION_SIZE_LIMIT_IN_BYTES);
     }
 
     /**

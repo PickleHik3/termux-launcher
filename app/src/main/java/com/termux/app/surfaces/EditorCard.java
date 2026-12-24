@@ -10,9 +10,9 @@ import com.termux.app.page.PageKind;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot;
 
 /**
- * The Appearance editor's six cards (appearance-one-look spec §3): Global (the palette's
- * {@link #APPEARANCE}), the two page cards Home and Terminal, and the Status bar, Dock and
- * Keyboard. One card per object; what each card holds is {@link EditorRows}.
+ * The six objects a door into edit mode can name: Global (the palette's {@link #APPEARANCE}), the
+ * two places Home and Terminal, and the Status bar, Dock and Keyboard. Edit mode opens on the
+ * matching card ({@code AppearanceDoorMap}).
  *
  * <p>{@link #key} is the name a door passes ({@link AppearanceEditorEntry}): the section names
  * Settings' deep links have always used ({@code dock}, {@code keyboard}, {@code status},
@@ -48,22 +48,6 @@ public enum EditorCard {
         this.slot = slot;
         this.titleRes = titleRes;
         this.iconRes = iconRes;
-    }
-
-    /**
-     * Whether the card's object stands on the {@code screen} kind of page ({@link
-     * PageKind#HOME} is Home's, anything else the Terminal's): Home only on Home, the Terminal
-     * only on the Terminal's, everything else on both.
-     */
-    public boolean standsOn(@NonNull PageKind screen) {
-        if (this == HOME) return screen == PageKind.HOME;
-        if (this == TERMINAL) return screen != PageKind.HOME;
-        return true;
-    }
-
-    /** Whether the card is a page's own: Home's or the Terminal's. */
-    public boolean isPageCard() {
-        return this == HOME || this == TERMINAL;
     }
 
     /** The card of the screen kind: Home's on Home, the Terminal's on the Terminal's. */

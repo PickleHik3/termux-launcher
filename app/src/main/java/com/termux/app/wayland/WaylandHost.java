@@ -56,6 +56,8 @@ public final class WaylandHost {
         void onWindowOpaque(long id, boolean opaque);
         /** The side, in view pixels, of the corner squares the window's posted pixels leave see-through. */
         void onWindowClearCorner(long id, int px);
+        /** The least size the app can draw itself at; before onWindowCreated when it says one, then on a change. */
+        void onWindowLeastSize(long id, int width, int height);
         /**
          * The window's first and last row are each one solid opaque colour ({@code 0xFFRRGGBB}) or
          * not (0): what a titlebar facing the row may wear. Told on a change only.
@@ -70,6 +72,8 @@ public final class WaylandHost {
          * {@code PointerIcon.TYPE_*}, 0 for none), as the app under it asked. Told on a change only.
          */
         void onPointerIcon(long id, int icon);
+        /** A small picture of the window {@link #nativeFollowPicture} follows, {@code 0xAARRGGBB}. */
+        void onWindowPicture(long id, int width, int height, int[] argb);
     }
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -134,6 +138,8 @@ public final class WaylandHost {
     public static native void nativeSetLayer(long id, @Nullable Surface surface, int token);
     /** Window {@code id}'s frames go to its view again; its layer keeps its last frame until let go. */
     public static native void nativeUseView(long id);
+    /** Tell a small picture of window {@code id} (0: none), and again as it changes while {@code live}. */
+    public static native void nativeFollowPicture(long id, boolean live);
     public static native void nativeConfigure(long id, int width, int height, float scale);
     /** The page slot a new full-page window gets, and its scale. */
     public static native void nativeSetPageSize(int width, int height, float scale);
@@ -342,11 +348,29 @@ public final class WaylandHost {
     }
 
     @Keep
+    static void onWindowLeastSize(long id, int width, int height) {
+        final int generation = sGeneration;
+        MAIN.post(() -> {
+            Listener l = sListener;
+            if (l != null && generation == sGeneration) l.onWindowLeastSize(id, width, height);
+        });
+    }
+
+    @Keep
     static void onWindowEdgeRows(long id, int top, int bottom) {
         final int generation = sGeneration;
         MAIN.post(() -> {
             Listener l = sListener;
             if (l != null && generation == sGeneration) l.onWindowEdgeRows(id, top, bottom);
+        });
+    }
+
+    @Keep
+    static void onWindowPicture(long id, int width, int height, int[] argb) {
+        final int generation = sGeneration;
+        MAIN.post(() -> {
+            Listener l = sListener;
+            if (l != null && generation == sGeneration) l.onWindowPicture(id, width, height, argb);
         });
     }
 

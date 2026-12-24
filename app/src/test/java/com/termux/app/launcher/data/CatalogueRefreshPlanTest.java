@@ -41,17 +41,15 @@ public class CatalogueRefreshPlanTest {
     @Test
     public void aChangeToAPackInUseTouchesTheIconPack() {
         Set<String> changed = new HashSet<>(Arrays.asList("com.example.app", "com.example.pack"));
-        assertTrue(CatalogueRefreshPlan.touchesIconPack(changed, "com.example.pack", null));
-        assertTrue(CatalogueRefreshPlan.touchesIconPack(changed, null, "com.example.pack"));
+        assertTrue(CatalogueRefreshPlan.touchesIconPack(changed,
+            new HashSet<>(Arrays.asList(null, "com.example.pack"))));
     }
 
     @Test
     public void anyOtherChangeLeavesTheIconPackAlone() {
-        Set<String> changed = Collections.singleton("com.example.app");
-        assertFalse(CatalogueRefreshPlan.touchesIconPack(changed, "com.example.pack", null));
-        assertFalse(CatalogueRefreshPlan.touchesIconPack(changed, null, null));
-        assertFalse(CatalogueRefreshPlan.touchesIconPack(null, "com.example.pack", null));
-        assertFalse(CatalogueRefreshPlan.touchesIconPack(
-            Collections.emptySet(), "com.example.pack", null));
+        Set<String> packs = Collections.singleton("com.example.pack");
+        assertFalse(CatalogueRefreshPlan.touchesIconPack(Collections.singleton("com.example.app"), packs));
+        assertFalse(CatalogueRefreshPlan.touchesIconPack(null, packs));
+        assertFalse(CatalogueRefreshPlan.touchesIconPack(Collections.emptySet(), packs));
     }
 }

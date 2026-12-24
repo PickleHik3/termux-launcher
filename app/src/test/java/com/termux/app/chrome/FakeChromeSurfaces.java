@@ -39,10 +39,9 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     @NonNull final Rect frameRect = new Rect(0, 0, 100, 200);
     int systemWallpaperId = 3;
     boolean managedSource;
-    boolean blurHealthy = true;
     /** Fancier Glass as the Activity would answer it; null is the default mode. */
     @Nullable GlassRefraction.Look look;
-    @NonNull ChromeSpec spec = new ChromeSpec(true, false, 0, true, true, false, 1f, 12);
+    @NonNull ChromeSpec spec = new ChromeSpec(false, 0, true, 1f, 12);
 
     /**
      * The chrome the apply itself asks for, which is how the Activity's apply behaves: it re-cuts
@@ -62,8 +61,6 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     int terminalGlassFrostUpdates;
     int captureCount;
     int cacheClearedCallbacks;
-    /** What the last top-pane frost pass told the window bar; null before any. */
-    @Nullable Boolean windowBarEdge;
     @NonNull final List<Bitmap> inUse = new ArrayList<>();
 
     @NonNull
@@ -202,19 +199,28 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
 
     /**
      * {@link ChromeRenderer.Surfaces#chromeGroundUnder}: the ground as a chrome hole shows it; null leaves
-     * it at {@link #groundUnder}. Read while {@link #barHole}.
+     * it at {@link #groundUnder}. Read while {@link #dockHole}.
      */
-    Integer barGround;
-    boolean barHole;
+    Integer chromeGround;
+    boolean dockHole;
 
     @Override
     public int chromeGroundUnder(@NonNull android.graphics.Rect screenRect) {
-        return barGround != null ? barGround : groundUnder(screenRect);
+        return chromeGround != null ? chromeGround : groundUnder(screenRect);
+    }
+
+    /** {@link ChromeRenderer.Surfaces#keyboardGroundUnder}; null leaves it at the ground of its other glasses. */
+    Integer keyboardGround;
+
+    @Override
+    public int keyboardGroundUnder(@NonNull android.graphics.Rect screenRect, int glassBlurDp, boolean chrome) {
+        return keyboardGround != null ? keyboardGround
+            : ChromeRenderer.Surfaces.super.keyboardGroundUnder(screenRect, glassBlurDp, chrome);
     }
 
     @Override
-    public boolean barIsChromeHole() {
-        return barHole;
+    public boolean dockIsChromeHole() {
+        return dockHole;
     }
 
     /** {@link ChromeRenderer.Surfaces#homeGround}; null leaves it at the wall-wide dim. */
@@ -239,21 +245,6 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     @Override
     public int wallpaperHintColor() {
         return wallpaperHint;
-    }
-
-    @Override
-    public int outlineColor() {
-        return 0xFF808080;
-    }
-
-    @Override
-    public boolean roundedDockStyle() {
-        return rounded;
-    }
-
-    @Override
-    public float statusBarRimCornerRadiusPx() {
-        return 24f;
     }
 
     @NonNull
@@ -311,16 +302,6 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     }
 
     @Override
-    public void onWindowBarFrostEdge(boolean drawsEdge) {
-        windowBarEdge = drawsEdge;
-    }
-
-    @Override
-    public boolean isActivityVisible() {
-        return visible;
-    }
-
-    @Override
     public boolean wallpaperPassthroughEnabled() {
         return passthrough;
     }
@@ -359,11 +340,6 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     @Override
     public void updateTerminalGlassFrost() {
         terminalGlassFrostUpdates++;
-    }
-
-    @Override
-    public boolean isBlurHealthy(@NonNull ChromeSpec spec) {
-        return blurHealthy;
     }
 
     @Override

@@ -71,6 +71,22 @@ public class ControlBarAzRowTest {
         assertEquals("the layout hears the bar grow", 1, relayouts);
     }
 
+    /** The parent lays the letters out at the size they had; the bar then gives them their own. */
+    @Test public void lettersThatGrowStayOverTheirCells() {
+        bar.setAzRow(row);
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(true, false, true));
+        row.setLayoutParams(new android.view.ViewGroup.LayoutParams(0, 0));
+        lay();
+        ControlBarView view = (ControlBarView) bar.view();
+        int foot = view.getHeight() - Math.round(ControlBarPlacement.PAD_DP
+            * activity.getResources().getDisplayMetrics().density);
+        row.layout(0, foot - 5, 40, foot);
+
+        bar.ride(-3f);
+
+        assertEquals(view.getTranslationY() + view.azItem().top, row.getTop() + row.getTranslationY(), 1f);
+    }
+
     /** Measures and lays the bar out as the pane would, so the grid places its cells. */
     private void lay() {
         ControlBarView view = (ControlBarView) bar.view();

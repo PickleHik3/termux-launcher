@@ -164,6 +164,10 @@ public final class AdvancedDiagnosticsPreferencesFragment extends MaterialPrefer
             return true;
         });
         click("export_logs", preference -> { exportLogs(context); return true; });
+        click("restart_launcher", preference -> {
+            GeneralPreferencesFragment.confirmRestart(context, getActivity());
+            return true;
+        });
         click("clear_logs", preference -> {
             new MaterialAlertDialogBuilder(context).setTitle(R.string.settings_clear_logs_title)
                 .setMessage(R.string.settings_clear_logs_confirm).setNegativeButton(android.R.string.cancel, null)

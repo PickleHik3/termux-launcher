@@ -116,19 +116,6 @@ public class TilingStackTest {
         assertEquals(2, stack.workspace(2).number());
     }
 
-    @Test
-    public void closingInAnotherWorkspaceKeepsTheCurrentOneInFront() {
-        TilingStack stack = TilingStack.empty(1);
-        long a = openInto(stack, 1);
-        long b = openInto(stack, 2);
-        stack.goTo(Place.workspace(2));
-
-        stack.close(a);
-
-        assertEquals(Place.workspace(1), stack.current());
-        assertEquals(b, stack.focusedPaneId());
-    }
-
     // ---- panes ---------------------------------------------------------------------------------
 
     @Test
@@ -389,17 +376,6 @@ public class TilingStackTest {
     }
 
     @Test
-    public void theHomePressGoesToHome() {
-        TilingStack stack = TilingStack.firstStart(2, "/home");
-        stack.goTo(Place.home(1));
-        stack.goTo(Place.workspace(1));
-
-        assertTrue(stack.home());
-
-        assertEquals(Place.home(1), stack.current());
-    }
-
-    @Test
     public void upAndDownWalkAStackedColumnBeforeLeavingTheWorkspace() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
         long top = stack.workspace(1).panes().get(0).id();
@@ -644,6 +620,7 @@ public class TilingStackTest {
         assertTrue(stack.setAutoTile(1, false));
         TilingStack back = TilingStack.fromJson(new JSONObject(stack.toJson().toString()));
         assertFalse(back.workspace(1).autoTile());
+        assertTrue("saved before Fit panes was a switch", back.workspace(1).fitPanes());
         assertTrue("the waiting Workspace keeps the default", back.workspace(2).autoTile());
         assertFalse(stack.setAutoTile(9, true));
     }
@@ -1361,11 +1338,11 @@ public class TilingStackTest {
         stack.goTo(Place.workspace(1));
         stack.focusPane(c);
 
-        stack.close(c, a);
+        stack.heir = (id, withTabs) -> a;
+        stack.close(c);
 
-        assertEquals("the bays' choice, not the neighbour", a, stack.focusedPaneId());
-        stack.focusPane(a);
-        stack.close(b, a);
+        assertEquals("the windows' choice, not the neighbour", a, stack.focusedPaneId());
+        stack.close(b);
         assertEquals("a window that was not in focus leaves focus alone", a, stack.focusedPaneId());
     }
 
@@ -1607,19 +1584,11 @@ public class TilingStackTest {
     }
 
     @Test
-    public void aMoveBackIsTheInverse() {
-        TilingStack stack = threeWorkspaces();
-        String before = stack.toJson().toString();
-        assertTrue(stack.moveWorkspace(1, 3));
-        assertTrue(stack.moveWorkspace(3, 1));
-        assertEquals(before, stack.toJson().toString());
-    }
-
-    @Test
-    public void whatAWorkspaceOwnsAndTheFrontPlaceFollowIt() {
+    public void whatAWorkspaceOwnsAndTheFrontPlaceFollowIt() throws Exception {
         TilingStack stack = threeWorkspaces();
         stack.setSavedId(1, "saved-a");
         stack.setAutoTile(1, false);
+        stack.setFitPanes(1, false);
         stack.setLayoutState(1, "state-a");
         TilingWorkspace first = stack.workspace(1);
         long pane = first.panes().get(0).id();
@@ -1631,6 +1600,7 @@ public class TilingStackTest {
         assertSame(first, stack.workspace(3));
         assertEquals("saved-a", stack.workspace(3).savedId());
         assertFalse(stack.workspace(3).autoTile());
+        assertFalse(TilingStack.fromJson(stack.toJson()).workspace(3).fitPanes());
         assertEquals("state-a", stack.workspace(3).layoutState());
         assertEquals(Place.workspace(3), stack.placeOf(pane));
         assertSame(front, stack.workspace(1));

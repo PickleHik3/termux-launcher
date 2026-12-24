@@ -80,6 +80,8 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
     };
     /** Main thread only. */
     private final LongSparseArray<Window> mWindows = new LongSparseArray<>();
+    /** The least size each window's app says it can draw at (width, height); told before its window is. */
+    private final LongSparseArray<int[]> mLeastSizes = new LongSparseArray<>();
     private boolean mLoaded;
     /** Written on the main thread, read by binder threads to drop calls for a stopped host. */
     private volatile boolean mRunning;
@@ -162,6 +164,11 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         @Override
         public void useView(long id) {
             if (mRunning) WaylandHost.nativeUseView(id);
+        }
+
+        @Override
+        public void followPicture(long id, boolean live) {
+            if (mRunning) WaylandHost.nativeFollowPicture(id, live);
         }
 
         @Override
@@ -429,25 +436,31 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
             mRunning = false;
         }
         dropWindows();
-        setXDisplay("");
+        // The state first: an empty display from a running host means Xwayland failed (setXDisplay).
         setState(ILinuxWindows.STATE_STOPPED, "Stopped.");
+        setXDisplay("");
         // Ends the started state; the service goes once nothing is bound.
         stopSelf();
     }
 
-    /** Every window of a host that is gone is destroyed for every listener. */
+    /**
+     * Every report goes out, a repeat too: the display starts empty, and an Xwayland that fails to
+     * start reports empty again, which is how the launcher stops waiting for it. A stop or a death
+     * sends its state before its empty display, so the launcher never reads one as the other.
+     */
     private void setXDisplay(String display) {
-        if (display.equals(mXDisplay)) return;
         mXDisplay = display;
         broadcast(cb -> cb.onXDisplay(display));
     }
 
+    /** Every window of a host that is gone is destroyed for every listener. */
     private void dropWindows() {
         for (int i = 0; i < mWindows.size(); i++) {
             long id = mWindows.keyAt(i);
             broadcast(cb -> cb.onWindowDestroyed(id));
         }
         mWindows.clear();
+        mLeastSizes.clear();
     }
 
     /**
@@ -476,6 +489,8 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
             for (int i = 0; i < mWindows.size(); i++) {
                 long id = mWindows.keyAt(i);
                 Window w = mWindows.valueAt(i);
+                int[] least = mLeastSizes.get(id);
+                if (least != null) callback.onWindowLeastSize(id, least[0], least[1]);
                 callback.onWindowCreated(id, w.title, w.appId, w.clientPid, w.flags | ILinuxWindows.WINDOW_REPLAYED, w.parentId);
                 callback.onWindowChanged(id, w.title, w.appId, w.width, w.height);
                 if (w.iconPixels != null || w.iconName != null) {
@@ -547,6 +562,7 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
 
     @Override
     public void onWindowDestroyed(long id) {
+        mLeastSizes.remove(id);
         if (mWindows.get(id) == null) return;
         mWindows.remove(id);
         broadcast(cb -> cb.onWindowDestroyed(id));
@@ -635,12 +651,25 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
     }
 
     @Override
+    public void onWindowLeastSize(long id, int width, int height) {
+        if (!mRunning) return;
+        mLeastSizes.put(id, new int[] {width, height});
+        broadcast(cb -> cb.onWindowLeastSize(id, width, height));
+    }
+
+    @Override
     public void onWindowEdgeRows(long id, int top, int bottom) {
         Window w = mWindows.get(id);
         if (!mRunning || w == null) return;
         w.edgeTop = top;
         w.edgeBottom = bottom;
         broadcast(cb -> cb.onWindowEdgeRows(id, top, bottom));
+    }
+
+    @Override
+    public void onWindowPicture(long id, int width, int height, int[] argb) {
+        if (!mRunning || mWindows.get(id) == null) return;
+        broadcast(cb -> cb.onWindowPicture(id, width, height, argb));
     }
 
     @Override
@@ -691,7 +720,7 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         WaylandHost.stop();
         mRunning = false;
         dropWindows();
-        setXDisplay("");
         setState(ILinuxWindows.STATE_DIED, "The Linux windows host stopped unexpectedly.");
+        setXDisplay("");
     }
 }

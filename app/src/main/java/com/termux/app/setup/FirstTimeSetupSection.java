@@ -3,6 +3,7 @@ package com.termux.app.setup;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.view.View;
@@ -14,16 +15,25 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.view.ViewCompat;
+
+import com.google.android.material.checkbox.MaterialCheckBox;
 
 import com.termux.R;
 import com.termux.ai.FreeAssistantProviders;
+import com.termux.app.fragments.settings.termux.GuiAppsSetupGuideFragment;
+import com.termux.app.fragments.settings.termux.InstallRunFragment;
+import com.termux.app.install.PackageEstimate;
+import com.termux.app.install.PackageEstimates;
+import com.termux.app.x11.GuiAppsSetup;
+import com.termux.app.x11.GuiAppsSetupGuide;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The First time setup card: the terminal engine, then what to download and install, in the
- * settings look. It only holds picks ({@link FlowPicks}); {@link FirstLaunchJobs} runs them after
+ * Extras: what to add to Home, Linux apps, the AI features and more for the terminal, none of it
+ * needed to go on. It only holds picks ({@link FlowPicks}); {@link FirstLaunchJobs} runs them after
  * the flow finishes. The rows, their start values and their greying are
  * {@link FirstTimeSetupPlan}'s.
  */
@@ -35,47 +45,61 @@ final class FirstTimeSetupSection implements SetupSection {
 
     @Override
     public int nameRes() {
-        return R.string.first_launch_first_time_setup_name;
+        return R.string.flow_extras_name;
     }
 
-    @Override
-    public void onSkipped(@NonNull SetupState state) {
-        state.picks().skipped = true;
+    @NonNull private final AccessRows mAccess = new AccessRows();
+
+    /** Seeds the extras once: nothing is added that was not asked for. */
+    static void seed(@NonNull FlowPicks picks, @NonNull FirstTimeSetupPlan.Facts facts) {
+        if (picks.seeded) return;
+        FirstTimeSetupPlan.seed(picks, facts);
+        picks.seeded = true;
     }
 
-    @Override
-    public boolean onContinue(@NonNull SetupState state) {
-        state.picks().skipped = false;
-        return true;
+    /** How many extras are picked. */
+    static int picked(@NonNull FlowPicks picks) {
+        int count = 0;
+        for (boolean on : new boolean[] {picks.guiApps, picks.androidIntegration, picks.voiceDictate,
+                picks.readAloud, picks.codingAgents, picks.assistant, picks.fastfetch,
+                Boolean.TRUE.equals(picks.doubleTapSleep)}) if (on) count++;
+        return count;
     }
+
+    @Nullable private SetupState mState;
+    /** The apps' ticks while the row is off: what would be installed, not what will be. */
+    private static final float BOX_OFF_ALPHA = 0.5f;
+    /** The Linux apps row's size line, while the card is up. */
+    @Nullable private TextView mSize;
+    @Nullable private FlowRows.Row mLinux;
+    private final Runnable mSized = this::showSize;
+    private boolean mLeftForGuide;
+    private boolean mOpenLinux;
 
     @NonNull
     @Override
     public View createView(@NonNull Context context, @NonNull SetupState state) {
         mDemos.clear();
+        mState = state;
         FlowPicks picks = state.picks();
-        // The card is up again: what it shows is what the flow's end starts, however it is left
-        // (Continue, Back or a step dot). Only a Skip from here drops it.
-        picks.skipped = false;
         FirstTimeSetupPlan.Facts facts = FirstTimeSetupFacts.read(context, state.updater());
         mFacts = facts;
-        if (!picks.seeded) {
-            FirstTimeSetupPlan.seed(picks, facts);
-            picks.seeded = true;
-        }
+        seed(picks, facts);
+        mAccess.begin(state);
         FlowRows.Group group = new FlowRows.Group();
         mGroup = group;
         LinearLayout page = FlowRows.page(context);
-        FlowRows.heading(page, R.string.first_launch_first_time_setup_name, 0);
+        FlowRows.heading(page, R.string.flow_extras_name, R.string.flow_extras_line);
 
-        LinearLayout engine = FlowRows.section(page, 0);
-        engineRow(engine, facts, picks);
+        List<PermissionRows.Id> onHome = AccessRows.home(context, state.useAs());
+        if (state.useAs().showsHomePage()) {
+            LinearLayout home = FlowRows.section(page, R.string.flow_extras_home);
+            sleepRow(context, home, picks);
+            for (PermissionRows.Id id : onHome) mAccess.add(context, home, id);
+        }
 
-        LinearLayout recommended = FlowRows.section(page, R.string.first_setup_section_recommended);
-        guiRow(recommended, group, facts, picks);
-        itemRow(recommended, FirstTimeSetupPlan.RowId.ANDROID, R.string.first_setup_android_title,
-            R.string.first_setup_android_line, facts, picks, picks.androidIntegration,
-            on -> picks.androidIntegration = on);
+        LinearLayout linux = FlowRows.section(page, R.string.first_setup_gui_title);
+        guiRow(linux, group, facts, picks);
 
         LinearLayout ai = FlowRows.section(page, R.string.first_setup_section_ai);
         voiceRow(ai, group, facts, picks);
@@ -83,41 +107,34 @@ final class FirstTimeSetupSection implements SetupSection {
         agentsRow(ai, group, facts, picks);
         assistantRow(ai, group, facts, picks);
 
-        LinearLayout quick = FlowRows.section(page, R.string.first_setup_section_quick);
-        itemRow(quick, FirstTimeSetupPlan.RowId.SHELL_TOOLS, R.string.first_setup_shell_title,
-            R.string.first_setup_shell_line, facts, picks, picks.shellTools,
-            on -> picks.shellTools = on);
-        itemRow(quick, FirstTimeSetupPlan.RowId.FASTFETCH, R.string.first_setup_fastfetch_title,
+        LinearLayout tools = FlowRows.section(page, R.string.flow_extras_tools);
+        itemRow(tools, FirstTimeSetupPlan.RowId.ANDROID, R.string.flow_extras_android,
+            R.string.flow_extras_android_line, facts, picks, picks.androidIntegration,
+            on -> picks.androidIntegration = on);
+        itemRow(tools, FirstTimeSetupPlan.RowId.FASTFETCH, R.string.first_setup_fastfetch_title,
             R.string.first_setup_fastfetch_line, facts, picks, picks.fastfetch,
             on -> picks.fastfetch = on);
+        for (PermissionRows.Id id : AccessRows.terminal(context, state.useAs())) mAccess.add(context, tools, id);
         return page;
     }
 
     @Override
     public void onHidden() {
+        PackageEstimates.get().unwatch(mSized);
+        mSize = null;
+        mLinux = null;
         stopDemos();
         if (mGroup != null) mGroup.closeAll();
     }
 
     // ---- rows -------------------------------------------------------------------------------
 
-    private void engineRow(@NonNull LinearLayout container, @NonNull FirstTimeSetupPlan.Facts facts,
-                           @NonNull FlowPicks picks) {
-        Context context = container.getContext();
-        FlowRows.Row row = FlowRows.row(container, R.string.first_setup_engine_title, 0);
-        FirstTimeSetupPlan.Unavailable why =
-            FirstTimeSetupPlan.unavailable(FirstTimeSetupPlan.RowId.ENGINE, facts);
-        if (why != FirstTimeSetupPlan.Unavailable.NONE) {
-            picks.fastEngine = false;
-            row.setUnavailable(reason(context, why));
-            return;
-        }
-        View pills = FlowRows.pills(context, new CharSequence[] {
-            context.getString(R.string.first_setup_engine_termux),
-            context.getString(R.string.first_setup_engine_libghostty)},
-            picks.fastEngine ? 1 : 0, index -> picks.fastEngine = index == 1);
-        row.end.addView(pills, new LinearLayout.LayoutParams(SetupUi.dp(context, 210),
-            ViewGroup.LayoutParams.WRAP_CONTENT));
+    private static void sleepRow(@NonNull Context context, @NonNull LinearLayout home, @NonNull FlowPicks picks) {
+        FlowRows.Row row = FlowRows.row(home, R.string.flow_extras_sleep, R.string.flow_extras_sleep_line);
+        row.withSwitch(HomeSleep.on(context, picks), (button, on) -> picks.doubleTapSleep = on);
+        row.onTap(() -> {
+            if (row.toggle != null) row.toggle.toggle();
+        });
     }
 
     private void guiRow(@NonNull LinearLayout container, @NonNull FlowRows.Group group,
@@ -130,37 +147,105 @@ final class FirstTimeSetupSection implements SetupSection {
             picks.guiApps = false;
             return;
         }
-        DemoClipView[] clips = new DemoClipView[2];
-        Runnable showPicked = () -> {
-            boolean wayland = picks.wayland && facts.waylandBuilt;
-            for (int i = 0; i < clips.length; i++) {
-                if (clips[i] == null) continue;
-                boolean mine = (i == 0) == wayland;
-                clips[i].setVisibility(mine ? View.VISIBLE : View.GONE);
-                if (!mine) clips[i].stop();
-                else if (row.isOpen()) clips[i].start();
-            }
-        };
-        if (facts.waylandBuilt) {
-            View pills = FlowRows.pills(context, new CharSequence[] {
-                context.getString(R.string.first_setup_display_wayland),
-                context.getString(R.string.first_setup_display_x11)},
-                picks.wayland ? 0 : 1, index -> {
-                    picks.wayland = index == 0;
-                    showPicked.run();
-                });
-            row.inside.addView(pills, SetupUi.matchWrap(0));
+        // The picks are the Linux guide's own, so its page and this row always agree.
+        SharedPreferences guide = GuiAppsSetupGuide.preferences(context);
+        if (facts.linuxOnTheWay) {
+            row.setLine(context.getString(R.string.first_setup_linux_on_the_way));
+            row.onTap(() -> {
+                mLeftForGuide = true;
+                InstallRunFragment.open(context);
+            });
+            return;
         }
-        clips[0] = demo(row, "gui-wayland");
-        clips[1] = demo(row, "gui-x11");
-        showPicked.run();
-        row.expandable(group, () -> {
-            for (DemoClipView clip : clips)
-                if (clip != null && clip.getVisibility() == View.VISIBLE) clip.start();
-        }, () -> {
-            for (DemoClipView clip : clips) if (clip != null) clip.stop();
+        if (facts.linuxNeedsAccount) {
+            FlowRows.body(row.inside, context.getString(R.string.first_setup_linux_account,
+                GuiAppsSetupGuide.systemName(context, GuiAppsSetupGuide.read(guide, facts.edition))), 0);
+        } else {
+            GuiAppsSetupGuide.Choices choices = GuiAppsSetupGuide.read(guide, facts.edition);
+            for (GuiAppsSetup.StarterApp app : GuiAppsSetupGuide.startersOffered(facts.edition, choices.route)) {
+                MaterialCheckBox box = new MaterialCheckBox(context);
+                box.setText(context.getString(R.string.first_setup_linux_app,
+                    context.getString(GuiAppsSetupGuideFragment.starterTitle(app)),
+                    GuiAppsSetup.starterAppName(choices.route, choices.distro, app)));
+                box.setTextColor(SetupUi.onSurface(row.root));
+                box.setMinHeight(SetupUi.dp(context, 48));
+                box.setChecked(choices.starters.contains(app));
+                box.setAlpha(picks.guiApps ? 1f : BOX_OFF_ALPHA);
+                box.setOnCheckedChangeListener((button, on) -> {
+                    guide.edit().putBoolean(GuiAppsSetupGuide.KEY_STARTER_PREFIX + app.key, on).apply();
+                    // Ticking an app is asking for it.
+                    if (on && row.toggle != null) row.toggle.setChecked(true);
+                    showSize();
+                });
+                row.inside.addView(box, SetupUi.matchWrap(0));
+            }
+            if (choices.desktop != null)
+                FlowRows.body(row.inside, context.getString(R.string.first_setup_linux_app,
+                    context.getString(R.string.settings_gui_apps_starter_desktop), choices.desktop.name), 6);
+            mSize = FlowRows.body(row.inside, "", 6);
+            ViewCompat.setAccessibilityLiveRegion(mSize, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
+        }
+        TextView more = SetupUi.text(context, 14f, false, SetupUi.accent(row.root));
+        more.setText(R.string.first_setup_linux_more);
+        more.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        more.setMinHeight(SetupUi.dp(context, 48));
+        more.setClickable(true);
+        more.setFocusable(true);
+        more.setOnClickListener(view -> {
+            mLeftForGuide = true;
+            context.startActivity(GuiAppsSetupGuideFragment.intent(context));
         });
-        row.withSwitch(picks.guiApps, (button, on) -> picks.guiApps = on);
+        row.inside.addView(more, SetupUi.matchWrap(0));
+        DemoClipView clip = demo(row, "gui-wayland");
+        mLinux = row;
+        row.expandable(group, () -> {
+            start(clip);
+            showSize();
+        }, () -> stop(clip));
+        row.withSwitch(picks.guiApps, (button, on) -> {
+            picks.guiApps = on;
+            for (int i = 0; i < row.inside.getChildCount(); i++) {
+                View child = row.inside.getChildAt(i);
+                if (child instanceof MaterialCheckBox) child.setAlpha(on ? 1f : BOX_OFF_ALPHA);
+            }
+            // What it would install shows as soon as it is asked for.
+            if (on && !row.isOpen()) group.toggle(row);
+        });
+        // Back from the guide, or from another step: the choices are what the person was at.
+        if (mOpenLinux) group.openFirst(row);
+        mOpenLinux = false;
+    }
+
+    /** What the Linux apps picked would download. Asked only while the row is open: working it out fetches lists. */
+    private void showSize() {
+        TextView view = mSize;
+        if (view == null || mLinux == null || !mLinux.isOpen()) return;
+        Context context = view.getContext();
+        List<String> packages = GuiAppsSetupGuide.packages(context);
+        view.setText(packages == null ? context.getString(R.string.settings_gui_apps_size_unknown)
+            : PackageEstimate.text(context, PackageEstimates.get().of(context, packages)));
+    }
+
+    @Override
+    public void onShown() {
+        PackageEstimates.get().watch(mSized);
+        showSize();
+    }
+
+    /** Back from the guide, whose picks may have changed, or whose install may be running. */
+    @Override
+    public void onResumed() {
+        mAccess.refresh();
+        SetupState.Actions actions = mState == null ? null : mState.actions();
+        if (!mLeftForGuide || actions == null) {
+            // The network may have come back.
+            showSize();
+            return;
+        }
+        mLeftForGuide = false;
+        mOpenLinux = true;
+        PackageEstimates.get().forget();
+        actions.refresh();
     }
 
     private void itemRow(@NonNull LinearLayout container, @NonNull FirstTimeSetupPlan.RowId id,
@@ -465,7 +550,6 @@ final class FirstTimeSetupSection implements SetupSection {
     private static String reason(@NonNull Context context, @NonNull FirstTimeSetupPlan.Unavailable why) {
         switch (why) {
             case EDITION: return context.getString(R.string.first_setup_unavailable_edition);
-            case ENGINE: return context.getString(R.string.first_setup_unavailable_engine);
             case MODELS: return context.getString(R.string.first_setup_unavailable_models);
             case SIXTY_FOUR_BIT: return context.getString(R.string.first_setup_unavailable_64bit);
             default: return "";

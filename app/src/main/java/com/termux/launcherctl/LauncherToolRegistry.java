@@ -549,6 +549,13 @@ public final class LauncherToolRegistry {
     public static final String TOOL_KEYBOARD_CLIPBOARD = "keyboard.clipboard";
     /** Switches the keyboard off, so a tap no longer raises it, or back on. */
     public static final String TOOL_KEYBOARD_TOGGLE_ENABLED = "keyboard.toggle_enabled";
+
+    /** Whether {@code name} says on or off itself as it runs: a read-out naming it would replace that. */
+    public static boolean saysItsState(@Nullable String name) {
+        return TOOL_KEYBOARD_TOGGLE_ENABLED.equals(name) || TOOL_WORKSPACE_AUTO_TILE.equals(name)
+            || TOOL_PANE_FIT.equals(name);
+    }
+
     /** Starts or stops a dictation on any place; the text waits in the panel for ✓ or Copy. */
     public static final String TOOL_VOICE_DICTATE = "voice.dictate";
     public static final String TOOL_TERMINAL_FONT_SIZE_INCREASE = "terminal.font_size_increase";
@@ -744,7 +751,7 @@ public final class LauncherToolRegistry {
         trmxTool(map, TOOL_PANE_SIZE_PREVIOUS, "Step the focused pane back to its previous size.",
             R.string.tool_pane_size_previous, ToolRisk.LOW);
         trmxTool(map, TOOL_PANE_FIT,
-            "Scale the panes of every window in the Workspace back inside their window, keeping their proportions.",
+            "Turn Fit panes on or off for the Workspace in front: on, resizing trades space and every pane stays in view.",
             R.string.tool_pane_fit, ToolRisk.LOW);
         trmxTool(map, TOOL_PANE_MAXIMISE, "Make the focused pane fill its window, or give the room back.",
             R.string.tool_pane_maximise, ToolRisk.LOW);
@@ -1044,7 +1051,7 @@ public final class LauncherToolRegistry {
                 .build(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL);
         add(map, TOOL_WINDOW_RENAME,
-            "Rename the current window, the tab it occupies in the window bar."
+            "Rename the current window."
                 + " An empty name restores the automatic process/directory label.",
             schemaObject()
                 .withString("name", "New name. Empty restores the automatic label.", true)

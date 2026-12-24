@@ -239,6 +239,39 @@ public final class EditOutlines {
     }
 
     /**
+     * The outlines while the keyboard's settings change the Dock too: one ring round the two where
+     * the Dock lies over the keyboard, the Dock's own beside the keyboard's where it is a rail at
+     * the side (a ring round both would take in the panes between them).
+     */
+    @NonNull
+    static List<Outline> dockWithKeyboard(@NonNull List<Outline> outlines) {
+        Outline bar = null, keyboard = null;
+        for (Outline outline : outlines) {
+            if (outline.surface == Surface.BAR) bar = outline;
+            else if (outline.surface == Surface.KEYBOARD) keyboard = outline;
+        }
+        if (bar == null || keyboard == null) return outlines;
+        boolean over = bar.box.width() > bar.box.height();
+        List<Outline> out = new ArrayList<>(outlines.size());
+        for (Outline outline : outlines) {
+            if (outline == bar && !over) {
+                // A rail reaches a little under the keyboard: its ring ends where the keyboard's begins.
+                Box rail = bar.box.top < keyboard.box.top && bar.box.bottom > keyboard.box.top
+                    ? new Box(bar.box.left, bar.box.top, bar.box.right, keyboard.box.top) : bar.box;
+                out.add(new Outline(bar.surface, rail, bar.radiusPx, bar.label, bar.labelAt, keyboard.lit));
+            } else if (outline == keyboard && over) {
+                Box a = bar.box, b = keyboard.box;
+                out.add(new Outline(keyboard.surface, new Box(Math.min(a.left, b.left), Math.min(a.top, b.top),
+                    Math.max(a.right, b.right), Math.max(a.bottom, b.bottom)), keyboard.radiusPx, keyboard.label,
+                    keyboard.labelAt, keyboard.lit));
+            } else {
+                out.add(outline);
+            }
+        }
+        return out;
+    }
+
+    /**
      * The selection ring alone (edit-mode-miniature spec): the lit outlines, with no labels; the
      * dashed outlines and names of the rest go, the strip names them.
      */

@@ -42,7 +42,7 @@ public class WindowsTest {
         return state;
     }
 
-    private static Windows.Placed at(Windows.Arranged arranged, long id) {
+    static Windows.Placed at(Windows.Arranged arranged, long id) {
         for (Windows.Placed p : arranged.placed) if (p.id == id) return p;
         throw new AssertionError("no window " + id);
     }
@@ -54,6 +54,91 @@ public class WindowsTest {
         assertEquals("bottom of " + p.id, b, p.bottom, EPS);
     }
 
+    // ---- One Linux app at a time -------------------------------------------------------------------
+
+    /** Opens {@code spec} in Workspace 1 and answers how its panes stand, a window as "id+id". */
+    private static String opened(TilingStack stack, java.util.Map<TilingWorkspace, Windows.State> book,
+                                 boolean alone, PaneSpec spec) {
+        return opened(stack, book, PHONE.withLinuxAlone(alone), spec);
+    }
+
+    private static String opened(TilingStack stack, java.util.Map<TilingWorkspace, Windows.State> book,
+                                 Windows.Metrics room, PaneSpec spec) {
+        stack.openIn(Place.workspace(1), spec, false);
+        TilingWorkspace workspace = stack.workspace(1);
+        Windows.State state = PaneDrop.windowsOf(workspace, book, room);
+        book.put(workspace, state);
+        List<String> windows = new ArrayList<>();
+        for (Windows.Window window : state.windows) {
+            StringBuilder panes = new StringBuilder();
+            for (long id : window.panes()) panes.append(stack.pane(id).kind() == PaneKind.LINUX_APP ? 'L' : 's');
+            windows.add(panes.toString());
+        }
+        return String.join(" ", windows);
+    }
+
+    @Test
+    public void aLinuxAppOpensAloneAndNothingOpensBesideItUntilItIsSplitByHand() {
+        PaneSpec shell = PaneSpec.shell("/home");
+        PaneSpec app = PaneSpec.linuxApp("org.x.app", "App");
+        TilingStack stack = TilingStack.empty(1);
+        java.util.Map<TilingWorkspace, Windows.State> book = new java.util.HashMap<>();
+        opened(stack, book, true, shell);
+        assertEquals("shells still tile", "ss", opened(stack, book, true, shell));
+        assertEquals("ss L", opened(stack, book, true, app));
+        assertEquals("the next app too", "ss L L", opened(stack, book, true, app));
+        assertEquals("a shell does not squeeze it", "ss L L s", opened(stack, book, true, shell));
+
+        TilingWorkspace workspace = stack.workspace(1);
+        Windows.State now = book.get(workspace);
+        long shellId = now.windows.get(3).panes()[0];
+        long appId = now.windows.get(2).panes()[0];
+        Windows.State split = Windows.split(Windows.remove(now, shellId), appId, shellId, false, PHONE);
+        assertNotNull(split);
+        book.put(workspace, split);
+        Windows.State kept = PaneDrop.windowsOf(workspace, book, PHONE.withLinuxAlone(true));
+        assertEquals("a split by hand holds", 2, kept.windows.get(2).panes().length);
+    }
+
+    @Test
+    public void aLinuxAppBehindAnotherTabIsNotSqueezedEither() {
+        TilingStack stack = TilingStack.empty(1);
+        java.util.Map<TilingWorkspace, Windows.State> book = new java.util.HashMap<>();
+        opened(stack, book, true, PaneSpec.shell("/home"));
+        opened(stack, book, true, PaneSpec.linuxApp("org.x.app", "App"));
+        TilingWorkspace workspace = stack.workspace(1);
+        long shell = book.get(workspace).windows.get(0).panes()[0];
+        long app = book.get(workspace).windows.get(1).panes()[0];
+        assertTrue(stack.joinTab(shell, app));
+        stack.focusPane(shell);
+        book.put(workspace, PaneDrop.windowsOf(workspace, book, PHONE.withLinuxAlone(true)));
+        assertEquals("s s", opened(stack, book, true, PaneSpec.shell("/home")));
+    }
+
+    /** A Linux app too wide for half a phone (Firefox) opens below or in a window of its own, never in the half. */
+    @Test
+    public void anAppTooWideForHalfAWindowIsNotPutBesideAnother() {
+        TilingStack stack = TilingStack.empty(1);
+        java.util.Map<TilingWorkspace, Windows.State> book = new java.util.HashMap<>();
+        Windows.Metrics wide = PHONE.withLeast(id -> stack.pane(id).kind() == PaneKind.LINUX_APP ? PHONE.width * 0.8f : 0f);
+        Windows.Metrics narrow = PHONE.withLeast(id -> stack.pane(id).kind() == PaneKind.LINUX_APP ? PHONE.width * 0.3f : 0f);
+        opened(stack, book, PHONE, PaneSpec.shell("/home"));
+        assertEquals("below, at the full width", "sL", opened(stack, book, wide, PaneSpec.linuxApp("a", "A")));
+        assertEquals("a shell would halve it", "sL s", opened(stack, book, wide, PaneSpec.shell("/home")));
+        assertEquals("sL sL", opened(stack, book, wide, PaneSpec.linuxApp("b", "B")));
+        assertEquals("one that fits the half goes there", "sL sLL", opened(stack, book, narrow, PaneSpec.linuxApp("c", "C")));
+    }
+
+    @Test
+    public void withItOffLinuxAppsTileAsBefore() {
+        TilingStack stack = TilingStack.empty(1);
+        java.util.Map<TilingWorkspace, Windows.State> book = new java.util.HashMap<>();
+        opened(stack, book, false, PaneSpec.shell("/home"));
+        assertEquals("sL", opened(stack, book, false, PaneSpec.linuxApp("org.x.app", "App")));
+        // Turned on later, what stands stays as it was.
+        assertEquals("sL L", opened(stack, book, true, PaneSpec.linuxApp("org.x.app", "App")));
+    }
+
     // ---- new windows split where you are (ADR 0050) ----------------------------------------------
 
     @Test
@@ -61,13 +146,6 @@ public class WindowsTest {
         Windows.Arranged a = Windows.arrange(open(1), PHONE);
         assertRect(at(a, 1), 0, 0, W, H);
         assertEquals(1, a.windows.size());
-    }
-
-    @Test
-    public void theSecondSplitsItIntoTwoRows() {
-        Windows.Arranged a = Windows.arrange(open(1, 2), PHONE);
-        assertRect(at(a, 1), 0, 0, W, 396);
-        assertRect(at(a, 2), 0, 404, W, H);
     }
 
     @Test
@@ -283,10 +361,27 @@ public class WindowsTest {
     }
 
     @Test
-    public void aPaneSharingItsWindowAndAPaneOutsideTheWindowsHaveNoLanding() {
-        assertEquals(Windows.NONE, Windows.landingAfterClose(open(1, 2), 2));
+    public void aPaneSharingItsWindowLandsInItTheNextOneElseTheOneBefore() {
+        Windows.State state = Windows.focus(Windows.newWindow(open(1, 2, 3), 4), 2);
+        assertEquals(3, Windows.landingAfterClose(state, 2));
+        assertEquals("not the window beside it", 2, Windows.landingAfterClose(state, 3));
+    }
+
+    @Test
+    public void aPaneOutsideTheWindowsAndTheOnlyPaneHaveNoLanding() {
         assertEquals(Windows.NONE, Windows.landingAfterClose(threeWindows(), 99));
         assertEquals(Windows.NONE, Windows.landingAfterClose(open(1), 1));
+    }
+
+    @Test
+    public void aFloatGoneLandsOnTheTileBeforeItWhileItsWindowShowsElseTheOneInFront() {
+        // [1] [2] [3], the row at its start, 2 focused before the Float.
+        Windows.State state = Windows.focus(threeWindows(), 1);
+        Windows.Metrics wide = new Windows.Metrics(1000f, 800f, GAP, 1f, 0f, 0f);
+        assertEquals("two windows show", 2, wide.shown());
+        assertEquals("both in view: the one used last", 2, Windows.landingUnderFloat(state, 2, wide));
+        assertEquals("one in view: that one", 1, Windows.landingUnderFloat(state, 2, PHONE));
+        assertEquals("nothing remembered", 1, Windows.landingUnderFloat(state, Windows.NONE, wide));
     }
 
     @Test
@@ -377,89 +472,88 @@ public class WindowsTest {
         assertEquals(504f, a.windows.get(1).left, EPS);
     }
 
+    /** Panes 2 and 3 side by side in one window: the gap between them is its outermost. */
+    private static Windows.State halves() {
+        return Windows.split(open(2), 2, 3, true, PHONE);
+    }
+
     // ---- push resize -------------------------------------------------------------------------------
 
     @Test
     public void pushingOutwardGrowsTheAnchoredPaneAndItsWindowMatesSlideAtTheirOwnSize() {
-        Windows.State state = open(1, 2, 3);
+        Windows.State state = halves();
         // The edge between the bottom panes, dragged right: bottom left is behind the finger.
         Windows.Edge edge = Windows.edgeBetween(state, 2, 3, PHONE);
         assertNotNull(edge);
         Windows.Drag drag = Windows.beginDrag(state, edge, 1, PHONE);
         Windows.State pushed = drag.to(60f);
         Windows.Arranged a = Windows.arrange(pushed, PHONE);
-        assertRect(at(a, 2), 0, 404, 256, H);
+        assertRect(at(a, 2), 0, 0, 256, H);
         // Bottom right keeps its size, slides right and is clipped at the window's edge.
-        assertRect(at(a, 3), 264, 404, 460, H);
+        assertRect(at(a, 3), 264, 0, 460, H);
         assertEquals(W, a.windows.get(0).right, EPS);
         // Back to home undoes it.
         Windows.Arranged home = Windows.arrange(drag.to(0f), PHONE);
-        assertRect(at(home, 3), 204, 404, W, H);
+        assertRect(at(home, 3), 204, 0, W, H);
     }
 
     @Test
     public void pastHomeTheAnchoredPaneShrinksAndItsNeighbourGrowsAndHomeMovesThere() {
-        Windows.State state = open(1, 2, 3);
+        Windows.State state = halves();
         Windows.Drag drag = Windows.beginDrag(state, Windows.edgeBetween(state, 2, 3, PHONE), 1, PHONE);
         Windows.State shrunk = drag.to(-50f);
         Windows.Arranged a = Windows.arrange(shrunk, PHONE);
-        assertRect(at(a, 2), 0, 404, 146, H);
-        assertRect(at(a, 3), 154, 404, W, H);
+        assertRect(at(a, 2), 0, 0, 146, H);
+        assertRect(at(a, 3), 154, 0, W, H);
         // A double tap undoes pushes only: the new home stays.
         Windows.Arranged after = Windows.arrange(Windows.unpush(shrunk, Windows.edgeBetween(shrunk, 2, 3, PHONE)), PHONE);
-        assertRect(at(after, 2), 0, 404, 146, H);
+        assertRect(at(after, 2), 0, 0, 146, H);
     }
 
     @Test
     public void fitPanesScalesEveryWindowsPushedPanesBackInsideKeepingTheirProportions() {
-        Windows.State state = Windows.beginDrag(open(1, 2, 3), Windows.edgeBetween(open(1, 2, 3), 2, 3, PHONE), 1,
-            PHONE).to(60f);
+        Windows.State state = pushedAndLifted(halves(), 2, 3, 1, 60f);
         state = Windows.split(Windows.newWindow(state, 4), 4, 5, false, PHONE);
-        state = Windows.beginDrag(state, Windows.edgeBetween(state, 4, 5, PHONE), 1, PHONE).to(100f);
+        state = pushedAndLifted(state, 4, 5, 1, 100f);
         Windows.Arranged pushed = Windows.arrange(state, PHONE);
         assertTrue("pushed past its window", at(pushed, 3).right > W);
         assertTrue("pushed past its window", at(pushed, 5).bottom > H);
+        assertSame("the switch off: the pushes stand", state, Windows.fit(state, PHONE));
 
-        Windows.Arranged fit = Windows.arrange(Windows.fit(state, PHONE), PHONE);
-        // Bottom left was 256 and bottom right 196 (452 for 392 of room): both scaled by 392/452.
-        assertRect(at(fit, 2), 0, 404, 222.02f, H);
-        assertRect(at(fit, 3), 230.02f, 404, W, H);
-        // The second window: 4 above 5, 4 pushed 100 down. Both stay inside its box.
-        for (long id : new long[] {4, 5}) {
-            Windows.Placed p = at(fit, id);
-            Windows.Box box = fit.windows.get(1);
-            assertTrue(p.left >= box.left - EPS && p.right <= box.right + EPS);
-            assertTrue(p.top >= box.top - EPS && p.bottom <= box.bottom + EPS);
-        }
-        assertTrue("the grown pane stays the bigger one",
-            at(fit, 4).bottom - at(fit, 4).top > at(fit, 5).bottom - at(fit, 5).top);
-        // Nested: 1 pushed down over the bottom row, whose 2 is pushed right over 3, in one window.
-        Windows.State nested = Windows.beginDrag(open(1, 2, 3), Windows.edgeBetween(open(1, 2, 3), 2, 3, PHONE), 1,
-            PHONE).to(60f);
-        nested = Windows.beginDrag(nested, Windows.edgeBetween(nested, 1, 2, PHONE), 1, PHONE).to(100f);
-        Windows.Arranged both = Windows.arrange(Windows.fit(nested, PHONE), PHONE);
-        for (long id : new long[] {1, 2, 3}) {
-            Windows.Placed p = at(both, id);
-            assertTrue("inside: " + id, p.left >= -EPS && p.right <= W + EPS && p.top >= -EPS && p.bottom <= H + EPS);
-        }
-        assertTrue(at(both, 2).right - at(both, 2).left > at(both, 3).right - at(both, 3).left);
-        // Nothing pushed: the same state back.
+        Windows.Arranged fit = Windows.arrange(Windows.fit(state, PHONE.withFits(true)), PHONE);
+        // Left was 256 and right 196 (452 for 392 of room): both scaled by 392/452.
+        assertRect(at(fit, 2), 0, 0, 222.02f, H);
+        assertRect(at(fit, 3), 230.02f, 0, W, H);
+        assertEquals(H, at(fit, 5).bottom, EPS);
+        assertTrue("the grown pane stays the bigger one", height(at(fit, 4)) > height(at(fit, 5)));
         Windows.State home = open(1, 2, 3);
-        assertSame(home, Windows.fit(home, PHONE));
+        assertSame(home, Windows.fit(home, PHONE.withFits(true)));
+    }
+
+    @Test
+    public void aPushAnOlderVersionLeftInsideAGridIsFittedWhateverTheSwitch() {
+        Windows.Node grid = new Windows.Split(false, 0.5f, 60f, 0f, false, new Windows.Leaf(1), new Windows.Leaf(2));
+        Windows.Node root = new Windows.Split(true, 0.5f, 0f, 0f, false, grid, new Windows.Leaf(3));
+        Windows.State saved = new Windows.State(java.util.Collections.singletonList(
+            new Windows.Window(root, new long[] {1})), 1, 0);
+        assertTrue(at(Windows.arrange(saved, PHONE), 2).right > W);
+        Windows.Arranged fit = Windows.arrange(Windows.fit(saved, PHONE), PHONE);
+        assertRect(at(fit, 1), 0, 0, 222.02f, 396);
+        assertRect(at(fit, 2), 230.02f, 0, W, 396);
     }
 
     @Test
     public void theFirstMovementPicksThePaneAndTheDragNeverSwitches() {
-        Windows.State state = open(1, 2, 3);
+        Windows.State state = halves();
         // Moving left first: bottom right is behind the finger and grows leftward.
         Windows.Drag drag = Windows.beginDrag(state, Windows.edgeBetween(state, 2, 3, PHONE), -1, PHONE);
         Windows.Arranged a = Windows.arrange(drag.to(-60f), PHONE);
-        assertRect(at(a, 3), 144, 404, W, H);
-        assertRect(at(a, 2), -60, 404, 136, H);
+        assertRect(at(a, 3), 144, 0, W, H);
+        assertRect(at(a, 2), -60, 0, 136, H);
         // Coming back right past home makes bottom right smaller: still the same pane.
         Windows.Arranged past = Windows.arrange(drag.to(40f), PHONE);
-        assertRect(at(past, 3), 244, 404, W, H);
-        assertRect(at(past, 2), 0, 404, 236, H);
+        assertRect(at(past, 3), 244, 0, W, H);
+        assertRect(at(past, 2), 0, 0, 236, H);
     }
 
     // ---- a later drag continues a push ---------------------------------------------------------
@@ -499,13 +593,13 @@ public class WindowsTest {
 
     @Test
     public void aLaterDragBackUndoesAPushToTheRightThenShrinksThePushedPane() {
-        Windows.State state = open(1, 2, 3);
+        Windows.State state = halves();
         assertContinues(pushedAndLifted(state, 2, 3, 1, 60f), 2, 3, false);
     }
 
     @Test
     public void aLaterDragContinuesAPushOfTheSecondPart() {
-        Windows.State state = open(1, 2, 3);
+        Windows.State state = halves();
         assertContinues(pushedAndLifted(state, 2, 3, -1, -60f), 3, 2, false);
     }
 
@@ -517,7 +611,7 @@ public class WindowsTest {
 
     @Test
     public void aDragOnAnUnpushedEdgeStillFollowsTheFirstMovement() {
-        Windows.State state = open(1, 2, 3);
+        Windows.State state = halves();
         Windows.Edge edge = Windows.edgeBetween(state, 2, 3, PHONE);
         assertTrue(Windows.beginDrag(state, edge, 1, PHONE).anchorsFirst());
         assertTrue(!Windows.beginDrag(state, edge, -1, PHONE).anchorsFirst());
@@ -525,7 +619,7 @@ public class WindowsTest {
 
     @Test
     public void aPushedPaneKeepsAtLeast28dpInView() {
-        Windows.State state = open(1, 2, 3);
+        Windows.State state = halves();
         Windows.Drag drag = Windows.beginDrag(state, Windows.edgeBetween(state, 2, 3, PHONE), 1, PHONE);
         Windows.Arranged a = Windows.arrange(drag.to(1000f), PHONE);
         assertEquals(W - 28f, at(a, 3).left, EPS);
@@ -543,11 +637,11 @@ public class WindowsTest {
 
     @Test
     public void focusingAPushedPaneBringsItInAndPushesTheOtherOffTheOppositeSide() {
-        Windows.State state = open(1, 2, 3);
+        Windows.State state = halves();
         Windows.State pushed = Windows.beginDrag(state, Windows.edgeBetween(state, 2, 3, PHONE), 1, PHONE).to(60f);
         Windows.Arranged a = Windows.arrange(Windows.focus(pushed, 3), PHONE);
-        assertRect(at(a, 3), 204, 404, W, H);
-        assertRect(at(a, 2), -60, 404, 196, H);
+        assertRect(at(a, 3), 204, 0, W, H);
+        assertRect(at(a, 2), -60, 0, 196, H);
     }
 
     @Test
@@ -556,7 +650,7 @@ public class WindowsTest {
         Windows.Arranged a = Windows.arrange(state, PHONE);
         assertEquals(2, a.edges.size());
         for (Windows.Edge e : a.edges) assertTrue(e.atHome);
-        Windows.State pushed = Windows.beginDrag(state, Windows.edgeBetween(state, 2, 3, PHONE), 1, PHONE).to(30f);
+        Windows.State pushed = Windows.beginDrag(state, Windows.edgeBetween(state, 1, 2, PHONE), 1, PHONE).to(30f);
         boolean anyPushed = false;
         for (Windows.Edge e : Windows.arrange(pushed, PHONE).edges) anyPushed |= !e.atHome;
         assertTrue(anyPushed);
@@ -736,12 +830,6 @@ public class WindowsTest {
     // ---- keys and the pane menu ----------------------------------------------------------------
 
     @Test
-    public void removingAWindowLetsItsNeighbourTakeItsSpace() {
-        Windows.Arranged a = Windows.arrange(Windows.remove(open(1, 2, 3), 2), PHONE);
-        assertRect(at(a, 3), 0, 404, W, H);
-    }
-
-    @Test
     public void aMoveSidewaysSwapsTwoPanesPlaces() {
         Windows.Arranged a = Windows.arrange(Windows.swap(open(1, 2, 3), 2, 3), PHONE);
         assertRect(at(a, 3), 0, 404, 196, H);
@@ -796,7 +884,7 @@ public class WindowsTest {
 
     @Test
     public void eachWindowsMiniatureIsItsRealShapeAtHome() {
-        Windows.State pushed = Windows.beginDrag(open(1, 2, 3, 4), Windows.edgeBetween(open(1, 2, 3, 4), 2, 3, PHONE), 1, PHONE)
+        Windows.State pushed = Windows.beginDrag(open(1, 2, 3, 4), Windows.edgeBetween(open(1, 2, 3, 4), 1, 2, PHONE), 1, PHONE)
             .to(80f);
         List<Windows.Shape> shapes = Windows.shapes(pushed, PHONE);
         assertEquals(2, shapes.size());
@@ -911,14 +999,6 @@ public class WindowsTest {
     }
 
     @Test
-    public void framedWindowsKeepTheTilesGapBetweenThem() {
-        Windows.State state = Windows.newWindow(open(1), 2);
-        Windows.Arranged a = Windows.arrange(state, PHONE);
-        assertEquals(W + GAP, at(a, 2).left, EPS);
-        assertFalse(Windows.bareWindows(state, PHONE)[1]);
-    }
-
-    @Test
     public void aWideViewShowingTwoWindowsKeepsThemFramed() {
         Windows.Metrics wide = new Windows.Metrics(2000f, 800f, GAP, 1f, 0f, 0f);
         assertTrue(Windows.windowsShown(2000f, 1f, GAP) > 1);
@@ -973,5 +1053,106 @@ public class WindowsTest {
         assertEquals(shortened.placements.get(1), shown.placements.get(1));
         assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {false, false}, BARE, k));
         assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {true, false}, PHONE, k));
+    }
+
+    /** Four panes in a grid (1 and 2 over 3 and 4) above pane 5. */
+    static Windows.State gridOverOne() {
+        Windows.State state = Windows.split(open(1), 1, 5, false, PHONE);
+        state = Windows.split(state, 1, 2, true, PHONE);
+        state = Windows.split(state, 1, 3, false, PHONE);
+        return Windows.split(state, 2, 4, false, PHONE);
+    }
+
+    private static float height(Windows.Placed p) {
+        return p.bottom - p.top;
+    }
+
+    private static Windows.Drag dragOf(Windows.State state, long a, long b, Windows.Metrics metrics) {
+        return Windows.beginDrag(state, Windows.edgeBetween(state, a, b, metrics), 1, metrics);
+    }
+
+    @Test
+    public void aBorderInsideAGridMovesSpaceBetweenItsTwoPanesAlone() {
+        Windows.State state = gridOverOne();
+        Windows.Arranged before = Windows.arrange(state, PHONE);
+        for (float travel : new float[] {60f, -60f}) {
+            Windows.State moved = dragOf(state, 2, 4, PHONE).to(travel);
+            Windows.Arranged after = Windows.arrange(moved, PHONE);
+            assertEquals(height(at(before, 2)) + travel, height(at(after, 2)), EPS);
+            assertEquals(height(at(before, 4)) - travel, height(at(after, 4)), EPS);
+            assertEquals("4 still ends with the grid", at(before, 4).bottom, at(after, 4).bottom, EPS);
+            for (long id : new long[] {1, 3, 5}) {
+                Windows.Placed p = at(before, id);
+                assertRect(at(after, id), p.left, p.top, p.right, p.bottom);
+            }
+            Windows.Arranged back = Windows.arrange(dragOf(moved, 2, 4, PHONE).to(-travel), PHONE);
+            assertEquals("dragged back, as it was", at(before, 4).top, at(back, 4).top, EPS);
+        }
+    }
+
+    @Test
+    public void aTradeStopsWhereAPaneOnEitherSideIsAtItsLeast() {
+        Windows.Metrics metrics = PHONE.withMinimum(0f, 70f);
+        // Pane 4 is two panes, 4 over 6: both keep their least.
+        Windows.State state = Windows.split(gridOverOne(), 4, 6, false, PHONE);
+        Windows.Drag drag = dragOf(state, 2, 4, metrics);
+        Windows.Arranged far = Windows.arrange(drag.to(5000f), metrics);
+        assertEquals(70f, height(at(far, 4)), EPS);
+        assertEquals(70f, height(at(far, 6)), EPS);
+        assertEquals(70f, height(at(Windows.arrange(drag.to(-5000f), metrics), 2)), EPS);
+    }
+
+    @Test
+    public void aTradeInATightGridStillMovesBothWays() {
+        Windows.State state = gridOverOne();
+        Windows.Drag drag = dragOf(state, 2, 4, PHONE.withMinimum(0f, 300f));
+        assertTrue(drag.maxTravel() > 20f);
+        assertTrue(drag.minTravel() < -20f);
+    }
+
+    @Test
+    public void withFitPanesOnTheOutermostBorderTradesTooAndNothingLeavesTheWindow() {
+        Windows.State state = gridOverOne();
+        Windows.Placed big = at(Windows.arrange(state, PHONE), 5);
+        Windows.Placed off = at(Windows.arrange(dragOf(state, 4, 5, PHONE).to(100f), PHONE), 5);
+        assertEquals("off: pushed at its own size", height(big), height(off), EPS);
+        Windows.Metrics fits = PHONE.withFits(true);
+        Windows.Placed on = at(Windows.arrange(dragOf(state, 4, 5, fits).to(100f), fits), 5);
+        assertRect(on, big.left, big.top + 100f, big.right, H);
+    }
+
+    @Test
+    public void aGapPushedOffItsWindowHasNoHandle() {
+        Windows.State state = Windows.split(gridOverOne(), 5, 6, false, PHONE);
+        Windows.Drag drag = dragOf(state, 4, 5, PHONE);
+        Windows.Edge hidden = Windows.edgeBetween(drag.to(drag.maxTravel()), 5, 6, PHONE);
+        assertTrue("the gap was pushed out of the window", hidden.handleY() > hidden.clip.bottom);
+        assertEquals(0f, hidden.shownLength(), EPS);
+    }
+
+    @Test
+    public void aGapPushedUnderTheWindowBesideTakesNoFinger() {
+        // Two windows in view: 2 beside 3 over nothing, 3 split again, and 4 in the window to the right.
+        Windows.Metrics wide = new Windows.Metrics(1000f, 800f, GAP, 1f, 0f, 0f);
+        Windows.State state = Windows.split(open(2), 2, 3, true, wide);
+        state = Windows.newWindow(Windows.split(state, 3, 6, true, wide), 4);
+        Windows.Drag drag = dragOf(state, 2, 3, wide);
+        state = drag.to(drag.maxTravel());
+        Windows.Arranged pushed = Windows.arrange(state, wide);
+        Windows.Edge hidden = Windows.edgeBetween(state, 3, 6, wide);
+        assertTrue("under the window beside", hidden.handleX() > at(pushed, 4).left);
+        TilingInput.Zone zone = TilingInput.edgeZoneAt(hidden.handleX(), 400f, 1000f, -50f, 850f,
+            0f, 0f, 1000f, 800f, pushed.edges, 0f, 24f);
+        assertTrue(zone.kind != TilingInput.Zone.Kind.EDGE);
+    }
+
+    @Test public void aRoomThatPassesTurnsNoWindow() {
+        Windows.Metrics wide = new Windows.Metrics(410f, 400f, GAP, 1f, 0f, 0f);
+        Windows.Metrics searching = new Windows.Metrics(410f, 460f, GAP, 1f, 0f, 0f);
+        assertTrue(wide.wide());
+        assertFalse("tall enough to turn by itself", searching.wide());
+        assertTrue(searching.withPassing(60f).withFits(true).wide());
+        assertFalse("taken away, it turns none either",
+            new Windows.Metrics(410f, 380f, GAP, 1f, 0f, 0f).withPassing(-60f).wide());
     }
 }

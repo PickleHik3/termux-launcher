@@ -60,6 +60,14 @@ public class PaneHeaderAccessTest {
         assertTrue("the last tab's virtual bounds stop at the pill", last.right <= Math.round(strip.pillBox().left));
     }
 
+    /** Typing with no pane to hear it moves Android's focus to a pane's frame, which drew a grey film over it. */
+    @Test public void theKeyboardsFocusOnAPaneGreysNothing() {
+        View host = new View(ApplicationProvider.getApplicationContext());
+        new PaneHeaderAccess(host, () -> null);
+        assertTrue(host.isFocusable());
+        assertFalse(host.getDefaultFocusHighlightEnabled());
+    }
+
     @Test public void selectedNonLastTabStaysTappableWhenOverflowing() {
         TilingTabStrip strip = strip(240, 8, 7);
         Rect tab = new Rect();

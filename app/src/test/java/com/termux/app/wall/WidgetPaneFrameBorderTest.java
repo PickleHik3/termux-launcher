@@ -68,13 +68,6 @@ public class WidgetPaneFrameBorderTest {
         assertEquals("no slab", View.GONE, glass.getVisibility());
     }
 
-    @Test
-    public void withNeitherTheGlassNorTheBorderThePageWearsNothing() {
-        WidgetPaneFrame page = page(activity());
-        page.applyStyle(new Style(false, false));
-        assertNull(page.getForeground());
-    }
-
     /** A style with nothing but the two switches and a radius. */
     private static final class Style implements PaneSurfaceStyle {
         private final boolean mGlass;

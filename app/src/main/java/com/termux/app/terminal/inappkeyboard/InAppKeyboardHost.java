@@ -56,16 +56,22 @@ public interface InAppKeyboardHost extends HostActions {
 
     TerminalView getTerminalView();
 
+    /**
+     * Leaves Android's key focus with the display's window when that is the one in front, so a
+     * hardware key and Back reach it while this keyboard is up; false when it is the terminal's.
+     */
+    default boolean keepKeysWithDisplay() { return false; }
+
     TerminalSession getCurrentSession();
 
     /** Re-run the pre-in-app-keyboard soft-input policy exactly once after disabling the feature. */
     void restoreLegacySoftKeyboardState();
 
-    /** Allows stable IME insets after an activity-owned external text-input request. */
-    default void onExternalTextInputStarted() {}
-
-    /** Drops any late IME snapshot after the external text-input surface closes. */
-    default void onExternalTextInputEnded() {}
+    /**
+     * An activity-owned text field takes the phone's keyboard, which allows stable IME insets, or
+     * is done with it, which drops any late IME snapshot.
+     */
+    default void onExternalTextInput(boolean active) {}
 
     /** Execute a view mutation on the activity main thread. */
     void runOnMain(Runnable runnable);

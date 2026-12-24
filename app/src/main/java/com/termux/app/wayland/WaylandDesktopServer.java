@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.x11.ProotDistro;
+import com.termux.app.x11.X11LinuxAppRunner;
 import com.termux.shared.termux.TermuxConstants;
 
 import java.io.File;
@@ -13,9 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The X server of a whole desktop under Wayland Display: a rootful Xwayland, a client of the
@@ -34,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *       notice; nothing waits on it beyond that.</li>
  *   <li>It dies with the host: it is the host's Wayland client, and Xwayland exits when its
  *       compositor connection goes. It dies with the desktop: a watcher started beside it ends it
- *       within {@link #WATCH_PERIOD_S} seconds of the desktop's process going. The window's close
+ *       within a second or so of the desktop's process going. The window's close
  *       ends it too (Xwayland exits when its toplevel is closed), and the same watcher then ends
  *       the desktop, whose own sweep ends everything it left ({@link #startBlock}).</li>
  * </ul>
@@ -96,8 +95,6 @@ public final class WaylandDesktopServer {
     static final String READY_STEP_S = "0.1";
     /** How long the session is given to end after its server went: steps of {@link #READY_STEP_S} (10 s). */
     static final int END_STEPS = 100;
-    /** How often the watcher looks whether the desktop is still there, in seconds. */
-    static final int WATCH_PERIOD_S = 2;
 
     /**
      * The {@code WAYLAND_DISPLAY} an app or desktop kept off Wayland is given: set, and empty.
@@ -122,9 +119,6 @@ public final class WaylandDesktopServer {
     /** The DPI X toolkits take as scale 1, and the cursor size at scale 1 ({@code xscale.rs}). */
     static final int BASE_DPI = 96;
     static final int BASE_CURSOR_SIZE = 24;
-
-    /** Each running desktop's name by its display number, for the window's tab. */
-    private static final Map<Integer, String> NAMES = new ConcurrentHashMap<>();
 
     private WaylandDesktopServer() {}
 
@@ -360,15 +354,17 @@ public final class WaylandDesktopServer {
      * The shell lines that start the desktop's server and wait for it, for the session script
      * after its output goes to the session log and its pid is written down, before the desktop:
      * <ul>
-     *   <li>the server, with {@code WAYLAND_DISPLAY} for itself only, writing its display to a
-     *       file through {@code -displayfd 3} once its screen is up;</li>
+     *   <li>the watcher, whose child the server is, with {@code WAYLAND_DISPLAY} for itself only,
+     *       writing its display to a file through {@code -displayfd 3} once its screen is up;</li>
      *   <li>the bounded wait for that file, ending at once if the server exits; on no answer, the
      *       server is ended and the script exits with {@link #EXIT_NO_SCREEN};</li>
-     *   <li>the watcher, which ends the server once the session's process ({@code $$}, which the
-     *       script becomes) is gone, and the session once the server is gone: closing the window
-     *       ends Xwayland, and the desktop, which never reaps it, would otherwise run on (#391).
-     *       A zombie counts as gone. The session is asked to end, then killed after
-     *       {@link #END_STEPS} x {@link #READY_STEP_S} seconds; its own sweep then ends the rest
+     *   <li>what the watcher does for as long as the desktop runs: it ends the server once the
+     *       session's process ({@code $$}, which the script becomes) is gone, and the session once
+     *       the server is gone: closing the window ends Xwayland, and the desktop would otherwise
+     *       run on (#391). It waits for both, and never looks: a {@code sleep} every two seconds
+     *       took more CPU than the whole resting desktop (19 ms a start on pong). A session that is
+     *       a zombie counts as gone. It is asked to end, then killed after {@link #END_STEPS} x
+     *       {@link #READY_STEP_S} seconds; its own sweep then ends the rest
      *       ({@code X11LinuxAppRunner.SESSION_END_BLOCK});</li>
      *   <li>{@code Xft.dpi} for {@code scale} merged into the server's resources, when {@code xrdb}
      *       is installed;</li>
@@ -384,11 +380,31 @@ public final class WaylandDesktopServer {
         String ready = ProotDistro.singleQuote(readyPath(display));
         StringBuilder b = new StringBuilder();
         b.append("tl_desktop_ready=").append(ready).append('\n');
-        b.append("rm -f \"$tl_desktop_ready\"\n");
-        b.append("WAYLAND_DISPLAY=").append(ProotDistro.singleQuote(waylandSocket)).append(' ')
+        // There from the start, and empty: gone later means the script below has read it.
+        b.append("true > \"$tl_desktop_ready\" || exit ").append(EXIT_NO_SCREEN).append('\n');
+        b.append("tl_live() { { read -r tl_s < \"/proc/$1/stat\"; } 2>/dev/null || return 1;")
+            .append(" case \"$tl_s\" in *') Z '*) return 1;; esac; }\n");
+        b.append("(WAYLAND_DISPLAY=").append(ProotDistro.singleQuote(waylandSocket)).append(' ')
             .append(ProotDistro.singleQuote(xwayland));
         for (String arg : serverArgs(display, width, height)) b.append(' ').append(arg);
         b.append(" -displayfd 3 3>\"$tl_desktop_ready\" &\n");
+        b.append("tl_desktop_x=$!\n");
+        // Told to end (the server never answered): the server goes, the script says why.
+        b.append("trap 'kill \"$tl_desktop_x\" 2>/dev/null; exit' TERM\n");
+        b.append('(').append(X11LinuxAppRunner.SESSION_END_WAIT);
+        b.append("kill \"$tl_desktop_x\" 2>/dev/null) &\n");
+        b.append("wait \"$tl_desktop_x\"\n");
+        // Gone before its screen was up: the wait below sees this shell go, and the script says so.
+        b.append("[ -e \"$tl_desktop_ready\" ] && [ ! -s \"$tl_desktop_ready\" ] && exit\n");
+        b.append("if tl_live $$; then\n");
+        b.append("kill $$ 2>/dev/null\n");
+        b.append("tl_desktop_n=0\n");
+        b.append("while tl_live $$ && [ \"$tl_desktop_n\" -lt ").append(END_STEPS).append(" ]; do\n");
+        b.append("sleep ").append(READY_STEP_S).append('\n');
+        b.append("tl_desktop_n=$((tl_desktop_n+1))\n");
+        b.append("done\n");
+        b.append("tl_live $$ && kill -9 $$ 2>/dev/null\n");
+        b.append("fi) &\n");
         b.append("tl_desktop_x=$!\n");
         b.append("tl_desktop_n=0\n");
         b.append("while [ ! -s \"$tl_desktop_ready\" ] && kill -0 \"$tl_desktop_x\" 2>/dev/null")
@@ -403,20 +419,6 @@ public final class WaylandDesktopServer {
         b.append("exit ").append(EXIT_NO_SCREEN).append('\n');
         b.append("fi\n");
         b.append("rm -f \"$tl_desktop_ready\"\n");
-        b.append("tl_live() { { read -r tl_s < \"/proc/$1/stat\"; } 2>/dev/null || return 1;")
-            .append(" case \"$tl_s\" in *') Z '*) return 1;; esac; }\n");
-        b.append("(while tl_live $$ && tl_live \"$tl_desktop_x\"; do sleep ").append(WATCH_PERIOD_S)
-            .append("; done\n");
-        b.append("kill \"$tl_desktop_x\" 2>/dev/null\n");
-        b.append("if tl_live $$; then\n");
-        b.append("kill $$ 2>/dev/null\n");
-        b.append("tl_desktop_n=0\n");
-        b.append("while tl_live $$ && [ \"$tl_desktop_n\" -lt ").append(END_STEPS).append(" ]; do\n");
-        b.append("sleep ").append(READY_STEP_S).append('\n');
-        b.append("tl_desktop_n=$((tl_desktop_n+1))\n");
-        b.append("done\n");
-        b.append("tl_live $$ && kill -9 $$ 2>/dev/null\n");
-        b.append("fi) &\n");
         b.append("if command -v xrdb >/dev/null 2>&1; then\n");
         b.append("echo 'Xft.dpi: ").append(xftDpi(scale)).append("' | DISPLAY=:").append(display)
             .append(" xrdb -nocpp -merge\n");
@@ -425,16 +427,6 @@ public final class WaylandDesktopServer {
             .append(NO_WAYLAND_DISPLAY).append('\n');
         b.append("unset tl_desktop_ready tl_desktop_n\n");
         return b.toString();
-    }
-
-    /** The desktop {@code name} runs on {@code display}: its window's tab shows that name. */
-    public static void named(int display, @NonNull String name) {
-        NAMES.put(display, name);
-    }
-
-    /** The desktop on {@code display} ended. */
-    public static void forget(int display) {
-        NAMES.remove(display);
     }
 
     /**
@@ -446,33 +438,5 @@ public final class WaylandDesktopServer {
         return title != null && title.length() > ROOTFUL_TITLE_PREFIX.length()
             && title.startsWith(ROOTFUL_TITLE_PREFIX)
             && Character.isDigit(title.charAt(ROOTFUL_TITLE_PREFIX.length()));
-    }
-
-    /** Whether {@code title} is a running desktop's server window. */
-    public static boolean isDesktopWindow(@Nullable String title) {
-        String named = tabTitle(title);
-        return named != null && !named.equals(title);
-    }
-
-    /** {@code title}, or the running desktop's name when it is that desktop's server window. */
-    @Nullable
-    public static String tabTitle(@Nullable String title) {
-        return tabTitle(title, NAMES);
-    }
-
-    /**
-     * {@code title}, or {@code names}' entry for its display when it is a rootful Xwayland's title
-     * ({@link #ROOTFUL_TITLE_PREFIX} and the number, anything after the number allowed). Pure.
-     */
-    @Nullable
-    static String tabTitle(@Nullable String title, @NonNull Map<Integer, String> names) {
-        if (title == null || !title.startsWith(ROOTFUL_TITLE_PREFIX)) return title;
-        int start = ROOTFUL_TITLE_PREFIX.length();
-        int end = start;
-        while (end < title.length() && Character.isDigit(title.charAt(end))) end++;
-        int display = number(title.substring(start, end));
-        if (display < 0) return title;
-        String name = names.get(display);
-        return name == null ? title : name;
     }
 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_card_graphics_name">Graphismes des applis Linux</string>
+    <string name="setup_card_graphics_step">Installer les pilotes graphiques</string>
+    <string name="setup_card_graphics_installing">Téléchargement des pilotes graphiques pour les applis Linux en arrière-plan. Vous pouvez continuer à utiliser le téléphone.</string>
+    <string name="setup_card_graphics_installing_size">Téléchargement des pilotes graphiques pour les applis Linux (%1$s) en arrière-plan. Vous pouvez continuer à utiliser le téléphone.</string>
+    <string name="setup_card_graphics_waiting">S’installe bientôt tout seul.</string>
+    <string name="setup_card_graphics_mismatch">Attend une mise à jour compatible avec le paquet graphique installé.</string>
+    <string name="setup_card_graphics_done">Les applis Linux utilisent le GPU du téléphone.</string>
+    <string name="setup_card_graphics_failed">Impossible d’installer les pilotes graphiques. Configurer les applis Linux peut le faire.</string>
+</resources>

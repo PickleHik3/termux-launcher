@@ -54,7 +54,8 @@ import java.util.UUID;
  * a Home folder), and an app rested on a pin and let go there goes into it as a folder. An app
  * dragged out of a dock folder's popup carries on here the same way ({@link DockFolderDeck}): onto
  * the deck or a pin it leaves the folder, onto Home it moves there, onto Remove it leaves with an
- * Undo, and let go where nothing takes it, it stays in the folder.
+ * Undo, and let go where nothing takes it, it stays in the folder. A Frequent app is carried as a
+ * copy: the deck or a pin takes it as a new pin, Home as an icon, and anywhere else nothing changes.
  *
  * <p>Every change is a command to the one {@link ItemWriter} (over the dock's pin store, through
  * {@link LegacyItemBackend}), named by item id, and the bar reads the store back at once. A change
@@ -79,6 +80,8 @@ final class DeckCarry implements DockFolderDeck {
     private boolean mBackOnDeck;
     /** Home was following the icon when it was let go: a refusal there is Home's to explain. */
     private boolean mHomeHad;
+    /** The carried app is a copy of one of the Frequent apps: it has no pin or folder to leave. */
+    private boolean mCopied;
     /** The dock folder the carried app was dragged out of, or null for a pin lifted off the deck. */
     @Nullable private String mMemberFolder;
     @Nullable private ItemWriter mWriter;
@@ -248,8 +251,41 @@ final class DeckCarry implements DockFolderDeck {
         };
     }
 
+    /**
+     * Carries a copy of frequent app {@code index}, held and moved, on {@link #lift}'s terms. It has
+     * no targets of its own: its menu hides it, or uninstalls it.
+     */
+    boolean liftFrequent(int index, @NonNull Drawable picture, int sizePx, float dx, float dy,
+                         float rawX, float rawY) {
+        IconCarry previous = mCarry;
+        if (previous != null && previous.isEnded()) previous.land();
+        else if (previous != null) end(rawX, rawY, true);
+        LauncherAppEntry entry = mView.frequentEntry(index);
+        if (entry == null) return false;
+        HomeAppDrop drop = new HomeAppDrop(entry.appRef, entry.label == null ? "" : entry.label, picture, sizePx);
+        mHost.dismissAppMenu();
+        IconCarry carry = new IconCarry(mView, LiftDropPolicy.Item.FREQUENT_APP, drop,
+            LiftDropPolicy.targetsFor(LiftDropPolicy.Item.FREQUENT_APP, false), mCarryHost);
+        mCarry = carry;
+        mDrop = drop;
+        mLifted = null;
+        mLiftedApp = entry.appRef;
+        mCopied = true;
+        mCanceled = false;
+        mBackOnDeck = false;
+        mHomeHad = false;
+        mView.beginFrequentLift(index);
+        if (!carry.begin(picture, sizePx, dx, dy, rawX, rawY)) {
+            clear();
+            mView.endDeckCarry();
+            return false;
+        }
+        return true;
+    }
+
     private void clear() {
         mMemberFolder = null;
+        mCopied = false;
         mCarry = null;
         mDrop = null;
         mLifted = null;
@@ -274,9 +310,9 @@ final class DeckCarry implements DockFolderDeck {
         }
 
         @Override public boolean dropOnDock(float rawX, float rawY) {
-            if (mMemberFolder != null) {
+            if (mMemberFolder != null || mCopied) {
                 // Out of a folder: the deck takes it as an app carried in (insert, merge), which
-                // takes it out of the folder there.
+                // takes it out of the folder there. A frequent app is one more pin.
                 AppRef member = mLiftedApp;
                 if (member == null) return false;
                 Payload app = new Payload.App(member);
@@ -299,10 +335,6 @@ final class DeckCarry implements DockFolderDeck {
             boolean moved = to >= 0 && lifted != null && moveTo(lifted, to);
             mBackOnDeck = !moved;
             return moved;
-        }
-
-        @Override public boolean targetBand(@NonNull Rect outOnScreen) {
-            return mHost.dropTargetBand(outOnScreen);
         }
 
         @Nullable @Override public TerminalDress.Source targetDress() {
@@ -351,6 +383,7 @@ final class DeckCarry implements DockFolderDeck {
         @Override public boolean returnPlace(@NonNull Rect outOnScreen) {
             // Out of a folder it goes back into the popup, which shows it again in place.
             if (mMemberFolder != null) return false;
+            if (mCopied) return mView.frequentPlaceOnScreen(outOnScreen);
             String lifted = mLifted;
             return lifted != null && mView.pinPlaceOnScreen(lifted, outOnScreen);
         }
@@ -472,13 +505,24 @@ final class DeckCarry implements DockFolderDeck {
     // ---- an app in a dock folder's popup -----------------------------------------------------------
 
     @Override
-    public void reorder(@NonNull String folderId, @NonNull AppRef app, int to) {
+    public void reorder(@NonNull String folderId, @NonNull AppRef app, @NonNull List<AppRef> shown) {
+        List<String> keys = new ArrayList<>(shown.size());
+        for (AppRef ref : shown) keys.add(ref.stableId());
+        int to = keys.indexOf(app.stableId());
+        if (to < 0) return;
         ItemWriter writer = writer();
-        writer.snapshot();
+        ItemSnapshot snapshot = writer.snapshot();
         int folder = backend().idOf(DeckPins.folderKey(folderId));
         int member = backend().idOf(memberKey(folderId, app));
         if (folder == 0 || member == 0) return;
-        done(writer.commit(new ItemCommand.Move(member, new Place.Folder(folder, to)),
+        // The rank is among every other member, those the popup leaves out too.
+        keys.remove(to);
+        List<String> others = new ArrayList<>();
+        for (LauncherItem other : snapshot.members(folder)) {
+            if (other.id != member) others.add(other.appKey());
+        }
+        int rank = DeckPins.rankOf(others, keys, to);
+        done(writer.commit(new ItemCommand.Move(member, new Place.Folder(folder, rank)),
             string(R.string.dock_item_moved)));
     }
 

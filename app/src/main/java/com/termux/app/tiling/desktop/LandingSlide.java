@@ -62,12 +62,39 @@ final class LandingSlide {
     @NonNull private final List<TilingDesktopView.PaneFrame> mFrames = new ArrayList<>();
     /** The placement each frame takes at the end; null for a frame laid out at its place already. */
     @NonNull private final List<ScrollingLayoutPolicy.Placement> mTargets = new ArrayList<>();
-    /** Per frame: from and to (left, top, width, height) and where it is laid out (left, top). */
+    /**
+     * Per frame: from and to (left, top, width, height), where it is laid out (left, top), how far
+     * its text is off its place at the start (x, y) and the end (y at 12, x at 15), how near its
+     * title bar is to a title line, from and to (13), and how much shows above its shell's grid of
+     * the lines that scrolled away, from and to (16); then how far outside it the glass's edge stands,
+     * from and to (18), the room its terminal has short of its top and bottom, from (20) and to (22),
+     * how much of itself it was shown at last ({@link #solid}, less 1, at 24), and the size under which
+     * it is see-through, from and to (25), 0 for one that neither opens nor closes.
+     */
     @NonNull private final List<float[]> mRects = new ArrayList<>();
+
+    /** How many numbers {@link #mRects} holds for a frame. */
+    private static final int WAY = 27;
+
+    /**
+     * Below this a pane opening from nothing or closing to it is see-through, the more the thinner:
+     * its lit edges run together there and would show as one bright bar.
+     */
+    static final float SOLID_FROM_DP = 48f;
+
+    /** How much of itself a pane {@code width} by {@code height} px shows at on its way, whole from {@code from} px, 0..1. */
+    private static float solid(float width, float height, float from) {
+        return from <= 0f ? 1f : Math.max(0f, Math.min(1f, Math.min(width, height) / from));
+    }
+
+    /** The size a pane that stands {@code width} by {@code height} px is whole from: at rest it always is. */
+    private float solidFrom(float width, float height) {
+        return Math.min(SOLID_FROM_DP * page.getResources().getDisplayMetrics().density, Math.min(width, height));
+    }
 
     /** The windows the page was given while the slide ran; applied when it ends. */
     @Nullable private List<Windows.Box> mBoxes;
-    @Nullable private Map<Long, Integer> mWindowOf;
+    @Nullable private Map<Long, Windows.Box> mClips;
     @Nullable private List<Windows.Edge> mEdges;
     private float mEdgeScaleY = 1f;
     @Nullable private ValueAnimator mAnimator;
@@ -79,13 +106,31 @@ final class LandingSlide {
     private boolean mEnded;
 
     /**
-     * A window turning bare or split (spec bare-single-window "Motion"): the frames slide as a
-     * drop's do, an opened pane out of the edge it shares, each frame's bare look and its text
-     * held where they stood until the single layout at the end ({@link #holdBare}).
+     * A window turning bare or split, or its panes taking new places ({@link PageShown#movesFrom}):
+     * the frames slide as a drop's do, an opened pane from {@link #openingFrom}, each with its text
+     * ({@link #step}) and its bare look held until the single layout at the end ({@link #holdBare}).
      */
     private final boolean mSplit;
-    /** Per frame held: what {@link TilingDesktopView.PaneFrame#setBare} takes at the end. */
-    @NonNull private final Map<TilingDesktopView.PaneFrame, Runnable> mBareAtEnd = new HashMap<>();
+    /** The frames held ({@link #holdBare}), each with the look it takes at the end. */
+    @NonNull private final Map<TilingDesktopView.PaneFrame, EndLook> mBareAtEnd = new HashMap<>();
+
+    /**
+     * The keyboard's move ({@code controlbar/KeyboardMove}) carries the frames, not a clock of this
+     * slide's own: {@link #rideTo} says how far, the finger's drag of the keyboard included, and
+     * {@link #finish} or {@link #turnBack} lands it. Each render on the way says again where the
+     * frames end.
+     */
+    private final boolean mRide;
+    /** A ride's terminals, per frame, null for a frame without one: their rows travel with the frame. */
+    @NonNull private final List<com.termux.view.TerminalView> mTexts = new ArrayList<>();
+    /** What a ride's gaps between panes were shortened by as it began. */
+    private final float mEdgeScaleFrom;
+
+    /** A ride on the keyboard's move over {@code page}; see {@link #mRide}. */
+    @NonNull
+    static LandingSlide ride(@NonNull TilingDesktopView.Page page, @NonNull Host host) {
+        return new LandingSlide(page, com.termux.app.tiling.TilingStack.NO_PANE, host, false, null, true);
+    }
 
     LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull Host host) {
         this(page, carried, host, false);
@@ -101,6 +146,14 @@ final class LandingSlide {
      */
     LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull Host host, boolean split,
                  @Nullable Map<TilingDesktopView.PaneFrame, float[]> from) {
+        this(page, carried, host, split, from, false);
+    }
+
+    private LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull Host host, boolean split,
+                         @Nullable Map<TilingDesktopView.PaneFrame, float[]> from, boolean ride) {
+        mRide = ride;
+        mEdgeScaleFrom = page.edgeScaleY();
+        mEdgeScaleY = mEdgeScaleFrom;
         this.page = page;
         mCarried = carried;
         mHost = host;
@@ -115,7 +168,8 @@ final class LandingSlide {
 
     /**
      * Each sliding frame's box as it stands now (left, top, width, height, on the page) and its
-     * text's shift (x, y), into {@code into}: what a slide that turns this one back starts from.
+     * text's shift (x, y) and what shows above it, into {@code into}: what a slide that turns this
+     * one back starts from.
      */
     void boxesNow(@NonNull Map<TilingDesktopView.PaneFrame, float[]> into) {
         for (int i = 0; i < mFrames.size(); i++) {
@@ -124,18 +178,26 @@ final class LandingSlide {
             float left = r[0] + (r[4] - r[0]) * mT;
             float top = r[1] + (r[5] - r[1]) * mT;
             float[] shift = new float[2];
+            float[] room = new float[2];
             frame.contentShift(shift);
+            frame.roomNow(room);
             into.put(frame, new float[] {left, top, r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT,
-                shift[0], shift[1]});
+                shift[0], shift[1], r[16] + (r[17] - r[16]) * mT, frame.edgeOut(), room[0], room[1],
+                r[25] + (r[26] - r[25]) * mT});
+        }
+        for (int i = 0; i < mLeaving.size(); i++) {
+            float[] r = mLeavingRects.get(i);
+            into.put(mLeaving.get(i), new float[] {r[0] + (r[4] - r[0]) * mT, r[1] + (r[5] - r[1]) * mT,
+                r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT, 0f, 0f, 0f, 0f, 0f, 0f, r[25]});
         }
     }
 
     /**
      * Turned back by the next split slide on the page: stops where it stands, every frame left in
-     * its box, laid out as it was and wearing its look; the next slide takes them from there, and
-     * the next render asks for each frame's look again.
+     * its box, laid out as it was and wearing its look; the next slide takes them from there, those
+     * of closed panes ({@code leaving}) too, and the next render asks for each frame's look again.
      */
-    void interrupt() {
+    void interrupt(@NonNull List<TilingDesktopView.PaneFrame> leaving) {
         if (mEnded) return;
         mEnded = true;
         page.removeCallbacks(mBackstop);
@@ -147,6 +209,9 @@ final class LandingSlide {
             slide.cancel();
         }
         mBareAtEnd.clear();
+        leaving.addAll(mLeaving);
+        mLeaving.clear();
+        mLeavingRects.clear();
     }
 
     /** Whether this slide moves a window turning bare or split, not a drop. */
@@ -154,19 +219,54 @@ final class LandingSlide {
         return mSplit;
     }
 
-    /**
-     * Whether {@code frame}'s change of look waits for the end: it slides as a split. {@code
-     * apply} is run then, after the frame is laid out at its new place.
-     */
-    boolean holdBare(@NonNull TilingDesktopView.PaneFrame frame, @NonNull Runnable apply) {
-        if (!mSplit || mEnded || !mFrames.contains(frame)) return false;
-        mBareAtEnd.put(frame, apply);
-        return true;
+    /** The look a frame takes when it lands. */
+    interface EndLook {
+        /** Takes it; the frame is laid out at its new place by then. */
+        void wear();
+
+        /** Where its text starts in the frame from then on, laid out {@code width} by {@code height}, into {@code out}. */
+        void textAt(int width, int height, @NonNull float[] out);
+
+        /** Whether it is a bare window's. */
+        boolean bare();
+
+        /** The room its terminal has then short of the frame's top and bottom, into {@code out}. */
+        void roomIn(@NonNull float[] out);
+
+        /** Whether it shows the lines that scrolled away above its grid, up to its top. */
+        boolean history();
     }
 
     /**
-     * The opened pane's box at the start: none wide or tall, on the edge its place shares with
-     * {@code other}'s (below it, a line along its top; beside it, one down its left; else its middle).
+     * Whether {@code frame}'s change to {@code look} waits for the end: it slides as a split. One
+     * that opens has none to keep: it is laid out as it will stand.
+     */
+    boolean holdBare(@NonNull TilingDesktopView.PaneFrame frame, @NonNull EndLook look) {
+        if (!mSplit || mEnded || frame == mCarriedFrame || !mFrames.contains(frame)) return false;
+        mBareAtEnd.put(frame, look);
+        return true;
+    }
+
+    /** The page's room narrows from a bare window's at the end: until then the frames slide in from its edges. */
+    private boolean mNarrowsAtEnd;
+
+    /** Whether the page keeps a bare window's room until this slide, armed for this render, ends. */
+    boolean holdBareRoom() {
+        if (!mSplit || !recording()) return false;
+        mNarrowsAtEnd = true;
+        return true;
+    }
+
+    /** The page took another room meanwhile: it stays as it is when this ends. */
+    void roomTaken() {
+        mNarrowsAtEnd = false;
+    }
+
+    /**
+     * The opened pane's box at the start: none wide or tall, on the edge of its place away from the
+     * pane it was split off, {@code other}. That pane's edge leaves the same line, so the two part
+     * as one: what the first gives up the second has taken, and nothing behind them shows between or
+     * beside them on the way. With none beside it, from its middle.
      */
     @NonNull
     static float[] openingFrom(@NonNull float[] place, @NonNull float[] other) {
@@ -174,18 +274,230 @@ final class LandingSlide {
         float top = place[1];
         float right = place[2];
         float bottom = place[3];
-        if (top >= other[3] - 1f) return new float[] {left, top, right, top};
-        if (bottom <= other[1] + 1f) return new float[] {left, bottom, right, bottom};
-        if (left >= other[2] - 1f) return new float[] {left, top, left, bottom};
-        if (right <= other[0] + 1f) return new float[] {right, top, right, bottom};
+        if (top >= other[3] - 1f) return new float[] {left, bottom, right, bottom};
+        if (bottom <= other[1] + 1f) return new float[] {left, top, right, top};
+        if (left >= other[2] - 1f) return new float[] {right, top, right, bottom};
+        if (right <= other[0] + 1f) return new float[] {left, top, left, bottom};
         float x = (left + right) / 2f;
         float y = (top + bottom) / 2f;
         return new float[] {x, y, x, y};
     }
 
-    /** Whether the slide still records what the render places: armed and not yet started. */
+    /**
+     * The frames of the panes this split's render took from the window, and the way of each, as
+     * {@link #mRects}: they stay for the slide, closing as a split opens ({@link #openingFrom}).
+     */
+    @NonNull private final List<TilingDesktopView.PaneFrame> mLeaving = new ArrayList<>();
+    @NonNull private final List<float[]> mLeavingRects = new ArrayList<>();
+
+    /** {@code frame}'s pane left the window in this render: its frame goes with the slide; false when it does not. */
+    boolean leave(@NonNull TilingDesktopView.PaneFrame frame) {
+        if (!mSplit || !recording() || !(frame.getLayoutParams() instanceof android.widget.FrameLayout.LayoutParams)) {
+            return false;
+        }
+        mLeaving.add(frame);
+        return true;
+    }
+
+    /**
+     * Every pane that left goes to the edge away from the frame that takes its room, whose own edge
+     * follows it there. One whose room no frame here takes is let go at once.
+     */
+    private void startLeaving() {
+        for (int i = mLeaving.size() - 1; i >= 0; i--) {
+            TilingDesktopView.PaneFrame frame = mLeaving.get(i);
+            android.widget.FrameLayout.LayoutParams lp =
+                (android.widget.FrameLayout.LayoutParams) frame.getLayoutParams();
+            float[] from = mFrom == null ? null : mFrom.get(frame);
+            float[] r = new float[WAY];
+            r[0] = from == null ? lp.leftMargin : from[0];
+            r[1] = from == null ? lp.topMargin : from[1];
+            r[2] = from == null ? lp.width : from[2];
+            r[3] = from == null ? lp.height : from[3];
+            // One that was still opening, or closing already, goes on as see-through as it was.
+            r[25] = r[26] = from == null || from[10] == 0f ? solidFrom(r[2], r[3]) : from[10];
+            r[8] = lp.leftMargin;
+            r[9] = lp.topMargin;
+            int taker = mostOver(r[0], r[1], r[0] + r[2], r[1] + r[3], 4, -1);
+            if (taker < 0) {
+                mLeaving.remove(i);
+                page.letGo(frame);
+                continue;
+            }
+            float[] t = mRects.get(taker);
+            float[] to = openingFrom(new float[] {r[0], r[1], r[0] + r[2], r[1] + r[3]},
+                new float[] {t[0], t[1], t[0] + t[2], t[1] + t[3]});
+            r[4] = to[0];
+            r[5] = to[1];
+            r[6] = to[2] - to[0];
+            r[7] = to[3] - to[1];
+            prepare(frame, r);
+            frame.leaveBeside(mFrames.get(taker));
+            frame.setWindowBox(null, null);
+            mLeavingRects.add(0, r);
+            box(frame, r, 0f);
+        }
+    }
+
+    /**
+     * The frame that covers the most of the place given, where it starts ({@code from} 0) or ends
+     * (4, as {@link #mRects} holds them), {@code but} one; -1 when none covers any.
+     */
+    private int mostOver(float left, float top, float right, float bottom, int from, int but) {
+        int most = -1;
+        float area = 0f;
+        for (int i = 0; i < mFrames.size(); i++) {
+            float[] r = mRects.get(i);
+            float wide = Math.min(right, r[from] + r[from + 2]) - Math.max(left, r[from]);
+            float high = Math.min(bottom, r[from + 1] + r[from + 3]) - Math.max(top, r[from + 1]);
+            if (i == but || wide <= 0f || high <= 0f || wide * high <= area) continue;
+            area = wide * high;
+            most = i;
+        }
+        return most;
+    }
+
+    private void letLeavingGo() {
+        for (TilingDesktopView.PaneFrame frame : mLeaving) page.letGo(frame);
+        mLeaving.clear();
+        mLeavingRects.clear();
+    }
+
+    /** Whether the slide still records what the render places: armed and not yet started, a ride to its end. */
     boolean recording() {
-        return !mStarted && !mEnded;
+        return (mRide || !mStarted) && !mEnded;
+    }
+
+    /** Whether the keyboard's move carries this slide ({@link #ride}). */
+    boolean rides() {
+        return mRide;
+    }
+
+    /** The keyboard has gone {@code share} (0 to 1) of its way: every frame stands as far along its own. */
+    void rideTo(float share) {
+        if (mEnded || share == mT) return;
+        mT = share;
+        for (int i = 0; i < mFrames.size(); i++) rideStep(i);
+        if (!mFrames.isEmpty()) page.showEdgesAt(edgeScaleNow());
+    }
+
+    /** What the gaps between the panes are shortened by where the ride stands. */
+    float edgeScaleNow() {
+        return mEdgeScaleFrom + (mEdgeScaleY - mEdgeScaleFrom) * mT;
+    }
+
+    /**
+     * Frame {@code at} as far along as the ride: its box, and its text with it. The rows are drawn
+     * once, where they stand at the end the frame is laid out for, and the text's frame is moved by
+     * what is left of the way, so no row and no terminal effect is worked out again before the ride
+     * lands.
+     */
+    private void rideStep(int at) {
+        float[] r = mRects.get(at);
+        step(mFrames.get(at), r, mT);
+        com.termux.view.TerminalView text = mTexts.get(at);
+        if (text == null) return;
+        int change = Math.round(r[7] - r[3]);
+        boolean grows = change > 0;
+        com.termux.app.terminal.PaneContentFrame carried = textFrame(text);
+        text.setTravelDisplacement(change, carried == null ? mT : grows ? 1f : 0f);
+        if (carried != null) carried.carryTo(text.travelDisplacementFor(change) * (grows ? mT - 1f : mT));
+    }
+
+    /** Frame {@code at}'s rows drawn where they are at {@code t} (0 or 1), and their frame in its place. */
+    private void landText(int at, float t) {
+        com.termux.view.TerminalView text = mTexts.get(at);
+        if (text == null) return;
+        float[] r = mRects.get(at);
+        text.setTravelDisplacement(Math.round(r[7] - r[3]), t);
+        com.termux.app.terminal.PaneContentFrame carried = textFrame(text);
+        if (carried != null) carried.endCarry();
+    }
+
+    /** What holds {@code text} and its effect, beside the pane's glass; null for a terminal without one. */
+    @Nullable
+    private static com.termux.app.terminal.PaneContentFrame textFrame(@NonNull com.termux.view.TerminalView text) {
+        android.view.ViewParent parent = text.getParent();
+        return parent instanceof com.termux.app.terminal.PaneContentFrame
+            ? (com.termux.app.terminal.PaneContentFrame) parent : null;
+    }
+
+    /** The keyboard went back where it came from: so do the frames, laid out as they were. */
+    void turnBack() {
+        if (mEnded) return;
+        mEnded = true;
+        for (int i = 0; i < mFrames.size(); i++) {
+            float[] r = mRects.get(i);
+            mFrames.get(i).clearDragBox();
+            TilingDesktopView.placeAt(mFrames.get(i), r[0], r[1], r[0] + r[2], r[1] + r[3]);
+            landText(i, 0f);
+        }
+        settleTexts();
+        page.showEdgesAt(mEdgeScaleFrom);
+        mHost.slideEnded(this);
+    }
+
+    /**
+     * The rows stop travelling with the terminal's one resize, which lands them where they are
+     * drawn; one whose size did not change after all lets go here, behind that resize.
+     */
+    private void settleTexts() {
+        for (com.termux.view.TerminalView text : mTexts) {
+            if (text != null) text.post(() -> text.settleTravelDisplacement(false));
+        }
+    }
+
+    /**
+     * A ride's {@link #take}: a frame that grows is laid out at its end at once, under the held
+     * terminal grid, and shown at the size it had, so what comes into view is its own; one that
+     * shrinks is laid out as it lands. Either way each is laid out once.
+     */
+    private void takeRiding(@NonNull TilingDesktopView.PaneFrame frame,
+                            @NonNull ScrollingLayoutPolicy.Placement target, boolean created) {
+        ViewGroup.LayoutParams lp = frame.getLayoutParams();
+        int at = mFrames.indexOf(frame);
+        if (created || !(lp instanceof android.widget.FrameLayout.LayoutParams)) {
+            frame.place(target);
+            return;
+        }
+        android.widget.FrameLayout.LayoutParams params = (android.widget.FrameLayout.LayoutParams) lp;
+        float[] r;
+        if (at >= 0) {
+            r = mRects.get(at);
+        } else {
+            r = new float[WAY];
+            r[0] = params.leftMargin;
+            r[1] = params.topMargin;
+            r[2] = params.width;
+            r[3] = params.height;
+        }
+        // Whole pixels, as the layout takes them.
+        r[4] = Math.round(target.left);
+        r[5] = Math.round(target.top);
+        r[6] = Math.round(target.right) - r[4];
+        r[7] = Math.round(target.bottom) - r[5];
+        if (at < 0) {
+            if (r[0] == r[4] && r[1] == r[5] && r[2] == r[6] && r[3] == r[7]) {
+                frame.place(target);
+                return;
+            }
+            at = mFrames.size();
+            mFrames.add(frame);
+            mRects.add(r);
+            mTargets.add(target);
+            com.termux.view.TerminalView text = frame.terminal();
+            mTexts.add(text);
+            // Where the rows stand now, ahead of the layout below.
+            if (text != null) text.beginTravelDisplacement();
+        }
+        boolean grows = r[7] > r[3];
+        if (grows) frame.place(target);
+        mTargets.set(at, grows ? null : target);
+        r[8] = params.leftMargin;
+        r[9] = params.topMargin;
+        prepare(frame, r);
+        frame.setWindowBox(null, null);
+        rideStep(at);
     }
 
     boolean ended() {
@@ -204,6 +516,10 @@ final class LandingSlide {
      */
     void take(@NonNull TilingDesktopView.PaneFrame frame, long id, @NonNull ScrollingLayoutPolicy.Placement target,
               boolean created) {
+        if (mRide) {
+            takeRiding(frame, target, created);
+            return;
+        }
         int at = mFrames.indexOf(frame);
         if (at >= 0) {
             // Placed again by a later render before the start (the mode's exit): the newest target is the end.
@@ -224,7 +540,7 @@ final class LandingSlide {
             return;
         }
         android.widget.FrameLayout.LayoutParams params = (android.widget.FrameLayout.LayoutParams) lp;
-        float[] r = new float[12];
+        float[] r = new float[WAY];
         // The carried pane starts where it is laid out until start() gives it the pill.
         r[0] = params.leftMargin;
         r[1] = params.topMargin;
@@ -245,11 +561,22 @@ final class LandingSlide {
             r[3] = from[3];
             r[10] = from[4];
             r[11] = from[5];
+            r[13] = frame.nearLine();
+            r[16] = from[6];
+            r[25] = from[10];
         }
+        if (mSplit && carried && r[25] == 0f) r[25] = solidFrom(r[6], r[7]);
+        // Split again as it opens, a pane may end smaller than it was to be: whole there all the same.
+        r[26] = Math.min(r[25], solidFrom(r[6], r[7]));
+        r[18] = r[19] = from == null ? frame.edgeOut() : from[7];
+        float[] room = new float[2];
+        frame.roomNow(room);
+        r[20] = r[22] = from == null ? room[0] : from[8];
+        r[21] = r[23] = from == null ? room[1] : from[9];
         if (!carried && Math.abs(r[0] - r[4]) < 0.5f && Math.abs(r[1] - r[5]) < 0.5f && Math.abs(r[2] - r[6]) < 0.5f
             && Math.abs(r[3] - r[7]) < 0.5f) {
             frame.place(target);
-            if (from != null) frame.setContentShift(0f, 0f);
+            if (from != null) frame.restContent();
             return;
         }
         mFrames.add(frame);
@@ -257,15 +584,16 @@ final class LandingSlide {
         mTargets.add(created ? null : target);
         mRects.add(r);
         prepare(frame, r);
-        frame.setWindowBox(null);
+        frame.setWindowBox(null, null);
         step(frame, r, 0f);
     }
 
     /** The most {@code frame}'s box grows past its laid-out bounds on the way: how far its glass records. */
-    private static void prepare(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r) {
+    private void prepare(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r) {
         ViewGroup.LayoutParams lp = frame.getLayoutParams();
         float reach = Math.max(Math.max(r[2], r[6]) - lp.width, Math.max(r[3], r[7]) - lp.height);
-        frame.prepareDragBox(Math.round(Math.max(0f, reach)));
+        // A ride moves each picture as it is, worked out once (rideStep).
+        frame.prepareDragBox(Math.round(Math.max(0f, reach)), !mRide);
     }
 
     /** {@code frame} is taken over by something that moves it itself (a keyboard cover): it stands at its end at once. */
@@ -273,22 +601,25 @@ final class LandingSlide {
         int at = mFrames.indexOf(frame);
         if (at < 0) return;
         ScrollingLayoutPolicy.Placement target = mTargets.get(at);
+        showSolid(frame, mRects.get(at), 1f);
+        if (mRide) landText(at, 1f);
         mFrames.remove(at);
+        if (mRide) mTexts.remove(at);
         mTargets.remove(at);
         mRects.remove(at);
         if (frame == mCarriedFrame) mCarriedFrame = null;
         if (target != null) frame.place(target);
         else frame.clearDragBox();
-        if (mSplit) frame.setContentShift(0f, 0f);
-        Runnable bare = mBareAtEnd.remove(frame);
-        if (bare != null) bare.run();
+        EndLook look = mBareAtEnd.remove(frame);
+        if (look != null) look.wear();
+        if (!mRide) frame.restContent();
     }
 
     /** The page's windows as the render set them; held back so a frame on its way is not cut by its new window. */
-    void holdWindows(@NonNull List<Windows.Box> boxes, @NonNull Map<Long, Integer> windowOf,
+    void holdWindows(@NonNull List<Windows.Box> boxes, @NonNull Map<Long, Windows.Box> clips,
                      @NonNull List<Windows.Edge> edges, float edgeScaleY) {
         mBoxes = boxes;
-        mWindowOf = windowOf;
+        mClips = clips;
         mEdges = edges;
         mEdgeScaleY = edgeScaleY;
     }
@@ -300,6 +631,7 @@ final class LandingSlide {
      */
     void start(@Nullable float[] pill) {
         if (mEnded) return;
+        startLeaving();
         mStarted = true;
         if (mFrames.isEmpty()) {
             finish();
@@ -307,7 +639,7 @@ final class LandingSlide {
         }
         TilingDesktopView.PaneFrame carried = mCarriedFrame;
         int at = carried == null ? -1 : mFrames.indexOf(carried);
-        if (mSplit && at >= 0) pill = openingFrom(target(at), otherTarget(at));
+        if (mSplit && at >= 0) pill = openingFrom(target(at), target(splitFrom(at)));
         if (pill != null && at >= 0) {
             float[] r = mRects.get(at);
             r[0] = pill[0];
@@ -317,14 +649,16 @@ final class LandingSlide {
             prepare(carried, r);
             step(carried, r, 0f);
         }
+        for (int i = 0; i < mFrames.size(); i++) aimText(i);
         page.setHandlesShown(false);
         ValueAnimator slide = ValueAnimator.ofFloat(0f, 1f);
-        slide.setDuration(StackMotion.MOVE_MS);
+        slide.setDuration(StackMotion.moveMs(page.getContext()));
         slide.setInterpolator(new PathInterpolator(StackMotion.EASE[0], StackMotion.EASE[1], StackMotion.EASE[2],
             StackMotion.EASE[3]));
         slide.addUpdateListener(a -> {
             float t = (float) a.getAnimatedValue();
             for (int i = 0; i < mFrames.size(); i++) step(mFrames.get(i), mRects.get(i), t);
+            for (int i = 0; i < mLeaving.size(); i++) box(mLeaving.get(i), mLeavingRects.get(i), t);
         });
         slide.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
@@ -334,7 +668,54 @@ final class LandingSlide {
         });
         mAnimator = slide;
         slide.start();
-        page.postDelayed(mBackstop, backstopMs(animatorScale()));
+        page.postDelayed(mBackstop, backstopMs(animatorScale()
+            * com.termux.app.AnimationSpeed.multiplier(page.getContext())));
+    }
+
+    /**
+     * Where frame {@code at}'s text goes in it on the way: to its place there once it is laid out at
+     * its end, in the look it takes then. A shell's rows go where its one resize, at the end, puts
+     * them: the last line stays in a pane that shrinks, and one that grows shows the lines above.
+     * The dropped pane, laid out where it was picked up, shows them there from the start.
+     */
+    private void aimText(int at) {
+        TilingDesktopView.PaneFrame frame = mFrames.get(at);
+        // A split's opened pane is laid out as it will stand.
+        if (mRide || mSplit && frame == mCarriedFrame) return;
+        float[] r = mRects.get(at);
+        EndLook look = mBareAtEnd.get(frame);
+        if (look != null) {
+            r[13] = frame.nearLine();
+            r[14] = look.bare() ? 1f : 0f;
+        }
+        ViewGroup.LayoutParams laid = frame.getLayoutParams();
+        float[] now = new float[3];
+        float[] end = new float[3];
+        frame.textAt(laid.width, laid.height, now);
+        int width = Math.round(r[6]);
+        int height = Math.round(r[7]);
+        if (look != null) look.textAt(width, height, end);
+        else frame.textAt(width, height, end);
+        r[15] = end[0] - now[0];
+        // A drop's new look may size the shell as it begins: only what is left from there.
+        float rows = end[2] - now[2];
+        r[12] = end[1] - now[1] + rows;
+        // Where a bare window shows them they go on up to its top; elsewhere the grid is the first.
+        boolean history = look == null ? frame.historyBand() : look.history();
+        r[17] = rows <= 0f ? 0f : history ? end[1] + rows : rows;
+        if (frame == mCarriedFrame) {
+            r[10] = r[15];
+            r[11] = r[12];
+            r[16] = r[17];
+        }
+        // A drop's frames took their looks as it began.
+        if (!mSplit) return;
+        r[19] = (look == null ? frame.bare() : look.bare()) ? 1f : 0f;
+        float[] room = new float[2];
+        if (look != null) look.roomIn(room);
+        else frame.roomLaid(room);
+        r[22] = room[0];
+        r[23] = room[1];
     }
 
     /** Ends the slide where it is going: every frame laid out at its new place, the windows and handles back. */
@@ -354,15 +735,20 @@ final class LandingSlide {
             ScrollingLayoutPolicy.Placement target = mTargets.get(i);
             if (target != null) frame.place(target);
             else frame.clearDragBox();
-            if (mSplit) frame.setContentShift(0f, 0f);
-            Runnable bare = mBareAtEnd.remove(frame);
-            if (bare != null) bare.run();
+            showSolid(frame, mRects.get(i), 1f);
+            if (mRide) landText(i, 1f);
+            EndLook look = mBareAtEnd.remove(frame);
+            if (look != null) look.wear();
+            if (!mRide) frame.restContent();
         }
-        page.setHandlesShown(true);
+        letLeavingGo();
+        if (mNarrowsAtEnd) page.setViewport(false, false);
+        if (mRide) settleTexts();
+        else page.setHandlesShown(true);
         List<Windows.Box> boxes = mBoxes;
-        Map<Long, Integer> windowOf = mWindowOf;
+        Map<Long, Windows.Box> clips = mClips;
         List<Windows.Edge> edges = mEdges;
-        if (boxes != null && windowOf != null && edges != null) page.setWindows(boxes, windowOf, edges, mEdgeScaleY);
+        if (boxes != null && clips != null && edges != null) page.setWindows(boxes, clips, edges, mEdgeScaleY);
         mHost.slideEnded(this);
     }
 
@@ -392,24 +778,55 @@ final class LandingSlide {
         return new float[] {r[4], r[5], r[4] + r[6], r[5] + r[7]};
     }
 
-    /** The end place of the first frame other than {@code at}; {@code at}'s own when it slides alone. */
-    @NonNull
-    private float[] otherTarget(int at) {
-        for (int i = 0; i < mFrames.size(); i++) if (i != at) return target(i);
-        return target(at);
+    /** The frame the pane at {@code at} was split off: the one that stood where it ends; {@code at} when none did. */
+    private int splitFrom(int at) {
+        float[] place = target(at);
+        int stood = mostOver(place[0], place[1], place[2], place[3], 0, at);
+        return stood < 0 ? at : stood;
+    }
+
+    /**
+     * {@code frame} shown {@code t} along its way {@code r}, its edges on whole px: between two, the
+     * ground beside what the frame holds would leave a line there.
+     */
+    private void box(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float t) {
+        int left = leftAt(r, t);
+        int top = topAt(r, t);
+        int right = Math.round(r[0] + r[2] + (r[4] + r[6] - r[0] - r[2]) * t);
+        int bottom = Math.round(r[1] + r[3] + (r[5] + r[7] - r[1] - r[3]) * t);
+        frame.setDragBox(left - r[8], top - r[9], right - left, bottom - top);
+        if (r[25] > 0f) showSolid(frame, r, solid(right - left, bottom - top, r[25] + (r[26] - r[25]) * t));
+    }
+
+    private static void showSolid(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float share) {
+        if (share == 1f && r[24] == 0f) return;
+        // Set each time: the render a slide takes over in shows every pane whole again.
+        r[24] = share - 1f;
+        frame.setAlpha(share);
+    }
+
+    private static int leftAt(@NonNull float[] r, float t) {
+        return Math.round(r[0] + (r[4] - r[0]) * t);
+    }
+
+    private static int topAt(@NonNull float[] r, float t) {
+        return Math.round(r[1] + (r[5] - r[1]) * t);
     }
 
     private void step(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float t) {
         mT = t;
-        float left = r[0] + (r[4] - r[0]) * t;
-        float top = r[1] + (r[5] - r[1]) * t;
-        float width = r[2] + (r[6] - r[2]) * t;
-        float height = r[3] + (r[7] - r[3]) * t;
-        frame.setDragBox(left - r[8], top - r[9], width, height);
-        // A split holds the text where it stood while the window forms round it. A frame still
-        // bare does not: its pane draws its glass, and held back it would leave the box's edge bare.
-        if (mSplit && frame != mCarriedFrame && !frame.bare()) {
-            frame.setContentShift(r[0] - left + r[10], r[1] - top + r[11]);
+        // The edge first: the box's corner rounds with it.
+        if (r[18] != r[19]) frame.setEdgeOut(r[18] + (r[19] - r[18]) * t);
+        box(frame, r, t);
+        // The text goes with its frame, and what it keeps clear of there (a title bar, the top row
+        // a bare pane reaches under, round corners) changes on the way: it lands where the layout
+        // will have it.
+        if (mRide || mSplit && frame == mCarriedFrame) return;
+        frame.setContentShift(Math.round(r[10] + (r[15] - r[10]) * t), Math.round(r[11] + (r[12] - r[11]) * t));
+        if (mSplit) {
+            if (frame.setNearLine(r[13] + (r[14] - r[13]) * t)) page.barMoved();
+            frame.setPictureRoom(Math.round(r[20] + (r[22] - r[20]) * t), Math.round(r[21] + (r[23] - r[21]) * t));
         }
+        frame.showLinesAbove(Math.round(Math.max(r[16], r[17])), Math.round(r[16] + (r[17] - r[16]) * t));
     }
 }

@@ -5,6 +5,8 @@
 repeat 5
 swipe 850 700 150 700 300
 sleep 1
+lands
 swipe 150 400 850 400 300
 sleep 1
+lands
 end

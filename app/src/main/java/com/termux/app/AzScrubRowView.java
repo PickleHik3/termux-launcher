@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -136,8 +137,6 @@ public final class AzScrubRowView extends AppCompatTextView {
      * rim, which is where the row stands once the user orders it outside the letters.
      */
     private boolean previewTrackOutward;
-    /** Touchable air beside the letters, on the side away from the rim the bar stands on. */
-    private int crownPaddingPx;
     /**
      * True while the letters are not what the finger is choosing — it has climbed off this row and
      * is picking an icon out of the apps row, which ticks for itself.
@@ -208,6 +207,30 @@ public final class AzScrubRowView extends AppCompatTextView {
         invalidate();
     }
 
+    /** The letters' size of their own, 1 for full: the side Dock's ({@code RailSize}). */
+    private float mLetterScale = 1f;
+    /** How far the wave carries them, 1 for full: the columns beside them stand closer on a smaller side Dock. */
+    private float mLiftScale = 1f;
+
+    /**
+     * Draws the letters at {@code size} of their size, lifted {@code lift} as far under a finger.
+     * Redraws only: it is told while the Dock is laid out.
+     */
+    public void setLetterScale(float size, float lift) {
+        if (size == mLetterScale && lift == mLiftScale) return;
+        mLetterScale = size;
+        mLiftScale = lift;
+        invalidate();
+    }
+
+    private float liftPx() {
+        return dp(ScrubWave.LIFT_DP) * mLiftScale;
+    }
+
+    private float letterSizePx() {
+        return getTextSize() * mLetterScale;
+    }
+
     @NonNull
     public Edge barEdge() {
         return barEdge;
@@ -218,38 +241,23 @@ public final class AzScrubRowView extends AppCompatTextView {
         return barEdge.isOnSide();
     }
 
-    /**
-     * Air over the letters, as padding on the side away from the rim the bar stands on: the dock's
-     * row wears it when no apps row stands above it, so the letters are not hard under the glass's
-     * top edge. Like the chin it stays inside the bar and takes a touch like the rest.
-     */
-    public void setCrownPaddingPx(int paddingPx) {
-        int crown = Math.max(0, paddingPx);
-        if (crown == crownPaddingPx)
-            return;
-        crownPaddingPx = crown;
-        applyEdgePadding();
-        invalidate();
-    }
-
-    /** The 1dp of air the letters keep, plus the chin and the crown, on the bar's two sides. */
+    /** The 1dp of air the letters keep on the bar's two sides, plus the chin on its own. */
     private void applyEdgePadding() {
         int air = dp(1);
         int chin = air + chinPaddingPx;
-        int crown = air + crownPaddingPx;
         switch (barEdge) {
             case TOP:
-                setPadding(0, chin, 0, crown);
+                setPadding(0, chin, 0, air);
                 break;
             case LEFT:
-                setPadding(chin, 0, crown, 0);
+                setPadding(chin, 0, air, 0);
                 break;
             case RIGHT:
-                setPadding(crown, 0, chin, 0);
+                setPadding(air, 0, chin, 0);
                 break;
             case BOTTOM:
             default:
-                setPadding(0, crown, 0, chin);
+                setPadding(0, air, 0, chin);
                 break;
         }
     }
@@ -266,9 +274,9 @@ public final class AzScrubRowView extends AppCompatTextView {
         previewTrackOutward = outward;
     }
 
-    /** The band the letters are drawn in: the bar's thickness without the chin and crown beside them. */
+    /** The band the letters are drawn in: the bar's thickness without the chin beside them. */
     public int letterBandThicknessPx() {
-        return Math.max(0, (isVerticalBar() ? getWidth() : getHeight()) - chinPaddingPx - crownPaddingPx);
+        return Math.max(0, (isVerticalBar() ? getWidth() : getHeight()) - chinPaddingPx);
     }
 
     private int dp(int value) {
@@ -377,12 +385,12 @@ public final class AzScrubRowView extends AppCompatTextView {
         int focusColor = resolveFocusLetterColor();
         refreshHalos(baseColor, focusColor);
         letterPaint.setColor(baseColor);
-        float baseTextSize = getTextSize();
+        float baseTextSize = letterSizePx();
         letterPaint.setTextSize(baseTextSize);
         float trackLength = letterTrackLengthPx();
         float slot = letterSlotSizePx();
         float anchorAlong = activeTouchAlong < 0f ? (trackLength * 0.5f) : activeTouchAlong;
-        float waveAmplitude = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK ? 0f : (dp(ScrubWave.LIFT_DP) * waveStrength);
+        float waveAmplitude = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK ? 0f : (liftPx() * waveStrength);
         int activeIndex = resolveActiveIndex(anchorAlong);
         boolean hasInlineFocus = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK
             && waveStrength > 0.01f
@@ -482,7 +490,7 @@ public final class AzScrubRowView extends AppCompatTextView {
 
     /** The fold for the track as it stands, kept while track, glyphs and text size stay the same. */
     private com.termux.app.launcher.az.AzFold.Plan foldPlan(float trackLength) {
-        float readPitch = getTextSize() * com.termux.app.launcher.az.AzFold.PITCH_EM;
+        float readPitch = letterSizePx() * com.termux.app.launcher.az.AzFold.PITCH_EM;
         if (foldPlanCache == null || foldPlanTrack != trackLength || foldPlanPitch != readPitch
             || foldPlanCount != visibleLetters.length) {
             foldPlanCache = com.termux.app.launcher.az.AzFold.plan(trackLength, visibleLetters.length, 1, readPitch);
@@ -751,13 +759,17 @@ public final class AzScrubRowView extends AppCompatTextView {
         invalidate();
     }
 
-    public void getLetterFocusBoundsOnScreen(char letter, @NonNull RectF out) {
+    /**
+     * The middle of {@code letter} as it is drawn now, on screen. Read from the glyph, not from its
+     * glass: the glass is cut to the bar, and a held letter is lifted out of the bar.
+     *
+     * @return false before the bar is laid out, with {@code out} left as it was
+     */
+    public boolean getLetterCentreOnScreen(char letter, @NonNull PointF out) {
         LetterVisualMetrics metrics = new LetterVisualMetrics();
-        if (getLetterVisualMetricsOnScreen(letter, metrics)) {
-            out.set(metrics.glassBoundsRaw);
-        } else {
-            out.setEmpty();
-        }
+        if (!getLetterVisualMetricsOnScreen(letter, metrics)) return false;
+        out.set(metrics.centerRawX, metrics.glyphBoundsRaw.centerY());
+        return true;
     }
 
     public boolean getLetterVisualMetricsOnScreen(char letter, @NonNull LetterVisualMetrics out) {
@@ -784,12 +796,12 @@ public final class AzScrubRowView extends AppCompatTextView {
         float envelope = ScrubWave.envelope(distance);
         float waveLift = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK
             ? 0f
-            : ScrubWave.lift(envelope) * (dp(ScrubWave.LIFT_DP) * waveStrength);
+            : ScrubWave.lift(envelope) * (liftPx() * waveStrength);
         if (activeFocus && interactionMode != InteractionMode.INLINE_EMPHASIS_TRACK) {
             waveLift *= ScrubWave.FOCUS_LIFT_GAIN;
             waveLift = Math.max(waveLift, dp(6));
         }
-        float baseTextSize = getTextSize();
+        float baseTextSize = letterSizePx();
         float scale = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK
             ? (activeFocus ? 1.14f : 1f)
             : (1f + (0.34f * envelope * waveStrength));
@@ -921,7 +933,6 @@ public final class AzScrubRowView extends AppCompatTextView {
                 if (interactionMode == InteractionMode.WAVE_TRACK) {
                     lockedInlineLetter = null;
                 }
-                com.termux.app.window.WindowLayers.raiseWithin(this);
                 invalidate();
                 long now = event.getEventTime();
                 boolean isDoubleTap = (now - lastTapUpTimeMs) <= doubleTapTimeoutMs
@@ -1075,11 +1086,6 @@ public final class AzScrubRowView extends AppCompatTextView {
         }
         interactionRenderActive = active;
         setLayerType(active ? LAYER_TYPE_NONE : LAYER_TYPE_HARDWARE, null);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            float z = dp(active ? 46 : 24);
-            setElevation(z);
-            setTranslationZ(z);
-        }
     }
 
     private char pickLetter(float alongPx, boolean applyHysteresis) {

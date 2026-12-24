@@ -6,6 +6,7 @@ import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.RectF;
 import android.util.AttributeSet;
+import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -31,11 +32,10 @@ public class BottomInsetFrameLayout extends FrameLayout implements LiveBackdrop.
     @Nullable private View mReachingColumn;
     private int mReachingColumnPx;
     /**
-     * Edit mode's miniature ({@link #setContentTransform}): the children drawn under this matrix
-     * and touches mapped back through its inverse; null while the shell stands at full size.
+     * Edit mode's miniature ({@link #setContentTransform}): the children drawn under this matrix;
+     * null while the shell stands at full size.
      */
     @Nullable private Matrix mContent;
-    @NonNull private final Matrix mContentInverse = new Matrix();
     /** Where the children are drawn under {@link #mContent}, in this view's own coordinates. */
     @NonNull private final RectF mContentBounds = new RectF();
     private float mContentRadiusPx;
@@ -43,10 +43,14 @@ public class BottomInsetFrameLayout extends FrameLayout implements LiveBackdrop.
     private boolean mSavedClipToOutline;
     /** The gesture began outside the miniature: none of it is the shell's. */
     private boolean mOutsideContent;
-    /** Who hears the miniature's presses that do not travel; null lets every press through. */
-    @Nullable private MiniaturePresses mPresses;
-    /** The press held back from the children until it travels, in this view's px; null when none is. */
-    @Nullable private MotionEvent mHeldDown;
+    /** Who hears a tap on the miniature; null for no one. */
+    @Nullable private MiniatureTap mTap;
+    /** The finger down on the miniature has neither travelled nor been joined by another: its lift is a tap. */
+    private boolean mMayTap;
+    /** The gesture now on the shell began at full size, and the children have it. */
+    private boolean mChildrenHear;
+    private float mTapDownX;
+    private float mTapDownY;
     private final ViewOutlineProvider mContentOutline = new ViewOutlineProvider() {
         @Override
         public void getOutline(View view, Outline outline) {
@@ -187,10 +191,11 @@ public class BottomInsetFrameLayout extends FrameLayout implements LiveBackdrop.
     /**
      * Draws the children scaled by {@code scale} about ({@code pivotX}, {@code pivotY}) of this
      * view, then moved by {@code translationX} and {@code translationY}, clipped to a rounded rect
-     * of {@code radiusPx} round what they cover; touches are mapped back, so every view inside
-     * still reads its own unscaled coordinates (and {@code getLocationOnScreen} stays unscaled:
-     * edit mode's miniature maps between the two in one place). A touch that begins outside the
-     * miniature is not the shell's. Only the container's own display list is recorded again.
+     * of {@code radiusPx} round what they cover. Every view inside still reads its own unscaled
+     * coordinates ({@code getLocationOnScreen} too: edit mode's miniature maps between the two in
+     * one place). A touch that begins outside the miniature is not the shell's, and one on it
+     * reaches no view inside ({@link MiniatureTap}). Only the container's own display list is
+     * recorded again.
      */
     public void setContentTransform(float scale, float pivotX, float pivotY, float translationX,
                                     float translationY, float radiusPx) {
@@ -203,7 +208,6 @@ public class BottomInsetFrameLayout extends FrameLayout implements LiveBackdrop.
         }
         mContent.setScale(scale, scale, pivotX, pivotY);
         mContent.postTranslate(translationX, translationY);
-        mContent.invert(mContentInverse);
         mContentBounds.set(0f, 0f, getWidth(), getHeight());
         mContent.mapRect(mContentBounds);
         mContentRadiusPx = radiusPx;
@@ -213,35 +217,22 @@ public class BottomInsetFrameLayout extends FrameLayout implements LiveBackdrop.
 
     /**
      * Edit mode's ear on the miniature. The miniature is a picture to point at, not a desktop to
-     * use: while {@link MiniaturePresses#holds} a press on it reaches no view inside until it
-     * travels past the touch slop or a second finger lands, and is then handed over whole (its
-     * down first), so pages and Workspaces still turn under a swipe. A press let go before that is
-     * {@link MiniaturePresses#tapped}: no app opens, no button presses, no hold opens a menu.
+     * use: no touch, hover or wheel on it reaches a view inside, so no app opens, no button presses
+     * and nothing scrolls. One finger let go where it went down is a tap; anything else is nothing.
      */
-    public interface MiniaturePresses {
-        /** Whether presses on the miniature are held back now; false lets each through at once. */
-        boolean holds();
-
-        /** A press let go without travelling, at ({@code rawX}, {@code rawY}) on screen. */
+    public interface MiniatureTap {
+        /** A tap at ({@code rawX}, {@code rawY}) on screen. */
         void tapped(float rawX, float rawY);
     }
 
-    /** Sets who hears the miniature's presses (see {@link MiniaturePresses}); null stops. */
-    public void setMiniaturePresses(@Nullable MiniaturePresses presses) {
-        if (presses == mPresses) return;
-        mPresses = presses;
-        dropHeldDown();
-    }
-
-    private void dropHeldDown() {
-        MotionEvent held = mHeldDown;
-        mHeldDown = null;
-        if (held != null) held.recycle();
+    /** Sets who hears a tap on the miniature; null for no one. */
+    public void setMiniatureTap(@Nullable MiniatureTap tap) {
+        mTap = tap;
     }
 
     /** Puts the shell back at full size: no transform, the outline it had. Safe to call at any time. */
     public void clearContentTransform() {
-        dropHeldDown();
+        mMayTap = false;
         if (mContent == null) return;
         mContent = null;
         mOutsideContent = false;
@@ -271,59 +262,50 @@ public class BottomInsetFrameLayout extends FrameLayout implements LiveBackdrop.
 
     @Override
     public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
-        if (mContent == null) return super.dispatchTouchEvent(event);
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            mOutsideContent = !mContentBounds.contains(event.getX(), event.getY());
-        }
-        if (mOutsideContent) return false;
         int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) {
-            dropHeldDown();
-            MiniaturePresses presses = mPresses;
-            if (presses != null && presses.holds()) {
-                mHeldDown = MotionEvent.obtain(event);
-                return true;
-            }
-        } else if (mHeldDown != null) {
-            MotionEvent down = mHeldDown;
-            switch (action) {
-                case MotionEvent.ACTION_MOVE: {
-                    float dx = event.getX() - down.getX();
-                    float dy = event.getY() - down.getY();
-                    int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
-                    if (dx * dx + dy * dy <= (float) slop * slop) return true;
-                    break;
-                }
-                case MotionEvent.ACTION_POINTER_DOWN:
-                    break;
-                case MotionEvent.ACTION_UP: {
-                    float rawX = event.getRawX();
-                    float rawY = event.getRawY();
-                    dropHeldDown();
-                    MiniaturePresses presses = mPresses;
-                    if (presses != null) presses.tapped(rawX, rawY);
-                    return true;
-                }
-                case MotionEvent.ACTION_CANCEL:
-                    dropHeldDown();
-                    return true;
-                default:
-                    return true;
-            }
-            // Travelled, or a second finger: the gesture is the desktop's, from its first press.
-            mHeldDown = null;
-            dispatchMapped(down);
-            down.recycle();
+        if (mContent == null) {
+            mChildrenHear = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
+            return super.dispatchTouchEvent(event);
         }
-        return dispatchMapped(event);
+        if (mChildrenHear) {
+            // Down since before the miniature stood: the view it is on hears it end.
+            mChildrenHear = false;
+            MotionEvent cancel = MotionEvent.obtain(event);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+        }
+        switch (action) {
+            case MotionEvent.ACTION_DOWN:
+                mOutsideContent = !mContentBounds.contains(event.getX(), event.getY());
+                mMayTap = !mOutsideContent;
+                mTapDownX = event.getX();
+                mTapDownY = event.getY();
+                break;
+            case MotionEvent.ACTION_MOVE: {
+                float dx = event.getX() - mTapDownX;
+                float dy = event.getY() - mTapDownY;
+                int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                if (dx * dx + dy * dy > (float) slop * slop) mMayTap = false;
+                break;
+            }
+            case MotionEvent.ACTION_UP: {
+                MiniatureTap tap = mMayTap ? mTap : null;
+                mMayTap = false;
+                if (tap != null) tap.tapped(event.getRawX(), event.getRawY());
+                break;
+            }
+            default:
+                mMayTap = false;
+        }
+        return !mOutsideContent;
     }
 
-    private boolean dispatchMapped(@NonNull MotionEvent event) {
-        MotionEvent mapped = MotionEvent.obtain(event);
-        mapped.transform(mContentInverse);
-        boolean handled = super.dispatchTouchEvent(mapped);
-        mapped.recycle();
-        return handled;
+    /** A mouse over the miniature hovers and scrolls nothing inside it. */
+    @Override
+    public boolean dispatchGenericMotionEvent(@NonNull MotionEvent event) {
+        if (mContent != null && event.isFromSource(InputDevice.SOURCE_CLASS_POINTER)) return true;
+        return super.dispatchGenericMotionEvent(event);
     }
 
     /** Live blur records the children beneath a glass from here (the wallpaper first). */

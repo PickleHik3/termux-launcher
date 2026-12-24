@@ -91,10 +91,7 @@ public final class EditModeControls {
         // The one Margin (#499): every card's air from the screen edge and the gap between panes, under Shape.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN), global,
             "windows.gap", R.string.edit_mode_margin));
-        // Form shapes both bars and the keyboard, so it stands on Global beside Corners and Margin.
-        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DOCK_FORM), global,
-            "dock.style", R.string.dock_things_form));
-        // Full screen: Android's bars hidden, under Shape after Form.
+        // Full screen: Android's bars hidden, under Shape after Margin.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.FULL_SCREEN), global,
             null, R.string.edit_mode_full_screen));
         list.add(new Control(EditSession.Setting.TINT, global, TrmxLookIds.TINT, R.string.edit_mode_tint));
@@ -129,13 +126,13 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.AZ_EDGE, home, null, R.string.edit_mode_az));
         list.add(new Control(EditSession.Setting.HOME_DIM, home, null, R.string.edit_mode_dim));
         // Dock (the control bar's card).
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DOCK_FORM), bar,
+            "dock.style", R.string.dock_things_form));
         list.add(new Control(EditSession.Setting.BAR_RAIL, bar, "bar.rail_side", R.string.edit_mode_rail_side));
+        list.add(new Control(EditSession.Setting.BAR_RAIL_SIZE, bar, "bar.rail_size", R.string.edit_mode_rail_size));
         list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));
         list.add(new Control(EditSession.Setting.BAR_ICON_SIZE, bar, "bar.app_icon_size", R.string.edit_mode_icon_size));
         list.add(new Control(EditSession.Setting.BAR_GAP, bar, "bar.app_gap", R.string.edit_mode_dock_icon_spacing));
-        list.add(new Control(EditSession.Setting.BAR_APP_ROWS, bar, "bar.app_rows", R.string.edit_mode_dock_app_rows));
-        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.MOST_USED_PAGE), bar,
-            "drawer.most_used_page", R.string.edit_mode_frequent_apps));
         // Workspace: the Look tab (its Opacity and Blur are listed with the surfaces' own above),
         // the Shape tab, then the Terminal tab. The rim is always drawn: Rim colour has no switch
         // (its alpha is the opacity).
@@ -151,7 +148,9 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.TITLE_BAR), win,
             "windows.title_bar", R.string.edit_mode_title_bar));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FRAME_SINGLE_PANE), win,
-            "windows.frame_single_pane", R.string.edit_mode_frame_single_pane));
+            "windows.frame_single_pane", R.string.edit_mode_frame_single_terminal));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FRAME_SINGLE_DISPLAY), win,
+            "windows.frame_single_display", R.string.edit_mode_frame_single_display));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.WORKSPACES_PLACE), win,
             "workspaces.place", R.string.edit_mode_workspaces_place));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.FOLD_TABS), win,
@@ -170,7 +169,11 @@ public final class EditModeControls {
             "terminal.cursor_blink", R.string.edit_mode_cursor_blink));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.EFFECT), win,
             "terminal.effect", R.string.edit_mode_effect));
-        // The Terminal tab's Effects, folded away until asked for.
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.EFFECT_STRENGTH), win,
+            "terminal.effect_strength", R.string.edit_mode_effect_strength));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.EFFECT_CURVE), win,
+            "terminal.effect_curve", R.string.edit_mode_effect_curve));
+        // The Look tab's Effects, folded away until asked for.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.SCREEN_EVENTS), win,
             "terminal.screen_events", R.string.edit_mode_screen_events));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.COMPOSITE), win,
@@ -211,6 +214,13 @@ public final class EditModeControls {
     @Nullable
     public static Control of(@NonNull EditSession.Setting setting) {
         for (Control control : ALL) if (control.setting.equals(setting)) return control;
+        return null;
+    }
+
+    /** The control whose setting reads {@code name} as text ({@link EditSession.Setting#encode}); null for none. */
+    @Nullable
+    static Control named(@NonNull String name) {
+        for (Control control : ALL) if (control.setting.encode().equals(name)) return control;
         return null;
     }
 

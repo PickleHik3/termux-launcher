@@ -93,9 +93,10 @@ final class TaiFunctionRows {
 
     /** "Tier 2 · 12 GB · Snapdragon 8+ Gen 1 · Android 16"; a part the phone does not know is left out. */
     @NonNull
-    static String deviceLine(@NonNull TaiTierPolicy.Env env, @Nullable String soc, @Nullable String androidRelease) {
+    static String deviceLine(@NonNull String tier, @NonNull TaiTierPolicy.Env env, @Nullable String soc,
+                             @Nullable String androidRelease) {
         List<String> parts = new ArrayList<>();
-        parts.add("Tier " + env.tier.number());
+        parts.add(tier);
         if (env.ramClassBytes > 0L) parts.add(Math.round((double) env.ramClassBytes / GIB) + " GB");
         if (soc != null && !soc.trim().isEmpty()) parts.add(soc.trim());
         if (androidRelease != null && !androidRelease.trim().isEmpty()) parts.add("Android " + androidRelease.trim());

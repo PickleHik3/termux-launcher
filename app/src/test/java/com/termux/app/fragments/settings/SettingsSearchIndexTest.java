@@ -21,7 +21,7 @@ import java.util.Set;
 
 /** F1's index: every screen of the tree and its rows, ranked with the searched-from section first. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+@Config(sdk = Build.VERSION_CODES.Q, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class SettingsSearchIndexTest {
 
@@ -61,8 +61,6 @@ public class SettingsSearchIndexTest {
     @Test
     public void rowsAreFoundOnThePagesTheyMovedTo() {
         SettingsSearchIndex index = index();
-        assertFirst(index, "lazy mode", PAGES + "PerformancePreferencesFragment", "lazy_mode");
-        assertFirst(index, "low-memory preset", PAGES + "PerformancePreferencesFragment", "low_memory_preset");
         assertFirst(index, "keep clear of the camera", PAGES + "StatusBarPreferencesFragment",
             "status_bar_cutout_mode");
         assertFirst(index, "tools that follow", PAGES + "TuiAppThemesPreferencesFragment",
@@ -71,7 +69,7 @@ public class SettingsSearchIndexTest {
         assertFirst(index, "keyboard behavior", PAGES + "X11DisplayInputPreferencesFragment",
             "x11_keyboard_over_display");
         assertFirst(index, "linux apps", PAGES + "X11DisplayPreferencesFragment", null);
-        assertFirst(index, "keyboard theme", PAGES + "KeyboardColorSchemeFragment", null);
+        assertFirst(index, "keyboard style", PAGES + "KeyboardColorSchemeFragment", null);
     }
 
     @Test
@@ -90,8 +88,8 @@ public class SettingsSearchIndexTest {
     @Test
     public void aSwitchIsFoundByWhatItGivesAndWhatItGivesUp() {
         SettingsSearchIndex index = index();
-        assertNotNull("on words", firstRow(index.search("slides with your pages", null, 40), "Wallpaper scrolls with pages"));
-        assertNotNull("off words", firstRow(index.search("wallpaper stays put", null, 40), "Wallpaper scrolls with pages"));
+        assertNotNull("on words", firstRow(index.search("must send the bearer token", null, 40), "Require API token"));
+        assertNotNull("off words", firstRow(index.search("accepted without a token", null, 40), "Require API token"));
     }
 
     /**
@@ -134,12 +132,13 @@ public class SettingsSearchIndexTest {
             {"split-pane controls", "split_pane_controls"},
             {"automatic tiling", "pane_dwindle_default"},
             {"focus active pane", "pane_focus_grows"},
-            {"font size", "fonts_size"},
             {"floating keyboard width", "in_app_keyboard_floating_width"},
             {"floating keyboard height", "in_app_keyboard_floating_height"},
             {"split keyboard gap", "in_app_keyboard_split_gap"},
         };
         for (String[] row : moved) assertHit(index, row[0], door, row[1]);
+        // Its own control in Settings again, with a sample (#533).
+        assertHit(index, "font size", PAGES + "TermuxFontsPreferencesFragment", "fonts_size");
         assertHit(index, "wallpaper", door, "use_system_wallpaper");
         assertHit(index, "appearance", door, null);
     }

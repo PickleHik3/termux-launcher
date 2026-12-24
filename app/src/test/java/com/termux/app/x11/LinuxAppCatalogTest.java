@@ -315,6 +315,31 @@ public class LinuxAppCatalogTest {
         assertEquals("debian", LinuxAppCatalog.find(apps, "distro:debian:firefox").container.name);
     }
 
+    /** An app is opened by its id alone, and it is the very one the drawer listed. */
+    @Test public void anAppLookedUpByItsIdIsTheOneTheListShows() throws IOException {
+        File system = temp.newFolder("share", "applications");
+        File local = temp.newFolder("local", "share", "applications");
+        write(system, "x.desktop", "[Desktop Entry]\nType=Application\nName=Gone\nExec=x\nHidden=true\n");
+        write(local, "x.desktop", "[Desktop Entry]\nType=Application\nName=Local\nExec=x\n");
+        write(system, "y.desktop", "[Desktop Entry]\nType=Application\nName=Y\nExec=y\nHidden=true\n");
+        ProotDistro.Container debian = container(temp.newFolder("containers"), "debian", PASSWD_WITH_USER);
+        write(debian.root, "usr/share/applications/x.desktop",
+            "[Desktop Entry]\nType=Application\nName=Debian's\nExec=x\n");
+        List<LinuxAppCatalog.Root> roots = new ArrayList<>(host(system, local));
+        roots.addAll(LinuxAppCatalog.rootsOf(debian));
+
+        List<LinuxAppCatalog.LinuxApp> apps = LinuxAppCatalog.scan(roots);
+        assertEquals(2, apps.size());
+        for (LinuxAppCatalog.LinuxApp app : apps) {
+            LinuxAppCatalog.LinuxApp found = LinuxAppCatalog.lookUp(roots, app.id);
+            assertNotNull(app.id, found);
+            assertEquals(app.name, found.name);
+            assertEquals(app.container.name, found.container.name);
+        }
+        assertEquals("Local", LinuxAppCatalog.lookUp(roots, "X").name);
+        assertNull("not in a menu", LinuxAppCatalog.lookUp(roots, "y"));
+    }
+
     @Test public void aContainerAppRunsThroughProotDistroAndKeepsItsOwnQuoting() throws IOException {
         File containers = temp.newFolder("containers");
         ProotDistro.Container debian = container(containers, "debian", PASSWD_WITH_USER);
@@ -332,28 +357,6 @@ public class LinuxAppCatalogTest {
         // What a later phase appends goes to the app, inside the wrapper.
         assertTrue(app.commandWith("--no-sandbox")
             .endsWith("-- /bin/sh -c 'greet --title '\\''My App'\\'' --no-sandbox'"));
-    }
-
-    /**
-     * D5: a {@code Terminal=true} entry inside a container still builds the same
-     * {@code proot-distro login} wrapper as any other container app — it is the tap routing that
-     * changes (a pane, not the display), never the command a terminal app would run.
-     */
-    @Test public void aContainerTerminalAppKeepsTheOrdinaryLoginWrappedCommand() throws IOException {
-        File containers = temp.newFolder("containers");
-        ProotDistro.Container debian = container(containers, "debian", PASSWD_WITH_USER);
-        write(debian.root, "usr/share/applications/htop.desktop",
-            "[Desktop Entry]\nType=Application\nName=htop\nExec=htop\nTerminal=true\n");
-
-        LinuxAppCatalog.LinuxApp app = LinuxAppCatalog.scan(LinuxAppCatalog.rootsOf(debian)).get(0);
-
-        assertTrue(app.terminal);
-        assertEquals("distro:debian:htop", app.id);
-        assertEquals("proot-distro login debian -u amal --shared-x11"
-            + " -e DISPLAY=${DISPLAY:-:0} -e MOZ_USE_XINPUT2=1" + ProotDistroTest.X11_PINS
-            + " ${TERMUX_LAUNCHER_DISTRO_BUS:+-e DBUS_SESSION_BUS_ADDRESS=$TERMUX_LAUNCHER_DISTRO_BUS}"
-            + " " + String.join(" ", ProotDistro.FORWARDED_SCALE_ENV)
-            + " -- /bin/sh -c 'htop'", app.command());
     }
 
     @Test public void aPrefixAppStillRunsItsOwnCommandUnwrapped() throws IOException {

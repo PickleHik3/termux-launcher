@@ -6,7 +6,8 @@ keyboard when the keyboard is up. Everything that used to be the status bar, the
 the A–Z index and the extra-keys row is now an item in it, placed where you want it. This page
 covers what it holds, how it moves you around, and how to arrange it.
 
-In landscape the Dock is a rail down one side of the screen. On phones with three-button navigation
+In landscape the Dock is a rail down one side of the screen, at a side and size
+[of your choice](Layout_And_Full_Screen.md#landscape). On phones with three-button navigation
 it sits above Android's buttons.
 
 ## Three layouts
@@ -19,8 +20,8 @@ The Dock has three layouts you arrange yourself:
 - **Display**: shown when a Linux app or a whole Linux desktop is in front, on the X11 or the
   Wayland Display.
 
-Terminal and Display start linked as one arrangement; split them in the Dock card's Layout tab
-to give each its own. The first start of a 2.0 build gives every Dock a new default for how you
+Terminal and Display start linked as one arrangement; turn off **Same as
+Terminal** on Edit Dock's **Display** page to give each its own. The first start of a 2.0 build gives every Dock a new default for how you
 use the launcher (**Home screen**, **Terminal Home screen** or **Terminal**), replacing a Dock saved by an older build.
 
 A layout is rows on a grid of cells. Each row says when it shows (**always**, **keyboard down** or
@@ -29,24 +30,27 @@ down and three while typing. Nothing rearranges itself: every part can be moved,
 removed, the whole Dock included.
 
 ## What it can hold
-<!-- asked: how do I add a clock to the dock | battery widget will not show in dock | dock items list -->
+<!-- asked: how do I add a clock to the dock | battery widget will not show in dock | dock items list | how do I make the dock icons bigger -->
 
 - **Buttons.** A button does one thing on a tap: sends a key or a combination such as `Ctrl+C`,
   arms a modifier, types text, runs a command (text and Enter into the pane in front), runs a
   launcher action, opens an app, or opens a one-line text field typed with the phone's own
   keyboard. A key keeps Termux's gestures: swipe up for its second key, hold to repeat or to lock a
   modifier. These are what the extra keys were.
-- **Apps.** Your pinned apps on a glass deck. Swipe sideways to turn the deck's pages. Made two lines tall or more, it shows a row of apps on each line; turn off **Rows of apps** in its card for one row of bigger icons instead (the switch is greyed out while Apps is one row tall). In edit mode the item's card has two switches, **Reflection** and **Outline**, both on by default and kept for each Dock layout: Reflection mirrors each icon under it, and with Outline off the icons stand bare, with no glass plane around them.
+- **Apps.** Your pinned apps on a glass deck. Swipe sideways to turn its pages; the line on its bottom edge lights up for the page you are on. In edit mode the item's card sets how it looks:
+  - **Icon size** goes up to the biggest icons your screen has room for. All the way up, the icons go on filling the Dock as you pin and unpin apps. In a taller Apps item, smaller icons stand in rows and bigger ones in one row.
+  - **Reflection** mirrors each icon under it, and **Background** draws the glass plate behind them. Turn either off to leave more room for bigger icons. Both are on by default and kept for each Dock layout.
+- **Frequent apps.** The apps you open most, as many as fit. Hold an icon and drag it onto your pinned apps to pin it, or hold it and tap **Hide from here** to leave it out. In edit mode, **Show** in the item's card picks all apps or only Linux apps, and hidden apps are listed there to bring back.
 - **A–Z.** See [A–Z](#az) below.
 - **Where you are.** The Workspaces reel, the Workspace numbers and the window marks.
 - **Status items.** CPU, Memory, GPU, Battery, Weather, Notifications, Clock and Now playing.
-- **Tools.** Command palette, the drawer, the four-arrow button, the window menu and
-  more.
+- **Tools.** Search, Keyboard, Trackpad, Navigation (the four-arrow button), New terminal, Overview,
+  the drawer, the window menu and more.
 
 Items can be several cells wide and tall, and each shows the richest form its size holds: Now
 playing grows into a cover with title, artist, buttons and progress, and the Clock wears any of the
 Clock widget's faces. **Groups** put several items on one plate, and **dividers** draw a short
-line between two cells.
+line between two items.
 
 ## Where you are
 <!-- asked: how do I switch workspaces from the dock | tapping workspace numbers does nothing | workspace switcher -->
@@ -58,24 +62,46 @@ filled with the accent.
 - **Tap a number** to go to that Workspace.
 - **Tap a window mark**, or slide along the marks, to change window. **Hold** a mark for that
   window's card: **Rename** and **Close**.
-- **Hold the Workspace's own number** for its menu: **Auto tile** and **Save Workspace**.
+- **Hold the Workspace's own number** for its menu: **Auto tile**, **Fit panes** and **Save Workspace**.
 - A mark wears a state when a program in that window needs you (amber) or finished (green); see
   [Agent status](Agent_Status.md).
 
 On Home, Home's page numbers sit in the Dock beside the house: tap a number, or slide along them,
-to turn pages.
+to turn pages. With more pages than the Dock has room for, sliding along the numbers scrolls them
+instead, and a tap opens one.
+
+## What a button does
+<!-- asked: what do the dock buttons do | how do I lock ctrl on the dock | turn off the dock hints | names under the dock icons -->
+
+- **Hold a button** to see what it does. On most buttons the card also opens **Edit Dock**.
+- The card for **Fit panes**, **Auto tile**, **Split pane** and buttons like them has small pictures of
+  what the button does. Tap them, or **Play again**, to watch once more.
+- **Hold Ctrl, Alt, an arrow or another key that can be held**, then slide up onto the card: Ctrl and
+  its like stay on until you tap them again, and an arrow repeats until you lift.
+- **With a screen reader**, a button's long press reads out what it does and keeps the card open until you
+  close it. On Ctrl and its like the long press is **Lock**, and **See what it does** is among the actions.
+- **Settings → Gestures → Button hints** turns the cards off. Holding a key then holds the key itself,
+  as in Termux.
+- A button that switches something is lit while it is on, and says what it did at the top of the screen.
+  The first time you turn on **Fit panes**, **Auto tile**, **Navigation** or **Trackpad**, the button also
+  plays a short picture of what changed. **Settings → System → Tips** brings these back.
+- **Settings → Keyboard & input → Button names** shows a small name under each icon.
 
 ## Moving with the Dock
 <!-- asked: how do I swipe on the dock to move windows | swiping the dock does not change panes | dock swipe gestures -->
 
-- **Hold the Dock** anywhere for **Overview**; see
+- **Swipe on the Dock** and the screen moves with your finger: up or down to the next Workspace,
+  sideways to the next window. Let go past the tick to land there, or slide back to stay. A quick
+  flick lands too.
+- **On your apps** it works the same, with two exceptions: with more than one page of apps a sideways
+  swipe turns the page, and a swipe up on an app with a notification dot opens Quick reply. A key
+  with a second action keeps its swipe up for that.
+- **The top row**, if your Dock has one, takes the same swipes: pull down from it to go back up to Home.
+- **Settings → Gestures** holds **Swipe on the Dock to move** and **Swipe direction** (**Natural**, the
+  default, or **Directional**, which moves one pane the way you swipe).
+- **The four-arrow button**: a flick moves to the next pane that way, a tap enters navigation mode.
+- **Overview**: tap the Workspace number, or put the **Overview** button on your Dock; see
   [Overview](Panes_Windows_And_Sessions.md#overview).
-- **Swipe on the Dock** (anywhere but the pinned apps) to move to the next pane, window or
-  Workspace. **Settings → Gestures** holds **Swipe on the Dock to move** and **Swipe direction**
-  (**Natural**, the default, or **Directional**). A key with a second action keeps its
-  swipe up for that.
-- **The four-arrow button**: a flick moves to the next pane that way, a hold opens Overview, a tap
-  enters navigation mode.
 
 ## Status items and the popover
 <!-- asked: how do I see battery time left on the dock | dock weather shows no place selected | dock status popover -->
@@ -116,7 +142,7 @@ width (three cells at the least).
   letting go on one opens it.
 - With too few cells for every letter, it folds them: a few letters with dots between, and the
   letters near your thumb fan out as you slide.
-- Pressing Command palette and sliding up raises the same A–Z over the Dock on your thumb's side.
+- Pressing Search and sliding up raises the same A–Z over the Dock on your thumb's side.
 
 ## The top row
 <!-- asked: how do I put a dock row at the top | dock item is stuck at the top | top dock row -->
@@ -124,44 +150,44 @@ width (three cells at the least).
 One row of a layout can stand at the top of the screen, under Android's status bar: Home's over
 Home, Terminal's over a Workspace. It is a Dock row like any other, one line tall, holding buttons,
 tools, status items, groups and dividers (pinned apps are too tall for it). An item stands once,
-either at the top or in the Dock. Drag a row by its handle onto the top row to swap them.
+either at the top or in the Dock. Drag an item onto the top bar in Edit Dock, or choose **On top**
+on a row's card to move the whole row there.
 
-## With the keyboard up
-<!-- asked: how do I use dock tabs with the keyboard up | dock turns into tabs when I type | keyboard dock tabs -->
+## Pane tabs above the Dock
+<!-- asked: how do I use dock tabs with the keyboard up | what are the pills above the dock | keyboard dock tabs -->
 
-With **Settings → Workspace → Fold windows into tabs** on, raising the keyboard turns the Dock into
-tabs, one per other pane of the Workspace; a tap swaps that pane in. Putting the keyboard away puts
-everything back. See [Workspaces, windows and panes](Panes_Windows_And_Sessions.md#with-the-keyboard-up).
+With **Settings → Workspace → Fold panes into tabs** on, a Workspace of two or more panes shows one
+pane at a time, and every pane has a pill in a row above the Dock; a tap brings that pane in. See
+[Workspaces, windows and panes](Panes_Windows_And_Sessions.md#fold-panes-into-tabs).
 
 ## Arrange the Dock
 <!-- asked: how do I edit the dock layout | I cannot resize items in the dock | edit dock layout -->
 
-Arrange the Dock in [edit mode](Edit_Mode.md): tap the Dock, then the **Layout** tab of its card.
-**Settings → Keyboard & input → Dock layout** opens the same tab. The layout you edit is the one for
-the page in front. The head over the Dock switches between **Home**, **Terminal** and **Display**,
-whatever is in front, and on Display links it to Terminal or splits the two. The rows that show
-only while typing are on the board when you open it with the keyboard up.
+In [edit mode](Edit_Mode.md), tap the Dock, then **Edit Dock** on its card. **Settings → Keyboard &
+input → Dock layout** opens the same page. Your Dock stands at the bottom, and everything it can hold
+is in the list above it. **Home**, **Terminal** and **Display** at the top choose which Dock you
+edit.
 
-- The Dock is drawn at its real size, with a dot in each free cell.
-- **Tap** an item to select it; its card takes the sheet and has the item's own options. **Close**
-  (or Back) lets it go. A button's card has **Tap**,
-  **Swipe up**, **Label** and **Hold**, a replace glyph and a bin.
-- **Hold** an item, then drag, to carry it; a bin stands in the bar while you carry. **Drag a
-  corner** to size it.
-- **Tap a free cell** to aim the table at it.
-- With nothing selected, the sheet holds the **Grid** row (cells, rows, row height) and the
-  **table**: everything the Dock can hold, under a search bar, one section at a time (Status,
-  Launcher, Windows, Terminal, Keys and Macros chips). Tap a tile to place it, or hold it and drag
-  it onto the Dock. **App…**, first in Launcher, adds any app as its own button.
-- A row's card sets when it shows and whether it is the same on every page; drag the row's left
-  handle to reorder it.
-- The Group tool makes a plate by one drag across cells; **Ungroup** takes it apart. The Divider
-  tool places dividers, and a tap with the tool on takes one away.
-- **Reset this layout** puts the default back.
+- **Add.** Tap something in the list, or hold it and drag it down to where you want it. The Dock then
+  shows the places it can go. What cannot go in again is greyed; a tap on it shows you
+  where it is. A button can go in more than once, unless it is on the top bar. The chips and
+  the search bar find the rest: Suggested, Widgets, Launcher, Windows, Terminal, Keys and Macros.
+  **App…**, first in Launcher, adds any app as its own button.
+- **Move.** Drag an item. The others make room, and letting go on **New row**, just above the Dock,
+  gives it a row of its own. A row left empty goes away.
+- **Remove.** Drag an item up onto the list. The notice that follows brings it back with a tap.
+- **Resize.** Tap an item, then drag the bars at its sides, or pull the one at its top edge up to make
+  it taller.
+- **Change.** Tap an item for its card. A button has **Tap**, **Swipe up** and **Label**. **Group
+  with** puts it on one plate with the item to its left or right, and **Divider** draws a line between
+  them. **This row** sets when the row shows and its pages. Tap the item again to close its card.
+- **Rows that show only while typing** have a small keyboard at their side.
+- **Hold your phone upright.** The Dock cannot be arranged in landscape.
+- **Undo** takes back one step at a time. **Reset this Dock**, at the end of the list, puts the
+  default back.
 
-The **Appearance** tab holds the Dock's **Opacity** and **Blur**, and its **Form**: **Docked** runs
-flush to the screen's sides and bottom, **Floating** keeps a margin of air around it.
+The Dock's card holds its **Opacity** and **Blur**.
 
-**Your old extra keys.** If you wrote extra keys in `~/.termux/termux.properties`, the Layout tab
+**Your old extra keys.** If you wrote extra keys in `~/.termux/termux.properties`, Edit Dock
 offers **Add them to the Dock**: they become a row of the Terminal layout. Keys the Dock has no
 button for are listed as left out. The properties file is not read again after that.

@@ -33,6 +33,8 @@ public final class TrmxLooks {
      * edges over no Opacity and no Blur (the developer, 2026-12-13).
      */
     public static final String PRISM = "prism";
+    /** Minimal's id, retired 2026-12-23: opaque as Solid is, so a store still holding it reads as Solid. */
+    public static final String RETIRED_MINIMAL = "quiet";
     /**
      * Liquid's id, retired 2026-12-09: Clear took its values, so a store still holding it reads
      * as Clear (the first Look, {@link StoredTrmxLookStore#look()}).
@@ -60,7 +62,7 @@ public final class TrmxLooks {
     static final int PRISM_SHINE = 80;
     static final int PRISM_EDGE_WIDTH = 40;
 
-    // Built once: every glass resolves its Look on each frame, and rebuilding these five (with their
+    // Built once: every glass resolves its Look on each frame, and rebuilding these (with their
     // blur curves) on every find was a tenth of the main thread during a swipe.
     private static final List<TrmxLookSource.Look> SHIPPED_LOOKS = Collections.unmodifiableList(Arrays.asList(
         new TrmxLookSource.Look(CLEAR, CLEAR_OPACITY, TrmxBlurStops.blurDpOf(CLEAR_BLUR_STOP),
@@ -73,6 +75,11 @@ public final class TrmxLooks {
         new TrmxLookSource.Look(SOLID, 100, 0, 0, 30, 0),
         new TrmxLookSource.Look(PRISM, PRISM_OPACITY, TrmxBlurStops.blurDpOf(PRISM_BLUR_STOP),
             GlassMaterial.bendForDepth(PRISM_DEPTH), PRISM_SHINE, 0, PRISM_FLOOR_SHARE, PRISM_EDGE_WIDTH)));
+
+    /** Whether {@code lookId} covers the wallpaper, so it needs no picture of it. */
+    public static boolean isOpaque(@NonNull String lookId) {
+        return SOLID.equals(lookId);
+    }
 
     private static final TrmxLookSource SHIPPED = () -> SHIPPED_LOOKS;
 

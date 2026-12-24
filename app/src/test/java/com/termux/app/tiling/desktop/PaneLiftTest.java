@@ -38,7 +38,7 @@ public class PaneLiftTest {
 
     /** A bright wallpaper everywhere, remembering every rect it was read at. */
     private static final class Bright implements PaneLift.Ground {
-        boolean night = true;
+        boolean pale = true;
         int floorShare = 100;
         int frames;
         @NonNull final List<Rect> read = new ArrayList<>();
@@ -52,7 +52,7 @@ public class PaneLiftTest {
 
         @Override public int floorShare() { return floorShare; }
 
-        @Override public boolean night() { return night; }
+        @Override public boolean holdsPaleInk() { return pale; }
     }
 
     private static View laidOut(@NonNull FrameLayout host, int left, int top) {
@@ -84,7 +84,7 @@ public class PaneLiftTest {
             lift.groundAlpha(frame, LOOK_ALPHA, GROUND, PALE_INK));
 
         ground.floorShare = 100;
-        ground.night = false;
+        ground.pale = false;
         assertEquals("by day the panes are not held to pale ink", LOOK_ALPHA,
             lift.groundAlpha(frame, LOOK_ALPHA, GROUND, PALE_INK));
     }

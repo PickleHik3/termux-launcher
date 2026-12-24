@@ -2,7 +2,7 @@ package com.termux.app.setup;
 
 /**
  * The order of the launcher's one-time notices on Home: the Appearance reset card first, then the
- * extra-keys notice, and never the notice over the Appearance editor the reset card's Open chose.
+ * extra-keys notice, and never the notice over edit mode the reset card's Open chose.
  * Pure: the activity feeds it what is due and open and does what it answers.
  */
 public final class NoticeSequence {
@@ -32,7 +32,7 @@ public final class NoticeSequence {
 
     /**
      * Whether the extra-keys notice must wait: the editor was chosen and has not come and gone
-     * ({@code editorOpen}: the Appearance editor or edit mode is up now).
+     * ({@code editorOpen}: edit mode is up now).
      */
     public boolean extraKeysBlocked(boolean editorOpen) {
         if (!mHeldForEditor) return false;

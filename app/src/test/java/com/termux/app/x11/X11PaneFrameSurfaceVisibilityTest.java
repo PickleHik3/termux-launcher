@@ -1,6 +1,8 @@
 package com.termux.app.x11;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
@@ -8,6 +10,8 @@ import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+
+import com.termux.x11.LorieView;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -69,6 +73,27 @@ public class X11PaneFrameSurfaceVisibilityTest {
         page.setVisibility(View.INVISIBLE);
         page.setVisibility(View.VISIBLE);
         assertEquals(View.VISIBLE, page.displaySurfaceVisibility());
+    }
+
+    /** Out of sight its view is refused the focus, so coming back is when it can be asked for. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void comingBackToThePlaceTheDisplayCanTakeTheKeys() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        X11PaneFrame page = (X11PaneFrame) activity.getLayoutInflater()
+            .inflate(com.termux.R.layout.view_x11_pane, wall(activity), false);
+        ((ViewGroup) activity.findViewById(android.R.id.content)).addView(page);
+        LorieView display = page.display();
+        page.setHost(new X11PaneFrame.Host() {
+            @Override public void startDisplay() { }
+            @Override public void onDisplayShown() { display.requestFocus(); }
+        });
+        page.applyRunning(true);
+        page.setVisibility(View.INVISIBLE);
+        display.clearFocus();
+        assertFalse("nothing to ask for yet", display.requestFocus());
+        page.setVisibility(View.VISIBLE);
+        assertTrue(display.isFocused());
     }
 
     @Test

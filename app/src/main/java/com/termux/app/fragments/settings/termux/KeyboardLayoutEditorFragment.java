@@ -18,6 +18,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Keep;
@@ -95,6 +96,7 @@ public class KeyboardLayoutEditorFragment extends Fragment
 
     private TextInputLayout mNameLayout;
     private TextInputEditText mNameInput;
+    private TextView mXmlLabel;
     private TextInputLayout mXmlLayout;
     private TextInputEditText mXmlInput;
     private MaterialButton mSaveButton;
@@ -144,7 +146,9 @@ public class KeyboardLayoutEditorFragment extends Fragment
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         content.addView(buildNameField(context));
-        content.addView(buildXmlField(context), new LinearLayout.LayoutParams(
+        View xmlField = buildXmlField(context);
+        content.addView(buildXmlLabel(context));
+        content.addView(xmlField, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         root.addView(saveBar(context));
 
@@ -258,7 +262,7 @@ public class KeyboardLayoutEditorFragment extends Fragment
             mMainHandler.post(() -> {
                 if (!isAdded() || mXmlInput == null) return;
                 if (loadedText == null) {
-                    mXmlLayout.setError(getString(
+                    setXmlError(getString(
                         R.string.settings_keyboard_layout_editor_load_error, loadError));
                     mNameInput.setText(loadedName);
                     return;
@@ -290,7 +294,7 @@ public class KeyboardLayoutEditorFragment extends Fragment
         mValidationGeneration++;
         mMainHandler.removeCallbacks(mValidate);
         mMainHandler.postDelayed(mValidate, VALIDATION_DELAY_MS);
-        mXmlLayout.setError(null);
+        setXmlError(null);
         mXmlLayout.setHelperText(getString(R.string.settings_keyboard_layout_editor_checking));
         updateState();
     }
@@ -314,9 +318,9 @@ public class KeyboardLayoutEditorFragment extends Fragment
 
     private void showValidation() {
         if (mXmlError != null) {
-            mXmlLayout.setError(mXmlError);
+            setXmlError(mXmlError);
         } else {
-            mXmlLayout.setError(null);
+            setXmlError(null);
             mXmlLayout.setHelperText(mLayoutId == null ? null
                 : getString(R.string.settings_keyboard_layout_editor_valid,
                     KeyboardLayoutFiles.displayPath(mLayoutId)));
@@ -347,6 +351,7 @@ public class KeyboardLayoutEditorFragment extends Fragment
         // An empty name is a prompt, not a mistake; a duplicate one is.
         boolean nameEmpty = mUserLayout && textOf(mNameInput).trim().isEmpty();
         mNameLayout.setError(nameError != null && !nameEmpty ? nameError : null);
+        tintLine(mNameInput, mNameLayout.getError() != null);
         if (mUserLayout)
             mNameLayout.setHelperText(nameEmpty ? nameError : null);
         mSaveButton.setEnabled(changed && !mSaving && mValidated && mXmlError == null
@@ -468,7 +473,9 @@ public class KeyboardLayoutEditorFragment extends Fragment
     @NonNull
     private View buildXmlField(@NonNull Context context) {
         mXmlLayout = new TextInputLayout(context);
-        mXmlLayout.setHint(getString(R.string.settings_keyboard_layout_editor_xml));
+        mXmlLayout.setHintEnabled(false);
+        // The label and the line below say it; the icon would take a column of the text.
+        mXmlLayout.setErrorIconDrawable(null);
         mXmlInput = new TextInputEditText(context);
         mXmlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
             | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -497,6 +504,50 @@ public class KeyboardLayoutEditorFragment extends Fragment
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         }
         return mXmlLayout;
+    }
+
+    /**
+     * The XML field's label, dressed as Name's floating one. Its own view: the
+     * floating label loses its room and its edge in a field that fills the screen.
+     */
+    @NonNull
+    private View buildXmlLabel(@NonNull Context context) {
+        TextView label = new TextView(context);
+        label.setText(R.string.settings_keyboard_layout_editor_xml);
+        label.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        label.setPaddingRelative(mXmlInput.getPaddingStart(), 0, mXmlInput.getPaddingEnd(), 0);
+        // An id for the label alone: this page keeps the unsaved text itself.
+        mXmlInput.setId(View.generateViewId());
+        mXmlInput.setSaveEnabled(false);
+        label.setLabelFor(mXmlInput.getId());
+        mXmlLabel = label;
+        mXmlInput.setOnFocusChangeListener((field, has) -> tintXmlLabel());
+        tintXmlLabel();
+        return label;
+    }
+
+    private void setXmlError(@Nullable String error) {
+        mXmlLayout.setError(error);
+        tintXmlLabel();
+    }
+
+    /** The label in the colour of the field's state: an error, its focus, or at rest. */
+    private void tintXmlLabel() {
+        int attr = mXmlLayout.getError() != null ? androidx.appcompat.R.attr.colorError
+            : mXmlInput.hasFocus() ? androidx.appcompat.R.attr.colorPrimary
+            : com.google.android.material.R.attr.colorOnSurfaceVariant;
+        mXmlLabel.setTextColor(MaterialColors.getColor(mXmlLabel, attr));
+        tintLine(mXmlInput, mXmlLayout.getError() != null);
+    }
+
+    /** The field's own line in its label's colours; left alone it kept its focus colour over an error. */
+    private static void tintLine(@NonNull TextInputEditText input, boolean error) {
+        int rest = MaterialColors.getColor(input, com.google.android.material.R.attr.colorOnSurfaceVariant);
+        int wrong = MaterialColors.getColor(input, androidx.appcompat.R.attr.colorError);
+        int focus = MaterialColors.getColor(input, androidx.appcompat.R.attr.colorPrimary);
+        androidx.core.view.ViewCompat.setBackgroundTintList(input, new android.content.res.ColorStateList(
+            new int[][] {{android.R.attr.state_focused}, {}},
+            error ? new int[] {wrong, wrong} : new int[] {focus, rest}));
     }
 
     /** Discard and Save, the way the extra-keys editor lays them out. */

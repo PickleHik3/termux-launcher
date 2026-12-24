@@ -70,15 +70,17 @@ In landscape the Dock is a rail down one side of the screen.
 <!-- asked: how do I open the stack view | swiping the Dock does not move windows | go back to Home -->
 
 - **The Home button** goes up to Home. Coming back from another app shows the place you left.
-- **Swipe on the Dock** (anywhere but its apps) to move one pane, window or Workspace. By default
-  the screen follows your finger, as Home's pages do: swipe left to bring in the window on the
-  right, swipe up to bring in the Workspace below. **Settings → Gestures → Swipe direction**
-  switches to **Directional**; **Swipe on the Dock to move** turns the swipe off.
+- **Swipe on the Dock** to move one window or Workspace. The screen follows your finger, as Home's
+  pages do: swipe left to bring in the window on the right, swipe up to bring in the Workspace
+  below. Let go early and it goes back. The Dock's top row and a pane's titlebar take the same
+  swipes. **Settings → Gestures → Swipe direction** switches to **Directional**; **Swipe on the Dock
+  to move** turns the swipe off.
 - **Tap a Workspace number** in the Dock to go there. After the number of the Workspace you are on
   stands a mark per window: tap one, or slide along them, to change window.
-- **The four-arrow button** in the Dock: flick it to move to the next pane that way, hold it for
-  Overview, tap it for navigation mode.
-- **Hold the Dock** for **Overview**: the whole stack at once, a row per Workspace and a card per
+- **The four-arrow button** in the Dock: flick it to move to the next pane that way, tap it for
+  navigation mode.
+- **Hold a Dock button** to see what it does.
+- **Tap the Workspace number you are on** for **Overview**: the whole stack at once, a row per Workspace and a card per
   window. Tap a card to go there. See [Overview](Panes_Windows_And_Sessions.md#overview).
 - **Hold a finger still on a pane's edge**, or on the gap between two panes, to step to the
   neighbouring pane, or to the Workspace above or below. Keep holding to keep stepping.
@@ -140,7 +142,7 @@ None of these are needed for the launcher and terminal:
 ## Get help
 <!-- asked: how do I send feedback to the team | I cannot find the help or user guide -->
 
-A few hint cards on Home each teach one gesture (hold the Dock for Overview, slide along the window
+A few hint cards on Home each teach one gesture (hold a Dock button to see what it does, slide along the window
 marks, hold empty Home for edit mode) and leave once you have done it. **Settings → System →
 Tips** brings them back.
 

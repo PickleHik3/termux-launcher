@@ -59,17 +59,6 @@ public class InAppKeyboardDynamicColorSchemeTest {
     }
 
     @Test
-    public void legacySetSwatchStillPinsTheSlot() {
-        InAppKeyboardColorScheme scheme = InAppKeyboardColorScheme.fromJson(WALLPAPER_A, "");
-        scheme.setSwatch(3, 0xFFABCDEF);
-
-        assertTrue(scheme.isSwatchPinned(3));
-        assertEquals(0xFFABCDEF, scheme.getSwatch(3));
-        scheme.refreshDynamicSwatches(WALLPAPER_B);
-        assertEquals(0xFFABCDEF, scheme.getSwatch(3));
-    }
-
-    @Test
     public void unpinReturnsSlotToDynamicAndFollowsTheNextRefresh() {
         InAppKeyboardColorScheme scheme = InAppKeyboardColorScheme.fromJson(WALLPAPER_A, "");
         scheme.pinSwatch(2, 0xFF00FF00);

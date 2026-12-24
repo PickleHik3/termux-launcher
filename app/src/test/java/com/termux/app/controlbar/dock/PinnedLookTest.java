@@ -12,7 +12,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
 
-/** The Pinned apps item's Reflection and Outline switches: what draws, and how a layout stores them. */
+/** The Pinned apps item's Reflection and Background switches: what draws, and how a layout stores them. */
 public class PinnedLookTest {
 
     private static final int C = DockLayout.UNITS / 10;

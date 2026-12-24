@@ -174,7 +174,8 @@ public final class LauncherCategoryPasteNotification {
     private static void ensureChannel(@NonNull Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) return;
+        if (manager == null) return;
+        // Made again each time: an existing channel only takes the name, in today's language.
         NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
             context.getString(R.string.settings_app_drawer_category_paste_notification_channel),
             NotificationManager.IMPORTANCE_LOW);

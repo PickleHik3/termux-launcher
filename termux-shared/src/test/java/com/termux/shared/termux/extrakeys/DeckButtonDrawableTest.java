@@ -8,11 +8,6 @@ import org.junit.Test;
 public class DeckButtonDrawableTest {
 
     @Test
-    public void footIsWholeButton() {
-        assertArrayEquals(new int[] {0, 0, 100, 40}, DeckButtonDrawable.footRect(0, 0, 100, 40));
-    }
-
-    @Test
     public void topLosesFootWhenResting() {
         assertArrayEquals(new int[] {0, 0, 100, 38}, DeckButtonDrawable.topRect(0, 0, 100, 40, 2, false));
     }

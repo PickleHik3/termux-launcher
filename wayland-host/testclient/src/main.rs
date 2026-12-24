@@ -9,8 +9,12 @@
 //! wp_cursor_shape_v1, for the named cursor (text, pointer, ew-resize, wait, hidden...) each time
 //! the pointer enters the window.
 //!
+//! `--tree` opens a window made of several surfaces instead, a menu among them (`tree`).
+//!
 //! With TL_LENT=1 it draws into buffers the compositor lends (`tl_buffer_pool_v1`, XBGR8888)
 //! instead: a red left half, a blue right half and the white bar, so swapped channels show.
+
+mod tree;
 
 use std::os::fd::{AsFd, OwnedFd};
 use std::time::Instant;
@@ -377,7 +381,7 @@ fn main() {
     let title = args
         .iter()
         .enumerate()
-        .find(|(i, a)| !a.starts_with("--") && flag("--cursor").map_or(true, |c| *i != c + 1))
+        .find(|(i, a)| !a.starts_with("--") && !["--cursor", "--tree"].iter().any(|f| flag(f).is_some_and(|c| *i == c + 1)))
         .map(|(_, a)| a.clone())
         .unwrap_or_else(|| "tlwayland test".into());
     let conn = Connection::connect_to_env().expect("connect: set XDG_RUNTIME_DIR and WAYLAND_DISPLAY");
@@ -387,6 +391,11 @@ fn main() {
         for g in globals.contents().clone_list() {
             println!("{} v{}", g.interface, g.version);
         }
+        return;
+    }
+    if let Some(i) = flag("--tree") {
+        let only = args.get(i + 1).filter(|a| ["caret", "menu", "alone"].contains(&a.as_str())).cloned();
+        tree::run(&conn, &globals, title, only);
         return;
     }
     let cursor = cursor_name.map(|name| {

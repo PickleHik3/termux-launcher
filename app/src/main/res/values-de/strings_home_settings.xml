@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_gesture_swipe_up">Nach oben wischen</string>
+    <string name="settings_home_gesture_swipe_down">Nach unten wischen</string>
+    <string name="settings_home_gesture_double_tap">Doppeltippen</string>
+    <string name="settings_home_gesture_two_finger_up">Mit zwei Fingern nach oben wischen</string>
+    <string name="settings_home_gesture_two_finger_down">Mit zwei Fingern nach unten wischen</string>
+    <string name="settings_home_gesture_action_none">Nichts tun</string>
+    <string name="settings_home_gesture_action_palette">Befehlspalette</string>
+    <string name="settings_home_gesture_action_drawer">App-Drawer</string>
+    <string name="settings_home_gesture_action_notifications">Benachrichtigungen</string>
+    <string name="settings_home_gesture_action_quick_settings">Schnelleinstellungen</string>
+    <string name="settings_home_gesture_action_lock">Bildschirm sperren</string>
+    <string name="settings_home_gesture_action_terminal">Zu Workspace gehen</string>
+    <string name="settings_home_gesture_action_floating_terminal">Schwebendes Terminal öffnen</string>
+    <string name="settings_home_gesture_action_app">Eine App öffnen…</string>
+    <string name="settings_home_gesture_opens_app">Öffnet %1$s</string>
+    <string name="settings_home_gesture_pick_app">App wählen</string>
+    <string name="settings_home_gestures_helper_title">Weitere Gesten</string>
+    <string name="settings_home_gestures_helper_summary">Schalte die Bedienungshilfe des Launchers ein oder verbinde Shizuku, um per Geste den Bildschirm zu sperren oder Benachrichtigungen und Schnelleinstellungen zu öffnen</string>
+    <string name="home_gesture_needs_helper">Schalte für diese Geste die Bedienungshilfe des Launchers ein oder verbinde Shizuku</string>
+    <string name="home_gesture_shade_failed">Shizuku konnte das nicht öffnen. Prüfe, ob es läuft.</string>
+    <string name="home_gesture_no_app">Wähle unter Einstellungen › Gesten eine App für diese Geste</string>
+    <string name="settings_home_icon_scale_title">Symbolgröße</string>
+    <string name="settings_home_label_size_title">Beschriftungsgröße</string>
+    <string name="settings_home_label_two_lines_title">Zweizeilige Beschriftung</string>
+    <string name="settings_home_label_shadow_title">Beschriftungsschatten</string>
+    <string name="settings_home_page_indicator_title">Seitenanzeige</string>
+    <string name="settings_home_layout_locked_title">Home-Anordnung sperren</string>
+    <string name="settings_home_labels_title">Beschriftungen</string>
+    <string name="settings_home_labels_summary">Zeigt die Namen unter Symbolen und Ordnern auf Home.</string>
+    <string name="settings_home_layout_locked_summary">Verhindert, dass Symbole und Widgets versehentlich verschoben werden. Tippen öffnet sie weiterhin.</string>
+    <string name="home_layout_locked_refusal">Home ist gesperrt. Halte eine leere Stelle, um es zu entsperren.</string>
+    <string name="home_layout_locked_refusal_editing">Home ist gesperrt. Entsperre es unter Einstellungen › Home.</string>
+    <string name="assistant_page_added">Assistent-Seite hinzugefügt</string>
+    <string name="tai_chats_category_title">Chats</string>
+    <string name="tai_delete_all_chats_title">Alle Chats löschen</string>
+    <string name="tai_chats_none">Keine Chats</string>
+    <plurals name="tai_chats_on_phone">
+        <item quantity="one">%d Chat auf diesem Handy</item>
+        <item quantity="other">%d Chats auf diesem Handy</item>
+    </plurals>
+    <string name="tai_delete_all_chats_dialog_title">Alle Chats löschen?</string>
+    <plurals name="tai_delete_all_chats_dialog_message">
+        <item quantity="one">%d Chat wird von diesem Handy entfernt. Das lässt sich nicht rückgängig machen.</item>
+        <item quantity="other">Alle %d Chats werden von diesem Handy entfernt. Das lässt sich nicht rückgängig machen.</item>
+    </plurals>
+    <string name="tai_delete_all_chats_confirm">Alle löschen</string>
+    <string name="page_overview_undo">Rückgängig</string>
+    <string name="page_overview_menu_set_home">Als Hauptseite festlegen</string>
+    <string name="page_overview_menu_rename">Umbenennen</string>
+    <string name="page_overview_menu_remove">Entfernen</string>
+    <string name="page_overview_rename_title">Seite umbenennen</string>
+    <string name="page_overview_rename_confirm">Umbenennen</string>
+    <string name="home_pages_editor_remove_pending">Zu dieser Seite wird noch ein Widget hinzugefügt</string>
+    <string name="settings_home_folder_density_title">Ordnerdichte</string>
+</resources>

@@ -9,8 +9,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.theme.SchemeTone;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -132,143 +130,11 @@ public final class GlassSurfaceFactory {
         return mSurfaces.dockTintPercent();
     }
 
-    /**
-     * Builds the Material-tinted glass surface: an opaque neutral base with a faint top-down sheen
-     * layered on top. The earlier corner-to-corner (TL->BR) accent wash read as a "digital"
-     * left-light / right-dark gradient; a real glass pane catches ambient light from above, so this
-     * uses a gentle, low-contrast top sheen (cool accent at the very top easing to clear well before
-     * the bottom) with extra stops for a smooth, bandless falloff. Kept subtle so the blurred
-     * wallpaper behind it carries the glass read rather than a synthetic gradient. The host clips
-     * this to the dock's rounded outline; the view's own alpha carries the configured opacity.
-     */
-    @NonNull
-    public Drawable dockSurface(float barAlpha) {
-        return dockSurface(barAlpha, 0f, 1f);
-    }
-
-    /**
-     * Builds the dock/keyboard glass tint. The vertical light model — thin cool sheen at the top, a
-     * faint accent edge, a clear see-through middle, then a soft dark "foot" at the bottom that
-     * suggests the slab's thickness — normally spans the full surface height ({@code sliceStart=0},
-     * {@code sliceEnd=1}).
-     *
-     * <p>When the keyboard is shown, the glass is split across two stacked surfaces (the keyboard
-     * host, then the shorter under-pill nav strip below it). Rendering the full model on each would
-     * put a dark foot at the keyboard's own bottom AND another at the strip's bottom — a dark band
-     * mid-slab and an over-tinted strip. Instead both surfaces render adjacent slices of ONE model
-     * spanning keyboard+strip: the keyboard uses {@code [0, f]} and the strip {@code [f, 1]}, so the
-     * single foot lands under the pill exactly as it does for the keyboard-off dock (which draws one
-     * gradient over dock+nav). This keeps the two states looking identical.</p>
-     */
-    @NonNull
-    public Drawable dockSurface(float barAlpha, float sliceStart, float sliceEnd) {
-        return dockSurface(barAlpha, sliceStart, sliceEnd, true);
-    }
-
-    /**
-     * @param withFoot when false the dark bottom "foot" of the light model is dropped. The default
-     *     dock stack (in-content dock/keyboard + under-pill nav strip) sets this false so the strip
-     *     is not darker than the dock body — the foot would otherwise land under the pill and read as
-     *     a darker nav band. The floating capsule veil / controls bar keep the foot for slab depth.
-     */
-    @NonNull
-    public Drawable dockSurface(float barAlpha, float sliceStart, float sliceEnd, boolean withFoot) {
-        return dockSurface(barAlpha, sliceStart, sliceEnd, withFoot, dockTintStrength());
-    }
-
-    /**
-     * The dock's glass wearing {@code tintStrengthPercent} of the tint: for a surface that is the
-     * dock's material but belongs to another slot's Tint control (the status bar's fills).
-     */
-    @NonNull
-    public Drawable dockSurface(float barAlpha, float sliceStart, float sliceEnd, boolean withFoot,
-                                int tintStrengthPercent) {
-        return surface(barAlpha, sliceStart, sliceEnd, withFoot, mSurfaces.dockGrainPercent(),
-            tintStrengthPercent);
-    }
-
-    /** The status bar's tint strength, percent. */
-    public int statusTintStrength() {
-        return mSurfaces.statusTintPercent();
-    }
-
-    @NonNull
-    public Drawable statusBarSurface(float barAlpha, float sliceStart, float sliceEnd) {
-        return statusBarSurface(barAlpha, sliceStart, sliceEnd, false);
-    }
-
-    /**
-     * The status bar's glass, built from the same model as the dock and the keyboard and differing
-     * only in the values its own controls supply.
-     *
-     * <p>It used to pass {@code withFoot=false}, which dropped the dark bottom foot the other
-     * surfaces have, and no caller gave it the containing stroke and corner radius that
-     * {@code configureAccessoryCapsuleOutline} gives the dock — so at identical opacity, blur and
-     * grain it still read as a flat slab rather than glass. Both now come from the shared builder.
-     *
-     * @param rim whether this view is the visible slab (as opposed to the behind-status extension
-     *            that merges into it, where a stroke would draw a line through the seam)
-     */
-    @NonNull
-    public Drawable statusBarSurface(float barAlpha, float sliceStart, float sliceEnd, boolean rim) {
-        return statusBarSurface(barAlpha, sliceStart, sliceEnd, rim, null);
-    }
-
-    /**
-     * @param band which chrome band this slab is, so its glass can be measured and — when the
-     *     wallpaper under it leaves the mode's ink unreadable — veiled by exactly as much as
-     *     {@link ChromeInk} says it needs. Null for a slab no ink stands on.
-     */
-    @NonNull
-    public Drawable statusBarSurface(float barAlpha, float sliceStart, float sliceEnd, boolean rim,
-                                     @Nullable GlassBackdropCache.Band band) {
-        return statusBarSurface(barAlpha, sliceStart, sliceEnd,
-            rim ? ChromeEdgeRule.ALL : ChromeEdgeRule.NONE, band);
-    }
-
-    /**
-     * @param strokeEdges the {@link ChromeEdgeRule} edges the containing stroke runs along: all
-     *     four for the capsule, only the inner edge for a docked bar, whose other edges run into
-     *     the screen and the strip behind the system status bar
-     */
-    @NonNull
-    public Drawable statusBarSurface(float barAlpha, float sliceStart, float sliceEnd,
-                                     int strokeEdges, @Nullable GlassBackdropCache.Band band) {
-        return statusBarSurface(barAlpha, sliceStart, sliceEnd, strokeEdges, band, false);
-    }
-
-    /**
-     * @param glassDrawsEdge the frost under this bar draws its outline itself
-     *     ({@link #frostDrawsEdge}): the bar keeps the corner {@code strokeEdges} gives it and lays
-     *     no stroke, so the gathered light is its one edge
-     */
-    @NonNull
-    public Drawable statusBarSurface(float barAlpha, float sliceStart, float sliceEnd,
-                                     int strokeEdges, @Nullable GlassBackdropCache.Band band,
-                                     boolean glassDrawsEdge) {
-        int grain = mSurfaces.statusGrainPercent();
-        // Height-clamped like the outline clip (min(configured, height/2)): the compact pill's
-        // baked stroke must curve exactly with the clip, or the corners double up.
-        float cornerRadiusPx = strokeEdges != ChromeEdgeRule.NONE && mSurfaces.roundedDockStyle()
-            ? mSurfaces.statusBarRimCornerRadiusPx()
-            : 0f;
-        return surface(barAlpha, sliceStart, sliceEnd, true, grain, cornerRadiusPx,
-            glassDrawsEdge ? ChromeEdgeRule.NONE : strokeEdges, band, band, statusTintStrength());
-    }
-
     /** The dock's material: {@code grain} given, the tint the dock's. */
     @NonNull
     public Drawable surface(float barAlpha, float sliceStart, float sliceEnd, boolean withFoot,
                             int grain) {
         return surface(barAlpha, sliceStart, sliceEnd, withFoot, grain, 0f, false);
-    }
-
-    /** A surface wearing {@code tintStrengthPercent} of the tint: the keyboard's strip. */
-    @NonNull
-    public Drawable surface(float barAlpha, float sliceStart, float sliceEnd, boolean withFoot,
-                            int grain, int tintStrengthPercent) {
-        return surface(barAlpha, sliceStart, sliceEnd, withFoot, grain, 0f,
-            ChromeEdgeRule.NONE, null, null, tintStrengthPercent);
     }
 
     @NonNull
@@ -304,28 +170,6 @@ public final class GlassSurfaceFactory {
                             @Nullable GlassBackdropCache.Band band, int tintStrengthPercent) {
         return surface(barAlpha, sliceStart, sliceEnd, withFoot, grain, cornerRadiusPx,
             withRim ? ChromeEdgeRule.ALL : ChromeEdgeRule.NONE, band, band, tintStrengthPercent);
-    }
-
-    /**
-     * The glass a band's pane is continued by, on a strip no content stands on: the same tint, the
-     * same slice of the light model, the same frost and blur, and no question of its own.
-     *
-     * <p>The strip behind the system status bar is the case. It is not a band — nothing is drawn on
-     * it, so there is nothing to keep legible — and giving it one put the pane's whole veil on the
-     * one piece of glass that did not need it: a whitish wash under the system status bar in light
-     * mode with a hard edge where the pane began, a dark wash in dark mode, and the content below
-     * still standing on unveiled glass.</p>
-     *
-     * @param veilOf the pane whose veil this strip repeats, for a seamless sheet; null leaves it
-     *     bare glass, which is the launcher's choice — the veil belongs under the content, and the
-     *     step at the system bar's bottom edge is accepted
-     */
-    @NonNull
-    public Drawable statusBarExtensionSurface(float barAlpha, float sliceStart, float sliceEnd,
-                                              @Nullable GlassBackdropCache.Band veilOf) {
-        int grain = mSurfaces.statusGrainPercent();
-        return surface(barAlpha, sliceStart, sliceEnd, true, grain, 0f, ChromeEdgeRule.NONE, null,
-            veilOf, statusTintStrength());
     }
 
     /**
@@ -478,64 +322,6 @@ public final class GlassSurfaceFactory {
     }
 
     /**
-     * Whether the frost {@code frost} stands for draws its own outline: it is on screen and its
-     * {@link SharedFrameDrawable} runs the program, whose gathered light is then the edge, so the
-     * tint over it lays no rim of its own. Asked of the frost itself, never of the look, so a
-     * frost that is hidden, plain or refused by the driver leaves the tint its rim. Below Android
-     * 13 nothing refracts and every rim stays.
-     */
-    public static boolean frostDrawsEdge(@Nullable android.widget.ImageView frost) {
-        if (frost == null || frost.getVisibility() != android.view.View.VISIBLE) return false;
-        SharedFrameDrawable shared = SharedFrameDrawable.of(frost.getDrawable());
-        return shared != null && shared.refracts();
-    }
-
-    /** As {@link #frostDrawsEdge(android.widget.ImageView)}, for the frost a bar's glass view holds. */
-    public static boolean frostDrawsEdge(@Nullable BarGlassView bar) {
-        if (bar == null || bar.getVisibility() != android.view.View.VISIBLE || !bar.frostShown()) {
-            return false;
-        }
-        SharedFrameDrawable shared = SharedFrameDrawable.of(bar.getFrost());
-        return shared != null && shared.refracts();
-    }
-
-    /**
-     * The dock's outline with nothing drawn: what its host wears in place of
-     * {@link #rimUnderGlass} while the dock's program draws its edge, so the capsule still clips to
-     * the shape the rim's outline gave it.
-     */
-    @NonNull
-    public Drawable outlineOnly(float cornerRadiusPx) {
-        return new OutlineOnlyDrawable(Math.max(0f, cornerRadiusPx));
-    }
-
-    /**
-     * Draws nothing and answers {@link GradientRimDrawable}'s outline, the same round rect at
-     * full alpha, so a view clipping to its background's outline clips exactly as it did.
-     */
-    private static final class OutlineOnlyDrawable extends Drawable {
-        private final float mRadiusPx;
-
-        OutlineOnlyDrawable(float radiusPx) {
-            mRadiusPx = radiusPx;
-        }
-
-        @Override public void draw(@NonNull android.graphics.Canvas canvas) {}
-
-        @Override public void getOutline(@NonNull android.graphics.Outline outline) {
-            outline.setRoundRect(getBounds(), mRadiusPx);
-        }
-
-        @Override public void setAlpha(int alpha) {}
-
-        @Override public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) {}
-
-        @Override public int getOpacity() {
-            return android.graphics.PixelFormat.TRANSPARENT;
-        }
-    }
-
-    /**
      * The rim every surface wears over its glass, under every look: the dock's gradient as the dock
      * shows it (white 0.10 at the top-left to 0.01), so the keyboard, status bar, panes and cards
      * read like the dock. Every such rim goes through here.
@@ -554,23 +340,6 @@ public final class GlassSurfaceFactory {
     @Nullable
     public Drawable rimDrawable(float cornerRadiusPx, int strokeEdges) {
         return alongEdges(rimDrawable(cornerRadiusPx), cornerRadiusPx, strokeEdges);
-    }
-
-    /**
-     * The dock's rim, which is its host's background and so draws under the dock's blurred
-     * backdrop: the full gradient, which the backdrop softens to what {@link #rimDrawable(float)}
-     * draws over glass. Its outline is the capsule the dock clips to.
-     */
-    @NonNull
-    public Drawable rimUnderGlass(float cornerRadiusPx) {
-        return new GradientRimDrawable(cornerRadiusPx, Math.max(1, Math.round(mSurfaces.dpToPx(1))),
-            GlassTokens.RIM_START, GlassTokens.RIM_END);
-    }
-
-    /** {@link #rimUnderGlass(float)} along {@code strokeEdges} only, as {@link #rimDrawable(float, int)}. */
-    @Nullable
-    public Drawable rimUnderGlass(float cornerRadiusPx, int strokeEdges) {
-        return alongEdges(rimUnderGlass(cornerRadiusPx), cornerRadiusPx, strokeEdges);
     }
 
     @Nullable

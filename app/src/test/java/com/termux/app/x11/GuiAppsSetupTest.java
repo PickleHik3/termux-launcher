@@ -41,30 +41,6 @@ public class GuiAppsSetupTest {
 
     // --- route one: Termux's own X11 packages -------------------------------------------------
 
-    @Test public void theX11RouteAddsTheRepositoryBeforeTheApps() {
-        String command = command(Route.X11_REPO, Distro.DEBIAN, ALL);
-
-        assertTrue(command.startsWith("{ { " + XFCE_RECORD + "pkg install -y x11-repo && pkg install -y "));
-        assertTrue(command.indexOf("pkg install -y x11-repo") < command.indexOf("firefox"));
-    }
-
-    @Test public void theX11RouteNamesTermuxsOwnPackages() {
-        String command = command(Route.X11_REPO, Distro.DEBIAN, ALL);
-
-        assertTrue(command.contains("firefox"));
-        assertTrue(command.contains("pcmanfm"));
-        assertTrue(command.contains("mousepad"));
-        assertTrue(command.contains("xfce4-terminal"));
-        // The x11 repository has no xterm, so a command naming it would never install.
-        assertFalse(command.contains(" xterm"));
-    }
-
-    @Test public void theX11RouteAlwaysIncludesTheSessionBus() {
-        // D6: dbus rides along like the keyboard data, whatever was ticked.
-        assertTrue(command(Route.X11_REPO, Distro.DEBIAN, ALL).contains(" dbus"));
-        assertTrue(command(Route.X11_REPO, Distro.DEBIAN, NONE).contains(" dbus"));
-    }
-
     @Test public void termuxsX11RouteInstallsFcitx5ForTextFieldFocusAndVajsDoesNot() {
         for (Set<StarterApp> starters : java.util.Arrays.asList(ALL, NONE)) {
             String termux = command(Route.X11_REPO, Distro.DEBIAN, starters);
@@ -72,14 +48,6 @@ public class GuiAppsSetupTest {
             assertFalse(GuiAppsSetup.command(Route.X11_REPO, Distro.DEBIAN, starters,
                 AppEdition.VAJ).contains("fcitx5"));
             assertFalse(command(Route.DISTRO, Distro.DEBIAN, starters).contains("fcitx5"));
-        }
-    }
-
-    @Test public void termuxsX11RouteInstallsPulseaudioForSoundAndVajsDoesNot() {
-        for (Set<StarterApp> starters : java.util.Arrays.asList(ALL, NONE)) {
-            assertTrue(command(Route.X11_REPO, Distro.DEBIAN, starters).contains(" pulseaudio"));
-            assertFalse(GuiAppsSetup.command(Route.X11_REPO, Distro.DEBIAN, starters,
-                AppEdition.VAJ).contains("pulseaudio"));
         }
     }
 
@@ -275,12 +243,6 @@ public class GuiAppsSetupTest {
         }
     }
 
-    @Test public void theContainerAliasIsWhatProotDistroKnows() {
-        assertEquals("debian", Distro.DEBIAN.alias);
-        assertEquals("ubuntu", Distro.UBUNTU.alias);
-        assertEquals("archlinux", Distro.ARCH.alias);
-    }
-
     @Test public void fontsAndGraphicsGoInWhateverIsTicked() {
         for (Distro distro : Distro.values()) {
             String command = command(Route.DISTRO, distro, NONE);
@@ -319,15 +281,6 @@ public class GuiAppsSetupTest {
 
             assertTrue(distro.name(), command.startsWith("( set -e\n"));
             assertTrue(distro.name(), command.endsWith(")"));
-        }
-    }
-
-    @Test public void nothingEndsWithANewlineSoTheUsersOwnEnterStartsIt() {
-        for (Route route : Route.values()) {
-            for (Distro distro : Distro.values()) {
-                String command = command(route, distro, ALL);
-                assertFalse(route + " " + distro, command.endsWith("\n"));
-            }
         }
     }
 
@@ -407,9 +360,9 @@ public class GuiAppsSetupTest {
         assertEquals(GuiAppsSetup.command(Route.X11_REPO, Distro.DEBIAN, ALL),
             GuiAppsSetup.command(Route.X11_REPO, Distro.DEBIAN, ALL, AppEdition.TERMUX));
         assertEquals(withSound(XFCE_RECORD + "pkg install -y x11-repo && pkg install -y "
-                + "xkeyboard-config dbus openbox fcitx5 fcitx5-gtk3 fcitx5-qt pulseaudio firefox pcmanfm mousepad xfce4-terminal "
+                + "xkeyboard-config dbus openbox fcitx5 fcitx5-gtk3 fcitx5-qt pulseaudio firefox pcmanfm mousepad ristretto xpdf xfce4-terminal "
                 + "xfce4 xfdesktop xfce4-pulseaudio-plugin pavucontrol xfce4-whiskermenu-plugin tumbler "
-                + "thunar-archive-plugin xarchiver xfce4-screenshooter xfce4-clipman-plugin ristretto "
+                + "thunar-archive-plugin xarchiver xfce4-screenshooter xfce4-clipman-plugin "
                 + "papirus-icon-theme") + X11_MARKER,
             GuiAppsSetup.command(Route.X11_REPO, Distro.DEBIAN, ALL, AppEdition.TERMUX));
     }

@@ -25,15 +25,6 @@ public final class SetupWizardGate {
     private SetupWizardGate() {}
 
     /**
-     * Whether a due wizard waits before it opens: the bootstrap is not installed yet and nothing
-     * has settled it (an install ending, installed or failed, or the wait's backstop finding no
-     * install running). Fresh installs see the wizard after the bootstrap is ready, never neither.
-     */
-    public static boolean waitsForBootstrap(boolean bootstrapInstalled, boolean bootstrapSettled) {
-        return !bootstrapInstalled && !bootstrapSettled;
-    }
-
-    /**
      * Whether the wizard and its cards come first, holding back the other first-run cards and
      * hints: the wizard is due (up, or waiting to open), the wizard or its card sheet is up, or the
      * cards are due and the check that opens them is still to run in this session. Cards that are
@@ -65,6 +56,11 @@ public final class SetupWizardGate {
     public static Decision decide(int storedVersion, boolean tourCompleted, boolean useAsWritten,
                                   boolean firstRunSeen) {
         return new Decision(storedVersion < CURRENT, tourCompleted || useAsWritten || firstRunSeen);
+    }
+
+    /** Whether Back on the first step leaves the flow: only for someone who has finished it before. */
+    public static boolean canLeave(int storedVersion) {
+        return storedVersion >= CURRENT;
     }
 
     /**

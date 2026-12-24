@@ -704,23 +704,6 @@ public class FloatingKeyboardFrameTest {
         assertEquals(grip, frame.gripRect());
     }
 
-    @Test
-    public void draggingThePillMovesTheCardAndResizesNothing() {
-        floatAndLayout();
-        FloatingKeyboardFrame frame = controller.frame();
-
-        dispatch(frame, MotionEvent.ACTION_DOWN, 300, 6);
-        dispatch(frame, MotionEvent.ACTION_MOVE, 200, -191);
-        dispatch(frame, MotionEvent.ACTION_UP, 200, -191);
-
-        assertEquals("the handle drag is untouched", 100, frame.positionXPx());
-        assertEquals(0, fakeHost.resizePreviews);
-        assertEquals(0, fakeHost.resizeCommits);
-        assertEquals(0.6f, fakeHost.widthScale, 1e-6f);
-        assertEquals(1f, fakeHost.heightScale, 1e-6f);
-        assertEquals(600, frame.getWidth());
-    }
-
     // ------------------------------------------------------------------- fixtures
 
     private void floatAndLayout() {

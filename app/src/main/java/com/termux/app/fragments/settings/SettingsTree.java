@@ -41,12 +41,11 @@ public final class SettingsTree {
         DOCK_DRAWER(R.string.settings_section_dock_drawer, "dock_drawer"),
         TERMINAL(R.string.settings_destination_terminal, "terminal"),
         LINUX_APPS(R.string.settings_terminal_sub_linux_apps_title, "linux_apps"),
-        /** A door, not a page: the root's row opens the Appearance editor. */
+        /** A door, not a page: the root's row opens edit mode. */
         APPEARANCE(R.string.settings_section_look, "look"),
         KEYBOARD(R.string.settings_destination_keyboard_input, "keyboard_input"),
         NOTIFICATIONS(R.string.settings_destination_notifications, "notifications"),
         AI(R.string.settings_tai_service_title, "on_device_ai"),
-        PERFORMANCE(R.string.settings_destination_performance, "performance"),
         GENERAL(R.string.settings_section_general, "general");
 
         @StringRes public final int titleRes;
@@ -74,7 +73,7 @@ public final class SettingsTree {
          */
         public final boolean editor;
         /**
-         * Not shown as a page: a door into the Appearance editor over the live launcher. Its XML
+         * Not shown as a page: a door into edit mode over the live launcher. Its XML
          * lists the rows the editor holds, so search still finds them; a hit opens the editor.
          */
         public final boolean door;
@@ -98,12 +97,14 @@ public final class SettingsTree {
     private static final Map<String, Screen> SCREENS = new LinkedHashMap<>();
     /** Old class names that now show another screen: the old name keeps resolving, to the new one. */
     private static final Map<String, String> ALIASES = new HashMap<>();
+    /** Trmx's System page, by name. */
+    private static final String SYSTEM = SETTINGS + "trmx.TrmxSettingsGroupFragment$SystemGroup";
 
     private static void section(Section section, String className, int titleRes, int xmlRes) {
         SCREENS.put(className, new Screen(className, null, titleRes, xmlRes, section, false, false));
     }
 
-    /** A section whose root row opens the Appearance editor; {@code xmlRes} is for search only. */
+    /** A section whose root row opens edit mode; {@code xmlRes} is for search only. */
     private static void door(Section section, String className, int titleRes, int xmlRes) {
         SCREENS.put(className, new Screen(className, null, titleRes, xmlRes, section, false, true));
     }
@@ -130,7 +131,7 @@ public final class SettingsTree {
 
         String dock = PAGES + "LauncherPreferencesFragment";
         section(Section.DOCK_DRAWER, dock, R.string.settings_section_dock_drawer, R.xml.launcher_preferences);
-        page(dock, PAGES + "AppDrawerPreferencesFragment", R.string.settings_app_drawer_view_type_title,
+        page(dock, PAGES + "AppDrawerPreferencesFragment", R.string.trmx_settings_drawer_title,
             R.xml.app_drawer_preferences);
 
         String terminal = PAGES + "TerminalPreferencesFragment";
@@ -219,8 +220,6 @@ public final class SettingsTree {
         page(ai, PAGES + "TaiModelCentreFragment", R.string.tai_model_centre_title, 0);
 
         // System
-        section(Section.PERFORMANCE, PAGES + "PerformancePreferencesFragment",
-            R.string.settings_destination_performance, R.xml.performance_preferences);
         String general = PAGES + "GeneralPreferencesFragment";
         section(Section.GENERAL, general, R.string.settings_section_general, R.xml.general_preferences);
         page(general, PAGES + "BackupRestorePreferencesFragment", R.string.settings_destination_backup_restore,
@@ -240,6 +239,8 @@ public final class SettingsTree {
         // The Speech model screen folded into Voice input; its Voice output rows became Read aloud.
         ALIASES.put(PAGES + "SpeechModelPreferencesFragment", voice);
         ALIASES.put(PAGES + "AppBehaviorPreferencesFragment", general);
+        // Battery & performance is a section of System; its rows are there or in edit mode.
+        ALIASES.put(PAGES + "PerformancePreferencesFragment", SYSTEM);
         ALIASES.put(PAGES + "LauncherDockPreferencesFragment", dock);
         // App search's rows moved onto the Dock & drawer page itself.
         ALIASES.put(PAGES + "LauncherSearchPreferencesFragment", dock);
@@ -330,9 +331,8 @@ public final class SettingsTree {
             "keyboard_voice_silence_timeout_ms"));
 
     /**
-     * The Settings rows whose home is an Appearance editor card now (one home per setting). A link
-     * to one of them lands on the Appearance door, whose hit opens the editor. The Performance page
-     * keeps its copies of some of them, so a link that names it is left alone.
+     * The Settings rows whose home is an edit mode card now (one home per setting). A link
+     * to one of them lands on the Appearance door, whose hit opens the editor.
      */
     private static final java.util.Set<String> MOVED_TO_EDITOR = new java.util.HashSet<>(
         java.util.Arrays.asList(
@@ -342,15 +342,16 @@ public final class SettingsTree {
             "app_launcher_home_page_indicator", "wallpaper_parallax",
             "top_pane_clock_am_pm", "status_widget_cpu", "status_widget_gpu", "status_widget_font_toggle", "status_row_order", "status_widget_ram", "status_widget_battery",
             "status_widget_media", "status_widget_weather", "status_widget_weather_fahrenheit",
-            "terminal_cursor_trail_style", "terminal_retro_effect", "terminal_screen_events",
+            "terminal_cursor_trail_style", "terminal_retro_effect", "terminal_retro_strength",
+            "terminal_retro_curve", "terminal_screen_events",
             "terminal_retro_composite", "split_pane_controls", "pane_dwindle_default",
-            "pane_focus_grows", "fonts_size", "in_app_keyboard_floating_width",
+            "pane_focus_grows", "in_app_keyboard_floating_width",
             "in_app_keyboard_floating_height", "in_app_keyboard_split_gap", "keyboard_shapes"));
 
     @Nullable
     private static String pageForMovedRow(@NonNull String className, @NonNull String key) {
         String name = className.startsWith(PAGES) ? className.substring(PAGES.length()) : className;
-        if (MOVED_TO_EDITOR.contains(key) && !name.equals("PerformancePreferencesFragment")) return APPEARANCE;
+        if (MOVED_TO_EDITOR.contains(key)) return APPEARANCE;
         switch (name) {
             case "KeyboardPreferencesFragment":
                 if (VOICE_FINE_TUNING_KEYS.contains(key)) return "KeyboardVoiceDetailsPreferencesFragment";
@@ -372,8 +373,7 @@ public final class SettingsTree {
             case "GeneralPreferencesFragment":
             case "AppBehaviorPreferencesFragment":
                 if (key.equals("app_launcher_help")) return ABOUT;
-                return key.equals("lazy_mode") || key.equals("low_memory_preset")
-                    ? "PerformancePreferencesFragment" : null;
+                return key.equals("lazy_mode") || key.equals("low_memory_preset") ? SYSTEM : null;
             case "LauncherPreferencesFragment":
             case "LauncherDockPreferencesFragment":
                 if (key.equals("app_launcher_az_lock_method") || key.equals("app_launcher_az_double_tap_lock"))
@@ -419,7 +419,7 @@ public final class SettingsTree {
                     case "show_in_recents_when_not_default":
                         return "GeneralPreferencesFragment";
                     case "lazy_mode":
-                        return "PerformancePreferencesFragment";
+                        return SYSTEM;
                     default:
                         return null;
                 }
@@ -433,6 +433,7 @@ public final class SettingsTree {
             case "StatusBarPreferencesFragment":
                 return key.equals("status_bar_notifications_link") ? "NotificationsPreferencesFragment" : null;
             case "X11DisplayPreferencesFragment":
+            case "X11DisplayLinuxAppsPreferencesFragment":
                 switch (key) {
                     case "touchMode": case "x11_android_keyboard": case "x11_keyboard_follows_text":
                     case "clipboardEnable": case "x11_paste_shortcut":
@@ -441,6 +442,8 @@ public final class SettingsTree {
                     case "displayResolutionCustom": case "displayFilteringMode": case "x11_display_dpi":
                         return "X11DisplayResolutionPreferencesFragment";
                     case "x11_display_autostart": case "x11_display_command": case "x11_set_display_env":
+                    case "x11_start_with": case "x11_start_with_command":
+                    case "x11_window_manager": case "x11_window_manager_hint":
                         return "X11DisplayStartupPreferencesFragment";
                     case "x11_legacy_drawing": case "x11_force_bgra":
                         return "X11DisplayTroubleshootingPreferencesFragment";

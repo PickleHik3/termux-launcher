@@ -9,8 +9,8 @@ Programs negotiate the protocols themselves; there is no compatibility switch to
 <!-- asked: how do I view images in terminal without setup | yazi image previews are not showing | view images in terminal -->
 
 - Underline styles: single, double, curly, dotted and dashed, with their own colour (SGR 58).
-- Shaping for combining marks, Indic conjuncts, Arabic (in logical order), emoji joined with ZWJ,
-  flags and programming ligatures, all within fixed cells.
+- Shaping for combining marks, Indic conjuncts, emoji joined with ZWJ, flags and programming
+  ligatures, all within fixed cells. Arabic letters are drawn separately, left to right.
 - The kitty keyboard protocol and the kitty multiple-cursors protocol (below).
 - Pictures through kitty graphics, Sixel and iTerm inline images (below).
 - Text sizing (OSC 66), colour-scheme reports, OSC 52 and OSC 5522 clipboard access, OSC 99
@@ -95,17 +95,19 @@ Why the launcher does not set it for you, and why the per-program form is the on
 
 - Programs that see `kitty` stop asking and start assuming the whole kitty feature set. They then
   send what the launcher does not have: shared-memory image transfer (`t=s`, impossible on
-  Android, so the picture fails instead of falling back to a file; `kitten icat` picks this path
-  when it believes it is local), file transfer over OSC 5113, and kitty's remote-control
-  commands. A program that queries gets a true answer; a program that trusts the name gets a
+  Android, so the picture fails instead of falling back to a file; fzf's preview script forces
+  this path when `KITTY_WINDOW_ID` is set, as does `kitten icat --transfer-mode=memory`, while
+  plain `kitten icat` asks first and avoids it), file transfer over OSC 5113, and kitty's
+  remote-control commands. A program that queries gets a true answer; a program that trusts the name gets a
   broken feature.
 - The launcher loses its own name. Scripts branch on `TERM_PROGRAM=termux-launcher` to know they
   are inside the launcher; the tlstore installer does, to skip its download path when it is
   already home. Exporting `kitty` shell-wide breaks that check and any user script written the
   same way.
-- Some Neovim, tmux and shell setups switch to kitty-only key handling or kitty's shell
-  integration hooks on the name alone and expect behaviour the launcher only partly matches; the
-  symptom is stuck modifiers or odd prompts rather than a clean fallback.
+- Setting `TERM=xterm-kitty` as well goes further. Neovim then takes its kitty path, which drops
+  its fallback key handling if the keyboard query goes unanswered, and Vim and Neovim both need
+  kitty's terminfo entry installed. `TERM_PROGRAM` and the `KITTY_*` variables on their own change
+  no program's key handling.
 - Bug reports lose their terminal. A problem seen here gets filed upstream as "works in kitty",
   and the launcher is invisible in it.
 
@@ -179,11 +181,13 @@ after; Pixie dust follows kitty's particles.
 ## Terminal effect
 <!-- asked: how do I add a CRT effect to my home screen | screen effect makes the dock look curved | CRT screen effect -->
 
-**Screen effect** on edit mode's Workspace card (**Terminal** tab) gives the whole home screen a **CRT**,
-**CRT (green)**, **CRT (amber)** or **TFT grid** look; **None** is the default. It needs Android 13 or newer. The effect
-covers every terminal pane and the Dock, bars and keyboard around them, with the
-scanlines fixed to the screen. Only the panes curve like a tube; the bars stay flat so every key is
-where you touch it.
+**Screen effect** on edit mode's Workspace card (**Look** tab) gives your Workspaces a **CRT**,
+**CRT (green)**, **CRT (amber)**, **CRT (Material colours)**, **TFT grid** or **Starfield** look; **None** is the
+default. It needs Android 13 or newer. The CRT and TFT looks cover every terminal pane and the Dock,
+bars and keyboard around them. Starfield shows in the panes only. **Effect strength** sets how much
+of the effect you see, and **Screen curve** (CRT only) how far the panes bend like a tube; the bars
+stay flat so every key is where you touch it. Home itself stays clear: a terminal floating on it
+wears the same effect, and a Terminal widget has a **Screen effect** of its own in its settings.
 
 ## Kitty graphics Tier 2
 <!-- asked: how do I display PNG images in terminal | kitty graphics images are not showing | terminal image previews -->
@@ -267,8 +271,8 @@ Programs can tell whether their pane can be seen and draw less when it cannot. T
   mode is on it is sent once each time the answer changes.
 - `CSI ? 2033 $ p` (DECRQM) answers `; 1 $ y` (on) or `; 2 $ y` (off).
 - A pane is not visible when another Home page or Workspace is in front, its Trmx column is wholly
-  off screen, Overview is fully open, a Linux window covers the Terminal page, or the launcher is in
-  the background or the screen is off. A pane that is partly covered (keyboard, sheet, notice, a
+  off screen, a Linux window covers the Terminal page, or the launcher is in the background or the
+  screen is off. A pane that is partly covered (keyboard, sheet, notice, a
   float) or only unfocused is visible: focus is its own mode, 1004. A pane that becomes visible is
   reported at once; one that becomes hidden is reported after it has stayed hidden for 200 ms.
 - The terminal keeps the state across a reset; only the mode itself is turned off.
@@ -279,9 +283,11 @@ Programs can tell whether their pane can be seen and draw less when it cannot. T
 `ESC ] 66 ; s=2 ; Heading ESC \` draws "Heading" twice as large, across two rows and twice the
 columns. The keys follow kitty's text sizing protocol: `s` 1 to 7 is the scale and the number of
 rows the text takes; `w` 0 to 7 forces a width in cells before scaling (0 measures the text);
-`n` and `d` draw the text at n/d of the block height, with `v` (0 top, 1 bottom, 2 centre) and
-`h` (0 left, 1 right, 2 centre) placing it inside the block. With `w` unset every character is its
-own block; with `w` set the whole text is one block and anything past `w` cells is cut.
+`n` and `d`, with `n` under `d`, draw the text at n/d of the block height, with `v` (0 top,
+1 bottom, 2 centre) and `h` (0 left, 1 right, 2 centre) placing it inside the block. With `w` unset
+every character is its own block; with `w` set the whole text is one block and anything past `w`
+cells is cut. Text drawn at a fraction is smaller, so more of it fits: `n=1:d=2:w=2` holds four
+characters.
 
 What a program can rely on:
 

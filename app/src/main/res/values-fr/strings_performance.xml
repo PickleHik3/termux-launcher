@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_performance_glass_header">Verre</string>
+    <string name="settings_performance_motion_header">Mouvement</string>
+    <string name="settings_performance_glass_refraction_title">Réfraction du verre</string>
+    <string name="settings_performance_glass_refraction_on">Les bords du verre courbent et captent la lumière. Consomme plus pendant les balayages.</string>
+    <string name="settings_performance_glass_refraction_on_other_wallpaper">Le verre reste givré tant qu’aucun fond d’écran n’est défini dans le lanceur.</string>
+    <string name="settings_performance_glass_refraction_off">Le verre reste givré, avec des bords plats.</string>
+    <string name="settings_performance_live_blur_title">Flou en direct</string>
+    <string name="settings_performance_live_blur_on">Le verre floute tout ce qui est derrière, et les fonds Vidéo et Shader s’animent. Consomme plus de batterie et de mémoire.</string>
+    <string name="settings_performance_live_blur_on_low_memory">Les fonds Vidéo et Shader s’animent. Choisissez Complet ci-dessus pour que le verre floute aussi ce qui bouge.</string>
+    <string name="settings_performance_live_blur_on_no_refraction">Les fonds Vidéo et Shader s’animent. Le verre ne floute que le fond d’écran tant que Réfraction du verre est désactivé.</string>
+    <string name="settings_performance_live_blur_on_other_wallpaper">Les fonds Vidéo et Shader s’animent. Pour flouter ce qui bouge, le verre a besoin d’un fond d’écran défini dans le lanceur.</string>
+    <string name="settings_performance_live_blur_off">Le verre ne floute que le fond d’écran. Les fonds Vidéo et Shader restent fixes.</string>
+
+    <!-- The Effects presets: Settings › System and the first launch's last page. Three pills share a
+         row, so their names are short. -->
+    <string name="effects_title">Effets</string>
+    <string name="effects_line">Règle d’un coup les effets du verre, du fond d’écran et du terminal.</string>
+    <string name="effects_low_memory">Mémoire réduite</string>
+    <string name="effects_low_memory_line">Verre givré simple, sans les effets les plus coûteux.</string>
+    <string name="effects_balanced">Équilibré</string>
+    <string name="effects_balanced_line">Le verre courbe et capte la lumière. Les fonds Vidéo et Shader restent fixes.</string>
+    <string name="effects_balanced_line_no_glass">Tous les effets que cette version d’Android peut afficher.</string>
+    <string name="effects_full">Complet</string>
+    <string name="effects_full_line">Le verre floute tout ce qui bouge derrière lui. Les fonds Vidéo et Shader s’animent.</string>
+    <string name="effects_own_mix_line">Votre propre combinaison d’effets.</string>
+</resources>

@@ -29,6 +29,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.statusbar.TopPaneFeed;
 import com.termux.app.statusbar.TopPaneMediaState;
@@ -120,8 +121,17 @@ public class MediaWidgetView extends BuiltinWidgetView {
 
     // ----- lifecycle ------------------------------------------------------------------------
 
+    /** The app offered again may be updated under the card; held here, since the provider holds it weakly. */
+    private final LauncherAppDataProvider.IconArtworkListener iconsUpdated =
+        new LauncherAppDataProvider.IconArtworkListener() {
+            @Override public void onIconArtworkInvalidated() { if (isStarted() && state == null) bind(); }
+
+            @Override public void onAppIconsUpdated() { onIconArtworkInvalidated(); }
+        };
+
     @Override protected void onStart() {
         TopPaneFeed.addObserver(feedObserver);
+        LauncherAppDataProvider.getInstance(getContext()).addIconArtworkListener(iconsUpdated);
         // Whatever changed while the card was off screen; onStop let go of the session.
         syncFeed(true);
         scheduleTick();
@@ -129,6 +139,8 @@ public class MediaWidgetView extends BuiltinWidgetView {
 
     @Override protected void onStop() {
         TopPaneFeed.removeObserver(feedObserver);
+        LauncherAppDataProvider apps = LauncherAppDataProvider.peekInstance();
+        if (apps != null) apps.removeIconArtworkListener(iconsUpdated);
         services.main().removeCallbacks(progressTick);
         if (art != null) art.setImageDrawable(null);
         shownArt = null;

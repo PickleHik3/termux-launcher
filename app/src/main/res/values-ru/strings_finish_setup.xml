@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="finish_setup_title">Завершить настройку</string>
+    <plurals name="finish_setup_linux_parts">
+        <item quantity="one">Приложениям Linux не хватает %d компонента</item>
+        <item quantity="few">Приложениям Linux не хватает %d компонентов</item>
+        <item quantity="many">Приложениям Linux не хватает %d компонентов</item>
+        <item quantity="other">Приложениям Linux не хватает %d компонента</item>
+    </plurals>
+    <string name="finish_setup_linux_message">Будет установлено: %1$s.</string>
+    <string name="finish_setup_graphics_add_on">графическое дополнение</string>
+    <string name="finish_setup_hide">Больше не показывать</string>
+</resources>

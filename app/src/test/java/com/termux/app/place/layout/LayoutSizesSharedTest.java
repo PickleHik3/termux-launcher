@@ -6,7 +6,6 @@ import static org.junit.Assert.assertSame;
 import android.app.Application;
 import android.os.Build;
 
-import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceOrientation;
 
 import org.junit.Test;
@@ -42,21 +41,6 @@ public class LayoutSizesSharedTest {
     }
 
     @Test
-    public void everyKindReadsTheSameSizes() {
-        LayoutStore store = store();
-        store.updateSizes(s -> s.with(PORTRAIT, LayoutsJson.KEYBOARD_HEIGHT, 0.8f));
-        Layouts layouts = store.current();
-        for (PageKind kind : PageKind.values()) {
-            for (boolean minimal : new boolean[]{false, true}) {
-                assertSame(layouts.sizes(), layouts.sizes());
-                layouts.forPage(kind, minimal);
-            }
-        }
-        assertEquals(0.8f, layouts.sizes().orientation(PORTRAIT)
-            .decimal(LayoutsJson.KEYBOARD_HEIGHT, 0f), 1e-6f);
-    }
-
-    @Test
     public void aKindChangeChangesNoSize() {
         LayoutStore store = store();
         store.updateSizes(s -> s.with(PORTRAIT, LayoutsJson.DOCK_HEIGHT, 1.3f));
@@ -80,12 +64,5 @@ public class LayoutSizesSharedTest {
             LayoutsJson.shippedDefault(LayoutKind.TERMINAL));
         store.update(LayoutKind.TERMINAL_MINIMAL, k -> k);
         assertEquals(1, notices);
-    }
-
-    @Test
-    public void aReloadReadsWhatWasWritten() {
-        LayoutStore store = store();
-        store.update(LayoutKind.HOME, k -> k.with(PORTRAIT, LayoutsJson.WIDGET_ROWS, 7));
-        assertEquals(store.current(), store().current());
     }
 }

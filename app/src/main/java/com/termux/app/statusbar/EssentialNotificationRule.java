@@ -6,8 +6,6 @@ import androidx.annotation.Nullable;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.util.Locale;
-
 /**
  * One rule that pins a matching notification into the widget slot. A rule matches on package and/or
  * a case-insensitive substring of the title or body; an empty field means "any". A rule with both
@@ -51,20 +49,6 @@ public final class EssentialNotificationRule {
 
     public boolean isUsable() {
         return !packageName.isEmpty() || !match.isEmpty();
-    }
-
-    public boolean matches(@Nullable String pkg, @Nullable String title, @Nullable String body) {
-        if (!enabled || !isUsable()) return false;
-        if (!packageName.isEmpty() && !packageName.equalsIgnoreCase(pkg == null ? "" : pkg.trim())) {
-            return false;
-        }
-        if (match.isEmpty()) return true;
-        String needle = match.toLowerCase(Locale.ROOT);
-        return contains(title, needle) || contains(body, needle);
-    }
-
-    private static boolean contains(@Nullable String haystack, @NonNull String needle) {
-        return haystack != null && haystack.toLowerCase(Locale.ROOT).contains(needle);
     }
 
     @NonNull

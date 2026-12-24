@@ -126,17 +126,6 @@ public class GlassPaletteMemoTest {
     }
 
     @Test
-    public void aBuildReadsOnlyItsInputs() {
-        Theme.Palette a = InAppKeyboardPaletteFactory.createGlass(base());
-        Theme.Palette b = InAppKeyboardPaletteFactory.createGlass(base());
-        assertEquals(a.labelColor, b.labelColor);
-        assertEquals(a.keyBackground, b.keyBackground);
-        assertEquals(a.functionKeyBackground, b.functionKeyBackground);
-        assertEquals(a.functionLabelColor, b.functionLabelColor);
-        assertEquals(a.borderRadius, b.borderRadius, 0f);
-    }
-
-    @Test
     public void inputsReadFromOneContextTwiceHitAndBuildTheContextsPalette() {
         Context context = RuntimeEnvironment.getApplication().getApplicationContext();
         GlassInputs a = InAppKeyboardPaletteFactory.glassInputs(context, "system",

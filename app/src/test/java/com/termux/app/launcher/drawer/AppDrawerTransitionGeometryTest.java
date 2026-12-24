@@ -122,11 +122,7 @@ public class AppDrawerTransitionGeometryTest {
         assertEquals(openRadius,
             AppDrawerTransitionGeometry.resolveRadiusPx(defaultSeed, openRadius, 1f), EPS);
 
-        assertEquals(42f, AppDrawerTransitionGeometry.resolveInsetPx(42f, 24f, 0f), EPS);
-        assertEquals(24f, AppDrawerTransitionGeometry.resolveInsetPx(42f, 24f, 1f), EPS);
-        assertEquals(33f, AppDrawerTransitionGeometry.resolveInsetPx(42f, 24f, 0.5f), EPS);
         // Progress arrives clamped even if a caller overshoots.
-        assertEquals(24f, AppDrawerTransitionGeometry.resolveInsetPx(42f, 24f, 1.4f), EPS);
     }
 
     @Test

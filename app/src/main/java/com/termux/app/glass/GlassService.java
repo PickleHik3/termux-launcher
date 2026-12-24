@@ -27,10 +27,9 @@ import java.util.Set;
  * ({@link GlassEntry}) and is told its kind; the service owns the grant, when it changes and the
  * commit. A surface decides nothing about timing.
  *
- * <p>Kinds change only on a policy event ({@link #setLiveOn}, {@link #setMemoryShort},
- * {@link #setCompositorOn}, a Live slot freeing), applied at once: the change books a frame, and
- * that frame's glass commit, the frame table's last step, re-dresses each surface whose kind moved,
- * back to front. The same commit then records the Live layers ({@link LiveCore}); while a Live
+ * <p>Kinds change only on a policy event ({@link #setLiveOn}, {@link #setMemoryShort}, a Live slot
+ * freeing), applied at once: the change books a frame, and that frame's glass commit, the frame
+ * table's last step, re-dresses each surface whose kind moved, back to front. The same commit then records the Live layers ({@link LiveCore}); while a Live
  * picture is held it is armed to run on every drawn frame, so at rest, with nothing drawing, it
  * costs nothing.</p>
  */
@@ -298,12 +297,16 @@ public final class GlassService {
     }
 
     /**
-     * The commit runs on every drawn frame while a Live picture is held or a surface asks to be
-     * visited each frame ({@link GlassEntry#frame}); otherwise only on a frame a policy event booked.
+     * The commit runs on every drawn frame while a Live picture is held, a surface asks to be
+     * visited each frame ({@link GlassEntry#frame}) or a surface is on the stored frame for want of
+     * anything beneath it (glass coming in is looked for, ADR 0067 decision 7); otherwise only on a
+     * frame a policy event booked.
      */
     private void arm() {
         if (mFrames != null) {
-            mFrames.arm(FrameStep.GLASS_COMMIT, mLiveHeld || mRegistry.frameCount() > 0);
+            mFrames.arm(FrameStep.GLASS_COMMIT,
+                mLiveHeld || mRegistry.frameCount() > 0
+                    || (mRegistry.liveOn() && mRegistry.anyClearBeneath()));
         }
     }
 
@@ -322,26 +325,12 @@ public final class GlassService {
         return join(view, seat, GlassKind.WALLPAPER, followerPriority(view, seat), frame, null);
     }
 
-    /**
-     * {@code view} joins at {@code seat}, asking for {@code wants}: the kind it is granted now is
-     * {@link GlassHandle#kind}, and {@code redress} hears each move after. {@code frame}, when
-     * given, is asked on every drawn frame. The service names and places it: in the layer the view
-     * stands in, else its seat's ({@link #layerOf}); a Compositor glass on the ground, under the
-     * window, where the system draws it.
-     */
-    @NonNull
-    public GlassHandle join(@NonNull View view, @NonNull GlassSeat seat,
-                            @NonNull GlassKind wants, @Nullable GlassEntry.Frame frame,
-                            @Nullable Redress redress) {
-        return join(view, seat, wants, seat.priority, frame, redress);
-    }
-
     @NonNull
     private GlassHandle join(@NonNull View view, @NonNull GlassSeat seat,
                              @NonNull GlassKind wants, int priority,
                              @Nullable GlassEntry.Frame frame, @Nullable Redress redress) {
         String element = name(seat);
-        WindowLayer layer = wants == GlassKind.COMPOSITOR ? WindowLayer.GROUND : layerOf(view, seat);
+        WindowLayer layer = layerOf(view, seat);
         register(new GlassEntry(element, view, wants, priority, layer, frame), redress);
         return new GlassHandle(this, element, view, seat, layer, priority, false, false);
     }
@@ -495,6 +484,7 @@ public final class GlassService {
     /** The Live policy's answer now (the switch, battery saver and what Live needs). */
     public void setLiveOn(boolean on) {
         mRegistry.setLiveOn(on);
+        arm();
         afterGrants();
         beneathMayMove();
     }
@@ -546,10 +536,69 @@ public final class GlassService {
             if (!routing.followsBeneath) continue;
             View surface = mRegistry.entryAt(i).view;
             if (!surface.isShown() || !surface.isLaidOut()) continue;
-            if (!glassBeneath(surface, routing.marginPx, core)) clear.add(mRegistry.entryAt(i).element);
+            if (!glassBeneath(surface, routing.marginPx, core, null)) clear.add(mRegistry.entryAt(i).element);
         }
         mRegistry.setClearBeneath(clear);
+        arm();
         afterGrants();
+    }
+
+    @NonNull private final Runnable mPromote = this::promoteEntering;
+
+    /**
+     * In the glass commit, before each frame the window draws: whether other glass has come where
+     * the blur of a surface on the stored frame reads (a window dragged, opening or growing towards
+     * it). If so, that surface goes live just after this frame ({@link #promoteEntering}) instead of
+     * once the window rests. The commit is armed for it only while some surface is on the stored
+     * frame for want of anything beneath it ({@link #arm}); nothing allocated, and nothing looked at
+     * unless Live is on and the ground still.
+     */
+    private void lookForEntering() {
+        if (entering() >= 0) {
+            Handler handler = mBeneathHandler;
+            if (handler == null) mBeneathHandler = handler = new Handler(Looper.getMainLooper());
+            handler.removeCallbacks(mPromote);
+            handler.post(mPromote);
+        }
+    }
+
+    /**
+     * The index of the first surface on the stored frame that other glass now reads into; -1 when
+     * none (or Live is off, or the wall moves: no route changes then, as at rest).
+     */
+    private int entering() {
+        LiveCore core = mCore;
+        // A moving ground keeps every route its own: nothing to promote.
+        if (core == null || !mRegistry.liveOn() || !mRegistry.groundStill() || core.moving()) return -1;
+        for (int i = 0; i < mRegistry.size(); i++) {
+            if (!mRegistry.clearBeneathAt(i)) continue;
+            GlassEntry entry = mRegistry.entryAt(i);
+            if (!entry.view.isShown() || !entry.view.isLaidOut()) continue;
+            if (glassBeneath(entry.view, mRegistry.routingAt(i).marginPx, core, entry.layer)) return i;
+        }
+        return -1;
+    }
+
+    /**
+     * Takes every surface other glass has come into out of the stored set, so it goes live; going
+     * back to the stored frame stays {@link #checkBeneath}'s, at rest. A policy event when any moved.
+     */
+    @androidx.annotation.VisibleForTesting
+    void promoteEntering() {
+        LiveCore core = mCore;
+        if (entering() < 0 || core == null) return;
+        HashSet<String> clear = new HashSet<>();
+        for (int i = 0; i < mRegistry.size(); i++) {
+            if (!mRegistry.clearBeneathAt(i)) continue;
+            View surface = mRegistry.entryAt(i).view;
+            boolean entered = surface.isShown() && surface.isLaidOut()
+                && glassBeneath(surface, mRegistry.routingAt(i).marginPx, core, mRegistry.entryAt(i).layer);
+            if (!entered) clear.add(mRegistry.entryAt(i).element);
+        }
+        mRegistry.setClearBeneath(clear);
+        arm();
+        afterGrants();
+        beneathMayMove();
     }
 
     @NonNull private final int[] mBeneathAt = new int[2];
@@ -557,8 +606,11 @@ public final class GlassService {
     /**
      * Whether a shown, laid-out glass surface other than {@code surface} stands where its blur
      * reads ({@code marginPx} past its edges) and is drawn beneath it ({@link LiveCore#recordsBeneath}).
+     * Given {@code layer}, the surface's own, glass in a layer above it is passed over before the
+     * Z walk: drawn over it, never beneath (the drawer or the palette over the Dock, every frame).
      */
-    private boolean glassBeneath(@NonNull View surface, int marginPx, @NonNull LiveCore core) {
+    private boolean glassBeneath(@NonNull View surface, int marginPx, @NonNull LiveCore core,
+                                 @Nullable WindowLayer layer) {
         surface.getLocationInWindow(mWhere);
         int left = mWhere[0];
         int top = mWhere[1];
@@ -567,6 +619,7 @@ public final class GlassService {
         for (int j = 0; j < mRegistry.size(); j++) {
             View other = mRegistry.entryAt(j).view;
             if (other == surface || !other.isShown() || !other.isLaidOut()) continue;
+            if (layer != null && mRegistry.entryAt(j).layer.ordinal() > layer.ordinal()) continue;
             if (other.getRootView() != surface.getRootView() || isWithin(other, surface)) continue;
             other.getLocationInWindow(mBeneathAt);
             View window = surface.getRootView();
@@ -583,12 +636,6 @@ public final class GlassService {
     /** A memory trim let the blur frames go, or the window came back after one. */
     public void setMemoryShort(boolean memoryShort) {
         mRegistry.setMemoryShort(memoryShort);
-        afterGrants();
-    }
-
-    /** Whether the system can blur behind the window now. */
-    public void setCompositorOn(boolean on) {
-        mRegistry.setCompositorOn(on);
         afterGrants();
     }
 
@@ -788,6 +835,7 @@ public final class GlassService {
      * while it is re-dressed is taken in the same commit.
      */
     void commit() {
+        lookForEntering();
         redressMoved(null);
         // Surfaces that need a word every drawn frame, back to front: after the re-dress, so a
         // surface put up this frame is the one visited.

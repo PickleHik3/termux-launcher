@@ -1,6 +1,7 @@
 package com.termux.app.controlbar.dock;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,6 +33,8 @@ public final class DockLayout {
     private final boolean mSteady;
     /** What the Pinned apps item draws round its icons ({@link PinnedLook}). */
     private final PinnedLook mLook;
+    /** Which apps the Frequent apps item shows; null while it is the layout's usual ({@link FrequentShow#usual}). */
+    @Nullable private final FrequentShow mFrequent;
 
     public DockLayout(@NonNull List<DockRow> rows) {
         this(rows, false);
@@ -42,9 +45,15 @@ public final class DockLayout {
     }
 
     public DockLayout(@NonNull List<DockRow> rows, boolean steady, @NonNull PinnedLook look) {
+        this(rows, steady, look, null);
+    }
+
+    public DockLayout(@NonNull List<DockRow> rows, boolean steady, @NonNull PinnedLook look,
+                      @Nullable FrequentShow frequent) {
         mRows = Collections.unmodifiableList(new ArrayList<>(rows));
         mSteady = steady;
         mLook = look;
+        mFrequent = frequent;
     }
 
     /** A layout of {@code rows}. */
@@ -80,10 +89,10 @@ public final class DockLayout {
 
     @NonNull
     public DockLayout withSteady(boolean steady) {
-        return steady == mSteady ? this : new DockLayout(mRows, steady, mLook);
+        return steady == mSteady ? this : new DockLayout(mRows, steady, mLook, mFrequent);
     }
 
-    /** The Pinned apps item's Reflection and Outline switches in this layout. */
+    /** The Pinned apps item's Reflection and Background switches in this layout. */
     @NonNull
     public PinnedLook look() {
         return mLook;
@@ -91,7 +100,24 @@ public final class DockLayout {
 
     @NonNull
     public DockLayout withLook(@NonNull PinnedLook look) {
-        return look.equals(mLook) ? this : new DockLayout(mRows, mSteady, look);
+        return look.equals(mLook) ? this : new DockLayout(mRows, mSteady, look, mFrequent);
+    }
+
+    /** Which apps the Frequent apps item shows when the user chose; null for the layout's usual. */
+    @Nullable
+    public FrequentShow frequent() {
+        return mFrequent;
+    }
+
+    @NonNull
+    public DockLayout withFrequent(@Nullable FrequentShow frequent) {
+        return frequent == mFrequent ? this : new DockLayout(mRows, mSteady, mLook, frequent);
+    }
+
+    /** Whether a row of this layout holds {@code block}, on any of its pages. */
+    public boolean holds(@NonNull DockBlock block) {
+        for (DockRow row : mRows) if (row.holds(block)) return true;
+        return false;
     }
 
     /**
@@ -107,7 +133,15 @@ public final class DockLayout {
             if (row.isTop() || row.show() == DockRow.Show.ALWAYS) rows.add(row);
             else if (row.show() == DockRow.Show.KEYBOARD_DOWN) rows.add(row.withShow(DockRow.Show.ALWAYS));
         }
-        return new DockLayout(rows, true, mLook);
+        return new DockLayout(rows, true, mLook, mFrequent);
+    }
+
+    /**
+     * Whether Edit Dock shows {@code row} among the Dock's own rows: those of both keyboard states
+     * together, less the typing ones of a layout that stands still ({@link #atRest}).
+     */
+    public boolean standsOnBoard(@NonNull DockRow row) {
+        return row.shows(false) || (row.show() == DockRow.Show.TYPING && !mSteady);
     }
 
     /**
@@ -137,23 +171,25 @@ public final class DockLayout {
 
     @NonNull
     public DockLayout withRows(@NonNull List<DockRow> rows) {
-        return new DockLayout(rows, mSteady, mLook);
+        return new DockLayout(rows, mSteady, mLook, mFrequent);
     }
 
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof DockLayout)) return false;
         DockLayout that = (DockLayout) other;
-        return mRows.equals(that.mRows) && mSteady == that.mSteady && mLook.equals(that.mLook);
+        return mRows.equals(that.mRows) && mSteady == that.mSteady && mLook.equals(that.mLook)
+            && mFrequent == that.mFrequent;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mRows, mSteady, mLook);
+        return Objects.hash(mRows, mSteady, mLook, mFrequent);
     }
 
     @Override
     public String toString() {
-        return "DockLayout{" + (mSteady ? "steady, " : "") + (mLook.equals(PinnedLook.DEFAULT) ? "" : mLook + ", ") + mRows + "}";
+        return "DockLayout{" + (mSteady ? "steady, " : "") + (mLook.equals(PinnedLook.DEFAULT) ? "" : mLook + ", ")
+            + (mFrequent == null ? "" : "frequent " + mFrequent.id() + ", ") + mRows + "}";
     }
 }

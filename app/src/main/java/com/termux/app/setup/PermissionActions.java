@@ -29,6 +29,8 @@ final class PermissionActions {
     static final int REQUEST_CODE_MICROPHONE = 4790;
     /** Handled there by the weather's refresh, which is harmless when nothing changed. */
     static final int REQUEST_CODE_LOCATION = 4711;
+    /** Handled there by reading the wallpaper again. */
+    static final int REQUEST_CODE_WALLPAPER = 4713;
     /** Handled there by the first-launch flow's notification result. */
     static final int REQUEST_CODE_NOTIFICATIONS = 4714;
 
@@ -58,6 +60,10 @@ final class PermissionActions {
             || has(context, Manifest.permission.ACCESS_FINE_LOCATION);
     }
 
+    static boolean wallpaperGranted(@NonNull Context context) {
+        return has(context, Manifest.permission.READ_EXTERNAL_STORAGE);
+    }
+
     static boolean microphoneGranted(@NonNull Context context) {
         return has(context, Manifest.permission.RECORD_AUDIO);
     }
@@ -77,9 +83,19 @@ final class PermissionActions {
         }
     }
 
+    /**
+     * Whether asking for notifications can bring up the phone's box. Android drops the request,
+     * with nothing shown, from an app that targets a version without it: the notification page is
+     * the only way then.
+     */
+    static boolean canAskNotifications(@NonNull Context context) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && context.getApplicationInfo().targetSdkVersion >= Build.VERSION_CODES.TIRAMISU;
+    }
+
     /** The phone's box the first time; afterwards the app's notification page, as the box is gone. */
     static void askNotifications(@NonNull Activity activity, boolean askedBefore) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !askedBefore
+        if (!askedBefore && canAskNotifications(activity)
             && !has(activity, Manifest.permission.POST_NOTIFICATIONS)) {
             ActivityCompat.requestPermissions(activity,
                 new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQUEST_CODE_NOTIFICATIONS);
@@ -107,6 +123,11 @@ final class PermissionActions {
 
     static void askHomeApp(@NonNull Activity activity) {
         HomeAppChooser.open(activity);
+    }
+
+    /** The accessibility service that turns the screen off. */
+    static void askAccessibility(@NonNull Activity activity) {
+        start(activity, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
     }
 
     static void openAppDetails(@NonNull Activity activity) {

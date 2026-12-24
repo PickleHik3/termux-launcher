@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tai_welcome_title">Модели для этого телефона</string>
+    <string name="tai_welcome_header">Уровень %1$d · %2$d ГБ · %3$s · Android %4$s</string>
+    <string name="tai_welcome_header_no_chip">Уровень %1$d · %2$d ГБ · Android %3$s</string>
+    <string name="tai_welcome_row_voice_title">Голосовой ввод</string>
+    <string name="tai_welcome_row_voice_line">Превращает речь в текст без сети.</string>
+    <string name="tai_welcome_row_read_aloud_title">Чтение вслух</string>
+    <string name="tai_welcome_row_read_aloud_line">Читает текст вслух без сети.</string>
+    <string name="tai_welcome_row_assistant_title">Ассистент и чистка диктовки</string>
+    <string name="tai_welcome_row_assistant_line">Исправляет пунктуацию после диктовки; служит приложениям.</string>
+    <string name="tai_welcome_row_tidy_title">Чистка диктовки</string>
+    <string name="tai_welcome_row_tidy_line">Исправляет пунктуацию после диктовки.</string>
+    <string name="tai_welcome_row_e4b_assistant_title">Ассистент</string>
+    <string name="tai_welcome_row_e4b_assistant_line">Лучше отвечает на вопросы и распределяет приложения.</string>
+    <string name="tai_welcome_row_dawn_title">Связь с заметками Dawn</string>
+    <string name="tai_welcome_row_dawn_line">Позволяет Dawn находить заметки по смыслу, а не только по словам.</string>
+    <string name="tai_welcome_installed">Установлено</string>
+    <string name="tai_welcome_footer">Выбрано: %1$s · свободно %2$s</string>
+    <string name="tai_welcome_wifi_only">Только Wi-Fi</string>
+    <string name="tai_welcome_later">Позже</string>
+    <string name="tai_welcome_download">Скачать выбранное</string>
+    <string name="tai_welcome_reason_nothing">Отметьте, что скачать.</string>
+    <string name="tai_welcome_reason_storage">Для выбранного не хватает места.</string>
+</resources>

@@ -315,15 +315,6 @@ public class WallFramingTest {
     }
 
     @Test
-    public void aPhotoNeverHoldsItsReach() {
-        assertTrue(!photo(3600, 2400, 0f).reachHeld());
-        WallFraming f = new WallFraming();
-        f.reset(3600, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, false);
-        assertTrue(!f.reachHeld());
-        assertEquals(SW / 2, f.reachPx(WallCanvas.RIGHT));
-    }
-
-    @Test
     public void applyPreservesPreviewCrop() {
         // A video's preview opens on the centre cover and holds no reserved reach; Apply stores
         // that crop exactly, after a sideways pan at the least zoom.

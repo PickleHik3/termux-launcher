@@ -42,7 +42,7 @@ public final class TrmxChangedFragment extends PreferenceFragmentCompat {
     @Override
     public void onResume() {
         super.onResume();
-        if (getActivity() != null) getActivity().setTitle(R.string.trmx_settings_changed_title);
+        if (getActivity() != null) getActivity().setTitle(R.string.trmx_settings_changed_row_title);
         build();
     }
 
@@ -76,7 +76,7 @@ public final class TrmxChangedFragment extends PreferenceFragmentCompat {
             mAfterReset = afterReset;
             setKey(mId);
             setPersistent(false);
-            setTitle(setting.declaration.title);
+            setTitle(TrmxSettingWords.name(context, setting.declaration));
             setSummary(context.getString(R.string.trmx_settings_changed_value,
                 TrmxSettings.label(context, setting.declaration, setting.value),
                 TrmxSettings.label(context, setting.declaration, setting.declaration.defaultValue())));
@@ -100,6 +100,10 @@ public final class TrmxChangedFragment extends PreferenceFragmentCompat {
         @Override
         public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
             super.onBindViewHolder(holder);
+            // The button's 48dp holds the glyph's own air: the glyph stands in the chevrons' column.
+            View row = holder.itemView;
+            row.setPaddingRelative(row.getPaddingStart(), row.getPaddingTop(),
+                row.getResources().getDimensionPixelSize(R.dimen.settings_space_xs), row.getPaddingBottom());
             View reset = holder.findViewById(R.id.trmx_settings_reset);
             if (reset != null) reset.setOnClickListener(button -> {
                 if (TrmxSettings.reset(button.getContext(), mId)) mAfterReset.run();

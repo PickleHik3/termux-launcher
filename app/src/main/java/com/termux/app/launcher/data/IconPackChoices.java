@@ -10,7 +10,6 @@ import com.termux.app.launcher.model.IconPackInfo;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -38,17 +37,6 @@ public final class IconPackChoices {
         }
     }
 
-    /** The rows for one key and which of them is in force. */
-    public static final class Listing {
-        @NonNull public final List<Entry> entries;
-        public final int checked;
-
-        public Listing(@NonNull List<Entry> entries, int checked) {
-            this.entries = Collections.unmodifiableList(new ArrayList<>(entries));
-            this.checked = checked;
-        }
-    }
-
     /** The default row ({@code defaultLabel}, value "") first, then each pack in the given order. */
     @NonNull
     public static List<Entry> entries(@NonNull CharSequence defaultLabel, @NonNull List<IconPackInfo> packs,
@@ -62,15 +50,6 @@ public final class IconPackChoices {
         return out;
     }
 
-    /** The row storing {@code value}; the default row when none does (an uninstalled pack). */
-    public static int indexOf(@NonNull List<Entry> entries, @Nullable String value) {
-        String v = value == null ? "" : value;
-        for (int i = 0; i < entries.size(); i++) {
-            if (entries.get(i).value.equals(v)) return i;
-        }
-        return 0;
-    }
-
     /** The stored package for {@code key}, "" when unset. */
     @NonNull
     public static String current(@Nullable TermuxAppSharedPreferences prefs, @NonNull String key) {
@@ -78,14 +57,6 @@ public final class IconPackChoices {
         String v = KEY_PINNED.equals(key) ? prefs.getAppLauncherPinnedIconPackPackage()
             : prefs.getAppLauncherIconPackPackage();
         return v == null ? "" : v;
-    }
-
-    /** The installed packs for {@code key}, with the stored one checked. */
-    @NonNull
-    public static Listing listing(@NonNull Context context, @Nullable TermuxAppSharedPreferences prefs,
-                                  @NonNull String key, @NonNull CharSequence defaultLabel) {
-        List<Entry> entries = entries(defaultLabel, new IconPackRepository(context).discoverIconPacks(), false);
-        return new Listing(entries, indexOf(entries, current(prefs, key)));
     }
 
     /**

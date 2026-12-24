@@ -7,11 +7,12 @@ import com.termux.app.page.PageKind;
 
 /**
  * The layouts a page can wear (ADR 0020 §1, ADR 0025): Home's, the Terminal's, and
- * Terminal-minimal, which the Terminal wears while minimal mode is on. The Terminal is every
+ * Terminal-minimal, which minimal mode wore until 2.0. The Terminal is every
  * page that is not Home: Terminal pages, Display pages and the Assistant page wear one layout
- * between them. Home ignores minimal mode.
+ * between them.
  *
- * <p>{@link #DISPLAY} and {@link #ASSISTANT} are retired documents (ADR 0025): no page wears them
+ * <p>{@link #TERMINAL_MINIMAL} (#513), {@link #DISPLAY} and {@link #ASSISTANT} (ADR 0025) are
+ * retired documents: no page wears them
  * and nothing writes them. They stay so the {@code layouts} file's old keys still parse and a
  * downgrade finds what it left.
  */
@@ -26,22 +27,12 @@ public enum LayoutKind {
 
     /** The document's key in the {@code layouts} file, and its name on the command line. */
     @NonNull public final String key;
-    /** What the Appearance editor's title calls it. */
+    /** What edit mode's title calls it. */
     @NonNull public final String title;
 
     LayoutKind(@NonNull String key, @NonNull String title) {
         this.key = key;
         this.title = title;
-    }
-
-    /**
-     * The layout a page of {@code kind} wears, minimal mode being {@code minimal}: Home's on a Home
-     * page, the Terminal's (or Terminal-minimal) on every other page (ADR 0025).
-     */
-    @NonNull
-    public static LayoutKind of(@NonNull PageKind kind, boolean minimal) {
-        if (kind == PageKind.HOME) return HOME;
-        return minimal ? TERMINAL_MINIMAL : TERMINAL;
     }
 
     /** Whether this is a document no page wears any more ({@link #DISPLAY}, {@link #ASSISTANT}). */

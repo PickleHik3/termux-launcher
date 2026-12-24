@@ -358,6 +358,7 @@ public final class BuiltinWidgetConfigSheet {
         TextInputLayout box = new TextInputLayout(context, null,
             com.google.android.material.R.attr.textInputOutlinedStyle);
         box.setHint(field.label);
+        if (field.summary != null) box.setHelperText(field.summary);
         TextInputEditText input = new TextInputEditText(box.getContext());
         input.setTag(field.key);
         String value = current.getString(field.key);
@@ -510,10 +511,14 @@ public final class BuiltinWidgetConfigSheet {
                 com.google.android.material.R.attr.colorOnSurface);
             name.setText(option.label);
             name.setGravity(Gravity.CENTER);
-            name.setMaxLines(1);
+            // A long name takes more lines (three in large text); the pictures stay level above it.
+            name.setMaxLines(3);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             nameParams.topMargin = dp(context, 4);
+            // Centred under the frame, which leaves the badge's room at its end.
+            nameParams.rightMargin = frameParams.rightMargin;
             tile.addView(name, nameParams);
             tile.setContentDescription(option.label);
             tile.setClickable(true);
@@ -526,14 +531,26 @@ public final class BuiltinWidgetConfigSheet {
             frames.add(frame);
             badges.add(badge);
             values.add(option.value);
-            strip.addView(tile, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            // A few fill the card; more are one width, the next one's edge showing there is more.
+            boolean few = field.options.size() <= 4;
+            strip.addView(tile, new LinearLayout.LayoutParams(few ? 0 : dp(context, 106),
+                ViewGroup.LayoutParams.WRAP_CONTENT, few ? 1f : 0f));
         }
         dress.run();
         scroll.addView(strip, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        // Opened on the choice in force, which may stand past the strip's edge.
+        scroll.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l <= 0 || or - ol != 0) return;
+            view.post(() -> {
+                int worn = values.indexOf(picked.get(field.key));
+                if (worn < 0) return;
+                View tile = strip.getChildAt(worn);
+                scroll.scrollTo(tile.getLeft() - (scroll.getWidth() - tile.getWidth()) / 2, 0);
+            });
+        });
         card.addView(scroll, scrollParams);
         return card;
     }
@@ -608,7 +625,7 @@ public final class BuiltinWidgetConfigSheet {
                 com.google.android.material.R.attr.colorOnSurfaceVariant),
                 new LinearLayout.LayoutParams(dp(context, 24), dp(context, 24)));
             row.setOnClickListener(v -> editZone(context, context.getString(
-                names[mine.indexOf(draft)]), draft, refresh[0]));
+                names[mine.indexOf(draft)]), draft, refresh[0], null));
             LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             rowParams.topMargin = dp(context, 8);
@@ -648,8 +665,9 @@ public final class BuiltinWidgetConfigSheet {
     }
 
     /** One text field for a zone: Cancel leaves it, Clear empties it, OK keeps what was typed. */
-    private static void editZone(@NonNull Context context, @NonNull CharSequence label,
-                                 @NonNull TextInputEditText draft, @NonNull Runnable refresh) {
+    static void editZone(@NonNull Context context, @NonNull CharSequence label,
+                         @NonNull TextInputEditText draft, @NonNull Runnable refresh,
+                         @Nullable Runnable onDismiss) {
         TextInputLayout box = new TextInputLayout(context, null,
             com.google.android.material.R.attr.textInputOutlinedStyle);
         box.setHint(context.getString(R.string.bw_clock_zone_hint));
@@ -684,6 +702,35 @@ public final class BuiltinWidgetConfigSheet {
                 draft.setText(String.valueOf(input.getText()).trim());
                 refresh.run();
             })
+            .setOnDismissListener(d -> { if (onDismiss != null) onDismiss.run(); })
+            .show();
+    }
+
+    /** One line of text in a dialog, {@code hint} under it: Cancel leaves {@code draft}, OK keeps what was typed. */
+    static void editText(@NonNull Context context, @NonNull CharSequence label, @Nullable CharSequence hint,
+                         @NonNull TextInputEditText draft, @NonNull Runnable kept, @NonNull Runnable onDismiss) {
+        TextInputLayout box = new TextInputLayout(context, null,
+            com.google.android.material.R.attr.textInputOutlinedStyle);
+        box.setEndIconMode(TextInputLayout.END_ICON_CLEAR_TEXT);
+        TextInputEditText input = new TextInputEditText(box.getContext());
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setSingleLine(true);
+        input.setText(draft.getText());
+        input.setContentDescription(label);
+        if (hint != null) box.setHelperText(hint);
+        box.addView(input, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        FrameLayoutPad holder = new FrameLayoutPad(context);
+        holder.addView(box);
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(label)
+            .setView(holder)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, (d, which) -> {
+                draft.setText(String.valueOf(input.getText()).trim());
+                kept.run();
+            })
+            .setOnDismissListener(d -> onDismiss.run())
             .show();
     }
 

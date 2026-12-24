@@ -46,6 +46,7 @@ import com.termux.app.launcher.data.LauncherCategoryPasteNotification;
 import com.termux.app.launcher.data.LauncherCategoryPendingApps;
 import com.termux.app.launcher.data.LauncherCategorySortChoice;
 import com.termux.app.launcher.data.LauncherCategorySortPlan;
+import com.termux.app.launcher.data.LauncherCategoryListStore;
 import com.termux.app.launcher.data.LauncherCategorySortPrompt;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.shared.interact.ShareUtils;
@@ -329,6 +330,17 @@ final class CategorySortDialogs {
 
         if (!advises) container.addView(pasteRow);
 
+        container.addView(buildRow(context,
+            R.drawable.ic_symbol_ai_star,
+            context.getString(R.string.app_drawer_category_suggest_title),
+            context.getString(R.string.app_drawer_category_suggest_summary),
+            null,
+            true,
+            () -> {
+                dialog.dismiss();
+                CategorySuggestDialogs.showRoutes(plan);
+            }));
+
         dialog.show();
     }
 
@@ -338,7 +350,7 @@ final class CategorySortDialogs {
      * disabled — but loses its ripple and its click.
      */
     @NonNull
-    private static View buildRow(@NonNull Context context,
+    static View buildRow(@NonNull Context context,
                                  @DrawableRes int iconRes,
                                  @NonNull String title,
                                  @Nullable String summary,
@@ -468,7 +480,8 @@ final class CategorySortDialogs {
                                    @NonNull List<LauncherCategorySortPrompt.AppEntry> apps,
                                    boolean toast) {
         ShareUtils.copyTextToClipboard(context, "Trmx Launcher app categories",
-            LauncherCategorySortPrompt.pasteablePrompt(apps), null);
+            LauncherCategorySortPrompt.pasteablePrompt(
+                new LauncherCategoryListStore(context).current(), apps), null);
         if (toast) AppNotice.show(context,
             R.string.settings_app_drawer_category_sort_paste_copied, false);
     }
@@ -568,7 +581,7 @@ final class CategorySortDialogs {
      * @return false once the hosting activity is gone, so a write that finishes after the user left
      *     the screen reports into nothing instead of touching a dead window.
      */
-    private static boolean isContextAlive(@NonNull Context context) {
+    static boolean isContextAlive(@NonNull Context context) {
         Context current = context;
         while (current instanceof ContextWrapper) {
             if (current instanceof Activity) {

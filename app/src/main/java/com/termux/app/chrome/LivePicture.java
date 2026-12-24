@@ -110,6 +110,8 @@ public final class LivePicture implements GlassPicture {
     boolean mLocalHoldsGround;
     /** A live scene frame was out when the local layer was recorded ({@link BackdropLayers#localStale}). */
     boolean mLocalSceneLive;
+    /** The scene frame out when the local layer was planned; a layer holding the ground shows that one. */
+    int mLocalSceneGen;
     /**
      * The nodes the local layer drew the sliding stack through ({@link LiveBackdrop}), reused in
      * order on each recording; the first {@link #mStackNodesUsed} are the last one's. The record
@@ -271,7 +273,12 @@ public final class LivePicture implements GlassPicture {
     }
 
     int reachTopPx() {
-        return mReachTopPx;
+        return mSurface instanceof Reach ? Math.max(mReachTopPx, ((Reach) mSurface).liveReachTopPx()) : mReachTopPx;
+    }
+
+    /** {@link #reachTopPx} as the picture drawn now was recorded. */
+    private int drawnReachTopPx() {
+        return mRecordedReach >= 0 ? mRecordedReach : reachTopPx();
     }
 
     /**
@@ -296,10 +303,6 @@ public final class LivePicture implements GlassPicture {
     public Drawable drawable() {
         return mDrawable;
     }
-
-    /** A live picture has no stored frame; the recording is its frame. */
-    @Override
-    public void setFrame(@NonNull Bitmap frame, @NonNull Rect frameRect, boolean crossfade) {}
 
     /**
      * The wall's dim the recording carries, which the stored frame does not
@@ -374,6 +377,11 @@ public final class LivePicture implements GlassPicture {
         default int liveReachBottomPx() {
             return 0;
         }
+
+        /** The same above its top: a glass whose edge bends in what is beneath the bar it joins there. */
+        default int liveReachTopPx() {
+            return 0;
+        }
     }
 
     /** {@link Reach#liveReachBottomPx} of the surface, 0 for one without a reach. */
@@ -398,11 +406,6 @@ public final class LivePicture implements GlassPicture {
     int slotGutterPx() {
         float r = renderEffectRadius(mRadiusPx) / SCALE;
         return ((int) Math.ceil(3f * Math.max(0f, r)) + 1) * SCALE;
-    }
-
-    /** Whether {@code drawable} is this picture's. */
-    boolean owns(@Nullable Drawable drawable) {
-        return drawable == mDrawable || drawable == mAimed;
     }
 
     /** The node a recording goes into, sized to {@code width} x {@code height}, made on first use. */
@@ -1554,10 +1557,10 @@ public final class LivePicture implements GlassPicture {
             // The holder (an ImageView) has already moved the canvas to its content box.
             // The recording's origin is the surface's, less the margin and the reach above it.
             if (mSecond) {
-                canvas.translate(-drawnMarginPx() - mAimedX, -drawnMarginPx() - mReachTopPx - mAimedY);
+                canvas.translate(-drawnMarginPx() - mAimedX, -drawnMarginPx() - drawnReachTopPx() - mAimedY);
             } else {
                 canvas.translate(-drawnMarginPx() - mSurface.getPaddingLeft(),
-                    -drawnMarginPx() - mReachTopPx - mSurface.getPaddingTop());
+                    -drawnMarginPx() - drawnReachTopPx() - mSurface.getPaddingTop());
             }
             if (layers) {
                 ((RecordingCanvas) canvas).drawRenderNode(shown);

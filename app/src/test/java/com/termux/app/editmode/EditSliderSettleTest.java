@@ -122,22 +122,18 @@ public class EditSliderSettleTest {
         @Override public void warmIconPack(@NonNull String pack) { }
         @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
         @Nullable @Override public EditSession.Home home() { return null; }
-        @Override public void onWallpaperTap(@Nullable Runnable tap) { }
         @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
         @Override public void onLeft() { }
         @Nullable @Override public EditSession.Bar bar() { return null; }
         @Nullable @Override public View barView() { return null; }
         @Override public boolean raiseBar() { return false; }
         @Override public void lowerBar() { }
-        @Override public void onBarTap(@Nullable Runnable tap) { }
         @Nullable @Override public EditSession.Keyed panes() { return panes; }
-        @Override public void onPaneTap(@Nullable Runnable tap) { }
         @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
         @Override public void openFonts() { }
         @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
         @Override public void openSettings() { }
         @Override public boolean refractionTunable() { return false; }
-        @Override public boolean terminalGlassOn() { return true; }
     }
 
     /** The same, with a front place the test moves between Home (0) and a Workspace. */
@@ -594,23 +590,6 @@ public class EditSliderSettleTest {
         assertNotNull(strip);
         strip.undoButton().performClick();
         assertEquals("the step's before is the value from before the drag", 8, storedMargin());
-    }
-
-    @Test public void unfocusedDimSettlesLikeTheRest() {
-        controller.open(Card.WINDOWS);
-        idle();
-        SeekBar dim = bar(layer, layer.getContext().getString(R.string.edit_mode_unfocused_dim));
-        assertNotNull(dim);
-        SeekBar.OnSeekBarChangeListener drag = dragOf(dim);
-        drag.onStartTrackingTouch(dim);
-        for (int progress = 1; progress <= 8; progress++) {
-            drag.onProgressChanged(dim, progress, true);
-            pause(16);
-        }
-        assertEquals("no tick wrote", 0, keyedWrites.getOrDefault(EditSession.Keyed.UNFOCUSED_DIM, 0).intValue());
-        drag.onStopTrackingTouch(dim);
-        assertEquals("the lift wrote once", 1, keyedWrites.get(EditSession.Keyed.UNFOCUSED_DIM).intValue());
-        assertEquals(40, keyed.get(EditSession.Keyed.UNFOCUSED_DIM));
     }
 
     // ---------------------------------------------------------------- a phone that keeps up

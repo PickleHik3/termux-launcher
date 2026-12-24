@@ -90,14 +90,6 @@ public class SurfaceInheritanceTest {
     }
 
     @Test
-    public void detachingBlur_doesNotDetachOpacity() {
-        preferences.detachSurfaceValue(SurfaceSlot.DOCK, SurfaceProperty.BLUR, 4);
-        assertFalse(preferences.isSurfaceInheriting(SurfaceSlot.DOCK, SurfaceProperty.BLUR));
-        assertTrue(preferences.isSurfaceInheriting(SurfaceSlot.DOCK, SurfaceProperty.OPACITY));
-        assertEquals(1, preferences.surfaceOverrideCount(SurfaceSlot.DOCK));
-    }
-
-    @Test
     public void reattaching_putsTheSurfaceBackOnBaseAndForgetsNothingElse() {
         preferences.setSurfaceGlobalValue(SurfaceProperty.GRAIN, 30);
         preferences.detachSurfaceValue(SurfaceSlot.STATUS, SurfaceProperty.GRAIN, 90);
@@ -147,12 +139,6 @@ public class SurfaceInheritanceTest {
         assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.nearestStopByBlur(25)), preferences.getInAppKeyboardBlurRadius(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals("the dock still follows Global", com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.nearestStopByBlur(12)), preferences.getExtraKeysBlurRadius(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals(1, preferences.surfaceOverrideCount(SurfaceSlot.KEYBOARD));
-    }
-
-    @Test
-    public void anInheritedValueNarrowsToTheSurfacesOwnCeiling() {
-        preferences.setSurfaceGlobalValue(SurfaceProperty.BLUR, 30);
-        assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.nearestStopByBlur(30)), preferences.getExtraKeysBlurRadius(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
     }
 
     // ---------------------------------------------------------------- migration

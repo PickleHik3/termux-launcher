@@ -63,6 +63,11 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
 
     private static final String ROW_KEY_PREFIX = "fonts_family_";
 
+    /** The text size row, which a search for "font size" lands on. */
+    public static final String KEY_SIZE = "fonts_size";
+
+    private static final String KEY_LIGATURES = "fonts_ligatures";
+
     /** The Compact size row, which the window bar's font toggle opens this screen on. */
     public static final String KEY_COMPACT_SIZE = "font_toggle_compact_size";
 
@@ -93,6 +98,9 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
         if (getActivity() != null) getActivity().setTitle(R.string.termux_fonts_preferences_title);
         if (context == null) return;
         FontInstallCoordinator.getInstance(context).addListener(this);
+        refreshSizeRow(context);
+        // An install may have finished while the page was away.
+        refreshSampleFont();
         refresh(context);
     }
 
@@ -112,28 +120,24 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
             AppNotice.show(context, getString(R.string.termux_fonts_install_failed, progress.error), true);
         } else if (progress.state == FontDownloader.State.INSTALLED) {
             AppNotice.show(context, R.string.termux_fonts_installed_toast, false);
+            refreshSampleFont();
         }
         refresh(context);
     }
 
     // ------------------------------------------------------------------ wiring
 
-    private static final String[] LIGATURE_VALUES = {FontInstaller.LIGATURES_NEVER,
-        FontInstaller.LIGATURES_CURSOR, FontInstaller.LIGATURES_ALWAYS};
-
     private void configureStaticRows(@NonNull Context context) {
-        com.termux.app.fragments.settings.SegmentedPillPreference ligatures = findPreference("fonts_ligatures");
+        SwitchPreferenceCompat ligatures = findPreference(KEY_LIGATURES);
         if (ligatures != null) {
-            CharSequence[] labels = new CharSequence[LIGATURE_VALUES.length];
-            for (int i = 0; i < LIGATURE_VALUES.length; i++) labels[i] = ligatureLabel(LIGATURE_VALUES[i]);
-            ligatures.setSegments(LIGATURE_VALUES, labels);
             // Not preference-store-backed (app:persistent="false"): the value lives on the active
-            // font family's own options, so the listener applies it there instead of relying on
-            // the pill's own persistString, which is a no-op for a non-persistent preference.
-            ligatures.setOnPreferenceChangeListener((preference, value) -> {
+            // font family's own options.
+            ligatures.setOnPreferenceChangeListener((preference, joined) -> {
                 FontCatalog.Family active = activeFamily(context);
                 if (active == null) return false;
-                reapply(context, active, options(context, active).withLigatures(String.valueOf(value)));
+                reapply(context, active, options(context, active).withLigatures(
+                    Boolean.TRUE.equals(joined) ? FontInstaller.LIGATURES_CURSOR
+                        : FontInstaller.LIGATURES_ALWAYS));
                 return true;
             });
         }
@@ -144,7 +148,7 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
                 return true;
             });
         }
-        // The terminal's font size is the editor's Terminal card.
+        // What the editor's Terminal card holds beside the font size.
         Preference appearance = findPreference("fonts_layout_editor");
         if (appearance != null) {
             appearance.setOnPreferenceClickListener(preference -> {
@@ -166,6 +170,7 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
                 return true;
             });
         }
+        configureSizeRow(context);
         configureFontToggleRows(context);
         Preference useFontTtf = findPreference("fonts_use_font_ttf");
         if (useFontTtf != null) {
@@ -174,6 +179,37 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
                 return true;
             });
         }
+    }
+
+    /** The terminal's text size in dp, the same stored size edit mode sets. */
+    private void configureSizeRow(@NonNull Context context) {
+        TerminalSizePreference size = findPreference(KEY_SIZE);
+        TermuxAppSharedPreferences app = TermuxAppSharedPreferences.build(context);
+        if (size == null || app == null) return;
+        float density = context.getResources().getDisplayMetrics().density;
+        size.setMin(Math.max(1, (int) Math.ceil(app.getMinFontSize() / density)));
+        size.setMax((int) Math.floor(app.getMaxFontSize() / density));
+        size.setValueSuffix(getString(R.string.termux_fonts_size_unit));
+        size.setOnPreferenceChangeListener((preference, value) -> {
+            int px = Math.max(app.getMinFontSize(),
+                Math.min(app.getMaxFontSize(), Math.round((Integer) value * density)));
+            app.setFontSize(px);
+            size.showSize(px);
+            Preference compact = findPreference(KEY_COMPACT_SIZE);
+            // Its size follows this one until it is given its own.
+            if (compact != null) refreshCompactSizeRow(context, compact, app);
+            return true;
+        });
+        refreshSizeRow(context);
+    }
+
+    /** Reads the size again: the editor or a pinch may have changed it since. */
+    private void refreshSizeRow(@NonNull Context context) {
+        TerminalSizePreference size = findPreference(KEY_SIZE);
+        TermuxAppSharedPreferences app = TermuxAppSharedPreferences.build(context);
+        if (size == null || app == null) return;
+        size.setValue(Math.round(app.getFontSize() / context.getResources().getDisplayMetrics().density));
+        size.showSize(app.getFontSize());
     }
 
     /** The Compact size row; the toggle itself is a Status bar card element. */
@@ -279,13 +315,13 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
 
         FontInstaller.Options options = active == null
             ? null : new FontSettings(context).getOptions(active);
-        com.termux.app.fragments.settings.SegmentedPillPreference ligatures = findPreference("fonts_ligatures");
+        SwitchPreferenceCompat ligatures = findPreference(KEY_LIGATURES);
         if (ligatures != null) {
             ligatures.setEnabled(tunable);
-            ligatures.setValue(options == null ? FontInstaller.LIGATURES_NEVER : options.ligatures);
-            ligatures.setSummary(options == null
-                ? getString(R.string.termux_fonts_ligatures_none_summary)
-                : null);
+            ligatures.setChecked(options == null
+                || !FontInstaller.LIGATURES_ALWAYS.equals(options.ligatures));
+            ligatures.setSummary(tunable ? R.string.termux_fonts_ligatures_summary
+                : R.string.termux_fonts_ligatures_none_summary);
         }
         Preference weight = findPreference("fonts_weight");
         if (weight != null) {
@@ -479,6 +515,7 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
         if (!applied) {
             AppNotice.show(context, R.string.termux_fonts_reapply_failed, true);
         }
+        refreshSampleFont();
         refresh(context);
     }
 
@@ -490,10 +527,16 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
                 boolean removed = FontInstallCoordinator.getInstance(context).uninstallManagedConfig();
                 AppNotice.show(context, removed
                         ? R.string.termux_fonts_uninstalled : R.string.termux_fonts_uninstall_missing, false);
+                refreshSampleFont();
                 refresh(context);
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
+    }
+
+    private void refreshSampleFont() {
+        TerminalSizePreference size = findPreference(KEY_SIZE);
+        if (size != null) size.refreshFont();
     }
 
     // ----------------------------------------------------------------- dialogs
@@ -589,17 +632,6 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
     @NonNull
     private FontInstaller.Options options(@NonNull Context context, @NonNull FontCatalog.Family family) {
         return new FontSettings(context).getOptions(family);
-    }
-
-    @NonNull
-    private String ligatureLabel(@NonNull String policy) {
-        if (FontInstaller.LIGATURES_CURSOR.equals(policy)) {
-            return getString(R.string.termux_fonts_ligatures_cursor);
-        }
-        if (FontInstaller.LIGATURES_ALWAYS.equals(policy)) {
-            return getString(R.string.termux_fonts_ligatures_always);
-        }
-        return getString(R.string.termux_fonts_ligatures_never);
     }
 
     private void openUrl(@NonNull Context context, @NonNull String url) {

@@ -122,7 +122,6 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
     @Nullable @Override public Drawable paneRimDrawable(float radiusPx) { return mBase.paneRimDrawable(radiusPx); }
     @Override public boolean paneDocked() { return mBase.paneDocked(); }
     @Override public boolean paneOpeningLine() { return mBase.paneOpeningLine(); }
-    @Override public boolean paneAttentionPulses() { return mBase.paneAttentionPulses(); }
     @Override public boolean paneGlassRimWanted() { return mBase.paneGlassRimWanted(); }
     @Override public float paneGlassCornerRadiusPx() { return mBase.paneGlassCornerRadiusPx(); }
     /** Under Trmx a float wears the panes' Corners; Home's and the dock's radius is the base's. */

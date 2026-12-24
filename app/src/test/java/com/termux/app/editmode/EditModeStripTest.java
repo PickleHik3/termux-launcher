@@ -75,7 +75,6 @@ public class EditModeStripTest {
             @Override public void warmIconPack(@NonNull String pack) { }
             @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
             @Nullable @Override public EditSession.Home home() { return null; }
-            @Override public void onWallpaperTap(@Nullable Runnable tap) { }
             @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
             @Override public void onLeft() { }
             @Nullable @Override public EditSession.Bar bar() { return withBar ? bar : null; }
@@ -88,9 +87,7 @@ public class EditModeStripTest {
             }
             @Override public boolean raiseBar() { return false; }
             @Override public void lowerBar() { }
-            @Override public void onBarTap(@Nullable Runnable tap) { }
             @Nullable @Override public EditSession.Keyed panes() { return panes; }
-            @Override public void onPaneTap(@Nullable Runnable tap) { }
             @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
             @Override public void openFonts() { }
             @NonNull @Override public List<EditOutlines.Pane> panesOnScreen() { return onScreen; }
@@ -127,7 +124,6 @@ public class EditModeStripTest {
     @Nullable private int[] dockStatus;
     /** The status bar's strip on top, when a test stands one. */
     @Nullable private View statusStand;
-    private int lifted;
     /** The keyboard's ride on the bar, a translation as ControlBar.ride writes it. */
     private float ride;
 
@@ -215,10 +211,10 @@ public class EditModeStripTest {
     }
 
     /**
-     * Review P3-6, the cards' rule (glyphs, not text): the Keyboard card's Keyboard style is a
-     * glyph button that is the action, named for TalkBack, with no caption line.
+     * The Keyboard card's Keyboard style is a row with a chevron, as every way to another page is,
+     * and all of it takes the tap (2026-12-23).
      */
-    @Test public void theKeyboardCardsStyleLinkIsAGlyphAndTheExtraKeysSwitchIsGone() {
+    @Test public void theKeyboardCardsStyleRowOpensThePageAndTheExtraKeysSwitchIsGone() {
         controller.open(Card.KEYBOARD);
         idle();
         TextView appearance = find(layer, label(com.termux.R.string.edit_mode_tab_appearance));
@@ -226,7 +222,7 @@ public class EditModeStripTest {
         appearance.performClick();
         idle();
         View style = described(layer, label(com.termux.R.string.edit_mode_keyboard_style));
-        assertTrue("Keyboard style is a glyph", style instanceof android.widget.ImageButton);
+        assertTrue("the whole row is the action", style.isClickable() && style.getWidth() > layer.getWidth() * 3 / 4);
         assertNull("no text action", chip("Open"));
         // The strip's switch and its pencil are gone: its keys are Dock buttons now.
         assertNull(described(layer, label(com.termux.R.string.edit_mode_extra_keys)));
@@ -379,21 +375,6 @@ public class EditModeStripTest {
         }
     }
 
-    /** The Dock stands in the miniature: edit mode no longer lifts it above anything. */
-    @Test public void theDockIsNeverLiftedWhileEditing() {
-        withBar = true;
-        barStand = new View(layer.getContext());
-        layer.addView(barStand, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 120,
-            android.view.Gravity.BOTTOM));
-        controller.open(null);
-        idle();
-        controller.openCard(Card.BAR);
-        idle();
-        assertEquals(0, lifted);
-        controller.leave();
-        assertEquals(0, lifted);
-    }
-
     /** Home's A–Z letters as a column, when a test stands one on an edge. */
     @Nullable private View azColumn;
 
@@ -483,8 +464,8 @@ public class EditModeStripTest {
     @Test public void aRowWithNoRegistryIdOffersNothing() {
         controller.open(Card.WINDOWS);
         idle();
-        TextView padding = labelled(layer, "Padding");
-        assertNotNull("the Workspace card has the windows' own Padding row", padding);
+        TextView padding = labelled(layer, "Gap between panes");
+        assertNotNull("the Workspace card has the windows' own Gap row", padding);
         TextView terminal = find(layer, label(com.termux.R.string.edit_mode_tab_text));
         assertNotNull(terminal);
         terminal.performClick();

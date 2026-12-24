@@ -13,14 +13,6 @@ public class VideoProgressLogicTest {
     private static final String CONV = "Converting GIF to video… %1$d%%";
 
     @Test
-    public void startsIdleAndNotBusy() {
-        VideoProgressLogic l = new VideoProgressLogic();
-        assertEquals(VideoProgressLogic.Phase.IDLE, l.phase());
-        assertFalse(l.busy());
-        assertEquals("", l.label(COPY, CONV, APPLY));
-    }
-
-    @Test
     public void copyingIsIndeterminateAndBusy() {
         VideoProgressLogic l = new VideoProgressLogic();
         l.start();

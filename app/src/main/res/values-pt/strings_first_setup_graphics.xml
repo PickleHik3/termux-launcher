@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_card_graphics_name">Gráficos para apps Linux</string>
+    <string name="setup_card_graphics_step">Instalar os drivers gráficos</string>
+    <string name="setup_card_graphics_installing">Baixando os drivers gráficos para apps Linux em segundo plano. Você pode continuar usando o celular.</string>
+    <string name="setup_card_graphics_installing_size">Baixando os drivers gráficos para apps Linux (%1$s) em segundo plano. Você pode continuar usando o celular.</string>
+    <string name="setup_card_graphics_waiting">Será instalado sozinho em breve.</string>
+    <string name="setup_card_graphics_mismatch">Espera uma atualização compatível com o pacote gráfico instalado.</string>
+    <string name="setup_card_graphics_done">Os apps Linux usam a GPU do celular.</string>
+    <string name="setup_card_graphics_failed">Não foi possível instalar os drivers gráficos. Configurar apps Linux pode instalá-los.</string>
+</resources>

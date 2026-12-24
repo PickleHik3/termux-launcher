@@ -35,6 +35,16 @@ final class StatusClock {
         return mText;
     }
 
+    /** {@code written} without its AM or PM, whichever side of the time the phone writes it on. */
+    @NonNull
+    static String figures(@NonNull String written) {
+        int from = 0;
+        int to = written.length();
+        while (from < to && !Character.isDigit(written.charAt(from))) from++;
+        while (to > from && !Character.isDigit(written.charAt(to - 1))) to--;
+        return from == to ? written : written.substring(from, to);
+    }
+
     /** Runs while {@code wanted}: the view is redrawn once at each minute. */
     void setRunning(boolean wanted) {
         if (wanted == mRunning) return;

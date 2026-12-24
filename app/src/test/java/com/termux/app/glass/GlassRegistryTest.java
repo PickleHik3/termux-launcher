@@ -131,17 +131,6 @@ public class GlassRegistryTest {
     }
 
     @Test
-    public void theCompositorFallsBackToWallpaper() {
-        registry.register(new GlassEntry("keyboard", view(), GlassKind.COMPOSITOR,
-            GlassEntry.PRIORITY_DOCK));
-        assertEquals(GlassKind.WALLPAPER, registry.granted("keyboard"));
-        registry.setCompositorOn(true);
-        assertEquals(GlassKind.COMPOSITOR, registry.granted("keyboard"));
-        // A Compositor surface takes no Live slot.
-        assertEquals(0, registry.liveCount());
-    }
-
-    @Test
     public void aSettingThatDidNotMoveIsNoEvent() {
         registry.register(live("dock", GlassEntry.PRIORITY_DOCK));
         registry.setLiveOn(true);
@@ -274,16 +263,6 @@ public class GlassRegistryTest {
 
     private static GlassRegistry.Routing effect(long areaPx, boolean hot) {
         return new GlassRegistry.Routing(GlassRoute.EFFECT, areaPx, hot);
-    }
-
-    @Test
-    public void aWindowIsGrantedLiveAtTheTilesPriority() {
-        registry.register(live("terl-window-1", GlassEntry.PRIORITY_TILE));
-        assertEquals(GlassKind.LIVE, registry.granted("terl-window-1"));
-        assertEquals(GlassEntry.PRIORITY_TILE, registry.entry("terl-window-1").priority);
-        // Floats outrank tiles, tiles outrank widgets.
-        assertTrue(GlassEntry.PRIORITY_FLOAT < GlassEntry.PRIORITY_TILE);
-        assertTrue(GlassEntry.PRIORITY_TILE < GlassEntry.PRIORITY_WIDGET);
     }
 
     @Test

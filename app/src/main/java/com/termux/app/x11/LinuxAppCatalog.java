@@ -235,7 +235,7 @@ public final class LinuxAppCatalog {
      */
     @NonNull
     public static List<Root> rootsOf(@NonNull ProotDistro.Container container) {
-        return rootsOf(container, com.termux.BuildConfig.WAYLAND_DISPLAY);
+        return rootsOf(container, com.termux.app.wayland.WaylandSupport.available());
     }
 
     /**
@@ -270,6 +270,28 @@ public final class LinuxAppCatalog {
      */
     @NonNull
     public static List<LinuxApp> scan(@NonNull List<Root> roots) {
+        List<LinuxApp> apps = read(roots, null);
+        // Two distros can both call an app Firefox; the id breaks the tie so the order is stable.
+        Collections.sort(apps, (a, b) -> {
+            int byName = a.name.compareToIgnoreCase(b.name);
+            return byName != 0 ? byName : a.id.compareTo(b.id);
+        });
+        return apps;
+    }
+
+    /**
+     * The app {@code id} names in {@code roots}, as {@link #scan} would list it, or null. Only its
+     * own file is read: an app that is opened is looked up here, on the main thread.
+     */
+    @Nullable
+    public static LinuxApp lookUp(@NonNull List<Root> roots, @NonNull String id) {
+        List<LinuxApp> apps = read(roots, id);
+        return apps.isEmpty() ? null : apps.get(0);
+    }
+
+    /** The launchable apps in {@code roots}, unsorted; {@code only} that id's when it is given. */
+    @NonNull
+    private static List<LinuxApp> read(@NonNull List<Root> roots, @Nullable String only) {
         List<LinuxApp> apps = new ArrayList<>();
         List<String> seen = new ArrayList<>();
         for (Root root : roots) {
@@ -281,6 +303,7 @@ public final class LinuxAppCatalog {
                 String id = root.sessions
                     ? X11Apps.qualifySession(root.container.name, desktopFile)
                     : X11Apps.qualify(root.container.name, desktopFile);
+                if (only != null && !id.equalsIgnoreCase(only)) continue;
                 if (seen.contains(id)) continue;
                 if (root.waylandSessions && !isCatalogueWaylandSession(desktopFile)) continue;
                 LinuxApp app = parse(root.container, desktopFile, file, root.sessions,
@@ -288,13 +311,9 @@ public final class LinuxAppCatalog {
                 if (app == null) continue;
                 seen.add(id);
                 apps.add(app);
+                if (only != null) return apps;
             }
         }
-        // Two distros can both call an app Firefox; the id breaks the tie so the order is stable.
-        Collections.sort(apps, (a, b) -> {
-            int byName = a.name.compareToIgnoreCase(b.name);
-            return byName != 0 ? byName : a.id.compareTo(b.id);
-        });
         return apps;
     }
 

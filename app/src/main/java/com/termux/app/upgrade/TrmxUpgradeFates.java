@@ -7,7 +7,7 @@ import com.termux.app.leader.LeaderChordSettingAdapter;
 import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.settings.DockLayoutSettingsAdapter;
 import com.termux.app.settings.LayoutSettingsAdapter;
-import com.termux.app.settings.LowMemoryPresetAdapter;
+import com.termux.app.settings.EffectsPresetAdapter;
 import com.termux.app.settings.StartInAdapter;
 import com.termux.app.settings.UseAsAdapter;
 import com.termux.app.surfaces.AppearanceReset;
@@ -98,6 +98,8 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.TERMINAL_CONTRAST.id, Fate.FRESH);
         m.put(SettingDeclarations.CURSOR_TRAIL.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT.id, Fate.FRESH);
+        m.put(SettingDeclarations.TERMINAL_EFFECT_STRENGTH.id, Fate.FRESH);
+        m.put(SettingDeclarations.TERMINAL_EFFECT_CURVE.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_SCREEN_EVENTS.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT_COMPOSITE.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_ADAPTIVE_LEGIBILITY.id, Fate.FRESH);
@@ -110,15 +112,18 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.IDLE_ANIMATIONS.id, Fate.CARRY);
         m.put(SettingDeclarations.IDLE_TEAR_RATE.id, Fate.CARRY);
         m.put(SettingDeclarations.WALLPAPER_PARALLAX.id, Fate.CARRY);
-        m.put(SettingDeclarations.LIVE_WINDOWS.id, Fate.CARRY);
         m.put(SettingDeclarations.REDUCE_IDLE.id, Fate.CARRY);
+        m.put(SettingDeclarations.VIBRATION.id, Fate.CARRY);
+        m.put(SettingDeclarations.LAUNCHER_VIBRATION.id, Fate.CARRY);
+        m.put(SettingDeclarations.SHOW_IN_RECENTS.id, Fate.CARRY);
+        m.put(SettingDeclarations.SOUND.id, Fate.CARRY);
+        m.put(SettingDeclarations.MEDIA_CONTROLS.id, Fate.CARRY);
         m.put(SettingDeclarations.GLASS_REFRACTION.id, Fate.CARRY);
         m.put(com.termux.app.settings.LiveBlurSettingAdapter.ID, Fate.CARRY);
-        m.put(LowMemoryPresetAdapter.ID, Fate.CARRY);
+        m.put(EffectsPresetAdapter.ID, Fate.CARRY);
         // Home, the drawer and notifications.
         m.put(SettingDeclarations.NOTIFICATION_DOTS.id, Fate.CARRY);
         m.put(SettingDeclarations.DRAWER_SEARCH_ON_OPEN.id, Fate.CARRY);
-        m.put(SettingDeclarations.MOST_USED_PAGE.id, Fate.CARRY);
         // App search's two rows (Workspace › Search) kept their v1 keys.
         m.put(SettingDeclarations.OPEN_ONLY_MATCH.id, Fate.CARRY);
         m.put(SettingDeclarations.PALETTE_GLANCE.id, Fate.CARRY);
@@ -129,6 +134,7 @@ public final class TrmxUpgradeFates {
         // Terminals, Linux apps, the camera cutout, the keyboard, keys.
         m.put(SettingDeclarations.TERMINAL_CORE.id, Fate.CARRY);
         m.put(SettingDeclarations.LINUX_DISPLAY_SERVER.id, Fate.CARRY);
+        m.put(SettingDeclarations.LINUX_APPS_ALONE.id, Fate.CARRY);
         m.put(SettingDeclarations.CUTOUT_MODE.id, Fate.CARRY);
         m.put(SettingDeclarations.CUTOUT_INSET.id, Fate.CARRY);
         m.put(SettingDeclarations.KEYBOARD_KEY_SOUND.id, Fate.CARRY);
@@ -137,6 +143,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.TRMX_EXTRA_KEYS.id, Fate.CARRY);
         m.put(SettingDeclarations.TRMX_DRAWER_TOOL.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_RAIL_SIDE.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_RAIL_SIZE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_READING.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_READING_KIND.id, Fate.CARRY);
         // The Dock card's own behaviour (#492, #493, #501) is Trmx's, kept as bar.* always is.
@@ -149,7 +156,8 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.BAR_APPS_PER_PAGE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_APP_ICON_SIZE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_APP_GAP.id, Fate.CARRY);
-        m.put(SettingDeclarations.BAR_APP_ROWS.id, Fate.CARRY);
+        m.put(SettingDeclarations.DOCK_HINTS.id, Fate.CARRY);
+        m.put(SettingDeclarations.DOCK_NAMES.id, Fate.CARRY);
         m.put(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, Fate.CARRY);
         m.put(SettingDeclarations.DOCK_SWIPE_DIRECTION.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_STATUS_PLACE.id, Fate.CARRY);
@@ -169,6 +177,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.WINDOWS_TITLE_BAR.id, Fate.FRESH);
         // New with bare single windows: an existing install is pinned framed by PaneLookPin.
         m.put(SettingDeclarations.WINDOWS_FRAME_SINGLE_PANE.id, Fate.FRESH);
+        m.put(SettingDeclarations.WINDOWS_FRAME_SINGLE_DISPLAY.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_RIM.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_RIM_COLOUR.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_UNFOCUSED_DIM.id, Fate.FRESH);
@@ -179,12 +188,14 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.WORKSPACES_PLACE.id, Fate.FRESH);
         // The Dock clock's face is new with sized Dock items.
         m.put(SettingDeclarations.DOCK_CLOCK_FACE.id, Fate.FRESH);
+        m.put(SettingDeclarations.DOCK_NAVIGATION_LOOK.id, Fate.FRESH);
         m.put(SettingDeclarations.KEYBOARD_LAYOUT.id, Fate.CARRY);
         m.put(SettingDeclarations.KEYS_LEADER.id, Fate.CARRY);
         m.put(LeaderChordSettingAdapter.ID, Fate.CARRY);
         // Settings by place (round 3): the AI page is Trmx's own; monochrome icons and the
         // keyboard choice carry, as their keys always did.
         m.put(SettingDeclarations.HOME_AI_PAGE.id, Fate.CARRY);
+        m.put(SettingDeclarations.HOME_LOCK_LAYOUT.id, Fate.CARRY);
         m.put(SettingDeclarations.HOME_MONOCHROME_ICONS.id, Fate.CARRY);
         m.put(com.termux.app.settings.InputMethodAdapter.ID, Fate.CARRY);
         // Rows that retire in Trmx (#453's list).
@@ -232,7 +243,7 @@ public final class TrmxUpgradeFates {
         carry(m, TERMUX_APP.KEY_TRMX_BAR_TOOLS_HOME, TERMUX_APP.KEY_TRMX_BAR_TOOLS_TERMINAL,
             TERMUX_APP.KEY_TRMX_BAR_TOOLS_LINUX);
         // The first-run hints already seen stay seen.
-        carry(m, TERMUX_APP.KEY_TRMX_TIPS_DONE);
+        carry(m, TERMUX_APP.KEY_TRMX_TIPS_DONE, TERMUX_APP.KEY_TRMX_DOCK_CUES_SHOWN);
         // Where status stood before Hidden (#492) goes with where it stands.
         carry(m, TERMUX_APP.KEY_TRMX_BAR_STATUS_LAST);
         // The AI page's one-time tip, once shown, stays shown.
@@ -289,7 +300,8 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_LAUNCHERCTL_ROOT_REBOOT, TERMUX_APP.KEY_ACTIVITY_FINISH_REMOVE_TASK,
             TERMUX_APP.KEY_SHOW_IN_RECENTS_WHEN_NOT_DEFAULT, TERMUX_APP.KEY_KEEP_SCREEN_ON,
             TERMUX_APP.KEY_LOG_LEVEL, TERMUX_APP.KEY_MOTION_LOG_ENABLED,
-            TERMUX_APP.KEY_APP_HAPTICS_ENABLED, TERMUX_APP.KEY_LOW_MEMORY_PRESET,
+            TERMUX_APP.KEY_APP_HAPTICS_ENABLED, TERMUX_APP.KEY_APP_LAUNCHER_ROW_HAPTICS,
+            TERMUX_APP.KEY_LOW_MEMORY_PRESET,
             TERMUX_APP.KEY_LOW_MEMORY_PRESET_SNAPSHOT, TERMUX_APP.KEY_APP_LAUNCHER_ANIMATIONS_ENABLED,
             TERMUX_APP.KEY_APP_LAUNCHER_ANIMATION_SAFE_MODE, TERMUX_APP.KEY_USE_AS,
             // Start in (ADR 0051): a v1 start in the terminal stays a Workspace start.
@@ -307,6 +319,7 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_ICON_SIZE, TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SECTION,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE_PINNED,
+            TERMUX_APP.KEY_TRMX_DOCK_NAMES_PINNED, TERMUX_APP.KEY_LINUX_APPS_ALONE_PINNED,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM_FORGOTTEN,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_ANDROID_KEYBOARD,
@@ -330,6 +343,7 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_STATUS_BAR_CUTOUT_MIGRATED, TERMUX_APP.KEY_WALL_MIGRATION_VERSION,
             TERMUX_APP.KEY_KEYBOARD_OPACITY_SENTINEL_HEALED, TERMUX_APP.KEY_X11_DEFAULTS_APPLIED,
             TERMUX_APP.KEY_TRMX_WINDOW_LOOK_PINNED, TERMUX_APP.KEY_TRMX_FRAME_SINGLE_PANE_PINNED,
+            TERMUX_APP.KEY_TRMX_FRAME_SINGLE_DISPLAY_PINNED,
             TERMUX_APP.KEY_TRMX_WINDOWS_RIM_FOLDED,
             TERMUX_APP.KEY_OLD_SHAPE_KEYS_DROPPED,
             TERMUX_APP.KEY_DISPLAY_ENABLE_PROMPTED, TERMUX_APP.KEY_WALLPAPER_READ_PERMISSION_PROMPTED,
@@ -353,9 +367,8 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_APP_LAUNCHER_DOCK_RAIL_SIDE, TERMUX_APP.KEY_CURRENT_SESSION);
 
         put(m, Fate.DROP,
-            // The dock's A-Z strip and app row, and their ticks.
+            // The dock's A-Z strip and app row.
             TERMUX_APP.KEY_APP_LAUNCHER_AZ_LOCK_METHOD, TERMUX_APP.KEY_APP_LAUNCHER_AZ_DOUBLE_TAP_LOCK,
-            TERMUX_APP.KEY_APP_LAUNCHER_ROW_HAPTICS,
             // The status bar's widget pane and its camera Move and Size (Automatic or Custom
             // with an inset stay).
             TERMUX_APP.KEY_APP_LAUNCHER_WIDGET_PANE_ENABLED, TERMUX_APP.KEY_STATUS_BAR_CUTOUT_CENTER,

@@ -82,11 +82,10 @@ public class FirstDrawGateTest {
     }
 
     @Test
-    public void aViewWithNoWindowAndAnOpenedGateRunAtOnce() {
+    public void aViewWithNoWindowRunsAtOnce() {
         View loose = new View(view.getContext());
         List<String> ran = new ArrayList<>();
         FirstDrawGate.afterNextDraw(loose).then(() -> ran.add("loose"));
-        FirstDrawGate.opened().then(() -> ran.add("opened"));
-        assertEquals(List.of("loose", "opened"), ran);
+        assertEquals(List.of("loose"), ran);
     }
 }

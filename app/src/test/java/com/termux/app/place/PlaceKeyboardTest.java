@@ -38,17 +38,12 @@ public class PlaceKeyboardTest {
     @Test
     public void homeComesBackAsItWasLeftAndIsAlwaysUpWhileAlwaysOn() {
         assertTrue("Home remembers its keyboard per visit",
-            PlaceKeyboard.keyboardOnEnter(HOME, true, false, false));
-        assertFalse(PlaceKeyboard.keyboardOnEnter(HOME, false, false, false));
-        assertTrue("minimal mode leaves Home's memory alone",
-            PlaceKeyboard.keyboardOnEnter(HOME, true, true, false));
-        assertTrue(PlaceKeyboard.keyboardOnEnter(HOME, false, false, true));
-        assertTrue("minimal mode is the Terminal's",
-            PlaceKeyboard.keyboardOnEnter(HOME, false, true, true));
-        // A window keeps its memory, and minimal mode still puts it away.
-        assertTrue(PlaceKeyboard.keyboardOnEnter(WINDOW, true, false, false));
-        assertFalse(PlaceKeyboard.keyboardOnEnter(WINDOW, true, true, true));
-        assertFalse(PlaceKeyboard.keyboardOnEnter(WINDOW, false, false, true));
+            PlaceKeyboard.keyboardOnEnter(HOME, true, false));
+        assertFalse(PlaceKeyboard.keyboardOnEnter(HOME, false, false));
+        assertTrue(PlaceKeyboard.keyboardOnEnter(HOME, false, true));
+        // A Workspace keeps its memory; Always on is Home's.
+        assertTrue(PlaceKeyboard.keyboardOnEnter(WINDOW, true, false));
+        assertFalse(PlaceKeyboard.keyboardOnEnter(WINDOW, false, true));
     }
 
     @Test
@@ -62,20 +57,6 @@ public class PlaceKeyboardTest {
         assertEquals(0, PlaceKeyboard.keyboardRows(0, 1000, 5));
         assertEquals("a one-row grid has none to give", 0,
             PlaceKeyboard.keyboardRows(400, 1000, 1));
-    }
-
-    /**
-     * Device check 3, finding 1: the Keyboard chip brought out in the Layout editor on Home turns
-     * always on on while the editor's own keyboard is up, so the arrangement pass leaves it; the
-     * editor's end must not then take it down, or Home stays without it until a cold launch.
-     */
-    @Test
-    public void theEditorsEndLeavesTheKeyboardUpOnHomeOnlyWhileAlwaysOnIsOn() {
-        assertTrue(PlaceKeyboard.editorEndKeepsKeyboard(HOME, true));
-        assertFalse(PlaceKeyboard.editorEndKeepsKeyboard(HOME, false));
-        assertFalse(PlaceKeyboard.editorEndKeepsKeyboard(WINDOW, true));
-        assertFalse(PlaceKeyboard.editorEndKeepsKeyboard(WINDOW, false));
-        assertFalse(PlaceKeyboard.editorEndKeepsKeyboard(PageKind.DISPLAY, true));
     }
 
     @Test
@@ -98,7 +79,7 @@ public class PlaceKeyboardTest {
         assertTrue(PlaceKeyboard.homePageKeyboardToRemember(true, true));
         assertFalse(PlaceKeyboard.homePageKeyboardToRemember(true, false));
         assertFalse(PlaceKeyboard.homePageKeyboardToRemember(false, true));
-        assertEquals(StackEnd.PAGE_KEYBOARD_UP, PlaceKeyboard.pageKeyboard(true));
-        assertEquals(StackEnd.PAGE_KEYBOARD_DOWN, PlaceKeyboard.pageKeyboard(false));
+        assertEquals(PlaceKeyboard.PAGE_UP, PlaceKeyboard.pageKeyboard(true));
+        assertEquals(PlaceKeyboard.PAGE_DOWN, PlaceKeyboard.pageKeyboard(false));
     }
 }

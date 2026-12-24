@@ -124,7 +124,11 @@ public final class WaylandAppRunner {
     private boolean startingSeen;
     /** Xwayland's display the host last reported (":0"); null when none. */
     @Nullable private String xDisplay;
-    /** Gave up waiting for Xwayland's display for the launches in hand: they run without DISPLAY. */
+    /**
+     * Gave up waiting for Xwayland's display (the wait ran out, or Xwayland failed or went): no
+     * launch waits for it again until the host stops. A display reported late still reaches the
+     * launches after it; one that failed or went never comes back in the same host run.
+     */
     private boolean xWaitExpired;
     /** Live windows, counted from the host's callbacks; reset on every (re)attach. */
     private int windows;
@@ -350,6 +354,9 @@ public final class WaylandAppRunner {
         public void onWindowClearCorner(long id, int px) {}
 
         @Override
+        public void onWindowLeastSize(long id, int width, int height) {}
+
+        @Override
         public void onWindowEdgeRows(long id, int top, int bottom) {}
 
         @Override
@@ -360,6 +367,9 @@ public final class WaylandAppRunner {
 
         @Override
         public void onPointerIcon(long id, int icon) {}
+
+        @Override
+        public void onWindowPicture(long id, int width, int height, int[] argb) {}
 
         @Override
         public void onIdleStopRefused() {
@@ -666,7 +676,7 @@ public final class WaylandAppRunner {
      */
     public void setWaylandChosen(boolean chosen) {
         waylandChosen = chosen;
-        if (WaylandSocketPolicy.ownsSocket(com.termux.BuildConfig.WAYLAND_DISPLAY)) {
+        if (WaylandSocketPolicy.ownsSocket(com.termux.app.wayland.WaylandSupport.available())) {
             // A host an earlier launcher process left running holds its Linux apps: listen to it
             // now, so they are known again (their apps, scales, a desktop) before any tap.
             if (!bound && hostProcessRunning()) connect();
@@ -677,7 +687,7 @@ public final class WaylandAppRunner {
     }
 
     private static boolean owned() {
-        return WaylandSocketPolicy.ownsSocket(com.termux.BuildConfig.WAYLAND_DISPLAY);
+        return WaylandSocketPolicy.ownsSocket(com.termux.app.wayland.WaylandSupport.available());
     }
 
     /** The socket for the host to take over, or null for it to bind the path itself. */
@@ -736,12 +746,38 @@ public final class WaylandAppRunner {
 
     private void xDisplayReported(@Nullable String display) {
         if (service == null) return;
-        xDisplay = TextUtils.isEmpty(display) ? null : display;
+        XReport report = xReport(display, replayEnded, running);
+        xDisplay = report == XReport.READY ? display : null;
         publishToSessions();
-        if (xDisplay != null) {
-            main.removeCallbacks(xWaitTimeout);
-            if (running) dispatchPending();
-        }
+        if (report == XReport.NOT_YET) return;
+        // Not again for this host run: a stop or a restart clears it with the rest of its state.
+        if (report == XReport.GONE) xWaitExpired = true;
+        main.removeCallbacks(xWaitTimeout);
+        // Launches held for an idle stop wait for its answer, not for Xwayland.
+        if (running && !idleStopAsked) dispatchPending();
+    }
+
+    /** What the host's report of Xwayland's display means for the launches waiting on it. */
+    @VisibleForTesting
+    enum XReport {
+        /** Xwayland is ready: launches go with DISPLAY. */
+        READY,
+        /** Xwayland will not come up for this host run: launches go without DISPLAY. */
+        GONE,
+        /** Nothing to act on yet: launches keep waiting for Xwayland. */
+        NOT_YET
+    }
+
+    /**
+     * A running host reports an empty display, outside the replay, only when Xwayland failed to
+     * start or went: a stop or a death sends its state first ({@code LinuxWindowsService}). The
+     * replay's empty display is the host's state as it stands, which is also how a starting
+     * Xwayland looks.
+     */
+    @VisibleForTesting
+    static XReport xReport(@Nullable String display, boolean replayEnded, boolean running) {
+        if (display != null && !display.isEmpty()) return XReport.READY;
+        return replayEnded && running ? XReport.GONE : XReport.NOT_YET;
     }
 
     private void attached(int interfaceVersion) {
@@ -1051,6 +1087,15 @@ public final class WaylandAppRunner {
     @Nullable
     public String appFor(long windowId) {
         return matcher.keyFor(windowId);
+    }
+
+    /**
+     * The app a window of process {@code clientPid} belongs to, as {@link #appFor} will say once the
+     * window is matched; null when no launch had that process. Main thread.
+     */
+    @Nullable
+    public String appOfProcess(int clientPid) {
+        return matcher.keyByPid(clientPid);
     }
 
     /**

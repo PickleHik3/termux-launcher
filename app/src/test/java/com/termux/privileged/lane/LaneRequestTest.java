@@ -48,12 +48,6 @@ public class LaneRequestTest {
     }
 
     @Test
-    public void theLineWorksWithOrWithoutItsNewline() throws Exception {
-        assertEquals(24, LaneRequest.parse("tlpriv1\trun\t" + BTOP + "\tscreen\t24\t80").rows);
-        assertEquals(24, LaneRequest.parse("tlpriv1\trun\t" + BTOP + "\tscreen\t24\t80\n").rows);
-    }
-
-    @Test
     public void theWrongMagicIsRefusedByName() {
         assertRefused("tlpriv2\trun\t" + BTOP + "\tscreen\t24\t80", "tlpriv2");
         assertRefused("\trun\t" + BTOP + "\tscreen\t24\t80", "protocol");

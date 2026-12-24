@@ -87,7 +87,7 @@ public final class DockButtonRows {
         boolean board = drawn == null;
         mStaged = true;
         mBoard = board;
-        mPagesDown = DockPages.pageCount(layout, typing);
+        mPagesDown = board ? DockPages.boardPageCount(layout) : DockPages.pageCount(layout, typing);
         mPagesTyping = mPagesDown;
         mCaseDown = DockPlacement.Case.CHANGED;
         mCaseTyping = DockPlacement.Case.CHANGED;
@@ -101,7 +101,7 @@ public final class DockButtonRows {
             DockRow row = rows.get(i);
             boolean onBoard = board && row.isTop();
             // Off the board a row stands only if the Dock draws something in it (drawn has the same rows).
-            if (!onBoard && (!row.shows(typing) || (!board && (i >= drawn.rows().size()
+            if (!onBoard && ((board ? !layout.standsOnBoard(row) : !row.shows(typing)) || (!board && (i >= drawn.rows().size()
                 || !DockPlacement.hasItems(drawn.rows().get(i)))))) continue;
             float dp = DockPlacement.rowDp(row, layout, place);
             // One state for both: the keyboard is neither raised nor lowered for the editor.
@@ -168,6 +168,22 @@ public final class DockButtonRows {
     }
 
     /**
+     * How wide the side Dock stands on the screen while {@code typing}, dp: its columns and its
+     * padding at {@code scale} ({@link RailSize}); at full size, {@link #layoutDp}.
+     */
+    public float railDp(boolean typing, float scale) {
+        if (placement(typing) == DockPlacement.Case.EMPTY) return 0f;
+        float columns = 0f;
+        for (int i = 0; i < gridRows(typing).size(); i++) columns += railColumnDp(typing, i, scale);
+        return 2 * ControlBarPlacement.PAD_DP * scale + columns;
+    }
+
+    /** How wide {@link #gridRows}' row {@code index} stands as a column of the side Dock at {@code scale}, dp on the screen. */
+    float railColumnDp(boolean typing, int index, float scale) {
+        return RailSize.columnDp(gridRowDp(typing, index), RailSize.onlyApps(gridRows(typing).get(index)), scale);
+    }
+
+    /**
      * Whether the board stands its top row apart, over the Dock's own rows with
      * {@link #TOP_APART_DP} between them, as the top bar stands apart from the Dock in use: the
      * board's first row is the layout's top row.
@@ -192,6 +208,25 @@ public final class DockButtonRows {
     /** The height of {@link #gridRows}' row {@code index}, dp. */
     public float gridRowDp(boolean typing, int index) {
         return (typing ? mGridTypingDp : mGridDownDp).get(index);
+    }
+
+    /**
+     * {@code layout}'s rows at the heights {@code room} gives them, so a carry shows its outcome with
+     * the Dock standing still; null when it does not show the same rows (one is left empty).
+     */
+    @Nullable
+    static DockButtonRows within(@NonNull DockButtonRows room, @NonNull DockLayout layout,
+                                 @NonNull ControlBarPlacement.Place place) {
+        DockButtonRows rows = new DockButtonRows(layout, place);
+        return rows.takeHeights(room) ? rows : null;
+    }
+
+    /** Takes {@code room}'s row heights; false, with nothing taken, when these are not the same rows. */
+    boolean takeHeights(@NonNull DockButtonRows room) {
+        if (!mGridTypingIndex.equals(room.mGridTypingIndex) || !mGridDownIndex.equals(room.mGridDownIndex)) return false;
+        Collections.copy(mGridTypingDp, room.mGridTypingDp);
+        Collections.copy(mGridDownDp, room.mGridDownDp);
+        return true;
     }
 
     /** The index in {@code DockLayout.rows()} of {@link #gridRows}' row {@code index}. */
@@ -406,7 +441,8 @@ public final class DockButtonRows {
         }
         for (DockItem item : row.itemsOf(0)) {
             if (!item.isBlock() || item.first() < 0 || item.end() > DockLayout.UNITS || item.width() < 1) continue;
-            if (item.block() == DockBlock.PINNED_APPS || item.block() == DockBlock.MARKS) continue;
+            if (item.block() == DockBlock.PINNED_APPS || item.block() == DockBlock.FREQUENT_APPS
+                || item.block() == DockBlock.MARKS) continue;
             // The place chip stays whole (the marks give way first); any other block keeps a glyph's room too.
             int glyphs = item.block() == DockBlock.PLACE ? DockCellLayouts.cellsOf(item.width()) : 1;
             float least = minCellPx * glyphs / item.width();

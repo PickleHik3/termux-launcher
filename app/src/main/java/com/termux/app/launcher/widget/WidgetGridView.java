@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.termux.R;
 import com.termux.app.haptics.Haptics;
 
 /** Non-scrolling exact-cell host. Provider collections retain their own nested scrolling. */
@@ -58,15 +59,11 @@ public final class WidgetGridView extends ViewGroup {
     private boolean holdExempt;
     private float emptyDownX, emptyDownY;
     private float emptyDownRawX, emptyDownRawY;
-    /** Called on a tap on empty grid space while edit mode listens; null at rest. */
-    @Nullable private Runnable emptyTap;
-    private final com.termux.app.tiling.WallpaperTap emptyTapWatch;
 
     public WidgetGridView(@NonNull Context context) {
         super(context);
         gap = Math.round(WidgetGridMetrics.GAP_DP * getResources().getDisplayMetrics().density);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
-        emptyTapWatch = new com.termux.app.tiling.WallpaperTap(touchSlop, ViewConfiguration.getTapTimeout());
         setClipChildren(true);
         setClipToPadding(true);
         setChildrenDrawingOrderEnabled(true);
@@ -179,7 +176,7 @@ public final class WidgetGridView extends ViewGroup {
                 TextView placeholder = new TextView(getContext());
                 placeholder.setGravity(Gravity.CENTER);
                 placeholder.setText(record.state == LauncherWidgetRecord.State.PROVIDER_MISSING
-                    ? "Widget unavailable" : "Widget couldn’t load");
+                    ? R.string.widget_unavailable : R.string.widget_load_failed);
                 placeholder.setContentDescription(placeholder.getText());
                 content = placeholder;
             }
@@ -201,12 +198,6 @@ public final class WidgetGridView extends ViewGroup {
         requestLayout();
     }
 
-    /** Listens for a tap on empty grid space (edit mode's wallpaper card); only watches. */
-    public void setEmptyTap(@Nullable Runnable tap) {
-        emptyTap = tap;
-        emptyTapWatch.cancel();
-    }
-
     /**
      * Cell-free surface touches end here (cells consume their own streams). The grid accepts the
      * stream only to watch for a long press: a slop move or UP releases it, and both the pane's
@@ -215,7 +206,6 @@ public final class WidgetGridView extends ViewGroup {
     @Override public boolean onTouchEvent(@NonNull MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                if (emptyTap != null) emptyTapWatch.down(event.getX(), event.getY(), event.getEventTime());
                 emptyDownX = event.getX(); emptyDownY = event.getY();
                 emptyDownRawX = event.getRawX(); emptyDownRawY = event.getRawY();
                 if (!holdExempt) {
@@ -225,20 +215,14 @@ public final class WidgetGridView extends ViewGroup {
                 }
                 return true;
             case MotionEvent.ACTION_MOVE:
-                emptyTapWatch.move(event.getX(), event.getY());
                 if (emptyLongPressPending && Math.hypot(event.getX() - emptyDownX,
                     event.getY() - emptyDownY) > touchSlop) cancelEmptyLongPress();
                 return true;
             case MotionEvent.ACTION_UP:
-                if (emptyTapWatch.up(event.getX(), event.getY(), event.getEventTime())) {
-                    Runnable tap = emptyTap;
-                    if (tap != null) post(tap);
-                }
                 cancelEmptyLongPress();
                 return true;
             case MotionEvent.ACTION_POINTER_DOWN:
             case MotionEvent.ACTION_CANCEL:
-                emptyTapWatch.cancel();
                 cancelEmptyLongPress();
                 return true;
             default:
@@ -469,15 +453,16 @@ public final class WidgetGridView extends ViewGroup {
     }
 
     /**
-     * A session that may have resized the cells several times has ended (the Appearance editor's
-     * Done, Undo or Discard): every widget whose cell changed size since the last resync is told
-     * its size again once the grid rests, even where the ledger says the provider has it. The
-     * cells can pass through several sizes in a session (each Margin tick, a Style's new chrome,
-     * the Undo back), a provider renders each asynchronously, and the widget must end on the size
-     * it is shown at, not on whichever render landed last (2026-10-18: a Clock drawn for the
-     * Margin before an Undo, kept until a restart). Widgets that did not move are not woken.
+     * A session that may have resized the cells several times has ended (edit mode closed): every
+     * widget whose cell changed size since the last resync is told its size again once the grid
+     * rests, even where the ledger says the provider has it. The cells can pass through several
+     * sizes in a session (each Margin tick, a Style's new chrome, the Undo back), a provider
+     * renders each asynchronously, and the widget must end on the size it is shown at, not on
+     * whichever render landed last (2026-10-18: a Clock drawn for the Margin before an Undo, kept
+     * until a restart). Widgets that did not move are not woken.
      */
     public void resyncSizes() {
+        if (resizedSinceResync.isEmpty()) return;
         retellSize.addAll(resizedSinceResync);
         resizedSinceResync.clear();
         sizeDeliveryPending = true;

@@ -148,9 +148,9 @@ public class DockEditTest {
         DockLayouts withAz = ok(DockEdit.add(homeBase(), H, 0, 0, DockBlock.AZ));
         DockRow row = withAz.of(H).rows().get(0);
         assertTrue(row.holds(DockBlock.AZ));
-        // It takes the fold's least width, wherever the row has room, beside the row's own items.
+        // It takes half the line where the row has the room, beside the row's own items.
         for (DockItem item : row.itemsOf(0)) {
-            if (item.block() == DockBlock.AZ) assertEquals(DockBlock.AZ.leastWidth(), item.width());
+            if (item.block() == DockBlock.AZ) assertEquals(DockBlock.AZ.addWidth(), item.width());
         }
         // The table offers it until the layout holds one.
         assertTrue(DockPickerCatalogue.addable(homeBase().of(H), H, DockBlock.AZ));
@@ -159,7 +159,7 @@ public class DockEditTest {
         DockItem az = null;
         for (DockItem item : row.itemsOf(0)) if (item.block() == DockBlock.AZ) az = item;
         assertNotNull(az);
-        refused(DockEdit.resize(withAz, H, spot(0, 0, az.first()), az.first(), az.width() - 1));
+        refused(DockEdit.resize(withAz, H, spot(0, 0, az.first()), az.first(), DockBlock.AZ.leastWidth() - 1));
     }
 
     @Test
@@ -410,23 +410,11 @@ public class DockEditTest {
     }
 
     @Test
-    public void moveOntoAnItemOfTheSameWidthSwaps() {
-        DockLayouts next = ok(DockEdit.move(base(), T, spot(0, 0, 0), 0, 0, C));
-        assertEquals("tab", items(next, 0, 0).get(0).button().tap().value());
-        assertEquals("esc", items(next, 0, 0).get(1).button().tap().value());
-    }
-
-    @Test
-    public void swapReachesAnotherRowAndPage() {
+    public void anItemLetGoOnAnotherRowsItemPartsThatRow() {
         DockLayouts next = ok(DockEdit.move(base(), T, spot(0, 0, 0), 1, 1, 0));
-        assertEquals("right", items(next, 0, 0).get(0).button().tap().value());
+        assertEquals("tab", items(next, 0, 0).get(0).button().tap().value());
         assertEquals("esc", items(next, 1, 1).get(0).button().tap().value());
-    }
-
-    @Test
-    public void moveOntoAnItemOfAnotherWidthIsRefused() {
-        assertTrue(refused(DockEdit.move(base(), T, spot(0, 0, 0), 0, 0, 2 * C)).contains("room"));
-        refused(DockEdit.move(base(), T, spot(0, 0, 2), 0, 0, C));
+        assertEquals("right", items(next, 1, 1).get(1).button().tap().value());
     }
 
     @Test

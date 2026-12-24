@@ -60,27 +60,9 @@ final class LayoutDocumentPrefs implements SharedPreferences {
 
     @NonNull private final SharedPreferences mPrefs;
     @Nullable private volatile LayoutStore mLayouts;
-    /** A reading of the store alone: the documents without the editor's draft, no writes. */
-    private final boolean mStoredOnly;
 
     LayoutDocumentPrefs(@NonNull SharedPreferences prefs) {
-        this(prefs, false);
-    }
-
-    private LayoutDocumentPrefs(@NonNull SharedPreferences prefs, boolean storedOnly) {
         mPrefs = prefs;
-        mStoredOnly = storedOnly;
-    }
-
-    /**
-     * These preferences as the store holds them, the Appearance editor's drafts left out: what
-     * its unsaved question compares against. Writes through it are dropped.
-     */
-    @NonNull
-    LayoutDocumentPrefs storedOnly() {
-        LayoutDocumentPrefs stored = new LayoutDocumentPrefs(mPrefs, true);
-        stored.mLayouts = mLayouts;
-        return stored;
     }
 
     void useDocuments(@NonNull LayoutStore layouts) {
@@ -103,7 +85,7 @@ final class LayoutDocumentPrefs implements SharedPreferences {
     static Route route(@NonNull String key) {
         if (key.startsWith(LAYOUT)) return routeLayout(key.substring(LAYOUT.length()));
         if (key.startsWith(DRESS)) return routeDress(key.substring(DRESS.length()));
-        if (key.equals(PlaceLayoutStore.memoryKey(com.termux.app.page.PageKind.TERMINAL,
+        if (key.equals(LayoutKeys.memoryKey(com.termux.app.page.PageKind.TERMINAL,
             LayoutsJson.KEYBOARD_OPEN)))
             return new Route(LayoutKind.TERMINAL, null, LayoutsJson.KEYBOARD_OPEN);
         // The Display's and the Assistant's remembered keyboard are their places' own, not the
@@ -181,7 +163,7 @@ final class LayoutDocumentPrefs implements SharedPreferences {
 
     @Nullable
     private Object read(@NonNull LayoutStore store, @NonNull Route route) {
-        Layouts layouts = mStoredOnly ? store.stored() : store.current();
+        Layouts layouts = store.current();
         LayoutFields fields;
         if (route.kind == null) {
             fields = layouts.sizes().orientation(route.orientation);
@@ -207,7 +189,7 @@ final class LayoutDocumentPrefs implements SharedPreferences {
     private Object value(@NonNull String key) {
         LayoutStore store = mLayouts;
         Route route = store == null ? null : route(key);
-        if (route == null) return reads().getAll().get(key);
+        if (route == null) return mPrefs.getAll().get(key);
         return read(store, route);
     }
 
@@ -225,12 +207,12 @@ final class LayoutDocumentPrefs implements SharedPreferences {
     @Override
     public Map<String, ?> getAll() {
         LayoutStore store = mLayouts;
-        if (store == null) return reads().getAll();
+        if (store == null) return mPrefs.getAll();
         Map<String, Object> all = new HashMap<>();
-        for (Map.Entry<String, ?> e : reads().getAll().entrySet()) {
+        for (Map.Entry<String, ?> e : mPrefs.getAll().entrySet()) {
             if (route(e.getKey()) == null) all.put(e.getKey(), e.getValue());
         }
-        Layouts layouts = mStoredOnly ? store.stored() : store.current();
+        Layouts layouts = store.current();
         for (LayoutKind kind : LayoutKind.values()) {
             // A retired kind's keys read the Terminal's document, listed once under its own.
             if (kind.retired()) continue;
@@ -239,7 +221,7 @@ final class LayoutDocumentPrefs implements SharedPreferences {
             for (String field : layout.wide().keys()) {
                 if (LayoutsJson.KEYBOARD_OPEN.equals(field)) {
                     if (kind == LayoutKind.TERMINAL)
-                        all.put(PlaceLayoutStore.memoryKey(
+                        all.put(LayoutKeys.memoryKey(
                                 com.termux.app.page.PageKind.TERMINAL, field),
                             layout.wide().get(field));
                 } else if (LayoutsJson.WIDE_FIELDS.contains(field)) {
@@ -284,7 +266,7 @@ final class LayoutDocumentPrefs implements SharedPreferences {
     public String getString(String key, @Nullable String defValue) {
         if (unrouted(key)) {
             try {
-                return reads().getString(key, defValue);
+                return mPrefs.getString(key, defValue);
             } catch (ClassCastException other) {
                 return defValue;
             }
@@ -296,17 +278,17 @@ final class LayoutDocumentPrefs implements SharedPreferences {
     @Nullable
     @Override
     public Set<String> getStringSet(String key, @Nullable Set<String> defValues) {
-        return reads().getStringSet(key, defValues);
+        return mPrefs.getStringSet(key, defValues);
     }
 
     @Override
     public int getInt(String key, int defValue) {
         if (unrouted(key)) {
             try {
-                return reads().getInt(key, defValue);
+                return mPrefs.getInt(key, defValue);
             } catch (ClassCastException otherNumber) {
                 // Stored as another number type: read it as the document path does.
-                Object stored = reads().getAll().get(key);
+                Object stored = mPrefs.getAll().get(key);
                 return stored instanceof Number ? ((Number) stored).intValue() : defValue;
             }
         }
@@ -318,10 +300,10 @@ final class LayoutDocumentPrefs implements SharedPreferences {
     public long getLong(String key, long defValue) {
         if (unrouted(key)) {
             try {
-                return reads().getLong(key, defValue);
+                return mPrefs.getLong(key, defValue);
             } catch (ClassCastException otherNumber) {
                 // Stored as another number type: read it as the document path does.
-                Object stored = reads().getAll().get(key);
+                Object stored = mPrefs.getAll().get(key);
                 return stored instanceof Number ? ((Number) stored).longValue() : defValue;
             }
         }
@@ -333,10 +315,10 @@ final class LayoutDocumentPrefs implements SharedPreferences {
     public float getFloat(String key, float defValue) {
         if (unrouted(key)) {
             try {
-                return reads().getFloat(key, defValue);
+                return mPrefs.getFloat(key, defValue);
             } catch (ClassCastException otherNumber) {
                 // Stored as another number type: read it as the document path does.
-                Object stored = reads().getAll().get(key);
+                Object stored = mPrefs.getAll().get(key);
                 return stored instanceof Number ? ((Number) stored).floatValue() : defValue;
             }
         }
@@ -348,7 +330,7 @@ final class LayoutDocumentPrefs implements SharedPreferences {
     public boolean getBoolean(String key, boolean defValue) {
         if (unrouted(key)) {
             try {
-                return reads().getBoolean(key, defValue);
+                return mPrefs.getBoolean(key, defValue);
             } catch (ClassCastException other) {
                 return defValue;
             }
@@ -361,7 +343,7 @@ final class LayoutDocumentPrefs implements SharedPreferences {
     public boolean contains(String key) {
         LayoutStore store = mLayouts;
         Route route = store == null ? null : route(key);
-        return route == null ? reads().contains(key) : read(store, route) != null;
+        return route == null ? mPrefs.contains(key) : read(store, route) != null;
     }
 
     @NonNull
@@ -370,36 +352,17 @@ final class LayoutDocumentPrefs implements SharedPreferences {
         return new DocumentEditor();
     }
 
-    /** What a read of the flat keys asks: the store, or the editing session's draft over it. */
-    private SharedPreferences reads() {
-        if (mStoredOnly) return mPrefs;
-        SharedPreferences reads = com.termux.shared.settings.preferences.SharedPreferencesPreview.readsFor(mPrefs);
-        return reads == null ? mPrefs : reads;
-    }
-
     @Override
     public void registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l) {
-        if (mStoredOnly) return;
-        com.termux.shared.settings.preferences.PreferenceDraft.listen(mPrefs, l);
+        mPrefs.registerOnSharedPreferenceChangeListener(l);
     }
 
     @Override
     public void unregisterOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l) {
-        if (mStoredOnly) return;
-        com.termux.shared.settings.preferences.PreferenceDraft.unlisten(mPrefs, l);
+        mPrefs.unregisterOnSharedPreferenceChangeListener(l);
     }
 
     // ---------------------------------------------------------------- writes
-
-    /**
-     * What a place remembers rather than how it is arranged: whether it was left with the keyboard
-     * up, and whether the status bar rests compact. Not the Appearance editor's: written to the
-     * file even while its draft is open, so the wall moving under the editor never reads as an
-     * unsaved edit, and Discard leaves it as the place left it.
-     */
-    static boolean isMemory(@NonNull String field) {
-        return LayoutsJson.KEYBOARD_OPEN.equals(field) || LayoutsJson.STATUS_COMPACT.equals(field);
-    }
 
     private final class DocumentEditor implements Editor {
         private final Editor mFlat = mPrefs.edit();
@@ -407,38 +370,12 @@ final class LayoutDocumentPrefs implements SharedPreferences {
         private final List<Object[]> mChanges = new ArrayList<>();
         private boolean mFlatTouched;
 
-        /**
-         * Minimal mode is the Appearance editor's: while its session holds a draft over these
-         * preferences, the flag is written into the draft, so Done stores it and Discard drops it.
-         */
-        @Nullable private Editor mDraftFlat;
-        private boolean mDraftTouched;
-
-        @Nullable
-        private Editor draftFor(@NonNull String key) {
-            if (!key.equals(PlaceLayoutStore.minimalKey()))
-                return null;
-            if (mDraftFlat == null) {
-                com.termux.shared.settings.preferences.PreferenceDraft draft =
-                    com.termux.shared.settings.preferences.PreferenceDraft.current();
-                if (draft != null && draft.isOpen() && draft.store() == mPrefs)
-                    mDraftFlat = draft.edit();
-            }
-            return mDraftFlat;
-        }
-
         private Editor put(@NonNull String key, @Nullable Object value,
                            @NonNull java.util.function.Consumer<Editor> flat) {
             Route route = mLayouts == null ? null : route(key);
             if (route == null) {
-                Editor draft = draftFor(key);
-                if (draft != null) {
-                    flat.accept(draft);
-                    mDraftTouched = true;
-                } else {
-                    flat.accept(mFlat);
-                    mFlatTouched = true;
-                }
+                flat.accept(mFlat);
+                mFlatTouched = true;
             } else {
                 mChanges.add(new Object[]{route, value});
             }
@@ -482,49 +419,27 @@ final class LayoutDocumentPrefs implements SharedPreferences {
         }
 
         @Override public boolean commit() {
-            if (mStoredOnly) return false;
             writeDocuments();
-            if (mDraftTouched && mDraftFlat != null) mDraftFlat.apply();
             return !mFlatTouched || mFlat.commit();
         }
 
         @Override public void apply() {
-            if (mStoredOnly) return;
             writeDocuments();
-            if (mDraftTouched && mDraftFlat != null) mDraftFlat.apply();
             if (mFlatTouched) mFlat.apply();
         }
 
         private void writeDocuments() {
             LayoutStore store = mLayouts;
             if (store == null || mChanges.isEmpty()) return;
-            // While the Appearance editor holds a draft, the arrangement goes into it; what a
-            // place remembers goes to the file as ever.
-            if (store.isDraftOpen()) {
-                List<Object[]> memory = new ArrayList<>();
-                List<Object[]> arrangement = new ArrayList<>();
-                for (Object[] change : mChanges)
-                    (isMemory(((Route) change[0]).field) ? memory : arrangement).add(change);
-                write(store, memory, false);
-                write(store, arrangement, true);
-            } else {
-                write(store, mChanges, false);
-            }
-            mChanges.clear();
-        }
-
-        private void write(@NonNull LayoutStore store, @NonNull List<Object[]> changes,
-                           boolean draft) {
-            if (changes.isEmpty()) return;
             EnumMap<LayoutKind, List<Object[]>> byKind = new EnumMap<>(LayoutKind.class);
             List<Object[]> sizes = new ArrayList<>();
-            for (Object[] change : changes) {
+            for (Object[] change : mChanges) {
                 Route route = (Route) change[0];
                 if (route.kind == null) sizes.add(change);
                 else byKind.computeIfAbsent(route.kind, k -> new ArrayList<>()).add(change);
             }
             for (Map.Entry<LayoutKind, List<Object[]>> e : byKind.entrySet()) {
-                java.util.function.UnaryOperator<KindLayout> edit = layout -> {
+                store.update(e.getKey(), layout -> {
                     KindLayout out = layout;
                     for (Object[] change : e.getValue()) {
                         Route route = (Route) change[0];
@@ -532,22 +447,19 @@ final class LayoutDocumentPrefs implements SharedPreferences {
                             : out.with(route.orientation, route.field, change[1]);
                     }
                     return out;
-                };
-                if (draft) store.updateDraft(e.getKey(), edit);
-                else store.update(e.getKey(), edit);
+                });
             }
             if (!sizes.isEmpty()) {
-                java.util.function.UnaryOperator<Sizes> edit = s -> {
+                store.updateSizes(s -> {
                     Sizes out = s;
                     for (Object[] each : sizes) {
                         Route route = (Route) each[0];
                         out = out.with(route.orientation, route.field, each[1]);
                     }
                     return out;
-                };
-                if (draft) store.updateSizesDraft(edit);
-                else store.updateSizes(edit);
+                });
             }
+            mChanges.clear();
         }
     }
 }

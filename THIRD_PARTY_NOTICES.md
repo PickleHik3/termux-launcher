@@ -135,6 +135,12 @@ and in the source files' own headers. The same texts are in the app's
   Authors). Version 0.31. The Bold face is shipped unmodified and under its own name as
   `app/src/main/assets/fonts/Libron-Bold.ttf`, drawn by the Clock widget's Analog and Numerals
   faces. The license text is reproduced in THIRD_PARTY_LICENSES.txt.
+- **[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)** and
+  **[Fira Code](https://github.com/tonsky/FiraCode)** — SIL OFL 1.1 — Copyright 2020 The JetBrains
+  Mono Project Authors; Copyright 2014-2020 The Fira Code Project Authors. The Regular faces, cut
+  down to the letters of first launch's font sample, ship as
+  `app/src/main/assets/fonts/sample/jetbrains-mono.ttf` and `fira-code.ttf`. The license texts are
+  reproduced in THIRD_PARTY_LICENSES.txt.
 - **[Silero VAD](https://github.com/snakers4/silero-vad) v5.1.2** — MIT — Copyright 2020-present
   Silero Team. The voice key's speech detector, `app/src/main/assets/vad/silero_vad_v5.tflite`, is
   the 16 kHz graph of the upstream `silero_vad.onnx` rebuilt for LiteRT with its weights unchanged
@@ -145,10 +151,10 @@ and in the source files' own headers. The same texts are in the app's
   vocabulary and merges, converted to MNN's tokenizer format for Stable Diffusion imports. The MIT
   notice is reproduced in THIRD_PARTY_LICENSES.txt.
 - **[Material Symbols](https://github.com/google/material-design-icons)** — Apache-2.0 — Copyright
-  Google LLC. The vector paths of the `ic_symbol_*` drawables. The Android robot in
-  `ic_symbol_icon_pack.xml` is reproduced or modified from work created and shared by Google and
-  used according to terms described in the
-  [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).
+  Google LLC. The vector paths of the `ic_symbol_*` drawables.
+- **Trmx wallpapers** (Ridge, Dusk, Dune and Carbon, `app/src/main/assets/wallpapers/`) — made for
+  this project with OpenAI's image generation, a portrait and a landscape picture for each, then
+  resized to WebP. Distributed as part of the project.
 - **Terminal bell** (`termux-shared/src/main/res/raw/bell.ogg`) — inherited unchanged from Termux.
 - **Terminal colour schemes** — the colour values of the built-in schemes in
   `app/src/main/java/com/termux/app/colours/TerminalSchemes.java`, which the Windows card writes to

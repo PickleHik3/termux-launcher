@@ -6,10 +6,11 @@ motion.idle_animations	Idle animations. Lets the retro screen effect play small 
 motion.idle_tear_rate	Idle glitch rate. How often the idle animations glitch the terminal. People say: the glitches happen too often; glitch less; glitch more
 motion.cursor_trail	Cursor trail. Draws a trail behind the terminal's cursor as it moves. People say: the cursor leaves a streak; my phone feels slow; turn off the cursor effect
 motion.wallpaper_parallax	Wallpaper parallax. Moves the wallpaper a little as pages and windows slide. People say: swiping between pages is laggy; the wallpaper moves when I swipe; my phone feels slow
-motion.live_windows	Live windows while swiping. Shows the live output of the windows beside the one in front while you swipe between them. People say: swiping between pages is laggy; windows freeze when I swipe; my phone feels slow
 battery.reduce_idle	Reduce idle activity. Lets the launcher do less in the background while you are not using it. People say: my battery drains too fast; my phone feels slow; save battery
 glass.refraction	Glass refraction. Makes glass surfaces bend and shine the way real glass does. People say: swiping between pages is laggy; my phone feels slow; the glass looks too fancy
 terminal.effect	Terminal effect. Gives the terminal an old monitor look, stars in its glass, or none. People say: I don't like the retro screen effect; the screen looks like an old TV; remove the scanlines; I want a retro look
+terminal.effect_strength	Effect strength. How strong the terminal effect looks, in percent. People say: make the scanlines weaker; the retro effect is too strong
+terminal.effect_curve	Screen curve. How far a CRT effect bends the terminal, in percent. People say: make the CRT screen flat; the terminal text is bent
 terminal.screen_events	Screen events. Lets the terminal's bell and other events flicker the screen effect. People say: the screen flickers when something beeps; stop the flashing
 terminal.effect_composite	Effect blending. Blends the retro effect into the terminal's colours. People say: my battery drains too fast; my phone feels slow
 status.battery	Battery in the status bar. Shows the battery level in the status bar. People say: show the battery; I can't see my battery level; show the battery percentage
@@ -21,7 +22,6 @@ notifications.dots	Notification dots. Marks app icons that have notifications. P
 notifications.badge_style	Notification badge. Whether an app icon shows a dot or the number of notifications. People say: I want to see how many notifications; the dot is not enough
 home.quick_reply_swipe	Quick reply swipe. Swipe up on an app icon that has a notification to reply from the dock. People say: I swipe up by accident; icons open a reply when I swipe
 drawer.search_on_open	Auto-open keyboard. Automatically show the keyboard when opening the app drawer. People say: the keyboard pops up by itself when I open the drawer; I want to search as soon as the drawer opens
-drawer.most_used_page	Frequent apps in dock. Adds a page to the dock with the apps you open most. People say: I want my most used apps first; add a page of my favourite apps
 drawer.open_only_match	Open the only match. Opens the app by itself when a search finds just one. People say: I have to press enter to open the app I searched for; open the app when only one matches
 search.glance	Glance in search. Shows the date, the weather and what is next when search opens. People say: I do not want the date and weather in search; show my next event when I open search
 drawer.search_prefix_enabled	Search apps from the terminal. Type the prefix in the terminal to search your apps. People say: typing the search character in the terminal gets in my way; turn off app search from the terminal
@@ -32,6 +32,7 @@ terminal.cursor_style	Cursor. The terminal cursor's shape: a block, a bar or an 
 terminal.cursor_blink	Cursor blink. Whether the terminal cursor blinks. People say: the cursor blinking is distracting; make the cursor blink; stop the cursor blinking
 terminal.adaptive_legibility	Keep text readable. Shifts the terminal's colours with what is behind the glass, so text stays readable. People say: text is hard to read on my wallpaper; the terminal text gets lost on the glass
 linux.display_server	Display server. Whether Linux apps open on X11 or on Wayland, each app in its own window. People say: open linux apps in their own windows; use wayland; go back to x11
+linux.one_at_a_time	One Linux app at a time. Opens each Linux app full size. You can still split or float it yourself. People say: open linux apps full screen; linux apps are too small; stop putting linux apps side by side
 cutout.mode	Camera cutout. Keeps clear of the camera where the phone reports it, or where you place it. People say: the camera covers the bar; something is hidden under the camera; my phone reports the camera in the wrong place
 cutout.inset	Room around the camera. How much space is kept clear around the camera cutout, in dp. People say: things sit too close to the camera; leave more room around the camera
 keyboard.key_sound	Key sound. Plays a click as you type on the launcher keyboard. People say: the keyboard is silent; turn off the typing sound; keys should click
@@ -40,6 +41,7 @@ keyboard.haptics	Vibrate on keypress. Gives a short vibration for each key you p
 terl.extra_keys	Extra keys row. The old extra-keys strip. It never shows: its keys are Dock buttons, arranged in the Dock editor. People say: show the extra keys; bring back the key row above the keyboard
 terl.drawer_tool	Drawer item. Shows the drawer's button in Home's bottom row. People say: show the drawer button; hide the drawer button
 bar.rail_side	Dock side in landscape. Which side of the screen the Dock stands on when the phone is turned sideways. People say: move the dock to the left in landscape; put the dock on the other side
+bar.rail_size	Dock size in landscape. How big the Dock and its icons are when the phone is turned sideways, in percent; smaller leaves more room for your windows. People say: make the dock smaller in landscape; bigger dock icons when the phone is sideways; the dock takes too much room in landscape
 bar.reading	Status shown. Shows status where it last stood, or hides it. Status says where. People say: show the battery on the bar; hide the reading on the bar
 bar.reading_kind	Reading shown. Which reading stands at the end of the bar's top row. People say: show the weather on the bar; show the memory on the bar
 bar.reading_detail	Indicators. Shows the processor, memory and battery as glyphs, or with their percentage beside them. People say: show the battery percentage in the dock; show numbers beside the dock's glyphs
@@ -49,11 +51,12 @@ bar.show_battery	Battery. Shows the battery's charge in the dock's status. Peopl
 bar.show_weather	Weather. Shows the weather and temperature in the dock's status. People say: hide the weather in the dock
 bar.show_media	Now playing. Shows what is playing in the dock's status, in the weather's place. People say: hide the music in the dock
 bar.apps_per_page	Apps per page. How many apps each page of the dock holds; 0 fits as many as the dock has room for. People say: fewer apps in the dock; show five apps in the dock
-bar.app_icon_size	Dock icon size. How big the app icons in the dock are, in percent; the dock keeps them to what its row fits. People say: bigger icons in the dock; make the dock icons smaller
+bar.app_icon_size	Dock icon size. How big the app icons in the dock are, in percent; 200 makes them as big as the dock has room for. People say: bigger icons in the dock; make the dock icons smaller; make the dock icons as big as they go
 bar.app_gap	Dock icon spacing. The space between the app icons in the dock, in dp; -1 spreads them evenly across it. People say: more space between dock icons; pack the dock icons closer
-bar.app_rows	Rows of apps. Shows a row of apps on each line of a taller Apps item in the dock; off, it shows one row of bigger icons. People say: bigger icons in a taller dock; one row of apps in the dock
 bar.status_place	Status. Shows the indicators and weather in the dock, in a bar at the top, or not at all. People say: move the status to the top; hide the status bar in the dock
-gestures.dock_swipe	Swipe on the Dock to move. Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace. People say: I want to swipe on the dock to switch windows; move between windows from the dock
+gestures.dock_hints	Button hints. Hold a Dock button to see what it does. Turn this off to hold the key itself, as in Termux. People say: what does this dock button do; stop showing hints when I hold a dock key; hold ctrl on the dock
+dock.button_names	Button names. Shows a small name under each icon on the Dock. People say: label the dock buttons; hide the text under the dock icons
+gestures.dock_swipe	Swipe on the Dock to move. Swipe the Dock or a window's title bar to move to the next window or Workspace. People say: I want to swipe on the dock to switch windows; move between windows from the dock
 gestures.dock_swipe_direction	Swipe direction. Whether a swipe on the Dock moves the screen with your finger, as Home's pages do, or goes the way you swipe. People say: swiping on the dock goes the wrong way; invert the dock swipe; natural swiping on the dock; dock swipe feels backwards
 home.labels	Labels. Shows the names under Home's icons and folders. People say: hide the app names on Home; show the names under the icons; no text under the icons
 home.label_size	Label size. How large the names under Home's icons and folders are. People say: the names on Home are too small; make the icon labels bigger; make the app names smaller
@@ -62,22 +65,30 @@ home.label_two_lines	Two-line labels. Lets a long name under a Home icon take a 
 home.folders	Folders. How tightly a Home folder packs its apps. People say: folders are too crowded; fit more apps in a folder
 home.numerals	Widget numerals. Whether Home's clock and widgets draw their numbers in a sans or a monospaced face. People say: change the clock's font; use monospaced numbers on the widgets
 home.ai_page	AI page. Adds the Assistant as a page to the left of your first Home page. People say: where is the assistant; add the AI page; I want to chat with the assistant; remove the assistant page
+home.lock_layout	Lock Home layout. Stops icons and widgets from being moved by accident. Taps still open them. People say: unlock Home; I can't move the icons on Home; Home is locked; stop my icons from moving by accident
 home.monochrome_icons	Monochrome icons. Draws every app icon in grey. People say: make the icons black and white; the icons are too colourful
 windows.gap	Margin. The air around the dock at the screen's edges, in dp. 0 stands the dock flush. People say: make the bar flush; the bar floats too far from the edge
 windows.tile_gap	Gap. The air between windows, in dp. People say: windows are too close together; put more space between the windows
 windows.corners	Corners. How round the windows' corners are, in dp; -1 follows Global's Corners. People say: make the windows square; the windows are too round
 keyboard.key_corners	Key corners. How round the launcher keyboard's keys are, in dp; -1 follows Global's Corners. People say: make the keys square; the keys are too round; round the keyboard keys more
 windows.title_bar	Title bar. Whether each window's title bar sits at its top or its bottom edge, or is off. People say: put the window title bar at the bottom; move the window title bars; hide the title bars
-windows.frame_single_pane	Frame a single pane. Show the border and title bar when a window holds one pane. People say: put a border round a single window; make one window fill the screen
+windows.frame_single_pane	Frame a single terminal. Show the border and title bar when a window holds one terminal. People say: put a border round a single window; make one window fill the screen
+windows.frame_single_display	Frame a single Display. Show the border and title bar when a window holds one Linux app or the Display. People say: put a border round a single Linux app; make the Display fill the screen
 windows.rim	Rim. A line round the window that has the keys. People say: I can't tell which window is focused
 windows.rim_colour	Border colour. The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode. People say: change the window border colour; the focused window outline colour
-windows.unfocused_dim	Dim other windows. How much the windows you are not typing in are darkened, in percent. People say: dim the windows I'm not typing in
-windows.keyboard	Fold panes into tabs. The other panes wait as tabs above the Dock. People say: the keyboard squashes my windows; windows get too small when I type; fold the other windows when typing; one pane at a time
+windows.unfocused_dim	Dim other panes. How much the panes you are not typing in are darkened, in percent. People say: dim the windows I'm not typing in
+windows.keyboard	Fold panes into tabs. Shows one pane at a time, full size, with the others as pills above the Dock. People say: the keyboard squashes my windows; windows get too small when I type; fold the other windows when typing; one pane at a time
 workspaces.place	Workspaces. Whether Workspaces stand below Home's pages, or beside them on one sideways row. People say: put the workspaces next to home; swipe sideways between workspaces; workspaces should be below home
 dock.clock_face	Dock clock face. The face the clock in the dock wears when it is two or three rows tall. People say: change the dock clock; analog clock in the dock
+dock.navigation_look	Navigation button look. Whether the navigation button in the dock is four arrows or a line; both point the way you are heading as you swipe. People say: make the dock arrows a line; change the four arrows in the dock
 linux.opacity	Opacity. How see-through Linux windows are, in percent. An app's own page can set its own. People say: make Linux windows see-through
 keys.leader	Leader. What starts every shortcut: the Trmx key (Ctrl+Alt on a hardware keyboard), Ctrl+Alt, or keys you choose. People say: my shortcuts clash with an app; Ctrl+Alt shortcuts get in the way; change the shortcut key; use a different key for shortcuts
 keyboard.layout	Keyboard layout. The letters the launcher keyboard types: QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, or your own layout. People say: I use a different keyboard layout; switch to dvorak; use azerty; the keys are in the wrong place
+system.vibration	Allow vibration. Lets the launcher and its keyboard vibrate. Off silences both. People say: stop all vibration; my phone buzzes when I touch it
+system.launcher_vibration	Launcher vibration. Gives a light tick as you slide over the Dock and the app index. People say: the dock vibrates when I swipe; stop the buzz when I scroll through letters
+system.show_in_recents	Show in Recents when not the default launcher. Keeps the launcher in the Recents screen while another app is your home screen. People say: I cannot find the launcher in my recent apps; hide the launcher from recents
+sound.enabled	Sound. Plays sound from the terminal and Linux apps. People say: linux apps have no sound; I hear nothing from the terminal; mute linux apps
+sound.media_controls	Media controls. Shows what is playing in the terminal or a Linux app and lets you control it from notifications. People say: pause linux music from the notification; show what my linux player is playing
 look.blur	Global blur. How frosted the glass is, from clear to heavily frosted.
 look.grain	Global grain. How much film grain sits on the glass, in percent.
 look.opacity	Global opacity. How solid the glass is, in percent.
@@ -104,7 +115,7 @@ terminal.compact_font_size	Compact font size. How large text is in Compact windo
 terminal.scratchpad_font_size	Scratchpad font size. How large text is in the scratchpad; until you set one it follows the terminal's.
 terminal.colours	Colour scheme. The terminal's colours: from the wallpaper, your own colors.properties, or a built-in scheme. People say: I want dracula colours; change the terminal colours; use a dark colour scheme; use solarized; stop taking colours from my wallpaper
 keyboard.key_spacing	Key spacing. The space between the launcher keyboard's keys. People say: the keys are too close together; I keep hitting the wrong key; the keys have too much space between them
-battery.low_memory_preset	Low memory preset. Switches off the costliest effects and wears plain frosted glass so the launcher runs on less. People say: my phone feels slow; my battery drains too fast; the launcher uses too much memory; swiping between pages is laggy; make it run on my old phone
+battery.effects	Effects. Sets the glass, wallpaper and terminal effects together. People say: my phone feels slow; my battery drains too fast; the launcher uses too much memory; make it lighter for my old phone; turn all the effects on
 glass.live_blur	Live blur. Blurs whatever moves behind glass surfaces, not just the wallpaper, and lets Video and Shader wallpapers play. People say: my battery drains too fast; swiping between pages is laggy; the blur looks stale; my video wallpaper does not move
 home.use_as	Use Trmx as. Whether Trmx is your home screen with Home pages, your home screen opening on a terminal, or a terminal that opens on its windows. People say: I don't want a home screen; only use it as a terminal; bring back my home screen; home screen that starts in the terminal
 home.start_in	Home. Where the launcher opens and where the Home button takes you: a Home page or Workspace 1. Chosen in Overview: hold its card and pick Set as home. People say: open on my terminal; make the workspace my home screen; home button should go to my terminal

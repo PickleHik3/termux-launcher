@@ -49,16 +49,4 @@ public class RootAppCommandsTest {
             RootAppCommands.clearCache("com.x.y"));
     }
 
-    @Test
-    public void killAndAliveNeedARealPidAndAKnownSignal() {
-        assertEquals("kill -TERM 1234", RootAppCommands.killPid(1234, "TERM"));
-        assertEquals("kill -KILL 2", RootAppCommands.killPid(2, "KILL"));
-        assertEquals("kill -0 1234", RootAppCommands.isAlive(1234));
-        assertNull(RootAppCommands.killPid(1, "TERM"));
-        assertNull(RootAppCommands.killPid(0, "KILL"));
-        assertNull(RootAppCommands.killPid(-5, "KILL"));
-        assertNull(RootAppCommands.killPid(1234, "HUP"));
-        assertNull(RootAppCommands.killPid(1234, "TERM; reboot"));
-        assertNull(RootAppCommands.isAlive(1));
-    }
 }

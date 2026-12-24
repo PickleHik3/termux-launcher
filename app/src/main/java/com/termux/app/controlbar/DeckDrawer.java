@@ -25,7 +25,7 @@ import com.termux.app.launcher.notifications.NotificationDots;
 /**
  * Draws Home's App deck (control bar refinement, "Home bar"): the deck's plane and the tools
  * pill's, the pinned apps' masked icons with their contact shadow, reflections and notification
- * beads, and the app-page rail. It draws what {@link AppDeckLayout.Geometry} placed; it never lays
+ * beads, and the page line on the deck's bottom border. It draws what {@link AppDeckLayout.Geometry} placed; it never lays
  * out.
  *
  * <p>From Android 10 the icons are recorded once into display lists of their own: a node per icon
@@ -33,8 +33,8 @@ import com.termux.app.launcher.notifications.NotificationDots;
  * clipped to the deck's rounded plane (so reflections never leave the deck). A swipe or a press
  * then changes only a node's translation or scale; the icons are recorded again only after
  * {@link #invalidateContent} (new icons, pages, beads or art). Below 10 the same routine draws
- * them straight onto the bar's canvas. The rail is a handful of rects drawn straight every frame
- * the bar draws, since its active segment travels with the swipe.
+ * them straight onto the bar's canvas. The page line is a rect or two drawn straight every frame
+ * the bar draws, since its lit stretch travels with the swipe.
  */
 final class DeckDrawer {
 
@@ -156,7 +156,8 @@ final class DeckDrawer {
         mClip.reset();
         // The apps' pane: the plane's rounded end, and a straight edge where the leading cells
         // (the drawer) stand, so a page sliding out never passes under them.
-        mRect.set(g.deckLeft - leadingOverhang(g), g.deckTop, g.deckRight, g.deckBottom);
+        int bleed = shadowBleedPx(g);
+        mRect.set(g.deckLeft - leadingOverhang(g), g.deckTop - bleed, g.deckRight, g.deckBottom + bleed);
         mClip.addRoundRect(mRect, g.radiusPx, g.radiusPx, Path.Direction.CW);
         mDirty = true;
     }
@@ -164,6 +165,14 @@ final class DeckDrawer {
     /** How far the apps' rounded pane reaches left of them: its radius when leading cells stand there. */
     private static float leadingOverhang(@NonNull AppDeckLayout.Geometry g) {
         return g.deckLeft > g.plateLeft ? g.radiusPx : 0f;
+    }
+
+    /**
+     * How far the icons' pane reaches past the deck above and below: with no container and no
+     * reflection the largest icons stand so near its edges that their shadows would end in a line.
+     */
+    private int shadowBleedPx(@NonNull AppDeckLayout.Geometry g) {
+        return g.container || g.reflection ? 0 : AppDeckArtRenderer.shadowPadPx(g.iconDensity(mKit.density));
     }
 
     /** The deck's plane (a faint tint of the ink and a fine border) and the tools pill's capsule. */
@@ -212,7 +221,8 @@ final class DeckDrawer {
         }
         int saved = canvas.save();
         canvas.clipPath(mClip);
-        canvas.clipRect(g.deckLeft, g.deckTop, g.deckRight, g.deckBottom);
+        int bleed = shadowBleedPx(g);
+        canvas.clipRect(g.deckLeft, g.deckTop - bleed, g.deckRight, g.deckBottom + bleed);
         canvas.translate(g.deckLeft - pagePos * g.pageWidth(), g.deckTop);
         for (int i = 0; i < source.appCount(); i++) {
             int page = g.pageOf(i);
@@ -342,10 +352,12 @@ final class DeckDrawer {
         int deckH = Math.max(1, Math.round(g.deckHeight()));
         int left = Math.round(g.deckLeft);
         int top = Math.round(g.deckTop);
-        pane.setPosition(left, top, left + deckW, top + deckH);
+        int bleed = shadowBleedPx(g);
+        int paneH = deckH + 2 * bleed;
+        pane.setPosition(left, top - bleed, left + deckW, top - bleed + paneH);
         Outline outline = new Outline();
         // Past the pane's left when leading cells stand there: its bounds square that edge.
-        outline.setRoundRect(-Math.round(leadingOverhang(g)), 0, deckW, deckH, g.radiusPx);
+        outline.setRoundRect(-Math.round(leadingOverhang(g)), 0, deckW, paneH, g.radiusPx);
         pane.setOutline(outline);
         int count = source.appCount();
         if (mIconNodes.length < count) {
@@ -354,7 +366,7 @@ final class DeckDrawer {
             mIconNodes = grown;
         }
         int stripW = Math.max(deckW, Math.round(g.pages * g.pageWidth()));
-        strip.setPosition(0, 0, stripW, deckH);
+        strip.setPosition(0, bleed, stripW, bleed + deckH);
         int target = Math.max(1, (int) Math.ceil(g.targetPx) + 1);
         for (int i = 0; i < count; i++) {
             float pivotY = g.slotCentreY(g.slotOf(i)) - g.deckTop;
@@ -386,7 +398,7 @@ final class DeckDrawer {
         } finally {
             strip.endRecording();
         }
-        RecordingCanvas windowCanvas = pane.beginRecording(deckW, deckH);
+        RecordingCanvas windowCanvas = pane.beginRecording(deckW, paneH);
         try {
             windowCanvas.drawRenderNode(strip);
         } finally {
@@ -406,13 +418,33 @@ final class DeckDrawer {
         float ox = x + (g.targetPx - d) / 2f;
         float oy = g.slotCentreY(g.slotOf(index)) - g.deckTop - d / 2f;
         AppDeckArt art = source.art(index);
+        int rendered = art == null ? d : art.icon.getWidth();
+        if (rendered == d || rendered <= 0) {
+            drawIcon(canvas, g, source, index, art, ox, oy, d, density);
+            return;
+        }
+        // Art of another size (the deck placed for a picture of itself, a new Icon size still
+        // rendering, or more apps than are held at full size) is drawn to this one.
+        float scale = (float) d / rendered;
+        int saved = canvas.save();
+        canvas.translate(ox, oy);
+        canvas.scale(scale, scale);
+        drawIcon(canvas, g, source, index, art, 0f, 0f, rendered, density / scale);
+        canvas.restoreToCount(saved);
+    }
+
+    /** The icon with its circle's top left at ({@code ox}, {@code oy}), {@code d} across. */
+    private void drawIcon(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g, @NonNull Source source,
+                          int index, @Nullable AppDeckArt art, float ox, float oy, int d, float density) {
         // A reflection stands under its icon: in rows it would lie on the icon below.
         boolean reflections = source.reflections() && g.rowsShown <= 1;
         if (art != null) {
             Bitmap shadow = source.shadow();
             if (shadow != null) {
                 float pad = AppDeckArtRenderer.shadowPadPx(density);
-                canvas.drawBitmap(shadow, ox - pad, oy - pad, mBitmap);
+                // To the icon's size: one of the two may still be the size before (DeckArtFeed.art).
+                mRect.set(ox - pad, oy - pad, ox + d + pad, oy + d + pad);
+                canvas.drawBitmap(shadow, null, mRect, mBitmap);
             }
             canvas.drawBitmap(art.icon, ox, oy, mBitmap);
             if (reflections) {
@@ -422,17 +454,19 @@ final class DeckDrawer {
         } else {
             Drawable icon = source.app(index).icon;
             if (icon != null) {
+                // As big as its art will be, so nothing changes size as that arrives.
+                int inset = AppDeckArtRenderer.insetPx(icon, d);
                 int l = Math.round(ox);
                 int t = Math.round(oy);
-                icon.setBounds(l, t, l + d, t + d);
+                icon.setBounds(l + inset, t + inset, l + d - inset, t + d - inset);
                 icon.draw(canvas);
             }
         }
         if (!source.dot(index)) return;
         AppDeckBead bead = source.bead();
         if (bead != null && art != null) {
-            bead.draw(canvas, ox, oy, mBitmap);
-            if (reflections) bead.drawReflection(canvas, ox, oy, mReflection);
+            bead.draw(canvas, ox, oy, d, mBitmap);
+            if (reflections) bead.drawReflection(canvas, ox, oy, d, mReflection);
             return;
         }
         // The plain dot while the bead renders, or over a plain icon.
@@ -441,24 +475,32 @@ final class DeckDrawer {
         canvas.drawCircle(mDotXY[0], mDotXY[1], NotificationDots.radiusPx(d, density), mDot);
     }
 
-    /** The app-page rail at page position {@code pagePos}: hidden with one page. */
-    void drawRail(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g, float pagePos) {
+    /**
+     * The page line on the deck's bottom border at page position {@code pagePos}: the page in
+     * front's stretch lit ({@link PageLight}), over the container's border or, with no container, over a
+     * thin track of its own. Hidden with one page.
+     */
+    void drawPageLine(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g, float pagePos) {
         if (g.pages <= 1) return;
-        float density = mKit.density;
-        float w = AppDeckLayout.RAIL_SEGMENT_WIDTH_DP * density;
-        float h = AppDeckLayout.RAIL_SEGMENT_HEIGHT_DP * density;
-        float step = w + AppDeckLayout.RAIL_GAP_DP * density;
-        float left = g.railLeft(density);
-        float top = g.railCentreY - h / 2f;
+        float left = g.pageLineLeft();
+        float stretch = g.pageStretch();
         mPlane.setStyle(Paint.Style.FILL);
-        mPlane.setColor(ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * AppDeckLayout.RAIL_INACTIVE_INK)));
-        for (int i = 0; i < g.pages; i++) {
-            mRect.set(left + i * step, top, left + i * step + w, top + h);
-            canvas.drawRoundRect(mRect, h / 2f, h / 2f, mPlane);
+        if (!g.container) {
+            mPlane.setColor(ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * AppDeckLayout.PAGE_TRACK_INK)));
+            drawLine(canvas, left, left + stretch * g.pages, g.pageLineY, mKit.dp(AppDeckLayout.PAGE_TRACK_DP));
         }
-        float active = g.activeSegmentLeft(pagePos, density);
-        mPlane.setColor(ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * AppDeckLayout.RAIL_ACTIVE_INK)));
-        mRect.set(active, top, active + w, top + h);
-        canvas.drawRoundRect(mRect, h / 2f, h / 2f, mPlane);
+        float lit = g.litLeft(pagePos);
+        int light = mKit.pageLight();
+        float glow = mKit.dp(AppDeckLayout.PAGE_GLOW_DP);
+        mPlane.setColor(ColorUtils.setAlphaComponent(light, Math.round(255f * AppDeckLayout.PAGE_GLOW_INK)));
+        drawLine(canvas, lit - glow, lit + stretch + glow, g.pageLineY,
+            mKit.dp(AppDeckLayout.PAGE_LINE_DP) + 2f * glow);
+        mPlane.setColor(light);
+        drawLine(canvas, lit, lit + stretch, g.pageLineY, mKit.dp(AppDeckLayout.PAGE_LINE_DP));
+    }
+
+    private void drawLine(@NonNull Canvas canvas, float l, float r, float cy, float thick) {
+        mRect.set(l, cy - thick / 2f, r, cy + thick / 2f);
+        canvas.drawRoundRect(mRect, thick / 2f, thick / 2f, mPlane);
     }
 }

@@ -126,7 +126,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         /**
          * The Tint amount's frame tint the frames are baked with ({@link GlassFrameTint});
          * {@link GlassFrameTint#NONE}, the default, bakes nothing. A change re-bakes every frame
-         * on the next obtain, unless the bakes are held ({@link #holdFrameBakes}).
+         * on the next obtain.
          */
         default int glassFrameTint() {
             return GlassFrameTint.NONE;
@@ -331,13 +331,11 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
     private int mVibrancy = GlassVibrancy.NO_VIBRANCY;
     /**
      * The glass's colour now ({@link #glassVibrancyPercent}, {@link #glassFrameTint}): the
-     * source's, kept as it was while the bakes are held.
+     * source's.
      */
     @NonNull private GlassColour mColour = GlassColour.NONE;
     /** The frame tint the resident frames were baked with. */
     private int mFrameTint = GlassFrameTint.NONE;
-    /** While true, a new frame tint waits: frames keep, and new radii take, {@link #mFrameTint}. */
-    private boolean mFrameBakesHeld;
     /**
      * The orientation the cached frames were captured in. The frame rect alone was supposed to
      * carry this, but a rotation delivers {@code onConfigurationChanged} <em>before</em> the window
@@ -364,33 +362,20 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
     @NonNull private final Set<Integer> mPendingCrossfadeRadii = new HashSet<>();
     /** Radii whose resident frame arrived to replace one a wallpaper change displaced. */
     @NonNull private final Set<Integer> mCrossfadedRadii = new HashSet<>();
-    /**
-     * While the bakes are held, which resident radius stands in for each radius asked for that has
-     * no frame: a drag moves a surface's radius a dp at a time, and each step takes the stand-in of
-     * the step before it, so a surface keeps the frame it had when the drag began rather than
-     * hopping between whatever frames happen to be resident.
-     */
-    @NonNull private final Map<Integer, Integer> mHeldStandIns = new HashMap<>();
-    /** True once a stand-in was served under the current hold: its release asks for a re-render. */
-    private boolean mServedStandIn;
 
     /**
-     * The unblurred capture every blur of the current source is cut from, or null. A capture
-     * in flight is shared by every radius asked for meanwhile; while {@link #retainCapture} holds,
-     * it also outlives them, so a re-bake (a Tint or Vibrancy release) blurs it again instead of
-     * reading the wallpaper again.
+     * The unblurred capture every blur of the current source is cut from, or null. A capture in
+     * flight is shared by every radius asked for meanwhile, and goes with the last of them.
      */
     @Nullable private SharedCapture mCapture;
     /** Every capture not yet released: {@link #mCapture} and any a worker job still reads. */
     @NonNull private final List<SharedCapture> mLiveCaptures = new ArrayList<>();
-    private boolean mRetainCapture;
     /** Who holds every level while the person chooses a Look (edit mode, the setup flow): see {@link #holdLevels}. */
     @NonNull private final java.util.Set<String> mLevelHolders = new java.util.HashSet<>();
     /**
-     * Told when the resident levels have settled and some may no longer be wanted: the editor let
-     * the capture go ({@link #retainCapture}), the last holder let the levels go
-     * ({@link #holdLevels}), or a new level was stored while nobody was choosing. Its owner waits out {@link #IN_USE_WINDOW_MS} and calls
-     * {@link #releaseUnwanted}.
+     * Told when the resident levels have settled and some may no longer be wanted: the last holder
+     * let the levels go ({@link #holdLevels}), or a new level was stored while nobody was
+     * choosing. Its owner waits out {@link #IN_USE_WINDOW_MS} and calls {@link #releaseUnwanted}.
      */
     @Nullable private Runnable mOnSettled;
     /** Debug counters, for tests and traces: captures begun and blur jobs run. */
@@ -659,20 +644,14 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         out.set(mFrameRect);
     }
 
-    public int frameRectWidth() {
+    @androidx.annotation.VisibleForTesting
+    int frameRectWidth() {
         return mFrameRect.width();
     }
 
-    public int frameRectHeight() {
+    @androidx.annotation.VisibleForTesting
+    int frameRectHeight() {
         return mFrameRect.height();
-    }
-
-    public int frameRectLeft() {
-        return mFrameRect.left;
-    }
-
-    public int frameRectTop() {
-        return mFrameRect.top;
     }
 
     /**
@@ -721,7 +700,6 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
     }
 
     private void refreshColour() {
-        if (mFrameBakesHeld) return;
         int vibrancy = mSource.glassVibrancyPercent();
         int tint = mSource.glassFrameTint();
         if (!mColour.is(vibrancy, tint)) mColour = GlassColour.of(vibrancy, tint);
@@ -833,7 +811,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
             Bitmap composed = servedComposed(blurRadiusDp);
             if (composed != null && !composed.isRecycled()
                 && (LayeredGlassFrame.decide(mWantKey, mCompositionHeld, true,
-                    heldKey(blurRadiusDp), frame != null, mFrameBakesHeld)
+                    heldKey(blurRadiusDp), frame != null)
                     & LayeredGlassFrame.SERVE_COMPOSED) != 0) {
                 return composed;
             }
@@ -1192,7 +1170,7 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         }
         boolean flatReady = flat != null && mByRadius.get(blurRadiusDp) == flat;
         int answer = LayeredGlassFrame.decide(mWantKey, mCompositionHeld, held != null,
-            heldKey(blurRadiusDp), flatReady, mFrameBakesHeld);
+            heldKey(blurRadiusDp), flatReady);
         if ((answer & LayeredGlassFrame.DROP_COMPOSED) != 0) {
             // Back to the photo; the composed frame stays kept for a return to its rest, unless
             // it was cut from layers since changed.
@@ -1221,15 +1199,12 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         int systemWallpaperId = mSource.systemWallpaperId();
         long managedLastModified = managedSource ? mSource.managedWallpaperLastModified() : -1L;
         long managedLength = managedSource ? mSource.managedWallpaperLength() : -1L;
-        // A new Vibrancy or frame tint makes every resident frame wrong, as a new wallpaper does;
-        // held, both wait for the release and the frames keep what they were baked at. While the
-        // program applies them the frames bake neither.
+        // A new Vibrancy or frame tint makes every resident frame wrong, as a new wallpaper does.
+        // While the program applies them the frames bake neither.
         refreshColour();
-        final boolean onDraw = !mFrameBakesHeld && mSource.glassColourOnDraw();
-        final int vibrancy = mFrameBakesHeld ? mVibrancy
-            : onDraw ? GlassVibrancy.NO_VIBRANCY : mColour.vibrancyPercent;
-        final int frameTint = mFrameBakesHeld ? mFrameTint
-            : onDraw ? GlassFrameTint.NONE : mColour.frameTint;
+        final boolean onDraw = mSource.glassColourOnDraw();
+        final int vibrancy = onDraw ? GlassVibrancy.NO_VIBRANCY : mColour.vibrancyPercent;
+        final int frameTint = onDraw ? GlassFrameTint.NONE : mColour.frameTint;
         boolean sameSource = sourceStillMatches(frameRect, managedSource, systemWallpaperId,
             managedLastModified, managedLength);
         boolean sourceValid = sameSource && vibrancy == mVibrancy && frameTint == mFrameTint;
@@ -1237,11 +1212,6 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
             Bitmap cached = mByRadius.get(blurRadiusDp);
             if (cached != null && !cached.isRecycled()) {
                 return cached;
-            }
-            if (mFrameBakesHeld) {
-                // A held drag never captures or bakes: a radius with no frame is answered with the
-                // nearest one resident, and the release bakes the one radius it settled on.
-                return heldStandIn(blurRadiusDp);
             }
         } else if (!mByRadius.isEmpty() || !mPending.isEmpty()) {
             // Only a cache holding frames of another source needs emptying. Right after a clear the
@@ -1318,39 +1288,6 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
             return null;
         }
         return null;
-    }
-
-    /**
-     * Holds a new frame tint back while {@code held}: the resident frames stay, and a radius
-     * filled meanwhile takes the tint they were baked with. A drag of Tint or Opacity moves the
-     * frame tint on every tick, and each move would re-bake every frame; held, the release bakes
-     * once, on the next obtain. Vibrancy is held the same way.
-     *
-     * <p>The blur radius is held too. A Glass drag moves the radius a dp at a time, and each new
-     * radius was a capture and a blur — on the managed wallpaper a full-size bitmap drawn on the
-     * main thread — that also pushed other surfaces' radii out of the LRU. Held, a radius with no
-     * frame is answered with the nearest resident one ({@link #heldStandIn}) and nothing is
-     * captured, blurred or stored; the release asks every surface to render again, so each asks
-     * for its real radius and the one the drag settled on is baked once.</p>
-     */
-    public void holdFrameBakes(boolean held) {
-        if (mFrameBakesHeld == held) return;
-        mFrameBakesHeld = held;
-        if (held) return;
-        mHeldStandIns.clear();
-        boolean served = mServedStandIn;
-        mServedStandIn = false;
-        // A surface drawing a stand-in recorded the radius it asked for, so nothing would ask
-        // again by itself; the same re-render a landed frame triggers sends every one back.
-        if (served && mOnFrameReady != null) {
-            if (mMainThread != null) mMainThread.post(mOnFrameReady);
-            else mOnFrameReady.run();
-        }
-    }
-
-    /** True while {@link #holdFrameBakes} holds. */
-    public boolean areFrameBakesHeld() {
-        return mFrameBakesHeld;
     }
 
     // ---- The composed frames ---------------------------------------------------------------------
@@ -1576,71 +1513,19 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
     }
 
     /**
-     * Held: the resident frame that stands in for {@code blurRadiusDp}, or null when nothing is
-     * resident. The nearest radius asked for earlier in the hold passes its stand-in on, so a
-     * surface dragged away from its radius keeps the frame it began with; a resident radius
-     * strictly nearer than any of those is taken instead, being that much closer to the look.
-     * Touches no capture and no blur.
-     */
-    @Nullable
-    private Bitmap heldStandIn(int blurRadiusDp) {
-        int bestRadius = 0;
-        int bestDistance = Integer.MAX_VALUE;
-        for (Map.Entry<Integer, Integer> entry : mHeldStandIns.entrySet()) {
-            Bitmap frame = mByRadius.get(entry.getValue());
-            if (frame == null || frame.isRecycled()) continue;
-            int distance = Math.abs(entry.getKey() - blurRadiusDp);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                bestRadius = entry.getValue();
-            }
-        }
-        for (Map.Entry<Integer, Bitmap> entry : mByRadius.entrySet()) {
-            Bitmap frame = entry.getValue();
-            if (frame == null || frame.isRecycled()) continue;
-            int distance = Math.abs(entry.getKey() - blurRadiusDp);
-            // Strictly nearer: a tie stays with the frame the drag began from.
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                bestRadius = entry.getKey();
-            }
-        }
-        if (bestDistance == Integer.MAX_VALUE) return null;
-        mHeldStandIns.put(blurRadiusDp, bestRadius);
-        mServedStandIn = true;
-        return mByRadius.get(bestRadius);
-    }
-
-    /**
-     * Keeps the unblurred capture between blurs while {@code retain}: every re-bake the Look
-     * editor causes (a Tint, Opacity or Vibrancy release, a Glass release) blurs the one capture
-     * again rather than reading the wallpaper again. Off, a capture lives only as long as the jobs
-     * that read it. The capture is the frame rect at full size — a 1.5×-wide frame on 1080x2412 is
-     * ~15.6 MB — and the radius-0 frame, when resident, is that same bitmap, so it then costs
-     * nothing more. Dropped on every {@link #clear}, a wallpaper change and a trim.
-     */
-    public void retainCapture(boolean retain) {
-        if (mRetainCapture == retain) return;
-        mRetainCapture = retain;
-        if (!retain && mCapture != null) settleCapture(mCapture);
-        if (!retain && mLevelHolders.isEmpty() && mOnSettled != null) mOnSettled.run();
-    }
-
-    /**
      * Keeps every resident level while {@code holder} holds: edit mode, or the setup flow's Look
      * step, is showing and the person may come back to any Frost or Look they crossed, so nothing
      * they tried is let go until they leave. The last holder letting go settles the levels
-     * ({@link #mOnSettled}). Costs nothing by itself; unlike {@link #retainCapture} it keeps no
-     * capture.
+     * ({@link #mOnSettled}). Costs nothing by itself: it keeps no capture.
      */
     public void holdLevels(@NonNull String holder, boolean hold) {
         boolean changed = hold ? mLevelHolders.add(holder) : mLevelHolders.remove(holder);
         if (changed && !hold && !choosing() && mOnSettled != null) mOnSettled.run();
     }
 
-    /** Whether the person is still choosing: the Look editor holds the capture or someone the levels. */
+    /** Whether the person is still choosing: someone holds the levels. */
     private boolean choosing() {
-        return mRetainCapture || !mLevelHolders.isEmpty();
+        return !mLevelHolders.isEmpty();
     }
 
     /** See {@link #mOnSettled}; null for none. */
@@ -1650,9 +1535,8 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
 
     /**
      * Lets go of every resident level outside {@code wanted}, flat and composed: the levels a Look
-     * the person tried and left still held. Nothing while the person is choosing (the Look editor
-     * holds the capture, or edit mode or the setup flow holds the levels: a drag may come back to
-     * any level it crossed), and never a level asked for within
+     * the person tried and left still held. Nothing while the person is choosing (edit mode
+     * or the setup flow holds the levels: a drag may come back to any level it crossed), and never a level asked for within
      * {@link #IN_USE_WINDOW_MS}: a surface drawing it is still asking. Frames are dropped, never
      * recycled, as {@link #evictForBudget} drops them; a level let go too eagerly is simply baked
      * again when it is next asked for.
@@ -1679,8 +1563,6 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
             mComposedKeys.remove(radius);
             mStaleComposed.remove(radius);
         }
-        // A stand-in that pointed at a level let go points nowhere now.
-        mHeldStandIns.values().removeIf(standIn -> !mByRadius.containsKey(standIn));
         return released;
     }
 
@@ -1732,17 +1614,13 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
     }
 
     /**
-     * Main thread: releases {@code capture} if nothing needs it — no job reading it, and not the
-     * capture held for the next blur. What its decode borrowed is given back if no job ever read
+     * Main thread: releases {@code capture} if no job is reading it. What its decode borrowed is given back if no job ever read
      * it. Its pixels are recycled only if they were never handed out as a frame (radius 0 is the
      * capture itself): a view may still be drawing a frame long after the cache let it go.
      */
     private void settleCapture(@NonNull SharedCapture capture) {
         if (capture.users > 0) return;
-        if (capture == mCapture) {
-            if (mRetainCapture && !capture.failed()) return;
-            mCapture = null;
-        }
+        if (capture == mCapture) mCapture = null;
         // A composed capture lives only as long as its jobs: it is never handed out.
         if (capture == mComposedCapture) mComposedCapture = null;
         if (!mLiveCaptures.remove(capture)) return;
@@ -1978,7 +1856,6 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         mGeneration++;
         mOverBudgetLogged = false;
         mPending.clear();
-        mHeldStandIns.clear();
         // A radius still waiting from an earlier wallpaper-change clear keeps its mark through a
         // second wallpaper change: the surface is still drawing its last good frame, and the frame
         // that finally lands should fade in over it just the same. A plain clear drops every mark.

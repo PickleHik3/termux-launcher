@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tips_full_screen">Vollbild · von unten hochwischen für die Leiste</string>
+    <string name="tips_navigation">Zum Bewegen ziehen · Fenster halten, um es zu verschieben</string>
+    <string name="tips_button_hold">Halte eine Dock-Taste, um zu sehen, was sie tut.</string>
+    <string name="tips_mark_slide">Wische über die Marken, um von einer zur nächsten zu gehen.</string>
+    <string name="tips_home_hold">Halte eine leere Stelle auf Home für das Menü: Home bearbeiten, ein Widget hinzufügen, das Hintergrundbild ändern oder ein schwebendes Terminal öffnen.</string>
+    <string name="tips_dismiss">Tipp schließen</string>
+    <string name="tips_settings_title">Tipps</string>
+    <string name="tips_settings_summary">Die Hinweise auf Home und im Dock wieder zeigen</string>
+    <string name="tips_settings_done">Die Hinweise erscheinen wieder</string>
+</resources>

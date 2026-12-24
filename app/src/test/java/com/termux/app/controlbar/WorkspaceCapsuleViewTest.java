@@ -43,7 +43,6 @@ public class WorkspaceCapsuleViewTest {
             @Override public void onTool(@NonNull ControlBarTool tool) { }
             @Override public void onPinnedApp(int index) { }
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) { }
-            @Override public void onBarHeld() { }
             @Override public void onWorkspace(int number) { heard.add(number); }
         });
         view.setForm(ControlBarForm.ONE_ROW);

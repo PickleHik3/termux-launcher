@@ -35,6 +35,7 @@ public final class EditCardTabs {
     /** The track's inset and the air between segments, and the corner radii (the prototype's 3, 13 and 10), dp. */
     private static final int TRACK_GAP_DP = 3;
     private static final int LABEL_SP = 13;
+    private static final int LABEL_MIN_SP = 9;
     /** The track as drawn (the prototype's), dp; the row stands the touch height around it. */
     private static final int TRACK_DRAWN_DP = 36;
     private static final int TRACK_RADIUS_DP = 14;
@@ -74,6 +75,18 @@ public final class EditCardTabs {
         return build(context, labels, groups, selected, listener, EditSurfaceLook.stageLook(context));
     }
 
+    /** A card's tab row whose owner shows and hides the pages itself: no groups. */
+    @NonNull
+    static EditCardTabs buildAlone(@NonNull Context context, @NonNull int[] labels, @NonNull Listener listener) {
+        CharSequence[] words = new CharSequence[labels.length];
+        View[] groups = new View[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            words[i] = context.getString(labels[i]);
+            groups[i] = new LinearLayout(context);
+        }
+        return build(context, words, groups, 0, listener);
+    }
+
     /**
      * Builds the row for {@code labels}, one group each in {@code groups}, with {@code selected}
      * standing; the row is not added to any parent ({@link #row()}).
@@ -92,6 +105,7 @@ public final class EditCardTabs {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setBaselineAligned(false);
+        ChipFit.even(row, true);
         TextView[] chips = new TextView[labels.length];
         EditCardTabs tabs = new EditCardTabs(row, chips, groups, listener, stage);
         float density = context.getResources().getDisplayMetrics().density;
@@ -120,7 +134,7 @@ public final class EditCardTabs {
             chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
             chip.setContentDescription(labels[i]);
             chip.setOnClickListener(view -> tabs.choose(index, true));
-            ChipFit.apply(chip, 9, LABEL_SP);
+            ChipFit.apply(chip, LABEL_MIN_SP, LABEL_SP);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
                 Math.round(TOUCH_DP * density), 1f);
             if (i > 0) params.leftMargin = Math.round(TRACK_GAP_DP * density);
@@ -145,6 +159,18 @@ public final class EditCardTabs {
     /** How many tabs the row has. */
     public int count() {
         return mChips.length;
+    }
+
+    /** The tab whose rows hold {@code view}, or -1. */
+    int holding(@NonNull View view) {
+        for (int i = 0; i < mGroups.length; i++) if (EditModeController.isUnder(view, mGroups[i])) return i;
+        return -1;
+    }
+
+    /** The tab that reads {@code words}, or -1. */
+    int named(@NonNull String words) {
+        for (int i = 0; i < mChips.length; i++) if (words.contentEquals(mChips[i].getText())) return i;
+        return -1;
     }
 
     /** Shows tab {@code index} without telling the listener (a restore). */

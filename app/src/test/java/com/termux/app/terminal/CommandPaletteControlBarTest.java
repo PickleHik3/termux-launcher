@@ -88,10 +88,6 @@ public class CommandPaletteControlBarTest {
         assertEquals(best, (int) focus(palette));
     }
 
-    private static void press(TerminalCommandPaletteController palette, int keyCode) {
-        palette.handleHardwareKey(keyCode, new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
-    }
-
     @Test
     public void aSecondTapPutsItAwayAndTheKeyboardItRaisedGoesWithIt() {
         FakeCommandPaletteHost host = hostWithViews();
@@ -210,26 +206,6 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
-    public void underTrmxTheSpaceBarSwipeOpensTheBarsPaletteAndASecondOnePutsItAway() {
-        FakeCommandPaletteHost host = hostWithViews();
-        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        RecordingTrmxHost trmx = new RecordingTrmxHost();
-        trmx.desktop = true;
-        palette.setTrmxHost(trmx);
-
-        // The space-bar swipe, the chords and the context menu all come through here
-        // (TerminalActionDispatcher's app.command_palette).
-        palette.toggle();
-
-        assertTrue(palette.isOpen());
-        assertEquals(CommandPaletteTrmxSet.TOOL_ALL_APPS, firstEntry(rowEntries(palette)).toolName);
-
-        palette.toggle();
-        assertFalse(palette.isOpen());
-        palette.dismissImmediately();
-    }
-
-    @Test
     public void underTrmxTheDoorsThatTypeOpenThePaletteWithWhatWasTyped() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
@@ -307,7 +283,7 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
-    public void overTheDisplayTheSpaceBarSwipeOpensTheBarsPaletteAndAnUnmatchedEnterWritesNothing() {
+    public void anUnmatchedSearchReachesTheShellOnlyWhenAsked() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
         RecordingTrmxHost trmx = new RecordingTrmxHost();
@@ -319,20 +295,63 @@ public class CommandPaletteControlBarTest {
         palette.toggle();
         assertTrue(palette.isOpen());
         typeAndEnter(palette, "zqxjvwq");
-        assertFalse(palette.isOpen());
-        assertEquals("no shell is asked for, so nothing is written behind the Display", 0,
-            host.sessionAsks);
+        assertTrue("no shell in front to offer", rowEntries(palette).stream().noneMatch(
+            row -> row != null && TerminalCommandPalette.TOOL_RUN_IN_SHELL.equals(row.toolName)));
+        palette.dismissImmediately();
+        palette.toggle();
+        typeAndEnter(palette, "!zqxjvwq");
+        assertEquals("nothing is written behind the Display", 0, host.sessionAsks);
+        palette.dismissImmediately();
 
         trmx.front = CommandPaletteDoor.Front.TERMINAL;
         palette.toggle();
         typeAndEnter(palette, "zqxjvwq");
-        assertEquals("over a terminal pane the query goes to its shell", 1, host.sessionAsks);
+        assertTrue("Enter alone runs nothing", palette.isOpen());
+        assertEquals(0, host.sessionAsks);
+        press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
+        press(palette, KeyEvent.KEYCODE_ENTER);
+        assertFalse(palette.isOpen());
+        assertEquals("Down, then Enter, goes to the shell", 1, host.sessionAsks);
+
+        palette.toggle();
+        type(palette, "zqxjvwq");
+        press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
+        typeAndEnter(palette, "z");
+        assertEquals("typing on takes the selection back off the shell", 1, host.sessionAsks);
+        palette.dismissImmediately();
+
+        palette.toggle();
+        typeAndEnter(palette, "!zqxjvwq");
+        assertEquals("a leading ! is a command", 2, host.sessionAsks);
+
+        palette.toggle();
+        type(palette, "!zqxjvwq");
+        // A leader chord moves to the Display with the palette still up.
+        trmx.front = CommandPaletteDoor.Front.DISPLAY;
+        press(palette, KeyEvent.KEYCODE_ENTER);
+        assertEquals("nothing is written to a shell gone out of sight", 2, host.sessionAsks);
+        palette.dismissImmediately();
+
+        trmx.front = CommandPaletteDoor.Front.TERMINAL;
+        palette.toggle();
+        type(palette, "zqxjvwq");
+        for (int i = 0; i < rowEntries(palette).size(); i++) palette.onRowLongPressed(i);
+        press(palette, KeyEvent.KEYCODE_ENTER);
+        assertEquals("holding the row does not pick it", 2, host.sessionAsks);
+        assertTrue(palette.isOpen());
     }
 
     private static void typeAndEnter(TerminalCommandPaletteController palette, String text) {
+        type(palette, text);
+        press(palette, KeyEvent.KEYCODE_ENTER);
+    }
+
+    private static void type(TerminalCommandPaletteController palette, String text) {
         for (int i = 0; i < text.length(); i++) palette.handleSoftKeyboardCodePoint(text.charAt(i), false);
-        palette.handleHardwareKey(KeyEvent.KEYCODE_ENTER,
-            new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
+    }
+
+    private static void press(TerminalCommandPaletteController palette, int keyCode) {
+        palette.handleHardwareKey(keyCode, new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
     }
 
     @Test

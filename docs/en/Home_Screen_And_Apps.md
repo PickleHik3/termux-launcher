@@ -16,18 +16,27 @@ them.
 **Hold an empty spot** on a Home page for its menu:
 
 - **Edit**: [edit mode](Edit_Mode.md), opened on this page.
-- **Widgets**: the widget picker, straight over Home.
+- **Widgets**: the widget picker, straight over Home. While Home is locked, **Unlock Home** stands
+  here instead. See [Lock Home](#lock-home).
 - **Wallpaper**: the wallpaper card in edit mode. See [Wallpaper](Wallpaper.md).
 - **Float terminal**: a new terminal floating on this Home page. See
   [Floating panes](Panes_Windows_And_Sessions.md#floating-panes).
 - **Settings**.
 
-Add, reorder and remove Home pages in edit mode's pages view (pinch in), or with **+** in
-[Overview](Panes_Windows_And_Sessions.md#overview). Removing a page that holds something can be
-undone from the notice.
+Add, move, rename and remove Home pages in [Overview](Panes_Windows_And_Sessions.md#overview): tap
+**+** after the last page, hold a page and drag it, or hold it for its menu.
 
 With **Settings → System → Use Trmx as → Terminal**, Home leaves the stack and its settings are
 hidden.
+
+## Lock Home
+<!-- asked: how do I unlock Home | I can't move my icons or widgets | stop icons moving by accident -->
+
+**Settings → Home → Lock Home layout** keeps icons, folders, widgets and pages where they are, so a
+stray touch cannot move them. Taps still open them. Trying to change something says "Home is locked".
+
+To change Home again, **hold an empty spot** and tap **Unlock Home**, or turn **Lock Home layout**
+off.
 
 ## App icons and folders
 <!-- asked: how do I make a folder on Home | my app icon is missing from Home | make app folder -->
@@ -81,7 +90,8 @@ app order without changing your pinned apps.
 ### Categories
 <!-- asked: how do I sort apps into categories | on-device AI sorting won't start | sort app categories -->
 
-**Sort apps into categories** offers two ways:
+Well-known apps, and apps whose name says what they are ("VPN", "Bank", "Camera"), are placed for
+you. **Sort apps into categories** is for the rest, and offers two ways:
 
 - **On this device**: a local model sorts your apps, and nothing leaves your phone. It takes a few
   minutes; keep the phone plugged in. On phones that cannot run the model it says why. See
@@ -90,6 +100,11 @@ app order without changing your pinned apps.
   AI chat, then you paste its answer back. This sends your app list to that service.
 
 **Re-sort apps** shows when it last ran and how many new apps wait to be sorted.
+
+A row above the categories says when a model has better places for your apps: after you delete a
+category, fill one, or keep suggested categories. Tap **Review** to see each app with where it is
+and where it would go, untick any you want to keep, and tap **Move**. Moves that look wrong come first,
+under **Check these**, and only happen if you tick them. The row stays until you answer it. If a sort didn't finish, the row offers **Try again**.
 
 ## The Terminal entry
 <!-- asked: how do I open the terminal from Home | the Terminal entry won't open | open terminal -->
@@ -132,6 +147,6 @@ A bare letter is refused so normal typing is never swallowed. See
 ## Make it your home app
 <!-- asked: how do I make Trmx my home app | Trmx isn't set as the default home app | set default home -->
 
-The Permissions step of the first-launch guide offers it. Otherwise pick Trmx Launcher in Android's **Settings →
-Apps → Default apps → Home app** (the path varies a little by phone). See
+The last page of setup offers it. Otherwise open **Settings → System →
+Default home app** and pick Trmx Launcher. Pick another app there to go back to it. See
 [Get started](Get_Started.md).

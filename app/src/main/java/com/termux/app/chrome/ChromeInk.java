@@ -11,7 +11,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
-import com.termux.app.terminal.MaterialTerminalColorScheme;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -27,7 +26,7 @@ import java.util.Map;
  *
  * <h3>The coherence rule</h3>
  * <p>The arithmetic alone resolves every band independently, and on a wallpaper that happens to sit
- * near the crossover that produces opposite answers on adjacent chrome — a veiled status bar in
+ * near the crossover that produces opposite answers on adjacent chrome — a veiled Dock in
  * dark ink a few hundred pixels above a bare A&ndash;Z strip in pale ink. Nobody asked for that. So
  * the launcher's chrome shares <em>one ink polarity per mode</em>, decided here once from what the
  * bands are collectively drawn on, and each band then spends only as much veil as it needs to make
@@ -56,13 +55,10 @@ import java.util.Map;
  * run against.</p>
  *
  * <h3>Panes, and bands that share one</h3>
- * <p>A band is a question; a pane is a sheet of glass. They are usually the same thing, and twice
- * in this app they are not: the status strip's content and the window chips both stand on
- * {@code terminal_window_bar_background}, at different targets and in different hues. One pane can
- * only wear one veil, so the pane wears the stronger of the two demands and both bands are then
- * toned against that — see {@link #resolveBand}. The strip of glass behind the system status bar is
- * the other half of the same fact: it continues the pane's material but carries no content, so it
- * is nobody's band and asks for no veil of its own.</p>
+ * <p>A band is a question; a pane is a sheet of glass. They are usually the same thing. One pane
+ * can only wear one veil, so a pane two bands stand on wears the stronger of the two demands and
+ * both are then toned against that — see {@link #resolveBand}. The strip of glass behind the system
+ * status bar carries no content, so it is nobody's band and asks for no veil of its own.</p>
  *
  * <h3>Bands whose ink is not the chrome's</h3>
  * <p>Two bands stand outside the ink half of all this: the terminal pane
@@ -469,50 +465,6 @@ public final class ChromeInk {
         return Color.rgb((int) (red / count), (int) (green / count), (int) (blue / count));
     }
 
-    /** The probe's own contract, so a band's real one is never written by a probe. */
-    @NonNull private final Contract mProbeContract = new Contract();
-
-    /**
-     * What {@link #onGlass} would answer for {@code band} at {@code screenRect} if the page's ground
-     * under it were {@code pageGround}, recording nothing: no contract, no veil, no polarity vote,
-     * so nothing redraws and the chrome's polarity stays the one it has (a crossing casts no vote
-     * either, so it is the polarity the page lands with). For the page a crossing will arrive on,
-     * read as the crossing begins, so the band's inks blend toward the ones the landing measures
-     * (#283: the glass shows the ground beneath it). Its co-tenants' veils floor it as in
-     * {@link #resolveBand}, each measured over the same ground.
-     */
-    @NonNull
-    public OnGlass.Resolution probeOnGlass(@NonNull GlassBackdropCache.Band band,
-                                           @NonNull Rect screenRect, @ColorInt int darkInk,
-                                           @ColorInt int paleInk, double target,
-                                           @ColorInt int pageGround) {
-        readMode();
-        Contract probe = mProbeContract;
-        toRootSpace(screenRect, probe.rect);
-        probe.darkInk = darkInk;
-        probe.paleInk = paleInk;
-        probe.target = target;
-        probe.fixedInk = false;
-        probe.seen = true;
-        mProbing = true;
-        mProbeGround = pageGround;
-        mProbeVotes.clear();
-        try {
-            OnGlass.Resolution own = resolveAt(band, probe, 0);
-            int floor = Color.alpha(own.veil);
-            for (GlassBackdropCache.Band other : GlassBackdropCache.Band.values()) {
-                if (other == band || paneOf(other) != paneOf(band)) continue;
-                Contract co = mContracts.get(other);
-                // A fixed-ink co-tenant measures its even-out on the way: left out of a probe.
-                if (co == null || !co.seen || co.fixedInk) continue;
-                floor = Math.max(floor, Color.alpha(resolveAt(other, co, 0).veil));
-            }
-            return floor == Color.alpha(own.veil) ? own : resolveAt(band, probe, floor);
-        } finally {
-            mProbing = false;
-        }
-    }
-
     /**
      * Tells the ink whether {@code band}'s own frame is up (the keyboard's stack, the dock's
      * backdrop). A frame covers the page's dim, so the band's ink, vote and even-out are then
@@ -643,7 +595,6 @@ public final class ChromeInk {
         mWholePictureOverride = whole == null ? null : new Rect(whole);
         mCache.forgetWholePicture();
     }
-    @NonNull private final int[] mTmpLocation = new int[2];
     @NonNull private final int[] mTmpRootLocation = new int[2];
     @NonNull private final int[] mTmpRootScratch = new int[2];
     @NonNull private final Rect mTmpRootRect = new Rect();
@@ -1278,6 +1229,19 @@ public final class ChromeInk {
     }
 
     /**
+     * {@link #windowWallpaper} without a dim: what every window in {@code rootRect} stands on, as
+     * the Workspace's dim leaves the windows out, whichever page is in front. While nothing can be
+     * read there (a live wallpaper, a frame still being prepared) it is the system's description
+     * of the wallpaper; always opaque.
+     */
+    @ColorInt
+    public int wallpaperBehindWindows(@NonNull Rect rootRect) {
+        readMode();
+        WidgetAnswer answer = sampleIn(mWindows, MAX_WINDOW_ANSWERS, rootRect);
+        return OnGlass.backdrop(answer.wallpaper, Color.TRANSPARENT, Color.TRANSPARENT);
+    }
+
+    /**
      * The ink for text on raised glass whose card stands at {@code screenRect} (a popup, the
      * palette, a card, a Float's title bar), as the Dock's ink is chosen: {@code themeInk} where it
      * reads, else the nearest tone that does, on the face the glass shows (the wallpaper there
@@ -1664,8 +1628,6 @@ public final class ChromeInk {
         switch (band) {
             case DOCK:
             case KEYBOARD:
-            case STATUS_BAR:
-            case WINDOW_BAR:
                 return true;
             default:
                 return false;
@@ -1775,29 +1737,6 @@ public final class ChromeInk {
     }
 
     /**
-     * {@link #bandEvenOutMatrix} as {@code band} would measure it under {@code screenRect} standing
-     * on {@code pageGround}, another page's ground: the even-out the dock wears at the page a
-     * crossing is arriving on, worked out as the crossing begins. Measures past a hold
-     * ({@link #holdEvenOut}) and past the crossing's freeze, which is already on by then (a read
-     * blocked by it answered null, and the dock blended toward the frost alone: pong r4), and
-     * keeps nothing: the band's own matrix, side and inks are untouched. Null as
-     * {@link #bandEvenOutMatrix} is.
-     */
-    @Nullable
-    public android.graphics.ColorMatrix bandEvenOutMatrixOver(
-            @NonNull GlassBackdropCache.Band band, @NonNull Rect screenRect,
-            @ColorInt int pageGround) {
-        EvenOutPolicy policy = mBandEvenOutPolicies.get(band);
-        if (policy == null) return null;
-        readMode();
-        toRootSpace(screenRect, mTmpEvenOutRect);
-        BandGlass glass = glassFor(band);
-        int dim = dimHidden(glass) ? Color.TRANSPARENT : pageGround;
-        int tint = OnGlass.withAlpha(baseOf(glass), ChromePolicy.dockGlassBaseAlpha(glass.opacity));
-        return mapEvenOut(mBandEvenOut.get(band), policy, mTmpEvenOutRect, dim, tint, true);
-    }
-
-    /**
      * A token that moves when {@code band}'s own even-out matrix does, and never for another
      * band's: what a surface that bakes this band's matrix into its glass keys its build on.
      * {@link #evenOutGeneration} moves for every band, so a landing where only the dock was
@@ -1809,7 +1748,7 @@ public final class ChromeInk {
     }
 
     /**
-     * {@code band} stands on {@link #bandEvenOutMatrixOver}'s answer from here: the even-out its
+     * {@code band} stands on this answer from here: the even-out its
      * glass wears at the page a crossing arrives on, worked out past the crossing's freeze over
      * {@code pageGround} where the band is laid out, and kept as the band's own matrix. It is kept
      * against the ground under the band now, so the reads until the landing (the travel's hold
@@ -1846,23 +1785,6 @@ public final class ChromeInk {
         memo.tint = tint;
         memo.matrix = matrix;
         if (moved) memo.changes++;
-    }
-
-    /** Whether {@code band} has an even-out to draw through ({@link #setBandEvenOutPolicy}). */
-    public boolean hasBandEvenOut(@NonNull GlassBackdropCache.Band band) {
-        return mBandEvenOutPolicies.containsKey(band);
-    }
-
-    /**
-     * {@code band}'s matrix as last measured, measuring nothing: a Glass drag's tick keeps it
-     * until the release's pass re-measures. Null while the band has no even-out.
-     */
-    @Nullable
-    public android.graphics.ColorMatrix lastBandEvenOutMatrix(
-            @NonNull GlassBackdropCache.Band band) {
-        if (!mBandEvenOutPolicies.containsKey(band)) return null;
-        BandEvenOut memo = mBandEvenOut.get(band);
-        return memo == null ? null : memo.matrix;
     }
 
     @Nullable
@@ -2160,16 +2082,7 @@ public final class ChromeInk {
     @NonNull
     private OnGlass.Resolution resolveBand(@NonNull GlassBackdropCache.Band band,
                                            @NonNull Contract contract) {
-        OnGlass.Resolution own = resolveAt(band, contract, 0);
-        int floor = Color.alpha(own.veil);
-        for (GlassBackdropCache.Band other : GlassBackdropCache.Band.values()) {
-            if (other == band || paneOf(other) != paneOf(band)) continue;
-            Contract co = mContracts.get(other);
-            if (co == null || !co.seen) continue;
-            floor = Math.max(floor, Color.alpha(resolveAt(other, co, 0).veil));
-        }
-        OnGlass.Resolution resolved =
-            floor == Color.alpha(own.veil) ? own : resolveAt(band, contract, floor);
+        OnGlass.Resolution resolved = resolveAt(band, contract, 0);
         if (contract.veil != resolved.veil) {
             contract.veil = resolved.veil;
             // The band's material has to change, and the surface that draws it may already have
@@ -2421,121 +2334,14 @@ public final class ChromeInk {
     }
 
     /**
-     * A second ink on a band already resolved by {@link #onGlass}: legible at {@code target} on the
-     * surface that band ended up with, without asking for any more veil, and in the chrome's own
-     * polarity so it cannot read as the opposite of the label beside it.
-     */
-    @ColorInt
-    public int inkOn(@NonNull OnGlass.Resolution resolved, @ColorInt int darkInk,
-                     @ColorInt int paleInk, double target) {
-        return inkOn(resolved, resolved.surface, darkInk, paleInk, target);
-    }
-
-    /**
-     * {@link #inkOn(OnGlass.Resolution, int, int, double)} on a ground of the caller's own.
-     *
-     * <p>Content that draws a wash between itself and the band — a chip, a pill, a card — stands on
-     * the wash, not on the band, and a ratio measured against {@code resolved.surface} is then a
-     * ratio nobody sees. Such a caller composes what its content really stands on and passes it as
-     * {@code ground}; the band is still what decides the polarity, which is the whole point of
-     * coming through here rather than to {@link OnGlass} directly.</p>
-     *
-     * <p>On a ground of the caller's own the chrome's polarity is a <em>preference</em>, not the
-     * mandate it is on the band. The polarity exists so that two things a few hundred pixels apart
-     * on the same glass do not read as opposites; something that draws its own container has
-     * already said it is not on that glass any more, and a container light enough to invert
-     * locally — the session chip is one — has to be allowed its dark label. So the walk runs on the
-     * chrome's side first and falls back to the legible answer when no tone on that side can clear
-     * the target at all. The contrast floor is never the thing that gives way.</p>
-     *
-     * @param ground the opaque colour the content is really drawn on, the band's own surface with
-     *     whatever the caller draws between
-     */
-    @ColorInt
-    public int inkOn(@NonNull OnGlass.Resolution resolved, @ColorInt int ground,
-                     @ColorInt int darkInk, @ColorInt int paleInk, double target) {
-        return inkOnGround(ground, darkInk, paleInk, target);
-    }
-
-    /**
-     * {@link #inkOn(OnGlass.Resolution, int, int, int, double)} for content that draws its own
-     * ground and stands on no measured band at all — a float's titlebar, whose readings take
-     * their ink by the status bar's rule on the strip's own surface. The chrome's polarity is the
-     * preference it is there, and the contrast floor still never gives way.
-     */
-    @ColorInt
-    public int inkOnGround(@ColorInt int ground, @ColorInt int darkInk, @ColorInt int paleInk,
-                           double target) {
-        boolean pale = polarity() == Polarity.PALE_INK;
-        // Asked in the Default level's tiers like every band, held to the user's level.
-        target = mLevel.target(target);
-        int opaqueGround = OnGlass.opaque(ground);
-        // The answer is a function of these five and nothing else, and every chrome pass asks the
-        // same questions again for every widget on the bar: remember them rather than re-walk the
-        // tones. The polarity is part of the question, so nothing here can go stale.
-        InkQuestion question = new InkQuestion(pale, opaqueGround, darkInk, paleInk, target);
-        Integer known = mInkAnswers.get(question);
-        if (known != null) return known;
-        int ink = pale ? paleInk : darkInk;
-        int answer = OnGlass.inkOnGround(opaqueGround, ink, ink, target, pale);
-        if (OnGlass.ratio(answer, opaqueGround) < target)
-            answer = OnGlass.inkOnGround(opaqueGround, darkInk, paleInk, target, null);
-        if (mInkAnswers.size() >= MAX_INK_ANSWERS) mInkAnswers.clear();
-        mInkAnswers.put(question, answer);
-        return answer;
-    }
-
-    /** A bar asks a few dozen distinct questions; a new wallpaper or palette asks a new set. */
-    static final int MAX_INK_ANSWERS = 64;
-    @NonNull private final java.util.Map<InkQuestion, Integer> mInkAnswers = new java.util.HashMap<>();
-
-    /** Number of remembered answers, for tests. */
-    int inkAnswerCountForTests() {
-        return mInkAnswers.size();
-    }
-
-    /** Everything {@link #inkOnGround} answers from. */
-    private static final class InkQuestion {
-        final boolean pale;
-        final int ground;
-        final int darkInk;
-        final int paleInk;
-        final long target;
-
-        InkQuestion(boolean pale, int ground, int darkInk, int paleInk, double target) {
-            this.pale = pale;
-            this.ground = ground;
-            this.darkInk = darkInk;
-            this.paleInk = paleInk;
-            this.target = Double.doubleToLongBits(target);
-        }
-
-        @Override public boolean equals(Object other) {
-            if (!(other instanceof InkQuestion)) return false;
-            InkQuestion that = (InkQuestion) other;
-            return pale == that.pale && ground == that.ground && darkInk == that.darkInk
-                && paleInk == that.paleInk && target == that.target;
-        }
-
-        @Override public int hashCode() {
-            int hash = pale ? 1 : 0;
-            hash = hash * 31 + ground;
-            hash = hash * 31 + darkInk;
-            hash = hash * 31 + paleInk;
-            return hash * 31 + Long.hashCode(target);
-        }
-    }
-
-    /**
      * The band's settled answer, without asking a question of your own — the read every consumer
      * that is <em>not</em> the band's owner should use.
      *
      * <p>A band has one veil, so it can only have one question: {@link #onGlass} records the ink
      * pair and the target its caller asked about, and the veil follows from those. Two consumers
      * calling {@code onGlass} on one band with different ink pairs is therefore two different
-     * veils for one strip of glass, and which one it wears comes down to which of them drew last —
-     * which is precisely what happened to the status bar, where the stats' own hues and the window
-     * chips' neutrals each resolved it. So exactly one consumer per band calls {@link #onGlass},
+     * veils for one strip of glass, and which one it wears comes down to which of them drew last.
+     * So exactly one consumer per band calls {@link #onGlass},
      * and every other reads this and derives its own ink with
      * {@link #inkOn(OnGlass.Resolution, int, int, int, double)}.</p>
      *
@@ -2779,6 +2585,7 @@ public final class ChromeInk {
             rows.reported = true;
             due.add(entry.getKey());
         }
+        if (mOnWallpaperMoved != null) mOnWallpaperMoved.run();
         return due;
     }
 
@@ -3014,63 +2821,6 @@ public final class ChromeInk {
         return resolved.veil;
     }
 
-    /**
-     * Fills {@code out} with {@code band}'s own rect on screen, and says whether it could.
-     *
-     * <p>The companion to {@link #onGlass}, and the reason it is here rather than left to each
-     * caller: a band is sampled and memoised <em>per rect</em>, so two views on the same band that
-     * each pass a rect of their own — a widget passing its own bounds, the strip passing the
-     * strip's — would take turns invalidating each other's sample and re-measure on every draw. The
-     * content of a band asks the band where it is.</p>
-     *
-     * <p>Two bands that share a pane get that pane's rect, which is the point: what they are drawn
-     * over is one wash of wallpaper, and asking about it twice from two rects would sample it
-     * twice and let the two answers drift.</p>
-     *
-     * <p>False for a band whose view is not inflated or not laid out yet, and for a band the chrome
-     * does not own a view for; that caller supplies its own rect and uses it consistently.</p>
-     */
-    public boolean bandRect(@NonNull GlassBackdropCache.Band band, @NonNull Rect out) {
-        int viewId = bandViewId(band);
-        if (viewId == 0) return false;
-        View view = mSurfaces.findChromeView(viewId);
-        if (view == null || view.getWidth() <= 0 || view.getHeight() <= 0) return false;
-        view.getLocationOnScreen(mTmpLocation);
-        out.set(mTmpLocation[0], mTmpLocation[1],
-            mTmpLocation[0] + view.getWidth(), mTmpLocation[1] + view.getHeight());
-        return true;
-    }
-
-    /** The view each band's glass is drawn by; 0 for a band whose owning phase holds its own. */
-    private static int bandViewId(@NonNull GlassBackdropCache.Band band) {
-        switch (paneOf(band)) {
-            case WINDOW_BAR: return R.id.terminal_window_bar_background;
-            default: return 0;
-        }
-    }
-
-    /**
-     * The pane a band's glass is really drawn on. Usually the band itself; where two bands stand on
-     * one sheet of glass, the one that owns it.
-     *
-     * <p>{@link GlassBackdropCache.Band#STATUS_BAR} is the launcher's own status strip — the
-     * CPU/RAM/weather widgets, the separator dots, the lens, the sessions chip — and every one of
-     * them is laid out inside {@code terminal_window_bar_host}, whose glass is
-     * {@code terminal_window_bar_background}. That is the same pane
-     * {@link GlassBackdropCache.Band#WINDOW_BAR}'s chips stand on. The band this used to point at,
-     * {@code terminal_status_bar_background}, carries no content at all: it is the continuation of
-     * that pane's glass through the system status-bar inset. Measuring the strip and veiling the
-     * strip put the whole veil where nothing stands and left the content on bare glass — a whitish
-     * wash under the system status bar in light mode, a dark one in dark mode, and widgets still
-     * under their ratio on the pane below it.</p>
-     */
-    @NonNull
-    private static GlassBackdropCache.Band paneOf(@NonNull GlassBackdropCache.Band band) {
-        return band == GlassBackdropCache.Band.STATUS_BAR
-            ? GlassBackdropCache.Band.WINDOW_BAR
-            : band;
-    }
-
     // ------------------------------------------------------------------ root space
 
     /**
@@ -3155,6 +2905,18 @@ public final class ChromeInk {
             contract.veil = Color.TRANSPARENT;
             contract.fixedAnswer = null;
         }
+        if (mOnWallpaperMoved != null) mOnWallpaperMoved.run();
+    }
+
+    /**
+     * Told after every {@link #invalidate} and once a frame of the wallpaper is ready to read: a
+     * wallpaper read before may read differently now.
+     */
+    @Nullable private Runnable mOnWallpaperMoved;
+
+    /** {@code listener} may run inside a draw: it posts whatever it does. */
+    public void setOnWallpaperMoved(@Nullable Runnable listener) {
+        mOnWallpaperMoved = listener;
     }
 
     /**
@@ -3170,7 +2932,6 @@ public final class ChromeInk {
         mPolarity = null;
         mHomeVotes.clear();
         mHomePolarity = null;
-        mInkAnswers.clear();
     }
 
     /** The backing cache, for tests and for a caller that wants the raw backdrop. */
@@ -3225,24 +2986,21 @@ public final class ChromeInk {
     private int dimUnder(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
         // The band's glass blur: around a bare window, a blurrier frost lays none of its tint.
         int blur = groundBlurDp(band);
-        return showsChromeGround(band, mSurfaces.barIsChromeHole(), mSurfaces.keyboardIsChromeHole(),
-            mSurfaces.dockIsChromeHole())
-            ? mSurfaces.chromeGroundUnder(rootRect, blur) : mSurfaces.groundUnder(rootRect, blur);
+        boolean chrome = showsChromeGround(band, mSurfaces.keyboardIsChromeHole(),
+            mSurfaces.dockIsChromeHole());
+        if (band == GlassBackdropCache.Band.KEYBOARD)
+            return mSurfaces.keyboardGroundUnder(rootRect, blur, chrome);
+        return chrome ? mSurfaces.chromeGroundUnder(rootRect, blur) : mSurfaces.groundUnder(rootRect, blur);
     }
 
     /**
      * The blur {@code band}'s frost is drawn at, as the ground under it is seen through: the blur
-     * its glass noted ({@link #noteBandBlur}), else its surface's own, the bars' for the bands on
-     * the bars, the Dock's for the bands on or off it; 0 for a band on no frost of the chrome's.
+     * its glass noted ({@link #noteBandBlur}), else the Dock's for the bands on or off it; 0 for a band on no frost of the chrome's.
      */
     private int groundBlurDp(@NonNull GlassBackdropCache.Band band) {
         int noted = glassFor(band).blurRadiusDp;
         if (noted >= 0) return noted;
         switch (band) {
-            case STATUS_BAR:
-            case WINDOW_BAR:
-            case SESSION_CHIP:
-                return Math.max(0, mSurfaces.effectiveStatusBarBlurRadiusDp());
             case DOCK:
             case AZ_STRIP:
                 return Math.max(0, mSurfaces.effectiveDockBlurRadiusDp());
@@ -3253,17 +3011,13 @@ public final class ChromeInk {
 
     /**
      * Whether {@code band} stands on base chrome's glass that is a hole in the Workspaces' tint
-     * ({@link WorkspaceGround#chromeAlpha}): the status bar's content and the window bar, while the
-     * bar's glass is ({@code barHole}: the Floating style, its frost up), the keyboard while its
-     * card is ({@code keyboardHole}) and the Dock while its card is ({@code dockHole}). Docked,
+     * ({@link WorkspaceGround#chromeAlpha}): the keyboard while its card is ({@code keyboardHole}) and the Dock while its card is ({@code dockHole}). Docked,
      * the joined frame shows it whole.
      */
-    static boolean showsChromeGround(@NonNull GlassBackdropCache.Band band, boolean barHole,
+    static boolean showsChromeGround(@NonNull GlassBackdropCache.Band band,
                                      boolean keyboardHole, boolean dockHole) {
         if (band == GlassBackdropCache.Band.KEYBOARD) return keyboardHole;
-        if (band == GlassBackdropCache.Band.DOCK) return dockHole;
-        return barHole && (band == GlassBackdropCache.Band.STATUS_BAR
-            || band == GlassBackdropCache.Band.WINDOW_BAR);
+        return band == GlassBackdropCache.Band.DOCK && dockHole;
     }
 
     /**
@@ -3364,15 +3118,13 @@ public final class ChromeInk {
         return Color.rgb((int) (red / count), (int) (green / count), (int) (blue / count));
     }
 
-    /** Keyed by the pane, not by the band: co-tenants are drawn by one surface and share its glass. */
     @NonNull
     private BandGlass glassFor(@NonNull GlassBackdropCache.Band band) {
-        GlassBackdropCache.Band pane = paneOf(band);
-        BandGlass glass = mGlass.get(pane);
+        BandGlass glass = mGlass.get(band);
         if (glass == null) {
             glass = new BandGlass();
-            glass.groundDrawn = GlassGround.drawsGround(pane);
-            mGlass.put(pane, glass);
+            glass.groundDrawn = GlassGround.drawsGround(band);
+            mGlass.put(band, glass);
         }
         return glass;
     }

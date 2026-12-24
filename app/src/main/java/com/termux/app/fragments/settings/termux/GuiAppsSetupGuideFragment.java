@@ -41,9 +41,10 @@ import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.material.M3;
 import com.termux.app.AppEdition;
-import com.termux.app.x11.DistroSetupStore;
 import com.termux.app.install.InstallJob;
 import com.termux.app.install.InstallRun;
+import com.termux.app.install.PackageEstimate;
+import com.termux.app.install.PackageEstimates;
 import com.termux.app.x11.GuiAppsSetup;
 import com.termux.app.x11.LinuxAppsNeeds;
 import com.termux.app.x11.GuiAppsSetupGuide;
@@ -98,6 +99,9 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     @Nullable private MaterialButton mBack;
     @Nullable private MaterialButton mNext;
     @Nullable private TextView mGraphicsSummary;
+    /** What the Install step was drawn for; a run that moves on redraws it. */
+    @Nullable private GuiAppsSetupGuide.Stage mStage;
+    private final InstallRun.Listener mRunChanged = this::updateStage;
 
     private final ExecutorService mProbeExecutor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "gui-apps-gpu-probe");
@@ -107,6 +111,9 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     /** Distros already installed, read off the main thread; empty until the read lands. */
     private java.util.Set<GuiAppsSetup.Distro> mInstalled = java.util.Collections.emptySet();
     private final Handler mHandler = new Handler(Looper.getMainLooper());
+    /** What the picks would download, over Back and Next: beside the action, wherever the list stands. */
+    @Nullable private TextView mEstimateView;
+    private final Runnable mSized = this::showEstimate;
     private final OnBackPressedCallback mBackCallback = new OnBackPressedCallback(false) {
         @Override public void handleOnBackPressed() { back(); }
     };
@@ -140,6 +147,14 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         if (savedInstanceState != null) {
             String saved = savedInstanceState.getString(STATE_STEP);
             if (saved != null) mStep = Step.valueOf(saved);
+        }
+        // An install under way, or one whose end was not seen here yet: straight to it.
+        if (mStep == null && !steps().isEmpty()) {
+            GuiAppsSetupGuide.Stage stage = stage(context);
+            if (stage == GuiAppsSetupGuide.Stage.UNDER_WAY
+                || (stage != GuiAppsSetupGuide.Stage.NONE && GuiAppsSetupGuide.unseen(mPrefs))) {
+                mStep = Step.COMMAND;
+            }
         }
 
         LinearLayout root = new LinearLayout(context);
@@ -178,6 +193,14 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         footer.addView(mNext, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         mFooter = footer;
+        mEstimateView = new TextView(context);
+        mEstimateView.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        mEstimateView.setTextColor(M3.onSurfaceVariant(context));
+        mEstimateView.setPadding(dp(context, 16), dp(context, 8), dp(context, 16), 0);
+        mEstimateView.setVisibility(View.GONE);
+        ViewCompat.setAccessibilityLiveRegion(mEstimateView, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
+        root.addView(mEstimateView, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(footer, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -206,9 +229,39 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         if (activity != null) activity.setTitle(R.string.settings_gui_apps_title);
         // Every return, so a pick made on the Graphics acceleration page shows at once.
         if (mStep == Step.GRAPHICS) probeGpu();
-        // Back from the install screen: Install becomes See progress while the run goes on.
-        updateInstall();
+        // Back from the install screen: the step says how the run went, or that it goes on.
+        updateStage();
+        // Something may have been installed, or the network come back, since.
+        PackageEstimates.get().forget();
+        PackageEstimates.get().watch(mSized);
+        showEstimate();
+        if (getContext() != null) InstallRun.get(getContext()).addListener(mRunChanged);
         loadInstalled();
+    }
+
+    @Override
+    public void onPause() {
+        PackageEstimates.get().unwatch(mSized);
+        if (getContext() != null) InstallRun.get(getContext()).removeListener(mRunChanged);
+        super.onPause();
+    }
+
+    @NonNull
+    private GuiAppsSetupGuide.Stage stage(@NonNull Context context) {
+        return GuiAppsSetupGuide.stage(mPrefs, mEdition, GuiAppsSetupGuide.chosenDisplay(context),
+            settingUp(context));
+    }
+
+    private void updateStage() {
+        TextView size = mEstimateView;
+        if (mStep == Step.STARTERS && size != null
+            && (size.getVisibility() == View.VISIBLE) == settingUp(size.getContext())) {
+            PackageEstimates.get().forget();
+            showEstimate();
+        }
+        if (mStep != Step.COMMAND || mBody == null || stage(mBody.getContext()) == mStage) return;
+        PackageEstimates.get().forget();
+        render();
     }
 
     @Override
@@ -286,8 +339,15 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     private void finishGuide() {
         FragmentActivity activity = getActivity();
         if (activity == null) return;
+        left(activity, mPrefs);
         mBackCallback.setEnabled(false);
         activity.getOnBackPressedDispatcher().onBackPressed();
+    }
+
+    /** Done or Skip; how an install still under way ends has not been seen by anyone yet. */
+    @VisibleForTesting
+    static void left(@NonNull Context context, @NonNull SharedPreferences prefs) {
+        if (!settingUp(context)) GuiAppsSetupGuide.seen(prefs);
     }
 
     // ---- drawing -----------------------------------------------------------------------------
@@ -310,6 +370,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         mProgress.setVisibility(View.VISIBLE);
         int at = steps.indexOf(mStep);
         mBackCallback.setEnabled(at > 0);
+        showEstimate();
         for (int i = 0; i < steps.size(); i++) mProgress.addView(pill(context, steps, i, at));
         boolean last = at == steps.size() - 1;
         mNext.setText(last ? R.string.settings_gui_apps_done : R.string.settings_gui_apps_next);
@@ -321,6 +382,13 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             default: renderGraphics(context); break;
         }
         if (mScroll != null) mScroll.scrollTo(0, 0);
+    }
+
+    /** Draws the step again where the user has scrolled to: a pick on it, not another step. */
+    private void renderInPlace() {
+        int scrollY = mScroll == null ? 0 : mScroll.getScrollY();
+        render();
+        if (mScroll != null) mScroll.post(() -> mScroll.scrollTo(0, scrollY));
     }
 
     /** completed = primary, current = primary container with its label, upcoming = outline. */
@@ -456,18 +524,24 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         for (GuiAppsSetup.StarterApp app
             : GuiAppsSetupGuide.startersOffered(mEdition, choices.route)) {
             boolean ticked = choices.starters.contains(app);
-            String title = context.getString(app == GuiAppsSetup.StarterApp.BROWSER
-                ? R.string.settings_gui_apps_starter_browser
-                : app == GuiAppsSetup.StarterApp.DESKTOP
-                ? R.string.settings_gui_apps_starter_desktop
-                : R.string.settings_gui_apps_starter_files);
+            String title = context.getString(starterTitle(app));
             // The app the command would actually fetch: Firefox ESR on Debian, Falkon on Ubuntu.
             String summary = GuiAppsSetup.starterAppName(choices.route, choices.distro, app);
             mBody.addView(optionCard(context, title, summary, null, ticked, true, v -> {
                 mPrefs.edit().putBoolean(GuiAppsSetupGuide.KEY_STARTER_PREFIX + app.key, !ticked)
                     .apply();
-                render();
+                renderInPlace();
             }));
+        }
+        for (GuiAppsSetup.StarterApp app
+            : GuiAppsSetupGuide.startersUnavailable(mEdition, choices.route)) {
+            View card = optionCard(context, context.getString(starterTitle(app)),
+                context.getString(R.string.settings_gui_apps_starter_unavailable,
+                    context.getString(R.string.settings_gui_apps_source_linux)), null, false, true, v -> { });
+            card.setEnabled(false);
+            card.setClickable(false);
+            card.setAlpha(0.6f);
+            mBody.addView(card);
         }
         // Termux's route picks one desktop, or none, from what this build offers.
         java.util.List<com.termux.app.x11.DesktopCatalogue.Desktop> desktops =
@@ -484,14 +558,31 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         }
     }
 
+    public static int starterTitle(@NonNull GuiAppsSetup.StarterApp app) {
+        switch (app) {
+            case BROWSER: return R.string.settings_gui_apps_starter_browser;
+            case FILE_MANAGER: return R.string.settings_gui_apps_starter_files;
+            case TEXT_EDITOR: return R.string.settings_gui_apps_starter_editor;
+            case IMAGE_VIEWER: return R.string.settings_gui_apps_starter_images;
+            case PDF_VIEWER: return R.string.settings_gui_apps_starter_pdf;
+            default: return R.string.settings_gui_apps_starter_desktop;
+        }
+    }
+
     private void pickDesktop(@NonNull String id) {
         mPrefs.edit().putString(GuiAppsSetupGuide.KEY_DESKTOP, id).apply();
-        render();
+        renderInPlace();
     }
 
     private void renderCommand(@NonNull Context context) {
         heading(context, R.string.settings_gui_apps_command_headline,
             R.string.settings_gui_apps_command_sentence);
+        mStage = stage(context);
+        if (mStage == GuiAppsSetupGuide.Stage.INSTALLED) {
+            stageCard(context, R.string.settings_gui_apps_stage_installed);
+        } else if (mStage == GuiAppsSetupGuide.Stage.UNFINISHED) {
+            stageCard(context, R.string.settings_gui_apps_stage_unfinished);
+        }
         if (GuiAppsSetupGuide.read(mPrefs, mEdition).route == GuiAppsSetup.Route.DISTRO) {
             mBody.addView(field(context, R.string.setup_display_username, mUser, false,
                 R.string.setup_display_user_error, GuiAppsSetup::isValidUser, text -> {
@@ -504,9 +595,12 @@ public class GuiAppsSetupGuideFragment extends Fragment {
                 R.string.setup_display_password_error, GuiAppsSetup::isValidPassword,
                 text -> mPassword = text), fieldParams(context, 8));
         }
-        if (com.termux.BuildConfig.WAYLAND_DISPLAY) renderDisplay(context);
+        if (com.termux.app.wayland.WaylandSupport.available()) renderDisplay(context);
         // Install is the step's one action, under the heading and the account where it is in view.
-        MaterialButton install = new MaterialButton(context);
+        // Installed as picked, Next is the action and this one repeats it.
+        MaterialButton install = mStage == GuiAppsSetupGuide.Stage.INSTALLED
+            ? new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+            : new MaterialButton(context);
         install.setOnClickListener(v -> install(context));
         LinearLayout.LayoutParams installLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -526,6 +620,24 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             noteLp.topMargin = dp(context, 12);
             mBody.addView(note, noteLp);
         }
+    }
+
+    /** How the last install of these picks went. */
+    private void stageCard(@NonNull Context context, int text) {
+        TextView card = new TextView(context);
+        card.setText(text);
+        card.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
+        card.setTextColor(M3.onSurface(context));
+        int pad = dp(context, 16);
+        card.setPadding(pad, pad, pad, pad);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(M3.surfaceContainerHigh(context));
+        shape.setCornerRadius(dp(context, 16));
+        card.setBackground(shape);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(context, 16);
+        mBody.addView(card, lp);
     }
 
     /**
@@ -557,7 +669,9 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         MaterialButton install = mInstall;
         if (install == null) return;
         boolean running = settingUp(install.getContext());
-        install.setText(running ? R.string.install_see_progress : R.string.settings_gui_apps_install_button);
+        install.setText(running ? R.string.install_see_progress
+            : mStage == GuiAppsSetupGuide.Stage.INSTALLED ? R.string.settings_gui_apps_install_again
+            : R.string.settings_gui_apps_install_button);
         install.setEnabled(running || accountReady());
     }
 
@@ -567,9 +681,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     }
 
     private static boolean settingUp(@NonNull Context context) {
-        InstallRun run = InstallRun.get(context);
-        InstallJob job = run.job();
-        return run.isRunning() && job != null && job.kind == InstallJob.Kind.LINUX_APPS;
+        return InstallRun.get(context).holdsKind(InstallJob.Kind.LINUX_APPS);
     }
 
     @NonNull
@@ -648,7 +760,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(context, 12);
         mBody.addView(open, lp);
-        if (com.termux.app.wayland.GraphicsAddonRow.shows(com.termux.BuildConfig.WAYLAND_DISPLAY,
+        if (com.termux.app.wayland.GraphicsAddonRow.shows(com.termux.app.wayland.WaylandSupport.available(),
             com.termux.app.wayland.LinuxDisplayBackend.current(context), mEdition)) {
             renderAddon(context);
         }
@@ -850,25 +962,8 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             return;
         }
         if (!accountReady()) return;
-        GuiAppsSetupGuide.Choices picked = GuiAppsSetupGuide.read(mPrefs, mEdition);
-        boolean distro = picked.route == GuiAppsSetup.Route.DISTRO;
-        // The display shown as chosen is the one the command is built for; an untouched default
-        // (Wayland Display, recommended) is stored now.
-        com.termux.app.wayland.LinuxDisplayBackend display = GuiAppsSetupGuide.chosenDisplay(context);
-        if (com.termux.BuildConfig.WAYLAND_DISPLAY && !GuiAppsSetupGuide.displayStored(context)) {
-            GuiAppsSetupGuide.chooseDisplay(context, display);
-        }
-        String command = GuiAppsSetupGuide.command(mPrefs, mEdition, mInstalled, display,
-            distro ? mUser : null, distro ? mPassword : null);
-        if (command == null) return;
-        InstallRunFragment.run(context, LinuxAppsNeeds.setupJob(command, distro ? mPassword : null,
-            mEdition, display, new java.io.File(X11GpuProbe.KGSL_DEVICE).exists()));
-        // Starting the setup answers the Display place's offer, so the place stops making it.
-        try {
-            DistroSetupStore.dismissCurrent(context.getApplicationContext());
-        } catch (RuntimeException e) {
-            // Nothing the user asked for depends on this; the setup is already running.
-        }
+        InstallJob job = GuiAppsSetupGuide.job(context, mInstalled, mUser, mPassword);
+        if (job != null) InstallRunFragment.run(context, job);
     }
 
     /** Reads which distros are installed off the main thread; draws again if the answer changed. */
@@ -882,14 +977,24 @@ public class GuiAppsSetupGuideFragment extends Fragment {
                 mInstalled = found;
                 // Only the two steps that show it, and where the user was scrolled to.
                 if (mStep != Step.DISTRO && mStep != Step.COMMAND) return;
-                int scrollY = mScroll == null ? 0 : mScroll.getScrollY();
-                render();
-                if (mScroll != null) mScroll.post(() -> mScroll.scrollTo(0, scrollY));
+                renderInPlace();
             });
         });
     }
 
-    /** The Graphics step's text: the pick and its last result, read off the main thread. */
+    /** The size of what is picked, on the two steps before Install runs; works it out when it is not known. */
+    private void showEstimate() {
+        TextView view = mEstimateView;
+        if (view == null) return;
+        Context context = view.getContext();
+        boolean shown = (mStep == Step.STARTERS || mStep == Step.COMMAND) && !settingUp(context);
+        view.setVisibility(shown ? View.VISIBLE : View.GONE);
+        if (!shown) return;
+        java.util.List<String> packages = GuiAppsSetupGuide.packages(context);
+        view.setText(packages == null ? context.getString(R.string.settings_gui_apps_size_unknown)
+            : PackageEstimate.text(context, PackageEstimates.get().of(context, packages)));
+    }
+
     private void probeGpu() {
         Context context = getContext();
         if (context == null || mProbeExecutor.isShutdown()) return;

@@ -3,7 +3,6 @@ package com.termux.app.launcher.widget;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.launcher.model.AppRef;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -201,20 +200,11 @@ public final class HomeItemUndo {
         return repository.replaceRecords(remove, back, pages);
     }
 
-    /** {@code record} under {@code id}: itself when the key is its own. */
+    /** {@code record} under {@code id}: itself when the key is its own, or an app's widget. */
     @NonNull
     static LauncherWidgetRecord rekeyed(@NonNull LauncherWidgetRecord record, int id) {
-        if (id == record.appWidgetId) return record;
-        if (record.isFolder()) {
-            // The options carry what a folder brought from the dock (FolderTransfer).
-            return LauncherWidgetRecord.folder(id, record.folderName(), record.folderApps(),
-                record.cell, record.page, record.sizeOptions());
-        }
-        AppRef app = record.appRef();
-        if (record.isApp() && app != null) {
-            return LauncherWidgetRecord.app(id, app, record.cell, record.page, record.sizeOptions());
-        }
-        return record;
+        return id == record.appWidgetId || record.kind == LauncherWidgetRecord.Kind.APP_WIDGET
+            ? record : record.withId(id);
     }
 
     @NonNull

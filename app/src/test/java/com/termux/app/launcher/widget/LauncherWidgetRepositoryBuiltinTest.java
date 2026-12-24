@@ -64,7 +64,8 @@ public class LauncherWidgetRepositoryBuiltinTest {
             new WidgetCellRect(0, 0, 1, 1), 0, null)));
         assertTrue(repository.removeRecord(-1));
         assertNull(repository.get(-1));
-        assertEquals(-1, repository.allocateBuiltinId());
+        assertTrue(repository.releasing().isEmpty());
+        assertEquals("Undo may still hold the one that went under its key", -2, repository.allocateBuiltinId());
     }
 
     @Test public void builtinsAndAppWidgetsCollideOnCellsLikeAnyTwoWidgets() {

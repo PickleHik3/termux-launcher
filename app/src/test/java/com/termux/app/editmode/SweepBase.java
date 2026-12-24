@@ -1,10 +1,8 @@
 package com.termux.app.editmode;
 
 import android.app.Activity;
-import android.app.Application;
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.os.Build;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
@@ -28,19 +26,17 @@ import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxLookStore;
 import com.termux.app.look.TrmxProperty;
 import com.termux.app.look.TrmxSurface;
-import com.termux.app.things.ThingIds;
 
 import org.junit.AfterClass;
 import org.junit.Assert;
 import org.junit.Rule;
-import org.junit.Test;
 import org.junit.rules.ErrorCollector;
 import org.junit.rules.TemporaryFolder;
-import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
-import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowBackdropFrameRenderer;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -106,6 +102,26 @@ public abstract class SweepBase {
         sSwept = new HashSet<>(SWEPT.keySet());
     }
 
+    /**
+     * The rigs whose screens are still open, oldest first. A sweep makes a fresh rig for each step and
+     * uses at most two at once, so only the newest {@link #KEPT_OPEN} stay open: each open screen holds
+     * its whole window and theme tables, and a sweep left a hundred open in one test (CI ran out of
+     * memory, 2026-12-20).
+     */
+    private static final java.util.ArrayDeque<Rig> OPEN = new java.util.ArrayDeque<>();
+    private static final int KEPT_OPEN = 3;
+
+    static void keepOpen(@NonNull Rig rig) {
+        OPEN.addLast(rig);
+        while (OPEN.size() > KEPT_OPEN) OPEN.removeFirst().close();
+    }
+
+    /** Every screen the test opened is closed when it ends. */
+    @org.junit.After
+    public void closeRigs() {
+        while (!OPEN.isEmpty()) OPEN.removeFirst().close();
+    }
+
     @AfterClass
     public static void writeTable() throws Exception {
         Map<String, Integer> swept = new LinkedHashMap<>();
@@ -156,9 +172,6 @@ public abstract class SweepBase {
         public final TrmxLookStore looks = new StoredTrmxLookStore(new MemoryLookStore());
         /** The place in front: 0 is Home, a Workspace's number from 1. */
         public int front;
-        @Nullable Runnable paneTap;
-        @Nullable Runnable barTap;
-        @Nullable Runnable wallpaperTap;
         Bitmap frame = Bitmap.createBitmap(90, 180, Bitmap.Config.ARGB_8888);
         public final List<String> opened = new ArrayList<>();
         final Map<String, Object> keyedOthers = new HashMap<>();
@@ -182,22 +195,43 @@ public abstract class SweepBase {
         String azEdge = EditSession.Home.AZ_OFF;
         boolean barReading = true;
         String rail = EditSession.Bar.RAIL_RIGHT;
+        int railSize = 100;
         String barReadings = "cpu,ram,battery,weather,media";
         String detail = EditSession.Bar.DETAIL_GLYPHS;
         int appsPerPage = 0;
         int appIconSize = 100;
         int appGap = EditSession.Bar.GAP_AUTO;
-        boolean appRows = true;
         String statusPlace = "dock";
         final Map<String, String> tools = new HashMap<>();
         /** Edit mode; a new one after {@link #rebuild}, as the rebuilt window makes its own. */
         public EditModeController controller;
 
+        /**
+         * Closes the rig's screen, as leaving the app would: its window detaches. Robolectric keeps the
+         * resize-frame thread of every window in lists of its own until the test ends, and the thread
+         * keeps its window, so the thread is ended and lets go of the window here (165 closed screens
+         * were held in one test, 2026-12-23).
+         */
+        void close() {
+            Object window = activity.getWindow().getDecorView();
+            Object frames = ReflectionHelpers.getField(window, "mBackdropFrameRenderer");
+            screen.pause().stop().destroy();
+            ReflectionHelpers.callStaticMethod(ShadowBackdropFrameRenderer.class, "reset");
+            if (frames != null) ReflectionHelpers.setField(frames, "mDecorView", null);
+        }
+
+        /** The rig's screen, closed once newer rigs replace it ({@link #keepOpen}). */
+        private final org.robolectric.android.controller.ActivityController<Activity> screen;
+
         public Rig(int front) {
             this.front = front;
-            activity = Robolectric.buildActivity(Activity.class).setup().get();
+            screen = Robolectric.buildActivity(Activity.class).setup();
+            activity = screen.get();
+            keepOpen(this);
             activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
             layer = new FrameLayout(activity);
+            // As the launcher's own layers (activity_termux.xml): never mirrored, in any language.
+            layer.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
             activity.setContentView(layer);
             keyedOthers.put(EditSession.Keyed.MARGIN, 8);
             keyedOthers.put(EditSession.Keyed.TILE_GAP, 6);
@@ -206,11 +240,14 @@ public abstract class SweepBase {
             keyedOthers.put(EditSession.Keyed.WORKSPACES_PLACE, "below");
             keyedOthers.put(EditSession.Keyed.FOLD_TABS, 1);
             keyedOthers.put(EditSession.Keyed.FRAME_SINGLE_PANE, EditSession.OFF);
+            keyedOthers.put(EditSession.Keyed.FRAME_SINGLE_DISPLAY, EditSession.OFF);
             keyedOthers.put(EditSession.Keyed.RIM_COLOUR, "accent");
             keyedOthers.put(EditSession.Keyed.UNFOCUSED_DIM, 0);
             keyedOthers.put(EditSession.Keyed.CONTRAST, "default");
             keyedOthers.put(EditSession.Keyed.CURSOR_TRAIL, "off:comet");
             keyedOthers.put(EditSession.Keyed.EFFECT, "none");
+            keyedOthers.put(EditSession.Keyed.EFFECT_STRENGTH, 50);
+            keyedOthers.put(EditSession.Keyed.EFFECT_CURVE, 35);
             keyedOthers.put(EditSession.Keyed.FONT, "");
             keyedOthers.put(EditSession.Keyed.RIM, 1);
             keyedOthers.put(EditSession.Keyed.FONT_SIZE, 12);
@@ -231,7 +268,6 @@ public abstract class SweepBase {
             keyedOthers.put(EditSession.Keyed.ICON_SIZE, "m");
             keyedOthers.put(EditSession.Keyed.MONOCHROME, EditSession.OFF);
             keyedOthers.put(EditSession.Keyed.LABELS_SHOWN, EditSession.ON);
-            keyedOthers.put(EditSession.Keyed.MOST_USED_PAGE, EditSession.OFF);
             keyedOthers.put(EditSession.Keyed.DOCK_FORM, EditSession.Keyed.DOCK_DOCKED);
             try {
                 colours = new TerminalColours(new TerminalColours.Source() {
@@ -281,7 +317,6 @@ public abstract class SweepBase {
                 @Override public void setNumerals(@NonNull String face) { numerals = face; }
                 @NonNull @Override public String azEdge() { return azEdge; }
                 @Override public void setAzEdge(@NonNull String edge) { azEdge = edge; }
-                @Override public void onEmptyTap(@Nullable Runnable tap) { }
                 @Override public void change() { }
             };
             bar = new EditSession.Bar() {
@@ -289,6 +324,8 @@ public abstract class SweepBase {
                 @Override public void setReading(boolean on) { barReading = on; }
                 @NonNull @Override public String railSide() { return rail; }
                 @Override public void setRailSide(@NonNull String side) { rail = side; }
+                @Override public int railSize() { return railSize; }
+                @Override public void setRailSize(int percent) { railSize = percent; }
                 @NonNull @Override public List<String> toolOptions(@NonNull String place) {
                     return Collections.emptyList();
                 }
@@ -308,8 +345,6 @@ public abstract class SweepBase {
                 @Override public void setAppIconSize(int percent) { appIconSize = percent; }
                 @Override public int appGap() { return appGap; }
                 @Override public void setAppGap(int dp) { appGap = dp; }
-                @Override public boolean appRows() { return appRows; }
-                @Override public void setAppRows(boolean rows) { appRows = rows; }
                 @NonNull @Override public String statusPlace() { return statusPlace; }
                 @Override public void setStatusPlace(@NonNull String place) { statusPlace = place; }
             };
@@ -333,7 +368,6 @@ public abstract class SweepBase {
         @Override public void warmIconPack(@NonNull String pack) { }
         @Nullable @Override public EditSession.Wallpaper wallpaper() { return wallpaper; }
         @Nullable @Override public EditSession.Home home() { return home; }
-        @Override public void onWallpaperTap(@Nullable Runnable tap) { wallpaperTap = tap; }
         @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
         @Override public void onLeft() { }
         // BarHost
@@ -341,10 +375,8 @@ public abstract class SweepBase {
         @Nullable @Override public View barView() { return null; }
         @Override public boolean raiseBar() { return false; }
         @Override public void lowerBar() { }
-        @Override public void onBarTap(@Nullable Runnable tap) { barTap = tap; }
         // PanesHost
         @Nullable @Override public EditSession.Keyed panes() { return keyed; }
-        @Override public void onPaneTap(@Nullable Runnable tap) { paneTap = tap; }
         @NonNull @Override public List<String[]> installedFonts() {
             List<String[]> fonts = new ArrayList<>();
             fonts.add(new String[] {"jetbrains", "JetBrains Mono"});
@@ -437,12 +469,12 @@ public abstract class SweepBase {
             m.put("home.azEdge", azEdge);
             m.put("bar.reading", String.valueOf(barReading));
             m.put("bar.rail", rail);
+            m.put("bar.railSize", String.valueOf(railSize));
             m.put("bar.readings", barReadings);
             m.put("bar.detail", detail);
             m.put("bar.appsPerPage", String.valueOf(appsPerPage));
             m.put("bar.appIconSize", String.valueOf(appIconSize));
             m.put("bar.appGap", String.valueOf(appGap));
-            m.put("bar.appRows", String.valueOf(appRows));
             m.put("bar.statusPlace", statusPlace);
             for (Map.Entry<String, String> tool : tools.entrySet()) m.put("bar.tools." + tool.getKey(), tool.getValue());
             for (Map.Entry<String, Object> other : keyedOthers.entrySet()) {
@@ -831,7 +863,7 @@ public abstract class SweepBase {
 
     /**
      * (b): which keys a control may change, by card and label. The rules are the surfaces and settings
-     * the labels name; a card with no entry for a label reports "no expectation written".
+     * the labels name; a control with no entry fails.
      */
     @Nullable
     static String[] expect(@NonNull String card, @NonNull Ctl ctl) {
@@ -1076,7 +1108,7 @@ public abstract class SweepBase {
                                   @NonNull List<String> problems) {
         String[] allowed = expect(card, ctl);
         if (allowed == null) {
-            NOTES.add("no expectation written: " + card + " / " + label(ctl) + " changed " + describe(changes));
+            if (!changes.isEmpty()) problems.add("(b) no entry in CardExpectations; changed " + describe(changes));
             return;
         }
         for (String key : changes.keySet()) {

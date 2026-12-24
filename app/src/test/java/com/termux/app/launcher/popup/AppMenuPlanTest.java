@@ -59,6 +59,20 @@ public class AppMenuPlanTest {
     }
 
     @Test
+    public void aFrequentApp_isPinnedOrUnpinnedAndCanBeHiddenFromThere() {
+        AppMenuPlan.Inputs in = dockApp();
+        in.source = AppMenuPlan.Source.FREQUENT;
+        in.canMoveToCategory = true;
+        assertEquals(Collections.singletonList(
+                Arrays.asList(WIDGETS, APP_INFO, ADD_TO_HOME, PIN, CHANGE_ICON, UNINSTALL,
+                    AppMenuPlan.Row.HIDE_FROM_FREQUENT)),
+            AppMenuPlan.groups(in));
+        // A Dock without the pinned apps lists a pinned one too.
+        in.pinnedToDock = true;
+        assertEquals(UNPIN, AppMenuPlan.groups(in).get(0).get(3));
+    }
+
+    @Test
     public void aBadgedDockApp_leadsWithALoneNotificationsGroup() {
         AppMenuPlan.Inputs in = dockApp();
         in.badged = true;
@@ -210,16 +224,6 @@ public class AppMenuPlanTest {
         in.source = AppMenuPlan.Source.HOME;
         in.androidPackage = false;
         assertEquals(Collections.singletonList(Arrays.asList(PIN, CHANGE_ICON, REMOVE_FROM_HOME)),
-            AppMenuPlan.groups(in));
-    }
-
-    /** The drawer's menu is unchanged: an unpinned app still offers Add to home. */
-    @Test
-    public void aDrawerApp_stillOffersAddToHome() {
-        AppMenuPlan.Inputs in = dockApp();
-        in.source = AppMenuPlan.Source.UNPINNED;
-        assertEquals(Collections.singletonList(Arrays.asList(WIDGETS, APP_INFO, ADD_TO_HOME, PIN,
-                CHANGE_ICON, UNINSTALL)),
             AppMenuPlan.groups(in));
     }
 
@@ -387,12 +391,4 @@ public class AppMenuPlanTest {
         assertFalse(AppMenuPlan.groups(home).stream().anyMatch(g -> g.contains(ADD_TO_FOLDER)));
     }
 
-    @Test
-    public void aBarAppWithRoot_keepsTheRootGroupBeforeEditDock() {
-        AppMenuPlan.Inputs in = barApp();
-        in.rootActions = true;
-        List<List<AppMenuPlan.Row>> groups = AppMenuPlan.groups(in);
-        assertEquals(3, groups.size());
-        assertEquals(Collections.singletonList(EDIT_DOCK), groups.get(2));
-    }
 }

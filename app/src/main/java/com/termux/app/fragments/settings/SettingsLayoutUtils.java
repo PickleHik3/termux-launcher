@@ -1,15 +1,20 @@
 package com.termux.app.fragments.settings;
 
+import android.widget.TextView;
+
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceScreen;
+import androidx.preference.PreferenceViewHolder;
 import androidx.preference.SwitchPreferenceCompat;
 import androidx.preference.TwoStatePreference;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.fragments.settings.termux.CategorySortProgressPreference;
 import com.termux.app.fragments.settings.termux.TaiCatalogFilterPreference;
@@ -56,20 +61,32 @@ public final class SettingsLayoutUtils {
             : R.layout.preference_settings_category);
     }
 
+    /**
+     * Gives the title of a row whose controls are tapped, not the row itself, the colour every other
+     * title has: Android writes it in the summary's, which beside its neighbours reads as greyed.
+     */
+    static void keepTitleColor(@NonNull PreferenceViewHolder holder) {
+        TextView title = (TextView) holder.findViewById(android.R.id.title);
+        if (title != null) title.setTextColor(MaterialColors.getColor(title,
+            com.google.android.material.R.attr.colorOnSurface));
+    }
+
     private static void applyLayouts(@NonNull PreferenceGroup screen, boolean rootRows) {
-        boolean seenCategory = false;
+        boolean opensPage = true;
         for (int i = 0; i < screen.getPreferenceCount(); i++) {
             Preference preference = screen.getPreference(i);
             if (preference instanceof PreferenceCategory) {
                 preference.setIconSpaceReserved(false);
-                // The first section header on a page has no hairline divider above it.
-                preference.setLayoutResource(seenCategory
-                    ? R.layout.preference_settings_category
-                    : R.layout.preference_settings_category_first);
-                seenCategory = true;
+                // Less air above a header that opens the page; one under other rows keeps it all.
+                preference.setLayoutResource(opensPage
+                    ? R.layout.preference_settings_category_first
+                    : R.layout.preference_settings_category);
+                opensPage = false;
                 applyChildLayouts((PreferenceGroup) preference, rootRows);
             } else {
                 applyItemLayout(preference, rootRows);
+                // The search field keeps its own air below.
+                if (preference.isVisible() && !(preference instanceof SettingsSearchPreference)) opensPage = false;
             }
         }
     }
@@ -87,10 +104,20 @@ public final class SettingsLayoutUtils {
     private static void applyItemLayout(@NonNull Preference preference, boolean rootRows) {
         preference.setIconSpaceReserved(false);
 
-        // Every row leads with an icon; a row that declares its own keeps it.
-        if (preference.getIcon() == null) {
-            int icon = SettingsRowIcons.forPreference(preference);
-            if (icon != 0) preference.setIcon(icon);
+        // Glyphs lead the rows of Settings' front page only. Below it a row has none, so every
+        // title starts at the same edge, except an app's own icon in a list of apps.
+        if (rootRows) {
+            if (preference.getIcon() == null) {
+                int icon = SettingsRowIcons.forPreference(preference);
+                if (icon != 0) preference.setIcon(icon);
+            }
+        } else if (keepsIcon(preference)) {
+            if (preference.getIcon() == null) {
+                int icon = SettingsRowIcons.forPreference(preference);
+                if (icon != 0) preference.setIcon(icon);
+            }
+        } else if (preference.getIcon() != null) {
+            preference.setIcon(null);
         }
 
         // Preferences that fully own their layout.
@@ -131,10 +158,39 @@ public final class SettingsLayoutUtils {
             return;
         }
 
-        if (usesChevron(preference)) {
+        if (opensEditor(preference)) {
+            // Leaves Settings for edit mode or an editor: a pencil where the chevron goes.
+            preference.setWidgetLayoutResource(R.layout.preference_widget_editor_door);
+        } else if (usesChevron(preference)) {
             preference.setWidgetLayoutResource(R.layout.preference_widget_chevron);
         }
     }
+
+    /** An app in a list of apps: its own icon, or the Linux app glyph when it has none. */
+    private static boolean keepsIcon(@NonNull Preference preference) {
+        if (preference instanceof AppIconPreference) return true;
+        String key = preference.getKey();
+        return key != null && key.startsWith(SettingsRowIcons.LINUX_APP_KEY_PREFIX);
+    }
+
+    /** Rows that leave Settings for edit mode or an on-screen editor. */
+    @VisibleForTesting
+    static boolean opensEditor(@NonNull Preference preference) {
+        String key = preference.getKey();
+        if (key == null) return false;
+        return EDITOR_DOOR_KEYS.contains(key)
+            || com.termux.app.fragments.settings.trmx.TrmxSettingsTree.isLayoutEditor(key)
+            || key.startsWith(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.CARD_KEY_PREFIX)
+            || key.equals(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_KEY_PREFIX
+                + com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_ARRANGE_DOCK);
+    }
+
+    /** The root's Appearance row, and the "Edit on screen" rows of the older pages. */
+    private static final Set<String> EDITOR_DOOR_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
+        "home_layout_editor", "terminal_layout_editor", "status_layout_editor",
+        "terminal_text_layout_editor", "terminal_windows_layout_editor", "fonts_layout_editor",
+        "customize_keyboard_surface",
+        com.termux.app.fragments.settings.trmx.TrmxSettingsRoot.KEY_EDIT));
 
     private static boolean usesCardLayout(@NonNull Preference preference) {
         return "tai_model_privacy_notice".equals(preference.getKey());
@@ -150,6 +206,12 @@ public final class SettingsLayoutUtils {
         if (preference instanceof TwoStatePreference) return false;
         if (ACTION_ROW_KEYS.contains(preference.getKey())) return false;
         String key = preference.getKey();
+        // A group page's action rows (Reset usage ranking, Tips) run something too.
+        if (key != null && (key.startsWith(
+                com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_KEY_PREFIX)
+                || key.equals(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.TIPS_KEY))) {
+            return false;
+        }
         if (key != null && key.startsWith(
                 com.termux.app.fragments.settings.termux.DesktopsPreferencesFragment.INSTALL_KEY_PREFIX)) {
             return false;

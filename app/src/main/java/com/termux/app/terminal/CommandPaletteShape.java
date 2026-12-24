@@ -13,7 +13,17 @@ final class CommandPaletteShape {
     /** The radius the palette sprouts from: about the space bar's own. */
     static final float SEED_RADIUS_DP = 6f;
 
+    /** The sprout's progress under which nothing of the palette shows: a close ends here. */
+    static final float GONE_AT = 0.02f;
+    /** The progress from which the palette stands whole. */
+    private static final float WHOLE_AT = 0.3f;
+
     private CommandPaletteShape() {}
+
+    /** How much of the palette shows at sprout {@code progress}: it comes, and goes, as one card. */
+    static float shownAt(float progress) {
+        return Math.max(0f, Math.min(1f, (progress - GONE_AT) / (WHOLE_AT - GONE_AT)));
+    }
 
     /**
      * The open radius in dp for the stored Corners {@code storedDp}: the stored -1 "follow the

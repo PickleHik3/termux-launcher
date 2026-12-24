@@ -68,18 +68,10 @@ public class SettingsActivity extends AppCompatActivity implements
      */
     public static final String EXTRA_INITIAL_PLACE = "settings_initial_place";
     public static final String EXTRA_SCROLL_TO_KEY = "settings_scroll_to_key";
-    /**
-     * Which section chip a page should open on: a {@code PreferenceCategory}'s key. The
-     * Appearance editor's chips land on a section this way (Home's Gestures).
-     */
-    public static final String EXTRA_SECTION_KEY = "settings_section_key";
-    /**
-     * The page was opened from the Appearance editor, which is still open under Settings: a
-     * row that would open the editor goes back to it instead of opening it again.
-     */
-    public static final String EXTRA_FROM_EDITOR = "settings_from_editor";
     /** Words the Settings search opens with; read by {@link #deepLinkArguments}. */
     public static final String EXTRA_SEARCH_QUERY = "settings_search_query";
+    /** Open the drawer page with "Suggest categories" over it. */
+    public static final String EXTRA_SUGGEST_CATEGORIES = "settings_suggest_categories";
 
     /** SharedPreferences key for the JSON stack {@link SettingsBackStackState} serializes. */
     static final String PREFS_KEY_BACK_STACK_STATE = "settings_back_stack_state_v1";
@@ -117,13 +109,31 @@ public class SettingsActivity extends AppCompatActivity implements
     }
 
     /**
+     * Settings' one Linux apps page: Workspace, at its Linux apps section. The Display's own
+     * settings button opens it.
+     */
+    @NonNull
+    public static Intent linuxAppsIntent(@NonNull Context context) {
+        return createFragmentIntent(context,
+            com.termux.app.fragments.settings.trmx.TrmxSettingsGroupFragment.Workspace.class,
+            com.termux.app.fragments.settings.trmx.TrmxSettingsTree.Group.WORKSPACE.titleRes, null,
+            com.termux.app.fragments.settings.trmx.TrmxSettingsTree.linuxAppsHeadingKey());
+    }
+
+    /**
      * Opens the app drawer's settings from anywhere: the drawer's own nudge, Home and the Assistant
      * page all run this one action. A Context that is not an Activity needs a new task.
      */
     public static void openAppDrawerSettings(@NonNull Context context) {
+        openAppDrawerSettings(context, false);
+    }
+
+    /** The drawer page; with {@code suggest}, with "Suggest categories" open over it. */
+    public static void openAppDrawerSettings(@NonNull Context context, boolean suggest) {
         Intent intent = createFragmentIntent(context,
             com.termux.app.fragments.settings.termux.AppDrawerPreferencesFragment.class,
-            com.termux.R.string.settings_app_drawer_view_type_title);
+            com.termux.R.string.trmx_settings_drawer_title);
+        if (suggest) intent.putExtra(EXTRA_SUGGEST_CATEGORIES, true);
         if (!(context instanceof android.app.Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             context.startActivity(intent);
@@ -182,15 +192,11 @@ public class SettingsActivity extends AppCompatActivity implements
     static Bundle deepLinkArguments(@NonNull Intent intent) {
         String place = intent.getStringExtra(EXTRA_INITIAL_PLACE);
         String scrollToKey = intent.getStringExtra(EXTRA_SCROLL_TO_KEY);
-        String section = intent.getStringExtra(EXTRA_SECTION_KEY);
-        boolean fromEditor = intent.getBooleanExtra(EXTRA_FROM_EDITOR, false);
         String query = intent.getStringExtra(EXTRA_SEARCH_QUERY);
-        if (place == null && scrollToKey == null && section == null && !fromEditor && query == null) return null;
+        if (place == null && scrollToKey == null && query == null) return null;
         Bundle arguments = new Bundle();
         if (place != null) arguments.putString(EXTRA_INITIAL_PLACE, place);
         if (scrollToKey != null) arguments.putString(EXTRA_SCROLL_TO_KEY, scrollToKey);
-        if (section != null) arguments.putString(EXTRA_SECTION_KEY, section);
-        if (fromEditor) arguments.putBoolean(EXTRA_FROM_EDITOR, true);
         if (query != null) arguments.putString(EXTRA_SEARCH_QUERY, query);
         return arguments;
     }
@@ -205,6 +211,7 @@ public class SettingsActivity extends AppCompatActivity implements
         registerSettingsStyleCallbacks();
         setContentView(R.layout.activity_settings);
         applySettingsSystemBars();
+        giveShortRoomToThePage();
         // Settings is one page at a time on every screen: a wide screen's list pane stays shut.
         View list = findViewById(R.id.settings_list);
         if (list != null && list.getVisibility() == View.VISIBLE) TrmxSettings.keepOnePane(list);
@@ -277,6 +284,26 @@ public class SettingsActivity extends AppCompatActivity implements
     @NonNull
     static String screenTag(int position) {
         return "settings_screen_" + position;
+    }
+
+    /** Less than the title bar, a search field and one row take, dp. */
+    private static final int SHORT_ROOM_DP = 200;
+
+    /**
+     * With the phone sideways the keyboard leaves less room than the title bar and a field take,
+     * and the field typed in was cut: the title bar steps aside until the room is back.
+     */
+    private void giveShortRoomToThePage() {
+        View toolbar = findViewById(com.termux.shared.R.id.toolbar);
+        if (toolbar == null || !(toolbar.getParent() instanceof View)) return;
+        View root = (View) toolbar.getParent();
+        int least = Math.round(SHORT_ROOM_DP * getResources().getDisplayMetrics().density);
+        root.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            int visibility = b - t < least ? View.GONE : View.VISIBLE;
+            if (b == t || toolbar.getVisibility() == visibility) return;
+            // Not from inside the layout pass that found the room short.
+            view.post(() -> toolbar.setVisibility(visibility));
+        });
     }
 
     /** Whether Use as Terminal only hides Home's section: its root row, its pages, its hits. */
@@ -515,7 +542,7 @@ public class SettingsActivity extends AppCompatActivity implements
         if (path.isEmpty()) return;
         hideKeyboard();
         if (path.get(path.size() - 1).door) {
-            // A row the Appearance editor holds: the editor opens over the launcher on its card.
+            // A row edit mode holds: the editor opens over the launcher on its card.
             startActivity(com.termux.app.fragments.settings.termux.SettingsEditorDoors.editorIntent(
                 this, com.termux.app.fragments.settings.termux.SettingsEditorDoors.cardForSearchKey(key),
                 com.termux.app.surfaces.EditorDoor.SETTINGS_SEARCH));

@@ -12,7 +12,7 @@ import android.os.Build;
 
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.icon.AsyncIconBinder;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
@@ -65,8 +65,8 @@ public class AppDrawerCategoryDetailAdapterTest {
 
     @Test public void installsExactCommonTintLongPressAndOneWayClickGate() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        SuggestionBarView dock = new SuggestionBarView(activity, null);
-        AppDrawerCategoryDetailAdapter adapter = new AppDrawerCategoryDetailAdapter(dock);
+        AppShelf shelf = new AppShelf(new android.view.View(activity));
+        AppDrawerCategoryDetailAdapter adapter = new AppDrawerCategoryDetailAdapter(shelf);
         adapter.setMetrics(AppDrawerCategoryTileAdapterTest.metrics());
         List<LauncherAppEntry> entries = AppDrawerCategoryTileAdapterTest.bucket(
             AppDrawerCategory.SOCIAL, 1).entries();

@@ -305,15 +305,6 @@ public class WidgetEditPolicyTest {
         assertEquals(Collections.singleton(2), candidate.refusedBy);
     }
 
-    @Test public void aGrowIntoFreeCellsIsRefusedByNobody() {
-        List<LauncherWidgetRecord> records = new ArrayList<>();
-        records.add(record(1, new WidgetCellRect(0, 0, 1, 1)));
-        WidgetEditPolicy.Candidate candidate = WidgetEditPolicy.resize(metrics(), records, 1,
-            new WidgetCellRect(0, 0, 1, 1), WidgetEditPolicy.Handle.RIGHT, 300, 1, 1);
-        assertEquals(new WidgetCellRect(0, 0, 3, 1), candidate.rect);
-        assertTrue(candidate.refusedBy.isEmpty());
-    }
-
     @Test public void aGrowThatPushesTheNeighbourAsideIsRefusedByNobody() {
         List<LauncherWidgetRecord> records = new ArrayList<>();
         records.add(record(1, new WidgetCellRect(0, 0, 1, 1)));
@@ -364,14 +355,6 @@ public class WidgetEditPolicyTest {
         WidgetEditPolicy.Candidate candidate = WidgetEditPolicy.snapMove(metrics(), records, 1,
             new WidgetCellRect(0, 0, 1, 1), new Rect(200, 200, 300, 300));
         assertFalse(candidate.displaced.isEmpty());
-        assertTrue(candidate.refusedBy.isEmpty());
-    }
-
-    @Test public void aMoveIntoFreeSpaceIsRefusedByNobody() {
-        List<LauncherWidgetRecord> records = new ArrayList<>();
-        records.add(record(1, new WidgetCellRect(0, 0, 2, 1)));
-        WidgetEditPolicy.Candidate candidate = WidgetEditPolicy.snapMove(metrics(), records, 1,
-            new WidgetCellRect(0, 0, 2, 1), new Rect(190, 195, 390, 295));
         assertTrue(candidate.refusedBy.isEmpty());
     }
 

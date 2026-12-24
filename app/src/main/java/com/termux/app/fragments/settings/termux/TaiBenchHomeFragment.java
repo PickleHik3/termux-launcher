@@ -152,7 +152,7 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         String place = null;
         if (TaiBenchSession.get().isActive()) {
             screen = TaiBenchRunFragment.class;
-            title = R.string.tai_bench_run_title;
+            title = R.string.tai_bench_title;
         } else if (modelId != null && !modelId.isEmpty()) {
             screen = TaiBenchChooseFragment.class;
             title = R.string.tai_bench_choose_title;
@@ -177,7 +177,7 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
     public static void openVoice(@Nullable Activity activity, @NonNull String modelId) {
         if (!(activity instanceof SettingsActivity)) return;
         if (TaiBenchSession.get().isActive()) {
-            ((SettingsActivity) activity).openScreen(TaiBenchRunFragment.class, R.string.tai_bench_run_title, null);
+            ((SettingsActivity) activity).openScreen(TaiBenchRunFragment.class, R.string.tai_bench_title, null);
             return;
         }
         ((SettingsActivity) activity).openScreen(TaiBenchChooseFragment.class, R.string.tai_bench_choose_title,
@@ -470,7 +470,12 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         TaiBenchSession session = TaiBenchSession.get();
         if (session.isActive()) {
             TaiBenchRunState state = session.state();
-            String text = getString(R.string.tai_bench_banner_running, state.entries.size(), Math.max(state.entries.size(), state.planned.size()));
+            // Models, as the words say: Compare CPU and GPU runs two entries for one.
+            // A stopping run may have been paused when Stop was tapped: it is stopping, as its screen says.
+            String text = state.phase == TaiBenchRunState.Phase.STOPPING
+                ? getString(R.string.tai_bench_headline_stopping)
+                : getString(session.paused() ? R.string.tai_bench_banner_paused : R.string.tai_bench_banner_running,
+                    state.planned.size() - state.pending().size(), state.planned.size());
             items.add(new TaiBenchListAdapter.Item(TYPE_BANNER, "running", text, text));
         }
         // Your features are the text models' checks; the voice board stands on its own.
@@ -944,7 +949,7 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
 
     private void openRun() {
         if (getActivity() instanceof SettingsActivity) {
-            ((SettingsActivity) getActivity()).openScreen(TaiBenchRunFragment.class, R.string.tai_bench_run_title, null);
+            ((SettingsActivity) getActivity()).openScreen(TaiBenchRunFragment.class, R.string.tai_bench_title, null);
         }
     }
 

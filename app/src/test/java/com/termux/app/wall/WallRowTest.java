@@ -25,36 +25,12 @@ public class WallRowTest {
     }
 
     @Test
-    public void theTerminalIsOnTheRowOnlyWhileTheCurrentSessionHasAWindow() {
-        assertTrue(WallRow.hasTerminal(true, 1));
-        assertFalse("the last window closed: the Terminal is gone", WallRow.hasTerminal(true, 0));
-        assertTrue("not bound yet: assumed", WallRow.hasTerminal(false, 0));
-    }
-
-    @Test
     public void anEmptyServiceStartsAShellOnlyOnAColdStartOrWhenAsked() {
         assertTrue("cold start: the first shell", WallRow.startsShellOnConnect(true, false, false));
         assertFalse("emptied by the user: Home stays",
             WallRow.startsShellOnConnect(true, true, false));
         assertTrue("New session asks for one", WallRow.startsShellOnConnect(true, true, true));
         assertFalse("a shell is already there", WallRow.startsShellOnConnect(false, false, true));
-    }
-
-    @Test
-    public void aStepStaysInsideItsKindWhileThereIsAPageThatWay() {
-        assertTrue(WallRow.hasInnerStep(0, 3, 1));
-        assertTrue(WallRow.hasInnerStep(2, 3, -1));
-        assertFalse("past the last window is the next stretch", WallRow.hasInnerStep(2, 3, 1));
-        assertFalse("before the first window is Home", WallRow.hasInnerStep(0, 3, -1));
-        assertFalse(WallRow.hasInnerStep(0, 1, 1));
-        assertFalse(WallRow.hasInnerStep(1, 3, 0));
-    }
-
-    @Test
-    public void arrivingAtHomeFromTheRightShowsTheLastHomePage() {
-        assertEquals(2, WallRow.lastHomePage(3));
-        assertEquals(0, WallRow.lastHomePage(1));
-        assertEquals(0, WallRow.lastHomePage(0));
     }
 
     @Test
@@ -88,32 +64,6 @@ public class WallRowTest {
             WallRow.openingKind(WallRow.HALF_TERMINAL, WallRow.START_IN_HOME));
         assertEquals("a half this version does not know opens Home", PageKind.HOME,
             WallRow.openingKind("display", WallRow.START_IN_TERMINAL));
-        // It agrees with where the restore lands, half for half.
-        assertEquals(WallRow.restore(WallRow.HALF_HOME, 0, 1, 0).kind,
-            WallRow.openingKind(WallRow.HALF_HOME, null));
-        assertEquals(WallRow.restore(WallRow.HALF_TERMINAL, 0, 1, 1).kind,
-            WallRow.openingKind(WallRow.HALF_TERMINAL, null));
-    }
-
-    @Test
-    public void theSavedPositionIsTheHalfAndTheIndexWithinIt() {
-        assertEquals(WallRow.HALF_HOME, WallRow.halfOf(PageKind.HOME));
-        assertEquals(WallRow.HALF_TERMINAL, WallRow.halfOf(PageKind.TERMINAL));
-        assertEquals(1, WallRow.savedIndex(WallRow.homePage(1)));
-        assertEquals("a window's place in the row, the display window's included", 2,
-            WallRow.savedIndex(WallRow.window(2)));
-    }
-
-    @Test
-    public void restoreFindsThePositionOnTheRowAsItIsNow() {
-        assertEquals(WallRow.homePage(1), WallRow.restore(WallRow.HALF_HOME, 1, 3, 2));
-        assertEquals("a Home page that went is the last one", WallRow.homePage(1),
-            WallRow.restore(WallRow.HALF_HOME, 4, 2, 2));
-        assertEquals(WallRow.window(1), WallRow.restore(WallRow.HALF_TERMINAL, 1, 3, 2));
-        assertEquals("the display window, not back yet: the last window", WallRow.window(1),
-            WallRow.restore(WallRow.HALF_TERMINAL, 2, 3, 2));
-        assertEquals("an empty Terminal: Home page 1", WallRow.homePage(0),
-            WallRow.restore(WallRow.HALF_TERMINAL, 0, 3, 0));
     }
 
     /**
@@ -127,13 +77,6 @@ public class WallRowTest {
         assertTrue(WallRow.lastShellClosedShowsHome(true, true));
         assertFalse("no Home at all: plain Termux's end",
             WallRow.lastShellClosedShowsHome(false, false));
-    }
-
-    @Test
-    public void unknownSavedNamesFallBackToHomePageOne() {
-        assertEquals(WallRow.homePage(0), WallRow.restore("TERMINAL", 2, 3, 3));
-        assertEquals(WallRow.homePage(0), WallRow.restore("WIDGETS", 2, 3, 3));
-        assertEquals(WallRow.homePage(0), WallRow.restore(null, 2, 3, 3));
     }
 
     /** [Home 1][Terminal][Home 2] (ids 1 3 2) and the default [Home 1][Home 2][Terminal]. */

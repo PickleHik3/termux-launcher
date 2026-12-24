@@ -95,7 +95,6 @@ public final class LauncherIconStore {
     @NonNull private final ArtworkLoader loader;
     @NonNull private final LruCache<String, Drawable> cache;
     private final int memoryClassMb;
-    private final float density;
     /** The per-icon cap now in force; see {@link IconArtworkPolicy}. */
     private volatile int capPx;
     /** Which icon packs produced the held artwork. See {@link #artworkKey}. */
@@ -112,8 +111,7 @@ public final class LauncherIconStore {
         this.resources = resources;
         this.loader = loader;
         this.memoryClassMb = memoryClassMb;
-        this.density = resources.getDisplayMetrics().density;
-        this.capPx = IconArtworkPolicy.capPx(density, DEFAULT_LARGEST_ICON_DP);
+        this.capPx = IconArtworkPolicy.capPx(resources.getDisplayMetrics().density, DEFAULT_LARGEST_ICON_DP);
         this.cache = new LruCache<String, Drawable>(
             IconArtworkPolicy.budgetBytes(memoryClassMb, capPx)) {
             @Override
@@ -139,7 +137,8 @@ public final class LauncherIconStore {
      *         artwork are stale too.
      */
     public boolean setLargestIconDp(float largestIconDp) {
-        int next = IconArtworkPolicy.capPx(density, largestIconDp);
+        // Read each time: Android's Display size can move while the process lives.
+        int next = IconArtworkPolicy.capPx(resources.getDisplayMetrics().density, largestIconDp);
         if (next == capPx) return false;
         boolean raised = next > capPx;
         capPx = next;

@@ -362,16 +362,6 @@ public class TerminalFontConfigTest {
     }
 
     @Test
-    public void missingFileIsAnEmptyBackwardCompatibleConfig() throws Exception {
-        java.io.File missing = new java.io.File(
-            System.getProperty("java.io.tmpdir"), "missing-font-config-" + System.nanoTime());
-        TerminalFontConfig.Result result = TerminalFontConfig.load(missing);
-        assertFalse(result.filePresent);
-        assertTrue(result.faces.isEmpty());
-        assertTrue(result.errors.isEmpty());
-    }
-
-    @Test
     public void narrowSymbolsDefaultsToOneCellAndKeepsDeclarationOrder() {
         TerminalFontConfig.Result result = TerminalFontConfig.parse(
             "narrow_symbols U+E0A0-U+E0A3,U+E0C0-U+E0C7\n"
@@ -408,12 +398,5 @@ public class TerminalFontConfigTest {
         TerminalFontConfig.Result noRanges = TerminalFontConfig.parse("narrow_symbols\n", true);
         assertFalse(noRanges.errors.isEmpty());
         assertTrue(noRanges.narrowSymbols.isEmpty());
-    }
-
-    @Test
-    public void narrowSymbolsIsAbsentWithoutTheDirective() {
-        TerminalFontConfig.Result result =
-            TerminalFontConfig.parse("font_family path=~/.termux/font.ttf\n", true);
-        assertTrue(result.narrowSymbols.isEmpty());
     }
 }

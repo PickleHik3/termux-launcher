@@ -91,7 +91,7 @@ public final class TipCardView extends FrameLayout {
         addView(mCard, new LayoutParams(Math.round(WIDTH_DP * mDensity),
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
         mCard.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) v.post(this::dress);
+            if (r - l != or - ol || b - t != ob - ot) com.termux.app.window.FirstLayout.beforeNextDraw(v, this::dress);
             else if (l != ol || t != ot) v.post(this::reink);
         });
         // The wrapper is no touch target: whatever is under it keeps its touches.
@@ -195,7 +195,8 @@ public final class TipCardView extends FrameLayout {
             bar.getLocationInWindow(bl);
             host.getLocationInWindow(hl);
             int left = bl[0] - hl[0];
-            int top = bl[1] - hl[1];
+            // Where the bar comes to rest: it rides there by its translation as a keyboard moves.
+            int top = bl[1] - hl[1] - Math.round(bar.getTranslationY());
             int right = left + bar.getWidth();
             gravity = Gravity.BOTTOM | Gravity.START;
             // The rail is read from the bar as it stands: taller than wide.
@@ -245,14 +246,21 @@ public final class TipCardView extends FrameLayout {
             case HOME_HOLD: return R.string.tips_home_hold;
             case FULL_SCREEN: return R.string.tips_full_screen;
             case NAVIGATION: return R.string.tips_navigation;
-            case BAR_HOLD:
-            default: return R.string.tips_bar_hold;
+            case BUTTON_HOLD:
+            default: return R.string.tips_button_hold;
         }
     }
+
+    /** The size the glass was last cut for. */
+    private int mDressedWidth, mDressedHeight;
 
     /** The glass is cut for the card's size, never from inside the layout pass. */
     private void dress() {
         if (mCard.getWidth() <= 0 || mCard.getHeight() <= 0 || !isOpen()) return;
+        if (mCard.getBackground() != null && mDressedWidth == mCard.getWidth()
+            && mDressedHeight == mCard.getHeight()) return;
+        mDressedWidth = mCard.getWidth();
+        mDressedHeight = mCard.getHeight();
         float radius = mTip != null && mTip.situational() ? mCard.getHeight() / 2f : mStyle.cornerRadiusPx();
         Drawable glass = mStyle.glass(radius, mCard);
         if (glass == null) {
@@ -284,6 +292,7 @@ public final class TipCardView extends FrameLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        mCard.post(this::dress);
+        // Laid out and about to be drawn: the words never show a frame before their glass.
+        com.termux.app.window.FirstLayout.beforeNextDraw(mCard, this::dress);
     }
 }

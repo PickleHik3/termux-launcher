@@ -63,8 +63,10 @@ public final class TrmxSettings {
     static boolean has(@NonNull Context context, @NonNull TrmxSettingsTree.Need need) {
         switch (need) {
             case X11_SERVER: return com.termux.app.x11.X11ServerSupport.isAvailable(context);
-            case WAYLAND: return com.termux.BuildConfig.WAYLAND_DISPLAY;
+            case WAYLAND: return com.termux.app.wayland.WaylandSupport.available();
             case TERMINAL_ENGINE: return com.termux.terminal.TerminalEngine.isAvailable();
+            case GLASS_EFFECTS:
+                return com.termux.app.chrome.FancierGlassPolicy.offered(android.os.Build.VERSION.SDK_INT);
             default: return true;
         }
     }
@@ -106,6 +108,9 @@ public final class TrmxSettings {
     /** A choice's labels in its order: the row's own, else its names with a capital. */
     @NonNull
     static CharSequence[] labels(@NonNull Context context, @NonNull SettingDeclaration declaration) {
+        // Which presets there are depends on the phone.
+        if (declaration.id.equals(com.termux.app.settings.EffectsPresetAdapter.ID))
+            return com.termux.app.settings.EffectsWords.labels(context, declaration.choices);
         TrmxSettingsTree.Item item = TrmxSettingsTree.setting(declaration.id);
         if (item != null && item.labelsRes != 0) {
             CharSequence[] labels = context.getResources().getTextArray(item.labelsRes);
@@ -132,7 +137,8 @@ public final class TrmxSettings {
         if (change != null) {
             applier().apply(change);
             Toast.makeText(context, context.getString(R.string.trmx_settings_reset_done,
-                change.declaration.title, label(context, change.declaration, change.newValue)),
+                TrmxSettingWords.name(context, change.declaration),
+                label(context, change.declaration, change.newValue)),
                 Toast.LENGTH_SHORT).show();
         }
         return true;

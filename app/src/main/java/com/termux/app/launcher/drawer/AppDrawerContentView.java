@@ -2,7 +2,6 @@ package com.termux.app.launcher.drawer;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
-import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -40,9 +39,10 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.termux.BuildConfig;
 import com.termux.app.AnimationSpeed;
 import com.termux.app.Spring;
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherCategoryAssignmentSource;
+import com.termux.app.launcher.data.LauncherCategoryListStore;
 import com.termux.app.launcher.data.LauncherCategoryOrderStore;
 import com.termux.app.launcher.data.LauncherCategoryOverrideStore;
 import com.termux.app.launcher.data.LauncherUsageStatsStore;
@@ -51,12 +51,11 @@ import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedFolderItem;
 
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.io.IOException;
+import java.util.Map;
 
 /**
  * The open drawer's contents: the search pill and the vertical app grid, plus the arbitration that
@@ -91,7 +90,7 @@ import java.io.IOException;
  * cannot stack. That is also the gesture's currency: a release that reached far enough, or was
  * thrown hard enough, arms the next pull, and only an armed pull closes.
  *
- * <p>Nothing on any path here may touch the accessory stack — no {@code setTerminalToolbarHeight},
+ * <p>Nothing on any path here may touch the keyboard's container — no {@code applyKeyboardGeometry},
  * no {@code applyAccessoryGeometryIfNeeded}, no {@code requestAccessoryGeometrySync}. That geometry
  * is deliberately frozen for the life of the transition, and the visible cost of thawing it is a
  * dock that jumps on close.
@@ -189,8 +188,17 @@ public final class AppDrawerContentView extends FrameLayout
      * at the keyboard decision, never per frame; compared first.
      */
     public void setKeyboardTopPx(int keyboardTopPx) {
-        if (mKeyboardTopPx == keyboardTopPx) return;
+        setKeyboardTopPx(keyboardTopPx, false);
+    }
+
+    /**
+     * {@link #setKeyboardTopPx(int)} for a keyboard still on its way ({@code listWaits}): under a
+     * capsule on top the list keeps its height until it is told again with the keyboard there.
+     */
+    void setKeyboardTopPx(int keyboardTopPx, boolean listWaits) {
+        if (mKeyboardTopPx == keyboardTopPx && mListWaits == listWaits) return;
         mKeyboardTopPx = keyboardTopPx;
+        mListWaits = listWaits;
         if (!mCapsule) return;
         // The capsule is whole while its keyboard is up.
         if (capsuleKeyboardUp()) {
@@ -206,6 +214,7 @@ public final class AppDrawerContentView extends FrameLayout
 
     /** The keyboard's top, see {@link #setKeyboardTopPx}. */
     private int mKeyboardTopPx = AppDrawerCapsuleLayout.NO_KEYBOARD;
+    private boolean mListWaits;
     /** Trmx's capsule's round clear button; shown while a query shows, where the switch stood. */
     private final AppDrawerCapsuleClearView mClearButton;
 
@@ -241,10 +250,16 @@ public final class AppDrawerContentView extends FrameLayout
     private final LauncherUsageStatsStore mUsageStats;
     private final LauncherCategoryOverrideStore mCategoryOverrides;
     private final LauncherCategoryAssignmentSource mCategoryAssignments;
+    private final LauncherCategoryListStore mCategoryList;
+    private final AppDrawerCategoryEditing mCategoryEditing;
+    @Nullable private Runnable mTypingHook;
     private final AppDrawerCategoryClassifier mCategoryClassifier;
     /** What the last category pass classified, so an identical rebind skips the pipeline. */
-    @Nullable private List<String> mClassifiedIds;
+    @Nullable private List<LauncherAppEntry> mClassified;
     private long mClassifiedUsageVersion = -1L;
+    private int mClassifiedListVersion = -1;
+    private int mClassifiedFileVersion = -1;
+    @Nullable private Map<String, AppDrawerCategory> mClassifiedRoles;
     private long mClassifiedAtMs;
     private static final long CLASSIFY_REUSE_WINDOW_MS = 60_000L;
     private final AppDrawerCloseArmingPolicy mPolicy = new AppDrawerCloseArmingPolicy();
@@ -265,7 +280,7 @@ public final class AppDrawerContentView extends FrameLayout
     private final float mColumnWidthPx;
     private final float[] mPlaneOffset = new float[2];
 
-    @Nullable private SuggestionBarView mDock;
+    @Nullable private AppShelf mShelf;
     @Nullable private AppDrawerDragController mDragController;
     @Nullable private Callbacks mCallbacks;
     /** The corner tab a still hold on a corner of the pane drops; see {@link AppDrawerCornerTab}. */
@@ -355,8 +370,8 @@ public final class AppDrawerContentView extends FrameLayout
     @NonNull private AppDrawerSectionIndex mSectionIndex = AppDrawerSectionIndex.build(null);
     @NonNull private List<LauncherAppEntry> mVisibleResults = Collections.emptyList();
     @NonNull private List<AppDrawerCategoryBucket> mCategoryBuckets = Collections.emptyList();
-    /** stableId → category label res, rebuilt with the buckets; the search rows' second line. */
-    @NonNull private final HashMap<String, Integer> mCategoryLabelIds =
+    /** stableId → category, rebuilt with the buckets; the search rows' second line. */
+    @NonNull private final HashMap<String, AppDrawerCategory> mCategoryLabelIds =
         new HashMap<>();
     /** Vertical grid columns, retained so the search-row presentation can restore the span. */
     private int mVerticalColumns = AppDrawerGridMetrics.MIN_COLUMNS;
@@ -491,12 +506,12 @@ public final class AppDrawerContentView extends FrameLayout
      * @param dock the launcher row the cells borrow their icons, tint, launch ladder and context
      *     menu from; null builds a grid that renders labels only, which is what the unit tests use
      */
-    public AppDrawerContentView(@NonNull Context context, @Nullable SuggestionBarView dock) {
+    public AppDrawerContentView(@NonNull Context context, @Nullable AppShelf shelf) {
         super(context);
-        mDock = dock;
-        if (dock != null) {
-            dock.setDrawerConfigChangedListener(this::onDockConfigChanged);
-            dock.setCategoryChoiceHandler(this::showCategoryOverrideDialog);
+        mShelf = shelf;
+        if (shelf != null) {
+            shelf.setDrawerConfigChangedListener(this::onDockConfigChanged);
+            shelf.setCategoryChoiceHandler(this::showCategoryOverrideDialog);
         }
         mDensity = context.getResources().getDisplayMetrics().density;
         mTouchSlopPx = ViewConfiguration.get(context).getScaledTouchSlop();
@@ -518,9 +533,35 @@ public final class AppDrawerContentView extends FrameLayout
         mUsageStats = LauncherUsageStatsStore.getInstance(context);
         mCategoryOverrides = new LauncherCategoryOverrideStore(context);
         mCategoryOrderStore = new LauncherCategoryOrderStore(context);
-        mCategoryAssignments = new LauncherCategoryAssignmentSource(mCategoryOverrides);
-        mCategoryClassifier = new AppDrawerCategoryClassifier(loadCuratedMap(context.getResources()),
-            mCategoryAssignments);
+        mCategoryList = new LauncherCategoryListStore(context);
+        mCategoryAssignments = new LauncherCategoryAssignmentSource(mCategoryOverrides, mCategoryList);
+        mCategoryClassifier = new AppDrawerCategoryClassifier(AppDrawerCuratedCategoryMap.shipped(context.getResources()),
+            mCategoryAssignments, mCategoryList::current);
+        mCategoryEditing = new AppDrawerCategoryEditing(context, new AppDrawerCategoryEditing.Host() {
+            @Nullable @Override public AppShelf shelf() {
+                return mShelf;
+            }
+
+            @NonNull @Override public List<LauncherAppEntry> catalogue() {
+                return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(getContext())
+                    .getAllApps();
+            }
+
+            @Override public void beforeTyping() {
+                Runnable hook = mTypingHook;
+                if (hook != null) hook.run();
+            }
+
+            @Override public void reclassify() {
+                reclassifyCategories();
+                mCategoryEditing.categoriesChanged();
+            }
+
+            @Override public void noticeChanged() {
+                refreshCategoryNotice();
+            }
+        }, mCategoryList, mCategoryOverrides, new com.termux.app.launcher.data.LauncherCategoryEdits(
+            context, mCategoryList, mCategoryOrderStore, mCategoryOverrides));
         setClipChildren(false);
         setClipToPadding(false);
 
@@ -585,7 +626,7 @@ public final class AppDrawerContentView extends FrameLayout
         addView(mClearButton, new LayoutParams(clearSize, clearSize,
             Gravity.BOTTOM | Gravity.RIGHT));
 
-        mAdapter = new AppDrawerAppsAdapter(dock);
+        mAdapter = new AppDrawerAppsAdapter(shelf);
         mLayoutManager = new GridLayoutManager(context, AppDrawerGridMetrics.MIN_COLUMNS) {
             @Override
             public void onLayoutCompleted(RecyclerView.State state) {
@@ -677,7 +718,7 @@ public final class AppDrawerContentView extends FrameLayout
         gridParams.rightMargin = Math.round(mColumnWidthPx);
         addView(mGrid, gridParams);
 
-        mHorizontalAdapter = new AppDrawerHorizontalPageAdapter(dock);
+        mHorizontalAdapter = new AppDrawerHorizontalPageAdapter(shelf);
         mHorizontalPager = new AppDrawerHorizontalPagerView(context);
         mPageIndicator = new AppDrawerPageIndicatorView(context);
         mHorizontalPager.setAdapter(mHorizontalAdapter);
@@ -711,9 +752,10 @@ public final class AppDrawerContentView extends FrameLayout
         mHorizontalPager.setVisibility(GONE);
         addView(mHorizontalPager, pagerParams);
 
-        mCategoryView = new AppDrawerCategoryView(context, dock);
+        mCategoryView = new AppDrawerCategoryView(context, shelf);
         mCategoryView.setFrameRequestListener(this::requestFrames);
         mCategoryView.setPopupDismissCallback(this::dismissContextPopups);
+        mCategoryView.setHeaderHoldListener(mCategoryEditing::hold);
         hideKeyboardWhenDragged(mCategoryView.getOverview());
         hideKeyboardWhenDragged(mCategoryView.getDetailList());
         mCategoryView.getDetailAdapter().setCategoryChoiceListener(
@@ -765,7 +807,7 @@ public final class AppDrawerContentView extends FrameLayout
         addView(mPageIndicator, indicatorParams);
 
         mColumn = new AppDrawerRopeColumnView(context);
-        mColumn.setDock(dock);
+        mColumn.setShelf(shelf);
         mColumn.setCallbacks(this);
         // Added after the grid so the letters paint over it — which they do transiently, because the
         // rope's lean carries them out of their own strip while the column is fading in.
@@ -826,30 +868,52 @@ public final class AppDrawerContentView extends FrameLayout
         applyViewType();
     }
 
-    @NonNull
-    private static AppDrawerCuratedCategoryMap loadCuratedMap(@NonNull Resources resources) {
-        try (InputStream input = resources.openRawResource(
-            com.termux.R.raw.app_drawer_category_overrides)) {
-            return AppDrawerCuratedCategoryMap.parse(input);
-        } catch (IOException | Resources.NotFoundException ignored) {
-            return AppDrawerCuratedCategoryMap.empty();
-        }
+    /** Long-press on a category app icon: pick a category for it, go back to auto, or make one. */
+    private void showCategoryOverrideDialog(@NonNull LauncherAppEntry entry, @NonNull View anchor) {
+        mCategoryEditing.pick(entry, anchor);
     }
 
-    /** Long-press on a category app icon: pick a category for it, or go back to auto. */
-    private void showCategoryOverrideDialog(@NonNull LauncherAppEntry entry, @NonNull View anchor) {
-        SuggestionBarView dock = mDock;
-        if (dock == null) return;
-        List<AppDrawerCategory> choices = new ArrayList<>();
-        for (AppDrawerCategory category : AppDrawerCategory.values())
-            if (!category.synthetic) choices.add(category);
-        AppDrawerCategory current = AppDrawerCategory.fromSlug(
-            mCategoryOverrides.get(entry.appRef.packageName));
-        dock.showCategoryPickerPopup(entry, anchor, choices, current, picked -> {
-            if (picked == null) mCategoryOverrides.clear(entry.appRef.packageName);
-            else mCategoryOverrides.set(entry.appRef.packageName, picked.slug);
-            reclassifyCategories();
-        });
+    /** Runs before a drawer dialog's name field asks for the system keyboard. */
+    public void setTypingHook(@Nullable Runnable hook) {
+        mTypingHook = hook;
+    }
+
+    /**
+     * Whether this open should offer "Suggest categories" (once ever): a default not taken yet, or
+     * one category crowded with apps. Reads the buckets the categories layout shows now.
+     */
+    public boolean wantsCategorySuggestions() {
+        if (mCategoryList.suggestOffered()) return false;
+        AppDrawerCategoryList list = mCategoryList.current();
+        List<Integer> counts = new ArrayList<>();
+        for (AppDrawerCategoryBucket bucket : mCategoryBuckets)
+            if (list.offeredToModel().contains(bucket.category)) counts.add(bucket.entries().size());
+        return AppDrawerSuggestNudgePolicy.shouldOffer(counts, false);
+    }
+
+    /**
+     * Reads again what waits for the person and shows it in the row above the categories.
+     *
+     * @return what the row says now
+     */
+    @NonNull
+    AppDrawerCategoryNotice refreshCategoryNotice() {
+        return mCategoryEditing.showNotice(mCategoryView);
+    }
+
+    /** Looks for apps the AI category would take, when it is on offer; the row says so if any. */
+    void lookForAiApps() {
+        mCategoryEditing.lookForAiApps();
+    }
+
+    /** The drawer offered "Suggest categories": it does not again. */
+    public void markCategorySuggestionsOffered() {
+        mCategoryList.markSuggestOffered();
+    }
+
+    /** Shows the category moves waiting for review, if any. */
+    public void reviewCategoryMoves() {
+        mCategoryEditing.review();
     }
 
     /** Reruns the pipeline over the live catalogue after an override mutation; no data reload. */
@@ -862,8 +926,9 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     /**
-     * Runs the category pipeline over {@code catalogue}, unless the last run saw the same apps, the
-     * same usage history and happened within {@link #CLASSIFY_REUSE_WINDOW_MS}.
+     * Runs the category pipeline over {@code catalogue}, unless the last run saw the same entries
+     * (an updated app is a new one: the tiles must not keep the old), the same usage history and the
+     * same categories and category file, and happened within {@link #CLASSIFY_REUSE_WINDOW_MS}.
      *
      * <p>Every open rebinds the grid, and a rebind pushes the catalogue and then re-applies the
      * results, so the pipeline ran two or three times per pull on identical input — each run a
@@ -875,26 +940,25 @@ public final class AppDrawerContentView extends FrameLayout
     private void classifyCatalogue(@NonNull List<LauncherAppEntry> catalogue, boolean force) {
         long now = System.currentTimeMillis();
         long usageVersion = mUsageStats.version();
-        if (!force && mClassifiedIds != null && usageVersion == mClassifiedUsageVersion
+        // The file first: its new sections join the list.
+        int fileVersion = mCategoryAssignments.fileVersion();
+        int listVersion = LauncherCategoryListStore.version();
+        Map<String, AppDrawerCategory> roles = AppDrawerSystemRoleResolver.resolve(getContext());
+        if (!force && mClassified != null && usageVersion == mClassifiedUsageVersion
+            && listVersion == mClassifiedListVersion && fileVersion == mClassifiedFileVersion
+            && roles == mClassifiedRoles
             && now - mClassifiedAtMs >= 0 && now - mClassifiedAtMs < CLASSIFY_REUSE_WINDOW_MS
-            && sameCatalogue(catalogue, mClassifiedIds))
+            && AppDrawerSameList.entries(mClassified, catalogue))
             return;
         setCategoryBuckets(mCategoryClassifier.classify(catalogue, mUsageStats,
-            AppDrawerSystemRoleResolver.resolve(getContext()), now));
+            roles, now));
         logCategoryDebugReport();
-        List<String> ids = new ArrayList<>(catalogue.size());
-        for (LauncherAppEntry entry : catalogue) ids.add(entry.appRef.stableId());
-        mClassifiedIds = ids;
+        mClassified = new ArrayList<>(catalogue);
         mClassifiedUsageVersion = usageVersion;
+        mClassifiedListVersion = listVersion;
+        mClassifiedFileVersion = fileVersion;
+        mClassifiedRoles = roles;
         mClassifiedAtMs = now;
-    }
-
-    private static boolean sameCatalogue(@NonNull List<LauncherAppEntry> catalogue,
-                                         @NonNull List<String> ids) {
-        if (catalogue.size() != ids.size()) return false;
-        for (int i = 0; i < ids.size(); i++)
-            if (!ids.get(i).equals(catalogue.get(i).appRef.stableId())) return false;
-        return true;
     }
 
     private void logCategoryDebugReport() {
@@ -923,8 +987,8 @@ public final class AppDrawerContentView extends FrameLayout
      */
     /** The launcher text colour at an alpha, for the search chrome; white before a dock exists. */
     private int resultsChromeColor(int alpha) {
-        SuggestionBarView dock = mDock;
-        int base = dock == null ? Color.WHITE : dock.getLauncherTextColor();
+        AppShelf shelf = mShelf;
+        int base = shelf == null ? Color.WHITE : shelf.getLauncherTextColor();
         return ColorUtils.setAlphaComponent(base, alpha);
     }
 
@@ -954,26 +1018,26 @@ public final class AppDrawerContentView extends FrameLayout
         mNoResults.setText(text);
     }
 
-    public void setDock(@Nullable SuggestionBarView dock) {
-        if (mDock != null && mDock != dock) {
-            mDock.setDrawerConfigChangedListener(null);
-            mDock.setCategoryChoiceHandler(null);
+    public void setShelf(@Nullable AppShelf shelf) {
+        if (mShelf != null && mShelf != shelf) {
+            mShelf.setDrawerConfigChangedListener(null);
+            mShelf.setCategoryChoiceHandler(null);
         }
-        mDock = dock;
-        if (dock != null) {
-            dock.setDrawerConfigChangedListener(this::onDockConfigChanged);
-            dock.setCategoryChoiceHandler(this::showCategoryOverrideDialog);
+        mShelf = shelf;
+        if (shelf != null) {
+            shelf.setDrawerConfigChangedListener(this::onDockConfigChanged);
+            shelf.setCategoryChoiceHandler(this::showCategoryOverrideDialog);
         }
         mResultsLabel.setTextColor(resultsChromeColor(0x73));
         bindNoResultsText();
-        mAdapter.setDock(dock);
-        mHorizontalAdapter.setDock(dock);
-        mCategoryView.setDock(dock);
+        mAdapter.setShelf(shelf);
+        mHorizontalAdapter.setShelf(shelf);
+        mCategoryView.setShelf(shelf);
         // The column borrows the dock's text colour and its row-haptics preference, so it has to be
         // told about a dock that arrived after the content was built.
-        mColumn.setDock(dock);
-        if (dock != null && mDragController == null) {
-            mDragController = new AppDrawerDragController(dock, mDragOverlay, this);
+        mColumn.setShelf(shelf);
+        if (shelf != null && mDragController == null) {
+            mDragController = new AppDrawerDragController(shelf, mDragOverlay, this);
             mAdapter.setDragController(mDragController, this::suppressCellClick);
             mCategoryView.getDetailAdapter().setPickupDelegate(mDragController);
             mCategoryView.getTileAdapter().setPickupDelegate(mDragController);
@@ -1200,8 +1264,9 @@ public final class AppDrawerContentView extends FrameLayout
         updatePageIndicator();
     }
 
-    public void setCategoryMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
-        mCategoryView.setMetrics(metrics);
+    /** Sizes the categories; false when they are that size already. */
+    public boolean setCategoryMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
+        return mCategoryView.setMetrics(metrics);
     }
 
     /** Vertical space already reserved by the pill/top gap and the existing bottom band. */
@@ -1457,7 +1522,9 @@ public final class AppDrawerContentView extends FrameLayout
         }
         return AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(mDensity, getWidth(),
             shown, switchHeight, mSearchAtBottom, mBottomInsetPx, getHeight(),
-            searchButtonAtLeft(), mSearchCollapsed, mCapsule, mKeyboardTopPx, switchWidth,
+            searchButtonAtLeft(), mSearchCollapsed, mCapsule,
+            // A capsule on top does not stand on the keyboard: only the list ends there.
+            mListWaits && !mSearchAtBottom ? AppDrawerCapsuleLayout.NO_KEYBOARD : mKeyboardTopPx, switchWidth,
             hasQuery(), mCapsule ? mPill.foldedWidthPx() : 0,
             mCapsule ? mPill.foldedLeadPx() : 0));
     }
@@ -2012,8 +2079,8 @@ public final class AppDrawerContentView extends FrameLayout
     /** The classified bucket's label for a search row's category line, or null when unknown. */
     @Nullable
     private CharSequence categoryLabelFor(@NonNull LauncherAppEntry entry) {
-        Integer labelRes = mCategoryLabelIds.get(entry.appRef.stableId());
-        return labelRes == null ? null : getResources().getString(labelRes);
+        AppDrawerCategory category = mCategoryLabelIds.get(entry.appRef.stableId());
+        return category == null ? null : category.label(getResources());
     }
 
     /** The buckets in the user's tile order; nothing stored leaves them as they came. */
@@ -2023,11 +2090,12 @@ public final class AppDrawerContentView extends FrameLayout
         if (stored.isEmpty() || in.size() < 2) return in;
         List<AppDrawerCategory> present = new ArrayList<>(in.size());
         for (AppDrawerCategoryBucket bucket : in) present.add(bucket.category);
-        List<AppDrawerCategory> ordered = new AppDrawerCategoryOrder(stored).apply(present);
+        List<AppDrawerCategory> ordered = new AppDrawerCategoryOrder(stored, mCategoryList.current())
+            .apply(present);
         List<AppDrawerCategoryBucket> out = new ArrayList<>(in.size());
         for (AppDrawerCategory category : ordered) {
             for (AppDrawerCategoryBucket bucket : in) {
-                if (bucket.category == category) {
+                if (bucket.category.equals(category)) {
                     out.add(bucket);
                     break;
                 }
@@ -2047,7 +2115,7 @@ public final class AppDrawerContentView extends FrameLayout
             for (LauncherAppEntry entry : bucket.entries()) {
                 String stableId = entry.appRef.stableId();
                 if (!mCategoryLabelIds.containsKey(stableId))
-                    mCategoryLabelIds.put(stableId, bucket.category.labelRes);
+                    mCategoryLabelIds.put(stableId, bucket.category);
             }
         }
     }
@@ -2069,10 +2137,30 @@ public final class AppDrawerContentView extends FrameLayout
         mProvider = provider;
         mSearch = search;
         search.setResultsListener(this);
-        onAppCatalogChanged();
+        // One pass over the results per open: the catalogue's own push stays silent, and the pass
+        // below shows what it brought.
+        mBinding = true;
+        try {
+            onAppCatalogChanged();
+        } finally {
+            mBinding = false;
+        }
         // Rebinding leaves the query alone but never the scroll: the grid is shown from its top
         // every time it opens, whatever the last session left behind.
         applyResults(search.results(), true);
+        if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
+    }
+
+    /** {@link #bind} is pushing the catalogue and will apply the results itself. */
+    private boolean mBinding;
+
+    /**
+     * The open's slow half that does not depend on the pull: the categories sorted for the apps
+     * and the history as they are now. {@link #bind} then finds them sorted.
+     */
+    void readyCategories(@NonNull LauncherAppDataProvider provider) {
+        if (hasQuery() || !provider.hasLoadedApps()) return;
+        classifyCatalogue(AppDrawerSectionIndex.sortByLabel(provider.getAllApps()), false);
     }
 
     /**
@@ -2120,7 +2208,7 @@ public final class AppDrawerContentView extends FrameLayout
         // the wrong position for every letter that also has a profile app. Sorting here is what
         // makes each letter one contiguous run, which is the whole premise of both the section
         // index and the highlight.
-        // While the provider reloads (a finished category sort, an icon pack, a hidden app) it
+        // Until the provider's first load is in (or one an icon pack picked early started again) it
         // holds nothing; the drawer keeps what it shows until the warm-up's callback brings the
         // fresh catalogue, rather than show an empty drawer for that second.
         boolean loaded = provider.hasLoadedApps();
@@ -2128,7 +2216,7 @@ public final class AppDrawerContentView extends FrameLayout
         if (!loaded) return;
         List<LauncherAppEntry> catalogue = AppDrawerSectionIndex.sortByLabel(provider.getAllApps());
         search.setCatalogue(catalogue);
-        if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
+        if (!mBinding && categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
     }
 
     /** Empties the query and puts the grid back to the top. For a drawer that has closed. */
@@ -2347,11 +2435,11 @@ public final class AppDrawerContentView extends FrameLayout
      */
     public boolean launchHighlightedResult() {
         AppDrawerSearchController search = mSearch;
-        SuggestionBarView dock = mDock;
+        AppShelf shelf = mShelf;
         LauncherAppEntry target = search == null ? null : search.commitTarget();
-        if (dock == null || target == null) return false;
+        if (shelf == null || target == null) return false;
         int index = search.highlightedIndex();
-        return dock.launchEntryFromDrawer(cellViewAt(Math.max(0, index)), target);
+        return shelf.launchEntryFromDrawer(cellViewAt(Math.max(0, index)), target);
     }
 
     @Nullable
@@ -2377,7 +2465,7 @@ public final class AppDrawerContentView extends FrameLayout
     @Override
     public void onSearchResultsChanged(@NonNull List<LauncherAppEntry> results,
                                        boolean queryChanged) {
-        applyResults(results, queryChanged);
+        if (!mBinding) applyResults(results, queryChanged);
     }
 
     @Override
@@ -2553,12 +2641,12 @@ public final class AppDrawerContentView extends FrameLayout
 
     @NonNull
     private List<AppDrawerItem> mixedItems() {
-        SuggestionBarView dock = mDock;
+        AppShelf shelf = mShelf;
         boolean pages = defaultPagesActive();
-        if (dock == null || hasQuery()
+        if (shelf == null || hasQuery()
             || (!pages && presentedType() == AppDrawerViewType.CATEGORIES))
             return AppDrawerItemComposer.appsOnly(mVisibleResults);
-        return AppDrawerItemComposer.compose(mVisibleResults, dock.getLauncherConfigSnapshot(),
+        return AppDrawerItemComposer.compose(mVisibleResults, shelf.getLauncherConfigSnapshot(),
             true, pages ? AppDrawerViewType.VERTICAL : presentedType());
     }
 
@@ -2602,8 +2690,8 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     private void dismissContextPopups() {
-        SuggestionBarView dock = mDock;
-        if (dock != null) dock.dismissContextPopups();
+        AppShelf shelf = mShelf;
+        if (shelf != null) shelf.dismissContextPopups();
     }
 
     /** Live-layout apply cancels all B-6 state before changing managers or adapters. */
@@ -2623,7 +2711,7 @@ public final class AppDrawerContentView extends FrameLayout
     /**
      * Cancels a pending long press on every live cell.
      *
-     * <p>The dock's own {@code cancelPendingContextLongPresses()} walks {@code SuggestionBarView}'s
+     * <p>The dock's own {@code cancelPendingContextLongPresses()} walks {@code AppShelf}'s
      * children, and drawer cells are not among them — they live in the plane. Without this, a close
      * drag that begins while a finger is resting on a cell leaves the long press armed, and the menu
      * opens over a drawer that is already on its way out.
@@ -3319,8 +3407,8 @@ public final class AppDrawerContentView extends FrameLayout
     /** The drop's answer: the new order is stored, and the tiles are bound once in it. */
     private void onCategoryReordered(@NonNull AppDrawerCategory what,
                                      @Nullable AppDrawerCategory before) {
-        mCategoryOrderStore.write(new AppDrawerCategoryOrder(mCategoryOrderStore.read())
-            .moved(what, before));
+        mCategoryOrderStore.write(new AppDrawerCategoryOrder(mCategoryOrderStore.read(),
+            mCategoryList.current()).moved(what, before));
         setCategoryBuckets(mCategoryBuckets);
         if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
         mCornerTab.refreshButtons();
@@ -3542,10 +3630,14 @@ public final class AppDrawerContentView extends FrameLayout
      * folder holds it, so removal is the whole move.
      */
     private boolean handleFolderEntryDragEvent(@NonNull DragEvent event) {
-        SuggestionBarView dock = mDock;
-        if (dock == null || !dock.isFolderEntryDrag(event)) return false;
+        AppShelf shelf = mShelf;
+        if (shelf == null || !shelf.isFolderEntryDrag(event)) return false;
+        if (event.getAction() == DragEvent.ACTION_DRAG_ENDED) {
+            shelf.endFolderEntryDrag();
+            return true;
+        }
         if (event.getAction() != DragEvent.ACTION_DROP) return true;
-        if (!dock.dropFolderEntryOnDrawer(event)) return false;
+        if (!shelf.dropFolderEntryOnDrawer(event)) return false;
         post(this::onDockConfigChanged);
         return true;
     }
@@ -4053,7 +4145,7 @@ public final class AppDrawerContentView extends FrameLayout
     private void kick() {
         if (mFrameScheduled) return;
         mFrameScheduled = true;
-        // A re-post from inside doFrame keeps the frame clock (see DockPlankController.kick).
+        // A re-post from inside doFrame keeps the frame clock (see PanePlank.kick).
         if (!mInFrame) mLastFrameTimeNanos = 0L;
         Choreographer.getInstance().postFrameCallback(this);
     }
@@ -4190,8 +4282,7 @@ public final class AppDrawerContentView extends FrameLayout
     };
 
     /** Reused by the capsule's ink solve, which runs on a dress pass and on a new size only. */
-    private final com.termux.app.wall.pageswitch.PageBarGlass.Ink mSearchInk =
-        new com.termux.app.wall.pageswitch.PageBarGlass.Ink();
+    private final AppDrawerPillGlass.Ink mSearchInk = new AppDrawerPillGlass.Ink();
     private final com.termux.app.chrome.WidgetBody.Answer mSearchBody =
         new com.termux.app.chrome.WidgetBody.Answer();
     private final int[] mSearchOrigin = new int[2];
@@ -4210,11 +4301,32 @@ public final class AppDrawerContentView extends FrameLayout
         mSwitchGlassSource = source;
     }
 
-    /** The drawer opened or closed: the glass is built for an open drawer and dropped after. */
+    /**
+     * The drawer opened or closed: the glass is Live only while it is open. The slabs and their
+     * stored frame outlast a close until {@link #keepGlassReady} lets them go, so the frame a
+     * drawer lands on, and one opened again at once, does not pay for them.
+     */
     public void setDrawerOpenForGlass(boolean open) {
+        if (mDrawerOpenForGlass == open) {
+            applySwitchGlass();
+            return;
+        }
         mDrawerOpenForGlass = open;
-        applySwitchGlass();
+        mGlassReady = mGlassReady || mSearchGlass != null;
+        if (!applySwitchGlass()) syncSearchGlassLive();
     }
+
+    /**
+     * Whether a closed drawer holds its glass dressed: ahead of a pull that may come, and for a
+     * moment after a close. Dressed that way it stands on the stored frame and takes no Live slot.
+     */
+    public void keepGlassReady(boolean ready) {
+        if (mGlassReady == ready) return;
+        mGlassReady = ready;
+        if (!mDrawerOpenForGlass) applySwitchGlass();
+    }
+
+    private boolean mGlassReady;
 
     /** The Look, the frame or the scheme may have moved: dress again if what it answers changed. */
     public void refreshSwitchGlass() {
@@ -4225,12 +4337,14 @@ public final class AppDrawerContentView extends FrameLayout
     /**
      * Dresses the glass under the switch (Default type only) and under the search capsule (every
      * type) as the page bar's pill is dressed, or drops it. The slabs and the frame the style
-     * holds exist only while the drawer is open. Compared by the style's key, so a pass with
-     * nothing moved does no work; never per frame.
+     * holds exist only while the drawer is open or ready to ({@link #keepGlassReady}). Compared by
+     * the style's key, so a pass with nothing moved does no work; never per frame.
+     *
+     * @return whether the search capsule's glass was dressed or dropped by this pass
      */
-    private void applySwitchGlass() {
+    private boolean applySwitchGlass() {
         SwitchGlassSource source = mSwitchGlassSource;
-        boolean open = source != null && mDrawerOpenForGlass;
+        boolean open = source != null && (mDrawerOpenForGlass || mGlassReady);
         // In Trmx's capsule the switch stands on the capsule's own glass and wears none of its own.
         boolean switchWanted = open && AppDrawerSectionSwitchGlass.wanted(mViewType, true)
             && !mCapsule;
@@ -4239,24 +4353,25 @@ public final class AppDrawerContentView extends FrameLayout
             mSwitchGlassWanted = false;
             releaseSwitchGlass();
             releaseSearchGlass();
-            return;
+            return true;
         }
         com.termux.app.chrome.DrawerCardGlassStyle look = source.style(true);
         mSwitchGlassWanted = true;
         if (look == null) {
             releaseSwitchGlass();
             releaseSearchGlass();
-            return;
+            return true;
         }
         Object key = look.key();
         if (mSearchGlass != null && key.equals(mSwitchGlassKey)
             && (mSwitchGlass != null) == switchWanted) {
-            return;
+            return false;
         }
         if (switchWanted) dressSwitchGlass(look);
         else releaseSwitchGlass();
         dressSearchGlass(look);
         mSwitchGlassKey = key;
+        return true;
     }
 
     private void dressSwitchGlass(@NonNull com.termux.app.chrome.DrawerCardGlassStyle look) {
@@ -4280,8 +4395,8 @@ public final class AppDrawerContentView extends FrameLayout
         }
         float radius = AppDrawerSectionSwitchGlass.radiusPx(Math.round(
             AppDrawerSectionSwitchGeometry.HEIGHT_DP * mDensity));
-        boolean shown = com.termux.app.wall.pageswitch.PageBarGlass.dress(getContext(), look,
-            this, glass, radius);
+        boolean shown = AppDrawerPillGlass.dress(getContext(), look, this, glass, radius,
+            false);
         // No frame or no glass (blur off, battery saver): the switch draws its wash instead.
         mSectionSwitch.setGlassShown(shown);
         if (shown) glass.requestLayout();
@@ -4298,7 +4413,7 @@ public final class AppDrawerContentView extends FrameLayout
 
     /**
      * Lays the capsule's glass under the pill and asks the glass service for Live. The slab is
-     * the concave glass the page bar's pill wears, so Live shows the rows passing under it,
+     * a concave glass ({@link AppDrawerPillGlass}), so Live shows the rows passing under it,
      * refracted; when the service grants Wallpaper it draws the frosted wallpaper frame instead.
      */
     private void dressSearchGlass(@NonNull com.termux.app.chrome.DrawerCardGlassStyle look) {
@@ -4320,8 +4435,8 @@ public final class AppDrawerContentView extends FrameLayout
             : Math.round(AppDrawerSearchPillView.HEIGHT_DP * mDensity);
         float radius = mCardCornerRadiusPx < 0f ? searchHeight * 0.5f
             : AppDrawerCapsuleLayout.capsuleRadiusPx(mCardCornerRadiusPx, searchHeight, mDensity);
-        boolean shown = com.termux.app.wall.pageswitch.PageBarGlass.dress(getContext(), look,
-            this, glass, radius, com.termux.app.wall.pageswitch.PageBarGlassStyle.CONCAVE);
+        boolean shown = AppDrawerPillGlass.dress(getContext(), look, this, glass, radius,
+            true);
         mPill.setGlassShown(shown);
         mSearchGlassShown = shown;
         mSearchInkLook = look;
@@ -4338,14 +4453,14 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     /**
-     * Asks for Live while the slab is shown and gives the entry back otherwise: the kind is the
+     * Asks for Live while the slab is shown in an open drawer and gives the entry back otherwise: the kind is the
      * glass service's answer, so with Live blur off the slab simply draws the stored frame.
      */
     private void syncSearchGlassLive() {
         com.termux.app.terminal.PaneGlassBackdropView glass = mSearchGlass;
         SearchGlassHost host = mSearchGlassHost;
         if (glass == null) return;
-        if (host != null && glass.getVisibility() == VISIBLE) {
+        if (host != null && mDrawerOpenForGlass && glass.getVisibility() == VISIBLE) {
             glass.setLivePicture(host.wear(glass, host.blurDp(), mSearchGlassRedress));
         } else {
             if (glass.livePicture() != null) glass.setLivePicture(null);
@@ -4354,7 +4469,7 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     /**
-     * Solves the capsule's ink on what it stands on, by Home's page bar pill's recipe: a widget's
+     * Solves the capsule's ink on what it stands on, by {@link AppDrawerPillGlass}'s recipe: a widget's
      * card on the sheets' glass, at the sheets' floored opacity, with the veil the band asks for
      * and the even-out the slab is drawn through. The full bar's rect, where the pill is laid out;
      * on a dress pass and when that rect moves, never per frame.
@@ -4377,10 +4492,8 @@ public final class AppDrawerContentView extends FrameLayout
         mSearchInk.veil = android.graphics.Color.TRANSPARENT;
         mSearchInk.ink = android.graphics.Color.WHITE;
         mSearchBody.evenOut = null;
-        // The concave glass draws no floor shade: the ink is solved on the bare glass.
-        com.termux.app.wall.pageswitch.PageBarGlass.measure(this, mSearchInkRect, look, accent,
-            true, mSearchInk, mSearchBody, glass, 0.5f, 0.5f, false, mSearchOrigin, mSearchRoot,
-            mSearchInkScratch);
+        AppDrawerPillGlass.measure(this, mSearchInkRect, look, accent, true, mSearchInk,
+            mSearchBody, glass, mSearchOrigin, mSearchRoot, mSearchInkScratch);
         mPill.setSolvedInk(mSearchInk.ink, mSearchInk.accent, mSearchInk.veil);
         // The capsule's switch and clear button draw in the ink just solved.
         if (mCapsule) {

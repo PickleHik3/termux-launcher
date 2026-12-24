@@ -38,8 +38,14 @@ public final class PaneLook {
         /** Whether no pane wears a title bar (Title bar position Off). */
         default boolean titleBarOff() { return false; }
 
-        /** Whether a window of one tile keeps its frame (Frame a single pane); off leaves it bare. */
+        /** Whether a terminal alone in its window keeps its frame (Frame a single terminal); off leaves it bare. */
         default boolean frameSinglePane() { return true; }
+
+        /** {@link #frameSinglePane} for a Linux app or the X11 Display (Frame a single Display). */
+        default boolean frameSingleDisplay() { return frameSinglePane(); }
+
+        /** Whether Linux apps open in a window of their own (One Linux app at a time); no look, so not in {@link #fingerprint}. */
+        default boolean linuxAppsAlone() { return false; }
 
         /** The Panes glass's opacity in percent (Opacity of the Trmx look). */
         int glassOpacity();
@@ -81,6 +87,13 @@ public final class PaneLook {
          */
         @NonNull
         default String tintKey() { return ""; }
+
+        /**
+         * The rest of the material the panes' glass is built with (the Grain, and the Depth, Edge
+         * brightness and Edge width of its refraction) as text; equal when none of it changed.
+         */
+        @NonNull
+        default String materialKey() { return ""; }
 
         /**
          * Moves when something the panes' contrast floor was measured on has moved (a new
@@ -158,7 +171,8 @@ public final class PaneLook {
     public static String fingerprint(@NonNull Source look) {
         return look.gapDp() + "/" + look.cornerDp() + "/" + look.titleBarAtBottom() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.floatGlassBlurDp() + "/" + look.rimOn() + "/"
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
-            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.titleBarOff() + "/" + look.frameSinglePane()
+            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.materialKey() + "/" + look.titleBarOff() + "/" + look.frameSinglePane()
+            + "/" + look.frameSingleDisplay()
             + "/" + look.floorGeneration();
     }
 
@@ -193,12 +207,13 @@ public final class PaneLook {
      * The black veil's alpha over a pane: the unfocused dim ({@link #dimAlpha}) and, in
      * navigation mode, every pane (the focused one too) darkened to {@link #NAVIGATION_BRIGHTNESS}
      * of the light the dim leaves (the prototype's {@code .nav .win{brightness(.82)}}, and
-     * {@code brightness(udim * .82)} on the unfocused).
+     * {@code brightness(udim * .82)} on the unfocused). {@code navigating} is how much of the mode's
+     * look shows, 0 to 1.
      */
-    public static int veilAlpha(boolean focused, int dimPercent, boolean navigating) {
+    public static int veilAlpha(boolean focused, int dimPercent, float navigating) {
         int dim = dimAlpha(focused, dimPercent);
-        if (!navigating) return dim;
-        float light = (1f - dim / 255f) * NAVIGATION_BRIGHTNESS;
+        if (navigating <= 0f) return dim;
+        float light = (1f - dim / 255f) * (1f - (1f - NAVIGATION_BRIGHTNESS) * navigating);
         return Math.round((1f - light) * 255f);
     }
 

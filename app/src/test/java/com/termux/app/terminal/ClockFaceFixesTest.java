@@ -16,7 +16,6 @@ import androidx.core.graphics.ColorUtils;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.app.chrome.OnGlass;
-import com.termux.app.statusbar.TopPaneClockForm;
 
 import org.junit.After;
 import org.junit.Before;
@@ -81,23 +80,18 @@ public class ClockFaceFixesTest {
     }
 
     @Test
-    public void secondsAndDatePaintAtTheLabelRoleOnEveryFaceAndForm() {
+    public void secondsAndDatePaintAtTheLabelRoleOnEveryFace() {
         String date = ClockFaceRenderer.dateText(WALL, TimeZone.getTimeZone("UTC"), Locale.UK);
         for (String face : FACES) {
-            for (boolean shared : new boolean[] {false, true}) {
-                for (TopPaneClockForm form : TopPaneClockForm.values()) {
-                    Recorder full = draw(face, form, shared ? 190f : 340f, shared, 0, 0);
-                    String label = face + " " + form + (shared ? " beside media" : " alone");
-                    float floor = form == TopPaneClockForm.MONO_CHIP ? 11f : 12f;
-                    float seconds = form == TopPaneClockForm.MONO_CHIP
-                        ? full.sizeOf("06") : full.sizeOf("6");
-                    assertTrue(label + " seconds at " + seconds / sp(1f) + "sp",
-                        seconds >= sp(floor) - .01f);
-                    if (form == TopPaneClockForm.COMPACT) continue; // compact draws no date
-                    float dated = full.sizeOf(date);
-                    assertTrue(label + " date at " + dated / sp(1f) + "sp",
-                        dated >= sp(floor) - .01f);
-                }
+            for (float width : new float[] {190f, 340f}) {
+                Recorder full = draw(face, width, 0, 0);
+                String label = face + " " + width + "dp wide";
+                float seconds = full.sizeOf("6");
+                assertTrue(label + " seconds at " + seconds / sp(1f) + "sp",
+                    seconds >= sp(12f) - .01f);
+                float dated = full.sizeOf(date);
+                assertTrue(label + " date at " + dated / sp(1f) + "sp",
+                    dated >= sp(12f) - .01f);
             }
         }
     }
@@ -119,15 +113,11 @@ public class ClockFaceFixesTest {
     @Test
     public void noStrokeSegmentOrCellPaintsUnderOneDp() {
         for (String face : FACES) {
-            for (boolean shared : new boolean[] {false, true}) {
-                for (TopPaneClockForm form : TopPaneClockForm.values()) {
-                    // The text faces' compact form draws no shapes at all; nothing to hold there.
-                    Recorder recorder = draw(face, form, shared ? 190f : 340f, shared, 0, 0);
-                    for (Shape shape : recorder.shapes) {
-                        assertTrue(face + " " + form + " " + shape.kind + " at "
-                                + shape.thickness / mDensity + "dp",
-                            shape.thickness >= mDensity - .01f);
-                    }
+            for (float width : new float[] {190f, 340f}) {
+                Recorder recorder = draw(face, width, 0, 0);
+                for (Shape shape : recorder.shapes) {
+                    assertTrue(face + " " + shape.kind + " at " + shape.thickness / mDensity
+                        + "dp", shape.thickness >= mDensity - .01f);
                 }
             }
         }
@@ -138,8 +128,8 @@ public class ClockFaceFixesTest {
         for (String face : new String[] {"lcd", "led"}) {
             ClockFaceRenderer small = renderer(face);
             ClockFaceRenderer large = renderer(face);
-            float smallScale = small.fitPlan(400f * mDensity, 40f * mDensity, false)[0];
-            float largeScale = large.fitPlan(400f * mDensity, 60f * mDensity, false)[0];
+            float smallScale = small.fitPlan(400f * mDensity, 40f * mDensity)[0];
+            float largeScale = large.fitPlan(400f * mDensity, 60f * mDensity)[0];
             assertTrue(face, largeScale > smallScale * 1.2f);
             float smallStroke = thinnest(drawFull(small, 400f, 40f), face);
             float largeStroke = thinnest(drawFull(large, 400f, 60f), face);
@@ -152,7 +142,7 @@ public class ClockFaceFixesTest {
     public void lcdLitSegmentsHoldThreeToOneOnTheMeasuredGlass_andTheUnlitOnesAreFaint() {
         for (boolean darkGlass : new boolean[] {true, false}) {
             int glass = darkGlass ? DARK_GLASS : PALE_GLASS;
-            Recorder recorder = draw("lcd", TopPaneClockForm.FULL, 340f, false,
+            Recorder recorder = draw("lcd", 340f,
                 glass, darkGlass ? PALE_INK : DARK_INK);
             int lit = 0;
             int ghosts = 0;
@@ -185,7 +175,7 @@ public class ClockFaceFixesTest {
         for (String face : FACES) {
             for (boolean darkGlass : new boolean[] {true, false}) {
                 int glass = darkGlass ? DARK_GLASS : PALE_GLASS;
-                Recorder recorder = draw(face, TopPaneClockForm.FULL, 340f, false, glass,
+                Recorder recorder = draw(face, 340f, glass,
                     darkGlass ? PALE_INK : DARK_INK);
                 String label = face + " on " + (darkGlass ? "dark" : "pale") + " glass ";
                 assertTrue(label + "date", ratio(recorder.colorOf(date), glass)
@@ -219,7 +209,6 @@ public class ClockFaceFixesTest {
             ClockFaceRenderer renderer = renderer(face);
             renderer.setPalette(LIGHT_PALETTE);
             renderer.setBandInk(DARK_GLASS, PALE_INK);
-            renderer.setForm(TopPaneClockForm.FULL);
             Recorder recorder = drawFull(renderer, 340f, 49f);
             String label = face + ", light theme on dark glass: ";
             assertTrue(label + "seconds", ratio(recorder.colorOf("6"), DARK_GLASS)
@@ -238,7 +227,6 @@ public class ClockFaceFixesTest {
         // Unfed: a dark theme's faces on its own dark base.
         for (String face : FACES) {
             ClockFaceRenderer renderer = renderer(face);
-            renderer.setForm(TopPaneClockForm.FULL);
             Recorder recorder = drawFull(renderer, 340f, 49f);
             int base = PALETTE.surfaceBase;
             assertTrue(face + " unfed: seconds", ratio(recorder.colorOf("6"), base)
@@ -255,7 +243,7 @@ public class ClockFaceFixesTest {
     public void flipDrawsOneSeamPerCardAndNoHingeClips() {
         ClockFaceRenderer renderer = renderer("flip");
         Recorder recorder = drawFull(renderer, 340f, 49f);
-        float scale = renderer.fitPlan(340f * mDensity, 49f * mDensity, false)[0];
+        float scale = renderer.fitPlan(340f * mDensity, 49f * mDensity)[0];
         float card = 26f * mDensity * scale;
         int seams = 0;
         for (Shape shape : recorder.shapes) {
@@ -315,15 +303,13 @@ public class ClockFaceFixesTest {
         return renderer;
     }
 
-    /** The face in the bar: a 65dp slot, its 49dp budget, alone or floored beside media. */
-    private Recorder draw(String face, TopPaneClockForm form, float widthDp, boolean shared,
-                          int glass, int ink) {
+    /** The face in the bar: a 65dp slot, its 49dp budget. */
+    private Recorder draw(String face, float widthDp, int glass, int ink) {
         ClockFaceRenderer renderer = renderer(face);
         if (glass != 0) renderer.setBandInk(glass, ink);
-        renderer.setForm(form);
         int width = Math.round(widthDp * mDensity);
         int height = Math.round(65f * mDensity);
-        renderer.setFitBudget(width, 49f * mDensity, shared);
+        renderer.setFitBudget(width, 49f * mDensity);
         Recorder recorder = new Recorder(Bitmap.createBitmap(width, height,
             Bitmap.Config.ARGB_8888));
         renderer.draw(recorder, width, height, 2_000L);
@@ -333,7 +319,7 @@ public class ClockFaceFixesTest {
     private Recorder drawFull(ClockFaceRenderer renderer, float widthDp, float budgetDp) {
         int width = Math.round(widthDp * mDensity);
         int height = Math.round((budgetDp + 16f) * mDensity);
-        renderer.setFitBudget(width, budgetDp * mDensity, false);
+        renderer.setFitBudget(width, budgetDp * mDensity);
         Recorder recorder = new Recorder(Bitmap.createBitmap(width, height,
             Bitmap.Config.ARGB_8888));
         renderer.draw(recorder, width, height, 2_000L);

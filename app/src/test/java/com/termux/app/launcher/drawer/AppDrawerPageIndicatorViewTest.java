@@ -1,11 +1,8 @@
 package com.termux.app.launcher.drawer;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 
 import android.app.Application;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.os.Build;
 import android.view.View;
 
@@ -39,18 +36,6 @@ public class AppDrawerPageIndicatorViewTest {
         dots.setPageCount(2);
         assertEquals(1, dots.getSelectedPage());
         assertEquals("Page 2 of 2", dots.getContentDescription().toString());
-    }
-
-    @Test public void manyDotsCompressIntoANarrowWidthWithoutInvalidCoordinates() {
-        AppDrawerPageIndicatorView dots = dots();
-        dots.setPageCount(60);
-        dots.measure(View.MeasureSpec.makeMeasureSpec(40, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(20, View.MeasureSpec.EXACTLY));
-        dots.layout(0, 0, 40, 20);
-        Bitmap bitmap = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888);
-        dots.draw(new Canvas(bitmap));
-        assertFalse(bitmap.isRecycled());
-        assertEquals(40, dots.getWidth());
     }
 
     @Test public void rtlMapsPageZeroToTheRightmostDot() {

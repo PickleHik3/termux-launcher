@@ -30,8 +30,8 @@ import java.lang.ref.WeakReference;
  * <p>The app used to raise these as stock toasts. A toast lands bottom-centre — over the shell
  * prompt, over the soft keyboard, over the dock — it cannot be themed to match the surface it
  * covers, and from Android 11 onward {@code setGravity} is ignored for text toasts, so it cannot be
- * moved either. {@link AppNoticeHostView} draws them instead, on one pill centred at the top of
- * the screen — inside the terminal's own rim while there is a terminal on screen.
+ * moved either. {@link AppNoticeHostView} draws them instead, on one pill in one spot, centred
+ * under the status bar ({@link AppNoticePlacement}).
  *
  * <p>Every transient voice in the app is that one pill now. The terminal used to have two more: a
  * chip in its top-leading corner for session news, and a label at the foot of the window for
@@ -397,18 +397,13 @@ public final class AppNotice {
             AppNoticeHostView host = (AppNoticeHostView) existing;
             if (host.getParent() != null && host.getParent().getParent() == anchor) return host;
         }
-        // The pill lives in a band rather than directly in the content root, because inside the
-        // terminal the band is what clips it: the pill drops in from above the terminal's own top
-        // edge, and without something to hide it up there it would cross the window bar and the
-        // status bar on the way down.
         FrameLayout frame = AppNoticeHostView.buildFrame(activity);
         AppNoticeHostView host = new AppNoticeHostView(activity);
         frame.addView(host, AppNoticeHostView.buildHostLayoutParams(activity));
         anchor.addView(frame, AppNoticeHostView.buildFrameLayoutParams());
         anchor.setTag(HOST_TAG_KEY, host);
-        // Where the band sits is derived and kept current rather than measured once here: the
-        // terminal it belongs to resizes with the keyboard and with every split, and the bar it
-        // hangs off elsewhere may not be laid out yet at all.
+        // Where the row sits is derived and kept current rather than measured once here: the bar it
+        // hangs under may not be laid out yet at all.
         AppNoticePlacement.attach(anchor, frame, host);
         return host;
     }
@@ -420,7 +415,15 @@ public final class AppNotice {
      */
     @MainThread
     public static boolean pillClaimsWindowDown(@NonNull Activity activity, float x, float y) {
-        ViewGroup anchor = anchorFor(activity);
+        return pillClaimsWindowDown(activity::findViewById, x, y);
+    }
+
+    /** {@link #pillClaimsWindowDown(Activity, float, float)}, the window's views found by {@code finder}. */
+    @MainThread
+    public static boolean pillClaimsWindowDown(@NonNull java.util.function.IntFunction<View> finder,
+                                               float x, float y) {
+        ViewGroup anchor = com.termux.app.window.WindowLayers.host(finder,
+            com.termux.app.window.WindowLayer.NOTICES);
         if (anchor == null) return false;
         Object existing = anchor.getTag(HOST_TAG_KEY);
         return existing instanceof AppNoticeHostView

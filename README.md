@@ -72,7 +72,7 @@ The models run in the launcher's own runtime, on Google's [LiteRT-LM](https://gi
   - **btop** that sees the whole phone, run as the shell user through Shizuku
   - **terminal-browser** (a fork of [zenbu-labs/terminal-browser](https://github.com/zenbu-labs/terminal-browser)): a real browser in a pane beside your shell, with touch, and an agent CLI (`terminal-browser action`) that lets a coding agent open pages, read them and click through them
   - The **termux-launcher agent skill**: Claude Code, Codex, OpenCode or pi learn to run their work in a pane or window beside you, split and arrange panes, notify you and show progress, show images, open terminal-browser, answer questions about the launcher, and read their answers aloud with the on-device voice
-  - **Claude Code**, **opencode v2** and **Codex** made to run on Android (the first two through a patched musl loader, Codex as the [codex-termux](https://github.com/DioNanos/codex-termux) port by DioNanos), and [herdr](https://github.com/herdrdev/herdr), a workspace that keeps agents running after you close the terminal
+  - **Claude Code**, **opencode v2** and **Codex** made to run on Android (the first two through a patched musl loader, Codex from Termux's own package), and [herdr](https://github.com/herdrdev/herdr), a workspace that keeps agents running after you close the terminal
   - A fish shell setup with the store's own prompt (Pure's layout, Nerd Font icons, your wallpaper's colours), eza and zoxide; [sigye](https://github.com/am2rican5/sigye), kitten, and the Termux:API commands without the Termux:API app
 - Optional Shizuku integration: screen lock, CPU usage in the status bar, and a privileged lane for tools such as btop
 
@@ -128,8 +128,8 @@ Adding the repository URL by hand works too: set **Filter APKs by regular expres
   - [Termux:API](https://github.com/PickleHik3/termux-api/releases)
   - [Termux:Styling](https://github.com/PickleHik3/termux-styling/releases)
   - [Termux:Boot](https://github.com/PickleHik3/termux-boot/releases), which runs the scripts in `~/.termux/boot/` after a restart
-- A Nerd Font from the in-app font picker (**Settings › Terminal › Font**); it configures the font properly for the kitty protocol features
-- A speech model from **Settings › Keyboard › Voice input** if you want on-device dictation; see [Voice input](docs/en/Voice_Input.md)
+- A Nerd Font from the in-app font picker (**Settings › Workspace › Terminal fonts**); it configures the font properly for the kitty protocol features
+- A speech model from **Settings › Keyboard & input › Voice input** if you want on-device dictation; see [Voice input](docs/en/Voice_Input.md)
 
 The built-in terminal keyboard is enabled on fresh installs; an external keyboard app is optional.
 

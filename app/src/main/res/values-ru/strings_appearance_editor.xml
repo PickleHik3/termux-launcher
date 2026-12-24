@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_editor_done">Готово</string>
+    <string name="appearance_editor_tint_name">Оттенок</string>
+    <string name="settings_look_appearance_editor_title">Изменить на экране</string>
+    <string name="appearance_card_home">Главный экран</string>
+    <string name="appearance_card_terminal">Терминал</string>
+    <string name="appearance_card_status">Строка состояния</string>
+    <string name="appearance_card_dock">Dock</string>
+    <string name="appearance_card_keyboard">Клавиатура</string>
+    <string name="appearance_card_customization">Общее</string>
+    <string name="appearance_row_keyboard_width">Ширина</string>
+    <string name="appearance_row_keyboard_float_height">Высота плавающей</string>
+    <string name="appearance_row_keyboard_split_gap">Промежуток</string>
+    <string name="appearance_row_font">Шрифт</string>
+    <string name="appearance_row_label_size">Размер надписей</string>
+    <string name="appearance_row_two_line">Надписи в две строки</string>
+    <string name="appearance_row_label_shadow">Тень надписей</string>
+    <string name="appearance_row_folders">Папки</string>
+    <string name="appearance_row_wallpaper">Обои</string>
+    <string name="appearance_row_tool_colours">Темы TUI-программ</string>
+    <string name="appearance_contrast_softer">Мягче</string>
+    <string name="appearance_contrast_default">По умолчанию</string>
+    <string name="appearance_contrast_harder">Резче</string>
+    <string name="appearance_form_docked">Закреплённая</string>
+    <string name="appearance_form_floating">Плавающая</string>
+    <string name="appearance_form_split">Раздельная</string>
+    <string name="appearance_theme_system">Системная</string>
+    <string name="appearance_theme_light">Светлая</string>
+    <string name="appearance_theme_dark">Тёмная</string>
+</resources>

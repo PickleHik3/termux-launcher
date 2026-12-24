@@ -92,7 +92,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   docked); it switches the orientation the phone is in, and each orientation keeps its own. If an
   older version left the display making room in portrait without you choosing it, the update
   puts it back to floating once; the same button switches it back.
-  Settings → Keyboard & input → Input → Keyboard behavior (Overlay or Resize display) sets both orientations
+  Settings → Keyboard & input → Input → Keyboard behaviour (Overlay or Resize display) sets both orientations
   at once.
 - **The controls.** Hold a corner of the display and a small tab of buttons drops out of it: power
   starts or stops the display, the cog opens its settings, and the others open edit mode and
@@ -144,14 +144,18 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   terminal window or on Home; only the picture is put away.
 - **Options.** The **Linux apps** group of **Settings → Workspace** holds them. A running display
   picks a change up at once.
-  - **Set up Linux apps**, **Display server**, **Desktops**, **Each app**, **Graphics
+  - **Set up Linux apps**, **Display server**, **Desktops**, **Per app**, **Graphics
     acceleration**, **Environment**, and the pages below.
+  - **One Linux app at a time** (Wayland): each app opens full size in a window of its own, and new
+    terminals open beside that window rather than in it. Split or float an app yourself when you want
+    two at once. It is on for a new install; if you are updating, your apps keep tiling until you turn
+    it on. What is open stays where it is when you change it.
   - **Settings → Keyboard & input → Input**: **Touch**, **Use Android keyboard**, **Keyboard pops
     up** and **Share the clipboard**.
   - **Resolution and scaling**: **Resolution**, **Scale**, **Fixed size** or **Custom size**,
     **Scaling** (filtering) and **Display density**.
-  - **Startup**: **Start with the launcher**, **Start command**, and **Connect new shells**
-    (`DISPLAY` set in every new shell while a display runs).
+  - **Startup**: **Start with the launcher**, **Start command**, **Connect new shells**
+    (`DISPLAY` set in every new shell while a display runs), **Window manager** and **Start with**.
   - **Fixes**: **Compatibility drawing** and **Swap colour channels**.
 
 - **Preferences from a shell.** `termux-x11-preference list` shows every setting;
@@ -252,14 +256,17 @@ asking, which pins the keyboard until you put it down again.
 
 The launcher runs one PulseAudio server for everything: terminal sessions, Linux apps from the
 drawer and proot distros. It needs `pulseaudio`, which "Set up Linux apps" installs
-(`pkg install pulseaudio` does too), and two switches under **Settings › General ›
+(`pkg install pulseaudio` does too), and two switches under **Settings › Workspace ›
 Audio** control it, both on by default.
 
-- **Sound.** The server starts with your first terminal or Linux app and keeps running when you
+- **Sound.** The server starts with your first terminal or Linux app, or as soon as `pulseaudio`
+  is installed when one was already open, and keeps running when you
   close them, and when you choose Exit in the notification; it suspends its output when idle, so it costs next to nothing. It plays through
   AAudio, or OpenSL ES on a phone where AAudio will not open. If it stops, it starts again at
   once; after three stops within a minute it stays off and the page says so, until your next
-  terminal or Linux app.
+  terminal or Linux app. On the Termux edition the launcher also installs tlstore's
+  `pulse-aaudio-sink`, a small fix that keeps sound working after a pause. After you remove it
+  (`tlstore remove pulse-aaudio-sink`) the launcher does not add it again by itself.
 - **Media controls.** A Linux player that speaks MPRIS (kew, Firefox, VLC, mpv with its MPRIS
   plugin and most desktop players) shows in Android's media controls: the notification, the lock
   screen, Bluetooth buttons, and the launcher's own media widgets, with its title, artist and
@@ -346,13 +353,17 @@ longer on a charge.
 | Mali and other chips | **Phone's OpenGL, compatible** | The same | Tested by the graphics benchmark on your phone and marked the same way where it works |
 
 **Set up Linux apps** gets you there. Its Install step offers **Wayland Display** (recommended) or
-**X11 Display**, and installs what the one you choose needs. When you tap **Done** on the last step you
+**X11 Display**, and installs what the one you choose needs. On Android 9 and older only
+**X11 Display** is available. When you tap **Done** on the last step you
 land on the home screen, where a short graphics check runs and, on a phone where a way proves itself,
 sets it as your graphics pick (if it was on **Automatic**) and tells you; **Choose graphics** is still
 there for a manual pick. Running **Set up Linux apps** again later does the same, so it is also the way
 to get this after an update. On Android 11 or older, or with **X11 Display**, there is nothing to prove
-and your pick stays. If you switch **Linux apps open in** and the new display needs more pieces, you are
+and your pick stays. If you switch **Display server** and the new display needs more pieces, you are
 offered **Set up Linux apps**, and its row says so until they are installed.
+
+If you installed a desktop or an app yourself with `pkg`, there may be pieces it uses that nothing
+brought in, such as text-field typing. When you open it, a notice offers them once, and a tap installs them.
 
 It works for Vulkan and OpenGL apps on **Adreno driver** and for OpenGL apps on **Phone's
 OpenGL** and **Phone's OpenGL, compatible**, while the window rests on

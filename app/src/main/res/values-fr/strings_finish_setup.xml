@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="finish_setup_title">Terminer la configuration</string>
+    <plurals name="finish_setup_linux_parts">
+        <item quantity="one">Il manque %d élément aux applis Linux</item>
+        <item quantity="many">Il manque %d éléments aux applis Linux</item>
+        <item quantity="other">Il manque %d éléments aux applis Linux</item>
+    </plurals>
+    <string name="finish_setup_linux_message">À installer : %1$s.</string>
+    <string name="finish_setup_graphics_add_on">module graphique</string>
+    <string name="finish_setup_hide">Ne plus afficher</string>
+</resources>

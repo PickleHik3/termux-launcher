@@ -176,11 +176,6 @@ public abstract class BuiltinWidgetView extends FrameLayout
         /** {@code widget} is live on this page, or its switch flipped; idempotent. */
         void addGlassWidget(@NonNull BuiltinWidgetView widget);
         void removeGlassWidget(@NonNull BuiltinWidgetView widget);
-        /**
-         * The page bar's pill wants the Look's blur frame too, with no glass widget on the page
-         * (it is not a widget); idempotent.
-         */
-        default void setBarGlassWanted(boolean wanted) {}
         /** Whether Live blur is in effect now. */
         default boolean liveBlur() { return false; }
         /**
@@ -736,6 +731,21 @@ public abstract class BuiltinWidgetView extends FrameLayout
         com.termux.app.terminal.PaneGlass.apply(look, this, slab, slabRadiusPx());
         slab.setTiles(cardTiles, cardTileRadii, look);
         slab.setRim(slabRimRadius(), look);
+        slab.setScreenCurve(glassCurve, glassCurveRect);
+    }
+
+    private float glassCurve;
+    @NonNull private final float[] glassCurveRect = new float[4];
+
+    /**
+     * Curves the picture behind this widget's glass by {@code bend} over {@code rect}, in the
+     * widget's own px, as a screen effect curves what stands on it; 0 for a flat one. Kept across
+     * a re-dress.
+     */
+    protected final void curveGlass(float bend, @NonNull float[] rect) {
+        glassCurve = bend;
+        System.arraycopy(rect, 0, glassCurveRect, 0, 4);
+        if (slab != null) slab.setScreenCurve(bend, glassCurveRect);
     }
 
     /** The card's ground's own corner: the card's, or square while the tiles cut it. */

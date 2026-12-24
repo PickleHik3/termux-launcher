@@ -44,7 +44,7 @@ public class AppDrawerSettlesKeyboardMoveTest {
         FrameLayout stack = new FrameLayout(activity);
         root.addView(stack, new FrameLayout.LayoutParams(400, 800));
         dock = new View(activity);
-        dock.setId(R.id.accessory_surface_host);
+        dock.setId(R.id.control_bar);
         stack.addView(dock, new FrameLayout.LayoutParams(400, 120));
         layOut();
         host = new FakeAppDrawerHost(activity, null);
@@ -60,11 +60,7 @@ public class AppDrawerSettlesKeyboardMoveTest {
     }
 
     private boolean capture() {
-        return ReflectionHelpers.callInstanceMethod(controller, "captureGeometry",
-            ReflectionHelpers.ClassParameter.from(AppDrawerGestureArbiter.Pull.class,
-                AppDrawerGestureArbiter.Pull.DOWN),
-            ReflectionHelpers.ClassParameter.from(AppDrawerPullGeometry.Seed.class,
-                AppDrawerPullGeometry.Seed.DOCK));
+        return ReflectionHelpers.callInstanceMethod(controller, "captureGeometry");
     }
 
     /**

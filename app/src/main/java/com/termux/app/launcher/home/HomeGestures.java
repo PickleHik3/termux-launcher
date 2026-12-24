@@ -70,7 +70,7 @@ public final class HomeGestures {
          * Terminal page. The stored value keeps its old name.
          */
         TERMINAL("terminal", false),
-        /** Opens a terminal as a Float on the Home page in view, as Home's long-press Terminal does. */
+        /** Opens a terminal as a Float on the Home page in view, as Float terminal on Home's menu does. */
         FLOATING_TERMINAL("floating_terminal", false),
         /** Opens the app picked for this gesture. */
         APP("app", false);
@@ -186,6 +186,16 @@ public final class HomeGestures {
         float dx = x - previousX;
         float dy = y - previousY;
         return dx * dx + dy * dy <= slopPx * slopPx;
+    }
+
+    /**
+     * Whether two fingers that started {@code startSpan} apart and are now {@code span} apart
+     * have pinched in: closer by at least {@code commitPx} and by at least a quarter of the start.
+     */
+    public static boolean isPinchIn(float startSpan, float span, float commitPx) {
+        if (startSpan <= 0f) return false;
+        float closer = startSpan - span;
+        return closer >= commitPx && span <= startSpan * 0.75f;
     }
 
     /**

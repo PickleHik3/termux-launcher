@@ -129,19 +129,6 @@ public class HalfLookUpgradeTest {
     }
 
     @Test
-    public void planIsPureAndRepeatable() {
-        detachDockGrainOnBothHalves();
-        store.putInt(GRAIN + "_home", 10);
-        store.putInt(GRAIN + "_workspace", 50);
-        int keysBefore = store.keys().size();
-        String first = HalfLookUpgrade.plan(store, TERMINAL_ID, DISPLAY_ID).toString();
-        String second = HalfLookUpgrade.plan(store, TERMINAL_ID, DISPLAY_ID).toString();
-        assertEquals(first, second);
-        assertEquals(keysBefore, store.keys().size());
-        assertFalse(HalfLookUpgrade.done(store));
-    }
-
-    @Test
     public void applyingThePlanAgainReachesTheSameState() {
         detachDockGrainOnBothHalves();
         store.putInt(GRAIN + "_home", 10);

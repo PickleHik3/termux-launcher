@@ -237,16 +237,6 @@ public class WallPagesStoreTest {
     }
 
     @Test
-    public void aRemovedListenerStopsHearing() {
-        WallPagesStore store = new WallPagesStore(new WallPagesStore.MemoryStorage());
-        Recorder rec = new Recorder();
-        store.addListener(rec);
-        store.removeListener(rec);
-        store.replace(WallPagesMigration.seed("home", 0, "home", 1));
-        assertEquals(0, rec.changed);
-    }
-
-    @Test
     public void anAssistantPageRoundTripsThroughMemoryStorage() {
         WallPagesStore.MemoryStorage storage = new WallPagesStore.MemoryStorage();
         WallPages value = WallPagesMigration.seed("home", 0, "home", 2)
@@ -255,6 +245,5 @@ public class WallPagesStoreTest {
         WallPages again = new WallPagesStore(storage).current();
         assertEquals(value, again);
         assertEquals(PageKind.ASSISTANT, again.assistant().kind);
-        assertEquals("Assistant", again.displayName(again.assistant(), null));
     }
 }

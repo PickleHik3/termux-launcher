@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_picker_title">Añadir widget</string>
+    <string name="widget_picker_close">Cerrar el selector de widgets</string>
+    <string name="widget_picker_loading">Cargando widgets…</string>
+    <string name="widget_picker_empty">No hay widgets disponibles</string>
+    <string name="widget_picker_grid_full_title">La cuadrícula está llena</string>
+    <string name="widget_picker_grid_full">Ningún widget cabe en la cuadrícula.</string>
+    <string name="widget_picker_no_room_on_page">No hay sitio en esta página. Mantén pulsado el widget para ponerlo en otra.</string>
+    <string name="widget_picker_card_span">%1$d × %2$d celdas</string>
+    <string name="widget_picker_card_span_minimum">%1$d × %2$d celdas · mínimo %3$d × %4$d</string>
+    <string name="widget_picker_card_description">%1$s, %2$s, mantén pulsado para ponerlo en una página</string>
+    <string name="widget_picker_card_description_too_big">%1$s, %2$s, demasiado grande para esta cuadrícula</string>
+</resources>

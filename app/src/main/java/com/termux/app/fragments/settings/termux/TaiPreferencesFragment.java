@@ -170,7 +170,7 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
         if (!(status instanceof StatusCardPreference)) return;
         TaiRuntimeStatusText.Headline headline = TaiRuntimeStatusText.headline(runtimeStatus);
         ((StatusCardPreference) status).setStatus(getString(headline.label), headline.active);
-        String body = TaiRuntimeStatusText.brief(runtimeStatus);
+        String body = TaiRuntimeStatusText.brief(requireContext(), runtimeStatus);
         if (body.isEmpty()) status.setSummary(R.string.termux_ai_runtime_status_summary);
         else status.setSummary(body);
     }

@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trmx_settings_group_home">Главный экран</string>
+    <string name="trmx_settings_group_home_summary">Страницы, значки, меню приложений, уведомления и страница ИИ</string>
+    <string name="trmx_settings_group_gestures">Жесты</string>
+    <string name="trmx_settings_group_gestures_summary">Свайпы и нажатия на Dock, главном экране и в терминале</string>
+    <string name="trmx_settings_heading_gestures_dock">Dock</string>
+    <string name="trmx_settings_heading_gestures_home">Главный экран</string>
+    <string name="trmx_settings_heading_gestures_workspace">Workspace</string>
+    <string name="trmx_settings_group_workspace">Workspace</string>
+    <string name="trmx_settings_group_workspace_summary">Окна, терминалы и приложения Linux</string>
+    <string name="trmx_settings_group_ai">Функции ИИ</string>
+    <string name="trmx_settings_group_ai_summary">Модели на устройстве, голосовой ввод, чтение вслух и тесты</string>
+    <string name="trmx_settings_group_keyboard">Клавиатура и ввод</string>
+    <string name="trmx_settings_group_keyboard_summary">Клавиатуры, доп. клавиши и голосовой ввод</string>
+    <string name="trmx_settings_group_system">Система</string>
+    <string name="trmx_settings_group_system_summary">Батарея, резервная копия, разрешения, о приложении и обновления</string>
+    <string name="trmx_settings_heading_drawer">Меню приложений и поиск</string>
+    <string name="trmx_settings_heading_notifications">Уведомления</string>
+    <string name="trmx_settings_heading_icons_labels">Значки и подписи</string>
+    <string name="trmx_settings_heading_terminals">Терминалы</string>
+    <string name="trmx_settings_heading_search">Поиск</string>
+    <string name="trmx_settings_heading_cutout">Вырез камеры</string>
+    <string name="trmx_settings_heading_shortcuts">Сочетания клавиш</string>
+    <string name="trmx_settings_bindings_title">Клавиши сочетаний</string>
+    <string name="trmx_settings_bindings_summary">Клавиша после Leader для каждого действия</string>
+    <string name="trmx_settings_bindings_not_bound">Не назначено</string>
+    <string name="trmx_settings_bindings_dropped">%1$s: не назначено. %2$s</string>
+    <string name="trmx_settings_bindings_press">Нажмите клавишу, которая пойдёт после %1$s</string>
+    <string name="trmx_settings_bindings_taken">%1$s — это «%2$s». «Заменить» передаст клавишу этому действию, а «%2$s» останется без клавиши.</string>
+    <string name="trmx_settings_bindings_shift">Shift</string>
+    <string name="trmx_settings_bindings_replace">Заменить</string>
+    <string name="trmx_settings_bindings_failed">Не удалось сохранить: %1$s</string>
+    <string name="trmx_settings_bindings_clash_row">%1$s — это «%2$s». Не сохранено</string>
+    <string name="trmx_settings_heading_launcher_keyboard">Клавиатура лаунчера</string>
+    <string name="trmx_settings_heading_hardware_keyboard">Внешняя клавиатура</string>
+    <string name="trmx_settings_heading_battery">Батарея и скорость</string>
+    <string name="trmx_settings_heading_app">Это приложение</string>
+    <string name="trmx_settings_heading_home_pages">Страницы главного экрана</string>
+    <string name="trmx_settings_heading_wallpaper">Обои</string>
+    <string name="trmx_settings_heading_windows">Окна</string>
+    <string name="trmx_settings_heading_linux_apps">Приложения Linux</string>
+    <string name="trmx_settings_heading_voice">Голос</string>
+    <string name="trmx_settings_heading_display_input">В приложениях Linux</string>
+    <string name="trmx_settings_drawer_title">Меню приложений</string>
+    <string name="trmx_settings_drawer_summary">Категории и порядок приложений</string>
+    <string name="trmx_settings_clipboard_summary">Что программы могут читать из буфера обмена</string>
+    <string name="trmx_settings_custom_layout_summary">Клавиши и свайпы по ним</string>
+    <string name="trmx_settings_layouts_summary">Раскладки, между которыми вы переключаетесь</string>
+    <string name="trmx_settings_voice_summary">Говорить вместо набора</string>
+    <string name="trmx_settings_hardware_summary">Работа Trmx с подключённой клавиатурой</string>
+    <string name="trmx_settings_linux_setup_summary">Установить всё нужное для приложений Linux</string>
+    <string name="trmx_settings_desktops_summary">Полноценные рабочие столы в окне</string>
+    <string name="trmx_settings_linux_apps_summary">Масштаб и настройки для отдельных приложений</string>
+    <string name="trmx_settings_history_summary">Уведомления, доступные оболочке</string>
+    <string name="trmx_settings_permissions_summary">Shizuku, root, Termux:API и доступы Android</string>
+    <string name="trmx_settings_fonts_summary">Шрифт терминалов</string>
+    <string name="trmx_settings_tool_colours_summary">Цвета для программ со своей темой</string>
+    <string name="trmx_settings_graphics_summary">Быстрая графика для приложений Linux</string>
+    <string name="trmx_settings_on_device_ai_summary">Модели, среда, локальный API и чтение вслух</string>
+    <string name="trmx_settings_keyboard_style_summary">Тема, цвета клавиш и шрифт</string>
+    <string name="trmx_settings_display_input_summary">Клавиатура и касания в приложении Linux</string>
+    <string name="trmx_settings_icon_pack_title">Набор значков</string>
+    <string name="trmx_settings_icon_pack_summary">Выбирается вместе с остальным оформлением</string>
+    <string name="trmx_settings_keyboard_size_title">Высота и расстояние между клавишами</string>
+    <string name="trmx_settings_keyboard_size_summary">Подгоните размер прямо на экране</string>
+    <string-array name="trmx_settings_use_as_labels">
+        <item>Главный экран</item>
+        <item>Главный экран с терминалом</item>
+        <item>Терминал</item>
+    </string-array>
+    <string-array name="trmx_settings_dock_swipe_direction_labels">
+        <item>Естественно</item>
+        <item>По направлению</item>
+    </string-array>
+    <string-array name="trmx_settings_workspaces_place_labels">
+        <item>Под главным экраном</item>
+        <item>Рядом с главным экраном</item>
+    </string-array>
+    <string-array name="trmx_settings_input_method_labels">
+        <item>Trmx</item>
+        <item>Телефона</item>
+        <item>Нет</item>
+    </string-array>
+    <string-array name="trmx_settings_label_size_labels">
+        <item>Мелкие</item>
+        <item>По умолчанию</item>
+        <item>Крупные</item>
+    </string-array>
+    <string-array name="trmx_settings_folders_labels">
+        <item>Компактно</item>
+        <item>По умолчанию</item>
+        <item>Свободно</item>
+    </string-array>
+    <string-array name="trmx_settings_bell_labels">
+        <item>Вибрация</item>
+        <item>Сигнал</item>
+        <item>Ничего</item>
+    </string-array>
+    <string-array name="trmx_settings_cutout_labels">
+        <item>Автоматически</item>
+        <item>Своё</item>
+    </string-array>
+    <string-array name="trmx_settings_keyboard_layout_labels">
+        <item>QWERTY</item>
+        <item>QWERTZ</item>
+        <item>AZERTY</item>
+        <item>Dvorak</item>
+        <item>Colemak</item>
+        <item>Своя</item>
+    </string-array>
+    <string-array name="trmx_settings_animation_speed_labels">
+        <item>Медленнее</item>
+        <item>Обычный</item>
+        <item>Быстрее</item>
+        <item>Выкл.</item>
+    </string-array>
+    <string name="trmx_settings_search_hint">Поиск в настройках</string>
+    <string name="trmx_settings_edit_summary">Изменить вид главного экрана и окон</string>
+    <string name="trmx_settings_changed_row_title">Изменённые настройки</string>
+    <string name="trmx_settings_changed_row_summary">Что отличается от значений по умолчанию, и сброс</string>
+    <string name="trmx_settings_changed_none">Все настройки по умолчанию</string>
+    <plurals name="trmx_settings_changed_count">
+        <item quantity="one">%d настройка отличается от значения по умолчанию</item>
+        <item quantity="few">%d настройки отличаются от значений по умолчанию</item>
+        <item quantity="many">%d настроек отличаются от значений по умолчанию</item>
+        <item quantity="other">%d настройки отличаются от значений по умолчанию</item>
+    </plurals>
+    <string name="trmx_settings_changed_value">%1$s, по умолчанию %2$s</string>
+    <string name="trmx_settings_reset">Сбросить</string>
+    <string name="trmx_settings_reset_done">%1$s: снова %2$s</string>
+    <string name="trmx_settings_copy_as_config">Скопировать как конфигурацию</string>
+    <string name="trmx_settings_copied">Скопировано: %1$s</string>
+    <string name="trmx_settings_on">Вкл.</string>
+    <string name="trmx_settings_off">Выкл.</string>
+    <string name="trmx_settings_home_off">Главный экран выключен</string>
+    <string name="trmx_settings_home_off_change">Сменить</string>
+    <string name="trmx_settings_home_off_note">%1$s · Главный экран выключен</string>
+</resources>

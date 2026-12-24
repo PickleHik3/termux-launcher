@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="folder_popup_rename_action">Renommer le dossier</string>
+    <string name="folder_popup_settings_description">Paramètres du dossier</string>
+</resources>

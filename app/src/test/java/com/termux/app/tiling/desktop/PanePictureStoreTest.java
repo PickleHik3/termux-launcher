@@ -38,15 +38,6 @@ public class PanePictureStoreTest {
     }
 
     @Test
-    public void pongsFullColumnFitsAboutSeventeen() {
-        // 1038x1900 at a quarter: 260x475x4 bytes.
-        int full = 260 * 475 * 4;
-        PanePictureStore<Pic> s = store(PanePictureStore.BUDGET_BYTES);
-        for (long id = 1; id <= 30; id++) s.put(id, 1, new Pic(full), 1);
-        assertEquals(PanePictureStore.BUDGET_BYTES / full, s.count());
-    }
-
-    @Test
     public void evictsFarthestPlacesFirstThenLeastRecentlyLeft() {
         PanePictureStore<Pic> s = store(300);
         s.put(1, 1, new Pic(100), 1);

@@ -72,40 +72,6 @@ public class PaneRimBorderTest {
         return false;
     }
 
-    @Test
-    public void aLonePaneFrameNoLongerUsesTheActiveColour() {
-        Activity activity = activity();
-        PaneBorderStyle.Palette palette = PaneRim.palette(activity);
-        for (boolean glass : new boolean[] {false, true}) {
-            FrameLayout frame = new FrameLayout(activity);
-            new PaneRim().apply(frame, glass, RADIUS,
-                PaneBorderStyle.decide(1, true, false, palette), null);
-            assertFalse("glass=" + glass, hasColour(draw(frame), palette.focus));
-        }
-    }
-
-    @Test
-    public void theFocusedPaneOfASplitWearsTheActiveColour() {
-        Activity activity = activity();
-        PaneBorderStyle.Palette palette = PaneRim.palette(activity);
-        // Plain only: the lit glass rim shades its tint, so its pixels are not exact.
-        FrameLayout frame = new FrameLayout(activity);
-        new PaneRim().apply(frame, false, RADIUS,
-            PaneBorderStyle.decide(2, true, false, palette), null);
-        assertTrue(hasColour(draw(frame), palette.focus));
-    }
-
-    @Test
-    public void aPaneAskingForAttentionWearsTheAttentionColour() {
-        Activity activity = activity();
-        PaneBorderStyle.Palette palette = PaneRim.palette(activity);
-        FrameLayout frame = new FrameLayout(activity);
-        new PaneRim().apply(frame, false, RADIUS,
-            PaneBorderStyle.decide(1, true, true, palette), null);
-        assertTrue(hasColour(draw(frame), palette.attention));
-        assertFalse(palette.attention == palette.focus);
-    }
-
     /** A colour no theme role resolves to, standing in for the glass's gradient rim. */
     private static final int GLASS_RIM = 0xFFFF00FF;
 
@@ -135,19 +101,9 @@ public class PaneRimBorderTest {
         assertTrue("an outline, not white", (outlineLine(activity) & 0xFFFFFF) != 0xFFFFFF);
         for (boolean glass : new boolean[] {false, true}) {
             FrameLayout frame = new FrameLayout(activity);
-            new PaneRim().apply(frame, glass, RADIUS, PaneBorderStyle.lone(), new Style(true));
+            new PaneRim().apply(frame, glass, RADIUS, new Style(true));
             assertIsTheLine(draw(frame), activity, "glass=" + glass);
         }
-    }
-
-    @Test
-    public void theLoneHostLineIsTheSameLine() {
-        Activity activity = activity();
-        Drawable line = PaneRim.openingLine(activity, RADIUS);
-        line.setBounds(0, 0, SIZE, SIZE);
-        Bitmap bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
-        line.draw(new Canvas(bitmap));
-        assertIsTheLine(bitmap, activity, "host");
     }
 
     @Test
@@ -158,7 +114,7 @@ public class PaneRimBorderTest {
             Activity night = activity();
             nightOutline = outlineLine(night);
             FrameLayout frame = new FrameLayout(night);
-            new PaneRim().apply(frame, true, RADIUS, PaneBorderStyle.lone(), new Style(true));
+            new PaneRim().apply(frame, true, RADIUS, new Style(true));
             assertIsTheLine(draw(frame), night, "night");
         } finally {
             RuntimeEnvironment.setQualifiers("+notnight");
@@ -171,7 +127,7 @@ public class PaneRimBorderTest {
     public void floatingCardsKeepTheGlassRim() {
         Activity activity = activity();
         FrameLayout frame = new FrameLayout(activity);
-        new PaneRim().apply(frame, true, RADIUS, PaneBorderStyle.lone(), new Style(false));
+        new PaneRim().apply(frame, true, RADIUS, new Style(false));
         assertTrue(hasColour(draw(frame), GLASS_RIM));
     }
 
@@ -180,12 +136,12 @@ public class PaneRimBorderTest {
         Activity activity = activity();
         FrameLayout frame = new FrameLayout(activity);
         PaneRim rim = new PaneRim();
-        rim.apply(frame, true, RADIUS, PaneBorderStyle.lone(), new Style(true));
+        rim.apply(frame, true, RADIUS, new Style(true));
         Drawable docked = frame.getForeground();
-        rim.apply(frame, true, RADIUS, PaneBorderStyle.lone(), new Style(false));
+        rim.apply(frame, true, RADIUS, new Style(false));
         assertTrue("Floating brings the glass rim back", hasColour(draw(frame), GLASS_RIM));
         assertNotSame(docked, frame.getForeground());
-        rim.apply(frame, true, RADIUS, PaneBorderStyle.lone(), new Style(true));
+        rim.apply(frame, true, RADIUS, new Style(true));
         assertFalse("and Docked takes it away again", hasColour(draw(frame), GLASS_RIM));
     }
 
@@ -228,7 +184,7 @@ public class PaneRimBorderTest {
         Activity activity = activity();
         FakeSlab slab = new FakeSlab(activity, true);
         FrameLayout frame = frameWith(activity, slab);
-        new PaneRim().apply(frame, true, RADIUS, PaneBorderStyle.lone(), new Style(false));
+        new PaneRim().apply(frame, true, RADIUS, new Style(false));
         Bitmap drawn = draw(frame);
         assertFalse(hasColour(drawn, GLASS_RIM));
         assertFalse("not the fallback line either", hasColour(drawn, outlineLine(activity)));
@@ -250,12 +206,12 @@ public class PaneRimBorderTest {
 
         // A slab that never drew its edge keeps the rim from the first draw.
         FrameLayout plainSlab = frameWith(activity, new FakeSlab(activity, false));
-        new PaneRim().apply(plainSlab, true, RADIUS, PaneBorderStyle.lone(), new Style(false));
+        new PaneRim().apply(plainSlab, true, RADIUS, new Style(false));
         assertTrue(hasColour(draw(plainSlab), GLASS_RIM));
 
         // A frame that is not glass has no program under it and keeps its line, slab or none.
         FrameLayout plain = frameWith(activity, new FakeSlab(activity, true));
-        new PaneRim().apply(plain, false, RADIUS, PaneBorderStyle.lone(), new Style(false));
+        new PaneRim().apply(plain, false, RADIUS, new Style(false));
         assertTrue(hasColour(draw(plain), GLASS_RIM));
     }
 
@@ -264,33 +220,19 @@ public class PaneRimBorderTest {
         Activity activity = activity();
         // The Docked insert's opening line is the insert's, not the glass's rim, and stays.
         FrameLayout opening = frameWith(activity, new FakeSlab(activity, true));
-        new PaneRim().apply(opening, true, RADIUS, PaneBorderStyle.lone(), new Style(true));
+        new PaneRim().apply(opening, true, RADIUS, new Style(true));
         assertIsTheLine(draw(opening), activity, "opening line");
         // A docked pane (paneDocked) wears its divider edges, not the shared rim, whatever the
         // slab does.
         Style docked = new Style(false, true);
         FrameLayout dockedFrame = frameWith(activity, new FakeSlab(activity, true));
-        new PaneRim().apply(dockedFrame, true, RADIUS, PaneBorderStyle.lone(), docked);
+        new PaneRim().apply(dockedFrame, true, RADIUS, docked);
         assertTrue(dockedFrame.getForeground() instanceof PaneDividerEdges);
         assertEquals("the shared rim was never asked for", 0, docked.rimsBuilt);
     }
 
-    @Test
-    public void theFocusedPaneStillWearsTheActiveColourOverARefractingSlab() {
-        Activity activity = activity();
-        PaneBorderStyle.Palette palette = PaneRim.palette(activity);
-        FakeSlab slab = new FakeSlab(activity, true);
-        FrameLayout frame = frameWith(activity, slab);
-        new PaneRim().apply(frame, true, RADIUS,
-            PaneBorderStyle.decide(2, true, false, palette), new Style(false));
-        assertTrue("focus draws its own border, never yielding to the slab",
-            frame.getForeground() instanceof com.termux.app.GlassRimDrawable);
-        assertTrue(PaneRim.slabEdgeOf(frame) == slab);
-        assertTrue(PaneRim.slabEdgeOf(new FrameLayout(activity)) == null);
-    }
-
     /** A glass style whose shared rim is {@link #GLASS_RIM}, Docked or Floating. */
-    private static final class Style implements PaneSurfaceStyle {
+    static final class Style implements PaneSurfaceStyle {
         private final boolean mOpeningLine;
         private final boolean mDocked;
         /** How many times the shared rim was asked for. */
@@ -335,7 +277,7 @@ public class PaneRimBorderTest {
         Activity activity = activity();
         FrameLayout frame = new FrameLayout(activity);
         PaneRim rim = new PaneRim();
-        rim.apply(frame, false, RADIUS, PaneBorderStyle.lone(), null);
+        rim.apply(frame, false, RADIUS, null);
         assertNotNull(frame.getForeground());
         rim.clear(frame);
         assertEquals(null, frame.getForeground());

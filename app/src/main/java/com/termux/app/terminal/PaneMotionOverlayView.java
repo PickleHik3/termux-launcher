@@ -288,6 +288,14 @@ public final class PaneMotionOverlayView extends View {
         requestCursorTrailFrame();
     }
 
+    /**
+     * Stops on the frame showing now and keeps it: a still picture of a trail in flight, for a
+     * sample of one. The next {@link #requestCursorTrailFrame} goes on from it.
+     */
+    public void holdCursorTrailFrame() {
+        stopCursorTrailFrames();
+    }
+
     private void stopCursorTrailFrames() {
         if (mCursorFrameScheduled) {
             Choreographer.getInstance().removeFrameCallback(mFrameCallback);

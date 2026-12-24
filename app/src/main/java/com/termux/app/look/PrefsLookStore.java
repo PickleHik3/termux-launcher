@@ -20,27 +20,15 @@ public final class PrefsLookStore implements LookStore {
             for (Listener listener : listeners) listener.onKeyChanged(key);
         };
 
-    /** What a read asks: the store, or the editing session's draft over it. */
-    private SharedPreferences reads() {
-        return reads(prefs);
-    }
-
-    /** What a read of {@code prefs} asks: the store, or the editing session's draft over it. */
-    @NonNull
-    static SharedPreferences reads(@NonNull SharedPreferences prefs) {
-        SharedPreferences reads = com.termux.shared.settings.preferences.SharedPreferencesPreview.readsFor(prefs);
-        return reads == null ? prefs : reads;
-    }
-
     public PrefsLookStore(@NonNull SharedPreferences prefs) {
         this.prefs = prefs;
-        com.termux.shared.settings.preferences.PreferenceDraft.listen(prefs, prefsListener);
+        prefs.registerOnSharedPreferenceChangeListener(prefsListener);
     }
 
     @Override
     public int getInt(@NonNull String key, int defaultValue) {
         try {
-            return reads().getInt(key, defaultValue);
+            return prefs.getInt(key, defaultValue);
         } catch (ClassCastException e) {
             return defaultValue;
         }
@@ -49,7 +37,7 @@ public final class PrefsLookStore implements LookStore {
     @Override
     public boolean getBoolean(@NonNull String key, boolean defaultValue) {
         try {
-            return reads().getBoolean(key, defaultValue);
+            return prefs.getBoolean(key, defaultValue);
         } catch (ClassCastException e) {
             return defaultValue;
         }
@@ -59,7 +47,7 @@ public final class PrefsLookStore implements LookStore {
     @Override
     public String getString(@NonNull String key, @NonNull String defaultValue) {
         try {
-            String value = reads().getString(key, defaultValue);
+            String value = prefs.getString(key, defaultValue);
             return value == null ? defaultValue : value;
         } catch (ClassCastException e) {
             return defaultValue;
@@ -67,7 +55,7 @@ public final class PrefsLookStore implements LookStore {
     }
 
     @Override
-    public boolean has(@NonNull String key) { return reads().contains(key); }
+    public boolean has(@NonNull String key) { return prefs.contains(key); }
 
     @Override
     public void putInt(@NonNull String key, int value) { prefs.edit().putInt(key, value).apply(); }

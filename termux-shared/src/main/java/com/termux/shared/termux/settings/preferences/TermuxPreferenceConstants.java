@@ -447,13 +447,6 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_APP_NOTIFICATION_HISTORY_MASK_CODES = true;
 
         /**
-         * Defines the key for the optional dynamic "most used apps" dock page.
-         */
-        public static final String KEY_APP_LAUNCHER_MOST_USED_PAGE = "app_launcher_most_used_page";
-
-        public static final boolean DEFAULT_APP_LAUNCHER_MOST_USED_PAGE = false;
-
-        /**
          * Defines the key for app launcher bar height scale.
          */
         public static final String KEY_APP_LAUNCHER_BAR_HEIGHT = "app_launcher_bar_height";
@@ -768,8 +761,9 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_STATUS_WIDGET_FONT_TOGGLE = false;
 
         /**
-         * The order the status bar's row draws its items in: a comma list of item keys
-         * ({@code StatusRowOrder}). Empty, the default, is the shipped order.
+         * The order the status bar's row draws its items in: a comma list of item keys.
+         * Empty, the default, is the shipped order. Read by nothing since the row went; kept for the
+         * migrations and the appearance reset.
          */
         public static final String KEY_STATUS_ROW_ORDER = "status_row_order";
         public static final String DEFAULT_STATUS_ROW_ORDER = "";
@@ -778,7 +772,7 @@ public final class TermuxPreferenceConstants {
          * How the status bar marks the pages: {@link #PAGE_BAR_LOOK_GLYPHS} (the window chips) or
          * {@link #PAGE_BAR_LOOK_MARKS} (a line of marks, one per page). One global value. Absent
          * reads Glyphs, which is what every existing install keeps; a new install is written Marks
-         * by the shipped-defaults step ({@code PageBarLook} in the app).
+         * by the shipped-defaults step.
          */
         public static final String KEY_PAGE_BAR_LOOK = "page_bar_look";
         public static final String PAGE_BAR_LOOK_GLYPHS = "glyphs";
@@ -789,7 +783,7 @@ public final class TermuxPreferenceConstants {
          * Where the status bar stands: {@link #STATUS_PLACE_STRIP} (its own strip) or
          * {@link #STATUS_PLACE_PANE} (a thin row inside the top pane). One global value; absent
          * reads the strip, which an existing install keeps. A new install, and the appearance
-         * reset, write the pane ({@code adoptShippedSurfaceDefaults}; {@code StatusPlace}).
+         * reset, write the pane ({@code adoptShippedSurfaceDefaults}).
          */
         public static final String KEY_STATUS_PLACE = "status_place";
         public static final String STATUS_PLACE_STRIP = "strip";
@@ -908,6 +902,14 @@ public final class TermuxPreferenceConstants {
         /** Retro terminal effect id (none, crt, crt_green, crt_amber, crt_material, tft, starfield). Global, API 33+. */
         public static final String KEY_TERMINAL_RETRO_EFFECT = "terminal_retro_effect";
         public static final String DEFAULT_TERMINAL_RETRO_EFFECT = "none";
+
+        /** How much of the terminal effect is drawn, 0 to 100; 50 is the look as designed. */
+        public static final String KEY_TERMINAL_RETRO_STRENGTH = "terminal_retro_strength";
+        public static final int DEFAULT_VALUE_TERMINAL_RETRO_STRENGTH = 50;
+
+        /** How far a CRT effect bends the terminal's picture, 0 (flat) to 100. */
+        public static final String KEY_TERMINAL_RETRO_CURVE = "terminal_retro_curve";
+        public static final int DEFAULT_VALUE_TERMINAL_RETRO_CURVE = 35;
 
         /**
          * Engine for panes opened from now on: standard or ghostty. Standard for every install, new
@@ -1618,6 +1620,13 @@ public final class TermuxPreferenceConstants {
          */
         public static final String KEY_TRMX_BAR_RAIL_SIDE = "terl_bar_rail_side";
 
+        /** How big the side Dock stands in landscape, in percent of its own size: everything on it, and its width. */
+        public static final String KEY_TRMX_BAR_RAIL_SIZE = "terl_bar_rail_size";
+        public static final int MIN_TRMX_BAR_RAIL_SIZE = 60;
+        public static final int MAX_TRMX_BAR_RAIL_SIZE = 150;
+        public static final int STEP_TRMX_BAR_RAIL_SIZE = 5;
+        public static final int DEFAULT_VALUE_TRMX_BAR_RAIL_SIZE = 100;
+
         /**
          * The edge Home's A–Z letters once stood along ({@code home.az_edge}, retired: the A-Z item
          * of Home's Dock layout says where the letters stand). Read once by {@code AzEdgeMigration}
@@ -1674,6 +1683,26 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TRMX_DOCK_SWIPE_NAVIGATES = "terl_dock_swipe_navigates";
         public static final boolean DEFAULT_VALUE_TRMX_DOCK_SWIPE_NAVIGATES = true;
 
+        /** Holding a Dock button says what it does; off, the hold holds the key itself. */
+        public static final String KEY_TRMX_DOCK_HINTS = "terl_dock_hints";
+        public static final boolean DEFAULT_VALUE_TRMX_DOCK_HINTS = true;
+
+        /**
+         * A small name under each of the Dock's icon buttons. On for a new install; an install from
+         * before it keeps its Dock as it was ({@link #KEY_TRMX_DOCK_NAMES_PINNED}).
+         */
+        public static final String KEY_TRMX_DOCK_NAMES = "terl_dock_names";
+        public static final boolean DEFAULT_VALUE_TRMX_DOCK_NAMES = true;
+        public static final String KEY_TRMX_DOCK_NAMES_PINNED = "terl_dock_names_pinned";
+
+        /**
+         * Whether each Linux app opens in a window of its own and nothing opens beside it unasked. On
+         * for a new install; one from before it keeps its Linux apps tiling ({@link #KEY_LINUX_APPS_ALONE_PINNED}).
+         */
+        public static final String KEY_LINUX_APPS_ALONE = "linux_apps_alone";
+        public static final boolean DEFAULT_VALUE_LINUX_APPS_ALONE = true;
+        public static final String KEY_LINUX_APPS_ALONE_PINNED = "linux_apps_alone_pinned";
+
         /**
          * Which way a swipe on the Dock moves (2026-12-12): {@link #TRMX_DOCK_SWIPE_NATURAL} moves the
          * screen with the finger, as Home's pages turn (a swipe left brings the window on the right);
@@ -1697,11 +1726,11 @@ public final class TermuxPreferenceConstants {
 
         /**
          * How big the dock's app icons are, in percent of their own size: 100, the default, is
-         * today's look; the dock holds a bigger one to what its row fits.
+         * today's look. The dock holds a bigger one to what fits, so the most is as big as fits.
          */
         public static final String KEY_TRMX_BAR_APP_ICON_SIZE = "terl_bar_app_icon_size";
         public static final int MIN_TRMX_BAR_APP_ICON_SIZE = 70;
-        public static final int MAX_TRMX_BAR_APP_ICON_SIZE = 150;
+        public static final int MAX_TRMX_BAR_APP_ICON_SIZE = 200;
         public static final int DEFAULT_VALUE_TRMX_BAR_APP_ICON_SIZE = 100;
 
         /**
@@ -1712,13 +1741,6 @@ public final class TermuxPreferenceConstants {
         public static final int MIN_TRMX_BAR_APP_GAP = -1;
         public static final int MAX_TRMX_BAR_APP_GAP = 32;
         public static final int DEFAULT_VALUE_TRMX_BAR_APP_GAP = -1;
-
-        /**
-         * Whether the Dock's Apps item, made more than one line tall, shows a row of apps a line
-         * (true, the default and today's look) or one row of bigger icons.
-         */
-        public static final String KEY_TRMX_BAR_APP_ROWS = "terl_bar_app_rows";
-        public static final boolean DEFAULT_VALUE_TRMX_BAR_APP_ROWS = true;
 
         /**
          * Where status stands (#492): "dock" (its top row, the default and today's look), "top"
@@ -1786,13 +1808,18 @@ public final class TermuxPreferenceConstants {
         /** No title bars at all: keys and Overview move, tab and close panes. */
         public static final String TRMX_WINDOWS_TITLE_BAR_OFF = "off";
         /**
-         * Whether a window of one tile keeps the frame and title bar a split wears. Off (the
+         * Whether a terminal alone in its window keeps the frame and title bar a split wears. Off (the
          * default) leaves it bare, edge to edge; existing installs are pinned on ({@code PaneLookPin}).
          */
         public static final String KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE = "terl_windows_frame_single_pane";
         public static final boolean DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_PANE = false;
         /** Set once an existing install has Frame a single pane pinned on, as it looked before. */
         public static final String KEY_TRMX_FRAME_SINGLE_PANE_PINNED = "terl_frame_single_pane_pinned";
+        /** {@link #KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE} for a Linux app or the X11 Display alone in its window. */
+        public static final String KEY_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY = "terl_windows_frame_single_display";
+        public static final boolean DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY = false;
+        /** Set once an existing install's Frame a single Display has started as the switch both shared stood. */
+        public static final String KEY_TRMX_FRAME_SINGLE_DISPLAY_PINNED = "terl_frame_single_display_pinned";
         public static final String DEFAULT_VALUE_TRMX_WINDOWS_TITLE_BAR = TRMX_WINDOWS_TITLE_BAR_TOP;
         /** Set once an existing install has its Gap and window Corners pinned to what it wore. */
         public static final String KEY_TRMX_WINDOW_LOOK_PINNED = "terl_window_look_pinned";
@@ -1833,6 +1860,16 @@ public final class TermuxPreferenceConstants {
          */
         public static final java.util.List<String> TRMX_DOCK_CLOCK_FACES = java.util.Collections.unmodifiableList(
             java.util.Arrays.asList("analog", "slab", "flip", "lcd", "led", "minimal"));
+
+        /**
+         * How the Dock's navigation item looks ({@code dock.navigation_look}): four arrows, or one
+         * line. Either leans the way a swipe on the Dock takes you.
+         */
+        public static final String KEY_TRMX_DOCK_NAVIGATION_LOOK = "terl_dock_navigation_look";
+        public static final String TRMX_DOCK_NAVIGATION_ARROWS = "arrows";
+        public static final String TRMX_DOCK_NAVIGATION_LINE = "line";
+        public static final String DEFAULT_VALUE_TRMX_DOCK_NAVIGATION_LOOK = TRMX_DOCK_NAVIGATION_ARROWS;
+
         public static final String TRMX_WORKSPACES_PLACE_BELOW = "below";
         public static final String TRMX_WORKSPACES_PLACE_BESIDE = "beside";
         public static final String DEFAULT_VALUE_TRMX_WORKSPACES_PLACE = TRMX_WORKSPACES_PLACE_BELOW;
@@ -1865,8 +1902,15 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TRMX_TIPS_DONE = "terl_tips_done";
 
         /**
-         * The Low-memory preset switch of Settings → App behavior. On means the preset is applied
-         * and {@link #KEY_LOW_MEMORY_PRESET_SNAPSHOT} holds what it replaced.
+         * The Dock buttons' cues already shown (Fit panes, Auto tile, navigation, the trackpad: what
+         * the button changed, played on it once), as cue names separated by commas. Tips in Settings
+         * clears it.
+         */
+        public static final String KEY_TRMX_DOCK_CUES_SHOWN = "trmx_dock_cues_shown";
+
+        /**
+         * Low memory of Settings › System › Effects was picked, and keeps the glass from following
+         * what moves. {@link #KEY_LOW_MEMORY_PRESET_SNAPSHOT} holds what it replaced.
          */
         public static final String KEY_LOW_MEMORY_PRESET = "low_memory_preset";
         public static final boolean DEFAULT_VALUE_LOW_MEMORY_PRESET = false;
@@ -1891,14 +1935,6 @@ public final class TermuxPreferenceConstants {
          */
         public static final String KEY_LIVE_BLUR = "live_blur";
         public static final boolean DEFAULT_VALUE_LIVE_BLUR = false;
-
-        /**
-         * Live windows while swiping: the windows beside the one in front are kept ready and
-         * slide in live as the wall is dragged between windows. Off, a swipe shows them only
-         * once it lands.
-         */
-        public static final String KEY_LIVE_WINDOWS_WHILE_SWIPING = "live_windows_while_swiping";
-        public static final boolean DEFAULT_VALUE_LIVE_WINDOWS_WHILE_SWIPING = true;
 
         /**
          * How far the wallpaper is bent under a glass rim, in dp of displacement. The three
@@ -2459,13 +2495,8 @@ public final class TermuxPreferenceConstants {
 
         public static final boolean DEFAULT_VALUE_MOTION_LOG_ENABLED = false;
 
-        /**
-         * How Home's page bar draws its glass, a developer switch on no settings page
-         * ({@code launcherctl pagebar-glass concave|well}): "concave" or "well".
-         */
+        /** How v1's Home page bar drew its glass; the upgrade drops it. */
         public static final String KEY_PAGE_BAR_GLASS_STYLE = "page_bar_glass_style";
-
-        public static final String DEFAULT_VALUE_PAGE_BAR_GLASS_STYLE = "concave";
 
         /*
          * There is no key for the launcher chrome's colour source any more. It was a second name

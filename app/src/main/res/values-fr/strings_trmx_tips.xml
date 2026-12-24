@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tips_full_screen">Plein écran · glissez depuis le bas pour la barre</string>
+    <string name="tips_navigation">Glissez pour parcourir · maintenez une fenêtre pour la déplacer</string>
+    <string name="tips_button_hold">Maintenez un bouton du Dock pour voir ce qu’il fait.</string>
+    <string name="tips_mark_slide">Glissez le long des repères pour passer de l’un à l’autre.</string>
+    <string name="tips_home_hold">Maintenez un endroit vide de l’accueil pour son menu : modifier l’accueil, ajouter un widget, changer le fond d’écran ou ouvrir un terminal flottant.</string>
+    <string name="tips_dismiss">Masquer l’astuce</string>
+    <string name="tips_settings_title">Astuces</string>
+    <string name="tips_settings_summary">Réafficher les astuces sur l’accueil et dans le Dock</string>
+    <string name="tips_settings_done">Les astuces réapparaîtront</string>
+</resources>

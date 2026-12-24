@@ -23,7 +23,8 @@ import com.termux.R;
  *
  * <p>It draws the Wallpaper tint whole ({@link GroundStripView#drawUnder}), windows included, so
  * it belongs on glass that stands over the page, never on a surface inside a Workspace window:
- * what is behind a pane is the panes' own look's to decide. Base chrome in the Floating style lays
+ * what is behind a pane is the panes' own look's to decide. (The arcs painted outside a window's
+ * rounded corners stand on the page, so they draw it.) Base chrome in the Floating style lays
  * none of a Workspace's tint ({@link #setChrome}).</p>
  *
  * <p>Every draw reads the strip's bands where the glass stands now, over its bounds; the strip
@@ -45,6 +46,8 @@ public final class GroundUnderGlass extends Drawable {
     @NonNull private final String mTag;
     @Nullable private GroundStripView mStrip;
     private boolean mCarried;
+    /** {@link #belowOnly}. */
+    private boolean mBelowOnly;
     /** Base chrome in the Floating style: it lays no Workspace tint ({@link #setChrome}). */
     private boolean mChrome;
     private int mAlpha = 255;
@@ -80,6 +83,17 @@ public final class GroundUnderGlass extends Drawable {
     public GroundUnderGlass(@NonNull String tag) {
         mFixedHost = null;
         mTag = tag;
+    }
+
+    /**
+     * The layer over a Live picture, which holds the strip already: only the colour of a Linux
+     * window's keyboard ({@link GroundStripView#setBelow}), as a glass on a stored frame lays it.
+     */
+    @NonNull
+    static GroundUnderGlass belowOnly(@NonNull String tag) {
+        GroundUnderGlass ground = new GroundUnderGlass(tag);
+        ground.mBelowOnly = true;
+        return ground;
     }
 
     /** The view this ground is drawn in, or null while it is not on one. */
@@ -150,6 +164,12 @@ public final class GroundUnderGlass extends Drawable {
         mStrip.addRider(this);
     }
 
+    /** Whether the window has a ground showing for this to draw; false while the wall is opaque. */
+    public boolean inSight() {
+        if (mStrip == null) attach();
+        return mStrip != null && mStrip.groundInSight();
+    }
+
     public void detach() {
         if (mStrip != null) mStrip.removeRider(this);
     }
@@ -188,11 +208,14 @@ public final class GroundUnderGlass extends Drawable {
         redraw();
     }
 
-    /** The glass's picture already holds the strip (a Live recording): draw nothing more. */
-    public void setCarried(boolean carried) {
-        if (carried == mCarried) return;
-        mCarried = carried;
-        redraw();
+    /**
+     * Whether this ground covers the glass's own frame whole ({@link GroundStripView#belowHides}):
+     * the frame is not drawn then, or it would show through as a thin line along round corners.
+     */
+    boolean hidesFrame() {
+        View host = host();
+        return GlassGround.ON && !mCarried && mAlpha == 255 && mStrip != null && host != null
+            && mStrip.belowHides(host);
     }
 
     @Override
@@ -204,8 +227,10 @@ public final class GroundUnderGlass extends Drawable {
         if (strip == null || host == null) return;
         Rect bounds = getBounds();
         if (bounds.isEmpty()) return;
-        strip.drawUnder(canvas, host, bounds.left, bounds.top, bounds.right, bounds.bottom,
+        if (mBelowOnly) strip.drawBelowOn(canvas, host, bounds, mAlpha);
+        else strip.drawUnder(canvas, host, bounds.left, bounds.top, bounds.right, bounds.bottom,
             mAlpha, mChrome, mOwnBlurDp, mBendingFrameBlurDp);
+        strip.edgeBelow(canvas, host, mAlpha);
     }
 
     /** A stack's one alpha (a fade, {@link GlassStack#applyStackAlpha}) fades the ground too. */

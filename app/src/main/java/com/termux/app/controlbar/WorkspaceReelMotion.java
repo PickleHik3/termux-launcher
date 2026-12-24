@@ -54,6 +54,12 @@ public final class WorkspaceReelMotion {
         if (jump && !mDragging) mPosition = mTarget;
     }
 
+    /** The screen is under a finger elsewhere: the reel stands {@code stations} off the one in front with it. */
+    public void lean(float stations) {
+        mDragging = true;
+        mPosition = Math.max(0f, Math.min(mCount - 1, mTarget + stations));
+    }
+
     /** A finger went down on the reel: it stops where it is. */
     public void dragStart() {
         mDragging = true;

@@ -15,7 +15,7 @@ picker of 1.x.
 - Hold an empty spot on Home and tap **Edit**.
 - Tap **Edit** in [Overview](Panes_Windows_And_Sessions.md#overview).
 - Press the leader key, then comma (see [Keyboard shortcuts](Keyboard_Shortcuts.md)).
-- **Settings → Keyboard & input → Dock layout** opens it on the Dock's Layout tab, and the Settings
+- **Settings → Keyboard & input → Dock layout** opens Edit Dock, and the Settings
   rows that name a card (**Icon pack**, **Height and key spacing**) open that card.
 - Settings search finds edit mode's controls too.
 
@@ -25,26 +25,28 @@ Holding a widget picks it up where it stands without opening edit mode; see
 ## Find your way
 <!-- asked: how do I move icons around | dragging widgets does nothing | select and drag items -->
 
-- At the top: a live miniature of the desktop, and under it a strip naming the seven things edit
-  mode changes: **Global**, **Wallpaper**, **Home**, **Workspace**, **Dock**, **Status** and
-  **Keyboard**. Tap one to select it.
-- **Tap** anything on the screen to select the smallest thing under your finger. **Drag** it to
-  move it, and use its handles to size it. **Hold** a second thing to add it to the selection. A
-  tap on empty space clears the selection.
-- **Swipe** on empty space to turn the page, as outside edit mode.
-- **Pinch in** for the pages view: every Home page and Workspace over the wallpaper. Drag a page to
-  reorder it, tap **+** to add one, tap a page to go in, hold it for its kind, name and delete.
+- At the top: a live miniature of the desktop, and under it a strip naming the six things edit
+  mode changes: **Global**, **Wallpaper**, **Home**, **Workspace**, **Dock** and **Keyboard**. Tap
+  one to select it; a ring in the miniature shows what its card changes.
+- **Tap** a surface in the miniature to select it: a widget, Home, a window, the Dock or the keyboard.
+  **Drag** a widget to move it, and use its handles to size it. **Hold** a second one to add it to the
+  selection.
+- The miniature is for picking what to change, not for using: apps, buttons and windows in it do
+  nothing, and a swipe does not turn the page. Switch between Home and your Workspaces with the
+  buttons beside it; tap the lit one again for the next page. Its dots show which page you see.
+- To add, move, rename or remove Home pages and Workspaces, use
+  [Overview](Panes_Windows_And_Sessions.md#overview).
 
 ## The bar
 <!-- asked: how do I undo changes in edit mode | I want to cancel my edits | undo revert done -->
 
-One bar, always the same: **Add**, the selection, **Undo**, **Revert** and **Done**.
+One bar, always the same: **Back**, the selection, **Undo**, **Revert** and **Done**.
 
 - The selection names the path, such as `Dock > Esc`. Tap a parent's name to select the parent, or
   tap the selection for a searchable list of everything.
-- **Add** opens one sheet for widgets, apps and pages, opening on what fits the selection.
 - Every change applies at once. **Undo** steps back one change (one slider drag is one step);
-  **Revert** drops everything since edit mode opened.
+  **Revert** drops everything since edit mode opened. Tapped Revert by mistake? **Undo** brings it
+  all back.
 - **Done** shows how many changes you made, and leaves. **Back** asks **Keep your changes?**:
   **Keep**, or **Discard** to put everything back.
 
@@ -74,9 +76,11 @@ See [Look and themes](Look_And_Themes.md).
 <!-- asked: how do I set a new wallpaper | my wallpaper will not save | pick wallpaper photo -->
 
 The wallpaper picker itself: **Photo**, **Video** and **Shader**, your recent picks, Android's own
-picker, and a crop glyph to frame the picture on the live screen. Below it: **Parallax** and
-**Depth effects**. A picked photo, video or shader shows at once and is kept only on **Done**; Back
-puts the old wallpaper back. See [Wallpaper](Wallpaper.md).
+picker, and a crop glyph to frame the picture on the live screen. Below it: **Parallax** and, for a
+photo, **Depth effects**. Video and Shader play only while **Live blur** is on: while it is off,
+their tabs show a **Live blur** row that opens the setting. A picked photo, video or shader shows
+at once and is kept only on **Done**; Back puts the old wallpaper back. See
+[Wallpaper](Wallpaper.md).
 
 ### Home
 <!-- asked: how do I change icon size | home screen grid is wrong | home layout icons -->
@@ -90,37 +94,39 @@ icon or folder on a Home page for its own card.
 
 The windows, in tabs:
 
-- **Pane**: the panes' **Opacity** and **Blur**, the gap between panes, **Rim colour**, the dim on
-  unfocused panes, **Wallpaper tint** (shades the wallpaper between and around windows) and where
-  the titlebar stands.
-- **Terminal**: font, size, colours, cursor and effects, for every terminal. See
-  [Terminal fonts](Terminal_Fonts.md) and [Look and themes](Look_And_Themes.md).
-- **Display**: **Display scaling** for Linux apps' screen, from 30% to 300%. See
-  [The Linux display](X11_Display.md).
+- **Look**: the panes' **Opacity** and **Blur**, **Border colour**, **Wallpaper tint** (shades the
+  wallpaper between and around windows), **Dim other panes** and the **Screen effect**, such as
+  CRT. See [Look and themes](Look_And_Themes.md).
+- **Shape**: **Frame a single terminal** and **Frame a single Display** (a pane alone on the screen
+  keeps its border), **Corner radius**, **Gap between panes**, **Title bar position**, where the
+  **Workspaces** stand and **Fold panes into tabs**.
+- **Terminal**: font, size and cursor, for every terminal. See [Terminal fonts](Terminal_Fonts.md).
+- **Display**: **Display scaling** for Linux apps' screen, from 30% to 300%, **Touch mode** and the
+  keyboard over it. See [The Linux display](X11_Display.md).
 
 ### Dock
-<!-- asked: how do I edit the dock | dock buttons are missing | dock appearance layout -->
+<!-- asked: how do I edit the dock | dock buttons are missing | dock appearance layout | how do I show status items | status readings disappeared -->
 
-**Appearance** (Opacity, Blur and Form) and **Layout** (the Dock's rows, buttons and items). See
-[Arrange the Dock](Dock.md#arrange-the-dock).
+**Edit Dock**, the page for the Dock's rows, buttons and items, then **Opacity**, **Blur**,
+**Form** (**Docked** or **Floating**), **Dock side in landscape** and
+**Dock size in landscape**. See [Arrange the Dock](Dock.md#arrange-the-dock).
 
-### Status
-<!-- asked: how do I show status items | status readings disappeared | status dock items -->
-
-The status readings are items in the Dock; selecting Status shows them on the Dock's Layout tab.
+The status readings are items in the Dock too: **Edit Dock** adds, moves and removes them.
 
 ### Keyboard
 <!-- asked: how do I resize keyboard | keyboard is too tall | keyboard height opacity -->
 
-The launcher keyboard's **Opacity**, **Blur** and **Height**. Its theme and font are under
-**Settings → Keyboard & input → Keyboard style**; see [Keyboard](Keyboard.md).
+**Layout** holds the keyboard's form, **Height**, **Key spacing** and **Key corners**.
+**Appearance** holds **Opacity**, **Blur** and **Keyboard style**, the page for its theme and font.
+While the Dock and the keyboard are both docked they are one sheet and share Opacity and Blur; the
+miniature rings both. See [Keyboard](Keyboard.md).
 
 ## Own values
 <!-- asked: how do I give the dock its own blur | dock follows global look | give dock own blur -->
 
-The Dock, the keyboard and windows can hold their own Opacity and Blur instead of following
-Global. A row's dot shows which: a hollow ring follows Global, a filled dot is the surface's own.
-Tap the dot for **Follow Global**. Sheets, menus and Home widgets always wear the Look.
+The Dock, the keyboard and windows can hold their own Opacity and Blur instead of following Global.
+The mark beside the slider shows which: a link follows Global, a broken link is the surface's own.
+Tap the broken link for **Follow Global**. Sheets, menus and Home widgets always wear the Look.
 
 While you drag Opacity or Blur, a meter beside the slider shows how readable text will be on
 screen. Below readable it turns amber and offers **Dim wallpaper** in one tap. Nothing is blocked.

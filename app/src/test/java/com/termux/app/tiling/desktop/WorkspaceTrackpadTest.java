@@ -12,6 +12,10 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalOutput;
+import com.termux.view.TerminalView;
+import com.termux.view.TerminalViewClient;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -42,6 +46,7 @@ public class WorkspaceTrackpadTest {
     private WorkspaceTrackpad trackpad;
     private WorkspaceCursor cursor;
     private boolean pickUpTakes = true;
+    @Nullable private View content;
 
     @Before public void setUp() {
         cursor = new WorkspaceCursor(RuntimeEnvironment.getApplication());
@@ -84,6 +89,56 @@ public class WorkspaceTrackpadTest {
         trackpad.button(TrackpadGesture.LEFT, false, 116L);
 
         assertEquals(Arrays.asList("press 1"), calls);
+    }
+
+    /** On a bent picture the click goes to the cell that shows under the cursor, as a finger's does. */
+    @Test public void aClickOnABentTerminalPressesTheCellShownThere() {
+        java.io.ByteArrayOutputStream written = new java.io.ByteArrayOutputStream();
+        TerminalView terminal = new TerminalView(RuntimeEnvironment.getApplication(), null);
+        terminal.setTerminalViewClient((TerminalViewClient) java.lang.reflect.Proxy.newProxyInstance(
+            TerminalViewClient.class.getClassLoader(), new Class<?>[] {TerminalViewClient.class},
+            (proxy, method, args) -> method.getReturnType() == boolean.class ? (Object) false
+                : method.getReturnType() == int.class ? (Object) 0 : null));
+        terminal.setTextSize(24);
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class)
+            .setup().get();
+        activity.setContentView(terminal);
+        terminal.layout(0, 0, 400, 1000);
+        terminal.mEmulator = new TerminalEmulator(new TerminalOutput() {
+            @Override public void write(byte[] data, int offset, int count) { written.write(data, offset, count); }
+            @Override public void titleChanged(String oldTitle, String newTitle) { }
+            @Override public void onCopyTextToClipboard(String text) { }
+            @Override public void onPasteTextFromClipboard() { }
+            @Override public void onBell() { }
+            @Override public void onColorsChanged() { }
+        }, false, 25, 30, 14, 28, 100, null);
+        byte[] mouse = "\u001b[?1000h\u001b[?1006h".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        terminal.mEmulator.append(mouse, mouse.length);
+        int[] shownAt = {200, 500};
+        TerminalView.PictureMap map = new TerminalView.PictureMap() {
+            @Override public void shown(@NonNull float[] point) { }
+            @Override public void source(@NonNull float[] point) {
+                assertEquals(40f, point[0], 0f);
+                assertEquals(60f, point[1], 0f);
+                point[0] = shownAt[0];
+                point[1] = shownAt[1];
+            }
+        };
+        content = terminal;
+        press(200f, 500f);
+        String flat = written.toString();
+        assertTrue(flat, flat.startsWith("\u001b[<0;"));
+
+        written.reset();
+        terminal.setPictureMap(map);
+        press(40f, 60f);
+        assertEquals("the cell drawn there", flat, written.toString());
+    }
+
+    private void press(float x, float y) {
+        trackpad.warpForTest(x, y);
+        trackpad.button(TrackpadGesture.LEFT, true, 100L);
+        trackpad.button(TrackpadGesture.LEFT, false, 116L);
     }
 
     @Test public void aRightClickOnAPillLiftsItAndTheNextClickPutsItDown() {
@@ -149,7 +204,7 @@ public class WorkspaceTrackpadTest {
         }
 
         @Nullable @Override public View contentOf(long paneId) {
-            return null;
+            return content;
         }
 
         @Override public int headerPartAt(long paneId, float localX) {
@@ -160,10 +215,6 @@ public class WorkspaceTrackpadTest {
             String name = action == MotionEvent.ACTION_DOWN ? "down" : action == MotionEvent.ACTION_MOVE ? "move"
                 : action == MotionEvent.ACTION_UP ? "up" : action == MotionEvent.ACTION_CANCEL ? "cancel" : "?";
             calls.add("touch " + name + " " + Math.round(x) + "," + Math.round(y));
-        }
-
-        @Override public boolean panesTakeTaps() {
-            return false;
         }
 
         @Override public void longPressAt(float x, float y) {

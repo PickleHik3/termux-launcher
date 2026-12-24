@@ -27,34 +27,8 @@ public final class FullScreenCornerPolicy {
         return Math.max(own, screenBottomRadiusPx);
     }
 
-    /**
-     * The radius a frame's top corners wear: the screen's top radius when Full screen puts the
-     * frame's top edge inside that corner's band, else its own.
-     */
-    public static float topCornerRadiusPx(boolean fullScreen, float ownRadiusPx, int frameTopPx,
-                                          float screenTopRadiusPx) {
-        float own = Math.max(0f, ownRadiusPx);
-        if (!fullScreen || screenTopRadiusPx <= 0f) return own;
-        if (frameTopPx >= screenTopRadiusPx) return own;
-        return Math.max(own, screenTopRadiusPx);
-    }
-
     /** Steps along a card's corner arc when {@link #cornerClearGapPx} checks it against the screen's. */
     private static final int ARC_STEPS = 32;
-
-    /**
-     * The gap a Floating card keeps from the screen edge it stands on (top or bottom): its own
-     * outside Full screen; in Full screen, where that edge is the glass's own, the larger of its
-     * own, its side gap (so it floats evenly) and what its corners need to clear the screen's
-     * rounded corner ({@link #cornerClearGapPx}).
-     */
-    public static int floatingEdgeGapPx(boolean fullScreen, int ownGapPx, int sideGapPx,
-                                        float cardRadiusPx, float screenRadiusPx) {
-        int own = Math.max(0, ownGapPx);
-        if (!fullScreen) return own;
-        return Math.max(Math.max(own, Math.max(0, sideGapPx)),
-            cornerClearGapPx(sideGapPx, cardRadiusPx, screenRadiusPx));
-    }
 
     /**
      * The least gap from the screen's edge at which a card standing {@code sideGapPx} in from the
@@ -73,12 +47,23 @@ public final class FullScreenCornerPolicy {
             double x = side + r - r * Math.cos(angle);
             double arcOffset = r - r * Math.sin(angle);
             // The screen's curve is symmetric: as far down from the edge at x as it is in from
-            // the side at that distance (StatusRowKeepOut owns the curve).
-            double screenEdge = com.termux.app.statusbar.StatusRowKeepOut.cornerInsetPx(big,
-                (float) x);
+            // the side at that distance ({@link #cornerInsetPx}).
+            double screenEdge = cornerInsetPx(big, (float) x);
             need = Math.max(need, screenEdge - arcOffset);
         }
         return (int) Math.ceil(need - 1e-3);
+    }
+
+    /**
+     * How far in from the side a screen corner of {@code radiusPx} stands at {@code distancePx}
+     * from the edge it rounds: {@code r - sqrt(r² - (r - y)²)} while {@code y < r}, else nothing.
+     */
+    public static float cornerInsetPx(float radiusPx, float distancePx) {
+        if (radiusPx <= 0f) return 0f;
+        float y = Math.max(0f, distancePx);
+        if (y >= radiusPx) return 0f;
+        float d = radiusPx - y;
+        return radiusPx - (float) Math.sqrt(radiusPx * radiusPx - d * d);
     }
 
     /**

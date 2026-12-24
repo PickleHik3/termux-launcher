@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_already_has_app">Ya está en el Dock</string>
+    <string name="dock_item_removed">Quitado del Dock</string>
+    <string name="dock_item_moved">Movido en el Dock</string>
+    <string name="dock_item_into_folder">Añadida a la carpeta</string>
+    <string name="item_undo_moved_since">No se puede deshacer: se ha movido desde entonces</string>
+    <string name="deck_pin_move_left">Mover a la izquierda</string>
+    <string name="deck_pin_move_right">Mover a la derecha</string>
+    <string name="deck_pin_move_home">Mover a Inicio</string>
+    <string name="deck_pin_remove">Quitar del Dock</string>
+    <string name="control_bar_more_apps">Más apps</string>
+    <string name="control_bar_reel_workspace">Workspace %1$d de %2$d</string>
+</resources>

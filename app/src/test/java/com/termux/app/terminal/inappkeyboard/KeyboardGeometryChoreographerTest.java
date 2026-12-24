@@ -376,12 +376,6 @@ public class KeyboardGeometryChoreographerTest {
     // ---------------------------------------------------------------- system-IME gate
 
     @Test
-    public void aSystemKeyboardRequestRedeliversInsets() {
-        mChoreographer.requestApplyInsets();
-        assertTrue(mSurface.log.contains("requestApplyInsets"));
-    }
-
-    @Test
     public void imeVisibilityProbeOnlyReportsChanges() {
         assertFalse(mChoreographer.lastImeVisible());
         assertTrue(mChoreographer.onImeVisibilityProbed(true));
@@ -400,8 +394,7 @@ public class KeyboardGeometryChoreographerTest {
 
     @NonNull
     private ChromeSpec spec(boolean keyboardShown) {
-        return new ChromeSpec(true, keyboardShown, keyboardShown ? 420 : 0, mSurface.blurEnabled,
-            true, false, 1f, 20);
+        return new ChromeSpec(keyboardShown, keyboardShown ? 420 : 0, mSurface.blurEnabled, 1f, 20);
     }
 
     /** A view whose measured height the test owns, so the memo can be observed. */
@@ -496,7 +489,7 @@ public class KeyboardGeometryChoreographerTest {
             if (viewId == R.id.inapp_keyboard_container) return keyboardContainer;
             if (viewId == R.id.activity_termux_root_view) return gateHost;
             if (viewId == R.id.activity_termux_root_relative_layout) return availableRoot;
-            if (viewId == R.id.accessory_stack_container) return accessoryContainer;
+            if (viewId == R.id.docked_keyboard_host) return accessoryContainer;
             return null;
         }
 

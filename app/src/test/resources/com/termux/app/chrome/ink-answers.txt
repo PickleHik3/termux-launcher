@@ -15,13 +15,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF1D1D21
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 737E8086 fill E7EAEFF7 veil E1EAEFF7 surface FFD7DCE3 ink FF586171 ratio 4.530
-page bar bare glass ground FFD7DCE3 veil E7EAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill E7EAEFF7 veil E7EAEFF7 surface FFD7DCE3 ink FF586171 ratio 4.530
+drawer pill glass ground FFD7DCE3 veil E7EAEFF7 ink FF586171 other D6586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4D1C1B1F fill E7EAEFF7 veil E7EAEFF7 surface FFD7DCE3 ink FF586171 ratio 4.530
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 731C1D22 fill 371B2026 veil 00000000 surface FF1E2024 ink FFBEC7D9 ratio 9.602
-page bar floor glass ground FFD5DAE1 veil E7EAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill E7EAEFF7 veil E7EAEFF7 surface FFD7DCE3 ink FF586171 ratio 4.530
 == dim 00000000 base FF1C1B1F wallpaper FFE8E4DA
 popup 0.3 FFFFFFFF -> FF3A3C3C
 raised 0.3 FFFFFFFF -> FF3A3C3C
@@ -38,13 +36,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF595757
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 737E8086 fill B9EAEFF7 veil A6EAEFF7 surface FFD9DBE0 ink FF586171 ratio 4.507
-page bar bare glass ground FFD9DCE0 veil BAEAEFF7 ink FF586171 other D7586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill BAEAEFF7 veil BAEAEFF7 surface FFD9DCE0 ink FF586171 ratio 4.538
+drawer pill glass ground FFD9DCE0 veil BAEAEFF7 ink FF586171 other D7586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4D1C1B1F fill BAEAEFF7 veil BAEAEFF7 surface FFD9DCE0 ink FF586171 ratio 4.538
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 731C1D22 fill 9F1B2026 veil 841B2026 surface FF525355 ink FFBEC7D9 ratio 4.532
-page bar floor glass ground FFD7DADE veil BAEAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill BAEAEFF7 veil BAEAEFF7 surface FFD9DCE0 ink FF586171 ratio 4.538
 == dim 00000000 base FF1C1B1F wallpaper FF7A8090
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -61,13 +57,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF383941
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 737E8086 fill DCEAEFF7 veil D2EAEFF7 surface FFD7DBE4 ink FF586171 ratio 4.502
-page bar bare glass ground FFD7DCE4 veil DCEAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill DCEAEFF7 veil DCEAEFF7 surface FFD7DCE4 ink FF586171 ratio 4.533
+drawer pill glass ground FFD7DCE4 veil DCEAEFF7 ink FF586171 other D6586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4D1C1B1F fill DCEAEFF7 veil DCEAEFF7 surface FFD7DCE4 ink FF586171 ratio 4.533
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 731C1D22 fill 371B2026 veil 00000000 surface FF50535E ink FFBEC7D9 ratio 4.511
-page bar floor glass ground FFD5DAE2 veil DCEAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill DCEAEFF7 veil DCEAEFF7 surface FFD7DCE4 ink FF586171 ratio 4.533
 == dim 00000000 base FF1C1B1F wallpaper FF3366CC
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -84,13 +78,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF233153
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 737E8086 fill E0EAEFF7 veil D8EAEFF7 surface FFD3DCEC ink FF586171 ratio 4.525
-page bar bare glass ground FFD3DCEB veil E0EAEFF7 ink FF586171 other D7586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill E0EAEFF7 veil E0EAEFF7 surface FFD3DCEB ink FF586171 ratio 4.521
+drawer pill glass ground FFD3DCEB veil E0EAEFF7 ink FF586171 other D7586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4D1C1B1F fill E0EAEFF7 veil E0EAEFF7 surface FFD3DCEB ink FF586171 ratio 4.521
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 731C1D22 fill 371B2026 veil 00000000 surface FF29457F ink FFBEC7D9 ratio 5.489
-page bar floor glass ground FFD1DAE9 veil E0EAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill E0EAEFF7 veil E0EAEFF7 surface FFD3DCEB ink FF586171 ratio 4.521
 == dim 00000000 base FFF4F0F7 wallpaper FF202226
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -107,13 +99,11 @@ popup 0.7 FF345CA8 -> FF11418C
 raised 0.7 FF345CA8 -> FF11418C
 palette face 0.7 -> FFB5B3B9
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 73EFF0F7 fill DCEAEFF7 veil D3EAEFF7 surface FFD7DCE3 ink FF586171 ratio 4.530
-page bar bare glass ground FFD8DCE4 veil DDEAEFF7 ink FF586171 other D7586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill DDEAEFF7 veil DDEAEFF7 surface FFD8DCE4 ink FF586171 ratio 4.542
+drawer pill glass ground FFD8DCE4 veil DDEAEFF7 ink FF586171 other D7586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4DF4F0F7 fill DDEAEFF7 veil DDEAEFF7 surface FFD8DCE4 ink FF586171 ratio 4.542
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 738D8D93 fill 371B2026 veil 00000000 surface FF515257 ink FFBEC7D9 ratio 4.588
-page bar floor glass ground FFD6DAE2 veil DDEAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill DDEAEFF7 veil DDEAEFF7 surface FFD8DCE4 ink FF586171 ratio 4.542
 == dim 00000000 base FFF4F0F7 wallpaper FFE8E4DA
 popup 0.3 FFFFFFFF -> FF676869
 raised 0.3 FFFFFFFF -> FF676869
@@ -130,13 +120,11 @@ popup 0.7 FF345CA8 -> FF345CA8
 raised 0.7 FF345CA8 -> FF345CA8
 palette face 0.7 -> FFF0ECEE
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 73EFF0F7 fill 37EAEFF7 veil 00000000 surface FFEBE9E7 ink FF586171 ratio 5.156
-page bar bare glass ground FFECE8E3 veil 00000000 ink FF586171 other D0586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill 00000000 veil 00000000 surface FFECE8E3 ink FF586171 ratio 5.120
+drawer pill glass ground FFECE8E3 veil 00000000 ink FF586171 other D0586171 accent FF345CA8 bodyKept false body lift 00000000 body 4DF4F0F7 fill 00000000 veil 00000000 surface FFECE8E3 ink FF586171 ratio 5.120
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 738D8D93 fill BE1B2026 veil AC1B2026 surface FF505356 ink FFBEC7D9 ratio 4.556
-page bar floor glass ground FFEAE6E1 veil 00000000 ink FF586171 other CF586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill 00000000 veil 00000000 surface FFECE8E3 ink FF586171 ratio 5.120
 == dim 00000000 base FFF4F0F7 wallpaper FF7A8090
 popup 0.3 FFFFFFFF -> FF37393A
 raised 0.3 FFFFFFFF -> FF37393A
@@ -153,13 +141,11 @@ popup 0.7 FF345CA8 -> FF2F57A3
 raised 0.7 FF345CA8 -> FF2F57A3
 palette face 0.7 -> FFD0CFD8
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 73EFF0F7 fill BDEAEFF7 veil ABEAEFF7 surface FFD7DBE4 ink FF586171 ratio 4.502
-page bar bare glass ground FFD7DBE4 veil BDEAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill BDEAEFF7 veil BDEAEFF7 surface FFD7DBE4 ink FF586171 ratio 4.502
+drawer pill glass ground FFD7DBE4 veil BDEAEFF7 ink FF586171 other D6586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4DF4F0F7 fill BDEAEFF7 veil BDEAEFF7 surface FFD7DBE4 ink FF586171 ratio 4.502
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 738D8D93 fill 9B1B2026 veil 7F1B2026 surface FF4F535C ink FFBEC7D9 ratio 4.537
-page bar floor glass ground FFD5D9E2 veil BDEAEFF7 ink FF586171 other DA586171 accent FF2B55A0 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill BDEAEFF7 veil BDEAEFF7 surface FFD7DBE4 ink FF586171 ratio 4.502
 == dim 00000000 base FFF4F0F7 wallpaper FF3366CC
 popup 0.3 FFFFFFFF -> FF282A2B
 raised 0.3 FFFFFFFF -> FF282A2B
@@ -176,13 +162,11 @@ popup 0.7 FF345CA8 -> FF26509B
 raised 0.7 FF345CA8 -> FF26509B
 palette face 0.7 -> FFBAC7EA
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 73EFF0F7 fill CBEAEFF7 veil BDEAEFF7 surface FFD1DCF1 ink FF586171 ratio 4.525
-page bar bare glass ground FFD1DCF1 veil CBEAEFF7 ink FF586171 other D7586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill CBEAEFF7 veil CBEAEFF7 surface FFD1DCF1 ink FF586171 ratio 4.525
+drawer pill glass ground FFD1DCF1 veil CBEAEFF7 ink FF586171 other D7586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4DF4F0F7 fill CBEAEFF7 veil CBEAEFF7 surface FFD1DCF1 ink FF586171 ratio 4.525
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 738D8D93 fill 8A1B2026 veil 6A1B2026 surface FF415378 ink FFBEC7D9 ratio 4.522
-page bar floor glass ground FFCFDAEF veil CBEAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill CBEAEFF7 veil CBEAEFF7 surface FFD1DCF1 ink FF586171 ratio 4.525
 == dim 80000000 base FF1C1B1F wallpaper FF202226
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -199,13 +183,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF1D1D21
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 737E8086 fill E9EAEFF7 veil E3EAEFF7 surface FFD8DCE4 ink FF586171 ratio 4.542
-page bar bare glass ground FFD8DCE4 veil E9EAEFF7 ink FF586171 other D7586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill E9EAEFF7 veil E9EAEFF7 surface FFD8DCE4 ink FF586171 ratio 4.542
+drawer pill glass ground FFD8DCE4 veil E9EAEFF7 ink FF586171 other D7586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4D1C1B1F fill E9EAEFF7 veil E9EAEFF7 surface FFD8DCE4 ink FF586171 ratio 4.542
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 731C1D22 fill 371B2026 veil 00000000 surface FF15161A ink FFBEC7D9 ratio 10.641
-page bar floor glass ground FFD6DAE2 veil E9EAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill E9EAEFF7 veil E9EAEFF7 surface FFD8DCE4 ink FF586171 ratio 4.542
 == dim 80000000 base FF1C1B1F wallpaper FFE8E4DA
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FF3A3C3C
@@ -222,13 +204,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF595757
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 737E8086 fill DFEAEFF7 veil D6EAEFF7 surface FFD8DCE3 ink FF586171 ratio 4.539
-page bar bare glass ground FFD8DCE3 veil DFEAEFF7 ink FF586171 other D7586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill DFEAEFF7 veil DFEAEFF7 surface FFD8DCE3 ink FF586171 ratio 4.539
+drawer pill glass ground FFD8DCE3 veil DFEAEFF7 ink FF586171 other D7586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4D1C1B1F fill DFEAEFF7 veil DFEAEFF7 surface FFD8DCE3 ink FF586171 ratio 4.539
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 731C1D22 fill 371B2026 veil 00000000 surface FF4C4C4B ink FFBEC7D9 ratio 5.060
-page bar floor glass ground FFD6DAE1 veil DFEAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill DFEAEFF7 veil DFEAEFF7 surface FFD8DCE3 ink FF586171 ratio 4.539
 == dim 80000000 base FF1C1B1F wallpaper FF7A8090
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -245,13 +225,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF383941
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 737E8086 fill E4EAEFF7 veil DDEAEFF7 surface FFD7DCE3 ink FF586171 ratio 4.530
-page bar bare glass ground FFD7DCE4 veil E5EAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill E5EAEFF7 veil E5EAEFF7 surface FFD7DCE4 ink FF586171 ratio 4.533
+drawer pill glass ground FFD7DCE4 veil E5EAEFF7 ink FF586171 other D6586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4D1C1B1F fill E5EAEFF7 veil E5EAEFF7 surface FFD7DCE4 ink FF586171 ratio 4.533
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 731C1D22 fill 371B2026 veil 00000000 surface FF2E3037 ink FFBEC7D9 ratio 7.754
-page bar floor glass ground FFD5DAE2 veil E5EAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill E5EAEFF7 veil E5EAEFF7 surface FFD7DCE4 ink FF586171 ratio 4.533
 == dim 80000000 base FF1C1B1F wallpaper FF3366CC
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -268,13 +246,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF233153
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 737E8086 fill E6EAEFF7 veil DFEAEFF7 surface FFD6DCE7 ink FF586171 ratio 4.534
-page bar bare glass ground FFD6DCE7 veil E6EAEFF7 ink FF586171 other D7586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill E6EAEFF7 veil E6EAEFF7 surface FFD6DCE7 ink FF586171 ratio 4.534
+drawer pill glass ground FFD6DCE7 veil E6EAEFF7 ink FF586171 other D7586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4D1C1B1F fill E6EAEFF7 veil E6EAEFF7 surface FFD6DCE7 ink FF586171 ratio 4.534
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 731C1D22 fill 371B2026 veil 00000000 surface FF1A2947 ink FFBEC7D9 ratio 8.512
-page bar floor glass ground FFD4DAE5 veil E6EAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4D1C1B1F fill E6EAEFF7 veil E6EAEFF7 surface FFD6DCE7 ink FF586171 ratio 4.534
 == dim 80000000 base FFF4F0F7 wallpaper FF202226
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -291,13 +267,11 @@ popup 0.7 FF345CA8 -> FF0C3F8A
 raised 0.7 FF345CA8 -> FF11418C
 palette face 0.7 -> FFB5B3B9
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 73EFF0F7 fill DFEAEFF7 veil D6EAEFF7 surface FFD7DCE3 ink FF586171 ratio 4.530
-page bar bare glass ground FFD7DCE3 veil DFEAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill DFEAEFF7 veil DFEAEFF7 surface FFD7DCE3 ink FF586171 ratio 4.530
+drawer pill glass ground FFD7DCE3 veil DFEAEFF7 ink FF586171 other D6586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4DF4F0F7 fill DFEAEFF7 veil DFEAEFF7 surface FFD7DCE3 ink FF586171 ratio 4.530
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 738D8D93 fill 371B2026 veil 00000000 surface FF48494D ink FFBEC7D9 ratio 5.292
-page bar floor glass ground FFD5DAE1 veil DFEAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill DFEAEFF7 veil DFEAEFF7 surface FFD7DCE3 ink FF586171 ratio 4.530
 == dim 80000000 base FFF4F0F7 wallpaper FFE8E4DA
 popup 0.3 FFFFFFFF -> FF2F3131
 raised 0.3 FFFFFFFF -> FF676869
@@ -314,13 +288,11 @@ popup 0.7 FF345CA8 -> FF29529E
 raised 0.7 FF345CA8 -> FF345CA8
 palette face 0.7 -> FFF0ECEE
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 73EFF0F7 fill C5EAEFF7 veil B5EAEFF7 surface FFD8DBE1 ink FF586171 ratio 4.501
-page bar bare glass ground FFD8DBE1 veil C4EAEFF7 ink FF586171 other D7586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill C4EAEFF7 veil C4EAEFF7 surface FFD8DBE1 ink FF586171 ratio 4.501
+drawer pill glass ground FFD8DBE1 veil C4EAEFF7 ink FF586171 other D7586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4DF4F0F7 fill C4EAEFF7 veil C4EAEFF7 surface FFD8DBE1 ink FF586171 ratio 4.501
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 738D8D93 fill 921B2026 veil 741B2026 surface FF525356 ink FFBEC7D9 ratio 4.527
-page bar floor glass ground FFD6D9DF veil C4EAEFF7 ink FF586171 other DA586171 accent FF2B55A0 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill C4EAEFF7 veil C4EAEFF7 surface FFD8DBE1 ink FF586171 ratio 4.501
 == dim 80000000 base FFF4F0F7 wallpaper FF7A8090
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FF37393A
@@ -337,13 +309,11 @@ popup 0.7 FF345CA8 -> FF1C4994
 raised 0.7 FF345CA8 -> FF2F57A3
 palette face 0.7 -> FFD0CFD8
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 73EFF0F7 fill D7EAEFF7 veil CCEAEFF7 surface FFD7DCE4 ink FF586171 ratio 4.533
-page bar bare glass ground FFD7DCE4 veil D7EAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill D7EAEFF7 veil D7EAEFF7 surface FFD7DCE4 ink FF586171 ratio 4.533
+drawer pill glass ground FFD7DCE4 veil D7EAEFF7 ink FF586171 other D6586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4DF4F0F7 fill D7EAEFF7 veil D7EAEFF7 surface FFD7DCE4 ink FF586171 ratio 4.533
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 738D8D93 fill 651B2026 veil 3B1B2026 surface FF51535A ink FFBEC7D9 ratio 4.520
-page bar floor glass ground FFD5DAE2 veil D7EAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill D7EAEFF7 veil D7EAEFF7 surface FFD7DCE4 ink FF586171 ratio 4.533
 == dim 80000000 base FFF4F0F7 wallpaper FF3366CC
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FF282A2B
@@ -360,13 +330,11 @@ popup 0.7 FF345CA8 -> FF194691
 raised 0.7 FF345CA8 -> FF26509B
 palette face 0.7 -> FFBAC7EA
 home card day solid lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
-page bar bare solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
+drawer pill solid ground FFEAEFF7 veil FFEAEFF7 ink FF586171 other D2586171 accent FF345CA8 bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card day glass lift 37EAEFF7 body 73EFF0F7 fill D9EAEFF7 veil CFEAEFF7 surface FFD5DCE8 ink FF586171 ratio 4.529
-page bar bare glass ground FFD5DCE8 veil DAEAEFF7 ink FF586171 other D7586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill DAEAEFF7 veil DAEAEFF7 surface FFD5DCE8 ink FF586171 ratio 4.529
+drawer pill glass ground FFD5DCE8 veil DAEAEFF7 ink FF586171 other D7586171 accent FF2E57A3 bodyKept false body lift 00000000 body 4DF4F0F7 fill DAEAEFF7 veil DAEAEFF7 surface FFD5DCE8 ink FF586171 ratio 4.529
 home card dark solid lift 00000000 body FF1B2026 fill 00000000 veil 00000000 surface FF1B2026 ink FFBEC7D9 ratio 9.648
-page bar floor solid ground FFE8EDF5 veil FFEAEFF7 ink FF586171 other D1586171 accent FF345CA8 wellDark false bodyKept false body lift 00000000 body FFEAEFF7 fill 00000000 veil 00000000 surface FFEAEFF7 ink FF586171 ratio 5.408
 home card dark glass lift 371B2026 body 738D8D93 fill 541B2026 veil 251B2026 surface FF46536E ink FFBEC7D9 ratio 4.540
-page bar floor glass ground FFD3DAE6 veil DAEAEFF7 ink FF586171 other D6586171 accent FF2E57A3 wellDark false bodyKept false body lift 00000000 body 4DF4F0F7 fill DAEAEFF7 veil DAEAEFF7 surface FFD5DCE8 ink FF586171 ratio 4.529
 #### night
 == dim 00000000 base FF1C1B1F wallpaper FF202226
 popup 0.3 FFFFFFFF -> FFFFFFFF
@@ -384,13 +352,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF1D1D21
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 731A1C22 fill 37171D26 veil 00000000 surface FF1D1F24 ink FFA9B4C5 ratio 7.868
-page bar bare glass ground FF1F2024 veil 00000000 ink FFA9B4C5 other 90A9B4C5 accent FF6A8FDF wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 00000000 veil 00000000 surface FF1F2024 ink FFA9B4C5 ratio 7.767
+drawer pill glass ground FF1F2024 veil 00000000 ink FFA9B4C5 other 90A9B4C5 accent FF6A8FDF bodyKept false body lift 00000000 body 4D1C1B1F fill 00000000 veil 00000000 surface FF1F2024 ink FFA9B4C5 ratio 7.767
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 731A1C22 fill 37171D26 veil 00000000 surface FF1D1F24 ink FFA9B4C5 ratio 7.868
-page bar floor glass ground FF1F1F23 veil 00000000 ink FFA9B4C5 other 8CA9B4C5 accent FF678CDC wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 00000000 veil 00000000 surface FF1F2024 ink FFA9B4C5 ratio 7.767
 == dim 00000000 base FF1C1B1F wallpaper FFE8E4DA
 popup 0.3 FFFFFFFF -> FF3A3C3C
 raised 0.3 FFFFFFFF -> FF3A3C3C
@@ -407,13 +373,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF595757
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 731A1C22 fill B3171D26 veil 9E171D26 surface FF43464B ink FFA9B4C5 ratio 4.522
-page bar bare glass ground FF43464B veil B3171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill B3171D26 veil B3171D26 surface FF43464B ink FFA9B4C5 ratio 4.522
+drawer pill glass ground FF43464B veil B3171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF bodyKept false body lift 00000000 body 4D1C1B1F fill B3171D26 veil B3171D26 surface FF43464B ink FFA9B4C5 ratio 4.522
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 731A1C22 fill B3171D26 veil 9E171D26 surface FF43464B ink FFA9B4C5 ratio 4.522
-page bar floor glass ground FF42454A veil B3171D26 ink FFA9B4C5 other C3A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill B3171D26 veil B3171D26 surface FF43464B ink FFA9B4C5 ratio 4.522
 == dim 00000000 base FF1C1B1F wallpaper FF7A8090
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -430,13 +394,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF383941
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 731A1C22 fill 66171D26 veil 3C171D26 surface FF424651 ink FFA9B4C5 ratio 4.501
-page bar bare glass ground FF424651 veil 66171D26 ink FFA9B4C5 other C7A9B4C5 accent FFA2BDFF wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 66171D26 veil 66171D26 surface FF424651 ink FFA9B4C5 ratio 4.501
+drawer pill glass ground FF424651 veil 66171D26 ink FFA9B4C5 other C7A9B4C5 accent FFA2BDFF bodyKept false body lift 00000000 body 4D1C1B1F fill 66171D26 veil 66171D26 surface FF424651 ink FFA9B4C5 ratio 4.501
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 731A1C22 fill 66171D26 veil 3C171D26 surface FF424651 ink FFA9B4C5 ratio 4.501
-page bar floor glass ground FF414550 veil 66171D26 ink FFA9B4C5 other C3A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 66171D26 veil 66171D26 surface FF424651 ink FFA9B4C5 ratio 4.501
 == dim 00000000 base FF1C1B1F wallpaper FF3366CC
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -453,13 +415,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF233153
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 731A1C22 fill 3A171D26 veil 04171D26 surface FF28447E ink FFA9B4C5 ratio 4.518
-page bar bare glass ground FF27447F veil 37171D26 ink FFA9B4C5 other C8A9B4C5 accent FFA2BDFF wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 37171D26 veil 37171D26 surface FF27447F ink FFA9B4C5 ratio 4.515
+drawer pill glass ground FF27447F veil 37171D26 ink FFA9B4C5 other C8A9B4C5 accent FFA2BDFF bodyKept false body lift 00000000 body 4D1C1B1F fill 37171D26 veil 37171D26 surface FF27447F ink FFA9B4C5 ratio 4.515
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 731A1C22 fill 3A171D26 veil 04171D26 surface FF28447E ink FFA9B4C5 ratio 4.518
-page bar floor glass ground FF26437D veil 37171D26 ink FFA9B4C5 other C4A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 37171D26 veil 37171D26 surface FF27447F ink FFA9B4C5 ratio 4.515
 == dim 00000000 base FFF4F0F7 wallpaper FF202226
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -476,13 +436,11 @@ popup 0.7 FF345CA8 -> FF11418C
 raised 0.7 FF345CA8 -> FF11418C
 palette face 0.7 -> FFB5B3B9
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 738B8B93 fill 62171D26 veil 37171D26 surface FF44464C ink FFA9B4C5 ratio 4.502
-page bar bare glass ground FF43464C veil 64171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill 64171D26 veil 64171D26 surface FF43464C ink FFA9B4C5 ratio 4.516
+drawer pill glass ground FF43464C veil 64171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF bodyKept false body lift 00000000 body 4DF4F0F7 fill 64171D26 veil 64171D26 surface FF43464C ink FFA9B4C5 ratio 4.516
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 738B8B93 fill 62171D26 veil 37171D26 surface FF44464C ink FFA9B4C5 ratio 4.502
-page bar floor glass ground FF42454B veil 64171D26 ink FFA9B4C5 other C3A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill 64171D26 veil 64171D26 surface FF43464C ink FFA9B4C5 ratio 4.516
 == dim 00000000 base FFF4F0F7 wallpaper FFE8E4DA
 popup 0.3 FFFFFFFF -> FF676869
 raised 0.3 FFFFFFFF -> FF676869
@@ -499,13 +457,11 @@ popup 0.7 FF345CA8 -> FF345CA8
 raised 0.7 FF345CA8 -> FF345CA8
 palette face 0.7 -> FFF0ECEE
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 738B8B93 fill CB171D26 veil BD171D26 surface FF42464C ink FFA9B4C5 ratio 4.530
-page bar bare glass ground FF42464D veil CB171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill CB171D26 veil CB171D26 surface FF42464D ink FFA9B4C5 ratio 4.525
+drawer pill glass ground FF42464D veil CB171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF bodyKept false body lift 00000000 body 4DF4F0F7 fill CB171D26 veil CB171D26 surface FF42464D ink FFA9B4C5 ratio 4.525
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 738B8B93 fill CB171D26 veil BD171D26 surface FF42464C ink FFA9B4C5 ratio 4.530
-page bar floor glass ground FF41454C veil CB171D26 ink FFA9B4C5 other C3A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill CB171D26 veil CB171D26 surface FF42464D ink FFA9B4C5 ratio 4.525
 == dim 00000000 base FFF4F0F7 wallpaper FF7A8090
 popup 0.3 FFFFFFFF -> FF37393A
 raised 0.3 FFFFFFFF -> FF37393A
@@ -522,13 +478,11 @@ popup 0.7 FF345CA8 -> FF2F57A3
 raised 0.7 FF345CA8 -> FF2F57A3
 palette face 0.7 -> FFD0CFD8
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 738B8B93 fill B0171D26 veil 9A171D26 surface FF414650 ink FFA9B4C5 ratio 4.521
-page bar bare glass ground FF414650 veil B0171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill B0171D26 veil B0171D26 surface FF414650 ink FFA9B4C5 ratio 4.521
+drawer pill glass ground FF414650 veil B0171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF bodyKept false body lift 00000000 body 4DF4F0F7 fill B0171D26 veil B0171D26 surface FF414650 ink FFA9B4C5 ratio 4.521
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 738B8B93 fill B0171D26 veil 9A171D26 surface FF414650 ink FFA9B4C5 ratio 4.521
-page bar floor glass ground FF40454F veil B0171D26 ink FFA9B4C5 other C3A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill B0171D26 veil B0171D26 surface FF414650 ink FFA9B4C5 ratio 4.521
 == dim 00000000 base FFF4F0F7 wallpaper FF3366CC
 popup 0.3 FFFFFFFF -> FF282A2B
 raised 0.3 FFFFFFFF -> FF282A2B
@@ -545,13 +499,11 @@ popup 0.7 FF345CA8 -> FF26509B
 raised 0.7 FF345CA8 -> FF26509B
 palette face 0.7 -> FFBAC7EA
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 738B8B93 fill A3171D26 veil 8A171D26 surface FF364666 ink FFA9B4C5 ratio 4.505
-page bar bare glass ground FF364666 veil A4171D26 ink FFA9B4C5 other C7A9B4C5 accent FFA2BDFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill A4171D26 veil A4171D26 surface FF364666 ink FFA9B4C5 ratio 4.505
+drawer pill glass ground FF364666 veil A4171D26 ink FFA9B4C5 other C7A9B4C5 accent FFA2BDFF bodyKept false body lift 00000000 body 4DF4F0F7 fill A4171D26 veil A4171D26 surface FF364666 ink FFA9B4C5 ratio 4.505
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 738B8B93 fill A3171D26 veil 8A171D26 surface FF364666 ink FFA9B4C5 ratio 4.505
-page bar floor glass ground FF354564 veil A4171D26 ink FFA9B4C5 other C3A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill A4171D26 veil A4171D26 surface FF364666 ink FFA9B4C5 ratio 4.505
 == dim 80000000 base FF1C1B1F wallpaper FF202226
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -568,13 +520,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF1D1D21
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 731A1C22 fill 37171D26 veil 00000000 surface FF15161A ink FFA9B4C5 ratio 8.628
-page bar bare glass ground FF141417 veil 00000000 ink FFA9B4C5 other 89A9B4C5 accent FF5F85D3 wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 00000000 veil 00000000 surface FF141417 ink FFA9B4C5 ratio 8.774
+drawer pill glass ground FF141417 veil 00000000 ink FFA9B4C5 other 89A9B4C5 accent FF5F85D3 bodyKept false body lift 00000000 body 4D1C1B1F fill 00000000 veil 00000000 surface FF141417 ink FFA9B4C5 ratio 8.774
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 731A1C22 fill 37171D26 veil 00000000 surface FF15161A ink FFA9B4C5 ratio 8.628
-page bar floor glass ground FF141417 veil 00000000 ink FFA9B4C5 other 89A9B4C5 accent FF5F85D3 wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 00000000 veil 00000000 surface FF141417 ink FFA9B4C5 ratio 8.774
 == dim 80000000 base FF1C1B1F wallpaper FFE8E4DA
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FF3A3C3C
@@ -591,13 +541,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF595757
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 731A1C22 fill 4C171D26 veil 1B171D26 surface FF454647 ink FFA9B4C5 ratio 4.514
-page bar bare glass ground FF454647 veil 4C171D26 ink FFA9B4C5 other C7A9B4C5 accent FFA2BDFF wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 4C171D26 veil 4C171D26 surface FF454647 ink FFA9B4C5 ratio 4.514
+drawer pill glass ground FF454647 veil 4C171D26 ink FFA9B4C5 other C7A9B4C5 accent FFA2BDFF bodyKept false body lift 00000000 body 4D1C1B1F fill 4C171D26 veil 4C171D26 surface FF454647 ink FFA9B4C5 ratio 4.514
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 731A1C22 fill 4C171D26 veil 1B171D26 surface FF454647 ink FFA9B4C5 ratio 4.514
-page bar floor glass ground FF444546 veil 4C171D26 ink FFA9B4C5 other C3A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 4C171D26 veil 4C171D26 surface FF454647 ink FFA9B4C5 ratio 4.514
 == dim 80000000 base FF1C1B1F wallpaper FF7A8090
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -614,13 +562,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF383941
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 731A1C22 fill 37171D26 veil 00000000 surface FF2D3037 ink FFA9B4C5 ratio 6.305
-page bar bare glass ground FF33353C veil 00000000 ink FFA9B4C5 other A2A9B4C5 accent FF7FA4F6 wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 00000000 veil 00000000 surface FF33353C ink FFA9B4C5 ratio 5.843
+drawer pill glass ground FF33353C veil 00000000 ink FFA9B4C5 other A2A9B4C5 accent FF7FA4F6 bodyKept false body lift 00000000 body 4D1C1B1F fill 00000000 veil 00000000 surface FF33353C ink FFA9B4C5 ratio 5.843
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 731A1C22 fill 37171D26 veil 00000000 surface FF2D3037 ink FFA9B4C5 ratio 6.305
-page bar floor glass ground FF32343B veil 00000000 ink FFA9B4C5 other A3A9B4C5 accent FF7FA4F6 wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 00000000 veil 00000000 surface FF33353C ink FFA9B4C5 ratio 5.843
 == dim 80000000 base FF1C1B1F wallpaper FF3366CC
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -637,13 +583,11 @@ popup 0.7 FF345CA8 -> FFE1E8FF
 raised 0.7 FF345CA8 -> FFE1E8FF
 palette face 0.7 -> FF233153
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 731A1C22 fill 37171D26 veil 00000000 surface FF192947 ink FFA9B4C5 ratio 6.914
-page bar bare glass ground FF1A2C51 veil 00000000 ink FFA9B4C5 other 97A9B4C5 accent FF759AEA wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 00000000 veil 00000000 surface FF1A2C51 ink FFA9B4C5 ratio 6.580
+drawer pill glass ground FF1A2C51 veil 00000000 ink FFA9B4C5 other 97A9B4C5 accent FF759AEA bodyKept false body lift 00000000 body 4D1C1B1F fill 00000000 veil 00000000 surface FF1A2C51 ink FFA9B4C5 ratio 6.580
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 731A1C22 fill 37171D26 veil 00000000 surface FF192947 ink FFA9B4C5 ratio 6.914
-page bar floor glass ground FF1A2B50 veil 00000000 ink FFA9B4C5 other 98A9B4C5 accent FF759AEA wellDark true bodyKept false body lift 00000000 body 4D1C1B1F fill 00000000 veil 00000000 surface FF1A2C51 ink FFA9B4C5 ratio 6.580
 == dim 80000000 base FFF4F0F7 wallpaper FF202226
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FFFFFFFF
@@ -660,13 +604,11 @@ popup 0.7 FF345CA8 -> FF0C3F8A
 raised 0.7 FF345CA8 -> FF11418C
 palette face 0.7 -> FFB5B3B9
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 738B8B93 fill 42171D26 veil 0E171D26 surface FF44464B ink FFA9B4C5 ratio 4.507
-page bar bare glass ground FF44454B veil 44171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill 44171D26 veil 44171D26 surface FF44454B ink FFA9B4C5 ratio 4.558
+drawer pill glass ground FF44454B veil 44171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF bodyKept false body lift 00000000 body 4DF4F0F7 fill 44171D26 veil 44171D26 surface FF44454B ink FFA9B4C5 ratio 4.558
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 738B8B93 fill 42171D26 veil 0E171D26 surface FF44464B ink FFA9B4C5 ratio 4.507
-page bar floor glass ground FF43444A veil 44171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill 44171D26 veil 44171D26 surface FF44454B ink FFA9B4C5 ratio 4.558
 == dim 80000000 base FFF4F0F7 wallpaper FFE8E4DA
 popup 0.3 FFFFFFFF -> FF2F3131
 raised 0.3 FFFFFFFF -> FF676869
@@ -683,13 +625,11 @@ popup 0.7 FF345CA8 -> FF29529E
 raised 0.7 FF345CA8 -> FF345CA8
 palette face 0.7 -> FFF0ECEE
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 738B8B93 fill A9171D26 veil 91171D26 surface FF43464C ink FFA9B4C5 ratio 4.516
-page bar bare glass ground FF44464C veil A9171D26 ink FFA9B4C5 other C7A9B4C5 accent FFA2BDFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill A9171D26 veil A9171D26 surface FF44464C ink FFA9B4C5 ratio 4.502
+drawer pill glass ground FF44464C veil A9171D26 ink FFA9B4C5 other C7A9B4C5 accent FFA2BDFF bodyKept false body lift 00000000 body 4DF4F0F7 fill A9171D26 veil A9171D26 surface FF44464C ink FFA9B4C5 ratio 4.502
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 738B8B93 fill A9171D26 veil 91171D26 surface FF43464C ink FFA9B4C5 ratio 4.516
-page bar floor glass ground FF43454B veil A9171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill A9171D26 veil A9171D26 surface FF44464C ink FFA9B4C5 ratio 4.502
 == dim 80000000 base FFF4F0F7 wallpaper FF7A8090
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FF37393A
@@ -706,13 +646,11 @@ popup 0.7 FF345CA8 -> FF1C4994
 raised 0.7 FF345CA8 -> FF2F57A3
 palette face 0.7 -> FFD0CFD8
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 738B8B93 fill 89171D26 veil 68171D26 surface FF42464E ink FFA9B4C5 ratio 4.519
-page bar bare glass ground FF42464F veil 88171D26 ink FFA9B4C5 other C7A9B4C5 accent FFA2BDFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill 88171D26 veil 88171D26 surface FF42464F ink FFA9B4C5 ratio 4.513
+drawer pill glass ground FF42464F veil 88171D26 ink FFA9B4C5 other C7A9B4C5 accent FFA2BDFF bodyKept false body lift 00000000 body 4DF4F0F7 fill 88171D26 veil 88171D26 surface FF42464F ink FFA9B4C5 ratio 4.513
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 738B8B93 fill 89171D26 veil 68171D26 surface FF42464E ink FFA9B4C5 ratio 4.519
-page bar floor glass ground FF41454E veil 88171D26 ink FFA9B4C5 other C3A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill 88171D26 veil 88171D26 surface FF42464F ink FFA9B4C5 ratio 4.513
 == dim 80000000 base FFF4F0F7 wallpaper FF3366CC
 popup 0.3 FFFFFFFF -> FFFFFFFF
 raised 0.3 FFFFFFFF -> FF282A2B
@@ -729,10 +667,8 @@ popup 0.7 FF345CA8 -> FF194691
 raised 0.7 FF345CA8 -> FF26509B
 palette face 0.7 -> FFBAC7EA
 home card day solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar bare solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
+drawer pill solid ground FF171D26 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card day glass lift 37171D26 body 738B8B93 fill 7A171D26 veil 55171D26 surface FF3A465E ink FFA9B4C5 ratio 4.519
-page bar bare glass ground FF3A465E veil 7A171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill 7A171D26 veil 7A171D26 surface FF3A465E ink FFA9B4C5 ratio 4.519
+drawer pill glass ground FF3A465E veil 7A171D26 ink FFA9B4C5 other C2A9B4C5 accent FF9DBBFF bodyKept false body lift 00000000 body 4DF4F0F7 fill 7A171D26 veil 7A171D26 surface FF3A465E ink FFA9B4C5 ratio 4.519
 home card dark solid lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
-page bar floor solid ground FF171D25 veil FF171D26 ink FFA9B4C5 other 8AA9B4C5 accent FF658AD9 wellDark true bodyKept false body lift 00000000 body FF171D26 fill 00000000 veil 00000000 surface FF171D26 ink FFA9B4C5 ratio 8.081
 home card dark glass lift 37171D26 body 738B8B93 fill 7A171D26 veil 55171D26 surface FF3A465E ink FFA9B4C5 ratio 4.519
-page bar floor glass ground FF39455D veil 7A171D26 ink FFA9B4C5 other C3A9B4C5 accent FF9DBBFF wellDark true bodyKept false body lift 00000000 body 4DF4F0F7 fill 7A171D26 veil 7A171D26 surface FF3A465E ink FFA9B4C5 ratio 4.519

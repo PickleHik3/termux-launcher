@@ -92,15 +92,6 @@ public class TapModelStoreTest {
     }
 
     @Test
-    public void aPauseSurvivesTheFile() throws Exception {
-        File file = new File(folder.getRoot(), "model.json");
-        TapModelStore store = new TapModelStore();
-        store.engine().gate().pause();
-        TapModelStore.write(file, store.toJson());
-        assertEquals(LearningGate.STATE_PAUSED, TapModelStore.load(file).state());
-    }
-
-    @Test
     public void fileHoldsOnlyAggregatesNeverCharacters() throws Exception {
         TapModelStore store = new TapModelStore();
         TapGeometry g = twoKeys();
@@ -139,17 +130,6 @@ public class TapModelStoreTest {
         Files.write(file.toPath(), "{not json".getBytes(StandardCharsets.UTF_8));
         TapModelStore store = TapModelStore.load(file);
         assertEquals(0, store.entryCount());
-    }
-
-    @Test
-    public void aVersionOneFileIsDropped() throws Exception {
-        File file = new File(folder.getRoot(), "model.json");
-        Files.write(file.toPath(),
-            "{\"v\":1,\"entries\":{\"a\":{\"t\":1,\"n\":[30],\"x\":[6],\"y\":[0]}}}"
-                .getBytes(StandardCharsets.UTF_8));
-        TapModelStore store = TapModelStore.load(file);
-        assertEquals(0, store.entryCount());
-        assertEquals(0L, store.tapsLearned());
     }
 
     @Test

@@ -36,7 +36,7 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
     int floatingStyleReads;
     int drawerCloses;
     int sheetDismissals;
-    /** The shell behind asked for, as an unmatched ⏎ does before it writes there. */
+    /** The shell behind asked for, as running a line there does before it writes. */
     int sessionAsks;
     int contactsRequests;
     /** Whether a wallpaper frost is there to lay (the stored frame). */

@@ -6,9 +6,9 @@ import java.util.List;
 
 /**
  * Sixel on the Ghostty core. The decoder tests run everywhere; the rest run only in builds made
- * with {@code -Pghostty=true}. The Java core cannot draw a sixel on a JVM (its pixels live in an
- * Android Bitmap, which the unit-test stubs do not provide), so the placement and cursor the two
- * cores must agree on are written out here from {@link TerminalBitmap}'s and
+ * with {@code -Pghostty=true}. The Java core cannot place a sixel here (its picture ends in an
+ * Android Bitmap, which the unit-test stubs do not provide; {@code StandardSixelTest} has one), so
+ * the placement and cursor the two cores must agree on are written out here from {@link TerminalBitmap}'s and
  * {@code TerminalEmulator}'s rules: cells 13 x 15 pixels, the image padded to whole cells and no
  * wider than the room right of the cursor, then the cursor on the row below it in the column the
  * sixel started in.
@@ -103,12 +103,13 @@ public class GhosttySixelTest extends TerminalTestCase {
         assertEquals(1, meta[GhosttySixel.META_CELLS_HIGH]);
     }
 
-    public void testDecoderKeepsTheRasterWhenTheContentIsWholeCells() {
+    public void testDecoderTakesNoMoreThanItsCellsWhenTheContentIsWholeCells() {
         int[] meta = meta();
-        // 26 x 30 is whole cells, so the Java core keeps its bitmap as it is: 100 x 100 here.
         assertNotNull(decode("\"1;1;26;30#1;2;100;0;0#1!26~-!26~-!26~-!26~-!26~", 0, 20, meta));
-        assertEquals(meta[GhosttySixel.META_RASTER_WIDTH], meta[GhosttySixel.META_WIDTH]);
-        assertEquals(meta[GhosttySixel.META_RASTER_HEIGHT], meta[GhosttySixel.META_HEIGHT]);
+        assertEquals(26, meta[GhosttySixel.META_WIDTH]);
+        assertEquals(30, meta[GhosttySixel.META_HEIGHT]);
+        assertEquals(2, meta[GhosttySixel.META_CELLS_WIDE]);
+        assertEquals(2, meta[GhosttySixel.META_CELLS_HIGH]);
     }
 
     public void testDecoderDropsAnOverlongRepeatAndLaterBytes() {
@@ -117,7 +118,7 @@ public class GhosttySixelTest extends TerminalTestCase {
     }
 
     public void testDecoderDropsAStringPastTheCapAndReadsTheNext() {
-        GhosttySixel decoder = new GhosttySixel(null, GhosttySixel.maxPixelBytes(), 64);
+        GhosttySixel decoder = new GhosttySixel(null, SixelReader.MAX_PIXEL_BYTES, 64);
         decoder.begin();
         byte[] big = ("#1;2;100;0;0#1" + "~".repeat(200)).getBytes(StandardCharsets.ISO_8859_1);
         decoder.feed(big, big.length);

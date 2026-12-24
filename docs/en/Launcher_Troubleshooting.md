@@ -112,7 +112,7 @@ Workspace → Search → App search prefix**; `%` is the default. Check that **S
 terminal** above it is on. If the prefix conflicts with shell input, choose a different single
 character, or turn **Search apps from the terminal** off to type the prefix like any other character.
 
-For browsing without terminal input, tap **Command palette** in the Dock, or add the **A–Z** item to the Dock
+For browsing without terminal input, tap **Search** in the Dock, or add the **A–Z** item to the Dock
 in edit mode ([The Dock](Dock.md#az)).
 
 ## CPU, memory, weather, media, or notifications are missing
@@ -151,7 +151,7 @@ working state. Check what the visible session is running before treating it as a
 
 Open [edit mode](Edit_Mode.md) and test against the real home screen.
 
-- Video and Shader wallpapers play only with **Live blur** on (Settings → System → Battery & performance); with it off they stay still, and glass blurs only the wallpaper.
+- Video and Shader wallpapers play only with **Live blur** on (Settings → System → Glass); with it off they stay still, and glass blurs only the wallpaper.
 - GPU blur requires Android 12 or later; older Android versions use a simpler surface.
 - Without **Wallpaper access** (Settings → System → Permissions & services) the glass bars render flat.
 - **Wallpaper colours**, on the Global card, changes the generated palette, while the
@@ -339,7 +339,7 @@ More in [The Linux display](X11_Display.md).
 
 - **No Linux apps in the drawer at all.** Nothing is installed yet (use **Settings → Workspace → Set up Linux apps**). Check too that the
   distro was installed by `proot-distro` 5.x.
-- **One app is missing.** Look in **Settings → Workspace → Each app** first. Otherwise the app has no menu entry
+- **One app is missing.** Look in **Settings → Workspace → Per app** first. Otherwise the app has no menu entry
   of its own: command-line programs usually have none. Write the entry yourself; see
   [Writing an entry yourself](Linux_Apps_From_A_Distro.md#writing-an-entry-yourself).
 - **An app opens and closes again, or nothing happens.** Most often a fresh distro missing fonts;
@@ -358,8 +358,8 @@ Android 12 and later stop an app's background programs once all apps together ru
 of them (Android calls them phantom processes). A desktop session with its helpers is enough: the
 display closes, the desktop quits, and terminal panes end with `[Process completed (signal 9)]`.
 The launcher notices such a stop and shows **Android stopped your Linux apps** at the top of
-Settings and on the long-press sheets of Home and the Terminal, until the limit is lifted or you
-dismiss it. Lift the limit one of these ways, then start your shells and apps again:
+Settings, and under **More** when you hold the terminal to select text, until the limit is lifted
+or you dismiss it. Lift the limit one of these ways, then start your shells and apps again:
 
 - **Android 14 or later:** open **Developer options** and turn on **Disable child process
   restrictions**.
@@ -383,6 +383,10 @@ adb shell "/system/bin/device_config delete activity_manager max_phantom_process
 adb shell settings delete global settings_enable_monitor_phantom_procs
 adb shell "/system/bin/device_config set_sync_disabled_for_tests none"
 ```
+
+Android also closes an app whose programs use the processor in the background. The launcher shows a
+notification while a program runs to prevent that; see
+[The notification that keeps programs running](Notifications.md#the-notification-that-keeps-programs-running).
 
 ## Collect useful diagnostics
 <!-- asked: how do I send diagnostics to support | where do I find the export logs button | copy diagnostics -->

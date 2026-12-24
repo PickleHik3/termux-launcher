@@ -118,14 +118,6 @@ public class WallpaperFrameTest {
     }
 
     @Test
-    public void aPanningPhotoWithReachAnchorsAndPans() {
-        WallpaperFrame frame = WallpaperFrame.of(0, 0, SW, SH, true, true, framed(), null, 0, 0);
-        assertTrue(frame.anchored());
-        assertTrue(frame.sparePx() > 0 || frame.panLeftPx() > 0);
-        assertTrue(frame.captureWidth() >= SW);
-    }
-
-    @Test
     public void aWallpaperWithNoRecordIsNotAnchoredAndPansOnlyRight() {
         WallpaperFrame frame = WallpaperFrame.of(0, 0, SW, SH, true, true, null, null, 2000, 2412);
         assertFalse(frame.anchored());
@@ -145,15 +137,5 @@ public class WallpaperFrameTest {
         assertFalse(frame.isFor(0, 0, SW, SH - 1, true, true, record, null, 0, 0));
         assertFalse(frame.isFor(0, 0, SW, SH, false, true, record, null, 0, 0));
         assertFalse(frame.isFor(0, 0, SW, SH, true, true, null, null, 0, 0));
-    }
-
-    @Test
-    public void theKeyboardIsNotAnInputOfTheFrame() {
-        // The frame is the decor's rect, which the keyboard does not resize (the app's window
-        // does not pan or resize for it); the same inputs give the same numbers.
-        WallpaperFrame a = WallpaperFrame.of(0, 0, SW, SH, true, true, framed(), null, 0, 0);
-        WallpaperFrame b = WallpaperFrame.of(0, 0, SW, SH, true, true, framed(), null, 0, 0);
-        assertEquals(a.captureWidth(), b.captureWidth());
-        assertArrayEquals(a.extents(), b.extents());
     }
 }

@@ -61,6 +61,12 @@ public final class ExtraKeyModifiers {
         set(i, mStates[i] == State.OFF ? State.LOCKED : State.OFF);
     }
 
+    /** Keeps the modifier on from whatever state it stands in, where {@link #hold} takes one that is on off. */
+    public void lock(SpecialButton button) {
+        int i = indexOf(button);
+        if (i >= 0) set(i, State.LOCKED);
+    }
+
     /** True when the modifier is armed or locked; consuming turns an armed one off. */
     public boolean read(SpecialButton button, boolean consume) {
         int i = indexOf(button);

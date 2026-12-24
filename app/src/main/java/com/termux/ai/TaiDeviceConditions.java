@@ -62,6 +62,20 @@ public final class TaiDeviceConditions {
     /** One reading of battery level/charging and thermal status/headroom, each independently guarded. */
     @NonNull
     public TaiBenchGuardRules.Snapshot snapshot() {
+        return read(true);
+    }
+
+    /**
+     * {@link #snapshot} without the thermal headroom (NaN), for a reader that polls: the process
+     * shares one headroom allowance, and a meter's reads would leave a run's guard with NaN.
+     */
+    @NonNull
+    public TaiBenchGuardRules.Snapshot snapshotWithoutHeadroom() {
+        return read(false);
+    }
+
+    @NonNull
+    private TaiBenchGuardRules.Snapshot read(boolean withHeadroom) {
         int battery = -1;
         boolean charging = false;
         try {
@@ -85,7 +99,7 @@ public final class TaiDeviceConditions {
                 thermal = powerManager.getCurrentThermalStatus();
             } catch (RuntimeException ignored) {
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (withHeadroom && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 headroom = cachedHeadroom();
             }
         }

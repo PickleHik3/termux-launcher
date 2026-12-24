@@ -1,6 +1,7 @@
 package com.termux.app.setup;
 
 import android.content.Context;
+import android.view.KeyEvent;
 import android.view.View;
 import android.widget.LinearLayout;
 
@@ -8,24 +9,68 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.controlbar.ControlBarTool;
+import com.termux.app.controlbar.ControlBarToolOrder;
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.launcher.home.HomeGestures;
+import com.termux.app.leader.Leader;
+import com.termux.app.terminal.TerminalKeyBindingResolver;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
 
 /**
- * Getting around: demos of how to move about, in rows that open one at a time. Nothing is asked
- * of the user. A clip plays only while its row is open, one at a time; a row without a clip in
- * this build shows its lines alone.
+ * Getting around: three moves to try on a practice launcher, then where the everyday things are.
+ * Opened from Settings it also holds the guide: demos in rows that open one at a time. A clip
+ * plays only while its row is open; a row without a clip in this build shows its lines alone.
  */
 final class GettingAroundSection implements SetupSection {
 
     /** The rows currently built, so every clip can be stopped when the step goes. */
     private final List<RowView> mRows = new ArrayList<>();
     @Nullable private FlowRows.Group mGroup;
+    private final boolean mGuide;
+    @Nullable private GesturePracticeView mPractice;
+    /** The exercise the page is on, kept while the page is built again. */
+    private int mAt;
+
+    /**
+     * @param guide opened from Settings: the whole guide follows the practice, which has its own
+     *              button to the next move; else Continue takes the moves one by one, Skip beside it
+     */
+    GettingAroundSection(boolean guide) {
+        mGuide = guide;
+    }
 
     @Override
     public int nameRes() {
         return R.string.first_launch_getting_around_name;
+    }
+
+    @Override
+    public boolean onWallpaper() {
+        return !mGuide;
+    }
+
+    @Nullable
+    @Override
+    public CharSequence secondary(@NonNull Context context, @NonNull SetupState state) {
+        return mGuide ? null : context.getString(R.string.setup_skip);
+    }
+
+    @Nullable
+    @Override
+    public CharSequence primary(@NonNull Context context, @NonNull SetupState state) {
+        return mGuide ? null : context.getString(mPractice != null && !mPractice.isLast()
+            ? R.string.practice_next : R.string.setup_continue);
     }
 
     @NonNull
@@ -36,8 +81,14 @@ final class GettingAroundSection implements SetupSection {
         FlowRows.Group group = new FlowRows.Group();
         mGroup = group;
         LinearLayout page = FlowRows.page(context);
-        FlowRows.heading(page, R.string.first_launch_getting_around_name, 0);
-        FlowRows.Row first = null;
+        if (!mGuide) {
+            // One move at a time, the page all its own. Everything else is in Getting around, in Settings.
+            addPractice(context, page, state);
+            return page;
+        }
+        FlowRows.heading(page, R.string.first_launch_getting_around_name, R.string.practice_line);
+        addPractice(context, page, state);
+        addEveryday(context, page, state);
         for (GettingAroundRows.Section section : GettingAroundRows.forLayout(state.useAs())) {
             LinearLayout container = FlowRows.section(page, section.name);
             for (GettingAroundRows.Row spec : section.rows) {
@@ -45,16 +96,152 @@ final class GettingAroundSection implements SetupSection {
                 FlowRows.Row row = FlowRows.row(container, spec.title, spec.line);
                 view.attach(row, group);
                 mRows.add(view);
-                if (first == null) first = row;
             }
         }
-        FlowRows.body(page, context.getString(R.string.fl_around_foot), 18);
-        if (first != null) group.openFirst(first);
         return page;
+    }
+
+    private void addPractice(@NonNull Context context, @NonNull LinearLayout page,
+                             @NonNull SetupState state) {
+        TerminalKeyBindingResolver bindings = TerminalKeyBindingResolver.getInstance();
+        String paneKey = paneKey();
+        DockLayout workspace = FlowDock.layout(context, state.useAs(), DockLayoutKind.TERMINAL);
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
+        DockRow number = numberRow(workspace);
+        GesturePractice practice = new GesturePractice(GettingAroundRows.hasHome(state.useAs()),
+            prefs == null || prefs.isTrmxDockSwipeNavigates(),
+            prefs == null || prefs.isTrmxDockSwipeFollows(), bindings.leader(), paneKey != null,
+            number != null);
+        // A Dock and keys changed until none of the moves is left: nothing to practise.
+        if (practice.exercises().isEmpty()) {
+            mPractice = null;
+            if (!mGuide) {
+                FlowRows.heading(page, R.string.first_launch_getting_around_name, 0);
+                addEveryday(context, page, state);
+            }
+            return;
+        }
+        while (practice.at() < mAt && practice.next()) { /* back where the page was left */ }
+        mPractice = new GesturePracticeView(context, practice, paneKey == null ? "" : paneKey,
+            number != null && number.isTop(), hasTool(workspace, ControlBarTool.NEW_TERMINAL),
+            mGuide);
+        LinearLayout.LayoutParams params = SetupUi.matchWrap(mGuide ? SetupUi.dp(context, 14) : 0);
+        if (!mGuide) {
+            params.height = 0;
+            params.weight = 1f;
+        }
+        page.addView(mPractice, params);
+    }
+
+    /** The row that holds the Workspace number, or null when this layout shows it nowhere. */
+    @Nullable
+    static DockRow numberRow(@NonNull DockLayout workspace) {
+        return rowWith(workspace, item -> item.isBlock() && item.block() == DockBlock.PLACE);
+    }
+
+    /** Whether a tap somewhere on this Dock is {@code tool}. */
+    static boolean hasTool(@NonNull DockLayout workspace, @NonNull ControlBarTool tool) {
+        DockAct act = DockAct.action(ControlBarToolOrder.id(tool));
+        return rowWith(workspace, item -> !item.isBlock() && item.button().tap().equals(act)) != null;
+    }
+
+    @Nullable
+    private static DockRow rowWith(@NonNull DockLayout layout, @NonNull Predicate<DockItem> wanted) {
+        for (DockRow row : layout.rows())
+            for (int page = 0; page < row.pageCount(); page++)
+                for (DockItem item : row.itemsOf(page)) if (wanted.test(item)) return row;
+        return null;
+    }
+
+    @Nullable
+    private static String paneKey() {
+        return paneKey(TerminalKeyBindingResolver.getInstance().holdersByStoredStroke());
+    }
+
+    /**
+     * New pane's key after the leader, from the bindings as stored: there every leader is spelled
+     * alike. Null when nothing is one key after it.
+     */
+    @Nullable
+    static String paneKey(@NonNull Map<String, TerminalKeyBindingResolver.Hint> stored) {
+        for (Map.Entry<String, TerminalKeyBindingResolver.Hint> entry : stored.entrySet()) {
+            String stroke = entry.getKey();
+            if (!"pane.new".equals(entry.getValue().toolName)
+                || !stroke.startsWith(Leader.CANONICAL_PREFIX)) continue;
+            String key = stroke.substring(Leader.CANONICAL_PREFIX.length());
+            // Shift is all the Trmx key takes beside its key.
+            if ((key.startsWith("shift+") ? key.substring(6) : key).indexOf('+') < 0) return key;
+        }
+        return null;
+    }
+
+    @NonNull
+    private static String leaderLine(@NonNull Context context, @NonNull String paneKey) {
+        Leader leader = TerminalKeyBindingResolver.getInstance().leader();
+        String key = TerminalKeyBindingResolver.displaySequence(paneKey);
+        if (leader.kind == Leader.Kind.TRMX_KEY)
+            return context.getString(R.string.everyday_terminal_line_key, key);
+        return context.getString(R.string.practice_leader_keys, TerminalKeyBindingResolver
+            .displaySequence(leader.chord == null ? "ctrl+alt" : leader.chord.spec()), key);
+    }
+
+    /** Where the everyday things are, for this layout. */
+    private static void addEveryday(@NonNull Context context, @NonNull LinearLayout page,
+                                    @NonNull SetupState state) {
+        LinearLayout rows = FlowRows.section(page, R.string.everyday_section);
+        boolean home = GettingAroundRows.hasHome(state.useAs());
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
+        HomeGestures.Gesture up = HomeGestures.Gesture.SWIPE_UP;
+        if (home && prefs != null && HomeGestures.parse(up,
+                prefs.getSharedPreferences().getString(up.key, null)) == HomeGestures.Action.DRAWER)
+            FlowRows.row(rows, R.string.everyday_apps, R.string.everyday_apps_line);
+        DockLayout workspace = FlowDock.layout(context, state.useAs(), DockLayoutKind.TERMINAL);
+        if (hasTool(workspace, ControlBarTool.KEYBOARD))
+            FlowRows.row(rows, R.string.fl_around_keyboard_title, R.string.everyday_keyboard_line);
+        String paneKey = paneKey();
+        if (hasTool(workspace, ControlBarTool.NEW_TERMINAL))
+            FlowRows.row(rows, R.string.everyday_terminal, R.string.everyday_terminal_line);
+        else if (paneKey != null)
+            FlowRows.row(rows, context.getString(R.string.everyday_terminal),
+                leaderLine(context, paneKey));
+        if (home || hasTool(workspace, ControlBarTool.SEARCH))
+            FlowRows.row(rows, R.string.everyday_settings, home ? R.string.everyday_settings_line
+                : R.string.everyday_settings_line_terminal);
+    }
+
+    /** Back is the move before this one, then the step before. */
+    @Override
+    public boolean onBack(@NonNull SetupState state) {
+        if (mGuide || mAt == 0 || state.actions() == null) return false;
+        mAt--;
+        state.actions().refresh();
+        return true;
+    }
+
+    @Override
+    public boolean onContinue(@NonNull SetupState state) {
+        if (mGuide || mPractice == null || !mPractice.next()) return true;
+        mAt++;
+        SetupState.Actions actions = state.actions();
+        // The button's words follow the exercise.
+        if (actions != null) actions.buttons();
+        return false;
+    }
+
+    /** Anything held with Ctrl or Alt, and the key a leader of one's own waits for, stays here. */
+    @Override
+    public boolean onKey(@NonNull KeyEvent event) {
+        GesturePracticeView practice = mPractice;
+        // With Super held the launcher counts what is pressed beside it: all of that is its own.
+        if (practice == null || event.isSystem() || event.isMetaPressed()) return false;
+        boolean took = event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
+            && practice.stroke(TerminalKeyBindingResolver.strokeFor(event));
+        return took || event.isCtrlPressed() || event.isAltPressed();
     }
 
     @Override
     public void onHidden() {
+        if (mPractice != null) mPractice.stop();
         stopAll();
     }
 

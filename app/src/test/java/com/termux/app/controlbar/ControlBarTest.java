@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
@@ -40,11 +41,26 @@ public class ControlBarTest {
     private List<TilingPane> panes = Collections.emptyList();
     private long focused = -1;
     private boolean fullScreen;
+    private boolean carrying;
     private final com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.empty(1);
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
+    }
+
+    /** Navigation's cue teaches its button: a pane carried by its tab, which turns the mode on, leaves it unplayed. */
+    @Test public void aCarriedPaneLeavesNavigationsCueForItsButton() {
+        String[] kept = {null};
+        bar.setCueStore(new DockCue.Store() {
+            @Nullable @Override public String read() { return kept[0]; }
+            @Override public void write(@NonNull String shown) { kept[0] = shown; }
+        });
+        carrying = true;
+        assertFalse(bar.onCue(DockCue.NAVIGATION));
+        carrying = false;
+        assertTrue(bar.onCue(DockCue.NAVIGATION));
+        assertFalse("once", bar.onCue(DockCue.NAVIGATION));
     }
 
     /**
@@ -128,6 +144,7 @@ public class ControlBarTest {
         @Override public boolean toggleFrontKeyboard() { calls.add("desktop keyboard"); return frontTakesKeyboard; }
         @Override public boolean toggleFrontMouseMode() { calls.add("desktop mouse"); return true; }
         @Override public boolean frontFullScreen() { return fullScreen; }
+        @Override public boolean isNavigatingToCarry() { return carrying; }
         @Override public boolean setFrontFullScreen(boolean fullScreen) { return false; }
 
         @Override public void saveFront() { calls.add("save"); }

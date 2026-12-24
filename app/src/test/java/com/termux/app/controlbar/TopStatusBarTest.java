@@ -56,18 +56,15 @@ public class TopStatusBarTest {
     @Test
     public void inTopHomeStartsBelowTheBarsBand() {
         int band = ControlBarPlacement.statusTopBandPx(true, 63, 0, StatusPlacement.MIN_TOP_BAR_DP, DENSITY);
-        assertEquals(band, ControlBarPlacement.homeTopInsetPx(0, band, 0));
-        assertEquals(band - 63, ControlBarPlacement.homeTopInsetPx(0, band, 63));
-        // An own inset that already reaches further stands.
-        assertEquals(band + 10, ControlBarPlacement.homeTopInsetPx(band + 10, band, 0));
+        assertEquals(band, ControlBarPlacement.homeTopInsetPx(band, 0));
+        assertEquals(band - 63, ControlBarPlacement.homeTopInsetPx(band, 63));
     }
 
-    /** In the dock or hidden there is no band: Home's inset is exactly its own, as before. */
+    /** In the dock or hidden there is no band, so no inset. */
     @Test
-    public void inTheDockOrHiddenHomesInsetIsItsOwn() {
-        assertEquals(0, ControlBarPlacement.homeTopInsetPx(0, 0, 63));
-        assertEquals(42, ControlBarPlacement.homeTopInsetPx(42, 0, 0));
-        assertEquals(42, ControlBarPlacement.homeTopInsetPx(42,
+    public void inTheDockOrHiddenHomeHasNoInset() {
+        assertEquals(0, ControlBarPlacement.homeTopInsetPx(0, 63));
+        assertEquals(0, ControlBarPlacement.homeTopInsetPx(
             ControlBarPlacement.statusTopBandPx(false, 63, 0, StatusPlacement.MIN_TOP_BAR_DP, DENSITY), 0));
     }
 

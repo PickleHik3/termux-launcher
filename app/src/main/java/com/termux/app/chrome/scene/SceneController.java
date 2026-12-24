@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.content.res.Configuration;
 import android.os.Build;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -20,7 +19,6 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.chrome.wallpaper.LiveWallpaperApplier;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -57,7 +55,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
 
     /** What the controller needs from the activity. */
     public interface Host {
-        /** The terminal panes currently on screen. */
+        /** The terminal panes, in view or not. */
         @NonNull List<TerminalView> paneViews();
 
         /** The focused pane, or null. */
@@ -78,6 +76,11 @@ public final class SceneController implements LatencyProbe.CommitListener {
 
         /** Whether the screen point lies on the Dock: a touch there wakes the scene. */
         default boolean overDock(float rawX, float rawY) {
+            return false;
+        }
+
+        /** Whether the screen point lies on the launcher's keyboard while it is shown. */
+        default boolean overKeyboard(float rawX, float rawY) {
             return false;
         }
 
@@ -309,14 +312,14 @@ public final class SceneController implements LatencyProbe.CommitListener {
         if (store == mStore) return;
         unlistenForChoice();
         if (store == null) return;
-        com.termux.shared.settings.preferences.PreferenceDraft.listen(store, mChoiceListener);
+        store.registerOnSharedPreferenceChangeListener(mChoiceListener);
         mStore = store;
     }
 
     private void unlistenForChoice() {
         SharedPreferences store = mStore;
         mStore = null;
-        if (store != null) com.termux.shared.settings.preferences.PreferenceDraft.unlisten(store, mChoiceListener);
+        if (store != null) store.unregisterOnSharedPreferenceChangeListener(mChoiceListener);
     }
 
     /**
@@ -341,8 +344,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
         int action = ev.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             poll();
-            // Taps on the keyboard and the extra keys are typing, and the scene does not see typing.
-            mGestureOverKeys = overKeys(mActivity.getWindow().getDecorView(), ev.getRawX(), ev.getRawY());
+            // Taps on the keyboard are typing, and the scene does not see typing.
+            mGestureOverKeys = mLayer != null && mHost.overKeyboard(ev.getRawX(), ev.getRawY());
         }
         SceneLayerView layer = mLayer;
         if (layer == null || mGestureOverKeys) return;
@@ -399,31 +402,13 @@ public final class SceneController implements LatencyProbe.CommitListener {
         }
     }
 
-    /** Whether a shown keyboard or extra-keys view lies under the screen point. */
-    private boolean overKeys(@NonNull View view, float x, float y) {
-        if (!view.isShown()) return false;
-        if (view instanceof juloo.keyboard2.Keyboard2View
-                || view.getClass().getSimpleName().contains("ExtraKeys")) {
-            view.getLocationOnScreen(mLoc);
-            return x >= mLoc[0] && x < mLoc[0] + view.getWidth()
-                && y >= mLoc[1] && y < mLoc[1] + view.getHeight();
-        }
-        if (view instanceof android.view.ViewGroup) {
-            android.view.ViewGroup group = (android.view.ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                if (overKeys(group.getChildAt(i), x, y)) return true;
-            }
-        }
-        return false;
-    }
-
     /** A terminal bell. The shader contract has no bell input; kept for the activity's call site. */
     public void onBell(@Nullable TerminalView pane) {}
 
     /**
-     * The window in front of the Dock's windows (its id, or the display's app), on every refresh
-     * of them. A change of window (sliding to the next, or a tap on its chip) wakes the scene
-     * (ADR 0066); a refresh that only renames its chip, as a running command does, does not.
+     * The window in focus on the Workspace in front (its id; null on Home), told again whenever it
+     * may have changed. Another window than the last wakes the scene (ADR 0066); the same one told
+     * again, as a running command causes, does not.
      */
     public void onFocusedWindow(@Nullable Object window) {
         Object was = mFocusedWindow;

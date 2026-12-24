@@ -1,8 +1,10 @@
 package com.termux.app.editmode;
 
-import static org.junit.Assert.assertNotEquals;
+import java.io.IOException;
+import java.io.FileOutputStream;
+import java.io.File;
 import static org.junit.Assert.assertTrue;
-
+import static org.junit.Assert.assertNotEquals;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
@@ -33,9 +35,6 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -110,7 +109,6 @@ public class EditModeLooksRenderTest {
             @Override public void setNumerals(@NonNull String face) { }
             @NonNull @Override public String azEdge() { return AZ_OFF; }
             @Override public void setAzEdge(@NonNull String edge) { }
-            @Override public void onEmptyTap(@Nullable Runnable tap) { }
             @Override public void change() { }
         };
         looksStore = looks;
@@ -130,16 +128,13 @@ public class EditModeLooksRenderTest {
             @Override public void warmIconPack(@NonNull String pack) { }
             @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
             @Nullable @Override public EditSession.Home home() { return home; }
-            @Override public void onWallpaperTap(@Nullable Runnable tap) { }
             @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
             @Override public void onLeft() { }
             @Nullable @Override public EditSession.Bar bar() { return null; }
             @Nullable @Override public View barView() { return null; }
             @Override public boolean raiseBar() { return false; }
             @Override public void lowerBar() { }
-            @Override public void onBarTap(@Nullable Runnable tap) { }
             @Nullable @Override public EditSession.Keyed panes() { return panes; }
-            @Override public void onPaneTap(@Nullable Runnable tap) { }
             @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
             @Override public void openFonts() { }
             @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
@@ -161,12 +156,17 @@ public class EditModeLooksRenderTest {
         return out;
     }
 
-    private static void write(@NonNull String name, @NonNull Bitmap bitmap) throws IOException {
-        File dir = new File(System.getProperty("user.home"), ".cache/terl-visual/terl-looks");
-        if (!dir.isDirectory()) return;
-        try (FileOutputStream out = new FileOutputStream(new File(dir, name))) {
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
-        }
+    @Test public void editModesSheetsAreSolidAndHoldNoGlass() {
+        render(false, Card.GLOBAL);
+        org.junit.Assert.assertEquals("the open card and the bar wear the solid fill", 0, worn.size());
+        controller.openCard(Card.HOME);
+        org.junit.Assert.assertEquals("another card asks for none either", 0, worn.size());
+        int asked = asks.size();
+        looksStore.wear(TrmxLookStore.CUSTOM);
+        looksStore.setCustomValue(com.termux.app.look.TrmxProperty.OPACITY, 37);
+        org.junit.Assert.assertEquals("a changed Look asks for no glass for the card", asked, asks.size());
+        controller.leave();
+        org.junit.Assert.assertEquals("nothing outlives edit mode", 0, worn.size());
     }
 
     @Test public void theCardsRender() throws IOException {
@@ -182,16 +182,11 @@ public class EditModeLooksRenderTest {
         assertTrue(global.getWidth() > 0);
     }
 
-    @Test public void editModesSheetsAreSolidAndHoldNoGlass() {
-        render(false, Card.GLOBAL);
-        org.junit.Assert.assertEquals("the open card and the bar wear the solid fill", 0, worn.size());
-        controller.openCard(Card.HOME);
-        org.junit.Assert.assertEquals("another card asks for none either", 0, worn.size());
-        int asked = asks.size();
-        looksStore.wear(TrmxLookStore.CUSTOM);
-        looksStore.setCustomValue(com.termux.app.look.TrmxProperty.OPACITY, 37);
-        org.junit.Assert.assertEquals("a changed Look asks for no glass for the card", asked, asks.size());
-        controller.leave();
-        org.junit.Assert.assertEquals("nothing outlives edit mode", 0, worn.size());
+    private static void write(@NonNull String name, @NonNull Bitmap bitmap) throws IOException {
+        File dir = new File(System.getProperty("user.home"), ".cache/terl-visual/terl-looks");
+        if (!dir.isDirectory()) return;
+        try (FileOutputStream out = new FileOutputStream(new File(dir, name))) {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
     }
 }

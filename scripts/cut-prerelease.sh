@@ -317,6 +317,32 @@ for b in "${EXTRA[@]}"; do merge_into "$PRE_WT" "$b" "branch '$b'"; done
 if ! grep -qE '^- ' "$PRE_WT/$NOTES" || grep -qE '^- Nothing yet' "$PRE_WT/$NOTES"; then
     die "$NOTES still has its placeholder lines; write the drop's notes first"
 fi
+# The Highlights list is the Discord post: present, at most five lines, and this drop's own.
+prev_drop="$(prev_tag_of termux)"
+prev_notes="$(mktemp)"
+[ -z "$prev_drop" ] || git show "$prev_drop:$NOTES" > "$prev_notes" 2>/dev/null || true
+# A drop cut before the list lived in the notes got it on its release page afterwards (pre.12).
+if [ -n "$prev_drop" ] && ! grep -q '^## Highlights' "$prev_notes"; then
+    gh release view "$prev_drop" --repo "$REPO_SLUG" --json body -q .body > "$prev_notes" 2>/dev/null || true
+fi
+highlights_problem=$(python3 - "$PRE_WT/$NOTES" "$prev_notes" "$prev_drop" <<'PY'
+import re, sys
+def highlights(path):
+    md = re.sub(r"<!--.*?-->", "", open(path).read(), flags=re.S)
+    found = re.search(r"^##\s+Highlights\s*\n(.*?)(?=^#{1,2}\s|\Z)", md, flags=re.S | re.M)
+    return [l.strip() for l in (found.group(1) if found else "").splitlines() if l.startswith("- ")]
+lines = highlights(sys.argv[1])
+features = [l for l in lines if l != "- Performance and bug fixes"]
+if not lines:
+    print("has no ## Highlights list (the Discord post); write one")
+elif len(features) > 5:
+    print(f"lists {len(features)} highlights; keep at most five, then 'Performance and bug fixes'")
+elif features and features == [l for l in highlights(sys.argv[2]) if l != "- Performance and bug fixes"]:
+    print(f"has the same Highlights as {sys.argv[3]}; write this drop's")
+PY
+)
+rm -f "$prev_notes"
+[ -z "$highlights_problem" ] || die "$NOTES $highlights_problem"
 if [[ " ${EDITIONS[*]} " == *" termux "* ]]; then
     set_version "$PRE_WT" "$VERSION" "release: v$VERSION"
     tag_head "$PRE_WT" "v$VERSION" "base: $BASE $(git rev-parse "$BASE^{commit}")"

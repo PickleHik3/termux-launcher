@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_picker_slot_lock">Sperrbildschirm</string>
+    <string name="wallpaper_picker_slot_home">Startbildschirm</string>
+    <string name="wallpaper_picker_back">Zurück</string>
+    <string name="wallpaper_picker_same_as_home">Wie Home</string>
+    <string name="wallpaper_picker_photo">Foto wählen</string>
+    <string name="wallpaper_picker_glass_hint">Lege dein Hintergrundbild hier fest, um schöneres Glas zu sehen.</string>
+    <string name="wallpaper_picker_recent_photo">Letztes Foto %1$d</string>
+    <string name="wallpaper_picker_apply_failed">Der Hintergrund konnte nicht angewendet werden</string>
+</resources>

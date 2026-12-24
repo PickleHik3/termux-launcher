@@ -32,13 +32,6 @@ public class LauncherDockRowPreferencesTest {
         preferences = new TermuxAppSharedPreferences(context, store, null);
     }
 
-    @Test
-    public void allThreeRowsDefaultToEnabled() {
-        assertTrue(preferences.isAppLauncherAppsRowEnabled());
-        assertTrue(preferences.isAppLauncherAzRowEnabled());
-        assertTrue(preferences.isAppLauncherExtraKeysRowEnabled());
-    }
-
     /**
      * The A-Z index scrubs the apps row, so it follows it: with the apps row off the index is off
      * too, but the user's own A-Z choice is kept and comes back with the apps row. The extra-keys

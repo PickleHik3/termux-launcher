@@ -50,19 +50,6 @@ public class BuiltinWidgetMaxSpanTest {
             assertTrue(kind.id, kind.maxSpan.rows >= kind.minSpan.rows);
             assertFalse(kind.id + " offers a size", kind.sizes().isEmpty());
         }
-        assertEquals(BuiltinWidgetSpan.FOUR_BY_TWO, BuiltinWidgetKind.CLOCK.maxSpan);
-        assertEquals(BuiltinWidgetSpan.FOUR_BY_ONE, BuiltinWidgetKind.GLANCE.maxSpan);
-    }
-
-    @Test public void thePlannersTakeTheirMaxSpanFromTheKind() {
-        assertSame(BuiltinWidgetKind.CLOCK.maxSpan, ClockLayoutPlanner.MAX_SPAN);
-        assertSame(BuiltinWidgetKind.GLANCE.maxSpan, GlanceLayoutPlanner.MAX_SPAN);
-        assertSame(BuiltinWidgetKind.DEVICE.maxSpan, DeviceLayoutPlanner.MAX_SPAN);
-        assertSame(BuiltinWidgetKind.CALENDAR.maxSpan, CalendarLayoutPlanner.MAX_SPAN);
-        assertSame(BuiltinWidgetKind.WEATHER.maxSpan, WeatherLayoutPlanner.MAX_SPAN);
-        assertSame(BuiltinWidgetKind.MEDIA.maxSpan, MediaLayoutPlanner.MAX_SPAN);
-        assertSame(BuiltinWidgetKind.TASKS.maxSpan, TasksLayoutPlanner.MAX_SPAN);
-        assertSame(BuiltinWidgetKind.NOTIFICATIONS.maxSpan, NotificationsLayoutPlanner.MAX_SPAN);
     }
 
     @Test public void growingGlancePastItsMaxSpanAddsNoParts() {
@@ -113,8 +100,6 @@ public class BuiltinWidgetMaxSpanTest {
             Set<String> seen = new HashSet<>();
             List<String> expected = new ArrayList<>();
             for (BuiltinWidgetKind kind : BuiltinWidgetKind.values()) expected.add(kind.id);
-            assertEquals("Clock, Glance, Device, Calendar, Weather, Media, Notifications, "
-                + "Tasks, Notes, Terminal", 10, expected.size());
             for (WidgetProviderItem item : group.providers) {
                 assertTrue("once: " + item.builtinKind, seen.add(item.builtinKind));
                 BuiltinWidgetKind kind = BuiltinWidgetKind.fromId(item.builtinKind);

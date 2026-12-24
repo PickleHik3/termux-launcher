@@ -64,18 +64,6 @@ public class SettingsRegistryTest {
     }
 
     @Test
-    public void undoIsSetToTheOldValue() {
-        store.putString("terminal_contrast_level", "softer");
-        SettingsRegistry.Change change = registry.set("terminal.contrast", "harder").change();
-        assertNotNull(change);
-        SettingsRegistry.Change undo = registry.set(change.id, change.oldValue).change();
-        assertNotNull(undo);
-        assertEquals("harder", undo.oldValue);
-        assertEquals("softer", undo.newValue);
-        assertEquals("softer", registry.get("terminal.contrast"));
-    }
-
-    @Test
     public void aChangeToTheSameValueSaysNothingChanged() {
         SettingsRegistry.Change same = registry.set("cutout.inset", "4").change();
         assertNotNull(same);

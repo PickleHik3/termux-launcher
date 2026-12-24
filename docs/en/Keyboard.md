@@ -46,7 +46,6 @@ your system keyboard in other apps is unchanged.
 | Ctrl | down-right | Numeric layer |
 | Alt | up-left | Fn layer |
 | Alt | up-right | Clipboard history (see [Clipboard history](Touch_Links_And_Clipboard.md#clipboard-history)) |
-| Alt | down-left | Switch keyboard (the phone's keyboard picker) |
 | Alt | down-right | Open Settings |
 | Space bar | up | [Command palette](Command_Palette_And_Actions.md) |
 | Space bar | slide left / right | Move the text cursor |
@@ -72,8 +71,8 @@ Fn is the up-left swipe on the Alt key; there is no separate Fn key. While it is
 <!-- asked: how do I change the keyboard layout? | my custom layout file is not used | keyboard layout cycle -->
 
 **Settings → Keyboard & input → Keyboard layout** picks the letters (QWERTY, QWERTZ, AZERTY,
-Dvorak, Colemak or Custom), and **Your layout** edits the keys and their swipes.
-**Settings → Keyboard & input → Keyboard layouts** ("The layouts you switch between")
+Dvorak, Colemak or Custom), and **Edit layout** edits the keys and their swipes.
+**Settings → Keyboard & input → Layouts and keys** ("The layouts you switch between")
 picks which layouts the keyboard steps through, in order, up to 16. The first entry, **Launcher
 layout (layout.xml, else QWERTY)**, is your own `~/.termux/keyboard/layout.xml` when it exists and
 the bundled QWERTY otherwise. A swipe down on the space bar steps through the cycle. The palette
@@ -97,11 +96,15 @@ same way: paste puts it in once, then the key goes back to the clipboard. Paste 
 - **Settings → Keyboard & input → Keyboard style** ("Theme, key colours and typeface") holds a live
   preview, the colour groups (**Key fill**, **Border**, **Label**, **Corner labels**, **Bottom
   label**, **Background**), swatches you tap or drag across keys to paint them, and a hex editor.
+- Typing into a Linux app or desktop on Wayland Display, the keyboard takes its colours from that
+  window. A keyboard you painted yourself keeps your colours, and a **Light** or **Dark** theme
+  stays light or dark.
 - **Font**, on the same page: **Choose font file…** takes a TTF or OTF file from internal storage;
   **Use system default** goes back. With a custom font the space bar's icons keep the bundled
   symbols font.
 
-The floating and split keyboards of 1.x are gone; the keyboard has one docked form.
+**Form**, on the card's Layout tab, docks the keyboard along the bottom or lets it float. The split
+keyboard of 1.x is gone.
 
 ## Typing and feedback
 <!-- asked: how do I turn off key vibration? | keyboard clicks are driving me crazy | key sound vibrate -->

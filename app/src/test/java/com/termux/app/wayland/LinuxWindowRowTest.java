@@ -8,7 +8,6 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.os.Build;
 
-
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -30,37 +29,6 @@ public class LinuxWindowRowTest {
         assertFalse(LinuxWindowRow.ownsPage(4L, true));
         assertTrue(LinuxWindowRow.ownsPage(4L, false));
         assertTrue(LinuxWindowRow.ownsPage(0L, false));
-    }
-
-    @Test
-    public void onlyTheBoundWindowOnOrNextToTheScreenHoldsASurface() {
-        assertTrue(LinuxWindowRow.holdsSurface(true, 4, 4));
-        assertTrue(LinuxWindowRow.holdsSurface(true, 4, 3));
-        assertTrue(LinuxWindowRow.holdsSurface(true, 4, 5));
-        // Off the neighbours: no buffers.
-        assertFalse(LinuxWindowRow.holdsSurface(true, 4, 2));
-        assertFalse(LinuxWindowRow.holdsSurface(true, 4, 0));
-        // Not bound to the view: never.
-        assertFalse(LinuxWindowRow.holdsSurface(false, 4, 4));
-        assertFalse(LinuxWindowRow.holdsSurface(true, -1, 4));
-    }
-
-    @Test
-    public void theAppsPixelsStartBelowTheStatusRowsRoomAndNothingMore() {
-        assertEquals("no band for a tab", 0, LinuxWindowRow.slotTopPx(0));
-        assertEquals(42, LinuxWindowRow.slotTopPx(42));
-        assertEquals(0, LinuxWindowRow.slotTopPx(-5));
-    }
-
-    @Test
-    public void goToTerminalFromALinuxPageFindsTheNearestTerminalWindow() {
-        // [t1] [gtk] [t2]: the earlier one wins the tie.
-        assertEquals(0, LinuxWindowRow.nearestTerminalPlace(1, new boolean[] {false, true, false}));
-        // [gtk] [gtk] [t1]
-        assertEquals(2, LinuxWindowRow.nearestTerminalPlace(0, new boolean[] {true, true, false}));
-        // Only Linux windows: nothing to go to.
-        assertEquals(-1, LinuxWindowRow.nearestTerminalPlace(0, new boolean[] {true, true}));
-        assertEquals(-1, LinuxWindowRow.nearestTerminalPlace(0, new boolean[0]));
     }
 
     @Test
@@ -167,24 +135,6 @@ public class LinuxWindowRowTest {
         assertEquals(954, LinuxWindowRow.scaleWidth(true, 954, 0));
     }
 
-    /** About Xfce on pong: a 1552x1294 minimum in a 1231x1558 slot is cut off unless shown whole. */
-    @Test
-    public void aWindowOverItsSlotOnEitherAxisIsShownWholeAndOneThatFitsFillsIt() {
-        assertTrue(LinuxWindowRow.overflowsSlot(1231, 1558, 1552, 1294));
-        assertTrue(LinuxWindowRow.overflowsSlot(1231, 1558, 1000, 1600));
-        assertFalse(LinuxWindowRow.overflowsSlot(1231, 1558, 1231, 1558));
-        assertFalse(LinuxWindowRow.overflowsSlot(1231, 1558, 800, 600));
-        // Not drawn yet, or the slot not laid out: it fills the slot.
-        assertFalse(LinuxWindowRow.overflowsSlot(1231, 1558, 0, 0));
-        assertFalse(LinuxWindowRow.overflowsSlot(0, 0, 1552, 1294));
-        // The frame it is shown in is the Fixed one: uniformly scaled, centred.
-        int[] out = new int[4];
-        float scale = LinuxWindowRow.fixedFrame(1231, 1558, 1552, 1294, out);
-        assertEquals(1231f / 1552f, scale, 1e-6f);
-        assertEquals(1231, out[2]);
-        assertTrue(out[3] <= 1558);
-    }
-
     /**
      * About Xfce on pong: laid out at 1552x1294 view px while the host is told its 1038x1328 slot.
      * A tap at the Close button's spot in the view reaches the same spot of the app, which the host
@@ -269,5 +219,23 @@ public class LinuxWindowRowTest {
         assertEquals(ILinuxWindows.WINDOW_CLASS_TRANSIENT, LinuxWindowRow.windowClass(layer));
         assertFalse(LinuxWindowRow.isLayer(ILinuxWindows.WINDOW_X11));
         assertFalse(LinuxWindowRow.isLayer(0));
+    }
+
+    /**
+     * About Xfce (701 units wide) in a 185 px sliver was laid out 6146 px tall; the host puts no frame
+     * over 4096 px in a window, so its lower part and its buttons were cut and the rest stretched.
+     */
+    @Test
+    public void aThinSlotIsNotLaidOutTallerThanAFrameCanBe() {
+        int[] size = new int[2];
+        float show = LinuxWindowRow.fitFrame(185, 1626, 701, 493, 4096, size);
+        assertEquals(701, size[0]);
+        assertEquals(4096, size[1]);
+        assertEquals("the width still fits exactly", 185f, size[0] * show, 0.5f);
+
+        LinuxWindowRow.fitFrame(510, 1626, 701, 493, 4096, size);
+        assertEquals("an ordinary half is filled", 1626f, size[1] * 510f / 701f, 1f);
+        LinuxWindowRow.fitFrame(185, 1626, 701, 493, 400, size);
+        assertEquals("never under what the app needs", 493, size[1]);
     }
 }

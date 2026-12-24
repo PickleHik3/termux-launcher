@@ -78,16 +78,16 @@ public class WindowLayoutTest {
         Element container = byId(root(), "terminal_root_container");
         assertNotNull(container);
         assertEquals(Arrays.asList("window_layer_ground", "activity_termux_root_relative_layout",
-            "window_layer_chrome", "window_layer_sheets"), ids(children(container)));
+            "window_layer_chrome", "retro_veil", "window_layer_sheets"), ids(children(container)));
     }
 
     @Test
     public void everyTopLevelViewSitsInANamedLayerHost() throws Exception {
         Element container = byId(root(), "terminal_root_container");
-        assertEquals(Arrays.asList("wallpaper_backdrop", "ground_frost", "ground_strip",
-            "docked_frame_glass", "terminal_status_bar_background", "deck_status_band"),
+        assertEquals(Arrays.asList("wallpaper_backdrop", "ground_strip",
+            "terminal_status_bar_background"),
             ids(children(byId(container, "window_layer_ground"))));
-        assertEquals(Arrays.asList("page_switch_layer"),
+        assertEquals("the chrome's own views are put in from code", Arrays.asList(),
             ids(children(byId(container, "window_layer_chrome"))));
         assertEquals(Arrays.asList("app_drawer_host", "command_palette_host", "terminal_sheet_host",
             "terminal_rename_chip_host"), ids(children(byId(container, "window_layer_sheets"))));
@@ -128,29 +128,13 @@ public class WindowLayoutTest {
     }
 
     @Test
-    public void theAccessoryStacksFxViewsStandByChildOrderNotZ() throws Exception {
-        Element stack = byId(root(), "accessory_stack_container");
-        List<String> ids = ids(children(stack));
-        // The underlay drew behind the dock's glass (Z -8) and the overlay over the keyboard (Z 60).
-        assertEquals("apps_bar_az_fx_underlay", ids.get(0));
-        assertEquals("apps_bar_az_fx_overlay", ids.get(ids.size() - 1));
-        assertTrue(ids.indexOf("accessory_keyboard_column") < ids.indexOf("apps_bar_az_fx_overlay"));
-        for (Element child : children(stack)) {
-            assertTrue(id(child) + " carries an elevation",
-                !child.hasAttributeNS(ANDROID, "elevation"));
-        }
-        List<Element> az = children(byId(root(), "apps_bar_az_host"));
-        // The scrub row drew over the hint row (Z 48 against 11).
-        assertEquals(Arrays.asList("keybind_hint_dock_row", "apps_bar_az_row"), ids(az));
-        for (Element child : az) {
-            assertTrue(id(child) + " carries an elevation",
-                !child.hasAttributeNS(ANDROID, "elevation"));
-        }
-    }
-
-    @Test
-    public void theEditorHostHoldsThePanelHostFirstSoThePickerStandsOverIt() throws Exception {
-        Element editor = byId(root(), "window_layer_editor");
-        assertEquals(Arrays.asList("editor_panel_host"), ids(children(editor)));
+    public void theDockedKeyboardStandsBetweenTheScrubsEffectLayers() throws Exception {
+        List<String> ids = ids(children(byId(root(), "activity_termux_root_relative_layout")));
+        // The underlay draws behind the keyboard and the overlay over it, by child order alone.
+        int keyboard = ids.indexOf("docked_keyboard_host");
+        assertTrue(ids.indexOf("apps_bar_az_fx_underlay") >= 0);
+        assertTrue(ids.indexOf("apps_bar_az_fx_underlay") < keyboard);
+        assertTrue(keyboard < ids.indexOf("apps_bar_az_fx_overlay"));
+        assertTrue(ids.indexOf("apps_bar_az_fx_overlay") < ids.indexOf("floating_keyboard_host"));
     }
 }

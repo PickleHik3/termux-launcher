@@ -33,8 +33,13 @@ public final class AppDeckGeometry {
      * full strength: the Dock card's Reflection slider was retired (2026-12-11).
      */
     public static final float REFLECTION_ALPHA = 0.70f;
-    /** Reflection height as a share of the icon's. */
+    /** Reflection height as a share of the icon's: how far it is squashed. */
     public static final float REFLECTION_HEIGHT = 0.5f;
+    /**
+     * The most of a reflection that shows, in dp of the screen: today's icon's whole. A bigger icon
+     * shows this much of its own, faded out over it, since the room under it does not grow.
+     */
+    public static final float REFLECTION_MOST_DP = ICON_DIAMETER_DP * REFLECTION_HEIGHT;
     public static final float REFLECTION_GAP_DP = 2f;
     public static final float REFLECTION_BLUR_DP = 1.2f;
 
@@ -47,8 +52,14 @@ public final class AppDeckGeometry {
         return Math.max(1, Math.round(ICON_DIAMETER_DP * Math.max(0f, density)));
     }
 
-    public static int reflectionHeightPx(int diameterPx) {
+    /** The height of an icon {@code diameterPx} across's whole reflection. */
+    public static int fullReflectionPx(int diameterPx) {
         return Math.max(1, Math.round(diameterPx * REFLECTION_HEIGHT));
+    }
+
+    /** The part of it that shows on a screen of {@code screenDensity} ({@link #REFLECTION_MOST_DP}). */
+    public static int reflectionHeightPx(int diameterPx, float screenDensity) {
+        return Math.min(fullReflectionPx(diameterPx), Math.max(1, Math.round(REFLECTION_MOST_DP * screenDensity)));
     }
 
     public static int reflectionGapPx(float density) {
@@ -113,11 +124,12 @@ public final class AppDeckGeometry {
      *
      * @param out receives left, top, right, bottom
      */
-    public static void reflectionFootprint(int diameterPx, float density, @NonNull float[] out) {
+    public static void reflectionFootprint(int diameterPx, float density, float screenDensity,
+                                           @NonNull float[] out) {
         out[0] = 0f;
         out[1] = diameterPx + reflectionGapPx(density);
         out[2] = diameterPx;
-        out[3] = out[1] + reflectionHeightPx(diameterPx);
+        out[3] = out[1] + reflectionHeightPx(diameterPx, screenDensity);
     }
 
     /**

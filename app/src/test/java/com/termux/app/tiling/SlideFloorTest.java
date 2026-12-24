@@ -13,15 +13,15 @@ public class SlideFloorTest {
 
     @Test
     public void keyboardDownHasNoFloor() {
-        assertTrue(Float.isNaN(SlideFloor.bottomPx(false, Float.NaN, 2000, 0)));
+        assertTrue(Float.isNaN(SlideFloor.bottomPx(false, Float.NaN, 2000, 0, 2000)));
     }
 
     @Test
     public void keyboardUpAtRestIsTheViewsVisibleBottom() {
         // The view already ends above the bar and the keyboard: the floor is its bottom, fixed
         // while a page's translation slides it through.
-        assertEquals(1200f, SlideFloor.bottomPx(true, Float.NaN, 1200, 0), EPS);
-        assertEquals(1150f, SlideFloor.bottomPx(true, Float.NaN, 1200, 50), EPS);
+        assertEquals(1200f, SlideFloor.bottomPx(true, Float.NaN, 1200, 0, 1200), EPS);
+        assertEquals(1150f, SlideFloor.bottomPx(true, Float.NaN, 1200, 50, 1200), EPS);
     }
 
     @Test
@@ -30,9 +30,9 @@ public class SlideFloorTest {
         int travel = 700;
         // Up or down, keyboard-up flag either way: the keyboard's top as KeyboardMove draws it.
         for (float offset : new float[] {0f, 350f, 700f}) {
-            float top = KeyboardMove.keyboardTopPx(roomBottom, travel, offset);
-            assertEquals(top, SlideFloor.bottomPx(true, top, 2000, 0), EPS);
-            assertEquals(top, SlideFloor.bottomPx(false, top, 2000, 0), EPS);
+            float top = KeyboardMove.roomBottomPx(roomBottom, travel, offset);
+            assertEquals(top, SlideFloor.bottomPx(true, top, 2000, 0, 2000), EPS);
+            assertEquals(top, SlideFloor.bottomPx(false, top, 2000, 0, 2000), EPS);
         }
     }
 
@@ -44,17 +44,17 @@ public class SlideFloorTest {
         float edge = 8f;
         int downHeight = 2000;
         int travel = 700;
-        float landed = KeyboardMove.keyboardTopPx(downHeight - edge, travel, 0f);
-        float rest = SlideFloor.bottomPx(true, Float.NaN, downHeight - travel, 0);
+        float landed = KeyboardMove.roomBottomPx(downHeight - edge, travel, 0f);
+        float rest = SlideFloor.bottomPx(true, Float.NaN, downHeight - travel, 0, downHeight - travel);
         assertEquals(edge, rest - landed, EPS);
         assertTrue(rest <= downHeight - travel);
     }
 
     @Test
     public void neverAboveTheViewsTopAndNoneBeforeLayout() {
-        assertEquals(0f, SlideFloor.bottomPx(true, -40f, 2000, 0), EPS);
-        assertTrue(Float.isNaN(SlideFloor.bottomPx(true, Float.NaN, 0, 0)));
-        assertEquals(0f, SlideFloor.bottomPx(true, Float.NaN, 30, 60), EPS);
+        assertEquals(0f, SlideFloor.bottomPx(true, -40f, 2000, 0, 2000), EPS);
+        assertTrue(Float.isNaN(SlideFloor.bottomPx(true, Float.NaN, 0, 0, 0)));
+        assertEquals(0f, SlideFloor.bottomPx(true, Float.NaN, 30, 60, 30), EPS);
     }
 
     @Test
@@ -64,11 +64,31 @@ public class SlideFloorTest {
         float top = 100f;
         float down = SlideFloor.downRoomBottomPx(top, top + 1300f, 1000f, 1000f, 2000f);
         assertEquals(top + 2000f, down, EPS);
-        assertEquals(top + 1300f, KeyboardMove.keyboardTopPx(down, 700, 0f), EPS);
+        assertEquals(top + 1300f, KeyboardMove.roomBottomPx(down, 700, 0f), EPS);
         // Once laid out for the down room, the room itself is the answer.
         assertEquals(top + 2000f, SlideFloor.downRoomBottomPx(top, top + 2000f, 1000f, 1000f, 2000f), EPS);
         // Another width (a rotation) or nothing remembered: the room as it stands.
         assertEquals(top + 1300f, SlideFloor.downRoomBottomPx(top, top + 1300f, 1800f, 1000f, 2000f), EPS);
         assertEquals(top + 1300f, SlideFloor.downRoomBottomPx(top, top + 1300f, 1000f, -1f, -1f), EPS);
+    }
+
+    @Test
+    public void onlyTheWayToHomeIsLongerThanTheViewAndNeverShorter() {
+        // A Dock higher than the view's bottom never shortens the way, nor does one not known yet.
+        assertEquals(1200f, SlideFloor.reachPx(0.5f, 1200, 900f), EPS);
+        assertEquals(1200f, SlideFloor.reachPx(0.5f, 1200, Float.NaN), EPS);
+        // From Workspace 1 on the Dock stands on the view's bottom: a place is the view's height.
+        assertEquals(1200f, SlideFloor.reachPx(1f, 1200, 1700f), EPS);
+        assertEquals(1200f, SlideFloor.reachPx(2.5f, 1200, 1700f), EPS);
+    }
+
+    @Test
+    public void theFloorGoesDownWithTheReach() {
+        assertEquals(1450f, SlideFloor.bottomPx(true, Float.NaN, 1200, 50, 1450f), EPS);
+        assertEquals("at rest the bars' part stays kept", 1150f,
+            SlideFloor.bottomPx(true, Float.NaN, 1200, 50, 1200f), EPS);
+        assertEquals("the keyboard's own move still says", 900f,
+            SlideFloor.bottomPx(true, 900f, 1200, 0, 1450f), EPS);
+        assertTrue("keyboard down, no floor", Float.isNaN(SlideFloor.bottomPx(false, Float.NaN, 1200, 0, 1450f)));
     }
 }

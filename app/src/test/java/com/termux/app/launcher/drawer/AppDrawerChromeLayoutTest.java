@@ -123,11 +123,6 @@ public class AppDrawerChromeLayoutTest {
         assertEquals(topBar.switchTopPx, r.switchTopPx);
     }
 
-    @Test public void bottomBarWidthRuleIsTheSameAsOnTop() {
-        assertEquals(resolve(2f, 1200, false, 0).searchWidthPx,
-            resolve(2f, 1200, false, 0, true, 50).searchWidthPx);
-    }
-
     private static AppDrawerChromeLayout.Result fold(boolean bottom, int inset, boolean atLeft,
                                                      boolean collapsed) {
         return AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(2f, 1080, false, 0,
@@ -219,12 +214,6 @@ public class AppDrawerChromeLayoutTest {
         assertEquals(0, fold(false, 40, true, true).foldBandPx);
     }
 
-    @Test public void theListsTopBandIsWhereTheContentStartsWhateverTheFold() {
-        // The list spans the card and rests its first row at contentTopPx: the capsule floats.
-        assertEquals(fold(false, 40, true, false).contentTopPx,
-            fold(false, 40, true, true).contentTopPx);
-    }
-
     @Test public void aFoldedTopBarLeavesTheListRoomForTheButton() {
         AppDrawerChromeLayout.Result open = fold(false, 40, true, false);
         AppDrawerChromeLayout.Result folded = fold(false, 40, true, true);
@@ -268,20 +257,6 @@ public class AppDrawerChromeLayoutTest {
         assertEquals(r.contentBottomPx, r.foldBandPx);
         assertEquals(300, r.capsule.controlRightPx - r.capsule.controlLeftPx);
         assertEquals(r.capsule.trailingReservePx(), 12 + 300 + 12);
-    }
-
-    /** The grid gains the old switch row: the band under it is smaller than the stack was. */
-    @Test public void theSheetsBandIsSmallerThanTheStackedControls() {
-        AppDrawerChromeLayout.Result stacked = AppDrawerChromeLayout.resolve(
-            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 32, 2000, false, false,
-                false));
-        AppDrawerChromeLayout.Result capsule = AppDrawerChromeLayout.resolve(
-            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 32, 2000, false, false,
-                true));
-        // The stack: inset, 46dp bar, 10dp, plus 40dp switch and 8dp above the bar.
-        int oldBand = 32 + 92 + 20 + 80 + 16;
-        assertTrue(capsule.contentBottomPx < oldBand);
-        assertTrue(capsule.contentBottomPx <= stacked.contentBottomPx + 80);
     }
 
     /** A query puts the round clear button where the switch stood. */

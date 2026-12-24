@@ -63,6 +63,12 @@ _Avoid_: Prism for this control (the retired third step; since 2026-12-09 Prism 
 
 Shade, a dimmer layer under the tint, was retired on 2026-10-17; a stored value is dropped.
 
+**Effects preset**:
+Low memory, Balanced or Full: a name for where the effects' own switches stand (Reduce idle activity,
+Glass refraction, Live blur, parallax, cursor trail, terminal effect). Picking one moves the switches;
+flipping a switch moves the name, to none for the user's own mix (ADR 0071, `EffectsPreset`).
+_Avoid_: performance mode, low-memory mode, quality level
+
 **Element on glass**:
 A flat fill that stands on another glass and carries text: the rename chip, the scrollback find
 strip, the A–Z tab, the drawer's result veil, a popup's fill. Never glass on glass: a fill of at
@@ -177,7 +183,7 @@ _Avoid_: layer (on its own), overlay, promoted surface (in copy)
 A look value a surface holds for itself in place of **Global**'s: the Opacity or the Blur of the
 Dock, the keyboard or a window. A surface without one **follows** Global. Nothing set on Global
 clears it. Only the Dock, the keyboard and windows may hold one; the sheets and the Home widgets
-always wear the Look. It is cleared by Follow Global on its **own-value dot**, by picking any Look
+always wear the Look. It is cleared by Follow Global on its **own-value link**, by picking any Look
 after the launcher asks, or by `follow` in **terl.conf**.
 _Avoid_: cell (the look grid's earlier word), override, detached value
 _ADR 0031: a value is read for the element, then **Global**, then the shipped default (`LookGrid.resolve`). Keys may still carry `@kind:`, parsed only so the appearance reset can delete them._
@@ -215,6 +221,12 @@ menus, popups and cards (`TrmxGlass.Stand.OVER`). It always wears at least the T
 (12 dp) unless it holds its own Blur or is opaque; **Thicker glass behind text** lifts it to a 60%
 floor. It shows a Workspace's Wallpaper tint whole. Edit mode's own glass is floored always.
 _Avoid_: elevated (v1's rule), floating (that is a dock Style)
+
+**Screen veil**:
+The one layer that lays a screen effect's lines and tint over the whole Workspace, Dock and keyboard
+included, and behind its clear parts (`RetroVeilView`). It fades out on the way Home. The bend and the
+glow are each pane's own. _ADR 0070._
+_Avoid_: overlay, scanline layer, deck look (removed)
 
 **Shared frame**:
 The one wallpaper picture, blurred once per radius into a frame wider than the screen (1.5 times),

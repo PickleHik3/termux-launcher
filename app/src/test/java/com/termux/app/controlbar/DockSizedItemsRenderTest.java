@@ -60,7 +60,6 @@ public class DockSizedItemsRenderTest {
             @Override public void onTool(@NonNull ControlBarTool tool) {}
             @Override public void onPinnedApp(int index) {}
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {}
-            @Override public void onBarHeld() {}
             @Override public void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {}
             @Override public boolean onAzRaise(float downRawX) { return true; }
             @Override public void onAzTrack(float rawX, float rawY) {}
@@ -126,7 +125,7 @@ public class DockSizedItemsRenderTest {
         Calendar at = Calendar.getInstance();
         at.clear();
         at.set(2026, Calendar.DECEMBER, 9, 13, 40);
-        view.setDockWeather(DockWeather.of(weather, false, at));
+        view.setDockWeather(DockWeather.of(view.getContext(), weather, false, at));
     }
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -222,6 +221,19 @@ public class DockSizedItemsRenderTest {
         }
     }
 
+    /** A narrow clock stood with both ends cut off (":40 P" down the side Dock): it drops the AM or PM instead. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void aNarrowClockKeepsItsFigures() {
+        org.robolectric.shadows.ShadowSettings.set24HourTimeFormat(false);
+        String written = new StatusClock(view).text();
+        StatusItemCells.Cell cell = show(DockBlock.CLOCK, 1, 1);
+        Words canvas = new Words(Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888));
+        view.draw(canvas);
+        String figures = StatusClock.figures(written);
+        assertTrue(cell.drawn.width() + " px: " + canvas.texts, canvas.texts.contains(figures));
+        org.junit.Assert.assertNotEquals("the phone writes a half of the day", written, figures);
+    }
+
     /** A canvas that keeps the words drawn on it. */
     private static final class Words extends Canvas {
         final List<String> texts = new ArrayList<>();
@@ -289,9 +301,6 @@ public class DockSizedItemsRenderTest {
             @Override public boolean skipPrevious() { acts.add("previous"); return true; }
             @Override public boolean togglePlayPause(boolean play) { acts.add(play ? "play" : "pause"); return true; }
             @Override public boolean skipNext() { acts.add("next"); return true; }
-            @Override public boolean dismissPinned(@NonNull String key, boolean clear) { return false; }
-            @Override public boolean openPinned(@NonNull String key) { return false; }
-            @Override public void refreshPinned() {}
             @Override public void resyncMedia() {}
         });
         try {

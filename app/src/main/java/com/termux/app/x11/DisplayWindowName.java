@@ -46,24 +46,4 @@ public final class DisplayWindowName {
         return wmClass;
     }
 
-    /**
-     * The name for the display window: the front app's own name from its desktop entry, as the
-     * drawer lists it; else the window's own label (its class, or its title); else
-     * {@code fallback}, which is Display. Blank names count as none.
-     */
-    @NonNull
-    public static String of(@Nullable String appName, @Nullable String windowLabel,
-                            @NonNull String fallback) {
-        String app = clean(appName);
-        if (app != null) return app;
-        String window = clean(windowLabel);
-        return window != null ? window : fallback;
-    }
-
-    @Nullable
-    private static String clean(@Nullable String name) {
-        if (name == null) return null;
-        String trimmed = name.trim();
-        return trimmed.isEmpty() ? null : trimmed;
-    }
 }

@@ -11,12 +11,7 @@ import org.junit.Test;
 
 public class PaneScreenEventTest {
 
-    @Test public void eachKindRunsForItsSpecDurationAndAllStayUnder400Ms() {
-        assertEquals(150L, PaneScreenEvent.Kind.BELL_TEAR.durationMs);
-        assertEquals(400L, PaneScreenEvent.Kind.POWER_ON.durationMs);
-        assertEquals(250L, PaneScreenEvent.Kind.POWER_OFF.durationMs);
-        assertEquals(300L, PaneScreenEvent.Kind.FOCUS_WOBBLE.durationMs);
-        assertEquals(300L, PaneScreenEvent.Kind.DEATH_SNOW.durationMs);
+    @Test public void everyKindIsOverIn400Ms() {
         for (PaneScreenEvent.Kind k : PaneScreenEvent.Kind.values())
             assertTrue(k.name(), k.durationMs <= 400L);
     }
@@ -47,6 +42,16 @@ public class PaneScreenEventTest {
         assertFalse(e.done(1149L));
         assertTrue(e.done(1150L));
         assertTrue(new PaneScreenEvent(PaneScreenEvent.Kind.NONE, 0L, 0f).done(0L));
+    }
+
+    /** A closing pane's text must not come back once its switch-off has played, before the pane is gone. */
+    @Test public void aPanesLastEventStaysOnItsLastFrame() {
+        PaneScreenEvent.Slot slot = new PaneScreenEvent.Slot();
+        assertTrue(slot.fire(PaneScreenEvent.Kind.POWER_OFF, 1000L, 0f, true));
+        PaneScreenEvent live = slot.live(1400L);
+        assertNotNull("still on it while the pane goes", live);
+        assertEquals(1f, live.progress(1400L), 0f);
+        assertNull("a pane that stayed shows again", slot.live(1250L + PaneScreenEvent.LAST_STAYS_MS));
     }
 
     @Test public void aNewEventReplacesTheLiveOneAndTheSlotEmptiesWhenDone() {

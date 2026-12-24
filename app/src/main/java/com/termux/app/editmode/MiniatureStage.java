@@ -95,6 +95,22 @@ final class MiniatureStage extends View {
         return mHasHole && mHole.contains(x, y);
     }
 
+    /** The whole overlay, under the system bars its padding keeps the others out of: this view's px are the overlay's. */
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        android.view.View overlay = getParent() instanceof android.view.View ? (android.view.View) getParent() : this;
+        setMeasuredDimension(
+            MeasureSpec.getSize(widthMeasureSpec) + overlay.getPaddingLeft() + overlay.getPaddingRight(),
+            MeasureSpec.getSize(heightMeasureSpec) + overlay.getPaddingTop() + overlay.getPaddingBottom());
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        setTranslationX(-left);
+        setTranslationY(-top);
+    }
+
     @Override
     protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_feeds_weather_empty">Aún no hay datos del tiempo</string>
+    <string name="bw_feeds_weather_no_location">El tiempo necesita una ubicación</string>
+    <string name="bw_feeds_weather_place_not_found">No se encuentra %1$s</string>
+    <string name="bw_feeds_weather_tap_refresh">Toca para actualizar</string>
+    <string name="bw_feeds_weather_set_place">Elegir un lugar</string>
+    <string name="bw_feeds_weather_updated_ago">Actualizado hace %1$d min</string>
+    <string name="bw_feeds_weather_place_unknown">Ubicación actual</string>
+    <string name="bw_feeds_weather_high_low">Máx. %1$s · mín. %2$s</string>
+    <string name="bw_feeds_weather_rain">%1$d%% de lluvia</string>
+    <string name="bw_feeds_weather_sunrise">Amanecer %1$s</string>
+    <string name="bw_feeds_weather_sunset">Atardecer %1$s</string>
+    <plurals name="bw_feeds_weather_next_days">
+        <item quantity="one">%d día por delante</item>
+        <item quantity="many">%d días por delante</item>
+        <item quantity="other">%d días por delante</item>
+    </plurals>
+    <string name="bw_feeds_weather_cd_place">Tiempo en %1$s: %2$s grados</string>
+    <string name="bw_feeds_weather_cd">Tiempo: %1$s grados</string>
+    <string name="bw_feeds_weather_cd_range">máxima %1$s mínima %2$s</string>
+    <string name="bw_feeds_weather_cd_empty">Tiempo: %1$s. Toca para actualizar</string>
+    <string name="bw_feeds_media_nothing_playing">No suena nada</string>
+    <string name="bw_feeds_media_resume">Reanudar %1$s</string>
+    <string name="bw_feeds_media_allow_access">Permitir el acceso a las notificaciones</string>
+    <string name="bw_feeds_media_allow_access_hint">Toca para mostrar lo que suena</string>
+    <string name="bw_feeds_media_play">Reproducir</string>
+    <string name="bw_feeds_media_pause">Pausar</string>
+    <string name="bw_feeds_media_previous">Anterior</string>
+    <string name="bw_feeds_media_next">Siguiente</string>
+    <string name="bw_feeds_media_cd_playing">Suena %1$s de %2$s</string>
+    <string name="bw_feeds_media_cd_playing_title">Suena %1$s</string>
+    <string name="bw_feeds_media_cd_paused">En pausa: %1$s de %2$s</string>
+    <string name="bw_feeds_media_cd_paused_title">En pausa: %1$s</string>
+    <string name="bw_feeds_media_cd_nothing">Multimedia: no suena nada</string>
+    <string name="bw_feeds_media_cd_access">Multimedia: permite el acceso a las notificaciones para mostrar lo que suena</string>
+</resources>

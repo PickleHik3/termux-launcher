@@ -21,13 +21,12 @@ import com.termux.app.haptics.Haptics;
 import com.termux.app.terminal.PaneContentFrame;
 import com.termux.app.terminal.PaneGlass;
 import com.termux.app.terminal.PaneGlassBackdropView;
-import com.termux.app.terminal.PaneBorderStyle;
 import com.termux.app.terminal.PaneRim;
 import com.termux.app.terminal.PaneSurfaceStyle;
+import com.termux.app.terminal.WallCornerMask;
 import com.termux.app.AppEdition;
 import com.termux.app.wall.PaneControlsView;
-import com.termux.app.wall.SurfacePage;
-import com.termux.app.wall.SurfaceStandIn;
+import com.termux.app.wayland.LinuxLayerFrame;
 import com.termux.view.HoldTiming;
 import com.termux.x11.LorieView;
 
@@ -55,14 +54,9 @@ import com.termux.x11.LorieView;
  * display runs, the scale rail along the page's leading
  * edge, which is out only while that tab is. Between the corners the edges are X's: a maximised
  * window is touchable to its rim.
- *
- * <p>The wall's motions reach the picture through a still copy of it ({@link SurfacePage}): the
- * surface itself takes no tilt and no layer, so for the length of a sink, a drag or a slide a
- * plain view holding the display's last frame stands in its place, and the live surface comes
- * back beneath it at rest. The X session runs on underneath; only the view is swapped.
  */
 public final class X11PaneFrame extends PaneContentFrame
-    implements SurfacePage, com.termux.app.wall.DressedPage {
+    implements com.termux.app.wall.DressedPage {
 
     /**
      * Where the empty state's guide button sends the user when the message names a missing
@@ -73,7 +67,7 @@ public final class X11PaneFrame extends PaneContentFrame
         "https://github.com/PickleHik3/termux-launcher/blob/dev/docs/en/X11_Display.md#set-it-up";
 
     private static final int ACTION_HELP = 2;
-    /** "Appearance", which opens the Appearance editor; package-private so a test can find it. */
+    /** "Appearance", which opens edit mode; package-private so a test can find it. */
     @androidx.annotation.VisibleForTesting static final int ACTION_APPEARANCE = 5;
 
     /** What the page needs from the launcher. */
@@ -92,17 +86,15 @@ public final class X11PaneFrame extends PaneContentFrame
          */
         default void installMissing() { }
         default void showHelpOverlay() {}
-        /** The sliders: open the Appearance editor on this place, as every corner tab does. */
+        /** The sliders: open edit mode on this place, as every corner tab does. */
         default void openSurfaceEditor() {}
-        /** Whether the Display place is in minimal mode, which the tab's glyph shows. */
-        default boolean isMinimalMode() { return false; }
-        /** The minimal-mode glyph: turn the Display place's minimal mode on or off. */
-        default void toggleMinimalMode() {}
         /**
          * True when one of the launcher's own chords claimed this key, in which case X must not
          * see it. Everything else is the display's.
          */
         default boolean consumeLauncherKey(@NonNull android.view.KeyEvent event) { return false; }
+        /** The display's picture came into sight: only a view in sight can take the key focus. */
+        default void onDisplayShown() { }
     }
 
     /** Told about a tap that landed on the display's own picture, or a touch that became a gesture. */
@@ -180,72 +172,13 @@ public final class X11PaneFrame extends PaneContentFrame
     private boolean mEnabled = true;
     /** The display's size while the frame around it animates; unset when it follows the frame. */
     private int mFrozenWidth = -1, mFrozenHeight = -1;
-    /**
-     * The last layout held the display at the still's size while the frame's differed; letting go
-     * then asks for a new pass, so the display takes the frame's size.
-     */
-    private boolean mStillSizeHeldAtLayout;
     /** Lets go of a {@link #holdHostSizeOverNextLayout} hold; null while there is none. */
     @Nullable private Runnable mNextLayoutRelease;
     /** Watches for the frame's new height under that hold; null along with it. */
     @Nullable private View.OnLayoutChangeListener mNextLayoutFollower;
-    /** When the still copy stands in for the surface ({@link SurfaceStandIn}). */
-    private final SurfaceStandIn mStill = new SurfaceStandIn();
-    /** The copy's view, just above the display and below the corner mask; drawn only while up. */
-    @Nullable private StandInView mStandIn;
-    /** The one copy kept, standing in or not; null once it is dropped. */
-    @Nullable private android.graphics.Bitmap mStillBitmap;
-    /**
-     * The Display page's own still (ADR 0015 A3c2, stories 28/29): the bound page's last picture,
-     * or its card, while the display is not live there. Above the slide's stand-in and the empty
-     * state, below the corner mask; null where the frame has no display view.
-     */
-    @Nullable private PageStillView mPageStill;
-    /** What the wall asked to be told once the copy on its way is up. */
-    @Nullable private Runnable mOnStill;
-    /** The copies land, and the swap's timers run, on the main thread. */
-    private final Handler mStillHandler = new Handler(Looper.getMainLooper());
-    private final Runnable mSwapBackstop = () -> finishSwap(true);
-    private final Runnable mExpireStill = this::expireStill;
-    private int mSwapFramesLeft;
-    private final Runnable mCoverBackstop = () -> finishCover(true);
-    /** The waits on the X server's surface and on the frame's size: named Holds (ADR 0028 s8). */
-    @Nullable private com.termux.app.window.Hold mCoverHold;
-    @Nullable private com.termux.app.window.Hold mSwapHold;
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    /** The wait on the frame's size, a named Hold (ADR 0028 s8). */
     @Nullable private com.termux.app.window.Hold mNextLayoutHold;
-    /** Bumped by every cover and every cancel: a commit callback of an older one does nothing. */
-    private int mCoverToken;
-    private int mCoverFramesLeft;
-    /**
-     * The window's frame pipeline, which steps the swap and cover holds once per frame; without
-     * one they end by their timers ({@link #mSwapBackstop}, {@link #mCoverBackstop}).
-     */
-    @Nullable private com.termux.app.window.FramePipeline mFrames;
-    /** One frame of the cover's wait: false once it is over. */
-    private final java.util.function.BooleanSupplier mCoverFrame = () -> {
-        if (--mCoverFramesLeft > 0) return true;
-        finishCover(false);
-        return false;
-    };
-    /** One frame of the swap's wait: false once it is over. */
-    private final java.util.function.BooleanSupplier mSwapFrame = () -> {
-        if (--mSwapFramesLeft > 0) return true;
-        finishSwap(false);
-        return false;
-    };
-    /** Told the surface is back, so the stand-in can wait out the frames X takes to fill it. */
-    private final android.view.SurfaceHolder.Callback mStillSurfaceCallback =
-        new android.view.SurfaceHolder.Callback() {
-            @Override public void surfaceCreated(@NonNull android.view.SurfaceHolder holder) {}
-
-            @Override public void surfaceChanged(@NonNull android.view.SurfaceHolder holder,
-                                                 int format, int width, int height) {
-                if (mStill.state() == SurfaceStandIn.State.RESTORING) startSwapFrames();
-            }
-
-            @Override public void surfaceDestroyed(@NonNull android.view.SurfaceHolder holder) {}
-        };
-
     public X11PaneFrame(Context context) {
         super(context);
     }
@@ -272,21 +205,6 @@ public final class X11PaneFrame extends PaneContentFrame
         if (mEmptyState != null) mEmptyState.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) applyEmptyPanel();
         });
-        if (mDisplay != null) {
-            // Above the display, so it covers the surface while both are up at the swap; below
-            // the corner mask, so the arcs round it as they round the picture.
-            mStandIn = new StandInView(getContext());
-            mStandIn.setVisibility(INVISIBLE);
-            addView(mStandIn, indexOfChild(mDisplay) + 1,
-                new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-            mPageStill = new PageStillView(getContext());
-            mPageStill.setVisibility(INVISIBLE);
-            int mask = mCornerMask == null ? -1 : indexOfChild(mCornerMask);
-            addView(mPageStill, mask >= 0 ? mask : indexOfChild(mStandIn) + 1,
-                new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-            // After the display's own callback, which hands the surface to X first.
-            mDisplay.getHolder().addCallback(mStillSurfaceCallback);
-        }
         // The display is not registered as the pane's content on purpose: that clearance keeps a
         // terminal's text out of the arcs, but an X screen wants to fill the frame to its rim,
         // with the corner mask painting the arcs over it - not sit as a square inside a rounded
@@ -623,19 +541,9 @@ public final class X11PaneFrame extends PaneContentFrame
     }
     private final android.graphics.RectF mHelpButtonBounds = new android.graphics.RectF();
 
-    /** Redraws the tab, whose minimal-mode glyph follows the place's state. */
-    public void invalidateControls() {
-        if (mControls != null) mControls.invalidate();
-    }
-
     public void dismissControls() {
         if (mControls != null) mControls.dismiss();
         if (mScaleRail != null) mScaleRail.dismiss();
-    }
-
-    /** The window's frame pipeline, which steps the still's waits; set once the frame is built. */
-    public void setFramePipeline(@Nullable com.termux.app.window.FramePipeline frames) {
-        mFrames = frames;
     }
 
     public void setHost(@Nullable Host host) {
@@ -737,11 +645,9 @@ public final class X11PaneFrame extends PaneContentFrame
         // The power glyph turns to the error colour while a display is running, as a close does.
         if (mControls != null) mControls.setActionAlert(ACTION_POWER, running);
         applyDisplaySurfaceVisibility();
-        if (mEmptyState != null) mEmptyState.setVisibility(running || isPageStillShown() ? GONE : VISIBLE);
+        if (mEmptyState != null) mEmptyState.setVisibility(running ? GONE : VISIBLE);
+        syncWindowCorners();
         if (running) return;
-        // No picture of a display that is gone is worth keeping; one standing in goes at rest.
-        if (mStill.drop()) recycleStill();
-        followFrameAfterStill();
         // Nothing to scale once the display is gone.
         if (mScaleRail != null) mScaleRail.dismiss();
         applyEmptyState();
@@ -893,7 +799,10 @@ public final class X11PaneFrame extends PaneContentFrame
      * holding no screen-sized buffer.</p>
      */
     private void applyDisplaySurfaceVisibility() {
-        if (mDisplay != null) mDisplay.setVisibility(displaySurfaceVisibility());
+        if (mDisplay == null) return;
+        int was = mDisplay.getVisibility();
+        mDisplay.setVisibility(displaySurfaceVisibility());
+        if (was != VISIBLE && mDisplay.getVisibility() == VISIBLE && mHost != null) mHost.onDisplayShown();
     }
 
     /**
@@ -909,11 +818,10 @@ public final class X11PaneFrame extends PaneContentFrame
     }
 
     /**
-     * The visibility the display view carries for the page's current state. Held down, too,
-     * while the still copy stands in for it and the page takes the wall's layer and tilt.
+     * The visibility the display view carries for the frame's current state.
      */
     int displaySurfaceVisibility() {
-        return mRunning && mPageOnScreen && !mStill.isStill() ? VISIBLE : INVISIBLE;
+        return mRunning && mPageOnScreen ? VISIBLE : INVISIBLE;
     }
 
     /**
@@ -940,6 +848,7 @@ public final class X11PaneFrame extends PaneContentFrame
         install.addListener(mInstallListener);
         // A place can be added to the wall while the wall is resting on another one.
         syncPageOnScreen();
+        if (mInWindow) mHandler.post(mSyncWindowCorners);
     }
 
     private void syncPageOnScreen() {
@@ -950,28 +859,8 @@ public final class X11PaneFrame extends PaneContentFrame
         applyDisplaySurfaceVisibility();
     }
 
-    public boolean isRunning() {
-        return mRunning;
-    }
-
-    /**
-     * The frame is about to change height over several frames (the status bar expanding or
-     * folding). The display keeps the size it has, pinned to the page's bottom edge, so the X
-     * screen is resized once at the end instead of on every frame; until then the bar simply
-     * covers it.
-     *
-     * <p>A {@link #holdHostSizeOverNextLayout} hold still waiting for its layout is taken over:
-     * the size stays held, and from here on it is this caller's {@link #finishHostResize} that
-     * lets it go, not the hold's own release.
-     */
-    public void beginHostResize() {
-        if (mDisplay == null) return;
-        beginHostResize(mDisplay.getWidth(), mDisplay.getHeight());
-    }
-
-    /** {@link #beginHostResize()} for a display of this size; the seam the tests hold through. */
-    @VisibleForTesting
-    void beginHostResize(int width, int height) {
+    /** The display keeps the size it has, until {@link #finishHostResize}. */
+    private void beginHostResize(int width, int height) {
         if (width <= 0 || height <= 0) return;
         dropNextLayoutHold();
         if (mFrozenWidth < 0) {
@@ -981,19 +870,12 @@ public final class X11PaneFrame extends PaneContentFrame
     }
 
     /** The frame has its final height: the display takes it, in one resize. */
-    public void finishHostResize() {
+    private void finishHostResize() {
         dropNextLayoutHold();
         if (mFrozenWidth < 0) return;
         mFrozenWidth = -1;
         mFrozenHeight = -1;
         requestLayout();
-    }
-
-    /** The still's record, for the tests to walk it through a motion without a surface. */
-    @VisibleForTesting
-    @NonNull
-    SurfaceStandIn still() {
-        return mStill;
     }
 
     /** True while the display keeps a size of its own rather than following the frame. */
@@ -1009,9 +891,7 @@ public final class X11PaneFrame extends PaneContentFrame
      * its last move, so whatever the passes after the first still move lands before the X screen
      * is resized, once. A frame whose height
      * never moves lets go after {@link #NEXT_LAYOUT_BACKSTOP_MS}; the caller leaves the hold out
-     * altogether when it knows the height cannot move. A hold that is already taken — the status
-     * bar folding — is left to whoever took it, and one that begins while this waits takes it
-     * over ({@link #beginHostResize()}).
+     * altogether when it knows the height cannot move.
      */
     public void holdHostSizeOverNextLayout() {
         if (mDisplay == null) return;
@@ -1046,7 +926,7 @@ public final class X11PaneFrame extends PaneContentFrame
             last[0] = now;
             moved[0] = true;
             // A docked keyboard moves the height once; the wait is for a height that takes more
-            // than one pass to land (the pad's host, the accessory stack, the overlay decision),
+            // than one pass to land (the pad's host, the keyboard's container, the overlay decision),
             // each its own layout. Every one that moves it starts the wait again, so the release
             // falls after the last, never between two.
             removeCallbacks(release);
@@ -1087,9 +967,9 @@ public final class X11PaneFrame extends PaneContentFrame
     @Override
     protected void measureChildWithMargins(View child, int parentWidthMeasureSpec, int widthUsed,
                                            int parentHeightMeasureSpec, int heightUsed) {
-        if (heldDisplayWidth() > 0 && child.getId() == R.id.x11_display_view) {
-            child.measure(MeasureSpec.makeMeasureSpec(heldDisplayWidth(), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(heldDisplayHeight(), MeasureSpec.EXACTLY));
+        if (mFrozenWidth > 0 && child.getId() == R.id.x11_display_view) {
+            child.measure(MeasureSpec.makeMeasureSpec(mFrozenWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(mFrozenHeight, MeasureSpec.EXACTLY));
             return;
         }
         super.measureChildWithMargins(child, parentWidthMeasureSpec, widthUsed,
@@ -1101,43 +981,11 @@ public final class X11PaneFrame extends PaneContentFrame
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         // A frame measured other than exactly re-measures its match-parent children directly,
         // past measureChildWithMargins; the wall measures its pages exactly, so this is a guard.
-        if (heldDisplayWidth() > 0 && mDisplay != null
-            && (mDisplay.getMeasuredWidth() != heldDisplayWidth()
-                || mDisplay.getMeasuredHeight() != heldDisplayHeight())) {
-            mDisplay.measure(MeasureSpec.makeMeasureSpec(heldDisplayWidth(), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(heldDisplayHeight(), MeasureSpec.EXACTLY));
-        }
-    }
-
-    /**
-     * The width the display is held at, or -1 where it follows the frame: a host resize's hold
-     * first, else the still's ({@link SurfaceStandIn#holdsSurfaceSize}), which keeps the live
-     * surface's buffer as it is while the stand-in goes up over it.
-     */
-    private int heldDisplayWidth() {
-        if (mFrozenWidth > 0) return mFrozenWidth;
-        return mStill.holdsSurfaceSize() ? mStill.heldWidth() : -1;
-    }
-
-    /** The height that goes with {@link #heldDisplayWidth()}. */
-    private int heldDisplayHeight() {
-        if (mFrozenWidth > 0) return mFrozenHeight;
-        return mStill.holdsSurfaceSize() ? mStill.heldHeight() : -1;
-    }
-
-    /** Whether only the still holds the display's size, so the stand-in fills the frame instead. */
-    private boolean isSizeHeldForStill() {
-        return mFrozenWidth <= 0 && mStill.holdsSurfaceSize();
-    }
-
-    /**
-     * The still let go of the display's size (the surface went down, or the motion ended before it
-     * did): the display takes the frame's size again in the next pass.
-     */
-    private void followFrameAfterStill() {
-        if (mStillSizeHeldAtLayout && !mStill.holdsSurfaceSize()) {
-            mStillSizeHeldAtLayout = false;
-            requestLayout();
+        if (mFrozenWidth > 0 && mDisplay != null
+            && (mDisplay.getMeasuredWidth() != mFrozenWidth
+                || mDisplay.getMeasuredHeight() != mFrozenHeight)) {
+            mDisplay.measure(MeasureSpec.makeMeasureSpec(mFrozenWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(mFrozenHeight, MeasureSpec.EXACTLY));
         }
     }
 
@@ -1150,509 +998,6 @@ public final class X11PaneFrame extends PaneContentFrame
             int l = mDisplay.getLeft();
             int b = mDisplay.getBottom();
             mDisplay.layout(l, b - mFrozenHeight, l + mFrozenWidth, b);
-        }
-        // The stand-in sits exactly where the surface does, frozen or not. It is only ever made
-        // INVISIBLE, never GONE, so showing it costs no layout mid-motion. While only the still
-        // holds the surface's size it fills the frame (where it was laid), stretching the copy, so
-        // the room the frame gained has a picture over it rather than a hole.
-        mStillSizeHeldAtLayout = isSizeHeldForStill()
-            && (right - left - getPaddingLeft() - getPaddingRight() != mStill.heldWidth()
-                || bottom - top - getPaddingTop() - getPaddingBottom() - statusRowPx()
-                    != mStill.heldHeight());
-        if (mStandIn != null && mDisplay != null && !mStillSizeHeldAtLayout) {
-            mStandIn.layout(mDisplay.getLeft(), mDisplay.getTop(), mDisplay.getRight(),
-                mDisplay.getBottom());
-        }
-    }
-
-    /**
-     * Holds the display, its slide stand-in and the page's still {@code rowPx} below the frame's
-     * top, where the status bar stands as the thin row in the window (PaneRowPolicy.pageRoomPx,
-     * the room a Terminal's top pane holds); the glass, the corner mask and the corner tab keep
-     * the whole frame. The surface is composited outside the view tree, so the row must never lie
-     * over it: the display is laid out below the row instead, and the X screen takes the smaller
-     * size once, in the layout this change asks for, never per frame. Compares first.
-     */
-    @Override
-    public void setStatusRowPx(int rowPx) {
-        super.setStatusRowPx(rowPx);
-        int room = statusRowPx();
-        holdBelowRow(mDisplay, room);
-        holdBelowRow(mStandIn, room);
-        holdBelowRow(mPageStill, room);
-    }
-
-    private static void holdBelowRow(@Nullable View view, int roomPx) {
-        if (view == null || !(view.getLayoutParams() instanceof MarginLayoutParams)) return;
-        MarginLayoutParams params = (MarginLayoutParams) view.getLayoutParams();
-        if (params.topMargin == roomPx) return;
-        params.topMargin = roomPx;
-        view.setLayoutParams(params);
-    }
-
-    // ---- The Display page's own still (A3c2) --------------------------------------------------
-
-    /**
-     * Stand the bound Display page's picture in front of the display, or its card when it has
-     * none ({@code picture} null: {@code icon} and {@code name}). The bitmap stays the caller's:
-     * it is drawn, never recycled here; call {@link #forgetPagePicture} before recycling it.
-     */
-    public void showPageStill(@Nullable android.graphics.Bitmap picture,
-                              @Nullable android.graphics.drawable.Drawable icon,
-                              @NonNull String name) {
-        if (mPageStill == null) return;
-        mPageStill.set(picture, icon, name);
-        mPageStill.setVisibility(VISIBLE);
-        if (mEmptyState != null) mEmptyState.setVisibility(GONE);
-    }
-
-    /** The display is live on the bound page: its still goes. */
-    public void hidePageStill() {
-        if (mPageStill == null) return;
-        mPageStill.setVisibility(INVISIBLE);
-        mPageStill.set(null, null, "");
-        if (mEmptyState != null && !mRunning) mEmptyState.setVisibility(VISIBLE);
-    }
-
-    public boolean isPageStillShown() {
-        return mPageStill != null && mPageStill.getVisibility() == VISIBLE;
-    }
-
-    /** {@code bitmap} is about to be recycled: a still drawing it goes first. */
-    public void forgetPagePicture(@Nullable android.graphics.Bitmap bitmap) {
-        if (mPageStill != null && bitmap != null && mPageStill.picture() == bitmap) hidePageStill();
-    }
-
-    /**
-     * A picture of what the display shows now, for the page the frame is leaving: a fresh bitmap
-     * handed to {@code onCopied} (the caller's to keep and recycle), or null when there is nothing
-     * to copy. While the slide's stand-in covers the surface, its copy is the picture.
-     */
-    public void copyPagePicture(@NonNull androidx.core.util.Consumer<android.graphics.Bitmap> onCopied) {
-        android.graphics.Bitmap kept = mStillBitmap;
-        if (!isSurfaceLive()) {
-            android.graphics.Bitmap copy = null;
-            if (mRunning && kept != null && !kept.isRecycled()) {
-                try {
-                    copy = kept.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
-                } catch (OutOfMemoryError e) {
-                    copy = null;
-                }
-            }
-            onCopied.accept(copy);
-            return;
-        }
-        LorieView display = mDisplay;
-        int width = display.getWidth();
-        int height = display.getHeight();
-        if (width <= 0 || height <= 0) {
-            onCopied.accept(null);
-            return;
-        }
-        final android.graphics.Bitmap destination;
-        try {
-            destination = android.graphics.Bitmap.createBitmap(width, height,
-                android.graphics.Bitmap.Config.ARGB_8888);
-        } catch (OutOfMemoryError | IllegalArgumentException e) {
-            onCopied.accept(null);
-            return;
-        }
-        try {
-            android.view.PixelCopy.request(display, destination, result -> {
-                if (result == android.view.PixelCopy.SUCCESS) {
-                    onCopied.accept(destination);
-                } else {
-                    destination.recycle();
-                    onCopied.accept(null);
-                }
-            }, mStillHandler);
-        } catch (RuntimeException e) {
-            destination.recycle();
-            onCopied.accept(null);
-        }
-    }
-
-    // ---- The still copy (SurfacePage) ---------------------------------------------------------
-
-    @Override
-    public void holdStill(@NonNull Runnable onReady) {
-        LorieView display = mDisplay;
-        int width = display == null ? 0 : display.getWidth();
-        int height = display == null ? 0 : display.getHeight();
-        SurfaceStandIn.Begin begin = mStill.begin(mRunning, isSurfaceLive(), width, height,
-            android.os.SystemClock.uptimeMillis());
-        switch (begin) {
-            case COPY:
-                mOnStill = onReady;
-                copySurface(width, height);
-                break;
-            case REUSE:
-                if (mStandIn == null || mStillBitmap == null || mStillBitmap.isRecycled()) {
-                    // The record and the pixels disagree: nothing to stand in after all.
-                    resetStill();
-                    return;
-                }
-                showStandIn();
-                onReady.run();
-                break;
-            case FLAT:
-                onReady.run();
-                break;
-            case KEEP:
-                if (mStill.isStill()) {
-                    // Taken back mid-swap: the stand-in is still up, and the surface goes down.
-                    cancelSwap();
-                    applyDisplaySurfaceVisibility();
-                    onReady.run();
-                } else {
-                    mOnStill = onReady;
-                }
-                break;
-            case NOTHING:
-            default:
-                break;
-        }
-    }
-
-    @Override
-    public boolean isStill() {
-        return mStill.isStill();
-    }
-
-    @Override
-    public void releaseStill() {
-        mOnStill = null;
-        switch (mStill.rest(mRunning && mPageOnScreen)) {
-            case SWAP:
-                // The surface first, beneath the stand-in; the stand-in once X has drawn into it,
-                // or by the backstop whatever happens, so a surface that never comes back cannot
-                // leave a frozen picture on the home screen.
-                applyDisplaySurfaceVisibility();
-                if (mSwapHold != null) mSwapHold.landing();
-                mSwapHold = com.termux.app.window.Hold.take("x11-swap", SurfaceStandIn.SWAP_BACKSTOP_MS);
-                mStillHandler.removeCallbacks(mSwapBackstop);
-                mStillHandler.postDelayed(mSwapBackstop, SurfaceStandIn.SWAP_BACKSTOP_MS);
-                if (isSurfaceLive()) startSwapFrames();
-                break;
-            case REMOVE:
-                hideStandIn();
-                applyDisplaySurfaceVisibility();
-                break;
-            case NONE:
-            default:
-                break;
-        }
-        followFrameAfterStill();
-    }
-
-    @Override
-    public void dropStill() {
-        resetStill();
-    }
-
-    /** Whether the surface is on screen with a buffer a copy can read. */
-    private boolean isSurfaceLive() {
-        LorieView display = mDisplay;
-        if (display == null || !mRunning || !mPageOnScreen || !isAttachedToWindow()
-                || display.getVisibility() != VISIBLE) {
-            return false;
-        }
-        android.view.Surface surface = display.getHolder().getSurface();
-        return surface != null && surface.isValid();
-    }
-
-    /**
-     * Copy the surface's current frame, into the kept copy's bitmap when it is the same size and
-     * a new one otherwise. Any failure on the way — no memory, a surface gone between the check
-     * and the call — is a failed copy, and the page moves as it did before there was one.
-     */
-    private void copySurface(int width, int height) {
-        final int generation = mStill.copyGeneration();
-        final int epoch = mStill.copyEpoch();
-        android.graphics.Bitmap target = mStillBitmap;
-        // Lent to the copy: until it lands there is no copy kept.
-        mStillBitmap = null;
-        mStillHandler.removeCallbacks(mExpireStill);
-        mStill.lendCache();
-        if (target != null && (target.isRecycled() || target.getWidth() != width
-                || target.getHeight() != height)) {
-            target.recycle();
-            target = null;
-        }
-        if (target == null) {
-            try {
-                target = android.graphics.Bitmap.createBitmap(width, height,
-                    android.graphics.Bitmap.Config.ARGB_8888);
-            } catch (OutOfMemoryError | IllegalArgumentException e) {
-                onCopied(generation, epoch, null, false);
-                return;
-            }
-        }
-        final android.graphics.Bitmap destination = target;
-        try {
-            android.view.PixelCopy.request(mDisplay, destination,
-                result -> onCopied(generation, epoch, destination,
-                    result == android.view.PixelCopy.SUCCESS),
-                mStillHandler);
-        } catch (RuntimeException e) {
-            onCopied(generation, epoch, destination, false);
-        }
-    }
-
-    /** A copy landed, or failed: stand it in, keep it for the next arrival, or let it go. */
-    private void onCopied(int generation, int epoch, @Nullable android.graphics.Bitmap bitmap,
-                          boolean success) {
-        boolean usable = success && bitmap != null && !bitmap.isRecycled();
-        SurfaceStandIn.Copied copied = mStill.copied(generation, epoch, usable,
-            usable ? bitmap.getWidth() : 0, usable ? bitmap.getHeight() : 0,
-            android.os.SystemClock.uptimeMillis());
-        if (copied == SurfaceStandIn.Copied.DROP) {
-            if (bitmap != null && bitmap != mStillBitmap) bitmap.recycle();
-            // The motion goes on as it began; nothing will be up to tell the wall about.
-            if (mStill.state() != SurfaceStandIn.State.COPYING) mOnStill = null;
-            followFrameAfterStill();
-            return;
-        }
-        // The one copy kept from here.
-        if (mStillBitmap != null && mStillBitmap != bitmap) mStillBitmap.recycle();
-        mStillBitmap = bitmap;
-        if (copied == SurfaceStandIn.Copied.SHOW) {
-            // The wall hears of it from finishCover, once the surface is down.
-            showStandIn();
-            startCover();
-        } else {
-            scheduleStillExpiry();
-        }
-    }
-
-    /**
-     * The stand-in goes up; the surface follows the state: down at once only where it was not
-     * live (a reused copy), and kept up while a copy covers it.
-     */
-    private void showStandIn() {
-        if (mStandIn == null || mStillBitmap == null) return;
-        cancelSwap();
-        mStillHandler.removeCallbacks(mExpireStill);
-        mStandIn.setBitmap(mStillBitmap);
-        mStandIn.setVisibility(VISIBLE);
-        applyDisplaySurfaceVisibility();
-    }
-
-    /** The stand-in goes; its copy is kept a while for the next arrival, unless it was dropped. */
-    private void hideStandIn() {
-        cancelSwap();
-        if (mStandIn != null) {
-            mStandIn.setVisibility(INVISIBLE);
-            mStandIn.setBitmap(null);
-        }
-        if (mStill.hasCache()) scheduleStillExpiry();
-        else recycleStill();
-    }
-
-    private void startSwapFrames() {
-        mSwapFramesLeft = SurfaceStandIn.SWAP_FRAMES;
-        if (mFrames != null && mSwapHold != null) mFrames.stepHold(mSwapHold, mSwapFrame);
-    }
-
-    /** The surface drew, or the backstop ran out: the stand-in comes down. */
-    private void finishSwap(boolean backstop) {
-        if (mStill.swapped()) {
-            if (mSwapHold != null) mSwapHold.release(backstop ? com.termux.app.window.Hold.BACKSTOP : com.termux.app.window.Hold.SIGNAL, null);
-            hideStandIn();
-        } else {
-            cancelSwap();
-        }
-    }
-
-    /**
-     * The surface stays up until a frame with the stand-in has been committed, then one more
-     * frame so the buffer lands before the surface's hide; the backstop goes down whatever
-     * happens. Where commit callbacks do not exist, a couple of frames stand in for them.
-     */
-    private void startCover() {
-        cancelCover();
-        final int token = mCoverToken;
-        mCoverHold = com.termux.app.window.Hold.take("x11-cover", SurfaceStandIn.COVER_BACKSTOP_MS);
-        mStillHandler.postDelayed(mCoverBackstop, SurfaceStandIn.COVER_BACKSTOP_MS);
-        if (android.os.Build.VERSION.SDK_INT >= 29 && isAttachedToWindow()) {
-            getViewTreeObserver().registerFrameCommitCallback(() ->
-                mStillHandler.post(() -> {
-                    if (token == mCoverToken) postCoverFrames(1);
-                }));
-        } else {
-            postCoverFrames(SurfaceStandIn.COVER_FALLBACK_FRAMES);
-        }
-    }
-
-    private void postCoverFrames(int frames) {
-        mCoverFramesLeft = frames;
-        if (mFrames != null && mCoverHold != null) mFrames.stepHold(mCoverHold, mCoverFrame);
-    }
-
-    /** A frame with the stand-in has reached the screen, or the backstop ran out. */
-    private void finishCover(boolean backstop) {
-        if (mCoverHold != null && mStill.covered()) {
-            mCoverHold.release(backstop ? com.termux.app.window.Hold.BACKSTOP : com.termux.app.window.Hold.SIGNAL, null);
-        }
-        cancelCover();
-        if (!mStill.covered()) return;
-        applyDisplaySurfaceVisibility();
-        // The surface is down: the display may take the frame's size again.
-        followFrameAfterStill();
-        Runnable ready = mOnStill;
-        mOnStill = null;
-        if (ready != null) ready.run();
-    }
-
-    /** A commit callback already registered cannot be taken back; the token makes it a no-op. */
-    private void cancelCover() {
-        // A cover that is cancelled or replaced ended by its owner; one that finished says how.
-        if (mCoverHold != null) mCoverHold.landing();
-        mCoverHold = null;
-        mCoverToken++;
-        mStillHandler.removeCallbacks(mCoverBackstop);
-        mCoverFramesLeft = 0;
-    }
-
-    private void cancelSwap() {
-        if (mSwapHold != null) mSwapHold.landing();
-        mSwapHold = null;
-        cancelCover();
-        mStillHandler.removeCallbacks(mSwapBackstop);
-        mSwapFramesLeft = 0;
-    }
-
-    private void scheduleStillExpiry() {
-        mStillHandler.removeCallbacks(mExpireStill);
-        mStillHandler.postDelayed(mExpireStill, SurfaceStandIn.ARRIVAL_MAX_AGE_MS);
-    }
-
-    /** A copy too old to stand in for an arrival is no longer worth its pixels. */
-    private void expireStill() {
-        if (mStill.expire(android.os.SystemClock.uptimeMillis())) recycleStill();
-    }
-
-    private void recycleStill() {
-        mStillHandler.removeCallbacks(mExpireStill);
-        android.graphics.Bitmap bitmap = mStillBitmap;
-        mStillBitmap = null;
-        if (bitmap != null) bitmap.recycle();
-    }
-
-    /** Nothing stands in and nothing is kept: the page left the wall or the window. */
-    private void resetStill() {
-        mOnStill = null;
-        cancelSwap();
-        mStill.reset();
-        if (mStandIn != null) {
-            mStandIn.setVisibility(INVISIBLE);
-            mStandIn.setBitmap(null);
-        }
-        recycleStill();
-        applyDisplaySurfaceVisibility();
-        followFrameAfterStill();
-    }
-
-    /**
-     * The still copy of the display's last frame, drawn into the display's own bounds. A plain
-     * view, so the wall's layer, scale and tilt reach it like any other; it takes no touch, and
-     * a finger on it lands on the display beneath.
-     */
-    private static final class StandInView extends View {
-        @Nullable private android.graphics.Bitmap mBitmap;
-        private final android.graphics.Paint mPaint =
-            new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
-        private final android.graphics.Rect mBounds = new android.graphics.Rect();
-
-        StandInView(@NonNull Context context) {
-            super(context);
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        }
-
-        void setBitmap(@Nullable android.graphics.Bitmap bitmap) {
-            if (mBitmap == bitmap) return;
-            mBitmap = bitmap;
-            invalidate();
-        }
-
-        @Override
-        protected void onDraw(@NonNull android.graphics.Canvas canvas) {
-            android.graphics.Bitmap bitmap = mBitmap;
-            if (bitmap == null || bitmap.isRecycled()) return;
-            mBounds.set(0, 0, getWidth(), getHeight());
-            canvas.drawBitmap(bitmap, null, mBounds, mPaint);
-        }
-    }
-
-    /**
-     * A Display page's still: its last picture filling the frame, or, without one, a card with
-     * the bound app's icon and name ("Display" unbound) on a plain ground. Opaque, so neither the
-     * display beneath nor the empty state shows through; it takes no touch.
-     */
-    private static final class PageStillView extends View {
-        @Nullable private android.graphics.Bitmap mPicture;
-        @Nullable private android.graphics.drawable.Drawable mIcon;
-        @NonNull private String mName = "";
-        private final android.graphics.Paint mPaint =
-            new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
-        private final android.graphics.Paint mText =
-            new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Rect mBounds = new android.graphics.Rect();
-        private final int mGround;
-
-        PageStillView(@NonNull Context context) {
-            super(context);
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            float density = context.getResources().getDisplayMetrics().scaledDensity;
-            mText.setTextSize(16f * density);
-            mText.setTextAlign(android.graphics.Paint.Align.CENTER);
-            // The theme's tokens, as the frame's empty state wears them.
-            mText.setColor(themeColor(context,
-                com.termux.shared.R.attr.termuxColorOnSurfaceVariant, 0xFFE8EAED));
-            mGround = themeColor(context, com.termux.shared.R.attr.termuxColorSurfaceBase,
-                0xFF15171A);
-        }
-
-        private static int themeColor(@NonNull Context context, int attr, int fallback) {
-            android.util.TypedValue value = new android.util.TypedValue();
-            if (!context.getTheme().resolveAttribute(attr, value, true)) return fallback;
-            if (value.resourceId != 0) {
-                return androidx.core.content.ContextCompat.getColor(context, value.resourceId);
-            }
-            return value.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
-                && value.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT ? value.data : fallback;
-        }
-
-        void set(@Nullable android.graphics.Bitmap picture,
-                 @Nullable android.graphics.drawable.Drawable icon, @NonNull String name) {
-            mPicture = picture;
-            mIcon = icon;
-            mName = name;
-            invalidate();
-        }
-
-        @Nullable android.graphics.Bitmap picture() {
-            return mPicture;
-        }
-
-        @Override
-        protected void onDraw(@NonNull android.graphics.Canvas canvas) {
-            android.graphics.Bitmap picture = mPicture;
-            mBounds.set(0, 0, getWidth(), getHeight());
-            if (picture != null && !picture.isRecycled()) {
-                canvas.drawBitmap(picture, null, mBounds, mPaint);
-                return;
-            }
-            canvas.drawColor(mGround);
-            float density = getResources().getDisplayMetrics().density;
-            int size = Math.round(56f * density);
-            int cx = getWidth() / 2;
-            int cy = getHeight() / 2;
-            if (mIcon != null) {
-                mIcon.setBounds(cx - size / 2, cy - size, cx + size / 2, cy);
-                mIcon.draw(canvas);
-            }
-            canvas.drawText(mName, cx, cy + 16f * density - mText.ascent(), mText);
         }
     }
 
@@ -1700,24 +1045,73 @@ public final class X11PaneFrame extends PaneContentFrame
     /** The empty panel's scrim alpha: about 65%, a frosted card over the blurred wallpaper. */
     private static final int EMPTY_SCRIM_ALPHA = 0xA6;
 
+    /** Whether a Workspace's window holds the page ({@link #joinWindow}). */
+    private boolean mInWindow;
+
+    /**
+     * A Workspace's window takes the page, for as long as the page lives. The window's frame wears
+     * the glass, the rim and the corners round bar and display alike, so the page stands plain in it:
+     * a dress of its own showed as a second outline and notches under the title bar.
+     */
+    public void joinWindow() {
+        if (mInWindow) return;
+        mInWindow = true;
+        applyStyle(mStyle);
+    }
+
+    /** The mask the window's frame paints its corners with over a running display; built on first ask. */
+    @Nullable private PaneGlassBackdropView mWindowMask;
+    /** The window's frame that wears {@link #mWindowMask} now. */
+    @Nullable private LinuxLayerFrame mMaskedFrame;
+
+    /**
+     * In a Workspace's window a running display's surface is square under the window's rounded
+     * frame, whose outline does not reach it: the frame paints the wall into its corners, as it
+     * does over a Linux window's own layer. Not in a Float, whose corners stand on whatever is
+     * beneath it. Never called from a draw: the mask lays out as it comes and goes.
+     */
+    private void syncWindowCorners() {
+        LinuxLayerFrame frame = null;
+        if (mInWindow && mRunning && isAttachedToWindow() && WallCornerMask.canPaint(mStyle)) {
+            for (android.view.ViewParent p = getParent(); p != null && frame == null; p = p.getParent()) {
+                if (p instanceof LinuxLayerFrame) frame = (LinuxLayerFrame) p;
+            }
+            if (frame != null && frame.layerCornerMaskRefusal() != null) frame = null;
+        }
+        if (mMaskedFrame != null && mMaskedFrame != frame) mMaskedFrame.setLayerCornerMask(null);
+        mMaskedFrame = frame;
+        if (frame == null) return;
+        if (mWindowMask == null) {
+            mWindowMask = new PaneGlassBackdropView(getContext());
+            mWindowMask.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            PaneGlass.followLayout(mWindowMask);
+        }
+        WallCornerMask.feedWindow(mWindowMask, mStyle, frame.layerCornerRadiusPx());
+        frame.setLayerCornerMask(mWindowMask);
+    }
+
+    /** {@link #syncWindowCorners} once the page has been taken up or let go: not amid its parent's change. */
+    private final Runnable mSyncWindowCorners = this::syncWindowCorners;
+
     /**
      * Dress the page from the surface style — the same values the panes beside it read, so the
-     * display window follows the Canvas surface with the rest of the wall.
+     * display window follows the Canvas surface with the rest of the wall. In a window it wears none
+     * of it but the empty state's panel.
      */
     @Override
     public void applyStyle(@Nullable PaneSurfaceStyle style) {
         mStyle = style;
         float density = getResources().getDisplayMetrics().density;
-        boolean glass = PaneGlass.isActive(style);
+        boolean glass = !mInWindow && PaneGlass.isActive(style);
         // The page's frame line, as the Widgets page's: the slab's lit rim on glass, the
         // terminal's plain stroke while the border preference is on without it, so the border
         // drag that pages the wall (BorderDrag) finds the same line on every place.
-        boolean border = glass || PaneRim.plainBorderWanted(style);
+        boolean border = glass || (!mInWindow && PaneRim.plainBorderWanted(style));
         float radiusPx = border ? PaneGlass.radiusPx(style, density) : 0f;
         // The page's own slab, fed exactly as a pane's and the Widgets page's are. It stays
         // dressed while a display runs — the surface simply covers it — so the page has the glass
         // it should the moment the display stops, without a pass of its own to run then.
-        PaneGlass.apply(style, this, mGlass, radiusPx);
+        PaneGlass.apply(mInWindow ? null : style, this, mGlass, radiusPx);
         // Non-null exactly while the wall shows the wallpaper (see-through mode).
         android.graphics.Bitmap wallBehind = style != null ? style.wallBehindFrame() : null;
         mSeeThrough = wallBehind != null;
@@ -1728,8 +1122,8 @@ public final class X11PaneFrame extends PaneContentFrame
         // wall over its outer corner and it would read as hanging out past the rounded edge.
         if (mControls != null) {
             mControls.setPaneBorder(radiusPx, glass
-                ? com.termux.app.GlassRimRenderer.strokePx(density)
-                : border ? PaneRim.stockStrokePx(density) : 0f);
+                ? PaneRim.glassStrokePx(density)
+                : border ? PaneRim.stockStrokePx(density) : 0f, PaneGlass.radiusPx(style, density));
             PaneGlass.dressTab(style, mControls, com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId());
         }
         // The frame must not clip to its shape here: the mask's arcs lie exactly outside the
@@ -1747,7 +1141,6 @@ public final class X11PaneFrame extends PaneContentFrame
             // server. With no radius there is no arc to paint and a mask left showing would
             // paint the wall over the whole page.
             mCornerMask.setVisibility(radiusPx > 0f ? VISIBLE : GONE);
-            mCornerMask.setCornerMaskRadius(radiusPx);
             // Behind the page is the wallpaper (or the surface base colour), never a pane's own
             // frost, so the mask is fed the frame and nothing else.
             if (style != null) {
@@ -1757,17 +1150,12 @@ public final class X11PaneFrame extends PaneContentFrame
                 // behind. The arcs are never left open, or the surface would show square.
                 // Only a mask that actually took new paint needs re-aiming: every chrome apply
                 // comes through here, and the page's own layout listener re-aims it when it moves.
-                if (mCornerMask.setGlass(wallBehind, style.paneGlassBlurFrameRect(),
-                    android.graphics.Color.TRANSPARENT, null, 0, radiusPx, null)) {
-                    mCornerMask.invalidateGlassPosition();
-                }
-                // The arcs stand in for the wall behind the page, and the wall pans.
-                mCornerMask.setParallax(style.wallpaperParallax());
-                mCornerMask.setCornerMaskFallbackColor(style.wallBehindColor());
+                WallCornerMask.feed(mCornerMask, style, radiusPx);
             }
         }
-        if (border) mRim.apply(this, glass, radiusPx, PaneBorderStyle.lone(), style);
+        if (border) mRim.apply(this, glass, radiusPx, style);
         else mRim.clear(this);
+        syncWindowCorners();
     }
 
     /**
@@ -1788,13 +1176,11 @@ public final class X11PaneFrame extends PaneContentFrame
         mRecording = null;
         com.termux.app.install.InstallRun.get(getContext()).removeListener(mInstallListener);
         cancelHold();
+        if (mMaskedFrame != null) mHandler.post(mSyncWindowCorners);
         // A frame taken off the window lets go of the display rather than leave it frozen.
         if (mNextLayoutRelease != null) {
             dropNextLayoutHold();
             finishHostResize();
         }
-        mRim.cancel();
-        // A surface-sized bitmap is not carried out of the window.
-        resetStill();
     }
 }

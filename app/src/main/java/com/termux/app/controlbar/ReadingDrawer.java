@@ -564,6 +564,7 @@ final class ReadingDrawer {
     private void drawMedia(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull DockItemForm.Form form,
                            @Nullable ReadingGlyphs glyphs, @NonNull String clock, int waiting) {
         com.termux.app.statusbar.TopPaneMediaState state = glyphs == null ? null : glyphs.mediaState();
+        if (state == null) state = mSampleMedia;
         if (state == null) {
             // Nothing plays: the item draws nothing. The Layout board shows its note, so the item can be found and moved.
             releaseCover();
@@ -721,11 +722,32 @@ final class ReadingDrawer {
         mClockArt = art;
     }
 
+    /**
+     * The time on its own, whole in {@code cell}: shrunk to it, and without its AM or PM where the
+     * two do not fit at the least size a reading stands at (a column of the side Dock).
+     */
+    private void drawPlainClock(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull String clock) {
+        float room = cell.width() - 2f * dp(ITEM_PAD_DP);
+        float most = mKit.sp(BarType.READING_SP);
+        if (!clock.equals(mClockWritten)) {
+            mClockWritten = clock;
+            mClockFigures = StatusClock.figures(clock);
+        }
+        String shown = tabularWidth(clock, leastPx(), mKit.readingFace) <= room ? clock : mClockFigures;
+        float fit = WordsFit.scale(tabularWidth(shown, most, mKit.readingFace), room, 1f, leastScale());
+        drawValueAt(canvas, shown, cell.centerX(),
+            cell.centerY() - wordsHeight(most * fit, mKit.readingFace) / 2f, fit);
+    }
+
+    /** The time last drawn on its own, and its figures. */
+    @NonNull private String mClockWritten = "";
+    @NonNull private String mClockFigures = "";
+
     /** One line, four cells: the time, then the date in the caption's size, centred as a pair. */
     private void drawClockDateLine(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull String clock) {
         DockClockArt art = mClockArt;
         if (art == null) {
-            drawValue(canvas, clock, cell.centerX(), cell.centerY() - textHeight() / 2f);
+            drawPlainClock(canvas, cell, clock);
             return;
         }
         art.setTime(System.currentTimeMillis(), false);
@@ -792,7 +814,7 @@ final class ReadingDrawer {
         float faceWidth = Math.min(width, faceHeight * art.widthOverHeight());
         if (faceWidth < dp(CLOCK_FACE_LEAST_DP)) {
             // Too small for a face to read: the plain time stands in.
-            drawValue(canvas, clock, cell.centerX(), cell.centerY() - textHeight() / 2f);
+            drawPlainClock(canvas, cell, clock);
             return;
         }
         float top = cell.centerY() - (faceHeight + gap + wordsLine) / 2f;
@@ -837,11 +859,12 @@ final class ReadingDrawer {
                 drawItemGlyph(canvas, block, cx, cy, glyph, glyphs);
                 break;
             case CLOCK:
-                drawValue(canvas, clock, cx, cy - textHeight / 2f);
+                drawPlainClock(canvas, cell, clock);
                 break;
             case MEDIA: {
                 float pad = dp(ITEM_PAD_DP);
                 String title = glyphs == null ? "" : glyphs.mediaTitle();
+                if (title.isEmpty() && mSampleMedia != null) title = mSampleMedia.title;
                 // Nothing plays: the item draws nothing, but for its note on the Layout board.
                 if (title.isEmpty()) {
                     if (mBoard) drawIdleNote(canvas, cell);
@@ -869,6 +892,13 @@ final class ReadingDrawer {
 
     void setBoard(boolean board) {
         mBoard = board;
+    }
+
+    /** What Now playing shows while nothing plays: a song in the widget list's picture, null on the Dock itself. */
+    @Nullable private com.termux.app.statusbar.TopPaneMediaState mSampleMedia;
+
+    void setSampleMedia(@Nullable com.termux.app.statusbar.TopPaneMediaState sample) {
+        mSampleMedia = sample;
     }
 
     /** Now playing's note, dim, in the middle of {@code cell}: what the Layout board shows while nothing plays. */
@@ -1485,7 +1515,7 @@ final class ReadingDrawer {
                 return "";
             case MEMORY:
                 return stats == null || stats.memTotalKb <= 0 ? ""
-                    : StatusPopoverPage.gigabytes(stats.memUsedKb) + " of " + StatusPopoverPage.gigabytes(stats.memTotalKb);
+                    : StatusPopoverPage.gigabytes(stats.memUsedKb) + " / " + StatusPopoverPage.gigabytes(stats.memTotalKb);
             case BATTERY:
                 return details.batteryTenths > 0 ? StatusPopoverPage.degrees(details.batteryTenths / 10f, fahrenheit, true) : "";
             default:

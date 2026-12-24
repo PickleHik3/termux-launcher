@@ -40,6 +40,13 @@ public interface DockEditorStage {
          * main thread; the editor reads {@link #geometry()} again and redraws.
          */
         void onGeometryChanged();
+
+        /**
+         * {@link #picture} would answer differently: a first value or an icon arrived. Not told of
+         * each new value, so nothing is drawn again and again while the editor stands.
+         */
+        default void onPicturesChanged() {
+        }
     }
 
     /**
@@ -80,6 +87,37 @@ public interface DockEditorStage {
      */
     default boolean drawPart(@NonNull Box box, @NonNull android.graphics.Canvas canvas) {
         return false;
+    }
+
+    /**
+     * {@code block} as the Dock would draw it {@code width} units wide on a line of its own, whether
+     * or not it stands on the Dock: how the editor's sheet offers it. Null where the Dock cannot.
+     */
+    @Nullable
+    default android.graphics.Picture picture(@NonNull com.termux.app.controlbar.dock.DockBlock block, int width) {
+        return null;
+    }
+
+    /** {@link #picture} {@code widthPx} px wide, or as near as {@code block}'s least and the whole line allow. */
+    @Nullable
+    default android.graphics.Picture pictureWide(@NonNull com.termux.app.controlbar.dock.DockBlock block, int widthPx) {
+        return null;
+    }
+
+    /**
+     * Shows {@code layout} in place of the stored one while something is carried over it, the items
+     * sliding to their places; null shows the stored one again. {@link #geometry()} stays as it was
+     * until then: a drop is read against the Dock as it stood when the carry began.
+     */
+    default void preview(@Nullable com.termux.app.controlbar.dock.DockLayout layout) {
+    }
+
+    /**
+     * {@code item} was let go over the Dock, drawn from ({@code left}, {@code top}) to ({@code right},
+     * {@code bottom}) of the geometry's coordinates: when the preview ends it slides in from there.
+     */
+    default void landFrom(@NonNull com.termux.app.controlbar.dock.DockItem item, float left, float top,
+                          float right, float bottom) {
     }
 
     /** The one listener, or null to stop listening. */

@@ -40,6 +40,12 @@ public final class GuiAppsSetupGuide {
     /** The Linux account name last typed for the distro route; shared with the first-launch setup. */
     public static final String KEY_USER = "setup_display_user";
 
+    /** What the last install asked for ({@link #selection}), and when. */
+    public static final String KEY_ASKED = "gui_apps_setup_asked";
+    public static final String KEY_ASKED_AT = "gui_apps_setup_asked_at";
+    /** The guide was finished or skipped since that install. */
+    static final String KEY_SEEN = "gui_apps_setup_asked_seen";
+
     private GuiAppsSetupGuide() {}
 
     /** Whether fcitx5 is in the prefix, which the guide's command installs. Tests replace it. */
@@ -51,6 +57,11 @@ public final class GuiAppsSetupGuide {
     public static final java.util.function.BooleanSupplier MARKER_ON_DISK =
         () -> GuiAppsSetup.markerFile().exists();
     public static java.util.function.BooleanSupplier markerPresent = MARKER_ON_DISK;
+
+    /** When the command last finished: its marker's time, 0 without one. Tests replace it. */
+    public static final java.util.function.LongSupplier MARKER_TIME_ON_DISK =
+        () -> GuiAppsSetup.markerFile().lastModified();
+    public static java.util.function.LongSupplier markerTime = MARKER_TIME_ON_DISK;
 
     /** Whether the distro's root filesystem exists, for migrating pre-marker installs. Tests replace it. */
     public static final java.util.function.Predicate<GuiAppsSetup.Distro> ROOTFS_ON_DISK =
@@ -68,6 +79,8 @@ public final class GuiAppsSetupGuide {
         if (!prefs.getBoolean(KEY_COPIED, false) || !fcitx5Installed.getAsBoolean()) return false;
         Choices choices = read(prefs, edition);
         if (choices.route == GuiAppsSetup.Route.DISTRO && !rootfsInstalled.test(choices.distro)) return false;
+        // An install asked for here says itself when it is done, by writing the marker.
+        if (prefs.contains(KEY_ASKED)) return true;
         try {
             java.io.File file = GuiAppsSetup.markerFile();
             if (file.getParentFile().mkdirs() || file.getParentFile().isDirectory()) {
@@ -93,6 +106,63 @@ public final class GuiAppsSetupGuide {
         return finished(preferences(context), edition) && fcitx5Installed.getAsBoolean();
     }
 
+    /** Where the install of the current choices stands. */
+    public enum Stage {
+        /** Never asked for as it is picked now. */
+        NONE,
+        /** Running, or waiting in line. */
+        UNDER_WAY,
+        INSTALLED,
+        /** Asked for, no longer running, and it did not finish. */
+        UNFINISHED
+    }
+
+    /** What an install of the current choices installs, to tell a changed pick from the same one. */
+    @NonNull
+    private static String selection(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
+                                    @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
+        Choices choices = read(prefs, edition);
+        return choices.route.key + '|' + (choices.route == GuiAppsSetup.Route.DISTRO ? choices.distro.alias : "")
+            + '|' + choices.starters + '|' + (choices.desktop == null ? "" : choices.desktop.id) + '|' + display;
+    }
+
+    /** An install of the current choices was asked for. */
+    public static void asked(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
+                             @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
+        SharedPreferences.Editor edit = prefs.edit();
+        // Written out, so what was installed stays the pick whatever a fresh guide starts with.
+        Choices choices = read(prefs, edition);
+        for (GuiAppsSetup.StarterApp app : startersOffered(edition, choices.route)) {
+            edit.putBoolean(KEY_STARTER_PREFIX + app.key, choices.starters.contains(app));
+        }
+        edit.putString(KEY_ASKED, selection(prefs, edition, display))
+            .putLong(KEY_ASKED_AT, System.currentTimeMillis()).putBoolean(KEY_SEEN, false).apply();
+    }
+
+    /**
+     * Where the install stands, from what was asked and the marker the command writes when it ends
+     * well: true after a restart too, and when the next job in line has already taken over.
+     * {@code held}: it is running or in line now.
+     */
+    @NonNull
+    public static Stage stage(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
+                              @NonNull com.termux.app.wayland.LinuxDisplayBackend display, boolean held) {
+        if (held) return Stage.UNDER_WAY;
+        if (!selection(prefs, edition, display).equals(prefs.getString(KEY_ASKED, null))) return Stage.NONE;
+        return markerTime.getAsLong() >= prefs.getLong(KEY_ASKED_AT, Long.MAX_VALUE)
+            ? Stage.INSTALLED : Stage.UNFINISHED;
+    }
+
+    /** The guide was finished or skipped: what was installed has no next step any more. */
+    public static void seen(@NonNull SharedPreferences prefs) {
+        prefs.edit().putBoolean(KEY_SEEN, true).apply();
+    }
+
+    /** Whether the user still has the guide's end to see for the last install. */
+    public static boolean unseen(@NonNull SharedPreferences prefs) {
+        return prefs.contains(KEY_ASKED) && !prefs.getBoolean(KEY_SEEN, false);
+    }
+
     /** One screen of the guide. */
     public enum Step { SOURCE, DISTRO, STARTERS, COMMAND, GRAPHICS }
 
@@ -115,21 +185,43 @@ public final class GuiAppsSetupGuide {
         return steps;
     }
 
-    /**
-     * The starter apps worth a choice: a browser and a file manager. VAJ's own apps have no
-     * browser, so that route offers the file manager alone.
-     */
+    /** The apps the guide has a place for, in order; the desktop follows on its own. */
+    private static final List<GuiAppsSetup.StarterApp> APPS = java.util.Arrays.asList(
+        GuiAppsSetup.StarterApp.BROWSER, GuiAppsSetup.StarterApp.FILE_MANAGER,
+        GuiAppsSetup.StarterApp.TEXT_EDITOR, GuiAppsSetup.StarterApp.IMAGE_VIEWER,
+        GuiAppsSetup.StarterApp.PDF_VIEWER);
+
+    /** The starter apps {@code route} can install. */
     @NonNull
     public static List<GuiAppsSetup.StarterApp> startersOffered(@NonNull AppEdition edition,
                                                                 @NonNull GuiAppsSetup.Route route) {
         List<GuiAppsSetup.StarterApp> offered = new ArrayList<>();
-        if (!(edition == AppEdition.VAJ && route == GuiAppsSetup.Route.X11_REPO)) {
-            offered.add(GuiAppsSetup.StarterApp.BROWSER);
+        for (GuiAppsSetup.StarterApp app : APPS) {
+            if (GuiAppsSetup.packaged(edition, route, app)) offered.add(app);
         }
-        offered.add(GuiAppsSetup.StarterApp.FILE_MANAGER);
         // A container installs XFCE on a tick; Termux's route picks from the catalogue instead.
         if (route == GuiAppsSetup.Route.DISTRO) offered.add(GuiAppsSetup.StarterApp.DESKTOP);
         return offered;
+    }
+
+    /** The apps {@code route} does not have, which the guide still names and says where to get. */
+    @NonNull
+    public static List<GuiAppsSetup.StarterApp> startersUnavailable(@NonNull AppEdition edition,
+                                                                    @NonNull GuiAppsSetup.Route route) {
+        List<GuiAppsSetup.StarterApp> missing = new ArrayList<>(APPS);
+        missing.removeAll(startersOffered(edition, route));
+        return missing;
+    }
+
+    /**
+     * Whether {@code app} starts ticked. The desktop is a big download and the viewers are extras.
+     * The editor came later: an install from before it was offered did not ask for it.
+     */
+    private static boolean ticksByItself(@NonNull SharedPreferences prefs, @NonNull GuiAppsSetup.StarterApp app) {
+        if (app == GuiAppsSetup.StarterApp.TEXT_EDITOR) {
+            return !prefs.contains(KEY_ASKED) && !prefs.getBoolean(KEY_COPIED, false);
+        }
+        return app == GuiAppsSetup.StarterApp.BROWSER || app == GuiAppsSetup.StarterApp.FILE_MANAGER;
     }
 
     /**
@@ -183,9 +275,7 @@ public final class GuiAppsSetupGuide {
         GuiAppsSetup.Distro distro = GuiAppsSetup.Distro.of(prefs.getString(KEY_DISTRO, null));
         Set<GuiAppsSetup.StarterApp> starters = EnumSet.noneOf(GuiAppsSetup.StarterApp.class);
         for (GuiAppsSetup.StarterApp app : startersOffered(edition, route)) {
-            // The desktop is a big download: off until the user ticks it.
-            boolean fallback = app != GuiAppsSetup.StarterApp.DESKTOP;
-            if (prefs.getBoolean(KEY_STARTER_PREFIX + app.key, fallback)) starters.add(app);
+            if (prefs.getBoolean(KEY_STARTER_PREFIX + app.key, ticksByItself(prefs, app))) starters.add(app);
         }
         return new Choices(route, distro, starters, desktopChoice(prefs, edition, route));
     }
@@ -223,7 +313,7 @@ public final class GuiAppsSetupGuide {
     public static com.termux.app.wayland.LinuxDisplayBackend chosenDisplay(@NonNull Context context) {
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences launcher =
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
-        return chosenDisplay(com.termux.BuildConfig.WAYLAND_DISPLAY, displayStored(context),
+        return chosenDisplay(com.termux.app.wayland.WaylandSupport.available(), displayStored(context),
             launcher == null ? null : launcher.getLinuxDisplayBackend());
     }
 
@@ -293,6 +383,77 @@ public final class GuiAppsSetupGuide {
     }
 
     /**
+     * The install of what is picked, noted as asked for, with the display shown as chosen stored;
+     * null when the edition builds none (nix). {@code user} and {@code password} are the account a
+     * container gets; Termux's own apps take none.
+     */
+    @Nullable
+    public static com.termux.app.install.InstallJob job(@NonNull Context context,
+                                                        @NonNull Set<GuiAppsSetup.Distro> installed,
+                                                        @Nullable String user, @Nullable String password) {
+        SharedPreferences prefs = preferences(context);
+        AppEdition edition = AppEdition.of(context.getPackageName());
+        com.termux.app.wayland.LinuxDisplayBackend display = chosenDisplay(context);
+        String command = command(prefs, edition, installed, display, user, password);
+        if (command == null) return null;
+        // An untouched default (Wayland Display, recommended) is stored now.
+        if (com.termux.app.wayland.WaylandSupport.available() && !displayStored(context)) chooseDisplay(context, display);
+        asked(prefs, edition, display);
+        // Starting the setup answers the Display place's offer, so the place stops making it.
+        try {
+            DistroSetupStore.dismissCurrent(context.getApplicationContext());
+        } catch (RuntimeException e) {
+            // Nothing the user asked for depends on this.
+        }
+        return LinuxAppsNeeds.setupJob(command, needsAccount(prefs, edition) ? password : null, edition, display,
+            hasAdreno());
+    }
+
+    /** Whether the picks install a full Linux, which asks for a username and a password first. */
+    public static boolean needsAccount(@NonNull SharedPreferences prefs, @NonNull AppEdition edition) {
+        return read(prefs, edition).route == GuiAppsSetup.Route.DISTRO;
+    }
+
+    /** The apps and the desktop picked, by name. */
+    @NonNull
+    public static List<String> names(@NonNull Choices choices) {
+        List<String> names = new ArrayList<>();
+        for (GuiAppsSetup.StarterApp app : choices.starters) {
+            names.add(GuiAppsSetup.starterAppName(choices.route, choices.distro, app));
+        }
+        if (choices.desktop != null) names.add(choices.desktop.name);
+        return names;
+    }
+
+    private static boolean hasAdreno() {
+        return new java.io.File(X11GpuProbe.KGSL_DEVICE).exists();
+    }
+
+    /** {@link #packages(SharedPreferences, AppEdition, com.termux.app.wayland.LinuxDisplayBackend, boolean)} for this phone. */
+    @Nullable
+    public static List<String> packages(@NonNull Context context) {
+        return packages(preferences(context), AppEdition.of(context.getPackageName()), chosenDisplay(context), hasAdreno());
+    }
+
+    /**
+     * The packages installing the picks would ask Termux for, to work out their size; null when that
+     * is not known beforehand (a container fetches its own packages once it is there; VAJ's
+     * repository may lack what its setup asks for on the side).
+     */
+    @Nullable
+    public static List<String> packages(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
+                                        @NonNull com.termux.app.wayland.LinuxDisplayBackend display,
+                                        boolean adreno) {
+        Choices choices = read(prefs, edition);
+        if (choices.route != GuiAppsSetup.Route.X11_REPO || edition != AppEdition.TERMUX) return null;
+        List<String> packages = GuiAppsSetup.termuxPackages(choices.starters, edition, display, choices.desktop);
+        for (String name : LinuxAppsNeeds.graphicsPackages(edition, adreno)) {
+            if (!packages.contains(name)) packages.add(name);
+        }
+        return packages;
+    }
+
+    /**
      * The distros with a container under {@code containersDir} (proot-distro's own meaning of
      * installed: its {@code rootfs} directory exists). Reads the disk; call off the main thread.
      */
@@ -338,7 +499,7 @@ public final class GuiAppsSetupGuide {
     }
 
     /**
-     * The Linux apps row's summary: "Debian with a browser and a file manager" once the command has
+     * The Linux apps row's summary: "Debian with Firefox ESR, PCManFM" once the command has
      * finished, "Command copied" until it has, "Not set up yet" before the copy.
      */
     @NonNull
@@ -353,11 +514,10 @@ public final class GuiAppsSetupGuide {
         }
         Choices choices = read(prefs, edition);
         String name = systemName(context, choices);
-        boolean browser = choices.starters.contains(GuiAppsSetup.StarterApp.BROWSER);
-        boolean files = choices.starters.contains(GuiAppsSetup.StarterApp.FILE_MANAGER);
-        if (browser && files) return context.getString(R.string.settings_gui_apps_row_with_both, name);
-        if (browser) return context.getString(R.string.settings_gui_apps_row_with_browser, name);
-        if (files) return context.getString(R.string.settings_gui_apps_row_with_files, name);
+        List<String> apps = names(choices);
+        if (!apps.isEmpty()) {
+            return context.getString(R.string.settings_gui_apps_row_with, name, android.text.TextUtils.join(", ", apps));
+        }
         return name;
     }
 }

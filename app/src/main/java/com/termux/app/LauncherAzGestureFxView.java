@@ -25,6 +25,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.launcher.az.AzBarFrame;
 import com.termux.app.launcher.az.AzFloatingStripPolicy;
 import com.termux.app.launcher.az.AzScrubGesture;
+import com.termux.app.launcher.icon.FocusOutlineRenderer;
 import com.termux.app.place.PlaceLayout;
 
 import java.util.ArrayList;

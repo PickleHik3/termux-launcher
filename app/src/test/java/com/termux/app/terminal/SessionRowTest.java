@@ -138,17 +138,6 @@ public class SessionRowTest {
     }
 
     @Test
-    public void aRestoreNeverShiftsTerminalWindows() {
-        // A session saved and restored holds only its terminal windows, in order.
-        row.add(terms, 0, GTK);
-        List<String> saved = new ArrayList<>(terms);
-        SessionRow<String> restored = new SessionRow<>();
-        assertEquals(3, restored.count(saved));
-        assertEquals(1, restored.indexOfTerminal(saved, 1));
-        assertEquals(Arrays.asList("t1", "t2", "t3"), saved);
-    }
-
-    @Test
     public void movingALinuxWindowAmongTerminalWindows() {
         row.add(terms, 0, GTK);
         assertEquals("t1 L12 t2 t3", order());

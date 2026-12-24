@@ -127,6 +127,64 @@ public class ControlBarEditorStageTest {
         return DockRow.of(DockRow.Show.ALWAYS, true, items);
     }
 
+    /** The editor's marks are drawn on the Dock of the same frame, not of the one before. */
+    @Test public void aNewShapeIsToldBeforeItsFrameIsDrawn() {
+        activity.setContentView(view);
+        front(Place.home(0), shipped);
+        stage.show(DockLayoutKind.TERMINAL, false, 0);
+        lay();
+        int rows = stage.geometry().rows.size();
+        List<DockRow> more = new ArrayList<>(shipped.of(DockLayoutKind.TERMINAL).rows());
+        more.add(keys("ESC"));
+        bar.setDockLayouts(shipped.with(DockLayoutKind.TERMINAL, DockLayout.of(more)));
+        view.getViewTreeObserver().dispatchOnPreDraw();
+        assertEquals(rows + 1, stage.geometry().rows.size());
+    }
+
+    /** What was let go sets out from the finger though the Dock lost a row under it; the rest go with the Dock. */
+    @Test public void whatWasLetGoStaysUnderTheFingerWhenTheDockMoves() {
+        DockItem let = DockItem.button(DockButton.of(DockAct.key("ESC")), 0, C);
+        DockItem other = DockItem.button(DockButton.of(DockAct.key("TAB")), C, C);
+        DockGlide.Piece landed = new DockGlide.Piece(let, new RectF(0, 100, 40, 140));
+        landed.landed = true;
+        List<DockGlide.Piece> after = Arrays.asList(new DockGlide.Piece(let, new RectF(0, 0, 40, 60)),
+            new DockGlide.Piece(other, new RectF(40, 0, 80, 40)));
+        DockGlide glide = new DockGlide();
+        DockPlate beside = new DockPlate(-2, -2, 42, 62, 1, 0);
+        beside.matchApps(8, 52, 4);
+        List<RectF> plates = Collections.singletonList(beside);
+        assertTrue(glide.begin(Arrays.asList(landed, new DockGlide.Piece(other, new RectF(80, 0, 120, 40))), after,
+            Collections.<RectF>emptyList(), plates,
+            Collections.<RectF>emptyList(), Collections.<RectF>emptyList()));
+        glide.settleLanded(0, -50);
+        glide.settleLanded(0, -50);
+        assertEquals(new RectF(0, 50, 40, 90), after.get(0).box);
+        assertEquals("its middle under the finger, in a taller row too", 40f, after.get(0).dy(), 0f);
+        assertEquals(new RectF(80, 0, 120, 40), after.get(1).box);
+        RectF drawn = new RectF();
+        glide.drawOnWay(plates, true, () -> DockButtonDrawer.pillShape(beside, 40, drawn));
+        assertEquals("its plate comes with it, beside the apps too", new RectF(-2, 58, 42, 82), drawn);
+    }
+
+    /** Its tallest item in the air leaves the row at its height: the Dock stands still under a carry. */
+    @Test public void theDockKeepsItsHeightWhileItsTallestItemIsCarried() {
+        front(Place.home(0), shipped);
+        stage.setBoard(true);
+        stage.show(DockLayoutKind.TERMINAL, false, 0);
+        int stood = view.morphBoundsPx();
+        DockLayout stored = shipped.of(DockLayoutKind.TERMINAL);
+        DockEdit.Spot apps = null;
+        for (int row = 0; row < stored.rows().size(); row++) {
+            for (DockItem item : stored.itemsOf(row, 0)) {
+                if (item.block() == DockBlock.PINNED_APPS) apps = DockEdit.Spot.of(row, 0, item.first(), item.line());
+            }
+        }
+
+        stage.preview(DockEdit.lifted(stored, apps, false));
+
+        assertEquals(stood, view.morphBoundsPx());
+    }
+
     /** A picture of Home's board for a look: the top row first, then the Dock's rows (build/reports/status-items). */
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Config(sdk = Build.VERSION_CODES.TIRAMISU)
@@ -159,6 +217,45 @@ public class ControlBarEditorStageTest {
             stage.clear();
             stage.setBoard(false);
         }
+    }
+
+    /**
+     * The editor's sheet asks for a widget the Dock does not hold: it is drawn at the width it will
+     * stand at, and the Dock itself is as it was, with nobody told of a change.
+     */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void aWidgetIsDrawnForTheSheetWithoutMovingTheDock() {
+        front(Place.home(0), shipped);
+        stage.setBoard(true);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        String before = spots();
+        int[] told = {0};
+        stage.setListener(() -> told[0]++);
+        for (DockBlock block : new DockBlock[] {DockBlock.CLOCK, DockBlock.CPU, DockBlock.MEDIA, DockBlock.PINNED_APPS}) {
+            android.graphics.Picture picture = stage.picture(block, block.addWidth());
+            assertNotNull(block.toString(), picture);
+            float share = block.addWidth() / (float) DockLayout.UNITS;
+            assertEquals(block + " width", view.getWidth() * share, picture.getWidth(), view.getWidth() * 0.06f);
+            assertTrue(block + " height", picture.getHeight() > 20);
+        }
+        ShadowLooper.idleMainLooper();
+        assertEquals("the Dock stands as it did", before, spots());
+        assertEquals("and nobody is told it moved", 0, told[0]);
+        stage.setListener(null);
+        stage.clear();
+        stage.setBoard(false);
+        assertNull("off the stage there is nothing to draw for", stage.picture(DockBlock.CLOCK, DockLayout.STANDARD_WIDTH));
+    }
+
+    @NonNull
+    private String spots() {
+        StringBuilder out = new StringBuilder();
+        for (DockEditorStage.Row row : stage.geometry().rows) {
+            for (DockEditorStage.Item item : row.items) out.append(item.bounds).append(' ');
+        }
+        return out.toString();
     }
 
     /** The bar's outline as a path: the card the glass is cut to. */
@@ -205,6 +302,16 @@ public class ControlBarEditorStageTest {
         boardStandsItsTopRowApart(false);
     }
 
+    /** Glass that notes where its rim's top was put. */
+    private static final class RimmedGlass extends android.graphics.drawable.ColorDrawable
+            implements com.termux.app.chrome.GlassTop.Topped {
+        int top;
+
+        @Override public void setGlassTopPx(int topPx) {
+            top = topPx;
+        }
+    }
+
     private void boardStandsItsTopRowApart(boolean twoShapes) {
         float density = activity.getResources().getDisplayMetrics().density;
         for (boolean empty : new boolean[] {true, false}) {
@@ -233,6 +340,10 @@ public class ControlBarEditorStageTest {
             android.graphics.RectF cut = new android.graphics.RectF();
             outlinePath().computeBounds(cut, true);
             float topInView = top.bounds.top - geometry.card.top + view.contentTopPx();
+            RimmedGlass glass = new RimmedGlass();
+            view.setBackground(glass);
+            if (empty) assertEquals("the rim stands on the card", cut.top, glass.top, 1f);
+            else assertTrue("the rim goes round the top row too: " + glass.top, glass.top <= cut.top);
             android.graphics.Path clip = outlinePath();
             android.graphics.Region region = new android.graphics.Region();
             region.setPath(clip, new android.graphics.Region(-10000, -10000, 10000, 10000));

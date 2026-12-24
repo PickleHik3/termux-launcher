@@ -2,6 +2,8 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -19,6 +21,7 @@ import android.view.accessibility.AccessibilityNodeProvider;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
@@ -72,6 +75,8 @@ public class ControlBarButtonTouchTest {
         activity = Robolectric.buildActivity(Activity.class).setup().get();
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
         view = (ControlBarView) bar.view();
+        // Every hold here is the key's own; the hints' are DockHintTouchTest's.
+        bar.setHints(false);
         bar.setModifiers(modifiers);
         bar.setHomeKeyTarget(() -> target);
         bar.setDockSender(new ControlBar.DockSender() {
@@ -118,6 +123,84 @@ public class ControlBarButtonTouchTest {
         event.recycle();
     }
 
+    /** Sliding onto the hint promises the modifier stays on: one already armed is locked, not let go. */
+    @Test public void slidingOntoTheHintKeepsAnArmedModifierOn() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 400));
+        bar.setHints(true);
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.modifier("ctrl")), 0));
+        tap(0);
+        assertEquals(ExtraKeyModifiers.State.ARMED, modifiers.state(SpecialButton.CTRL));
+
+        RectF c = cell(0);
+        touch(MotionEvent.ACTION_DOWN, c.centerX(), c.centerY());
+        ShadowLooper.idleMainLooper(ViewConfiguration.getLongPressTimeout() + 50, TimeUnit.MILLISECONDS);
+        assertEquals("the hint alone changes nothing", ExtraKeyModifiers.State.ARMED, modifiers.state(SpecialButton.CTRL));
+        // The card stands over the button or, with no room there, under it.
+        for (int away = 20; away <= 80 && modifiers.state(SpecialButton.CTRL) != ExtraKeyModifiers.State.LOCKED; away += 20) {
+            touch(MotionEvent.ACTION_MOVE, c.centerX(), c.top - away);
+        }
+        assertEquals(ExtraKeyModifiers.State.LOCKED, modifiers.state(SpecialButton.CTRL));
+        touch(MotionEvent.ACTION_UP, c.centerX(), c.top - 80);
+        assertEquals(ExtraKeyModifiers.State.LOCKED, modifiers.state(SpecialButton.CTRL));
+    }
+
+    /** What {@link ControlBar.ItemMoves} was handed: Home's last row after each move. */
+    private final List<List<DockItem>> moves = new ArrayList<>();
+
+    /** Esc, tab and left on Home with hints on, and esc held and slid along to beyond tab. */
+    private RectF carryEsc() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 400));
+        bar.setHints(true);
+        bar.setItemMoves(new ControlBar.ItemMoves() {
+            @Override public boolean moved(@NonNull DockLayouts before, @NonNull DockLayouts after) {
+                List<DockRow> rows = after.of(com.termux.app.controlbar.dock.DockLayoutKind.HOME).rows();
+                moves.add(rows.get(rows.size() - 1).pages().get(0));
+                return true;
+            }
+            @Override public void refused(@NonNull com.termux.app.controlbar.dock.edit.DockEdit.Result why) {
+                heard.add("refused");
+            }
+        });
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("esc")), 0),
+            button(DockButton.of(DockAct.key("tab")), 1), button(DockButton.of(DockAct.key("left")), 2));
+        RectF from = new RectF(cell(0));
+        touch(MotionEvent.ACTION_DOWN, from.centerX(), from.centerY());
+        ShadowLooper.idleMainLooper(ViewConfiguration.getLongPressTimeout() + 50, TimeUnit.MILLISECONDS);
+        touch(MotionEvent.ACTION_MOVE, from.centerX() + from.width() * 0.6f, from.centerY());
+        touch(MotionEvent.ACTION_MOVE, from.centerX() + from.width() * 1.1f, from.centerY());
+        return from;
+    }
+
+    /** A window's mark or another front asks for the same Dock again: the button stays under the finger. */
+    @Test public void aHeldButtonSlidAlongTheDockMovesOnceThoughTheFrontIsAskedAgain() {
+        RectF from = carryEsc();
+        bar.onFrontChanged();
+        touch(MotionEvent.ACTION_MOVE, from.centerX() + from.width() * 1.2f, from.centerY());
+        touch(MotionEvent.ACTION_UP, from.centerX() + from.width() * 1.2f, from.centerY());
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
+        assertEquals(Collections.singletonList(Arrays.asList(button(DockButton.of(DockAct.key("tab")), 0),
+            button(DockButton.of(DockAct.key("esc")), 1), button(DockButton.of(DockAct.key("left")), 2))), moves);
+        assertEquals("the press itself sent nothing", Collections.<String>emptyList(), sent);
+    }
+
+    @Test public void aCarryTakenAwayPutsTheButtonBackAndTheDockTakesTheNextTouch() {
+        RectF from = carryEsc();
+        touch(MotionEvent.ACTION_CANCEL, from.centerX(), from.centerY());
+        tap(0);
+        assertEquals(Collections.singletonList("key ESC"), sent);
+
+        // The layouts change under the finger: what is left of that touch moves nothing.
+        touch(MotionEvent.ACTION_DOWN, from.centerX(), from.centerY());
+        ShadowLooper.idleMainLooper(ViewConfiguration.getLongPressTimeout() + 50, TimeUnit.MILLISECONDS);
+        touch(MotionEvent.ACTION_MOVE, from.centerX() + from.width(), from.centerY());
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("tab")), 0));
+        touch(MotionEvent.ACTION_MOVE, from.centerX() + from.width() * 2f, from.centerY());
+        touch(MotionEvent.ACTION_UP, from.centerX() + from.width() * 2f, from.centerY());
+        assertEquals(Collections.<List<DockItem>>emptyList(), moves);
+        tap(0);
+        assertEquals(Arrays.asList("key ESC", "key TAB"), sent);
+    }
+
     private RectF cell(int index) {
         return view.mButtonCells.get(index);
     }
@@ -126,6 +209,19 @@ public class ControlBarButtonTouchTest {
         RectF c = cell(index);
         touch(MotionEvent.ACTION_DOWN, c.centerX(), c.centerY());
         touch(MotionEvent.ACTION_UP, c.centerX(), c.centerY());
+    }
+
+    /** A swipe on a button that the system takes away (its back gesture, say) leaves the navigation glyph at rest. */
+    @Test public void aSwipeTakenAwayFromAButtonLetsTheNavigationGlyphGo() {
+        bar.setSwipeNavigates(true);
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("esc")), 0),
+            button(DockButton.of(DockAct.action("navigation")), 1));
+        RectF c = cell(0);
+        touch(MotionEvent.ACTION_DOWN, c.centerX(), c.centerY());
+        touch(MotionEvent.ACTION_MOVE, c.centerX() + 20f, c.centerY());
+        assertEquals(JoystickSteps.Dir.LEFT, view.navHeading());
+        touch(MotionEvent.ACTION_CANCEL, c.centerX() + 20f, c.centerY());
+        assertEquals(JoystickSteps.Dir.NONE, view.navHeading());
     }
 
     @Test
@@ -334,10 +430,9 @@ public class ControlBarButtonTouchTest {
         assertTrue(provider.performAction(esc, ControlBarView.SECOND_KEY_ACTION, null));
         assertEquals(Arrays.asList("key ESC", "key TAB"), sent);
 
-        // A modifier: click arms, long click locks, and the node says which.
+        // A modifier: click arms, long click locks one that is armed too, and the node says which.
         assertTrue(provider.performAction(ctrl, AccessibilityNodeInfo.ACTION_CLICK, null));
         assertEquals(ExtraKeyModifiers.State.ARMED, modifiers.state(SpecialButton.CTRL));
-        tap(1);
         assertTrue(provider.performAction(ctrl, AccessibilityNodeInfo.ACTION_LONG_CLICK, null));
         assertEquals(ExtraKeyModifiers.State.LOCKED, modifiers.state(SpecialButton.CTRL));
         AccessibilityNodeInfo locked = provider.createAccessibilityNodeInfo(ctrl);
@@ -347,9 +442,85 @@ public class ControlBarButtonTouchTest {
         assertFalse(provider.performAction(esc, AccessibilityNodeInfo.ACTION_LONG_CLICK, null));
     }
 
+    /** The label of {@code action} on node {@code id}, or null when the node does not offer it. */
+    @Nullable
+    private String offered(int id, int action) {
+        AccessibilityNodeInfo node = view.getAccessibilityNodeProvider().createAccessibilityNodeInfo(id);
+        for (AccessibilityNodeInfo.AccessibilityAction each : node.getActionList()) {
+            if (each.getId() == action) return String.valueOf(each.getLabel());
+        }
+        return null;
+    }
+
+    /** What a screen reader's hold is goes by the kind of button: a modifier's keeps it on, any other says what it does. */
+    @Test public void aScreenReadersHoldGoesByTheKindOfButton() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 400));
+        bar.setHints(true);
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("esc")), 0),
+            button(DockButton.of(DockAct.modifier("ctrl")), 1), button(DockButton.of(DockAct.key("left")), 2));
+        AccessibilityNodeProvider provider = view.getAccessibilityNodeProvider();
+        int esc = ControlBarView.BUTTON_BASE;
+        int ctrl = esc + 1;
+        int left = esc + 2;
+        int hold = AccessibilityNodeInfo.ACTION_LONG_CLICK;
+        String see = activity.getString(R.string.dock_hint_see);
+        assertEquals(see, offered(esc, hold));
+        assertEquals(see, offered(left, hold));
+        assertEquals(activity.getString(R.string.dock_button_lock), offered(ctrl, hold));
+        assertEquals("a modifier says it beside its hold", see, offered(ctrl, ControlBarView.HINT_ACTION));
+
+        // Asked for, the card stays until it is closed, and offers nothing that needs a finger.
+        assertTrue(provider.performAction(left, hold, null));
+        ShadowLooper.idleMainLooper(2 * DockHintCard.STAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(activity.getString(R.string.dock_hint_edit), String.valueOf(bar.hintForTest().row));
+        assertFalse(bar.hintForTest().holds);
+
+        assertTrue(provider.performAction(ctrl, ControlBarView.HINT_ACTION, null));
+        assertEquals(activity.getString(R.string.dock_hint_keep_on), String.valueOf(bar.hintForTest().row));
+        assertEquals("asking changes nothing", ExtraKeyModifiers.State.OFF, modifiers.state(SpecialButton.CTRL));
+        // The keyboard comes, and the Dock goes up on it: the card would be left by no button.
+        bar.setTyping(true);
+        assertNull(bar.hintForTest());
+        assertTrue(provider.performAction(ctrl, hold, null));
+        assertEquals(ExtraKeyModifiers.State.LOCKED, modifiers.state(SpecialButton.CTRL));
+        assertTrue("nothing was sent", sent.isEmpty());
+
+        // With nothing to act on, a modifier's hold can only say when it works.
+        target = false;
+        bar.onFrontChanged();
+        lay();
+        assertEquals(see, offered(ctrl, hold));
+        assertTrue(provider.performAction(ctrl, hold, null));
+        assertEquals(activity.getString(R.string.dock_hint_no_target), String.valueOf(bar.hintForTest().line));
+        assertFalse("its row is Edit Dock, not Keep it on", bar.hintForTest().locks);
+    }
+
+    /** An asked card stays until it is closed, but never over a Dock that has moved on. */
+    @Test public void anAskedCardGoesWithTheNextActionAndWithAnotherFront() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 400));
+        bar.setHints(true);
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("esc")), 0),
+            button(DockButton.of(DockAct.key("left")), 1));
+        AccessibilityNodeProvider provider = view.getAccessibilityNodeProvider();
+        int esc = ControlBarView.BUTTON_BASE;
+        int hold = AccessibilityNodeInfo.ACTION_LONG_CLICK;
+        assertTrue(provider.performAction(esc + 1, hold, null));
+        assertNotNull(bar.hintForTest());
+        assertTrue(provider.performAction(esc, AccessibilityNodeInfo.ACTION_CLICK, null));
+        assertNull(bar.hintForTest());
+        assertEquals(Collections.singletonList("key ESC"), sent);
+
+        assertTrue(provider.performAction(esc + 1, hold, null));
+        inFront = Place.workspace(1);
+        bar.onFrontChanged();
+        assertNull(bar.hintForTest());
+    }
+
+    private Place inFront = Place.home(0);
+
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
-        @NonNull @Override public Place front() { return Place.home(0); }
+        @NonNull @Override public Place front() { return inFront; }
         @NonNull @Override public List<TilingPane> frontPanes() { return Collections.emptyList(); }
         @Nullable @Override public TilingPane frontMainPane() { return null; }
         @Override public long frontFocusedPaneId() { return -1; }

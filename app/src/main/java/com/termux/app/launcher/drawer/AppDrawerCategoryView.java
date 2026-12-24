@@ -27,13 +27,14 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
 import com.termux.app.Spring;
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.chrome.ChromeShade;
 import com.termux.app.launcher.drawer.AppDrawerCategoryTouchRegions.Part;
@@ -59,6 +60,7 @@ public final class AppDrawerCategoryView extends ViewGroup
     private final RecyclerView overview;
     private final RecyclerView detailList;
     private final TextView detailHeader;
+    @Nullable private java.util.function.BiConsumer<AppDrawerCategory, View> headerHoldListener;
     private final ImageView collapseChevron;
     private final TextView detailCount;
     private final TextView emptyState;
@@ -98,6 +100,11 @@ public final class AppDrawerCategoryView extends ViewGroup
     private int bottomInset;
     /** The band at the top the floating chrome holds; see {@link #setTopInsetPx}. */
     private int topInset;
+    /** The row above the cards, made the first time it has something to say; see {@link #setNotice}. */
+    @Nullable private AppDrawerCategoryNoticeRow noticeRow;
+    private boolean noticeShown;
+    /** What the row and its gap take above the first cards, as list padding; 0 with no row. */
+    private int noticeBand;
     private float collapseStartProgress = 1f;
     private float headerDownX;
     private float headerDownY;
@@ -108,7 +115,7 @@ public final class AppDrawerCategoryView extends ViewGroup
     @Nullable private VelocityTracker emptyPaneVelocity;
 
     public AppDrawerCategoryView(@NonNull Context context,
-                                 @Nullable SuggestionBarView dock) {
+                                 @Nullable AppShelf shelf) {
         super(context);
         // The whole category host starts below the fixed search pill. Keep its overview, detail and
         // morph frames inside that rectangle; the drawer's drag overlay is a sibling and remains
@@ -119,7 +126,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         setClipToOutline(true);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
 
-        tileAdapter = new AppDrawerCategoryTileAdapter(dock);
+        tileAdapter = new AppDrawerCategoryTileAdapter(shelf);
         tileAdapter.setExpansionListener(this);
         tileAdapter.setClickGate(clickGate);
         overviewLayout = new GridLayoutManager(context, 1);
@@ -137,9 +144,15 @@ public final class AppDrawerCategoryView extends ViewGroup
         overview.setClipToOutline(true);
         overview.addItemDecoration(tileSpacing);
         overview.addOnScrollListener(popupDismissScrollListener());
+        overview.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                followOverview();
+            }
+        });
+        overview.addOnItemTouchListener(new NoticeTap());
         addView(overview);
 
-        detailAdapter = new AppDrawerCategoryDetailAdapter(dock);
+        detailAdapter = new AppDrawerCategoryDetailAdapter(shelf);
         detailAdapter.setClickGate(clickGate);
         detailLayout = new GridLayoutManager(context, AppDrawerGridMetrics.MIN_COLUMNS);
         AppDrawerFadingList detailFade = new AppDrawerFadingList(context);
@@ -167,11 +180,20 @@ public final class AppDrawerCategoryView extends ViewGroup
         detailHeader.setEllipsize(TextUtils.TruncateAt.END);
         detailHeader.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         detailHeader.setIncludeFontPadding(false);
-        detailHeader.setTextColor(dock == null ? Color.WHITE : dock.getLauncherTextColor());
+        detailHeader.setTextColor(shelf == null ? Color.WHITE : shelf.getLauncherTextColor());
         detailHeader.setClickable(true);
         detailHeader.setVisibility(INVISIBLE);
         detailHeader.setOnClickListener(view -> {
             if (!headerMoved && !clickGate.suppressCellClick()) collapse();
+        });
+        // Holding an open category's name offers its own actions (rename, fill, delete).
+        detailHeader.setOnLongClickListener(view -> {
+            AppDrawerCategoryBucket bucket = selectedBucket;
+            java.util.function.BiConsumer<AppDrawerCategory, View> listener = headerHoldListener;
+            if (headerMoved || bucket == null || listener == null) return false;
+            clickGate.suppress();
+            listener.accept(bucket.category, view);
+            return true;
         });
         detailHeader.setOnTouchListener((view, event) -> {
             switch (event.getActionMasked()) {
@@ -209,7 +231,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         int chevronPadding = Math.round(CHEVRON_ICON_INSET_DP
             * getResources().getDisplayMetrics().density);
         collapseChevron.setPadding(chevronPadding, chevronPadding, chevronPadding, chevronPadding);
-        collapseChevron.setColorFilter(dock == null ? Color.WHITE : dock.getLauncherTextColor());
+        collapseChevron.setColorFilter(shelf == null ? Color.WHITE : shelf.getLauncherTextColor());
         GradientDrawable ring =
             new GradientDrawable();
         ring.setShape(GradientDrawable.OVAL);
@@ -234,8 +256,8 @@ public final class AppDrawerCategoryView extends ViewGroup
         detailCount.setSingleLine(true);
         detailCount.setIncludeFontPadding(false);
         detailCount.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        detailCount.setTextColor(halfAlpha(dock == null ? Color.WHITE
-            : dock.getLauncherTextColor()));
+        detailCount.setTextColor(halfAlpha(shelf == null ? Color.WHITE
+            : shelf.getLauncherTextColor()));
         detailCount.setClickable(false);
         detailCount.setVisibility(INVISIBLE);
         addView(detailCount);
@@ -244,7 +266,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         emptyState.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         emptyState.setGravity(Gravity.CENTER);
         emptyState.setLineSpacing(0f, 1.25f);
-        int emptyColor = dock == null ? Color.WHITE : dock.getLauncherTextColor();
+        int emptyColor = shelf == null ? Color.WHITE : shelf.getLauncherTextColor();
         emptyState.setTextColor(emptyColor);
         emptyState.setText(emptyStateText(emptyColor));
         emptyState.setFocusable(false);
@@ -271,15 +293,151 @@ public final class AppDrawerCategoryView extends ViewGroup
         emptyState.setVisibility(buckets.isEmpty() && catalogueLoaded ? VISIBLE : GONE);
     }
 
-    public void setDock(@Nullable SuggestionBarView dock) {
-        tileAdapter.setDock(dock);
-        detailAdapter.setDock(dock);
-        int color = dock == null ? Color.WHITE : dock.getLauncherTextColor();
+    public void setShelf(@Nullable AppShelf shelf) {
+        tileAdapter.setShelf(shelf);
+        detailAdapter.setShelf(shelf);
+        int color = shelf == null ? Color.WHITE : shelf.getLauncherTextColor();
         detailHeader.setTextColor(color);
         collapseChevron.setColorFilter(color);
         detailCount.setTextColor(halfAlpha(color));
         emptyState.setTextColor(color);
         emptyState.setText(emptyStateText(color));
+        if (noticeRow != null && noticeShown)
+            noticeRow.bind(noticeRow.message.getText(), noticeAction(noticeRow), color);
+    }
+
+    @Nullable
+    private static CharSequence noticeAction(@NonNull AppDrawerCategoryNoticeRow row) {
+        return row.action.getVisibility() == VISIBLE ? row.action.getText() : null;
+    }
+
+    /**
+     * Shows a row above the cards that scrolls away with them, or takes it down for a null
+     * {@code text}. {@code action} names what the tap does; {@code onTap} null for a row that only
+     * tells. The same words again change nothing.
+     */
+    public void setNotice(@Nullable CharSequence text, @Nullable CharSequence action, @Nullable Runnable onTap) {
+        if (text == null) {
+            if (!noticeShown) return;
+            noticeShown = false;
+            applyNoticeBand();
+            return;
+        }
+        AppDrawerCategoryNoticeRow row = noticeRow;
+        if (row == null) {
+            row = new AppDrawerCategoryNoticeRow(getContext());
+            noticeRow = row;
+            addView(row, indexOfChild(overview) + 1);
+        }
+        row.setOnClickListener(onTap == null ? null : view -> {
+            if (!clickGate.suppressCellClick() && !AppDrawerContentView.isEditingAround(this)) onTap.run();
+        });
+        row.setClickable(onTap != null);
+        if (noticeShown && TextUtils.equals(row.message.getText(), text)
+            && TextUtils.equals(noticeAction(row), action)) return;
+        row.bind(text, action, detailHeader.getCurrentTextColor());
+        noticeShown = true;
+        applyNoticeBand();
+    }
+
+    /** The row's words while it shows, or null. */
+    @VisibleForTesting
+    @Nullable CharSequence noticeText() {
+        return noticeShown && noticeRow != null ? noticeRow.message.getText() : null;
+    }
+
+    /**
+     * Gives the row its band above the first cards. The row is measured here, not in the layout
+     * pass, so the list's padding is right before the list is laid out.
+     */
+    private void applyNoticeBand() {
+        AppDrawerCategoryNoticeRow row = noticeRow;
+        AppDrawerCategoryGridMetrics current = metrics;
+        int band = 0;
+        if (noticeShown && row != null && current != null) {
+            row.setCard(current.radiusPx, current.innerPaddingPx);
+            measureNotice(row, current);
+            band = row.getMeasuredHeight() + Math.round(current.itemBottomGapPx);
+        }
+        // Read before the padding moves: a list at its first row stays there.
+        boolean atStart = !overview.canScrollVertically(-1);
+        if (band != noticeBand) {
+            noticeBand = band;
+            overview.setPadding(overview.getPaddingLeft(), overviewTopPaddingPx(),
+                overview.getPaddingRight(), overview.getPaddingBottom());
+            if (atStart) overview.scrollToPosition(0);
+        }
+        followOverview();
+        requestLayout();
+    }
+
+    private static void measureNotice(@NonNull View row, @NonNull AppDrawerCategoryGridMetrics metrics) {
+        float width = metrics.spanWidthPx * metrics.columns + metrics.itemGapPx * (metrics.columns - 1)
+            - 2f * metrics.tileHorizontalInsetPx;
+        row.measure(MeasureSpec.makeMeasureSpec(Math.max(0, Math.round(width)), MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+    }
+
+    private int overviewTopPaddingPx() {
+        return topInset + noticeBand;
+    }
+
+    /**
+     * Keeps the row where the list's first cards are: it moves, fades and hides with them. Draw
+     * state only, so a scroll frame asks for no layout.
+     */
+    private void followOverview() {
+        AppDrawerCategoryNoticeRow row = noticeRow;
+        if (row == null) return;
+        View first = overviewLayout.findViewByPosition(0);
+        if (!noticeShown || first == null || overview.getVisibility() != VISIBLE) {
+            row.setVisibility(INVISIBLE);
+            return;
+        }
+        int scrolled = overviewLayout.getDecoratedTop(first) - overview.getPaddingTop();
+        row.setVisibility(VISIBLE);
+        row.setTranslationY(scrolled);
+        float gone = row.getMeasuredHeight() == 0 ? 0f : -scrolled / (float) row.getMeasuredHeight();
+        row.setAlpha(overview.getAlpha() * Math.max(0f, Math.min(1f, 1f - gone)));
+    }
+
+    /** Hears the row's tap from the list under it, which keeps every drag. */
+    private final class NoticeTap extends RecyclerView.SimpleOnItemTouchListener {
+        private boolean pressing;
+        private float downX;
+        private float downY;
+
+        @Override public boolean onInterceptTouchEvent(@NonNull RecyclerView list, @NonNull MotionEvent event) {
+            AppDrawerCategoryNoticeRow row = noticeRow;
+            if (row == null) return false;
+            float x = event.getX();
+            float y = event.getY();
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = x;
+                    downY = y;
+                    press(row, noticeShown && row.isClickable()
+                        && list.getScrollState() == RecyclerView.SCROLL_STATE_IDLE
+                        && contains(row, x, y - row.getTranslationY()));
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (Math.abs(x - downX) > touchSlop || Math.abs(y - downY) > touchSlop) press(row, false);
+                    break;
+                case MotionEvent.ACTION_UP:
+                    if (pressing) row.performClick();
+                    press(row, false);
+                    break;
+                default:
+                    press(row, false);
+                    break;
+            }
+            return false;
+        }
+
+        private void press(@NonNull View row, boolean on) {
+            pressing = on;
+            row.setPressed(on);
+        }
     }
 
     private static int halfAlpha(int color) {
@@ -312,6 +470,12 @@ public final class AppDrawerCategoryView extends ViewGroup
         popupDismissCallback = callback;
     }
 
+    /** Who hears a hold on the open category's name, with the name's view as the anchor. */
+    public void setHeaderHoldListener(
+            @Nullable java.util.function.BiConsumer<AppDrawerCategory, View> listener) {
+        headerHoldListener = listener;
+    }
+
     @NonNull
     private RecyclerView.OnScrollListener popupDismissScrollListener() {
         return new RecyclerView.OnScrollListener() {
@@ -322,7 +486,9 @@ public final class AppDrawerCategoryView extends ViewGroup
         };
     }
 
-    public void setMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
+    /** Sizes the cards; false, and nothing is laid out, when they are that size already. */
+    public boolean setMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
+        if (metrics.equals(this.metrics)) return false;
         this.metrics = metrics;
         overviewLayout.setSpanCount(Math.max(1, metrics.columns));
         detailLayout.setSpanCount(Math.max(1, metrics.expandedColumns));
@@ -331,13 +497,15 @@ public final class AppDrawerCategoryView extends ViewGroup
         // edge, so in landscape — where a second row only half fits — the tiles read as clipped by
         // the plane rather than as a list that scrolls. One row gap of overscroll says the
         // difference, and the tiles still paint into it while dragging.
-        overview.setPadding(horizontal, topInset, horizontal, overviewBottomPaddingPx());
+        overview.setPadding(horizontal, overviewTopPaddingPx(), horizontal, overviewBottomPaddingPx());
         overview.setClipToPadding(false);
         tileSpacing.setMetrics(metrics);
         overview.invalidateItemDecorations();
         tileAdapter.setMetrics(metrics);
         detailAdapter.setMetrics(metrics);
+        if (noticeShown) applyNoticeBand();
         requestLayout();
+        return true;
     }
 
     /**
@@ -354,8 +522,8 @@ public final class AppDrawerCategoryView extends ViewGroup
         int inset = Math.max(0, topInsetPx);
         if (inset == topInset) return;
         topInset = inset;
-        if (overview.getPaddingTop() != inset) {
-            overview.setPadding(overview.getPaddingLeft(), inset, overview.getPaddingRight(),
+        if (overview.getPaddingTop() != overviewTopPaddingPx()) {
+            overview.setPadding(overview.getPaddingLeft(), overviewTopPaddingPx(), overview.getPaddingRight(),
                 overview.getPaddingBottom());
         }
         requestLayout();
@@ -420,6 +588,7 @@ public final class AppDrawerCategoryView extends ViewGroup
             abortToOverview();
         } else if (selectedBucket != null && expansion.detailBound()) {
             detailAdapter.submit(selectedBucket.entries());
+            bindDetailTitle(selectedBucket);
             bindDetailCount(selectedBucket);
             int anchorPosition = detailAdapter.positionOfStableId(firstAppId);
             detailLayout.scrollToPositionWithOffset(Math.max(0, anchorPosition), firstAppOffset);
@@ -431,7 +600,16 @@ public final class AppDrawerCategoryView extends ViewGroup
         }
         applyEmptyState();
         overview.setVisibility(buckets.isEmpty() ? GONE : VISIBLE);
+        followOverview();
         requestLayout();
+    }
+
+    /** The open category's name: also rebound when it is renamed while open. */
+    private void bindDetailTitle(@NonNull AppDrawerCategoryBucket bucket) {
+        String label = bucket.category.label(getResources());
+        detailHeader.setText(label);
+        detailHeader.setContentDescription(getResources().getString(R.string.app_drawer_category_collapse, label));
+        collapseChevron.setContentDescription(detailHeader.getContentDescription());
     }
 
     @Override
@@ -448,11 +626,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         morph.setFrames(sourceFrame, destination, radius, radius);
         morph.setVisibility(VISIBLE);
         morph.setClickable(true); // consumes transition-body touches without parent interception.
-        detailHeader.setText(getResources().getString(bucket.category.labelRes));
-        detailHeader.setContentDescription(getResources().getString(
-            R.string.app_drawer_category_collapse,
-            getResources().getString(bucket.category.labelRes)));
-        collapseChevron.setContentDescription(detailHeader.getContentDescription());
+        bindDetailTitle(bucket);
         bindDetailCount(bucket);
         detailHeader.setVisibility(VISIBLE);
         collapseChevron.setVisibility(VISIBLE);
@@ -473,6 +647,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         // finishAtExpanded() hides the overview after forward settle. Reverse staging fades it in
         // below 0.25, so it must participate in drawing again before the first reverse frame.
         overview.setVisibility(buckets.isEmpty() ? GONE : VISIBLE);
+        followOverview();
         expansionSpring.value = expansion.progress();
         expansionSpring.target = 0f;
         requestFrames();
@@ -522,6 +697,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         float p = expansion.progress();
         float boundary = AppDrawerCategoryExpansionModel.STAGING_BOUNDARY;
         overview.setAlpha(1f - AppDrawerTransitionGeometry.ramp(p, 0f, boundary));
+        followOverview();
         // The detail content fades in right where it becomes bound and finishes well before the
         // pane does, so the icons ride the expansion instead of arriving after it.
         float detailAlpha = AppDrawerTransitionGeometry.ramp(p, boundary, 0.55f);
@@ -600,6 +776,7 @@ public final class AppDrawerCategoryView extends ViewGroup
     private void finishAtExpanded() {
         resetDetailMorphTransform();
         overview.setVisibility(INVISIBLE);
+        followOverview();
         detailHeader.setVisibility(VISIBLE);
         collapseChevron.setVisibility(VISIBLE);
         detailCount.setVisibility(VISIBLE);
@@ -629,6 +806,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         morph.setClickable(false);
         overview.setAlpha(1f);
         overview.setVisibility(buckets.isEmpty() ? GONE : VISIBLE);
+        followOverview();
         applyEmptyState();
     }
 
@@ -1262,6 +1440,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         int height = Math.max(0, MeasureSpec.getSize(heightMeasureSpec));
         overview.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+        if (noticeRow != null && metrics != null) measureNotice(noticeRow, metrics);
         emptyState.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
         morph.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
@@ -1342,6 +1521,12 @@ public final class AppDrawerCategoryView extends ViewGroup
         int width = r - l;
         int height = b - t;
         overview.layout(0, 0, width, height);
+        if (noticeRow != null && metrics != null) {
+            int left = Math.round(metrics.sidePaddingPx + metrics.tileHorizontalInsetPx);
+            noticeRow.layout(left, topInset, left + noticeRow.getMeasuredWidth(),
+                topInset + noticeRow.getMeasuredHeight());
+            followOverview();
+        }
         emptyState.layout(0, 0, width, height);
         morph.layout(0, 0, width, height);
         AppDrawerCategoryGridMetrics current = metrics;

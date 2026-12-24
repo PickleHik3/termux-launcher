@@ -14,3 +14,26 @@ Seen items are **deleted**, never ticked; the commit or a bug is the record.
 Cleared 2026-12-18: every item was dropped unchecked (the list as it stood is in git at
 39df2412c2).
 
+Before the three drawer category items on pong: back up the `app_launcher_category_*` prefs and
+`~/.termux/app-categories.conf`, and put them back afterwards unless the developer keeps the result.
+Ask before starting: it takes the phone for some minutes and sends its app names to the online
+model's provider.
+
+- 2026-12-22 · e320ae2c69 · Suggest categories with a real online model, then review the moves ·
+  moves into a shipped category that the built-in rules are sure is wrong come first under "Check
+  these", unticked; the rest are ticked; Move files exactly the ticked ones; a rotation while the settings page
+  shows the review keeps the ticks · pong, staging build of `v2-redesign`, drawer settings → Sort apps into
+  categories → Suggest categories.
+- 2026-12-22 · e320ae2c69 · Delete a category, then delete another while a fill is running · both
+  questions are answered: neither set of apps is lost or left without a review or a Try again row ·
+  pong, same build, hold a category's title in the drawer.
+- 2026-12-22 · 7ac753ae42 · First drawer open after a cold start, on Categories · no visible wait or
+  jump while the longer known-apps list is read, and apps don't change category after it opens ·
+  pong, same build, screen recording and `scripts/perf-frametime.sh`.
+- 2026-12-24 · bdb2842e38 · Re-measure the swipes in the four slide timing scenarios (`pong.txt`,
+  `pong-home-terminal-swipe.txt`, `pong-home-swipe-widgets.txt`, `pong-home-float-swipe.txt`) · every
+  slide lands: `scripts/perf-frametime.sh` prints "Slides that landed" with both numbers equal and
+  exits 0. The first two still swipe sideways between Home and a Workspace, which is now up and down
+  on the Dock; correct the coordinates and comments, then update the scripted gestures baseline in
+  `docs/agents/performance.md` if `pong.txt` changed · pong, before the next slide timings, each
+  scenario with `DEVICE=<serial> ON_DEVICE=1`.

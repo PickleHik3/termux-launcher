@@ -39,6 +39,8 @@ final class DockButtonDrawer {
     @NonNull private final BarDrawKit mKit;
     @NonNull private final ToolDrawer mTools;
     @NonNull private final Map<ControlBarTool, Drawable> mToolIcons;
+    /** The buttons that turn a mode on and off, their glyphs and which are on; null for a drawer of no bar. */
+    @Nullable private DockCues mCues;
     @NonNull private final TextPaint mSymbolPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final TextPaint mWordPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final TextPaint mTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -84,6 +86,10 @@ final class DockButtonDrawer {
         mPlatePaint.setStyle(Paint.Style.FILL);
     }
 
+    void setCues(@NonNull DockCues cues) {
+        mCues = cues;
+    }
+
     private float dp(float value) {
         return mKit.dp(value);
     }
@@ -99,6 +105,7 @@ final class DockButtonDrawer {
         mFaces.clear();
         mUpIcons.clear();
         mNumbers.clear();
+        mNames.clear();
         mActionIcons.clear();
         mSymbolPaint.setTextSize(mKit.sp(DockButtonLook.SYMBOL_SP));
         mWordPaint.setTextSize(mKit.sp(DockButtonLook.WORD_SP));
@@ -128,12 +135,36 @@ final class DockButtonDrawer {
             mFaces.add(face);
             mFaceIcons.add(iconFace ? iconOf(button.tap()) : null);
             mNumbers.add(iconFace ? numberOf(button.tap()) : null);
+            // An icon's name stands under it; one that carries a number or a second key keeps its room for that.
+            String name = mNamed && iconFace && button.up() == null && numberOf(button.tap()) == null
+                && button.tap().kind() == DockAct.Kind.ACTION
+                ? DockActionFace.name(mContext, button.tap().value()) : null;
+            mNames.add(name == null ? null : nameLine(name));
             DockAct upAct = button.up();
-            mUpIcons.add(upAct != null && DockButtonLook.upIcon(button) != 0 ? iconOf(upAct) : null);
+            mUpIcons.add(upAct != null && DockButtonLook.upIcon(button) != 0 ? markOf(upAct) : null);
             String up = DockButtonLook.upLegend(mContext, button);
             mUpLegends.add(up == null ? null : line(up, mUpPaint,
                 Math.max(1, width - Math.round(dp(DockButtonLook.UP_END_DP))), Layout.Alignment.ALIGN_OPPOSITE));
         }
+    }
+
+    /** The Button names setting: an icon button carries its name under the icon. */
+    private boolean mNamed;
+    @NonNull private final List<NameLine> mNames = new ArrayList<>();
+    @NonNull private final TextPaint mNamePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    /** A name's size, and the most it grows to with the font scale: it shares its cell with the icon. */
+    private static final float NAME_SP = 9f;
+    private static final float NAME_MAX_DP = 11f;
+
+    void setNames(boolean on) {
+        mNamed = on;
+    }
+
+    /** {@code name} as the line under an icon; made when placing, never per frame. */
+    @NonNull
+    NameLine nameLine(@NonNull String name) {
+        mNamePaint.setTextSize(Math.min(mKit.sp(NAME_SP), dp(NAME_MAX_DP)));
+        return new NameLine(name, new TextPaint(mNamePaint));
     }
 
     /** The number a number button's {@code act} carries ("3" for Go to pane 3), or null. */
@@ -224,7 +255,7 @@ final class DockButtonDrawer {
     static float pillShape(@NonNull RectF pill, float plateHeightPx, @NonNull RectF out) {
         if (pill instanceof DockPlate && ((DockPlate) pill).matchesApps()) {
             DockPlate plate = (DockPlate) pill;
-            out.set(pill.left, plate.appsTop, pill.right, plate.appsBottom);
+            out.set(pill.left, plate.appsTop(), pill.right, plate.appsBottom());
             return Math.min(plate.appsCorner, out.height() / 2f);
         }
         int lines = pill instanceof DockPlate ? ((DockPlate) pill).lines : 1;
@@ -309,14 +340,27 @@ final class DockButtonDrawer {
         return (capped ? cap.top : cell.top) + upTopPx;
     }
 
-    /** The drawable {@code act} draws: a Dock tool's own, else one shared per resource; loaded here, never in draw. */
+    /** The drawable {@code act} draws: a mode's or a Dock tool's own, else one shared per resource; loaded here, never in draw. */
     @Nullable
     private Drawable iconOf(@NonNull DockAct act) {
+        Drawable cued = mCues == null ? null : mCues.glyph(act);
+        if (cued != null) return cued;
         // The Text field is drawn as a tool but wears its own glyph, not the keyboard's.
         ControlBarTool tool = act.kind() == DockAct.Kind.TEXT_FIELD ? null : DockButtonLook.toolOf(act);
         Drawable own = tool == null ? null : mToolIcons.get(tool);
         if (own != null) return own;
-        int res = DockActionFace.icon(act);
+        return shared(DockActionFace.icon(act));
+    }
+
+    /** The small mark {@code act} draws as a second key: a mode's is still, as its cue plays on its own button. */
+    @Nullable
+    private Drawable markOf(@NonNull DockAct act) {
+        return DockModes.Mode.of(act) == null ? iconOf(act) : shared(DockActionFace.icon(act));
+    }
+
+    /** The one drawable of {@code res}, whichever buttons draw it. */
+    @Nullable
+    private Drawable shared(int res) {
         if (res == 0) return null;
         Drawable shared = mActionIcons.get(res);
         if (shared == null) {
@@ -444,13 +488,25 @@ final class DockButtonDrawer {
         if (items.isEmpty()) return;
         float plateHeight = dp(DockButtonLook.PLATE_DP);
         int ink = mKit.ink;
-        int accent = mKit.accent;
+        int accent = mKit.litInk();
+        float names = 1f;
+        for (int i = 0; i < items.size() && i < cells.size() && i < mNames.size() && i < mFaces.size(); i++) {
+            NameLine name = mNames.get(i);
+            DockButtonLook.Face face = mFaces.get(i);
+            if (name == null || face != DockButtonLook.Face.TOOL_GLYPH && face != DockButtonLook.Face.ACTION_ICON) continue;
+            RectF cell = cells.get(i);
+            float corner = capShapeIn(cell, pills, plateHeight, capped(face) ? dp(ControlBarView.INNER_GAP_DP) / 2f : 0f,
+                dp(DockButtonLook.PLATE_CORNER_DP), mPlate);
+            names = Math.min(names, mTools.nameScale(cell, dp(ToolDrawer.TOOL_ICON_DP), name, pills,
+                capped(face) ? mPlate : null, corner));
+        }
         for (int i = 0; i < items.size() && i < cells.size(); i++) {
             DockButton button = items.get(i).button();
             RectF cell = cells.get(i);
             int mod = DockButtonLook.modifierIndex(button);
             DockButtonLook.State state = DockButtonLook.state(button,
                 mod >= 0 && mod < modifiers.length ? modifiers[mod] : null);
+            if (mCues != null && Boolean.TRUE.equals(mCues.on(button.tap()))) state = DockButtonLook.State.ON;
             if (i == pressed && state == DockButtonLook.State.REST) state = DockButtonLook.State.PRESSED;
             boolean dimmed = DockButtonLook.looksDimmed(button, keyTarget, displayOpen);
             DockButtonLook.Face face = i < mFaces.size() ? mFaces.get(i) : DockButtonLook.Face.LEGEND;
@@ -467,7 +523,8 @@ final class DockButtonDrawer {
             mEndCorner = endOfPlate(cell, pills, plateHeight, mPlate, mEndPlate);
             // The swipe-up marks hang from the cap's top, or the cell's when there is no cap.
             float markTop = markTopPx(cell, mPlate, cap, dp(DockButtonLook.UP_TOP_DP));
-            if (cap) {
+            // A mode that is on wears a lit tool's plate, with no cap under it to darken it.
+            if (cap && state != DockButtonLook.State.ON) {
                 mPlatePaint.setStyle(Paint.Style.FILL);
                 mPlatePaint.setColor(alpha(ink, DockButtonLook.CAP_FILL));
                 // A cap at a capsule's end down a rail is cut to its round end; one in the card's
@@ -477,12 +534,21 @@ final class DockButtonDrawer {
                 else canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
             }
             drawPlate(canvas, DockButtonLook.plate(state), ink, accent);
+            if (i == pressed && state == DockButtonLook.State.ON) {
+                drawPlate(canvas, DockButtonLook.Plate.INK_FAINT, ink, accent);
+            }
             int legendInk = inkOf(DockButtonLook.ink(state, dimmed), ink, accent);
             switch (face) {
                 case TOOL_GLYPH:
                 case ACTION_ICON:
-                    mTools.drawIcon(canvas, i < mFaceIcons.size() ? mFaceIcons.get(i) : null, cell,
-                        dp(ToolDrawer.TOOL_ICON_DP), legendInk);
+                    NameLine name = i < mNames.size() ? mNames.get(i) : null;
+                    Drawable faceIcon = i < mFaceIcons.size() ? mFaceIcons.get(i) : null;
+                    if (name != null) {
+                        mTools.drawNamed(canvas, faceIcon, cell, dp(ToolDrawer.TOOL_ICON_DP), legendInk, name,
+                            pills, cap ? mPlate : null, corner, names);
+                    } else {
+                        mTools.drawIcon(canvas, faceIcon, cell, dp(ToolDrawer.TOOL_ICON_DP), legendInk);
+                    }
                     String number = i < mNumbers.size() ? mNumbers.get(i) : null;
                     if (number != null) {
                         mNumberPaint.setColor(legendInk);
@@ -533,28 +599,32 @@ final class DockButtonDrawer {
         }
     }
 
+    /** One of the Dock's page dots and the air between two, in dp, and the share of the ink of a page not in front. */
+    private static final float PAGE_DOT_WIDTH_DP = 18f;
+    private static final float PAGE_DOT_HEIGHT_DP = 3f;
+    private static final float PAGE_DOT_GAP_DP = 4f;
+    private static final float PAGE_DOT_INK = 0.28f;
+
     /**
-     * The Dock's page dots, as the app deck's page rail draws its segments: {@code pages} of them
-     * centred on {@code centreX}, their bottom just above {@code bottom}, the one at {@code position}
-     * (in pages) lit; {@code alpha} fades the whole of them.
+     * The Dock's page dots: {@code pages} short lines centred on {@code centreX}, their bottom just
+     * above {@code bottom}, the one at {@code position} (in pages) lit, as the pinned
+     * apps' page line is; {@code alpha} fades the whole of them.
      */
     void drawPageDots(@NonNull Canvas canvas, float centreX, float bottom, int pages, float position,
                       float alpha) {
         if (pages <= 1 || alpha <= 0f) return;
-        float w = dp(AppDeckLayout.RAIL_SEGMENT_WIDTH_DP);
-        float h = dp(AppDeckLayout.RAIL_SEGMENT_HEIGHT_DP);
-        float step = w + dp(AppDeckLayout.RAIL_GAP_DP);
-        float left = centreX - (pages * step - dp(AppDeckLayout.RAIL_GAP_DP)) / 2f;
+        float w = dp(PAGE_DOT_WIDTH_DP);
+        float h = dp(PAGE_DOT_HEIGHT_DP);
+        float step = w + dp(PAGE_DOT_GAP_DP);
+        float left = centreX - (pages * step - dp(PAGE_DOT_GAP_DP)) / 2f;
         float top = bottom - h - dp(AppDeckLayout.INSET_DP) / 2f;
-        mPlatePaint.setColor(ColorUtils.setAlphaComponent(mKit.ink,
-            Math.round(255f * AppDeckLayout.RAIL_INACTIVE_INK * alpha)));
+        mPlatePaint.setColor(ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PAGE_DOT_INK * alpha)));
         for (int i = 0; i < pages; i++) {
             mPlate.set(left + i * step, top, left + i * step + w, top + h);
             canvas.drawRoundRect(mPlate, h / 2f, h / 2f, mPlatePaint);
         }
         float active = left + Math.max(0f, Math.min(pages - 1, position)) * step;
-        mPlatePaint.setColor(ColorUtils.setAlphaComponent(mKit.ink,
-            Math.round(255f * AppDeckLayout.RAIL_ACTIVE_INK * alpha)));
+        mPlatePaint.setColor(ColorUtils.setAlphaComponent(mKit.pageLight(), Math.round(255f * alpha)));
         mPlate.set(active, top, active + w, top + h);
         canvas.drawRoundRect(mPlate, h / 2f, h / 2f, mPlatePaint);
     }
@@ -569,6 +639,7 @@ final class DockButtonDrawer {
             case INK_FAINT:
                 mPlatePaint.setColor(alpha(ink, DockButtonLook.PRESSED_PLATE));
                 break;
+            case ACCENT_WASH:
             case ACCENT_FAINT:
                 mPlatePaint.setColor(alpha(accent, DockButtonLook.ARMED_PLATE));
                 break;

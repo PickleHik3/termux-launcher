@@ -6,10 +6,10 @@
     <string name="wallpaper_kind_video">Video</string>
     <string name="wallpaper_kind_shader">Shader</string>
     <string name="wallpaper_kind_label">Wallpaper kind</string>
-    <string name="wallpaper_moving_needs_live_blur">Moving wallpapers play with Live blur on, in Settings › Battery &amp; performance.</string>
+    <string name="wallpaper_moving_needs_live_blur">Moving wallpapers play with Live blur on, in Settings › System › Glass.</string>
+    <string name="wallpaper_live_blur_why">Moving wallpapers play only while this is on.</string>
+    <string name="wallpaper_live_blur_off">Off</string>
 
-    <string name="shader_list_heading">Shaders</string>
-    <string name="shader_examples_heading">Examples</string>
     <string name="shader_gallery_heading">Gallery</string>
     <string name="shader_gallery_offline">The gallery can\'t be reached right now</string>
     <string name="shader_gallery_tile">%1$s, from the gallery</string>
@@ -86,6 +86,7 @@
     <string name="scene_import_unknown_entry">This file holds more than a shader wallpaper, so it was not opened.</string>
     <string name="scene_import_too_large">This shader wallpaper is too large to open.</string>
     <string name="scene_import_needs_newer">This shader wallpaper needs a newer version of the launcher.</string>
+    <string name="scene_import_needs_android_13">Shader wallpapers need Android 13 or newer.</string>
     <string name="scene_import_mismatch">The download did not match the gallery\'s copy, so it was not opened.</string>
     <string name="scene_import_unreadable">This shader wallpaper could not be read.</string>
     <string name="scene_import_does_not_build">This shader wallpaper does not run on this phone.</string>

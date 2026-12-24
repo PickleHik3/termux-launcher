@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_gesture_swipe_up">Deslizar para cima</string>
+    <string name="settings_home_gesture_swipe_down">Deslizar para baixo</string>
+    <string name="settings_home_gesture_double_tap">Toque duplo</string>
+    <string name="settings_home_gesture_two_finger_up">Dois dedos para cima</string>
+    <string name="settings_home_gesture_two_finger_down">Dois dedos para baixo</string>
+    <string name="settings_home_gesture_action_none">Não fazer nada</string>
+    <string name="settings_home_gesture_action_palette">Paleta de comandos</string>
+    <string name="settings_home_gesture_action_drawer">Gaveta de apps</string>
+    <string name="settings_home_gesture_action_notifications">Notificações</string>
+    <string name="settings_home_gesture_action_quick_settings">Configurações rápidas</string>
+    <string name="settings_home_gesture_action_lock">Bloquear a tela</string>
+    <string name="settings_home_gesture_action_terminal">Ir para um Workspace</string>
+    <string name="settings_home_gesture_action_floating_terminal">Abrir um terminal flutuante</string>
+    <string name="settings_home_gesture_action_app">Abrir um app…</string>
+    <string name="settings_home_gesture_opens_app">Abre %1$s</string>
+    <string name="settings_home_gesture_pick_app">Escolher um app</string>
+    <string name="settings_home_gestures_helper_title">Mais gestos</string>
+    <string name="settings_home_gestures_helper_summary">Ligue o serviço de acessibilidade do launcher ou conecte o Shizuku para bloquear a tela ou abrir notificações e configurações rápidas com um gesto</string>
+    <string name="home_gesture_needs_helper">Ligue o serviço de acessibilidade do launcher ou conecte o Shizuku para este gesto</string>
+    <string name="home_gesture_shade_failed">O Shizuku não conseguiu abrir isso. Verifique se ele está em execução.</string>
+    <string name="home_gesture_no_app">Escolha um app para este gesto em Configurações › Gestos</string>
+    <string name="settings_home_icon_scale_title">Tamanho dos ícones</string>
+    <string name="settings_home_label_size_title">Tamanho dos rótulos</string>
+    <string name="settings_home_label_two_lines_title">Rótulos em duas linhas</string>
+    <string name="settings_home_label_shadow_title">Sombra dos rótulos</string>
+    <string name="settings_home_page_indicator_title">Barra de páginas</string>
+    <string name="settings_home_layout_locked_title">Travar layout do Início</string>
+    <string name="settings_home_labels_title">Rótulos</string>
+    <string name="settings_home_labels_summary">Mostra os nomes sob os ícones e as pastas do Início.</string>
+    <string name="settings_home_layout_locked_summary">Evita mover ícones e widgets sem querer. Os toques ainda os abrem.</string>
+    <string name="home_layout_locked_refusal">O Início está travado. Toque em um ponto vazio e segure para destravar.</string>
+    <string name="home_layout_locked_refusal_editing">O Início está travado. Destrave em Configurações › Início.</string>
+    <string name="assistant_page_added">Página do Assistente adicionada</string>
+    <string name="tai_chats_category_title">Chats</string>
+    <string name="tai_delete_all_chats_title">Excluir todos os chats</string>
+    <string name="tai_chats_none">Nenhum chat</string>
+    <plurals name="tai_chats_on_phone">
+        <item quantity="one">%d chat neste celular</item>
+        <item quantity="many">%d chats neste celular</item>
+        <item quantity="other">%d chats neste celular</item>
+    </plurals>
+    <string name="tai_delete_all_chats_dialog_title">Excluir todos os chats?</string>
+    <plurals name="tai_delete_all_chats_dialog_message">
+        <item quantity="one">%d chat é removido deste celular. Isso não pode ser desfeito.</item>
+        <item quantity="many">Todos os %d chats são removidos deste celular. Isso não pode ser desfeito.</item>
+        <item quantity="other">Todos os %d chats são removidos deste celular. Isso não pode ser desfeito.</item>
+    </plurals>
+    <string name="tai_delete_all_chats_confirm">Excluir tudo</string>
+    <string name="page_overview_undo">Desfazer</string>
+    <string name="page_overview_menu_set_home">Definir como inicial</string>
+    <string name="page_overview_menu_rename">Renomear</string>
+    <string name="page_overview_menu_remove">Remover</string>
+    <string name="page_overview_rename_title">Renomear página</string>
+    <string name="page_overview_rename_confirm">Renomear</string>
+    <string name="home_pages_editor_remove_pending">Um widget ainda está sendo adicionado a esta página</string>
+    <string name="settings_home_folder_density_title">Densidade das pastas</string>
+</resources>

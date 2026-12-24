@@ -163,4 +163,34 @@ public class HyperlinkTest extends TerminalTestCase {
         assertEquals(mainLinkId, mTerminal.getScreen().getHyperlinkIdAt(0, 0));
         assertEquals(URI, mTerminal.getHyperlinkUriAt(0, 0));
     }
+
+    /**
+     * With more links in the history than the pool holds, the newest rows' links work and the
+     * oldest give way. A cell never resolves to another row's target.
+     */
+    public void testNewLinksWorkWhenTheHistoryAloneFillsThePool() {
+        withTerminalSized(12, 4);
+        int links = 0;
+        for (int row = 0; row < 1900; row++) {
+            for (int i = 0; i < 3; i++, links++)
+                enterString(open("", "https://example.com/" + links) + "L" + close());
+            assertEquals("row " + row, "https://example.com/" + (links - 1),
+                mTerminal.getHyperlinkUriAt(mTerminal.getCursorRow(), 2));
+            enterString("\r\n");
+        }
+        TerminalBuffer screen = mTerminal.getScreen();
+        assertNull(mTerminal.getHyperlinkUriAt(-screen.getActiveTranscriptRows(), 0));
+        // The cursor is on the empty row below the last links.
+        for (int row = mTerminal.getCursorRow() - 1, last = links - 1; row >= -screen.getActiveTranscriptRows(); row--, last -= 3) {
+            String uri = mTerminal.getHyperlinkUriAt(row, 2);
+            if (uri != null) assertEquals("https://example.com/" + last, uri);
+        }
+    }
+
+    /** Both cells of a wide character open its link. */
+    public void testTheSecondCellOfAWideCharacterIsPartOfItsLink() {
+        withTerminalSized(8, 2).enterString(open("", URI) + "\u65e5" + close());
+        assertEquals(URI, mTerminal.getHyperlinkUriAt(0, 0));
+        assertEquals(URI, mTerminal.getHyperlinkUriAt(0, 1));
+    }
 }

@@ -124,6 +124,9 @@ final class TrmxSearchResults {
             row.setSummary(summary(entry, valueText(context, registry.declaration(entry.id), registry.get(entry.id))));
             row.setSingleLineTitle(true);
             SettingsLayoutUtils.applyRowLayout(row);
+            if (entry.kind == TrmxSettingsSearch.Kind.EDIT_MODE || TrmxSettingsTree.isLayoutEditor(entry.page)) {
+                row.setWidgetLayoutResource(R.layout.preference_widget_editor_door);
+            }
             row.setOnPreferenceClickListener(clicked -> {
                 open(entry);
                 return true;
@@ -178,6 +181,13 @@ final class TrmxSearchResults {
             mOwnVisible.add(row.isVisible());
             row.setVisible(false);
         }
+    }
+
+    /** Shows or hides a row of the page's own; while a search holds them all back, once it is over. */
+    void setOwnRowVisible(@NonNull Preference row, boolean visible) {
+        int held = mOwnRows.indexOf(row);
+        if (held >= 0) mOwnVisible.set(held, visible);
+        else row.setVisible(visible);
     }
 
     private void restoreOwnRows() {

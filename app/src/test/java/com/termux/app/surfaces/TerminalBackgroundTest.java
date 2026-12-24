@@ -64,16 +64,11 @@ public class TerminalBackgroundTest {
     }
 
     @Test
-    public void globalWritesNeverReachTheTerminal() {
+    public void aLookNeverReachesTheTerminal() {
         preferences.setTerminalBackgroundOpacity(77);
         preferences.setTerminalGlassBlurRadius(20);
         preferences.setTerminalWallpaperDim(35);
 
-        GlobalGlass.write(preferences, SurfaceProperty.OPACITY, 5);
-        GlobalGlass.write(preferences, SurfaceProperty.BLUR, 2);
-        GlobalGlass.write(preferences, SurfaceProperty.GRAIN, 50);
-        GlobalGlass.write(preferences, SurfaceProperty.OPACITY,
-            TermuxAppSharedPreferences.PAGE_WALL, 9);
         for (SurfacePresets.Preset preset : SurfacePresets.presets())
             SurfacePresets.apply(preferences, preset);
 
@@ -111,25 +106,9 @@ public class TerminalBackgroundTest {
 
     @Test
     public void theResetCoversTheBackground() {
-        for (String key : AppearanceSnapshot.TERMINAL_BACKGROUND_KEYS)
+        for (String key : new String[] {TERMUX_APP.KEY_TERMINAL_BG_OPACITY,
+                TERMUX_APP.KEY_TERMINAL_BG_BLUR, TERMUX_APP.KEY_TERMINAL_WALLPAPER_DIM})
             assertTrue(key, AppearanceReset.inScope(key));
     }
 
-    @Test
-    public void theSnapshotPutsTheBackgroundBackAsItWas() {
-        preferences.setTerminalBackgroundOpacity(70);
-        AppearanceSnapshot snapshot = AppearanceSnapshot.capture(preferences);
-
-        preferences.setTerminalBackgroundOpacity(20);
-        preferences.setTerminalGlassBlurRadius(30);
-        preferences.setTerminalWallpaperDim(50);
-        snapshot.restore(preferences);
-
-        assertEquals(70, preferences.getTerminalBackgroundOpacity());
-        // Unset at capture: unset again, so they read the shipped values.
-        assertEquals(TERMUX_APP.DEFAULT_TERMINAL_BG_BLUR,
-            preferences.getTerminalGlassBlurRadius());
-        assertEquals(TERMUX_APP.DEFAULT_TERMINAL_WALLPAPER_DIM,
-            preferences.getTerminalWallpaperDim());
-    }
 }

@@ -12,7 +12,6 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import android.view.Choreographer;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
@@ -98,7 +97,7 @@ public final class TerminalCommandPaletteController
          * How far the bottom stack is still drawn below its settled place by the keyboard's
          * reveal alone (the reveal's share, not the system IME's lift); 0 when settled.
          */
-        default float stackKeyboardTravelPx() {
+        default float dockedKeyboardTravelPx() {
             return 0f;
         }
 
@@ -260,6 +259,8 @@ public final class TerminalCommandPaletteController
     private final Rect mScratchRect = new Rect();
     private final int[] mLocation = new int[2];
     private final RectF mSeed = new RectF();
+    /** How tall the Dock is that the card grows out of; NaN for any other seed ({@link #resolveSeed}). */
+    private float mSeedBarHeight = Float.NaN;
     /** Whether this show's seed is the space bar, rather than the bar or the terminal's foot. */
     private boolean mSeedFromSpaceBar;
     private final RectF mFrame = new RectF();
@@ -359,6 +360,8 @@ public final class TerminalCommandPaletteController
     private String mQuery = "";
     /** Caret position inside {@link #mQuery}, clamped to [0, length]. */
     private int mQueryCursor;
+    /** The arrows put the selection on the shell's row, for this query. */
+    private boolean mShellPicked;
     private int mFocus = 0;
     @Nullable private CommandPaletteFilter.Entry mPendingEntry;
     private String mCrumb = "";
@@ -485,7 +488,6 @@ public final class TerminalCommandPaletteController
     }
 
     private void showWithKeyboard(boolean raised) {
-        mTrmxMarginPx = readTrmxMarginPx();
         mRaisedKeyboard = raised;
         String query = mInitialQuery;
         mInitialQuery = null;
@@ -522,6 +524,7 @@ public final class TerminalCommandPaletteController
     @VisibleForTesting
     void show() {
         if (!bindViews()) return;
+        mTrmxMarginPx = readTrmxMarginPx();
         // Two full-screen glass surfaces must never stack: the palette is transient and summonable
         // over anything, so the drawer is the one that yields. Immediate rather than animated —
         // a plane springing shut behind a palette sprouting open reads as a glitch, not a handoff.
@@ -554,6 +557,8 @@ public final class TerminalCommandPaletteController
         mCaptureConflict = null;
         mFocus = 0;
         mOpen = true;
+        mKeysUnder.opening();
+        com.termux.app.chrome.UnderGlass.over(this);
         startGlance();
         mPickQuery = null;
         mPickKey = null;
@@ -669,6 +674,7 @@ public final class TerminalCommandPaletteController
         if (mGlass != null) mGlass.setVisibility(View.INVISIBLE);
         releaseCardGlass();
         if (mHost != null) mHost.setVisibility(View.INVISIBLE);
+        com.termux.app.chrome.UnderGlass.gone(this);
         mPaletteHost.onPaletteSettledShut();
         endKeyboardPairing();
     }
@@ -726,10 +732,9 @@ public final class TerminalCommandPaletteController
         // the square band applyFrame() already documents fighting.
         mView.setOutlineProvider(null);
         mView.setElevation(dp(1f));
-        // On Home the glass stands above the dock and the keyboard, so it follows them when the
-        // stack settles or changes height under an open palette (a keyboard laid out late, a
-        // rotation, the dock's rows coming or going).
-        View stack = mPaletteHost.findView(R.id.accessory_stack_container);
+        // On Home the glass stands above the keyboard, so it follows it when it settles or changes
+        // height under an open palette (a keyboard laid out late, a rotation).
+        View stack = mPaletteHost.findView(R.id.docked_keyboard_host);
         if (stack != null) stack.addOnLayoutChangeListener(
             (v, l, t, r, b, ol, ot, or, ob) -> onStackLayoutChanged(t != ot || b != ob));
         // From the bar the glass stays above the keys, which can be laid out late inside the stack.
@@ -744,7 +749,7 @@ public final class TerminalCommandPaletteController
     private void kick() {
         if (mFrameScheduled) return;
         mFrameScheduled = true;
-        // A re-post from inside doFrame keeps the frame clock (see DockPlankController.kick).
+        // A re-post from inside doFrame keeps the frame clock (see PanePlank.kick).
         if (!mInFrame) {
             mLastFrameTimeNanos = 0L;
             // General › Animation speed, read once per run of the springs.
@@ -784,7 +789,7 @@ public final class TerminalCommandPaletteController
         // The height channel tracks a result count that can keep nudging it, and anything that
         // leaves it in motion would otherwise pin the blur pane open over the space bar, since
         // the pane is clipped to the collapsed frame and the seed frame is the space bar.
-        if (!mOpen && mProgress.value < 0.002f) {
+        if (!mOpen && mProgress.value < CommandPaletteShape.GONE_AT) {
             mProgress.reset(0f);
             mHeight.reset(mHeight.target);
             applyFrame();
@@ -817,6 +822,7 @@ public final class TerminalCommandPaletteController
             frost.setVisibility(View.GONE);
         }
         mHost.setVisibility(View.INVISIBLE);
+        com.termux.app.chrome.UnderGlass.gone(this);
         mPaletteHost.onPaletteSettledShut();
     }
 
@@ -926,20 +932,32 @@ public final class TerminalCommandPaletteController
         // The glass never reaches above its room, on any frame of its spring.
         float openTop = Float.isNaN(mBarRoomTop) ? openBottom - mHeight.value
             : Math.max(mBarRoomTop, openBottom - mHeight.value);
+        // Out of the Dock's place: the card's own sides and foot from the first frame, and its top
+        // rises from the Dock's height. Its glass stands still, and its words keep their places.
+        boolean fromBar = !Float.isNaN(mSeedBarHeight);
+        if (fromBar) {
+            mSeed.set(openLeft, Math.max(openTop, openBottom - mSeedBarHeight), openRight, openBottom);
+        }
         mFrame.set(
             lerp(mSeed.left, openLeft, p),
             lerp(mSeed.top, openTop, p),
             lerp(mSeed.right, openRight, p),
             lerp(mSeed.bottom, openBottom, p));
         // Open radius follows the Menus and dialogs surface's Corners, never past a pill.
-        mCurrentRadius = CommandPaletteShape.radiusPx(dp(CommandPaletteShape.SEED_RADIUS_DP),
-            mOpenRadiusPx, p, mFrame.height());
+        mCurrentRadius = CommandPaletteShape.radiusPx(
+            fromBar ? mOpenRadiusPx : dp(CommandPaletteShape.SEED_RADIUS_DP), mOpenRadiusPx, p, mFrame.height());
         // No platform elevation shadow. The caster would be this full-screen glass pane, and the
         // shadow it produced was a flat 8dp band under the bottom edge with square ends that
         // ignored the rounded corners and cut off hard instead of falling off. CommandPaletteView
         // draws the shadow itself, outside the frame, following the same animated rounded rect.
         mGlass.setElevation(0f);
-        mView.setFrame(mFrame, mCurrentRadius, ramp(p, BODY_FADE_START, BODY_FADE_END), p);
+        // The glass and the words fade each by itself: together they would be drawn aside first, the
+        // size of the screen. Where the palette draws its own glass, that is one with the words.
+        float shown = CommandPaletteShape.shownAt(p);
+        mGlass.setAlpha(shown);
+        mView.setAlpha(mCardGlass ? 1f : shown);
+        float body = fromBar ? 1f : ramp(p, BODY_FADE_START, BODY_FADE_END);
+        mView.setFrame(mFrame, mCurrentRadius, mCardGlass ? Math.min(body, shown) : body, p);
         mGlass.invalidateOutline();
         if (mCardGlass) {
             mCardGlassRest.set(openLeft, Float.isNaN(mBarRoomTop) ? openBottom - mHeight.target
@@ -954,16 +972,32 @@ public final class TerminalCommandPaletteController
         }
     }
 
-    /** Stands the card's glass view on {@link #mCardGlassBounds}; laid out only when they moved. */
+    /**
+     * Stands the card's glass view on {@link #mCardGlassBounds}: laid out for a new size, only moved
+     * for a new place. The Dock rides the keyboard after the frame's layout, so a glass laid out for
+     * each place came a frame late and left the card's last row bare (pong, 12-24).
+     */
     private void placeCardGlass() {
         View view = mCardGlassView;
         if (view == null) return;
+        int left = Math.round(mCardGlassBounds.left);
+        int top = Math.round(mCardGlassBounds.top);
+        int width = Math.max(1, Math.round(mCardGlassBounds.width()));
+        int height = Math.max(1, Math.round(mCardGlassBounds.height()));
+        if (view.getWidth() == width && view.getHeight() == height && !view.isLayoutRequested()) {
+            view.setTranslationX(left - view.getLeft());
+            view.setTranslationY(top - view.getTop());
+            // It shows what is behind where it stands now.
+            view.invalidate();
+            return;
+        }
         android.widget.FrameLayout.LayoutParams params =
             (android.widget.FrameLayout.LayoutParams) view.getLayoutParams();
-        params.leftMargin = Math.round(mCardGlassBounds.left);
-        params.topMargin = Math.round(mCardGlassBounds.top);
-        params.width = Math.max(1, Math.round(mCardGlassBounds.width()));
-        params.height = Math.max(1, Math.round(mCardGlassBounds.height()));
+        // Beside where it was moved to: put back to 0 now, it would jump until the layout has run.
+        params.leftMargin = left - Math.round(view.getTranslationX());
+        params.topMargin = top - Math.round(view.getTranslationY());
+        params.width = width;
+        params.height = height;
         view.setLayoutParams(params);
     }
 
@@ -973,12 +1007,14 @@ public final class TerminalCommandPaletteController
         if (view == null || view.getVisibility() == View.GONE) return;
         view.setBackground(null);
         view.setVisibility(View.GONE);
+        view.setTranslationX(0f);
+        view.setTranslationY(0f);
         mCardGlassBounds.setEmpty();
         if (mCardGlassSource != null) mCardGlassSource.releaseCardGlass(view);
     }
 
     /**
-     * Seed rect: a Dock in a row's middle; else the rendered space bar when the in-app keyboard is
+     * Seed rect: the card's own foot as tall as a Dock in a row; else the rendered space bar when the in-app keyboard is
      * up; else a space bar-sized rect in a rail's middle, or at the bottom centre of the terminal area.
      */
     private void resolveSeed() {
@@ -998,8 +1034,13 @@ public final class TerminalCommandPaletteController
         boolean barInARow = mTrmxHost.barOnScreen(mScratchRect)
             && CommandPaletteBarRoom.seedsFromBar(mScratchRect.width(), mHost.getWidth(),
                 mScratchRect.bottom, floatingKeysTopOnScreen());
-        if (barInARow) mSeedFromSpaceBar = false;
-        if (!barInARow && (!again || mSeedFromSpaceBar)
+        mSeedBarHeight = barInARow ? mScratchRect.height() : Float.NaN;
+        if (barInARow) {
+            // Placed with the card, in applyFrame.
+            mSeedFromSpaceBar = false;
+            return;
+        }
+        if ((!again || mSeedFromSpaceBar)
             && mPaletteHost.inAppKeyboardSpaceBarRect(mScratchRect)) {
             mSeedFromSpaceBar = true;
             mSeed.set(mScratchRect.left - mLocation[0], mScratchRect.top - mLocation[1],
@@ -1011,7 +1052,7 @@ public final class TerminalCommandPaletteController
         float height = dp(SEED_HEIGHT);
         float centerX = mHost.getWidth() / 2f;
         float bottom = terminalBottom() - dp(4f);
-        // From the control bar: it sprouts from the bar's middle.
+        // From a rail: it sprouts from the rail's middle.
         if (mTrmxHost.barOnScreen(mScratchRect)) {
             centerX = mScratchRect.exactCenterX() - mLocation[0];
             bottom = mScratchRect.exactCenterY() - mLocation[1] + height / 2f;
@@ -1071,6 +1112,9 @@ public final class TerminalCommandPaletteController
         return Float.isNaN(mBarRoomTop) ? Float.MAX_VALUE : Math.max(0f, mAnchorY - mBarRoomTop);
     }
 
+    /** Whether the keys are read as they settle or as they are drawn. */
+    @NonNull private final CommandPaletteBarRoom.KeysUnder mKeysUnder = new CommandPaletteBarRoom.KeysUnder();
+
     /**
      * What the bar's placement was last read from ({@link #readBarRoom}): the room's top and
      * bottom, the bar's left, top and right, the keys' top and the place's rows' top, in host
@@ -1099,15 +1143,16 @@ public final class TerminalCommandPaletteController
         float keysTop = Float.NaN;
         // With no bar shown the dock stands over the page's foot: the glass stays above it too.
         boolean noBar = Float.isNaN(barTop);
-        // The keys are read where the stack settles (the Home gesture raises the keyboard and the
-        // palette is placed while it still slides in).
-        View stack = mPaletteHost.findView(R.id.accessory_stack_container);
+        // While the card opens the keys are read where the stack settles (the Home gesture raises
+        // the keyboard and the palette is placed while it still slides in).
+        View stack = mPaletteHost.findView(R.id.docked_keyboard_host);
         com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard keyboardNow =
             mPaletteHost.inAppKeyboard();
-        float stackTravel = stack == null ? 0f : mPaletteHost.stackKeyboardTravelPx();
         boolean keyboardUp = keyboardNow != null && keyboardNow.isVisible();
+        float stackTravel = stack == null ? 0f : mKeysUnder.aheadPx(mPaletteHost.dockedKeyboardTravelPx(),
+            keyboardUp, mOpen && Math.abs(mProgress.value - 1f) < 0.002f);
         for (int id : BAR_ROOM_KEYS) {
-            if (id == R.id.accessory_stack_container && !noBar) continue;
+            if (id == R.id.docked_keyboard_host && !noBar) continue;
             View keys = mPaletteHost.findView(id);
             if (keys == null || !keys.isShown() || keys.getHeight() <= 0) continue;
             keys.getLocationOnScreen(mLocation);
@@ -1155,10 +1200,10 @@ public final class TerminalCommandPaletteController
      * settle, mid-slide they would seem to.
      */
     private float floatingKeysTopOnScreen() {
-        View stack = mPaletteHost.findView(R.id.accessory_stack_container);
+        View stack = mPaletteHost.findView(R.id.docked_keyboard_host);
         float top = Float.NaN;
         for (int id : BAR_ROOM_KEYS) {
-            if (id == R.id.accessory_stack_container) continue;
+            if (id == R.id.docked_keyboard_host) continue;
             View keys = mPaletteHost.findView(id);
             if (keys == null || !keys.isShown() || keys.getHeight() <= 0 || isInside(keys, stack)) continue;
             keys.getLocationOnScreen(mKeysAt);
@@ -1181,16 +1226,18 @@ public final class TerminalCommandPaletteController
         return false;
     }
 
-    /** The keys the glass stays above; the dock's stack only while no bar is shown. */
+    /** The keys the glass stays above; the docked keyboard's container only while no Dock is shown. */
     private static final int[] BAR_ROOM_KEYS = {R.id.inapp_keyboard_container,
-        R.id.accessory_stack_container};
+        R.id.docked_keyboard_host};
 
     /**
      * The control bar moved (laid out again, or riding the stack): an open palette from the bar
-     * checks where it stands once the window's pass is over ({@link #checkPlaceFromBar}).
+     * checks where it stands once the window's pass is over ({@link #checkPlaceFromBar}). Riding a
+     * keyboard the open card stands on, it is moved on the same frame: nothing is being laid out.
      */
     public void onBarMoved() {
-        askPlaceCheck();
+        if (mOpen && mView != null && mKeysUnder.followed() && !mHost.isInLayout()) checkPlaceFromBar();
+        else askPlaceCheck();
     }
 
     /** Books {@link #checkPlaceFromBar} after this pass, once, while the palette from the bar is open. */
@@ -1252,7 +1299,7 @@ public final class TerminalCommandPaletteController
     private float[] passThroughRects() {
         List<View> views = new ArrayList<>(4);
         views.add(mPaletteHost.findView(R.id.inapp_keyboard_container));
-        views.add(mPaletteHost.findView(R.id.accessory_stack_container));
+        views.add(mPaletteHost.findView(R.id.docked_keyboard_host));
         View floatingHost = mPaletteHost.findView(R.id.floating_keyboard_host);
         if (floatingHost instanceof ViewGroup && floatingHost.isShown()) {
             ViewGroup group = (ViewGroup) floatingHost;
@@ -1362,6 +1409,10 @@ public final class TerminalCommandPaletteController
     private void buildListRows(@NonNull List<CommandPaletteView.Row> rows) {
         // A leading ">" limits the search to launcher actions; ">" alone browses them all.
         CommandPaletteRanking.Query query = CommandPaletteRanking.Query.parse(mQuery);
+        if (query.shell) {
+            buildShellRows(rows, query);
+            return;
+        }
         if (!query.actionsOnly) {
             buildBarRows(rows, query);
             return;
@@ -1423,13 +1474,35 @@ public final class TerminalCommandPaletteController
             }
             addEntryRow(rows, entry);
         }
+        if (found.isEmpty()) {
+            // Nothing matched: the shell is offered, never taken. Enter alone runs nothing.
+            if (offersShell()) {
+                addEntryRow(rows, TerminalCommandPalette.buildShellEntry(mUiContext, query.text, "↓ ⏎"));
+            } else {
+                rows.add(CommandPaletteView.Row.notice(
+                    mUiContext.getString(R.string.palette_no_match, upper(mQuery))));
+                mRowEntries.add(null);
+            }
+        }
         if (!mContactsAccess && !mContactsRequested)
             addEntryRow(rows, TerminalCommandPalette.buildContactsAllowEntry(mUiContext));
-        if (found.isEmpty()) {
-            rows.add(0, CommandPaletteView.Row.notice(
-                mUiContext.getString(R.string.palette_no_match, upper(mQuery))));
-            mRowEntries.add(0, null);
+    }
+
+    /** A line starting with {@code !}: the command it holds, one Enter away. */
+    private void buildShellRows(@NonNull List<CommandPaletteView.Row> rows,
+                                @NonNull CommandPaletteRanking.Query query) {
+        if (offersShell() && !query.text.isEmpty()) {
+            addEntryRow(rows, TerminalCommandPalette.buildShellEntry(mUiContext, query.text, "⏎"));
+            return;
         }
+        rows.add(CommandPaletteView.Row.notice(mUiContext.getString(offersShell()
+            ? R.string.palette_shell_empty : R.string.palette_shell_no_terminal)));
+        mRowEntries.add(null);
+    }
+
+    /** With no terminal in front there is no shell to hand a command to. */
+    private boolean offersShell() {
+        return CommandPaletteDoor.offersTerminalRows(mTrmxHost.front());
     }
 
     /**
@@ -1517,9 +1590,10 @@ public final class TerminalCommandPaletteController
         // rather than as a search box waiting for one.
         if (mMode == Mode.LIST && mQuery.trim().isEmpty())
             return mUiContext.getString(R.string.palette_meta_idle);
+        boolean shell = CommandPaletteRanking.Query.parse(mQuery).shell;
         int count = 0;
         for (CommandPaletteFilter.Entry entry : mRowEntries)
-            if (entry != null && !isContactsAllow(entry)) count++;
+            if (entry != null && !isContactsAllow(entry) && (shell || !isShell(entry))) count++;
         boolean actions = CommandPaletteTiles.countsActions(mQuery);
         return mUiContext.getResources().getQuantityString(
             actions ? R.plurals.palette_meta_actions : R.plurals.palette_meta_results,
@@ -1531,20 +1605,28 @@ public final class TerminalCommandPaletteController
             mFocus = -1;
             return;
         }
-        if (mFocus < 0 || mFocus >= mRowEntries.size() || mRowEntries.get(mFocus) == null)
-            mFocus = firstSelectable();
+        CommandPaletteFilter.Entry focused = mFocus < 0 || mFocus >= mRowEntries.size()
+            ? null : mRowEntries.get(mFocus);
+        // Rows can change under the selection (apps and contacts load late): it never slides onto
+        // the shell's row by itself.
+        if (focused == null || (isShell(focused) && !mShellPicked)) mFocus = firstSelectable();
     }
 
     /**
-     * The row a fresh query focuses. Never the allow row: with nothing else
-     * matched, ⏎ still hands the query to the shell rather than asking for access.
+     * The row a fresh query focuses. Never the allow row, and the shell's only when the line asked
+     * for the shell: an unmatched search leaves nothing for ⏎ to run.
      */
     private int firstSelectable() {
+        boolean shell = CommandPaletteRanking.Query.parse(mQuery).shell;
         for (int i = 0; i < mRowEntries.size(); i++) {
             CommandPaletteFilter.Entry entry = mRowEntries.get(i);
-            if (entry != null && !isContactsAllow(entry)) return i;
+            if (entry != null && !isContactsAllow(entry) && (shell || !isShell(entry))) return i;
         }
         return -1;
+    }
+
+    private static boolean isShell(@NonNull CommandPaletteFilter.Entry entry) {
+        return TerminalCommandPalette.TOOL_RUN_IN_SHELL.equals(entry.toolName);
     }
 
     private static boolean isContactsAllow(@NonNull CommandPaletteFilter.Entry entry) {
@@ -1565,6 +1647,7 @@ public final class TerminalCommandPaletteController
         int next = CommandPaletteTiles.step(mFocus, forward, selectable, count);
         if (next == mFocus) return;
         mFocus = next;
+        mShellPicked = mRowEntries.get(next) != null && isShell(mRowEntries.get(next));
         mView.setRows(mRows, mFocus);
         aimHeight();
         playTick();
@@ -1812,7 +1895,8 @@ public final class TerminalCommandPaletteController
             mView.setHeader(headerMeta(), mCrumb);
             return;
         }
-        mFocus = 0;
+        mFocus = -1;
+        mShellPicked = false;
         rebuildRows();
     }
 
@@ -2108,22 +2192,19 @@ public final class TerminalCommandPaletteController
             if (pending != null) runEntry(withArgument(pending, mQuery));
             return;
         }
-        if (mFocus < 0 || mFocus >= mRowEntries.size()) {
-            runQueryInShell();
-            return;
-        }
+        if (mFocus < 0 || mFocus >= mRowEntries.size()) return;
         CommandPaletteFilter.Entry entry = mRowEntries.get(mFocus);
-        if (entry == null) {
-            runQueryInShell();
-            return;
-        }
-        activate(entry);
+        if (entry != null) activate(entry);
     }
 
     private void activate(@NonNull CommandPaletteFilter.Entry entry) {
         if (!entry.enabled) {
             AppNotice.show(mUiContext, entry.disabledReason != null
                 ? entry.disabledReason : mUiContext.getString(R.string.palette_empty), false);
+            return;
+        }
+        if (isShell(entry)) {
+            runInShell(CommandPaletteRanking.Query.parse(mQuery).text);
             return;
         }
         notePick(entry);
@@ -2280,15 +2361,13 @@ public final class TerminalCommandPaletteController
         }
     }
 
-    /** No match: ⏎ hands the query to the shell verbatim. */
-    private void runQueryInShell() {
-        // An actions-only search never reaches the shell: ">name" there would truncate a file.
-        if (mMode == Mode.LIST && CommandPaletteRanking.Query.parse(mQuery).actionsOnly) return;
-        String command = mQuery.trim();
+    /** Hands {@code command} to the shell in front, verbatim. */
+    private void runInShell(@NonNull String command) {
+        playTick();
+        // The place may have changed under the row: nothing is written to a shell out of sight.
+        boolean inFront = offersShell();
         collapse();
-        // With no terminal in front there is no shell to hand the query to.
-        if (!CommandPaletteDoor.offersTerminalRows(mTrmxHost.front())) return;
-        if (command.isEmpty()) return;
+        if (command.isEmpty() || !inFront) return;
         com.termux.terminal.TerminalSession session = mPaletteHost.currentSession();
         if (session == null) {
             AppNotice.show(mUiContext, R.string.palette_unavailable_no_session, false);
@@ -2345,8 +2424,8 @@ public final class TerminalCommandPaletteController
         if (index < 0 || index >= mRowEntries.size()) return;
         CommandPaletteFilter.Entry entry = mRowEntries.get(index);
         if (entry == null) return;
-        // The allow row asks for access; it has no chord to bind.
-        if (isContactsAllow(entry)) return;
+        // The allow row asks for access and the shell's runs a typed line: no chord to bind.
+        if (isContactsAllow(entry) || isShell(entry)) return;
         mFocus = index;
         beginCapture(entry);
     }

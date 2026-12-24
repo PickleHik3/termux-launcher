@@ -553,8 +553,7 @@ public final class AnchoredMenu {
                 screenW, visibleFrame, gap, xy);
             showAtScreen(popup, xy[0], xy[1]);
         } else {
-            popup.showAtLocation(host, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0,
-                host.getHeight() + gap);
+            popup.showAtLocation(host, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, gap);
         }
     }
 
@@ -726,13 +725,11 @@ public final class AnchoredMenu {
         popup.setOutsideTouchable(true);
         popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
         popup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED);
-        Runnable onDismiss = spec.onDismiss;
         popup.setOnDismissListener(() -> {
             if (tracked && window == popup && !popup.isShowing()) {
                 window = null;
                 rows = Collections.emptyList();
             }
-            if (onDismiss != null) onDismiss.run();
         });
         return popup;
     }

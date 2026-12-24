@@ -117,23 +117,6 @@ public enum UseAs {
         return Collections.unmodifiableList(kept);
     }
 
-    /**
-     * The page the editor is asked to stand on: under Terminal only a Home page is never one, and
-     * the editor stands on the page on screen (null) instead.
-     */
-    @Nullable
-    public PageKind editorPlace(@Nullable PageKind place) {
-        return this == TERMINAL && place == PageKind.HOME ? null : place;
-    }
-
-    /**
-     * Whether a switch to this mode with {@code onScreen} in front moves the wall: choosing
-     * Terminal only while on the Home page goes to the Terminal.
-     */
-    public boolean leaves(@Nullable PageKind onScreen) {
-        return this == TERMINAL && onScreen == PageKind.HOME;
-    }
-
     /** The line a door to something this mode took away logs: {@code "<door> hidden by terminal -> REST"}. */
     @NonNull
     public String doorLine(@NonNull String door) {

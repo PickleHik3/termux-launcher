@@ -14,8 +14,8 @@ public class DockSwipePolicyTest {
 
     private static final Dir[] FOUR = {Dir.UP, Dir.DOWN, Dir.LEFT, Dir.RIGHT};
 
-    private static Answer on(Start start, boolean keyUp, boolean paged, Dir way) {
-        return DockSwipePolicy.decide(true, false, start, keyUp, paged, way);
+    private static Answer on(Start start, boolean ownUp, boolean paged, Dir way) {
+        return DockSwipePolicy.decide(true, start, ownUp, paged, DockSwipePolicy.sideways(way), way);
     }
 
     @Test
@@ -23,27 +23,30 @@ public class DockSwipePolicyTest {
         for (Start start : Start.values()) {
             for (Dir way : FOUR) {
                 assertEquals(start + " " + way, Answer.TODAY,
-                    DockSwipePolicy.decide(false, false, start, true, false, way));
+                    DockSwipePolicy.decide(false, start, true, false, false, way));
             }
         }
     }
 
     @Test
-    public void editModeNeverNavigates() {
-        for (Start start : Start.values()) {
-            for (Dir way : FOUR) {
-                assertEquals(start + " " + way, Answer.TODAY,
-                    DockSwipePolicy.decide(true, true, start, false, false, way));
-            }
-        }
+    public void theFourArrowButtonKeepsItsTouch() {
+        for (Dir way : FOUR) assertEquals(Answer.TODAY, on(Start.OWN_TOUCH, false, false, way));
+    }
+
+    /** Developer, 12-23: a swipe on an app moves the screen, but for the reply a dot offers and the apps' pages. */
+    @Test
+    public void anAppIconMovesTheScreenButForItsReplyAndItsPages() {
+        for (Dir way : FOUR) assertEquals(way.name(), Answer.NAVIGATE, on(Start.APPS_ROW, false, false, way));
+        assertEquals("a dot's reply", Answer.KEY_SWIPE, on(Start.APPS_ROW, true, false, Dir.UP));
+        assertEquals(Answer.NAVIGATE, on(Start.APPS_ROW, true, false, Dir.DOWN));
+        assertEquals("the next page of apps", Answer.TODAY, on(Start.APPS_ROW, false, true, Dir.LEFT));
+        assertEquals(Answer.NAVIGATE, on(Start.APPS_ROW, false, true, Dir.UP));
     }
 
     @Test
-    public void theAppsRowAndTheBarsOwnTouchesKeepTheirs() {
-        for (Dir way : FOUR) {
-            assertEquals(Answer.TODAY, on(Start.APPS_ROW, false, false, way));
-            assertEquals(Answer.TODAY, on(Start.OWN_TOUCH, false, false, way));
-        }
+    public void theMarksKeepTheSwipeAlongThemAndLetTheOneAcrossMove() {
+        assertEquals(Answer.TODAY, DockSwipePolicy.decide(true, Start.MARKS, false, false, true, Dir.LEFT));
+        assertEquals(Answer.NAVIGATE, DockSwipePolicy.decide(true, Start.MARKS, false, false, false, Dir.UP));
     }
 
     @Test
@@ -71,11 +74,7 @@ public class DockSwipePolicyTest {
 
     @Test
     public void emptyCellsGapsAndTheStatusRowNavigateEveryWay() {
-        for (Dir way : FOUR) {
-            // Whatever the key flag says: nothing is under the finger.
-            assertEquals(way.name(), Answer.NAVIGATE, on(Start.OPEN, true, false, way));
-            assertEquals(way.name(), Answer.NAVIGATE, on(Start.OPEN, false, false, way));
-        }
+        for (Dir way : FOUR) assertEquals(way.name(), Answer.NAVIGATE, on(Start.OPEN, false, false, way));
     }
 
     @Test
@@ -84,10 +83,6 @@ public class DockSwipePolicyTest {
         assertEquals(Start.OPEN, DockSwipePolicy.inAppsRow(Start.OPEN, false));
         assertEquals(Start.KEY, DockSwipePolicy.inAppsRow(Start.KEY, true));
         assertEquals(Start.OWN_TOUCH, DockSwipePolicy.inAppsRow(Start.OWN_TOUCH, true));
-        for (Dir way : FOUR) {
-            assertEquals(way.name(), Answer.TODAY,
-                on(DockSwipePolicy.inAppsRow(Start.OPEN, true), false, false, way));
-        }
     }
 
     @Test

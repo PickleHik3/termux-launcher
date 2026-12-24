@@ -36,12 +36,12 @@ import java.util.Objects;
  * with the pane's top edge (or its bottom), geometry from {@link TitleBar}. On its left a sole
  * pane's name, or a tab group's tabs ({@link TabStripLayout}); on its right the pane pill.
  *
- * <p>Dragging the pill (or a sole pane's name, or a group's free bar) carries the pane at once,
- * a group whole. A tap on the pill floats its buttons off the bar ({@link PaneButtons}). A
- * tap on another tab shows it, a tap on the shown tab floats its Close pill; a long press on a name
- * renames it. Dragging a tab slides it along the row, holding to the row's line, to reorder; pulled
- * further across the row it tears away into a carry. Nothing draws per frame: the frame draws the
- * bar with itself.
+ * <p>A swipe on the bar moves the screen ({@link Listener#screenDrag}). A finger that rests on it first
+ * ({@link TitleBarIntent}) picks up: the pill (or a sole pane's name, or a group's free bar) carries
+ * the pane, a group whole; a tab slides along the row, holding to the row's line, to reorder, and
+ * pulled further across the row tears away into a carry. A tap on the pill floats its buttons off the
+ * bar ({@link PaneButtons}). A tap on another tab shows it, a tap on the shown tab floats its Close
+ * pill; a long press on a name renames it as the finger lets go. Nothing draws per frame: the frame draws the bar with itself.
  */
 final class TilingTabStrip {
 
@@ -61,6 +61,12 @@ final class TilingTabStrip {
          * pane: its moves, lift or cancel, for the desktop to carry on with ({@link #onTabHeld}).
          */
         default void onCarryTouch(@NonNull MotionEvent ev) {}
+
+        /** The screen a swipe on the bar moves; null where a drag on the bar picks up at once instead. */
+        @Nullable
+        default com.termux.app.tiling.ScreenDrag screenDrag() {
+            return null;
+        }
 
         /** A drag on the pill or the bar: the whole pane ({@code shownId}'s group, every tab) is carried. */
         void onGripHeld(long shownId, float rawX, float rawY);
@@ -186,12 +192,39 @@ final class TilingTabStrip {
     static final int DIM_PILL_GLASS_ALPHA = 0x33;
 
     /**
+     * On a dark ground a colour darker than this doesn't show (a light theme's own is at 0.11), nor on
+     * a light one a colour lighter than {@link #TOO_LIGHT} (a dark theme's is at 0.57).
+     */
+    private static final double TOO_DARK = 0.14;
+    private static final double TOO_LIGHT = 0.45;
+
+    /**
+     * Whether {@code colour} shows on the ground {@code ink} is read on: a line on glass much darker
+     * or lighter than the theme takes the glass's ink, and the theme's colours may be lost there.
+     */
+    static boolean showsUnder(int ink, int colour) {
+        double of = ColorUtils.calculateLuminance(ColorUtils.setAlphaComponent(colour, 0xFF));
+        return ColorUtils.calculateLuminance(ColorUtils.setAlphaComponent(ink, 0xFF)) > TOO_DARK
+            ? of > TOO_DARK : of < TOO_LIGHT;
+    }
+
+    /**
      * The resting pill's glass, which the shown tab wears too: the accent on the focused pane, the
-     * bar's ink (light or dark for a worn row) on the others.
+     * bar's ink (light or dark for a worn row) on the others, and where the accent would not show.
      */
     static int restingGlass(boolean focused, int accent, int ink) {
+        if (focused && !showsUnder(ink, accent)) return ColorUtils.setAlphaComponent(ink, PILL_GLASS_ALPHA);
         return focused ? ColorUtils.setAlphaComponent(accent, PILL_GLASS_ALPHA)
             : ColorUtils.setAlphaComponent(ink, DIM_PILL_GLASS_ALPHA);
+    }
+
+    /**
+     * The resting pill's glass: its own colour {@code hue} whatever it stands on, as the pane's pill
+     * above the Dock wears it, else {@link #restingGlass}.
+     */
+    static int restingPill(int hue, boolean focused, int accent, int ink) {
+        return hue == NO_HUE ? restingGlass(focused, accent, ink)
+            : ColorUtils.setAlphaComponent(hue, focused ? HUE_ALPHA : DIM_HUE_ALPHA);
     }
 
     /** The bar's alpha for a pane glass of {@code panesOpacityPercent}: a step more than the pane's own. */
@@ -330,6 +363,8 @@ final class TilingTabStrip {
     private float mDownScroll;
     private float mFingerX;
     private boolean mHeld;
+    /** The finger has rested through a long press ({@link #onHold}) and has not moved since. */
+    private boolean mLongPressed;
     private boolean mMoved;
     private final Runnable mHold = this::onHold;
     @Nullable private PaneButtons mButtons;
@@ -346,6 +381,7 @@ final class TilingTabStrip {
         mAccent = accent;
         mPillSpec = PhysicalSurfaceViews.spec(context, PhysicalSurface.Level.RAISED);
         mSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        mScreenFinger = new com.termux.app.tiling.ScreenDragFinger(host);
         mHoldMs = ViewConfiguration.getLongPressTimeout();
         mText.setTypeface(Typeface.MONOSPACE);
         mText.setTextSize(TEXT_SP * TitleBar.textScale(mFontScale) * mDensity);
@@ -384,6 +420,44 @@ final class TilingTabStrip {
         mTopOffset = offset;
         mLaidWidth = -1;
         return true;
+    }
+
+    /** The camera across the bar in Full screen, from and to across the frame, px; equal for none. */
+    private float mGapFrom;
+    private float mGapTo;
+    /** Where the bar's parts stand across the frame as laid out: its card's sides, less a camera at an end. */
+    private float mRowStart;
+    private float mRowEnd;
+    /** {@link #clearSpan}'s answer. */
+    @NonNull private final float[] mSpan = new float[2];
+
+    /**
+     * The camera stands across the bar from {@code from} to {@code to} (equal for none): a lone
+     * name ends before it, and a tab under it shows its name on its wider side. At an end of the
+     * bar (from 0, or to {@link TopClear#END}) the name, the tabs and the pill keep to the rest of
+     * it. True when it moved.
+     */
+    boolean setCameraGap(float from, float to) {
+        if (from == mGapFrom && to == mGapTo) return false;
+        mGapFrom = from;
+        mGapTo = to;
+        mLaidWidth = -1;
+        return true;
+    }
+
+    /**
+     * What of a tab from {@code l} to {@code r} is clear of the camera, into {@link #mSpan}: the
+     * wider side of it, or all of it where neither side holds an icon. The row's 0 stands at {@code rowAt} across the frame.
+     */
+    private void clearSpan(float l, float r, float rowAt) {
+        mSpan[0] = l;
+        mSpan[1] = r;
+        float from = mGapFrom - rowAt;
+        float to = mGapTo - rowAt;
+        if (to <= from || to <= l || from >= r) return;
+        if (Math.max(from - l, r - to) < ICON_DP * mDensity) return;
+        if (from - l >= r - to) mSpan[1] = from;
+        else mSpan[0] = to;
     }
 
     /** See {@link #setTopOffset}. */
@@ -669,13 +743,16 @@ final class TilingTabStrip {
         if (colour == mBarColour && fades == mFades && ink == mInk) return false;
         mBarColour = colour;
         mFades = fades;
-        if (ink != mInk) {
-            mInk = ink;
-            if (mPinMark != null) mPinMark.setTint(mInk);
-            tintIcons();
-        }
+        wearInk(ink);
         mLaidWidth = -1;
         return true;
+    }
+
+    private void wearInk(int ink) {
+        if (ink == mInk) return;
+        mInk = ink;
+        if (mPinMark != null) mPinMark.setTint(mInk);
+        tintIcons();
     }
 
     /**
@@ -778,13 +855,20 @@ final class TilingTabStrip {
         mBar = TitleBar.bar(width, height, heightPx(), mAtBottom, mTopOffset);
         layOutSeam();
         // A title line's card may stand in from the frame's sides (Floating): its parts stand in it.
-        float end = Math.max(mSpanLeft, width - mSpanRight);
+        // A camera at an end of the bar takes that end from them.
+        boolean camera = mGapTo > mGapFrom;
+        float start = camera && mGapFrom <= 0f ? Math.max(mSpanLeft, mGapTo) : mSpanLeft;
+        float end = Math.max(start, width - mSpanRight);
+        if (camera && mGapFrom > 0f && mGapTo >= width) end = Math.max(start, Math.min(end, mGapFrom));
+        mRowStart = start;
+        mRowEnd = end;
         mPill = TitleBar.pill(end, mBar, mCornerPx, mDensity);
         mPillTouch = TitleBar.pillTouch(end, mBar, mPill, mDensity);
         int n = mTabs.size();
         if (n <= 1) {
-            mLead = mSpanLeft + TitleBar.leadPx(mBar.height(), mCornerPx, ICON_DP * mDensity, mDensity);
+            mLead = start + TitleBar.leadPx(mBar.height(), mCornerPx, ICON_DP * mDensity, mDensity);
             mRoom = TitleBar.roomPx(mLead, mPillTouch, mDensity);
+            if (camera && mGapTo > mLead) mRoom = Math.max(0f, Math.min(mRoom, mGapFrom - mLead));
             mReserve = 0f;
             mFit = null;
             layOutName();
@@ -794,8 +878,8 @@ final class TilingTabStrip {
         mName = null;
         // A group's tabs run the bar's whole width, flush with the pane's sides; the pill sits
         // inside the last tab, which keeps its room.
-        mLead = mSpanLeft;
-        mRoom = end - mSpanLeft;
+        mLead = start;
+        mRoom = end - start;
         mReserve = TitleBar.pillReservePx(end, mPillTouch, mDensity);
         TabStripLayout.Tabs fit = TabStripLayout.tabs(mRoom, n, mShownIndex, mDensity, mFontScale, mReserve);
         mFit = fit;
@@ -805,7 +889,7 @@ final class TilingTabStrip {
         }
         int[] slots = new int[n];
         for (int i = 0; i < n; i++) slots[i] = i;
-        fitLabels(fit, n, slots, mReserve, mTexts, mTextWidths);
+        fitLabels(fit, n, slots, mReserve, mLead, mTexts, mTextWidths);
         mScroll = mScrollToShown ? scrollFor(fit, mShownIndex, n, mRoom, mLead, mScroll)
             : TabStripLayout.clampScroll(fit, mRoom, mScroll);
         mScrollToShown = false;
@@ -815,10 +899,11 @@ final class TilingTabStrip {
     /**
      * Each of this bar's tabs' label for its place in {@code fit} ({@code slots}: the tab's index in
      * a row of {@code count}, -1 for none), into {@code texts} and {@code widths}; the last tab keeps
-     * {@code reserve} for the pill.
+     * {@code reserve} for the pill, and one under the camera its clear side ({@code rowAt}: the
+     * row's 0 across the frame).
      */
     private void fitLabels(@NonNull TabStripLayout.Tabs fit, int count, @NonNull int[] slots, float reserve,
-                           @NonNull String[] texts, @NonNull float[] widths) {
+                           float rowAt, @NonNull String[] texts, @NonNull float[] widths) {
         int n = mTabs.size();
         List<String> names = new ArrayList<>(n);
         for (Tab tab : mTabs) names.add(tab.name);
@@ -829,8 +914,9 @@ final class TilingTabStrip {
             int j = slots[i];
             String text = null;
             if (j >= 0 && fit.expanded[j]) {
-                float labelRoom = fit.widths[j] - (j == count - 1 ? reserve : 0f) - 2f * LABEL_PAD_DP * mDensity
-                    - icon - gap;
+                float r = fit.lefts[j] + fit.widths[j] - (j == count - 1 ? reserve : 0f);
+                clearSpan(fit.lefts[j], r, rowAt);
+                float labelRoom = mSpan[1] - mSpan[0] - 2f * LABEL_PAD_DP * mDensity - icon - gap;
                 text = labelRoom <= 0f ? null : TabLabels.fit(mTabs.get(i).name, keeps[i], labelRoom, mMeasure);
                 if (text != null && text.isEmpty()) text = null;
             }
@@ -899,9 +985,37 @@ final class TilingTabStrip {
 
     /** Draws the bar along the frame's top (or bottom); the frame's outline cuts its outer corners. */
     void draw(@NonNull Canvas canvas) {
+        draw(canvas, 0f);
+    }
+
+    /**
+     * {@link #draw(Canvas)} on a pane shown {@code grownPx} wider than it is laid out, or narrower
+     * below 0: the bar runs to the edge shown and its pill stands there, a sole pane's name where it
+     * was and a group's tabs sharing the width between them.
+     */
+    void draw(@NonNull Canvas canvas, float grownPx) {
+        draw(canvas, grownPx, 0f, 0f);
+    }
+
+    /** How far in from its place here the name stands on a title line {@code inset} in from the frame's left. */
+    float lineNameIn(float inset, float lineCornerPx) {
+        if (!sole()) return inset;
+        float icon = ICON_DP * mDensity;
+        return inset + TitleBar.leadPx(barBox().height(), lineCornerPx, icon, mDensity)
+            - TitleBar.leadPx(barBox().height(), mCornerPx, icon, mDensity);
+    }
+
+    /** {@link #lineNameIn} for the pill, from the frame's right. */
+    float linePillIn(float inset, float lineCornerPx) {
+        return inset + TitleBar.pillPadPx(barBox().height(), lineCornerPx, mDensity)
+            - TitleBar.pillPadPx(barBox().height(), mCornerPx, mDensity);
+    }
+
+    /** {@link #draw(Canvas, float)} with the names {@code left} and the pill {@code right} in from their places. */
+    void draw(@NonNull Canvas canvas, float grownPx, float left, float right) {
         if (mTabs.isEmpty()) return;
         if (mLine) {
-            drawParts(canvas);
+            drawParts(canvas, 0f);
             return;
         }
         TitleBar.Box bar = mBar;
@@ -910,21 +1024,45 @@ final class TilingTabStrip {
         TitleBar.Box fade = mSeamBox;
         mFill.setColor(mBarColour);
         if (mSeamFade == null || mSeamColour != mBarColour || mSeamGround != mGround) {
-            canvas.drawRect(bar.left, bar.top, bar.right, bar.bottom, mFill);
+            canvas.drawRect(bar.left, bar.top, bar.right + grownPx, bar.bottom, mFill);
         } else {
-            if (mAtBottom) canvas.drawRect(bar.left, fade.bottom, bar.right, bar.bottom, mFill);
-            else canvas.drawRect(bar.left, bar.top, bar.right, fade.top, mFill);
-            canvas.drawRect(fade.left, fade.top, fade.right, fade.bottom, mSeamPaint);
+            if (mAtBottom) canvas.drawRect(bar.left, fade.bottom, bar.right + grownPx, bar.bottom, mFill);
+            else canvas.drawRect(bar.left, bar.top, bar.right + grownPx, fade.top, mFill);
+            canvas.drawRect(fade.left, fade.top, fade.right + grownPx, fade.bottom, mSeamPaint);
         }
-        drawParts(canvas);
+        drawParts(canvas, grownPx, left, right);
     }
 
-    /** The bar's parts over its ground: the name or the tabs, and the pill. */
-    private void drawParts(@NonNull Canvas canvas) {
+    /** {@link #draw(Canvas, float, float, float)} over the title line's glass: in its {@code ink}, on no ground. */
+    void drawOnLine(@NonNull Canvas canvas, float grownPx, float left, float right, int ink) {
+        int own = mInk;
+        wearInk(ink);
+        drawParts(canvas, grownPx, left, right);
+        wearInk(own);
+    }
+
+    private void drawParts(@NonNull Canvas canvas, float grownPx, float left, float right) {
+        if (mTabs.isEmpty()) return;
+        int saved = canvas.save();
+        canvas.translate(left, 0f);
+        drawParts(canvas, grownPx - left - right);
+        canvas.restoreToCount(saved);
+    }
+
+    /** The bar's parts over its ground: the name or the tabs, and the pill, {@code pillDx} off its place. */
+    private void drawParts(@NonNull Canvas canvas, float pillDx) {
+        int saved = canvas.save();
+        // The pill comes in over the names as the pane narrows: they end before it.
+        if (pillDx < 0f) canvas.clipRect(mBar.left, mBar.top, Math.max(mBar.left, mPill.left + pillDx), mBar.bottom);
         if (mLandFit != null) drawLandingTabs(canvas);
         else if (sole()) drawName(canvas);
-        else drawTabs(canvas);
+        canvas.restoreToCount(saved);
+        // A group's tabs run on under the pill, in the last one's room for it.
+        if (mLandFit == null && !sole()) drawTabs(canvas, pillDx);
+        canvas.save();
+        canvas.translate(pillDx, 0f);
         drawPill(canvas);
+        canvas.restoreToCount(saved);
     }
 
     private void drawName(@NonNull Canvas canvas) {
@@ -953,9 +1091,22 @@ final class TilingTabStrip {
         }
     }
 
-    private void drawTabs(@NonNull Canvas canvas) {
+    /**
+     * Whether the tabs share a width the row gains or loses alike, as {@link TabStripLayout#tabs}
+     * lays them: all named and all in the row, none carried.
+     */
+    private boolean tabsShareWidth(@NonNull TabStripLayout.Tabs fit) {
+        if (mSliding || mDropSlot >= 0 || mDropText != null || Math.abs(fit.content - mRoom) > 0.5f) return false;
+        for (boolean expanded : fit.expanded) if (!expanded) return false;
+        return true;
+    }
+
+    /** The group's tabs, in a row {@code grown} wider than it is laid out (narrower below 0). */
+    private void drawTabs(@NonNull Canvas canvas, float grown) {
         TabStripLayout.Tabs fit = mFit;
         if (fit == null) return;
+        float room = Math.max(0f, mRoom + grown);
+        float share = grown != 0f && tabsShareWidth(fit) ? grown / mTabs.size() : 0f;
         // The lit tab fills the bar's band and takes the pane's own corner, so at the row's ends
         // its corners are the frame's.
         float top = mBar.top;
@@ -966,16 +1117,16 @@ final class TilingTabStrip {
         canvas.save();
         // A sliding tab may stand off the row's line by its stickiness: the clip leaves it room.
         float off = TitleBar.tearPx(mDensity) * TitleBar.STICK;
-        canvas.clipRect(left, mBar.top - off, left + mRoom, mBar.bottom + off);
+        canvas.clipRect(left, mBar.top - off, left + room, mBar.bottom + off);
         canvas.translate(left - from, 0f);
         int sliding = mSliding ? mDownIndex : -1;
         for (int i = 0; i < mTabs.size(); i++) {
             if (i == sliding) continue;
-            drawTab(canvas, fit, i, 0f, 0f, top, bottom, radius);
+            drawTab(canvas, fit, i, 0f, 0f, top, bottom, radius, share);
         }
         if (sliding >= 0 && sliding < mTabs.size()) {
             drawTab(canvas, fit, sliding, mSlideDx, TitleBar.held(mSlideDy, TitleBar.tearPx(mDensity)),
-                top, bottom, radius);
+                top, bottom, radius, 0f);
         }
         int slot = mSliding ? slideSlot() : mDropSlot;
         if (slot >= 0) {
@@ -1001,25 +1152,33 @@ final class TilingTabStrip {
         }
     }
 
-    /** Tab {@code i}, moved by ({@code dx}, {@code dy}): its lit ground when shown, its glyph and label. */
+    /**
+     * Tab {@code i}, moved by ({@code dx}, {@code dy}): its lit ground when shown, its glyph and
+     * label. It and each before it stand {@code share} wider than laid out.
+     */
     private void drawTab(@NonNull Canvas canvas, @NonNull TabStripLayout.Tabs fit, int i, float dx, float dy,
-                         float top, float bottom, float radius) {
-        float l = fit.lefts[i] + dx;
-        float r = l + fit.widths[i];
-        if (r < mScroll || l > mScroll + mRoom) return;
+                         float top, float bottom, float radius, float share) {
+        float l = fit.lefts[i] + share * i + dx;
+        float r = l + Math.max(0f, fit.widths[i] + share);
+        if (r < mScroll || l > mScroll + mRoom + Math.max(0f, share * mTabs.size())) return;
         boolean lit = i == mShownIndex;
+        // Narrower than its label was fitted to, a tab cuts it off at its own side.
+        int saved = share < 0f ? canvas.save() : -1;
+        if (saved >= 0) canvas.clipRect(l, top, r, bottom);
         drawTabAt(canvas, i, l, r, top, bottom, radius, dy, lit, lit || dx != 0f || dy != 0f, mTexts[i],
-            mTextWidths[i], i == mTabs.size() - 1 ? mReserve : 0f);
+            mTextWidths[i], i == mTabs.size() - 1 ? mReserve : 0f, mLead - mScroll);
+        if (saved >= 0) canvas.restoreToCount(saved);
     }
 
     /**
      * Tab {@code i}'s look between {@code l} and {@code r}, moved down by {@code dy}: its lit ground
      * when {@code ground}, its glyph and {@code text} ({@code textWidth} wide), centred before
-     * {@code reserve} (the last tab's room for the pill).
+     * {@code reserve} (the last tab's room for the pill) and clear of the camera ({@code rowAt}: the
+     * row's 0 across the frame).
      */
     private void drawTabAt(@NonNull Canvas canvas, int i, float l, float r, float top, float bottom, float radius,
                            float dy, boolean lit, boolean ground, @Nullable String text, float textWidth,
-                           float reserve) {
+                           float reserve, float rowAt) {
         if (ground) {
             mFill.setColor(restingGlass(mFocused, mAccent, mInk));
             canvas.drawRoundRect(l, top + dy, r, bottom + dy, radius, radius, mFill);
@@ -1030,7 +1189,8 @@ final class TilingTabStrip {
         float content = (icon == null ? 0f : size)
             + (text == null ? 0f : textWidth + (icon == null ? 0f : gap));
         // The last tab's content is centred before the pill's room.
-        float x = (l + r - reserve) / 2f - content / 2f;
+        clearSpan(l, r - reserve, rowAt);
+        float x = Math.max(mSpan[0], (mSpan[0] + mSpan[1]) / 2f - content / 2f);
         float cy = (top + bottom) / 2f + dy;
         if (icon != null) {
             int s = Math.round(size);
@@ -1059,9 +1219,7 @@ final class TilingTabStrip {
     private void drawPill(@NonNull Canvas canvas) {
         TitleBar.Box p = mPill;
         boolean lit = pillLit();
-        int fill = lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF)
-            : mHue != NO_HUE ? ColorUtils.setAlphaComponent(mHue, mFocused ? HUE_ALPHA : DIM_HUE_ALPHA)
-            : restingGlass(mFocused, mAccent, mInk);
+        int fill = lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF) : restingPill(mHue, mFocused, mAccent, mInk);
         PanePill.draw(canvas, p.left, p.top, p.right, p.bottom, fill, lit, mPillSpec, mDensity, mFill);
     }
 
@@ -1158,14 +1316,14 @@ final class TilingTabStrip {
             mLandSlotOf[i] = j < count ? j : -1;
             k++;
         }
-        // A group's tabs run the bar's whole width, as layOut lays a group out.
-        float room = mLaidWidth;
-        float reserve = TitleBar.pillReservePx(mLaidWidth, mPillTouch, mDensity);
+        // A group's tabs run the row's whole width, as layOut lays a group out.
+        float room = mRowEnd - mRowStart;
+        float reserve = TitleBar.pillReservePx(mRowEnd, mPillTouch, mDensity);
         TabStripLayout.Tabs fit = TabStripLayout.tabs(room, count, mLandSelected, mDensity, mFontScale, reserve);
         mLandScroll = reorder && mFit != null ? TabStripLayout.clampScroll(fit, room, mScroll)
-            : scrollFor(fit, mLandSelected, count, room, 0f, 0f);
+            : scrollFor(fit, mLandSelected, count, room, mRowStart, 0f);
         mLandReserve = reserve;
-        fitLabels(fit, count, mLandSlotOf, reserve, mLandTexts, mLandTextWidths);
+        fitLabels(fit, count, mLandSlotOf, reserve, mRowStart, mLandTexts, mLandTextWidths);
         mLandFit = fit;
     }
 
@@ -1176,11 +1334,11 @@ final class TilingTabStrip {
         float top = mBar.top;
         float bottom = mBar.bottom;
         float radius = TitleBar.litRadiusPx(mCornerPx, bottom - top);
-        float room = mLaidWidth;
+        float room = mRowEnd - mRowStart;
         float from = mLandScroll;
         canvas.save();
-        canvas.clipRect(0f, top, room, bottom);
-        canvas.translate(-from, 0f);
+        canvas.clipRect(mRowStart, top, mRowEnd, bottom);
+        canvas.translate(mRowStart - from, 0f);
         for (int i = 0; i < mTabs.size() && i < mLandSlotOf.length; i++) {
             int j = mLandSlotOf[i];
             if (j < 0) continue;
@@ -1189,7 +1347,7 @@ final class TilingTabStrip {
             if (r < from || l > from + room) continue;
             boolean lit = j == mLandSelected;
             drawTabAt(canvas, i, l, r, top, bottom, radius, 0f, lit, lit, mLandTexts[i], mLandTextWidths[i],
-                j == mLandCount - 1 ? mLandReserve : 0f);
+                j == mLandCount - 1 ? mLandReserve : 0f, mRowStart - from);
         }
         canvas.restore();
     }
@@ -1203,8 +1361,8 @@ final class TilingTabStrip {
         TabStripLayout.Tabs fit = mLandFit;
         if (fit == null) return false;
         int last = mLandIndex + mLandSpan - 1;
-        float l = Math.max(0f, fit.lefts[mLandIndex] - mLandScroll);
-        float r = Math.min(mLaidWidth, fit.lefts[last] + fit.widths[last] - mLandScroll);
+        float l = Math.max(mRowStart, mRowStart + fit.lefts[mLandIndex] - mLandScroll);
+        float r = Math.min(mRowEnd, mRowStart + fit.lefts[last] + fit.widths[last] - mLandScroll);
         if (r <= l) return false;
         out.set(l, mBar.top, r, mBar.bottom);
         return true;
@@ -1219,7 +1377,8 @@ final class TilingTabStrip {
                 out.setEmpty();
                 return;
             }
-            out.set(fit.lefts[j] - mLandScroll, mBar.top, fit.lefts[j] + fit.widths[j] - mLandScroll, mBar.bottom);
+            float l = mRowStart + fit.lefts[j] - mLandScroll;
+            out.set(l, mBar.top, l + fit.widths[j], mBar.bottom);
             return;
         }
         ensureLaidOut();
@@ -1293,25 +1452,64 @@ final class TilingTabStrip {
         return TilingStack.NO_PANE;
     }
 
-    /** A long press: a name (a tab's or a sole pane's) is renamed. */
+    /**
+     * A long press: the pill's controls open under the finger; a name (a tab's or a sole pane's) is
+     * renamed once the finger lets go. A finger that moves on instead still picks up, so no press is
+     * too long to carry a pane from.
+     */
     private void onHold() {
         if (mHeld || mMoved) return;
+        mLongPressed = true;
         if (mDownOn == ON_PILL) {
-            // A still press on the pill opens its controls at the timeout; the release and later moves leave them be.
-            mHeld = true;
             showButtons();
             return;
         }
+        com.termux.app.haptics.Haptics.tick(mHost, android.view.HapticFeedbackConstants.LONG_PRESS);
+    }
+
+    /** The finger let go of a long press where it landed. */
+    private void endHold(int on, int index) {
         long pane = TilingStack.NO_PANE;
-        if (mDownOn == ON_TAB && mDownIndex >= 0 && mDownIndex < mTabs.size()) pane = mTabs.get(mDownIndex).paneId;
-        else if (mDownOn == ON_GRIP && sole()) pane = mShown;
-        if (pane == TilingStack.NO_PANE) return;
-        mHeld = true;
-        press(pane, Button.RENAME, mPill);
+        if (on == ON_TAB && index >= 0 && index < mTabs.size()) pane = mTabs.get(index).paneId;
+        else if (on == ON_GRIP && sole()) pane = mShown;
+        if (pane != TilingStack.NO_PANE) press(pane, Button.RENAME, mPill);
+    }
+
+    /** The finger moving the screen from this bar. */
+    @NonNull private final com.termux.app.tiling.ScreenDragFinger mScreenFinger;
+    /** When the finger landed, by its own event: injected moves each carry a down time of their own. */
+    private long mPressedAt;
+    /** When the finger left the spot it pressed, by its events; 0 while it rests there. */
+    private long mRestEndedAt;
+    /** The finger has rested long enough to pick up, and felt it. */
+    @NonNull private final Runnable mLiftReady = this::onLiftReady;
+
+    private void onLiftReady() {
+        if (mMoved || mHeld || mRestEndedAt != 0L) return;
+        com.termux.app.haptics.Haptics.tick(mHost, android.view.HapticFeedbackConstants.CLOCK_TICK);
+    }
+
+    /** A drag that began on this bar swipes the screen rather than picking up; {@code null} to pick up. */
+    @Nullable
+    private com.termux.app.tiling.ScreenDrag swiped(@NonNull MotionEvent ev) {
+        boolean mouse = ev.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE;
+        // A thumb that rolled as it landed has not rested, but the long press it went on to has.
+        return mLongPressed || TitleBarIntent.lifts(mRestEndedAt - mPressedAt, mouse) ? null : mListener.screenDrag();
     }
 
     /** A touch that went down where {@link #takesTouch} said, in the frame's coordinates; this takes the whole touch. */
     boolean onTouch(@NonNull MotionEvent ev) {
+        if (mScreenFinger.dragging()) {
+            mScreenFinger.onTouch(ev);
+            int action = ev.getActionMasked();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                mDownOn = ON_NOTHING;
+                mHost.invalidate();
+            }
+            return true;
+        }
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) mScreenFinger.down(ev);
+        else mScreenFinger.track(ev);
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
                 mDownX = ev.getX();
@@ -1321,7 +1519,11 @@ final class TilingTabStrip {
                 mSlideDy = 0f;
                 mHeld = false;
                 mMoved = false;
+                mLongPressed = false;
+                mPressedAt = ev.getEventTime();
+                mRestEndedAt = 0L;
                 mHost.removeCallbacks(mHold);
+                mHost.removeCallbacks(mLiftReady);
                 mDownOn = partAt(mDownX, mCursorHit);
                 mDownIndex = mCursorHit[0];
                 mDownPane = mDownOn == ON_TAB && mDownIndex >= 0 && mDownIndex < mTabs.size()
@@ -1329,6 +1531,7 @@ final class TilingTabStrip {
                 mDownScroll = mScroll;
                 mFingerX = mDownX;
                 if (mDownOn == ON_TAB || mDownOn == ON_PILL || mDownOn == ON_GRIP && sole()) mHost.postDelayed(mHold, mHoldMs);
+                if (mListener.screenDrag() != null) mHost.postDelayed(mLiftReady, TitleBarIntent.LIFT_MS);
                 // A press lights the pill.
                 if (mDownOn == ON_PILL) mHost.invalidate();
                 return true;
@@ -1337,10 +1540,26 @@ final class TilingTabStrip {
                 if (mHeld) return true;
                 float dx = ev.getX() - mDownX;
                 float dy = ev.getY() - mDownY;
+                if (mRestEndedAt == 0L && !TitleBarIntent.rests(dx, dy, mSlop)) mRestEndedAt = ev.getEventTime();
                 if (!mMoved && Math.abs(dx) <= mSlop && Math.abs(dy) <= mSlop) return true;
                 if (!mMoved) {
+                    com.termux.app.tiling.ScreenDrag screen = swiped(ev);
+                    if (screen != null) {
+                        mHost.removeCallbacks(mHold);
+                        if (!com.termux.app.tiling.ScreenDragPolicy.wayClear(dx, dy, mSlop)) return true;
+                        mMoved = true;
+                        // The finger is the screen's to its lift, or nobody's where the screen stays.
+                        mHeld = true;
+                        if (mScreenFinger.claim(screen, Math.abs(dx) >= Math.abs(dy), ev) && mHost.getParent() != null) {
+                            mHost.getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                        mHost.invalidate();
+                        return true;
+                    }
                     mMoved = true;
                     mHost.removeCallbacks(mHold);
+                    // The controls a long press opened go as the pane comes up.
+                    if (mLongPressed && mButtons != null) mButtons.dismiss();
                     if (mDownOn != ON_TAB) {
                         // The pill, a sole pane's name or a group's free bar: the pane comes up at once.
                         mHeld = true;
@@ -1374,6 +1593,7 @@ final class TilingTabStrip {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
                 mHost.removeCallbacks(mHold);
+                mHost.removeCallbacks(mLiftReady);
                 boolean up = ev.getActionMasked() == MotionEvent.ACTION_UP;
                 int on = mDownOn;
                 int index = mDownIndex;
@@ -1390,6 +1610,10 @@ final class TilingTabStrip {
                     return true;
                 }
                 if (!up || mMoved) return true;
+                if (mLongPressed) {
+                    endHold(on, index);
+                    return true;
+                }
                 if (on == ON_PILL) {
                     showButtons();
                 } else if (on == ON_TAB && index >= 0 && index < mTabs.size()) {
@@ -1526,6 +1750,8 @@ final class TilingTabStrip {
     /** The bar leaves its frame: no hold, slide or floating button outlives it. */
     void release() {
         mHost.removeCallbacks(mHold);
+        mHost.removeCallbacks(mLiftReady);
+        mScreenFinger.release();
         if (mButtons != null) mButtons.dismiss();
         mCardOpen = false;
         mSliding = false;

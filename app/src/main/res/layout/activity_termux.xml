@@ -54,15 +54,6 @@
             android:importantForAccessibility="no"
             android:visibility="invisible" />
 
-        <!-- The frosted wallpaper under a turning window switch's gap (#316): the glass's own
-             frame, under the strip's dim. Gone at rest; shown only while a switch turns. -->
-        <com.termux.app.chrome.GroundFrostView
-            android:id="@+id/ground_frost"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:visibility="gone" />
-
         <!-- The ground strip: each wall page's own ground (wallpaper dim; on the Terminal page the
              canvas tint when it is not glass), with a soft seam that travels with the page edge.
              Painted over the window's rect, above the wallpaper and below every page. Shown only
@@ -74,43 +65,14 @@
             android:importantForAccessibility="no"
             android:visibility="gone" />
 
-        <!-- The joined Docked frame's glass: one sheet behind the status bar, the canvas band, the
-             dock rows and the keyboard, so there is no seam between them. Dressed (and shown) by
-             applyFrameGutterGlass only while the shape model has a joined frame card. -->
+        <!-- The ground behind the system status bar when the wallpaper does not show through. -->
         <View
-            android:id="@+id/docked_frame_glass"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:visibility="gone" />
-
-        <FrameLayout
             android:id="@+id/terminal_status_bar_background"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_gravity="top"
             android:visibility="gone"
-            android:background="?attr/termuxColorSurfaceBase">
-
-            <!-- The strip's glass draws the wallpaper frost itself (WallpaperFrostPainter
-                 installs it) and registers with the glass service. -->
-            <com.termux.app.chrome.BarGlassView
-                android:id="@+id/terminal_status_bar_glass_surface"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent" />
-        </FrameLayout>
-
-        <!-- The deck look's band behind the system status bar (wave 8): the window bar's opaque
-             slab carried up under the clock while a terminal effect is drawn, over whatever glass
-             the strip or the joined Docked frame lays there. Owned by applyDeckBands alone; gone
-             off the deck. -->
-        <View
-            android:id="@+id/deck_status_band"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_gravity="top"
-            android:importantForAccessibility="no"
-            android:visibility="gone" />
+            android:background="?attr/termuxColorSurfaceBase" />
 
         </com.termux.app.chrome.GroundLayerLayout>
 
@@ -133,531 +95,8 @@
             android:clipChildren="false"
             android:clipToPadding="false">
 
-            <!-- The top edge's stack: every bar the place stands along the top, outermost first,
-                 in the order EdgeStackPolicy.stack gives them. TermuxActivity.applyEdgeStacks()
-                 re-parents them; what is declared inside here is only where they start. -->
-            <com.termux.app.place.EdgeStackView
-                android:id="@+id/place_edge_stack_top"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:edgeStackEdge="top"
-                android:clipChildren="false"
-                android:clipToPadding="false">
-
-            <!-- App-owned top glass pane: the modular widget slot above the bottom-aligned
-                 window row. The glass backdrop is extended behind the system status bar in
-                 applyTerminalOverlayInsets(). -->
-            <com.termux.app.statusbar.StatusBarSwipeLayout
-                android:id="@+id/terminal_window_bar_host"
-                android:layout_width="match_parent"
-                android:layout_height="91dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:visibility="gone">
-
-                <com.termux.app.chrome.BarGlassView
-                    android:id="@+id/terminal_window_bar_background"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent" />
-
-                <!-- The second card when the camera stands mid-bar: the bar splits round the
-                     hole into two cards, this one the narrower. Gone otherwise. -->
-
-                <com.termux.app.chrome.BarGlassView
-                    android:id="@+id/terminal_window_bar_background_side"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:visibility="gone" />
-
-                <!-- The lens edges and the place icons, behind everything the bar shows: the
-                     neighbours rest half past the edges and the icon at home sits beside the
-                     clock, none of it taking room from the row. Taps on a neighbour still land
-                     here, since nothing above owns the bar's edges. -->
-                <com.termux.app.statusbar.StatusBarLensView
-                    android:id="@+id/terminal_status_lens"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent" />
-
-                <!-- Stable modular slot: clocks render only here. A later widget editor can
-                     resize/reorder this host without coupling widget code to the pane. The slot
-                     owns the clock / media / pinned-notification contention; the pane height
-                     never changes, content compresses instead.
-
-                     Elevated above every glass view in this pane (backdrop, blur, surface) so
-                     the clock is excluded from the dock's surface tuning: opacity, grain and
-                     blur are the slab *behind* it and can never be composited over it, whatever
-                     elevation a future glass pass gives those siblings (see the palette-glass
-                     regression where setElevation reordered siblings, not just shadows).
-                     outlineProvider=none keeps the lift from casting a shadow of its own. -->
-                <com.termux.app.statusbar.TopPaneWidgetSlot
-                    android:id="@+id/terminal_top_widget_area"
-                    android:layout_width="match_parent"
-                    android:layout_height="65dp"
-                    android:layout_gravity="top"
-                    android:elevation="6dp"
-                    android:outlineProvider="none"
-                    android:clipChildren="true"
-                    android:clipToPadding="true">
-
-                    <com.termux.app.terminal.TerminalClockWidget
-                        android:id="@+id/terminal_clock_widget"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:contentDescription="@string/termux_top_pane_clock_content_description"
-                        android:importantForAccessibility="yes" />
-
-                    <com.termux.app.statusbar.PinnedNotificationsView
-                        android:id="@+id/terminal_pinned_notifications"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:contentDescription="@string/termux_top_pane_pinned_notifications_content_description"
-                        android:visibility="gone" />
-
-                    <com.termux.app.statusbar.MediaWidgetView
-                        android:id="@+id/terminal_media_widget"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:contentDescription="@string/termux_top_pane_media_content_description"
-                        android:visibility="gone" />
-
-                </com.termux.app.statusbar.TopPaneWidgetSlot>
-
-                <!-- The clock a bar standing in a column wears, in place of the widget slot
-                     above: the hour over the minutes with the date beneath. Shown only while
-                     such a bar is open; lifted over the glass like the slot and the row. -->
-                <com.termux.app.statusbar.StatusBarStackedClockView
-                    android:id="@+id/terminal_status_column_clock"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="top"
-                    android:elevation="6dp"
-                    android:outlineProvider="none"
-                    android:visibility="gone" />
-
-                <!-- Bottom status row: sessions indicator and window pills, then the readings
-                     and marks in the user's order. The reserved rows above stay empty until the
-                     next design pass. -->
-                <!-- Lifted like the widget slot above: the status row's pills and widgets sit
-                     over the pane's glass (backdrop, blur, surface) and must never be
-                     composited into it, whatever elevation a glass pass gives those siblings.
-                     outlineProvider=none keeps the lift from casting a shadow. -->
-                <!-- The row runs the chips up to the readings, one gap short of the first
-                     reading's ink, whatever its padding: see StatusRowLayout. -->
-                <com.termux.app.statusbar.StatusRowLayout
-                    android:id="@+id/terminal_status_row"
-                    android:layout_width="match_parent"
-                    android:layout_height="24dp"
-                    android:layout_gravity="bottom"
-                    android:layout_marginBottom="4dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:elevation="6dp"
-                    android:outlineProvider="none"
-                    android:clipChildren="true"
-                    android:clipToPadding="true">
-
-                    <!-- The two sides' row content share one slot, which clips them: the
-                         Terminal's badge and window chips, and Home's float chips (ADR 0030
-                         section 2). Each strip slides with its side (TopStackRenderer), one wall
-                         apart, so only the front side's shows at rest. -->
-                    <FrameLayout
-                        android:id="@+id/terminal_status_sides"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:clipChildren="true">
-
-                    <!-- The place's own row content: its badge and its chips. The strip slides
-                         with the pane wall and dissolves at the bar's edges, so one place's row
-                         leaves through the lens and the next arrives through it, while the
-                         stat widgets beside it hold still. -->
-                    <com.termux.app.statusbar.PlaceContentStrip
-                        android:id="@+id/terminal_status_place_content"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingStart="14dp"
-                        android:gravity="center_vertical">
-
-                        <!-- The Marks look's line of page marks: the workspace pages'. It is the
-                             Terminal's, like the window chips it stands in for under Marks, so it
-                             slides with the Terminal (TopStackRenderer's one write) and rests out
-                             of sight on Home. Along the row, or down the column on a side edge;
-                             only one of the two is shown (MarksLineController). The margins
-                             keep the line where it stood before the strip held it: the strip's
-                             lens padding is 10dp. -->
-                        <com.termux.app.statusbar.MarksLineView
-                            android:id="@+id/terminal_status_marks_row"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:layout_marginStart="4dp"
-                            android:visibility="gone"
-                            android:contentDescription="@string/status_marks_content_description" />
-
-                        <com.termux.app.statusbar.MarksLineView
-                            android:id="@+id/terminal_status_marks_column"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:visibility="gone"
-                            android:contentDescription="@string/status_marks_content_description" />
-
-                        <com.termux.app.statusbar.SessionsIndicatorView
-                            android:id="@+id/terminal_sessions_indicator"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent" />
-
-                        <com.termux.app.terminal.TerminalWindowBar
-                            android:id="@+id/terminal_window_bar"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:layout_marginStart="6dp"
-                            android:background="@android:color/transparent"
-                            android:contentDescription="@string/termux_window_bar_content_description" />
-
-                        <!-- The same window list for a bar standing in a column, where a pill
-                             carrying a whole label does not fit: one chip per window, stacked.
-                             Only one of the two is ever shown. -->
-                        <com.termux.app.statusbar.StatusBarWindowColumn
-                            android:id="@+id/terminal_status_window_column"
-                            android:layout_width="match_parent"
-                            android:layout_height="0dp"
-                            android:layout_weight="1"
-                            android:layout_marginTop="6dp"
-                            android:visibility="gone"
-                            android:contentDescription="@string/termux_window_bar_content_description" />
-
-                    </com.termux.app.statusbar.PlaceContentStrip>
-
-                    <!-- Home's own chips: one per float on the Home page shown, the window
-                         chips' own views and look, never the Terminal's list. -->
-                    <com.termux.app.statusbar.PlaceContentStrip
-                        android:id="@+id/terminal_status_home_chips"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingStart="14dp"
-                        android:gravity="center_vertical">
-
-                        <com.termux.app.terminal.TerminalWindowBar
-                            android:id="@+id/terminal_home_float_bar"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:background="@android:color/transparent"
-                            android:visibility="gone"
-                            android:contentDescription="@string/termux_home_float_bar_content_description" />
-                    </com.termux.app.statusbar.PlaceContentStrip>
-
-                    </FrameLayout>
-
-                    <!-- The readings and marks hold still while the place content slides; the end
-                         margin keeps them clear of the lens and the icon peeking through it. -->
-                    <LinearLayout
-                        android:id="@+id/terminal_status_widgets"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:layout_marginEnd="10dp"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:paddingEnd="3dp"
-                        android:clipChildren="false"
-                        android:clipToPadding="false">
-
-                    <!-- Every item of the row, each the dot before it and its widget, in the
-                         order the user set in the Status bar card (StatusRowOrder): the order
-                         below is the shipped one, and StatusBarWidgets moves the pairs when the
-                         order changes. A dot shows only between two shown items. The deck look
-                         draws its display window around this group. -->
-                    <com.termux.app.statusbar.StatusReadingsCluster
-                        android:id="@+id/terminal_status_stats_cluster"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:clipChildren="false"
-                        android:clipToPadding="false">
-
-                        <com.termux.app.statusbar.MaterialDotSeparatorView
-                            android:id="@+id/terminal_status_dot_cpu"
-                            android:layout_width="3dp"
-                            android:layout_height="3dp"
-                            android:layout_gravity="center_vertical"
-                            android:layout_marginHorizontal="1dp"
-                            android:visibility="gone" />
-
-                        <!-- No working indicator here: the window pill's own rim carries it, so
-                             the state is shown once, at the window it belongs to. -->
-                        <com.termux.app.statusbar.StatusBarWidgetView
-                            android:id="@+id/terminal_status_widget_cpu"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:layout_marginStart="3dp"
-                            android:visibility="gone"
-                            android:contentDescription="@string/termux_status_widget_cpu_content_description" />
-
-                        <com.termux.app.statusbar.MaterialDotSeparatorView
-                            android:id="@+id/terminal_status_dot_gpu"
-                            android:layout_width="3dp"
-                            android:layout_height="3dp"
-                            android:layout_gravity="center_vertical"
-                            android:layout_marginHorizontal="1dp"
-                            android:visibility="gone" />
-
-                        <com.termux.app.statusbar.StatusBarWidgetView
-                            android:id="@+id/terminal_status_widget_gpu"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:layout_marginStart="3dp"
-                            android:visibility="gone"
-                            android:contentDescription="@string/termux_status_widget_gpu_content_description" />
-
-                        <com.termux.app.statusbar.MaterialDotSeparatorView
-                            android:id="@+id/terminal_status_dot_ram"
-                            android:layout_width="3dp"
-                            android:layout_height="3dp"
-                            android:layout_gravity="center_vertical"
-                            android:layout_marginHorizontal="1dp"
-                            android:visibility="gone" />
-
-                        <com.termux.app.statusbar.StatusBarWidgetView
-                            android:id="@+id/terminal_status_widget_ram"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:layout_marginStart="3dp"
-                            android:visibility="gone"
-                            android:contentDescription="@string/termux_status_widget_ram_content_description" />
-
-                        <com.termux.app.statusbar.MaterialDotSeparatorView
-                            android:id="@+id/terminal_status_dot_battery"
-                            android:layout_width="3dp"
-                            android:layout_height="3dp"
-                            android:layout_gravity="center_vertical"
-                            android:layout_marginHorizontal="1dp"
-                            android:visibility="gone" />
-
-                        <com.termux.app.statusbar.StatusBarWidgetView
-                            android:id="@+id/terminal_status_widget_battery"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:layout_marginStart="3dp"
-                            android:visibility="gone"
-                            android:contentDescription="@string/termux_status_widget_battery_content_description" />
-
-                        <com.termux.app.statusbar.MaterialDotSeparatorView
-                            android:id="@+id/terminal_status_dot_weather"
-                            android:layout_width="3dp"
-                            android:layout_height="3dp"
-                            android:layout_gravity="center_vertical"
-                            android:layout_marginHorizontal="1dp"
-                            android:visibility="gone" />
-
-                        <com.termux.app.statusbar.StatusBarWidgetView
-                            android:id="@+id/terminal_status_widget_weather"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:layout_marginStart="3dp"
-                            android:visibility="gone"
-                            android:contentDescription="@string/termux_status_widget_weather_content_description" />
-
-                        <!-- The Compact font toggle (status_widget_font_toggle): a mark for the
-                             focused pane's size, there while its switch is on and a pane is
-                             focused on the Terminal. -->
-                        <com.termux.app.statusbar.MaterialDotSeparatorView
-                            android:id="@+id/terminal_status_dot_font_toggle"
-                            android:layout_width="3dp"
-                            android:layout_height="3dp"
-                            android:layout_gravity="center_vertical"
-                            android:layout_marginHorizontal="1dp"
-                            android:visibility="gone" />
-
-                        <com.termux.app.statusbar.StatusBarWidgetView
-                            android:id="@+id/terminal_status_widget_font_toggle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:layout_marginStart="3dp"
-                            android:visibility="gone"
-                            android:contentDescription="@string/font_toggle_content_description" />
-
-                        <!-- The notifications mark (status_widget_notifications): a bell and the
-                             count while notifications wait, the ones the dock badges; gone with
-                             none, or with the indicator off. -->
-                        <com.termux.app.statusbar.MaterialDotSeparatorView
-                            android:id="@+id/terminal_status_dot_notifications"
-                            android:layout_width="3dp"
-                            android:layout_height="3dp"
-                            android:layout_gravity="center_vertical"
-                            android:layout_marginHorizontal="1dp"
-                            android:visibility="gone" />
-
-                        <com.termux.app.statusbar.StatusBarWidgetView
-                            android:id="@+id/terminal_status_widget_notifications"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:layout_marginStart="3dp"
-                            android:visibility="gone"
-                            android:contentDescription="@string/editor_st_notifications_indicator_description" />
-
-                        <!-- The AI glyph is not a preference: it appears only while a model is
-                             actually resident, and owns its own visibility. -->
-                        <com.termux.app.statusbar.MaterialDotSeparatorView
-                            android:id="@+id/terminal_status_dot_ai"
-                            android:layout_width="3dp"
-                            android:layout_height="3dp"
-                            android:layout_gravity="center_vertical"
-                            android:layout_marginHorizontal="1dp"
-                            android:visibility="gone" />
-
-                        <com.termux.app.statusbar.StatusBarWidgetView
-                            android:id="@+id/terminal_status_widget_ai"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:layout_marginStart="3dp"
-                            android:visibility="gone"
-                            android:contentDescription="@string/termux_status_widget_ai_content_description" />
-
-                        <!-- Mouse mode's mark: there while it is on, gone the moment it is off. -->
-                        <com.termux.app.statusbar.MaterialDotSeparatorView
-                            android:id="@+id/terminal_status_dot_mouse"
-                            android:layout_width="3dp"
-                            android:layout_height="3dp"
-                            android:layout_gravity="center_vertical"
-                            android:layout_marginHorizontal="1dp"
-                            android:visibility="gone" />
-
-                        <com.termux.app.statusbar.StatusBarWidgetView
-                            android:id="@+id/terminal_status_widget_mouse"
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
-                            android:layout_marginStart="3dp"
-                            android:visibility="gone"
-                            android:contentDescription="@string/termux_status_widget_mouse_content_description" />
-                    </com.termux.app.statusbar.StatusReadingsCluster>
-
-                    </LinearLayout>
-                </com.termux.app.statusbar.StatusRowLayout>
-
-                <!-- The name of the page under the finger on Home's marks pill, shown at the
-                     right end of Home's bar while the readings fade away (MarksLineController's
-                     title host). Nothing at rest. -->
-                <TextView
-                    android:id="@+id/terminal_status_home_title"
-                    android:layout_width="wrap_content"
-                    android:layout_height="24dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginBottom="4dp"
-                    android:layout_marginEnd="14dp"
-                    android:elevation="7dp"
-                    android:gravity="center_vertical"
-                    android:singleLine="true"
-                    android:ellipsize="end"
-                    android:visibility="invisible"
-                    android:importantForAccessibility="no" />
-
-            </com.termux.app.statusbar.StatusBarSwipeLayout>
-
-            <!-- The alphabets bar standing along the top, when the place on screen asks for
-                 that. A row in the content column like the status bar's own, so it lands under
-                 the status bar wherever that is on top and takes its slice of the terminal's
-                 height between the side columns. syncAzBarHosts() sizes, glazes and fills it. -->
-            <FrameLayout
-                android:id="@+id/place_az_bar_host"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:visibility="gone">
-
-                <!-- The glass sheet is exactly the plank, so it is the thing the rounded
-                     outline clips; the host around it stays unclipped for the wave's lift. -->
-                <FrameLayout
-                    android:id="@+id/place_az_bar_host_glass"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent">
-
-                    <!-- Wallpaper-mode frost: the shared pre-blurred frame at this capsule's
-                         own place on screen (the Wallpaper backdrop kind).
-                         WallpaperFrostPainter.applyOffDockSheet() installs it. -->
-                    <ImageView
-                        android:id="@+id/place_az_bar_host_frost"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:scaleType="fitXY"
-                        android:importantForAccessibility="no"
-                        android:visibility="gone" />
-
-                    <View
-                        android:id="@+id/place_az_bar_host_surface"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent" />
-                </FrameLayout>
-            </FrameLayout>
-
-            <!-- One plank for a pinned-apps row lying down off the dock, and for the alphabets
-                 index while it rides that row: both bars stand on this single sheet of glass
-                 instead of carrying one each, so there is no seam between them and the whole plank
-                 takes the dock's own corner radius. syncOffDockPlank() sizes and glazes it and
-                 applyEdgeStacks() moves it, with the bars inside it in the same order the edge's
-                 stack gives them. -->
-            <RelativeLayout
-                android:id="@+id/place_off_dock_plank_host"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:visibility="gone">
-
-                <!-- The glass sheet is exactly the plank, so it is the thing the rounded outline
-                     clips; the host around it stays unclipped for the wave's lift. It is pinned to
-                     the bars rather than filling the host: a sheet that matched the host measured
-                     the host, because a plain View under an at-most spec takes every pixel it is
-                     offered, and the plank then swallowed the whole content column and left the
-                     terminal nothing. The bars are the one thing with a height of its own, so the
-                     host wraps them and the glass follows. -->
-                <FrameLayout
-                    android:id="@+id/place_off_dock_plank_glass"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_alignTop="@+id/place_off_dock_plank_bars"
-                    android:layout_alignBottom="@+id/place_off_dock_plank_bars">
-
-                    <!-- Wallpaper-mode frost: the shared pre-blurred frame at this plank's
-                         own place on screen (the Wallpaper backdrop kind).
-                         WallpaperFrostPainter.applyOffDockSheet() installs it. -->
-                    <ImageView
-                        android:id="@+id/place_off_dock_plank_frost"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:scaleType="fitXY"
-                        android:importantForAccessibility="no"
-                        android:visibility="gone" />
-
-                    <View
-                        android:id="@+id/place_off_dock_plank_surface"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent" />
-                </FrameLayout>
-
-                <!-- The bars on the plank, outermost first, turned by the edge the plank stands
-                     on — the same stack the four edges use, so the order and the reversal are the
-                     one piece of code. -->
-                <com.termux.app.place.EdgeStackView
-                    android:id="@+id/place_off_dock_plank_bars"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    app:edgeStackEdge="top"
-                    android:clipChildren="false"
-                    android:clipToPadding="false" />
-            </RelativeLayout>
-            </com.termux.app.place.EdgeStackView>
-
-            <!-- The canvas band: the one horizontal row of the content column, holding the left
-                 stack, the terminal and the right stack. A side rail therefore flanks the canvas
-                 only — the top stack, the bottom stack, the dock's rows and the in-app keyboard
-                 keep the whole width, the way the miniature has always drawn it. The terminal is
-                 the weighted residual between the two stacks, so what EdgeStackPolicy.contentInsets
-                 answers for the sides is structure rather than padding anyone applies. It clips:
-                 a rail holds more icons than the screen is tall and scrolls them, and an unclipped
-                 band let the scrolled ones out past the canvas to sit beside the dock. -->
+            <!-- The canvas band: the left side, the pages and the right side in one row, so Home's
+                 letters on a side flank the pages only. -->
             <com.termux.app.chrome.LiveBackdropLinearLayout
                 android:id="@+id/terminal_canvas_band"
                 android:layout_width="match_parent"
@@ -667,50 +106,25 @@
                 android:clipChildren="true"
                 android:clipToPadding="true">
 
-            <!-- The left stack. applyEdgeStacks() re-parents the bars between the two side stacks
-                 and orders them; what is declared inside this one is only where they start. -->
-            <com.termux.app.place.EdgeStackView
+            <!-- The left side. applyEdgeStacks() moves the letters between the two sides. -->
+            <LinearLayout
                 android:id="@+id/place_edge_stack_left"
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
-                app:edgeStackEdge="left"
+                android:orientation="horizontal"
                 android:clipChildren="false"
                 android:clipToPadding="false">
 
-                <!-- The pinned apps standing off the dock, and the page indicator that belongs to
-                     them. One host for the pair, exactly as apps_bar_row_host is the dock's own
-                     row plus its indicator band: the ticks travel with the row instead of being a
-                     band of the stack, so whichever edge the row is given it arrives with them.
-                     syncPinnedAppsHost() turns and sizes both and applyEdgeStacks() moves this. -->
-                <LinearLayout
-                    android:id="@+id/place_apps_bar_host"
-                    android:layout_width="wrap_content"
+                <!-- Home's letters as a column of their own, bare on the wallpaper. syncAzBarHosts()
+                     sizes and fills it. -->
+                <FrameLayout
+                    android:id="@+id/place_az_bar_host"
+                    android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:orientation="horizontal"
                     android:clipChildren="false"
                     android:clipToPadding="false"
-                    android:visibility="gone">
-
-                    <!-- The one SuggestionBarView is lent to this, turned on its side for a left or
-                         right edge. A ScrollView because a rail that pages still has to give way
-                         when a font scale or a short canvas leaves a page taller than the column. -->
-                    <com.termux.app.launcher.drawer.DockRailScrollView
-                        android:id="@+id/place_apps_bar_scroll"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:fillViewport="true"
-                        android:scrollbars="none"
-                        android:overScrollMode="never"
-                        android:clipChildren="false"
-                        android:clipToPadding="false" />
-
-                    <com.termux.app.launcher.paging.PageTickStripView
-                        android:id="@+id/place_apps_bar_indicator"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:visibility="gone" />
-                </LinearLayout>
-            </com.termux.app.place.EdgeStackView>
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <com.termux.app.chrome.LiveBackdropFrameLayout
                 android:id="@+id/terminal_surface_host"
@@ -727,10 +141,8 @@
                     android:visibility="gone"
                     android:background="?attr/termuxColorSurfaceBase" />
 
-                <!-- The pane wall: fixed full-size places side by side, of which one is on
-                     screen at rest. The terminal is the middle one and its host below is
-                     untouched, so the terminal never resizes for the wall. The Widgets and
-                     Display pages are added by their controllers when the install has them. -->
+                <!-- Home's wall: its pages in one frame, the AI page beside them. Their controllers
+                     add them. -->
                 <com.termux.app.wall.PaneWallLayout
                     android:id="@+id/terminal_pane_wall"
                     android:layout_width="match_parent"
@@ -738,9 +150,7 @@
                     android:clipChildren="false"
                     android:clipToPadding="false">
 
-                    <!-- Split-pane host: TerminalPaneController inflates the recursive pane
-                         tree (view_terminal_pane.xml per leaf) into this frame. A single
-                         unsplit shell is just one pane filling the host. -->
+                    <!-- The terminals' own host, parked out of sight: the Workspaces hold them. -->
                     <com.termux.app.chrome.LiveBackdropFrameLayout
                         android:id="@+id/terminal_pane_host"
                         android:layout_width="match_parent"
@@ -748,81 +158,33 @@
                         android:clipChildren="false"
                         android:clipToPadding="false" />
                 </com.termux.app.wall.PaneWallLayout>
-
-                <!-- Optional thin outline framing the terminal area; background/shape/margins
-                     are set programmatically in applyTerminalBorderAppearance(). Hidden while
-                     the glass pane is on: the glass draws its own edge. -->
-                <com.termux.app.TerminalGlassFrameView
-                    android:id="@+id/terminal_border_overlay"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:visibility="gone" />
             </com.termux.app.chrome.LiveBackdropFrameLayout>
 
-            <com.termux.app.place.EdgeStackView
+            <LinearLayout
                 android:id="@+id/place_edge_stack_right"
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
-                app:edgeStackEdge="right"
+                android:orientation="horizontal"
                 android:clipChildren="false"
                 android:clipToPadding="false" />
             </com.termux.app.chrome.LiveBackdropLinearLayout>
 
-            <!-- The content column ends at the canvas band. The whole bottom edge — the status
-                 bar included — stands in accessory_row_stack below, because that is the one
-                 container that keeps its bands above the in-app keyboard and on the dock's glass.
-                 There used to be a second bottom stack here holding only the status bar, which is
-                 what pinned it above the dock whatever order the user gave it. -->
         </com.termux.app.chrome.LiveBackdropLinearLayout>
 
-        <!-- The A–Z bar's other side's card (#307): where Home's rest and the Terminal's draw the
-             bar off the dock at different rects, the other side's bar is laid out here once, at
-             the rest, and slides in with its side while place_az_bar_host slides out with the
-             front. Invisible at a rest; AzEdgeCrossingCard lays it out, StackRenderer moves it. -->
-        <FrameLayout
-            android:id="@+id/place_az_bar_crossing_host"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:importantForAccessibility="no"
-            android:visibility="gone">
-
-            <FrameLayout
-                android:id="@+id/place_az_bar_crossing_host_glass"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent">
-
-                <ImageView
-                    android:id="@+id/place_az_bar_crossing_host_frost"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:scaleType="fitXY"
-                    android:importantForAccessibility="no"
-                    android:visibility="gone" />
-
-                <View
-                    android:id="@+id/place_az_bar_crossing_host_surface"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent" />
-            </FrameLayout>
-        </FrameLayout>
-
-        <!-- The deck look's band behind the system navigation bar (wave 8): from the bottom of the
-             accessory stack (the keyboard's foot) to the screen's bottom edge, the keyboard's
-             opaque slab while a terminal effect is drawn. Owned by applyDeckBands alone; gone off
-             the deck. -->
-        <View
-            android:id="@+id/deck_nav_band"
+        <!-- What a hold on the letters draws under the keyboard. -->
+        <com.termux.app.LauncherAzGestureFxView
+            android:id="@+id/apps_bar_az_fx_underlay"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_below="@+id/accessory_stack_container"
-            android:layout_alignParentBottom="true"
-            android:importantForAccessibility="no"
+            android:clickable="false"
+            android:focusable="false"
             android:visibility="gone" />
 
+        <!-- The docked keyboard. It stays laid out below the screen while the keyboard is down, and
+             KeyboardRenderer alone moves and cuts it. FloatingKeyboardController takes
+             inapp_keyboard_container out of here and puts it back at the same index. -->
         <com.termux.app.chrome.LiveBackdropRelativeLayout
-            android:id="@+id/accessory_stack_container"
+            android:id="@+id/docked_keyboard_host"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_alignParentBottom="true"
@@ -830,431 +192,143 @@
             android:clipToPadding="false"
             android:visibility="gone">
 
-            <!-- First child: it draws behind the dock's glass (child order, not Z). -->
-            <com.termux.app.LauncherAzGestureFxView
-                android:id="@+id/apps_bar_az_fx_underlay"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_above="@id/accessory_keyboard_column"
-                android:layout_alignWithParentIfMissing="true"
-                android:clickable="false"
-                android:focusable="false"
-                android:visibility="gone" />
-
-            <!-- The shelf under a floating Glass tray: a contact shadow and a faint glow on the
-                 wallpaper below the slab. Behind the glass host, which it follows; drawn below
-                 its own bounds, which nothing above it clips. Shown only where the dock's glass
-                 refracts (Android 13 and up). -->
-            <com.termux.app.DockShelfView
-                android:id="@+id/accessory_shelf_fx"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:visibility="invisible" />
-
-            <!-- The dock's glass host: the dock's rows, its Search field and its glass stand in it. -->
-            <com.termux.app.DockSurfaceHostLayout
-                android:id="@+id/accessory_surface_host"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_above="@id/accessory_keyboard_column"
-                android:layout_alignWithParentIfMissing="true"
-                android:clipChildren="true"
-                android:clipToPadding="true"
-                android:visibility="gone">
-
-                <ImageView
-                    android:id="@+id/accessory_blur_backdrop"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:scaleType="fitXY"
-                    android:visibility="gone" />
-
-                <View
-                    android:id="@+id/accessory_top_edge_fx"
-                    android:layout_width="match_parent"
-                    android:layout_height="12dp"
-                    android:layout_gravity="top"
-                    android:visibility="gone" />
-
-                <com.termux.app.DockLaunchRippleView
-                    android:id="@+id/accessory_launch_ripple_underlay"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:clickable="false"
-                    android:focusable="false"
-                    android:tag="dock_launch_ripple" />
-
-                <View
-                    android:id="@+id/extrakeys_background"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:visibility="gone"
-                    android:background="?attr/termuxColorSurfacePanelHigh"/>
-
-                <com.termux.app.DockEdgeGlowView
-                    android:id="@+id/accessory_edge_glow_fx"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:visibility="gone" />
-
-                <View
-                    android:id="@+id/accessory_specular_fx"
-                    android:layout_width="300dp"
-                    android:layout_height="300dp"
-                    android:layout_gravity="center"
-                    android:visibility="gone" />
-            </com.termux.app.DockSurfaceHostLayout>
-
-            <!-- The Terminal's Docked card while it stands apart from Home's (ADR 0032, #304): a
-                 second back host beside the glass host, laid out once per Terminal rest from the
-                 rest's answer (SideCardsController) and carried on the Terminal's lane by the
-                 stack's renderer. Gone whenever the cards stand together or the dock floats. -->
-            <FrameLayout
-                android:id="@+id/terminal_dock_host"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_alignParentBottom="true"
-                android:clipChildren="true"
-                android:clipToPadding="true"
-                android:visibility="gone">
-
-                <ImageView
-                    android:id="@+id/terminal_dock_blur_backdrop"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:scaleType="fitXY"
-                    android:visibility="gone" />
-
-                <View
-                    android:id="@+id/terminal_dock_top_edge_fx"
-                    android:layout_width="match_parent"
-                    android:layout_height="12dp"
-                    android:layout_gravity="top"
-                    android:visibility="gone" />
-
-                <View
-                    android:id="@+id/terminal_dock_background"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:visibility="gone"
-                    android:background="?attr/termuxColorSurfacePanelHigh"/>
-
-                <com.termux.app.DockEdgeGlowView
-                    android:id="@+id/terminal_dock_edge_glow_fx"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:visibility="gone" />
-
-                <View
-                    android:id="@+id/terminal_dock_specular_fx"
-                    android:layout_width="300dp"
-                    android:layout_height="300dp"
-                    android:layout_gravity="center"
-                    android:visibility="gone" />
-            </FrameLayout>
-
-            <!-- The foot under the gesture pill as a card of its own (ADR 0032, #307): while the
-                 cards stand apart under Docked and both hosts wear the foot at one rect, the band
-                 is this one shared card, laid out once per rest from the rest's answer
-                 (SideCardsController) and left still by a crossing; both hosts stop at its top.
-                 Before the keyboard's column, so a keyboard wearing its own foot draws over it. -->
-            <FrameLayout
-                android:id="@+id/dock_foot_host"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_alignParentBottom="true"
-                android:clipChildren="true"
-                android:clipToPadding="true"
-                android:importantForAccessibility="no"
-                android:visibility="gone">
-
-                <ImageView
-                    android:id="@+id/dock_foot_blur_backdrop"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:scaleType="fitXY"
-                    android:visibility="gone" />
-
-                <View
-                    android:id="@+id/dock_foot_background"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:visibility="gone"
-                    android:background="?attr/termuxColorSurfacePanelHigh"/>
-            </FrameLayout>
-
-            <!-- The whole bottom edge: the pinned apps, the alphabets index, the extra keys and —
-                 when the place stands it here — the status bar, in the order
-                 EdgeStackPolicy.stack(BOTTOM) gives them. The status bar used to have a stack of
-                 its own in the content column, above all of these whatever order it was given.
-                 The band touching the canvas keeps a sheet of glass of its own; the rest stand on
-                 the dock's (accessory_surface_host, inset below it). They used to
-                 hang off each other by layout_above, which pinned them to the shipped order and
-                 left every other one unrenderable. The stack is anchored above the keyboard's
-                 column, which holds the keyboard and any bands a place stands under it; with the
-                 keyboard gone or lifted out by the floating/split keyboard the column is only
-                 those bands, or nothing, and the stack sits on them or on the parent's bottom.
-                 Bands under the keyboard are the one part of the bottom edge not standing here.
-
-                 Declared top to bottom in the shipped order, so the screen before the first
-                 arrangement pass is the one the chain drew. Each row stands in a host of its own,
-                 so the furniture that has to travel with it — the indicator band under the apps
-                 row, the keybind strip in the letters' slot — moves with it instead of anchoring
-                 to a sibling that is no longer beside it. The hairlines between the rows belong to
-                 the stack, which is the only thing that knows which gaps are between two bands. -->
-            <com.termux.app.place.EdgeStackView
-                android:id="@+id/accessory_row_stack"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:edgeStackEdge="bottom"
-                android:layout_above="@id/accessory_keyboard_column"
-                android:layout_alignWithParentIfMissing="true"
-                android:clipChildren="false"
-                android:clipToPadding="false">
-
-                <LinearLayout
-                    android:id="@+id/apps_bar_row_host"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:clipChildren="false"
-                    android:clipToPadding="false">
-
-                    <!-- The dock row's page ticks, in the band that has always been named for
-                         them: the same PageTickStripView the row carries to every other edge, so
-                         there is one indicator and it reads the same wherever the row stands. It
-                         stands on the row's outer side — under the icons on the bottom edge —
-                         unless the row is the band next to the canvas, which is what the shipped
-                         arrangement has it be (PageTickStrip.ticksLeadRow); syncPinnedAppsHost
-                         orders the pair, so this is only where they start. -->
-                    <com.termux.app.launcher.paging.PageTickStripView
-                        android:id="@+id/apps_bar_indicator_band"
-                        android:layout_width="match_parent"
-                        android:layout_height="3dp"
-                        android:visibility="gone" />
-
-                    <FrameLayout
-                        android:id="@+id/apps_bar_viewpager"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:clipChildren="false"
-                        android:clipToPadding="false"
-                        android:visibility="gone">
-
-                        <!-- Transform host owned solely by the dock plank physics: the icon row
-                             tilts and shifts with the glass under it. The bar itself keeps its own
-                             page-switch transforms, and the pager keeps the drawer's lift
-                             translation. -->
-                        <FrameLayout
-                            android:id="@+id/apps_bar_plank_layer"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:clipChildren="false"
-                            android:clipToPadding="false" />
-                    </FrameLayout>
-                </LinearLayout>
-
-                <FrameLayout
-                    android:id="@+id/apps_bar_az_host"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:elevation="10dp"
-                    android:clipChildren="false"
-                    android:clipToPadding="false">
-
-                    <!-- Keybind hint row: takes the A-Z row's exact slot while a Ctrl+Alt prefix is
-                         latched, so the hints cost no terminal space at all. Chips are built in
-                         TermuxActivity.showKeybindHintDockRow(). -->
-                    <HorizontalScrollView
-                        android:id="@+id/keybind_hint_dock_row"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:scrollbars="none"
-                        android:clickable="true"
-                        android:visibility="gone" />
-
-                    <com.termux.app.AzScrubRowView
-                        android:id="@+id/apps_bar_az_row"
-                        android:layout_width="match_parent"
-                        android:layout_height="19dp"
-                        android:gravity="center_vertical"
-                        android:textColor="?attr/termuxColorOnSurfaceVariant"
-                        android:visibility="gone" />
-                </FrameLayout>
-            </com.termux.app.place.EdgeStackView>
-
-            <!-- The keyboard and the bands standing under it, bottom-anchored as one column: the
-                 keyboard on top and accessory_under_keyboard_stack below it, so the bands a place
-                 stands under the keyboard stay under it whatever height it takes. Everything the
-                 dock stands over the keyboard is anchored above this column, not the keyboard, so
-                 with the keyboard closed, or lifted out by the floating form, the dock's rows sit
-                 straight on the bands under it and nothing opens between them. Holding only the
-                 keyboard, the column is exactly the keyboard and every arrangement that has ever
-                 shipped lays out as it did.
-                 FloatingKeyboardController takes inapp_keyboard_container out of here and puts it
-                 back at the same index. -->
-            <LinearLayout
-                android:id="@+id/accessory_keyboard_column"
+            <com.termux.app.terminal.inappkeyboard.KeyboardContainerLayout
+                android:id="@+id/inapp_keyboard_container"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_alignParentBottom="true"
                 android:orientation="vertical"
-                android:clipChildren="false"
-                android:clipToPadding="false">
+                android:visibility="gone">
 
-                <com.termux.app.terminal.inappkeyboard.KeyboardContainerLayout
-                    android:id="@+id/inapp_keyboard_container"
+                <LinearLayout
+                    android:id="@+id/inapp_keyboard_height_adjust_controls"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:visibility="gone">
 
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/inapp_keyboard_height_adjust_cancel"
+                                style="?attr/materialIconButtonStyle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:contentDescription="@string/termux_in_app_keyboard_height_adjust_cancel"
+                                app:icon="@drawable/ic_rl_close" />
+
+                            <FrameLayout
+                                android:id="@+id/inapp_keyboard_height_adjust_handle"
+                                android:layout_width="88dp"
+                                android:layout_height="match_parent"
+                                android:contentDescription="@string/termux_in_app_keyboard_height_adjust_handle"
+                                android:clickable="true"
+                                android:focusable="true">
+
+                                <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+                                    android:id="@+id/inapp_keyboard_height_adjust_handle_indicator"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_gravity="center" />
+                            </FrameLayout>
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/inapp_keyboard_height_adjust_confirm"
+                                style="?attr/materialIconButtonStyle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:contentDescription="@string/termux_in_app_keyboard_height_adjust_confirm"
+                                app:icon="@drawable/ic_rl_check" />
+                        </LinearLayout>
+                    </FrameLayout>
+
                     <LinearLayout
-                        android:id="@+id/inapp_keyboard_height_adjust_controls"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:visibility="gone">
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp">
 
-                        <FrameLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="36dp">
-
-                            <LinearLayout
-                                android:layout_width="wrap_content"
-                                android:layout_height="match_parent"
-                                android:layout_gravity="center"
-                                android:gravity="center"
-                                android:orientation="horizontal">
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/inapp_keyboard_height_adjust_cancel"
-                                    style="?attr/materialIconButtonStyle"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:contentDescription="@string/termux_in_app_keyboard_height_adjust_cancel"
-                                    app:icon="@drawable/ic_rl_close" />
-
-                                <FrameLayout
-                                    android:id="@+id/inapp_keyboard_height_adjust_handle"
-                                    android:layout_width="88dp"
-                                    android:layout_height="match_parent"
-                                    android:contentDescription="@string/termux_in_app_keyboard_height_adjust_handle"
-                                    android:clickable="true"
-                                    android:focusable="true">
-
-                                    <com.google.android.material.bottomsheet.BottomSheetDragHandleView
-                                        android:id="@+id/inapp_keyboard_height_adjust_handle_indicator"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:layout_gravity="center" />
-                                </FrameLayout>
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/inapp_keyboard_height_adjust_confirm"
-                                    style="?attr/materialIconButtonStyle"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:contentDescription="@string/termux_in_app_keyboard_height_adjust_confirm"
-                                    app:icon="@drawable/ic_rl_check" />
-                            </LinearLayout>
-                        </FrameLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
+                        <TextView
+                            android:id="@+id/inapp_keyboard_key_spacing_label"
+                            android:layout_width="92dp"
                             android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="8dp">
+                            android:maxLines="1"
+                            android:text="@string/termux_in_app_keyboard_key_spacing"
+                            android:textAppearance="?attr/textAppearanceLabelMedium"
+                            android:textColor="?attr/termuxColorOnSurface" />
 
-                            <TextView
-                                android:id="@+id/inapp_keyboard_key_spacing_label"
-                                android:layout_width="92dp"
-                                android:layout_height="wrap_content"
-                                android:maxLines="1"
-                                android:text="@string/termux_in_app_keyboard_key_spacing"
-                                android:textAppearance="?attr/textAppearanceLabelMedium"
-                                android:textColor="?attr/termuxColorOnSurface" />
-
-                            <com.google.android.material.slider.Slider
-                                android:id="@+id/inapp_keyboard_key_spacing_slider"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:contentDescription="@string/termux_in_app_keyboard_key_spacing_slider"
-                                android:valueFrom="0.0"
-                                android:valueTo="200.0"
-                                android:stepSize="1.0" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/inapp_keyboard_key_spacing_slider"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="8dp">
-
-                            <TextView
-                                android:id="@+id/inapp_keyboard_key_corner_radius_label"
-                                android:layout_width="92dp"
-                                android:layout_height="wrap_content"
-                                android:maxLines="1"
-                                android:text="@string/termux_in_app_keyboard_key_corner_radius"
-                                android:textAppearance="?attr/textAppearanceLabelMedium"
-                                android:textColor="?attr/termuxColorOnSurface" />
-
-                            <com.google.android.material.slider.Slider
-                                android:id="@+id/inapp_keyboard_key_corner_radius_slider"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:contentDescription="@string/termux_in_app_keyboard_key_corner_radius_slider"
-                                android:valueFrom="0.0"
-                                android:valueTo="240.0"
-                                android:stepSize="1.0" />
-                        </LinearLayout>
+                            android:layout_weight="1"
+                            android:contentDescription="@string/termux_in_app_keyboard_key_spacing_slider"
+                            android:valueFrom="0.0"
+                            android:valueTo="200.0"
+                            android:stepSize="1.0" />
                     </LinearLayout>
 
-                    <FrameLayout
-                        android:id="@+id/inapp_keyboard_suggestion_host"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:visibility="gone" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp">
 
-                    <FrameLayout
-                        android:id="@+id/inapp_keyboard_view_host"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-                </com.termux.app.terminal.inappkeyboard.KeyboardContainerLayout>
+                        <TextView
+                            android:id="@+id/inapp_keyboard_key_corner_radius_label"
+                            android:layout_width="92dp"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="@string/termux_in_app_keyboard_key_corner_radius"
+                            android:textAppearance="?attr/textAppearanceLabelMedium"
+                            android:textColor="?attr/termuxColorOnSurface" />
 
-                <!-- The bottom bands a place stands under the keyboard, outermost last as in every
-                     bottom stack (EdgeStackPolicy.underKeyboard). applyEdgeStacks() moves the
-                     hosts in and out of here, and hides it while it holds none. While it holds
-                     any it is a card of the dock's material (applyUnderKeyboardStackGlass), with
-                     the air above and under it as margins the stack's height counts
-                     (UnderKeyboardBand). -->
-                <com.termux.app.place.EdgeStackView
-                    android:id="@+id/accessory_under_keyboard_stack"
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/inapp_keyboard_key_corner_radius_slider"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:contentDescription="@string/termux_in_app_keyboard_key_corner_radius_slider"
+                            android:valueFrom="0.0"
+                            android:valueTo="240.0"
+                            android:stepSize="1.0" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <FrameLayout
+                    android:id="@+id/inapp_keyboard_suggestion_host"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:edgeStackEdge="bottom"
-                    android:clipChildren="false"
-                    android:clipToPadding="false"
                     android:visibility="gone" />
-            </LinearLayout>
-            <!-- Last child: the orb and the edge bloom draw over the keyboard (child order, not Z). -->
-            <com.termux.app.LauncherAzGestureFxView
-                android:id="@+id/apps_bar_az_fx_overlay"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_above="@id/accessory_keyboard_column"
-                android:layout_alignWithParentIfMissing="true"
-                android:clickable="false"
-                android:focusable="false"
-                android:visibility="gone" />
+
+                <FrameLayout
+                    android:id="@+id/inapp_keyboard_view_host"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </com.termux.app.terminal.inappkeyboard.KeyboardContainerLayout>
         </com.termux.app.chrome.LiveBackdropRelativeLayout>
+
+        <!-- And over it: the orb and the edge bloom. -->
+        <com.termux.app.LauncherAzGestureFxView
+            android:id="@+id/apps_bar_az_fx_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false"
+            android:visibility="gone" />
 
         <!-- The minimised A–Z index: a half-pill tab flush against the screen's side, outside the
              pane's border, and the letters it slides out over the canvas while held. The whole
@@ -1286,8 +360,9 @@
             android:clipToPadding="false"
             android:visibility="gone" />
 
-        <!-- Scrollback find strip: one text line above the dock, so the transcript it searches
-             stays on screen with its matches lit. Filled by TerminalFindCoordinator. -->
+        <!-- Scrollback find strip: one text line in the Dock's place, so the transcript it searches
+             stays on screen with its matches lit. Filled by TerminalFindCoordinator, placed by
+             ControlBarLayout. -->
         <FrameLayout
             android:id="@+id/terminal_find_bar_host"
             android:layout_width="match_parent"
@@ -1387,19 +462,19 @@
             android:clipChildren="false"
             android:clipToPadding="false">
 
-        <!-- The page switcher key's layer: full size, no background, and not clickable while the
-             bar is away. PageBarController raises the key's page bar in it and takes touches only
-             while the bar stays open after a tap. -->
-        <FrameLayout
-            android:id="@+id/page_switch_layer"
+        </com.termux.app.chrome.LiveBackdropFrameLayout>
+
+        <!-- The terminal effect's scanlines and tint over the whole Workspace in one draw: the panes,
+             the top row, the pills, the Dock and the keyboard are one screen, and what opens over
+             them stays plain. Invisible with no effect and on Home. -->
+        <com.termux.app.chrome.RetroVeilView
+            android:id="@+id/retro_veil"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clickable="false"
             android:focusable="false"
-            android:clipChildren="false"
-            android:clipToPadding="false" />
-
-        </com.termux.app.chrome.LiveBackdropFrameLayout>
+            android:importantForAccessibility="no"
+            android:visibility="invisible" />
 
         <!-- Layer 3, SHEETS: the drawer, the palette, the terminal sheet and what opens on them, and
              the rename chip (a rename can start from a sheet, so the chip is the host's last child).
@@ -1413,8 +488,8 @@
             android:clipToPadding="false">
 
         <!-- App drawer overlay plane. A full-bleed sibling of the padded content root, so it paints
-             over the whole accessory stack while still losing to the command palette in z. It is
-             deliberately NOT part of the accessory stack: the drawer animates with transforms only,
+             over the keyboard and the Dock while still losing to the command palette in z. It is
+             deliberately NOT part of the keyboard's container: the drawer animates with transforms only,
              never through the flush-padding solver or a terminal resize. INVISIBLE rather than gone
              so the host stays measured and the blur can gate its own work on isShown().
              AppDrawerController drives it and clips the glass to the animated rounded rect. -->
@@ -1566,8 +641,8 @@
                 android:clipChildren="false" />
         </FrameLayout>
 
-        <!-- Inline rename chips. Last child of the content root so a chip lands over the window bar
-             or a pane without a Dialog window — a dialog would take focus and summon the system IME,
+        <!-- Inline rename chips. Last child of the content root so a chip lands over
+             a pane without a Dialog window — a dialog would take focus and summon the system IME,
              which is exactly the swap renaming used to cost. Touch handling lives on the
              coordinator's listener: a tap outside the chip commits, except over the in-app keyboard,
              where it must fall through to the key being typed. Clickable would swallow those. -->
@@ -1598,25 +673,14 @@
 
 </com.termux.app.terminal.TermuxActivityRootView>
 
-    <!-- Layer 4, EDITOR: the Appearance editor's card sheet, bar and picker, and the setup sheet.
-         Beside the shell, not in it: the editor scales the shell. -->
+    <!-- Layer 4, EDITOR: the first launch's wallpaper picker, edit mode's bars and the setup sheet.
+         Beside the shell, not in it: edit mode scales the shell. -->
     <FrameLayout
         android:id="@+id/window_layer_editor"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipChildren="false"
-        android:clipToPadding="false">
-
-        <!-- The card sheet, the bar and their hints, whose elevations cast their shadows inside
-             this host: the picker's host is added after it in the layer, so it stands over them
-             by child order, not Z. -->
-        <FrameLayout
-            android:id="@+id/editor_panel_host"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipChildren="false"
-            android:clipToPadding="false" />
-    </FrameLayout>
+        android:clipToPadding="false" />
 
     <!-- Layer 5, NOTICES: notices, the reset cards, the help overlay and the transient popups. -->
     <FrameLayout

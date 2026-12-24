@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tai_warn_background_apps">Kann Apps im Hintergrund schließen</string>
+    <string name="tai_callers_category_remote_summary">%1$s · an deinen Remote-Server gesendet</string>
+    <string name="tai_callers_category_model_row">Modell</string>
+</resources>

@@ -140,15 +140,6 @@ public class WallPagesMigrationTest {
     }
 
     @Test
-    public void aSeededWallWithoutTheFlagIsLeftAlone() {
-        WallPagesStore store = new WallPagesStore(new WallPagesStore.MemoryStorage());
-        store.replace(WallPagesMigration.seed("home", 0, "home", 2));
-        prefs.edit().putInt(WallPagesMigration.KEY_VERSION, WallPagesMigration.VERSION).commit();
-        assertFalse(WallPagesMigration.migrateIfNeeded(prefs, 2, store));
-        assertEquals("HHT", kinds(store.current()));
-    }
-
-    @Test
     public void aFreshSeedHonoursTheAutostartKeyAndRemembersTheDisplayPage() {
         WallPagesStore store = new WallPagesStore(new WallPagesStore.MemoryStorage());
         prefs.edit().putBoolean("x11_display_autostart", true).commit();

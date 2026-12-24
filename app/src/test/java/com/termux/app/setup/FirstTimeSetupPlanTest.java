@@ -26,16 +26,18 @@ public class FirstTimeSetupPlanTest {
     }
 
     @Test
-    public void freshInstallStartsRecommendedOnAndEngineOnLibghostty() {
+    public void noExtraIsPickedUntilThePersonPicksIt() {
         FirstTimeSetupPlan.Facts facts = fresh();
         FlowPicks picks = seeded(facts);
         assertTrue(picks.fastEngine);
-        assertTrue(picks.guiApps);
-        assertTrue(picks.wayland);
-        assertTrue(picks.androidIntegration);
-        assertFalse(picks.voiceDictate || picks.readAloud || picks.codingAgents || picks.assistant
-            || picks.shellTools || picks.fastfetch);
+        assertFalse(picks.guiApps || picks.androidIntegration || picks.voiceDictate || picks.readAloud
+            || picks.codingAgents || picks.assistant || picks.fastfetch);
         assertEquals("groq", picks.assistantProvider);
+        FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(picks, facts);
+        assertEquals("ghostty", jobs.engine);
+        assertFalse(jobs.linuxApps);
+        assertTrue(jobs.storeItems.isEmpty() && jobs.models.isEmpty());
+        assertNull(jobs.provider);
     }
 
     @Test
@@ -52,36 +54,46 @@ public class FirstTimeSetupPlanTest {
     }
 
     @Test
-    public void freshDefaultsStartGraphicsDisplayAndTools() {
-        FirstTimeSetupPlan.Facts facts = fresh();
-        FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(seeded(facts), facts);
-        assertEquals("ghostty", jobs.engine);
-        assertEquals("wayland", jobs.display);
-        assertTrue(jobs.graphics);
-        assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_ANDROID), jobs.storeItems);
-        assertTrue(jobs.models.isEmpty());
-        assertNull(jobs.provider);
-    }
-
-    @Test
-    public void graphicsOnlyWhenGuiAppsIsPicked() {
+    public void aPhoneThatCannotRunTheTerminalQueuesNothingThatWaitsForIt() {
         FirstTimeSetupPlan.Facts facts = fresh();
         FlowPicks picks = seeded(facts);
-        picks.guiApps = false;
+        picks.shellSeeded = true;
+        picks.trmxShell = true;
+        picks.guiApps = true;
+        picks.voiceDictate = true;
+        assertFalse(FirstTimeSetupPlan.jobs(picks, facts).storeItems.isEmpty());
+        facts.noTerminal = true;
         FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(picks, facts);
-        assertFalse(jobs.graphics);
-        assertNull(jobs.display);
+        assertTrue(jobs.storeItems.isEmpty());
+        assertFalse(jobs.linuxApps);
+        assertFalse("speech needs no terminal", jobs.models.isEmpty());
     }
 
     @Test
-    public void x11PickWritesX11AndABuildWithoutWaylandIsX11() {
+    public void linuxAppsInstallOnceAndOnlyWhenPicked() {
         FirstTimeSetupPlan.Facts facts = fresh();
         FlowPicks picks = seeded(facts);
-        picks.wayland = false;
-        assertEquals("x11", FirstTimeSetupPlan.jobs(picks, facts).display);
-        facts.waylandBuilt = false;
-        picks.wayland = true;
-        assertEquals("x11", FirstTimeSetupPlan.jobs(picks, facts).display);
+        picks.guiApps = true;
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).linuxApps);
+        facts.linuxOnTheWay = true;
+        assertFalse("on its way", FirstTimeSetupPlan.jobs(picks, facts).linuxApps);
+        facts.linuxOnTheWay = false;
+        facts.linuxDone = true;
+        assertFalse("set up before", FirstTimeSetupPlan.jobs(picks, facts).linuxApps);
+    }
+
+    /** Setup has no fields for a full Linux's account: Review says so rather than dropping the pick. */
+    @Test
+    public void aFullLinuxWaitsForItsAccountInTheGuide() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.linuxNeedsAccount = true;
+        FlowPicks picks = seeded(facts);
+        assertFalse(FirstTimeSetupPlan.linuxLacksAccount(picks, facts));
+        picks.guiApps = true;
+        assertFalse(FirstTimeSetupPlan.jobs(picks, facts).linuxApps);
+        assertTrue(FirstTimeSetupPlan.linuxLacksAccount(picks, facts));
+        facts.linuxOnTheWay = true;
+        assertFalse("the guide started it", FirstTimeSetupPlan.linuxLacksAccount(picks, facts));
     }
 
     @Test
@@ -90,12 +102,10 @@ public class FirstTimeSetupPlanTest {
         facts.edition = AppEdition.NIX;
         assertEquals(FirstTimeSetupPlan.Unavailable.EDITION,
             FirstTimeSetupPlan.unavailable(FirstTimeSetupPlan.RowId.GUI_APPS, facts));
-        assertFalse(FirstTimeSetupPlan.startsOn(FirstTimeSetupPlan.RowId.GUI_APPS, facts));
         FlowPicks picks = seeded(facts);
         picks.guiApps = true;
         FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(picks, facts);
-        assertFalse(jobs.graphics);
-        assertNull(jobs.display);
+        assertFalse(jobs.linuxApps);
     }
 
     @Test
@@ -168,28 +178,62 @@ public class FirstTimeSetupPlanTest {
     @Test
     public void installedToolsShowDoneAndAreNeverInstalledAgain() {
         FirstTimeSetupPlan.Facts facts = fresh();
-        facts.installedItems.add(FirstTimeSetupPlan.ITEM_FISH);
         facts.installedItems.add(FirstTimeSetupPlan.ITEM_FASTFETCH);
         facts.installedItems.add(FirstTimeSetupPlan.ITEM_ANDROID);
         FlowPicks picks = seeded(facts);
-        picks.shellTools = true;
         picks.fastfetch = true;
-        assertTrue(FirstTimeSetupPlan.done(FirstTimeSetupPlan.RowId.SHELL_TOOLS, facts, picks));
         assertTrue(FirstTimeSetupPlan.done(FirstTimeSetupPlan.RowId.ANDROID, facts, picks));
         assertFalse(picks.androidIntegration);
         assertTrue(FirstTimeSetupPlan.jobs(picks, facts).storeItems.isEmpty());
     }
 
-    @Test
-    public void shellToolsAndFastfetchInstallInOrder() {
-        FirstTimeSetupPlan.Facts facts = fresh();
+    /** The picks of a flow that showed the terminal choice alone. */
+    private static FlowPicks shellPick(FirstTimeSetupPlan.Facts facts) {
         FlowPicks picks = seeded(facts);
-        picks.guiApps = false;
-        picks.androidIntegration = false;
-        picks.shellTools = true;
+        facts.storedFast = picks.fastEngine;
+        picks.trmxShell = FirstTimeSetupPlan.startsOnTrmxShell(facts);
+        picks.shellSeeded = true;
+        return picks;
+    }
+
+    @Test
+    public void aFreshInstallGetsFishFirstUnlessBashIsPicked() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = shellPick(facts);
+        assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_FISH), FirstTimeSetupPlan.jobs(picks, facts).storeItems);
         picks.fastfetch = true;
-        assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_FISH, FirstTimeSetupPlan.ITEM_FASTFETCH),
-            FirstTimeSetupPlan.jobs(picks, facts).storeItems);
+        assertEquals("the shell comes first", FirstTimeSetupPlan.ITEM_FISH,
+            FirstTimeSetupPlan.jobs(picks, facts).storeItems.get(0));
+
+        picks.fastfetch = false;
+        picks.trmxShell = false;
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
+    }
+
+    @Test
+    public void aRepeatedSetupLeavesTheShellAloneUntilAnotherIsPicked() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.updater = true;
+        for (String shell : new String[] {"bash", "zsh", "fish"}) {
+            facts.loginShell = shell;
+            assertTrue(shell, FirstTimeSetupPlan.jobs(shellPick(facts), facts).isEmpty());
+        }
+        facts.trmxShell = true;
+        FlowPicks picks = shellPick(facts);
+        assertTrue(picks.trmxShell);
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
+        picks.trmxShell = false;
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).stockShell);
+    }
+
+    @Test
+    public void theNixEditionKeepsItsOwnShell() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.edition = AppEdition.NIX;
+        FlowPicks picks = shellPick(facts);
+        assertFalse(picks.trmxShell);
+        picks.trmxShell = true;
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
     }
 
     @Test
@@ -199,6 +243,7 @@ public class FirstTimeSetupPlanTest {
         assertEquals(FirstTimeSetupPlan.Unavailable.SIXTY_FOUR_BIT,
             FirstTimeSetupPlan.unavailable(FirstTimeSetupPlan.RowId.AGENTS, facts));
         FlowPicks picks = seeded(facts);
+        picks.androidIntegration = true;
         FirstTimeSetupPlan.setAgentsOn(picks, true);
         assertTrue(FirstTimeSetupPlan.jobs(picks, facts).storeItems.contains(FirstTimeSetupPlan.ITEM_ANDROID));
         assertFalse(FirstTimeSetupPlan.jobs(picks, facts).storeItems.contains(FirstTimeSetupPlan.ITEM_OPENCODE));
@@ -247,14 +292,11 @@ public class FirstTimeSetupPlanTest {
     }
 
     @Test
-    public void aSkippedCardStartsNothing() {
-        // The Recommended rows start switched on for a fresh install; Skip must not install them.
+    public void withNoExtrasPickedStillGivesAFreshInstallTheFastEngine() {
         FirstTimeSetupPlan.Facts facts = fresh();
+        facts.ghosttyAvailable = true;
         FlowPicks picks = seeded(facts);
-        picks.skipped = true;
-        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
-        picks.skipped = false;
-        assertFalse(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
+        assertEquals("ghostty", FirstTimeSetupPlan.jobs(picks, facts).engine);
     }
 
     @Test
@@ -263,5 +305,41 @@ public class FirstTimeSetupPlanTest {
         FlowPicks picks = seeded(fresh());
         assertTrue(FirstLaunchJobs.claim(picks));
         assertFalse(FirstLaunchJobs.claim(picks));
+    }
+
+    /** Setup run again while the first run's installs still go. */
+    @Test
+    public void whatIsOnItsWayIsNotAskedForAgainAndWhatIsNewStillIs() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = seeded(facts);
+        picks.voiceDictate = true;
+        picks.readAloud = true;
+        FirstTimeSetupPlan.Jobs first = FirstTimeSetupPlan.jobs(picks, facts);
+        facts.onTheWay.addAll(FirstTimeSetupPlan.jobItems(FirstTimeSetupPlan.jobKey(first.storeItems)));
+        facts.onTheWay.add(FirstTimeSetupPlan.READ_ALOUD_MODEL);
+        facts.linuxOnTheWay = true;
+        picks.fastfetch = true;
+        facts.updater = true;
+        facts.onTheWay.add(FirstTimeSetupPlan.ITEM_FISH);
+        assertTrue("Fish on its way is what the terminal step shows", FirstTimeSetupPlan.startsOnTrmxShell(facts));
+
+        FirstTimeSetupPlan.Jobs second = FirstTimeSetupPlan.jobs(picks, facts);
+        assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_FASTFETCH), second.storeItems);
+        assertEquals(Arrays.asList(FirstTimeSetupPlan.voiceModel(facts, true)), second.models);
+        assertFalse(second.linuxApps);
+        assertFalse("another set is another job", FirstTimeSetupPlan.jobKey(first.storeItems)
+            .equals(FirstTimeSetupPlan.jobKey(second.storeItems)));
+    }
+
+    @Test
+    public void aLaterSetupPutsAwayAFailedOneOnlyWhenNothingOfItIsLeft() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        com.termux.app.install.InstallJob failed = FirstLaunchJobs.tools(
+            java.util.Arrays.asList(FirstTimeSetupPlan.ITEM_FISH, FirstTimeSetupPlan.ITEM_ANDROID), facts);
+        facts.trmxShell = true;
+        assertTrue(FirstLaunchJobs.tools(
+            java.util.Collections.singletonList(FirstTimeSetupPlan.ITEM_ANDROID), facts).settles(failed));
+        assertFalse("Android tools are still missing", FirstLaunchJobs.tools(
+            java.util.Collections.singletonList(FirstTimeSetupPlan.ITEM_CLAUDE), facts).settles(failed));
     }
 }

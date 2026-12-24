@@ -27,13 +27,17 @@ import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.termux.terminal.io.BellHandler;
 import com.termux.shared.logger.Logger;
 import com.termux.app.theme.LauncherSchemeTheme;
+import com.termux.app.theme.LauncherThemeTokens;
+import com.termux.app.theme.SchemeColors;
 import com.termux.app.theme.templates.PaletteSet;
 import com.termux.app.theme.templates.ThemeTemplates;
 import com.termux.terminal.KittyClipboard;
+import com.termux.terminal.TerminalColorScheme;
 import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
+import com.termux.terminal.TextStyle;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -83,16 +87,16 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private boolean mTerminalScreenUpdatePending;
     /** Sessions with a coalesced screen-update posted but not yet drawn (one entry per pane). */
     private final java.util.Set<TerminalSession> mPendingScreenUpdateSessions = new java.util.HashSet<>();
-    /**
-     * Sessions whose screen moved while the terminal place was off the wall, so no redraw was
-     * posted for them. One entry per pane; each is drawn exactly once when the terminal can be
-     * seen again, whatever the shell printed in the meantime.
-     */
-    private final java.util.Set<TerminalSession> mDeferredScreenUpdateSessions = new java.util.HashSet<>();
     /** Scratch for {@link #paneCanBeSeen}, so the on-screen test allocates nothing per burst. */
     private final android.graphics.Rect mPaneVisibleRect = new android.graphics.Rect();
     private boolean mForegroundRefreshPending;
     private int mLastMaterialTerminalPaletteSignature;
+
+    /**
+     * The palette moved with no service bound, so the shells it keeps still wear the old one. For
+     * the process, as the palette is: a window rebuilt before it is bound leaves this to the next.
+     */
+    private static boolean sSessionsOweColors;
     /** The ink the live palette wears, so the next build keeps it near the crossover. */
     @Nullable private com.termux.app.chrome.ChromeInk.Polarity mTerminalInkPolarity;
     /**
@@ -111,6 +115,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     @NonNull private String mLastFontErrorSummary = "";
     /** The resolved faces, so a new pane does not re-read and re-scan the font config. */
     private final TerminalFontMemo mFontMemo = new TerminalFontMemo();
+    /** The faces each pane wears, so that a pane is handed a font only when it changed. */
+    private final java.util.Map<com.termux.view.TerminalView, TerminalFontLoader.Faces> mWornFaces =
+        new java.util.WeakHashMap<>();
     private final Runnable mForegroundTerminalRefreshRunnable;
 
     /**
@@ -153,7 +160,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             }
 
             @Override public void bringToFront(@NonNull TerminalSession session) {
-                setCurrentSession(session);
+                goToShellOf(session);
             }
         });
         this.mClipboard = TerminalClipboard.create(context, mSignals);
@@ -172,10 +179,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void onCreate() {
         // The pane band's measured ground can move inside a draw; the palette follows it from a
         // post, once it has settled, and only when the move changes what the signature sees.
-        mHost.setTerminalTextGroundListener(() -> {
-            mUiHandler.removeCallbacks(mGroundSettledRunnable);
-            mUiHandler.postDelayed(mGroundSettledRunnable, GROUND_SETTLE_MS);
-        });
+        mHost.setTerminalTextGroundListener(this::onTerminalTextGroundMoving);
         // Until a pane is sampled, the text stands on the ground the last run measured, and keeps
         // the ink it wore there: the first palette of a launch is then the one the first sample
         // confirms, not one it flips.
@@ -184,6 +188,15 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         mHost.seedTerminalTextGround(MaterialTerminalColorScheme.lastGroundColor(mContext));
         // Set terminal fonts and colors
         checkForFontAndColors();
+    }
+
+    /** The running shells are at hand: they take a palette that was built before they were. */
+    public void onServiceConnected() {
+        if (!sSessionsOweColors) return;
+        sSessionsOweColors = false;
+        resetAllSessionColors();
+        for (com.termux.view.TerminalView view : mHost.paneViews())
+            view.invalidate();
     }
 
     /**
@@ -252,7 +265,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         releaseBellSoundPool();
         mTerminalScreenUpdatePending = false;
         mPendingScreenUpdateSessions.clear();
-        mDeferredScreenUpdateSessions.clear();
         mForegroundRefreshPending = false;
         mUiHandler.removeCallbacks(mForegroundTerminalRefreshRunnable);
         unwatchLazyMode();
@@ -263,12 +275,12 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences = mHost.preferences();
         android.content.SharedPreferences store = preferences == null ? null : preferences.getSharedPreferences();
         if (store == null) return;
-        com.termux.shared.settings.preferences.PreferenceDraft.listen(store, mLazyModeListener);
+        store.registerOnSharedPreferenceChangeListener(mLazyModeListener);
         mLazyModeStore = store;
     }
 
     private void unwatchLazyMode() {
-        if (mLazyModeStore != null) com.termux.shared.settings.preferences.PreferenceDraft.unlisten(mLazyModeStore, mLazyModeListener);
+        if (mLazyModeStore != null) mLazyModeStore.unregisterOnSharedPreferenceChangeListener(mLazyModeListener);
         mLazyModeStore = null;
         mLazyModeEnabled = null;
     }
@@ -293,13 +305,17 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     public void onReloadActivityStyling() {
         // Set terminal fonts and colors
-        checkForFontAndColors();
+        applyTerminalColors();
+        applyTerminalFonts(true);
     }
 
     @Override
     public void onTextChanged(@NonNull TerminalSession changedSession) {
-        if (!mHost.isVisible())
+        if (!mHost.isVisible()) {
+            com.termux.view.TerminalView hidden = mHost.viewForSession(changedSession);
+            if (hidden != null) hidden.noteScreenMissed();
             return;
+        }
         // Every screen update is output activity — this is tmux's monitor-activity. Noted above the
         // early return below: windows other than the active one have no TerminalView, so their
         // activity would otherwise never register.
@@ -309,14 +325,14 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         com.termux.view.TerminalView changedView = mHost.viewForSession(changedSession);
         if (changedView == null)
             return;
-        // A shell printing into a terminal that is a whole place away — the wall rests on Widgets
-        // or on the Display — is asking for a repaint of pixels nobody can see. Idle on the Home
-        // place that was a re-render per output burst, sixteen times a second, each one a full
-        // TerminalView.onDraw with its URL scan behind it. Remember the pane instead and draw it
-        // once when the terminal comes back; everything above this line — the activity's notion of
-        // shell activity, the emulator, the scrollback, titles and bells — is untouched.
-        if (!mHost.isTerminalPlaceOnScreen() && !paneCanBeSeen(changedView)) {
-            mDeferredScreenUpdateSessions.add(changedSession);
+        // A shell printing into a pane on another Workspace is asking for a repaint of pixels
+        // nobody can see. Idle on Home that was a re-render per output burst, sixteen times a
+        // second, each one a full TerminalView.onDraw with its URL scan behind it. The view is
+        // told instead and draws itself once as it comes into sight; everything above this line
+        // — the activity's notion of shell activity, the emulator, the scrollback, titles and
+        // bells — is untouched.
+        if (!paneCanBeSeen(changedView)) {
+            changedView.noteScreenMissed();
             return;
         }
         if (!mPendingScreenUpdateSessions.add(changedSession))
@@ -353,65 +369,29 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private void redrawChangedSession(@NonNull TerminalSession changedSession) {
         mPendingScreenUpdateSessions.remove(changedSession);
         mTerminalScreenUpdatePending = !mPendingScreenUpdateSessions.isEmpty();
-        if (!mHost.isVisible())
-            return;
-        // The wall left for another place between the post and this frame: hand the pane to
-        // the deferred set rather than drawing it, so the one redraw happens on return.
         com.termux.view.TerminalView view = mHost.viewForSession(changedSession);
         if (view == null)
             return;
-        if (!mHost.isTerminalPlaceOnScreen() && !paneCanBeSeen(view)) {
-            mDeferredScreenUpdateSessions.add(changedSession);
+        if (!mHost.isVisible()) {
+            view.noteScreenMissed();
+            return;
+        }
+        // The pane went out of sight between the post and this frame: it draws itself on return.
+        if (!paneCanBeSeen(view)) {
+            view.noteScreenMissed();
             return;
         }
         drawScreen(view);
     }
 
     /**
-     * The terminal place can be seen again — the wall moved, committed to the terminal, or came to
-     * rest on it. Every pane whose screen changed while it was away is drawn once, here and not on
-     * a post: a slide towards the terminal must not show a frame of stale text on the way in.
-     *
-     * <p>Called for any wall movement, so it has to be free when nothing was deferred, which it is:
-     * an empty set and a return.
-     */
-    public void onTerminalPlaceMayBeVisible() {
-        if (mDeferredScreenUpdateSessions.isEmpty())
-            return;
-        if (!mHost.isVisible())
-            return;
-        android.os.Trace.beginSection("Terminal.placeMayBeVisible");
-        try {
-            // Taken and emptied before a single pane is drawn, so a redraw that lands us back
-            // here — an accessibility event, a listener — finds nothing owed rather than the same
-            // list again.
-            java.util.List<TerminalSession> deferred =
-                new ArrayList<>(mDeferredScreenUpdateSessions);
-            mDeferredScreenUpdateSessions.clear();
-            for (TerminalSession session : deferred) {
-                com.termux.view.TerminalView view = mHost.viewForSession(session);
-                if (view != null)
-                    drawScreen(view);
-            }
-        } finally {
-            android.os.Trace.endSection();
-        }
-    }
-
-    /**
-     * Whether this pane really has pixels on screen, asked of the view hierarchy rather than of the
-     * wall's own record of which place it rests on.
-     *
-     * <p>The wall's page is bookkeeping and can disagree with what the user is looking at; when it
-     * does, believing it strands the terminal, because output is then filed for a redraw that only
-     * the next wall movement delivers — the screen sits frozen until something jogs it, and a
-     * keyboard opening is what people find. So the wall may only withhold a redraw for a pane the
-     * hierarchy also says is not showing. Off on another place the two agree, the pane is clipped
-     * away, and the saved repaints are saved exactly as before.
+     * Whether this pane can be seen: by its own answer, whose change to yes draws what it missed,
+     * so a pane still sliding in from outside its frame counts; or by the pixels it has, as a
+     * column held partly in view does before a render tells it so.
      */
     @VisibleForTesting
     boolean paneCanBeSeen(@NonNull com.termux.view.TerminalView view) {
-        return view.isShown() && view.getGlobalVisibleRect(mPaneVisibleRect);
+        return view.isPaneOnScreen() || view.isShown() && view.getGlobalVisibleRect(mPaneVisibleRect);
     }
 
     /**
@@ -444,8 +424,16 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         //
         // The chips do care: an agent's title is how it says its turn started or ended, so the bar
         // is repainted on the same coalesced beat as output rather than at the next label poll.
-        mHost.scheduleWindowBarRefresh();
+        mHost.scheduleHeaderRefresh();
         termuxSessionListNotifyUpdated();
+    }
+
+    /** A pane that goes with its shell doesn't flash a line that asks for Enter on its way out. */
+    @Override
+    public boolean showsExitLine(@NonNull TerminalSession session) {
+        com.termux.app.terminal.TerminalPaneController panes = mHost.paneController();
+        return panes == null || panes.windowOf(session) == null
+            || KilledShellNotice.keepsPane(session.getExitStatus(), session.isFinishRequested());
     }
 
     @Override
@@ -462,7 +450,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         mHost.onShellFinished(finishedSession);
         // Nothing to paint for a shell that has ended, and no reason to hold it here until the
         // wall next moves.
-        mDeferredScreenUpdateSessions.remove(finishedSession);
         TermuxService service = mHost.service();
         if (service == null || service.wantsToStop()) {
             // The service wants to stop as soon as possible.
@@ -478,9 +465,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             // `kill` from another shell): the pane stays with its "[Process completed (signal N)]"
             // line until Enter, as in stock Termux, rather than its window vanishing unexplained.
             // The snow plays on the pane as it is; nothing waits for it.
-            panes.screenEvent(finishedSession, PaneScreenEvent.Kind.DEATH_SNOW);
+            panes.screenEvent(finishedSession, PaneScreenEvent.Kind.DEATH_SNOW, false);
             showKilledShellNotice(finishedSession);
-            mHost.scheduleWindowBarRefresh();
+            mHost.scheduleHeaderRefresh();
             mHost.rebuildDrawerSessions();
             termuxSessionListNotifyUpdated();
             return;
@@ -491,7 +478,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (inWindow) {
             PaneScreenEvent.Kind closing = finishedSession.isFinishRequested()
                 ? PaneScreenEvent.Kind.POWER_OFF : PaneScreenEvent.Kind.DEATH_SNOW;
-            if (panes.screenEvent(finishedSession, closing)
+            if (panes.screenEvent(finishedSession, closing, true)
                 && panes.postOnHost(() -> finishedSessionAfterHold(finishedSession),
                     closing.durationMs))
                 return;
@@ -664,12 +651,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                     return preferences != null && preferences.isOsc52ClipboardReadEnabled();
                 }
 
-                @Override public boolean isTerminalShowing() {
-                    return mHost.isVisible() && mHost.isTerminalShowing();
-                }
-
                 @Nullable @Override public Object frontSession() {
-                    return mHost.currentSession();
+                    return mHost.shellInFront();
                 }
 
                 @Override public void resolveProgramName(@NonNull Object session,
@@ -742,7 +725,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             return;
         // Whatever the bell behaviour, ignore included: the tear is the pane's, not a sound.
         TerminalPaneController bellPanes = mHost.paneController();
-        if (bellPanes != null) bellPanes.screenEvent(session, PaneScreenEvent.Kind.BELL_TEAR);
+        if (bellPanes != null) bellPanes.screenEvent(session, PaneScreenEvent.Kind.BELL_TEAR, false);
         raiseAttentionNotice(session);
         switch(mHost.properties().getBellBehaviour()) {
             case TermuxPropertyConstants.IVALUE_BELL_BEHAVIOUR_VIBRATE:
@@ -777,7 +760,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     @Override
     public void onProgramStatusChanged(@NonNull TerminalSession session,
                                        @NonNull java.util.List<com.termux.terminal.ProgramStatus> raised) {
-        mHost.scheduleWindowBarRefresh();
+        mHost.scheduleHeaderRefresh();
         TerminalEmulator current = session.getEmulator();
         if (current != null) mProgramStatusAlerts.retainCurrent(session, current.getProgramStatus());
         if (current != null) mSignals.programStatus(session, raised, current.getProgramStatus());
@@ -790,9 +773,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 if (finished != null) panes.setPaneFinished(session, finished);
             }
         }
-        boolean inFront = mHost.isVisible() && mHost.isTerminalShowing()
-            && session == mHost.currentSession();
-        if (inFront) return;
+        if (session == mHost.shellInFront()) return;
         long now = android.os.SystemClock.uptimeMillis();
         TerminalEmulator emulator = session.getEmulator();
         for (com.termux.terminal.ProgramStatus record : raised) {
@@ -839,6 +820,13 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (view != null) view.setRequestedPointerShape(shape);
     }
 
+    /** A tapped notice: to the shell's pane, or to the Terminal when the shell has closed since. */
+    private void goToShellOf(@NonNull TerminalSession session) {
+        if (mHost.goToShell(session)) return;
+        if (session.isRunning()) setCurrentSession(session);
+        else mHost.goToWallPage("terminal");
+    }
+
     /**
      * A bell from a shell the user is not looking at gets a notice they can act on: it is drawn in
      * the attention accent, and tapping it goes to that pane or window.
@@ -855,7 +843,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             return;
         AppNotice.shell(mContext,
             mContext.getString(R.string.notice_shell_wants_attention, title),
-            null, R.drawable.ic_rl_bell, true, () -> setCurrentSession(session));
+            null, R.drawable.ic_rl_bell, true, () -> goToShellOf(session));
     }
 
     @Override
@@ -943,34 +931,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void setCurrentSession(TerminalSession session) {
         if (session == null)
             return;
-        // Which way the session list was walked, for the vertical arrival: sessions move on the
-        // other axis from windows, so the animation itself says which switch just happened.
-        // Session travel is a session-list boundary crossing, judged on session numbers, NOT on
-        // drawer indices: the drawer keys off the focused pane's shell, which is absent from the
-        // tab list whenever a secondary split pane holds focus — every switch made from such a
-        // pane used to silently skip its animation.
-        int fromNumber = mHost.sessions().currentNumber();
-        int toNumber = mHost.sessions().numberOf(session);
-        boolean travelled = fromNumber > 0 && toNumber > 0 && fromNumber != toNumber;
-        // A brand-new shell is appended to the session list, so — niri's language — it arrives
-        // the same way "next session" does: the old session is carried off and the new one
-        // scrolls in from beyond the end of the list.
-        boolean created = fromNumber > 0 && toNumber <= 0;
-        // Captured before the pane tree is swapped so the arrival has an outgoing half to slide
-        // away.
-        if (travelled || created)
-            mHost.captureTerminalDeparture();
-        // Route through the split-pane model: shows the session's tab (primary + optional
-        // secondary pane) and focuses the pane displaying this session.
-        if (mHost.activateSessionInPanes(session)) {
-            if (travelled)
-                mHost.animateSessionArrival(toNumber >= fromNumber ? 1 : -1);
-            else if (created)
-                mHost.animateSessionLifecycleArrival(1);
-            // No "[1] fish in ~" chip here any more: the action hint already narrates the switch,
-            // and two stacked notices for one keypress read as noise. The indicator view stays for
-            // notices that carry real news — an exited session, a refused split.
-        }
+        mHost.activateSessionInPanes(session);
         updateBackgroundColor();
     }
 
@@ -1163,6 +1124,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         return mHost.staysWhenTerminalEmpty();
     }
 
+    /** The service took or released the wake lock, or another pane asked for it. */
+    public void onWakeLockChanged() {
+        mHost.onWakeLockChanged();
+    }
+
     public void removeFinishedSession(TerminalSession finishedSession) {
         // Return pressed with finished session - remove it.
         TermuxService service = mHost.service();
@@ -1254,12 +1220,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         final int indexOfSession = service.getIndexOfSession(session);
         if (indexOfSession < 0)
             return null;
-        // Number by the launcher's tmux-style session, not by raw shell count: every pane and
-        // window is its own service shell, so the service index kept flashing "[3]" for what the
-        // user sees as their second session.
-        int sessionNumber = mHost.sessions().numberOf(session);
-        if (sessionNumber < 1) sessionNumber = indexOfSession + 1;
-        StringBuilder toastTitle = new StringBuilder("[" + sessionNumber + "]");
+        StringBuilder toastTitle = new StringBuilder("[" + (indexOfSession + 1) + "]");
         String sessionName = mHost.sessions().nameOf(session);
         if (TextUtils.isEmpty(sessionName)) sessionName = session.mSessionName;
         if (!TextUtils.isEmpty(sessionName)) {
@@ -1276,7 +1237,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     public void checkForFontAndColors() {
         applyTerminalColors();
-        applyTerminalFonts();
+        applyTerminalFonts(false);
     }
 
     /**
@@ -1286,6 +1247,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * from disk and rebuilding typefaces, which is what the combined path did on every refresh.
      */
     public void applyTerminalColors() {
+        int[] worn = TerminalColors.COLOR_SCHEME.mDefaultColors.clone();
         try {
             boolean dynamic = mHost.preferences() != null
                 && mHost.preferences().isTerminalDynamicColorsEnabled();
@@ -1330,18 +1292,27 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 // as loaded.
                 TerminalContrastLevel level =
                     com.termux.app.chrome.LegibilityLevel.terminalContrast(mHost.preferences());
+                // The ground is this scheme's own background over the wallpaper: worn first, so it
+                // is not measured on the colours being replaced.
+                TerminalColors.COLOR_SCHEME.updateWith(colorKeysOnly(loaded));
                 int ground = mHost.terminalTextGround();
                 props = SchemeContrast.apply(loaded, ground, level);
-                mLastSchemeSignature = schemeSignature(level, ground);
                 // With or without a custom theme: rewrite the material-colors files from the scheme
                 // so shells do not keep the old wallpaper palette.
                 exportSchemeColorFiles(props);
             }
             TerminalColors.COLOR_SCHEME.updateWith(colorKeysOnly(props));
+            // Signed on the ground these colours give, which is what the next refresh reads.
+            if (!dynamic) mLastSchemeSignature = schemeSignature(
+                com.termux.app.chrome.LegibilityLevel.terminalContrast(mHost.preferences()),
+                mHost.terminalTextGround());
+            // A new activity takes its palette before it is bound to the shells of the last one.
+            sSessionsOweColors = mHost.service() == null && (sSessionsOweColors
+                || !java.util.Arrays.equals(worn, TerminalColors.COLOR_SCHEME.mDefaultColors));
             resetAllSessionColors();
             // A reset repaints nothing by itself: the emulator's onColorsChanged only reaches the
             // window background. Every other door here (resume, a configuration change, a return
-            // from Settings) redraws the window anyway; the Appearance editor's Legibility does
+            // from Settings) redraws the window anyway; edit mode's Legibility does
             // not, so without this the panes kept the old palette on screen until their next
             // output. The row cache sees the palette move and re-records each row.
             for (com.termux.view.TerminalView view : mHost.paneViews())
@@ -1368,16 +1339,41 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         final Properties snapshot = new Properties();
         snapshot.putAll(terminalProps);
         ThemeTemplates.exportPaletteAndRunPassAsync(mContext, () -> {
-            LinkedHashMap<String, Integer> tokens = LauncherSchemeTheme.tokens();
-            if (tokens == null) return null;
-            Properties exported = LauncherSchemeTheme.exportProperties(tokens);
-            for (String key : snapshot.stringPropertyNames()) {
-                exported.setProperty("terminal_" + key, snapshot.getProperty(key));
-            }
+            Properties exported = schemeExport(LauncherSchemeTheme.tokens(), snapshot);
             // One palette, and honestly so: a scheme file is a scheme file whatever the phone's
             // night setting says, so there is no second mode to derive and no mode file to write.
             return PaletteSet.of(exported);
         });
+    }
+
+    /**
+     * The exported role file for a terminal wearing {@code terminalProps}, with the colours those
+     * leave out filled in the way the terminal fills them. Without a scheme ({@code tokens} null)
+     * the terminal is on Termux's default colours, so the roles come from those: leaving the files
+     * alone would keep describing the wallpaper palette just turned off.
+     */
+    @NonNull
+    @VisibleForTesting
+    static Properties schemeExport(@Nullable LinkedHashMap<String, Integer> tokens,
+                                   @NonNull Properties terminalProps) {
+        Properties terminal = colorKeysOnly(terminalProps);
+        TerminalColorScheme resolved = new TerminalColorScheme();
+        resolved.updateWith(terminal);
+        int[] colors = resolved.mDefaultColors;
+        terminal.setProperty("background", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_BACKGROUND]));
+        terminal.setProperty("foreground", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_FOREGROUND]));
+        terminal.setProperty("cursor", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_CURSOR]));
+        for (int i = 0; i < 16; i++) terminal.setProperty("color" + i, SchemeColors.hex(colors[i]));
+
+        if (tokens == null) tokens = LauncherThemeTokens.derive(SchemeColors.from(terminal));
+        Properties exported = LauncherSchemeTheme.exportProperties(tokens);
+        exported.setProperty("background", exported.getProperty("surface"));
+        exported.setProperty("on_background", exported.getProperty("on_surface"));
+        for (String key : terminal.stringPropertyNames()) {
+            exported.setProperty("terminal_" + key, terminal.getProperty(key));
+        }
+        MaterialTerminalColorScheme.addDerivedKeys(exported);
+        return exported;
     }
 
     /**
@@ -1405,7 +1401,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     /**
      * The colour entries of {@code props}, with everything else dropped and logged.
      *
-     * <p>{@code TerminalColorScheme.updateWith()} throws on the first key it does not recognise, and it
+     * <p>{@code TerminalColorScheme.updateWith()} throws on the first key or colour it cannot read, and it
      * throws while iterating an unordered map — so one stray line in a hand-written
      * {@code colors.properties} does not merely get ignored, it leaves the palette partially applied
      * and skips the session reset and the background update that follow. Filtering here keeps a bad
@@ -1415,10 +1411,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     static Properties colorKeysOnly(@NonNull Properties props) {
         Properties filtered = new Properties();
         for (String key : props.stringPropertyNames()) {
-            if (isTerminalColorKey(key)) {
-                filtered.setProperty(key, props.getProperty(key));
+            String value = props.getProperty(key).trim();
+            if (isTerminalColorKey(key) && TerminalColors.parse(value) != 0) {
+                filtered.setProperty(key, value);
             } else {
-                Logger.logWarn(LOG_TAG, "Ignoring non-colour terminal palette property '" + key + "'");
+                Logger.logWarn(LOG_TAG, "Ignoring terminal palette property '" + key + "': '" + value + "'");
             }
         }
         return filtered;
@@ -1439,29 +1436,27 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         for (int i = 0; i < index.length(); i++) {
             if (!Character.isDigit(index.charAt(i))) return false;
         }
-        return true;
+        return index.length() <= 3 && Integer.parseInt(index) < TextStyle.NUM_INDEXED_COLORS;
     }
 
-    /** Load the configured faces and apply them to every pane that has a renderer. */
-    public void applyTerminalFonts() {
+    /**
+     * Apply the configured faces to every pane that has a renderer and wears others. A new font
+     * makes a pane a new renderer, and this runs on every change of pane.
+     *
+     * @param reload load the faces afresh, for a config edit or a return from Settings
+     */
+    private void applyTerminalFonts(boolean reload) {
         try {
-            // Always a fresh load: this is the path a config edit or a return from Settings takes.
-            TerminalFontMemo.Entry loaded = mFontMemo.reload();
+            TerminalFontMemo.Entry loaded = reload ? mFontMemo.reload() : mFontMemo.current();
             TerminalFontConfig.Result config = loaded.config;
             TerminalFontLoader.Faces faces = loaded.faces;
             reportFontErrors(faces.errors);
             for (com.termux.view.TerminalView v : mHost.paneViews()) {
-                if (v.isFontInitialized())
-                    v.setTypeface(faces.regular, faces.bold, faces.italic, faces.boldItalic,
-                        faces.symbolMaps, faces.ligaturePolicy, faces.fontFeatures,
-                        faces.fontVariations, faces.fontMetricsAdjustments,
-                        faces.boxDrawingPolicy, fallbackTypefaces(faces),
-                        faces.symbolExpansion);
+                if (v.isFontInitialized() && mWornFaces.get(v) != faces) wear(v, faces);
             }
             // kitty.conf's cursor_trail* directives are read from the same file, at the same time.
             if (mHost.paneController() != null)
                 mHost.paneController().applyCursorTrailKittyConfig(config);
-            mHost.requestFlushDockGeometryUpdate();
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in applyTerminalFonts()", e);
         }
@@ -1474,19 +1469,31 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         try {
             TerminalFontLoader.Faces faces = mFontMemo.current().faces;
             for (String error : faces.errors) Logger.logError(LOG_TAG, "Font config: " + error);
-            view.setTypeface(faces.regular, faces.bold, faces.italic, faces.boldItalic,
-                faces.symbolMaps, faces.ligaturePolicy, faces.fontFeatures,
-                faces.fontVariations, faces.fontMetricsAdjustments,
-                faces.boxDrawingPolicy, fallbackTypefaces(faces), faces.symbolExpansion);
+            wear(view, faces);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in applyFontToView()", e);
         }
     }
 
-    /** The {@code fallback_font} chain in config order, as the renderer's array form. */
-    private static android.graphics.Typeface[] fallbackTypefaces(
-        @NonNull TerminalFontLoader.Faces faces) {
-        return faces.fallbackFonts.toArray(new android.graphics.Typeface[0]);
+    private void wear(@NonNull com.termux.view.TerminalView view,
+                      @NonNull TerminalFontLoader.Faces faces) {
+        view.setTypeface(faces.regular, faces.bold, faces.italic, faces.boldItalic,
+            faces.symbolMaps, faces.ligaturePolicy, faces.fontFeatures,
+            faces.fontVariations, faces.fontMetricsAdjustments,
+            faces.boxDrawingPolicy, fallbackTypefaces(faces), faces.symbolExpansion);
+        mWornFaces.put(view, faces);
+    }
+
+    /**
+     * The {@code fallback_font} chain in config order, as the renderer's array form. The app's own
+     * symbols face comes last, so a prompt's icons show in a font that has none.
+     */
+    private android.graphics.Typeface[] fallbackTypefaces(@NonNull TerminalFontLoader.Faces faces) {
+        java.util.List<android.graphics.Typeface> chain = new java.util.ArrayList<>(faces.fallbackFonts);
+        android.graphics.Typeface symbols =
+            com.termux.shared.termux.font.NerdFontSpans.typeface(mContext);
+        if (symbols != null) chain.add(symbols);
+        return chain.toArray(new android.graphics.Typeface[0]);
     }
 
     private void reportFontErrors(@NonNull java.util.List<String> errors) {
@@ -1602,9 +1609,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private void applyTextBackdropToPanes() {
         int backdrop = mHost.terminalTextSurface();
         double floor = terminalContrastFloor(mHost.preferences());
-        // The dark theme's panes wear pale ink whatever the backdrop voted: the floor never
-        // darkens it (round 6: near-black text over a bright wallpaper).
-        boolean heldPale = TerminalSurfacePolicy.holdsPaleInk(isNightTheme());
+        // Panes held to pale ink wear it whatever the backdrop voted: the floor never darkens it
+        // (round 6: near-black text over a bright wallpaper).
+        boolean heldPale = mHost.terminalInkHeldPale();
         for (com.termux.view.TerminalView view : mHost.paneViews()) {
             if (view == null) continue;
             view.setContrastBackdrop(backdrop);
@@ -1623,6 +1630,12 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (preferences == null && !com.termux.app.chrome.AndroidReading.highContrastText())
             return com.termux.view.ContrastFloor.TEXT;
         return com.termux.app.chrome.LegibilityLevel.terminalContrast(preferences).bodyTarget;
+    }
+
+    /** What the text stands on is moving (a wallpaper, a Look, an Opacity drag): follow it once it rests. */
+    public void onTerminalTextGroundMoving() {
+        mUiHandler.removeCallbacks(mGroundSettledRunnable);
+        mUiHandler.postDelayed(mGroundSettledRunnable, GROUND_SETTLE_MS);
     }
 
     private void onTerminalTextGroundSettled() {

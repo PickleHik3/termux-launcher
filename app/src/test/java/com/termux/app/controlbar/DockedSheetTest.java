@@ -19,33 +19,35 @@ public class DockedSheetTest {
     @Test
     public void theBarsGlassIsTheSheetOnlyWhereOnePictureCanHoldTheKeyboard() {
         int t = DockedSheet.PATH_OUTLINE_SDK;
-        assertTrue(DockedSheet.sheetBehindKeyboard(true, false, true, true, false, t));
-        assertFalse("Floating", DockedSheet.sheetBehindKeyboard(false, false, true, true, false, t));
-        assertFalse("a rail", DockedSheet.sheetBehindKeyboard(true, true, true, true, false, t));
-        assertFalse("the bar hidden", DockedSheet.sheetBehindKeyboard(true, false, false, true, false, t));
+        assertTrue(DockedSheet.sheetBehindKeyboard(true, false, true, true, t));
+        assertFalse("Floating", DockedSheet.sheetBehindKeyboard(false, false, true, true, t));
+        assertFalse("a rail", DockedSheet.sheetBehindKeyboard(true, true, true, true, t));
+        assertFalse("the bar hidden", DockedSheet.sheetBehindKeyboard(true, false, false, true, t));
         assertFalse("a floating keyboard or the Display's bed",
-            DockedSheet.sheetBehindKeyboard(true, false, true, false, false, t));
-        assertFalse("rows in the stack", DockedSheet.sheetBehindKeyboard(true, false, true, true, true, t));
-        assertFalse("Android 12", DockedSheet.sheetBehindKeyboard(true, false, true, true, false, t - 1));
+            DockedSheet.sheetBehindKeyboard(true, false, true, false, t));
+        assertFalse("Android 12", DockedSheet.sheetBehindKeyboard(true, false, true, true, t - 1));
         assertTrue(DockedSheet.keyboardSeam(true, false, false, 1f, false));
         assertFalse("one picture has no seam", DockedSheet.keyboardSeam(true, false, false, 1f, true));
     }
 
     @Test
-    public void aRailMeetsOnlyTheKeyboardEndItIsFlushWith() {
+    public void aRailMeetsOnlyTheKeyboardEndItsEdgeStandsOn() {
         // A 2400 px keyboard from x 0; a 200 px rail flush right meets the right end only.
-        assertTrue(DockedSheet.railMeetsKeyboardEnd(false, 2200, 200, 0, 2400));
-        assertFalse(DockedSheet.railMeetsKeyboardEnd(true, 2200, 200, 0, 2400));
+        assertTrue(DockedSheet.railMeetsKeyboardEnd(false, 2200, 200, 0, 2400, 60f));
+        assertFalse(DockedSheet.railMeetsKeyboardEnd(true, 2200, 200, 0, 2400, 60f));
         // Flush left, a pixel off by rounding: still meets.
-        assertTrue(DockedSheet.railMeetsKeyboardEnd(true, 1, 200, 0, 2400));
-        // Stood in by a camera cutout (146 px) on the left: meets neither end.
-        assertFalse(DockedSheet.railMeetsKeyboardEnd(true, 146, 200, 0, 2400));
-        assertFalse(DockedSheet.railMeetsKeyboardEnd(false, 146, 200, 0, 2400));
+        assertTrue(DockedSheet.railMeetsKeyboardEnd(true, 1, 200, 0, 2400, 60f));
+        // The camera's room stands it in, still on the keyboard's rounded corner.
+        assertTrue(DockedSheet.railMeetsKeyboardEnd(false, 2189, 200, 0, 2400, 60f));
+        assertTrue(DockedSheet.railMeetsKeyboardEnd(true, 11, 200, 0, 2400, 60f));
+        // Further in, on the flat of its top: meets neither end.
+        assertFalse(DockedSheet.railMeetsKeyboardEnd(true, 146, 200, 0, 2400, 60f));
+        assertFalse(DockedSheet.railMeetsKeyboardEnd(false, 146, 200, 0, 2400, 60f));
     }
 
     /**
      * Docked with the keyboard in the stack: the row squares both of the keyboard's top corners, a
-     * rail only an end its edge meets (a rail pushed in by a cutout squares none); nothing under
+     * rail only an end its edge meets; nothing under
      * Floating, a floating keyboard or a hidden bar (emulator, 2026-12-13).
      */
     @Test
@@ -87,7 +89,7 @@ public class DockedSheetTest {
 
     /**
      * Parity with the keyboard's travel: for every reveal a show, a fall and the rests draw
-     * ({@link com.termux.app.place.StackScene#keyboardTranslationPx}), the seam read back off the
+     * ({@link com.termux.app.place.KeyboardScene#keyboardTranslationPx}), the seam read back off the
      * stack's translation shows exactly while the reveal is above 0, so the line stays on for the
      * whole fall instead of going when the keyboard starts down.
      */
@@ -97,7 +99,7 @@ public class DockedSheetTest {
         float[] reveals = {0f, 0.002f, 0.1f, 0.37f, 0.5f, 0.93f, 0.999f, 1f};
         for (boolean up : new boolean[] {true, false}) {
             for (float reveal : reveals) {
-                float translation = com.termux.app.place.StackScene.keyboardTranslationPx(reveal, keys);
+                float translation = com.termux.app.place.KeyboardScene.keyboardTranslationPx(reveal, keys);
                 // Up (a show) or going down (a fall): the down keyboard stays laid out.
                 float read = DockedSheet.keyboardReveal(up, up ? 0 : keys, keys, translation);
                 assertEquals("up=" + up + " reveal=" + reveal, reveal > 0f,
@@ -105,8 +107,8 @@ public class DockedSheetTest {
             }
         }
         // Settled down: the down rest's translation is the keys' height, nothing under the bar.
-        float down = com.termux.app.place.StackScene.restKeyboardDownPx(
-            com.termux.app.place.StackEnd.PAGE_KEYBOARD_DOWN, keys, keys);
+        float down = com.termux.app.place.KeyboardScene.restKeyboardDownPx(
+            com.termux.app.place.PlaceKeyboard.PAGE_DOWN, keys, keys);
         assertFalse(DockedSheet.keyboardSeam(true, false, false,
             DockedSheet.keyboardReveal(false, keys, keys, down)));
         // Down and not laid out: no keyboard is drawn at all.

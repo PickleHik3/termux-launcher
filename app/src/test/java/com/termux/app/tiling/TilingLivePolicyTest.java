@@ -56,7 +56,7 @@ public class TilingLivePolicyTest {
         assertEquals(0.5f, TilingLivePolicy.homeTravel(true, 0.5f), 0f);
         assertEquals(1f, TilingLivePolicy.homeTravel(true, 1f), 0f);
         assertEquals("never further than away", 1f, TilingLivePolicy.homeTravel(true, 3f), 0f);
-        assertEquals("never below its rest", 0f, TilingLivePolicy.homeTravel(true, -0.1f), 0f);
+        assertEquals("a drag past Home takes it a little with it", -0.1f, TilingLivePolicy.homeTravel(true, -0.1f), 0f);
     }
 
     @Test

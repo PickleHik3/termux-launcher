@@ -117,6 +117,18 @@ final class SoundFiles {
     }
 
     /**
+     * Whether {@code pulseaudio --version} printed a version: the server and every library it
+     * links are in place. One the linker refuses prints only the linker's complaint.
+     */
+    static boolean saysVersion(@Nullable String output) {
+        if (output == null) return false;
+        for (String line : output.split("\\R")) {
+            if (line.startsWith("pulseaudio ")) return true;
+        }
+        return false;
+    }
+
+    /**
      * The server's command line. Not daemonized, so the launcher's thread can wait on the process
      * itself; never idle-exiting (decision 1); its own startup file and nothing of
      * {@code default.pa} ({@code -n}). No pid file: the launcher waits on its own child and finds

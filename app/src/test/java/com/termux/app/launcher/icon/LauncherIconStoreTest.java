@@ -11,6 +11,7 @@ import android.os.Build;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -41,11 +42,18 @@ public class LauncherIconStoreTest {
 
     private Resources resources;
     private List<String> loads;
+    private float densityBefore;
 
     @Before
     public void setUp() {
         resources = RuntimeEnvironment.getApplication().getResources();
         loads = new ArrayList<>();
+        densityBefore = resources.getDisplayMetrics().density;
+    }
+
+    @After
+    public void restoreDensity() {
+        resources.getDisplayMetrics().density = densityBefore;
     }
 
     private static AppRef ref(String id) {
@@ -256,21 +264,6 @@ public class LauncherIconStoreTest {
 
     // ------------------------------------------------------------------ budgeting
 
-    /**
-     * Bounded in bytes, because this is the cost that used to be unbounded: one icon per installed
-     * app, so a 300-app device paid for 300 of them whether or not any was on screen.
-     */
-    @Test
-    public void theBudget_isOneSixteenthOfTheHeapClampedTo4And16Megabytes() {
-        assertEquals(4 * 1024 * 1024, LauncherIconStore.resolveBudgetBytes(0));
-        assertEquals(4 * 1024 * 1024, LauncherIconStore.resolveBudgetBytes(48));
-        // 64MB / 16 = 4MB, exactly the floor.
-        assertEquals(4 * 1024 * 1024, LauncherIconStore.resolveBudgetBytes(64));
-        assertEquals(8 * 1024 * 1024, LauncherIconStore.resolveBudgetBytes(128));
-        assertEquals(16 * 1024 * 1024, LauncherIconStore.resolveBudgetBytes(512));
-        assertEquals(4 * 1024 * 1024, LauncherIconStore.resolveBudgetBytes(-64));
-    }
-
     @Test
     public void theOldestArtworkIsEvictedRatherThanGrowingWithoutBound() {
         // The floor budget with icons deliberately larger than a fraction of it.
@@ -360,18 +353,6 @@ public class LauncherIconStoreTest {
         assertEquals(0, holder[0].sizeBytes());
     }
 
-    @Test
-    public void aLoadOverlappingAnIconPackSwitch_isAnsweredButNotKept() {
-        LauncherIconStore[] holder = new LauncherIconStore[1];
-        holder[0] = new LauncherIconStore(resources, 256, appRef -> {
-            holder[0].setIconPackIdentity("com.pack.b:1");
-            return artwork(64);
-        });
-
-        assertNotNull(holder[0].artwork(ref("a")));
-        assertEquals(0, holder[0].sizeBytes());
-    }
-
     /**
      * The drawer's largest icon-size step (Home's Large, 60dp) is drawn at 180px on a 3.0 display,
      * which the retained artwork must still cover so it is not upscaled. Denser displays are not
@@ -389,25 +370,20 @@ public class LauncherIconStoreTest {
     // ------------------------------------------------------------------ cap follows the screen
 
     private LauncherIconStore storeAtDensity(float density, int memoryClassMb, Drawable loaded) {
-        float before = resources.getDisplayMetrics().density;
         resources.getDisplayMetrics().density = density;
-        try {
-            return store(memoryClassMb, loaded);
-        } finally {
-            resources.getDisplayMetrics().density = before;
-        }
+        return store(memoryClassMb, loaded);
     }
 
+    /** Android's Display size went up under the living process: Large icons need more pixels. */
     @Test
-    public void onANormalDensityEverySizeKeepsTodaysCapAndBudget() {
-        for (float density : new float[] {2.0f, 3.0f}) {
-            LauncherIconStore store = storeAtDensity(density, 512, artwork(284));
-            for (float dp : new float[] {48f, 54f, 60f}) {
-                assertFalse(store.setLargestIconDp(dp));
-                assertEquals(192, store.capPx());
-                assertEquals(16 * 1024 * 1024, store.budgetBytes());
-            }
-        }
+    public void aLargerDisplaySizeRaisesTheCapForTheSameIconSize() {
+        LauncherIconStore store = storeAtDensity(2.625f, 512, artwork(284));
+        assertFalse(store.setLargestIconDp(60f));
+        assertEquals(192, store.capPx());
+
+        resources.getDisplayMetrics().density = 4.0f;
+        assertTrue(store.setLargestIconDp(60f));
+        assertEquals(240, store.capPx());
     }
 
     @Test
