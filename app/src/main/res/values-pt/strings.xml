@@ -477,9 +477,6 @@
     <string name="launcher_media_play">Reproduzir</string>
     <string name="launcher_media_pause">Pausar</string>
     <string name="page_switch_home">Início</string>
-    <string name="page_switch_terminal">Terminal</string>
-    <string name="page_switch_assistant">Assistente</string>
-    <string name="page_switch_display">Display</string>
     <string name="launcher_media_next">Avançar</string>
     <string name="launcher_media_previous">Anterior</string>
     <string name="termux_x11_app_display_failed">O display não iniciou, então o app não abriu.</string>

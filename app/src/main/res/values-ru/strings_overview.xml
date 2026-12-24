@@ -1,19 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="overview_title">Обзор</string>
-    <string name="overview_close">Закрыть Обзор</string>
-    <string name="overview_label_home">%1$s · по умолчанию</string>
-    <string name="overview_menu_close">Закрыть</string>
-    <string name="overview_window_closed">%1$s: закрыто</string>
-    <string name="overview_goto_hint">Перейти к странице или сеансу</string>
-    <string name="overview_goto_empty">Ничего не найдено</string>
-    <string name="overview_add">Добавить страницу</string>
-    <string name="overview_add_close">Закрыть карточку добавления</string>
-    <string name="overview_add_home">Страница главного экрана</string>
-    <string name="overview_add_home_about">Пустая страница для виджетов и приложений.</string>
-    <string name="overview_add_hold">Удерживайте, чтобы добавить страницу.</string>
-    <string name="overview_add_workspace">Workspace</string>
-    <string name="overview_add_workspace_about">Новый терминал для работы.</string>
-    <string name="overview_add_assistant">Ассистент</string>
-    <string name="overview_add_assistant_about">Страница для общения с ассистентом.</string>
 </resources>

@@ -19,10 +19,8 @@ WS_PREV = "input swipe 420 2180 420 2390 200"
 HOME_KEY = "input keyevent 3"
 HOME_GESTURE = "input swipe 540 2405 540 1500 140"
 BACK = "input keyevent 4"
-# Overview: on Home a hold on an empty stretch of the Dock bar, in a Workspace a hold on the top bar's left chip.
-# A still swipe is a hold of exactly its duration (separate motionevents drift by the shell's start-up).
-OVERVIEW_HOME = "input swipe 660 2255 660 2255 1200"
-# A tap on the place badge (the top bar's left chip); a hold there is its own menu.
+# Overview: in a Workspace a tap on the place badge (the top bar's left chip; a hold there is its own
+# menu). Home has no badge, and adb cannot pinch, so there its action opens it.
 OVERVIEW_WS = "input tap 75 177"
 KEYBOARD = "input tap 997 2218"
 DRAWER = "input swipe 540 1700 540 900 250"
@@ -31,6 +29,7 @@ PALETTE = "input tap 790 2255"
 CTL = ("run-as com.termux sh -c 'P=/data/data/com.termux/files; export HOME=$P/home PREFIX=$P/usr "
        "TMPDIR=$P/usr/tmp PATH=$P/usr/bin:/system/bin LD_PRELOAD=$P/usr/lib/libtermux-exec-ld-preload.so "
        "TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE=disable; cd $HOME; launcherctl {}' >/dev/null")
+OVERVIEW_HOME = CTL.format("action run overview.toggle")
 # The Dock's page pill: one item per Home page, from the left.
 PILL_X = [131, 335, 539, 743]
 PILL_Y = 2255

@@ -479,9 +479,6 @@
     <string name="launcher_media_play">Воспроизвести</string>
     <string name="launcher_media_pause">Пауза</string>
     <string name="page_switch_home">Главный экран</string>
-    <string name="page_switch_terminal">Терминал</string>
-    <string name="page_switch_assistant">Ассистент</string>
-    <string name="page_switch_display">Дисплей</string>
     <string name="launcher_media_next">Далее</string>
     <string name="launcher_media_previous">Назад</string>
     <string name="termux_x11_app_display_failed">Дисплей не запустился, поэтому приложение не открылось.</string>

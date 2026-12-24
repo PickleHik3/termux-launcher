@@ -35,10 +35,7 @@
     <string name="home_actions_locked_note">Расположение закреплено. Открепите его, чтобы что-то добавить или изменить.</string>
     <string name="home_layout_locked_refusal">Главный экран закреплён. Удерживайте пустое место, чтобы открепить.</string>
     <string name="home_layout_locked_refusal_editing">Главный экран закреплён. Открепите его в разделе Настройки › Главный экран.</string>
-    <string name="settings_home_edit_pages_title">Обзор</string>
-    <string name="settings_home_edit_pages_summary">Просмотр, порядок, добавление и удаление страниц и Workspace</string>
     <string name="home_actions_edit_widgets">Изменить виджеты</string>
-    <string name="page_overview_assistant_removed">Страница ассистента убрана. Чаты сохранены.</string>
     <string name="assistant_page_added">Страница ассистента добавлена</string>
     <string name="tai_chats_category_title">Чаты</string>
     <string name="tai_delete_all_chats_title">Удалить все чаты</string>
@@ -57,7 +54,6 @@
         <item quantity="other">С телефона удалятся %d чата. Это нельзя отменить.</item>
     </plurals>
     <string name="tai_delete_all_chats_confirm">Удалить все</string>
-    <string name="page_overview_page_removed">Страница %1$d убрана</string>
     <string name="page_overview_undo">Отменить</string>
     <string name="page_overview_menu_set_home">Сделать главной</string>
     <string name="page_overview_menu_rename">Переименовать</string>
@@ -65,6 +61,5 @@
     <string name="page_overview_rename_title">Переименовать страницу</string>
     <string name="page_overview_rename_confirm">Переименовать</string>
     <string name="home_pages_editor_remove_pending">На эту страницу ещё добавляется виджет</string>
-    <string name="settings_home_edit_pages_locked">Открепите главный экран, чтобы менять страницы</string>
     <string name="settings_home_folder_density_title">Плотность папок</string>
 </resources>

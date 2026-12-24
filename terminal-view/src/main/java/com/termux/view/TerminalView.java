@@ -102,12 +102,10 @@ public final class TerminalView extends View {
      */
     static final long HIDDEN_REPORT_DWELL_MS = 200;
 
-    /** The pane is hidden by the Overview being fully open. */
-    public static final int HIDDEN_BY_OVERVIEW = 1;
     /** The pane is hidden by a Linux window standing over the Terminal page. */
-    public static final int HIDDEN_BY_LINUX_WINDOW = 1 << 1;
+    public static final int HIDDEN_BY_LINUX_WINDOW = 1;
     /** The pane is hidden by its Trmx column being wholly off screen. */
-    public static final int HIDDEN_BY_TRMX_COLUMN = 1 << 2;
+    public static final int HIDDEN_BY_TRMX_COLUMN = 1 << 1;
 
     /** The {@code HIDDEN_BY_*} inputs that say the pane cannot be seen right now. */
     private int mHiddenBy;

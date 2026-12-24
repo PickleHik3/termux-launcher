@@ -11,7 +11,6 @@ import java.util.function.Supplier;
 /**
  * Home's pages under a drag that began outside them (the Dock, its top row). Between two Home
  * pages the page's own turn moves; to the AI page the wall does, as under a finger on Home itself.
- * Android's Overview, which the wall pulls in past its first page, is never pulled here.
  */
 final class HomePagesDrag implements PagesDrag {
 
@@ -67,7 +66,7 @@ final class HomePagesDrag implements PagesDrag {
             if (home != null) home.dragPage(travelPx);
             return;
         }
-        // Toward a side with no page the wall stays put: past its first page it would pull Overview.
+        // Toward a side with no page the wall stays put.
         mWall.dragTo(wallTurns(travelPx < 0f ? 1 : -1) ? travelPx : 0f);
     }
 

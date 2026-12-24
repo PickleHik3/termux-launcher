@@ -271,8 +271,8 @@ Programs can tell whether their pane can be seen and draw less when it cannot. T
   mode is on it is sent once each time the answer changes.
 - `CSI ? 2033 $ p` (DECRQM) answers `; 1 $ y` (on) or `; 2 $ y` (off).
 - A pane is not visible when another Home page or Workspace is in front, its Trmx column is wholly
-  off screen, Overview is fully open, a Linux window covers the Terminal page, or the launcher is in
-  the background or the screen is off. A pane that is partly covered (keyboard, sheet, notice, a
+  off screen, a Linux window covers the Terminal page, or the launcher is in the background or the
+  screen is off. A pane that is partly covered (keyboard, sheet, notice, a
   float) or only unfocused is visible: focus is its own mode, 1004. A pane that becomes visible is
   reported at once; one that becomes hidden is reported after it has stayed hidden for 200 ms.
 - The terminal keeps the state across a reset; only the mode itself is turned off.

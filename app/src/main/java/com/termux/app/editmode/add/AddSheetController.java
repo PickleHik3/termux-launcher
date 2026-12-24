@@ -87,8 +87,6 @@ public final class AddSheetController implements EditModeController.AddSheet {
     }
 
     private final Host mHost;
-    /** Extra targets beyond the providers that implement {@link AddTarget}. */
-    private final List<AddTarget> mExtraTargets = new ArrayList<>();
     /** What adds pages as steps of edit mode's Undo, asked before any other target while it is registered. */
     @Nullable private AddTarget mPagesTarget;
     /** The entry a hold carried out of the sheet, and the target that has it under the finger. */
@@ -128,14 +126,9 @@ public final class AddSheetController implements EditModeController.AddSheet {
         mHost = host;
     }
 
-    /** A target that is not a registered provider; the sheet asks it as it asks the others. */
-    public void addTarget(@NonNull AddTarget target) {
-        if (!mExtraTargets.contains(target)) mExtraTargets.add(target);
-    }
-
     /**
-     * What adds a Home page or a Workspace as a step of edit mode's Undo; null goes back to the
-     * targets registered with {@link #addTarget}.
+     * What adds a Home page or a Workspace as a step of edit mode's Undo; null leaves it to the
+     * things that take pages themselves.
      */
     public void setPagesTarget(@Nullable AddTarget target) {
         mPagesTarget = target;
@@ -450,7 +443,6 @@ public final class AddSheetController implements EditModeController.AddSheet {
         for (ThingProvider provider : mHost.providers()) {
             if (provider instanceof AddTarget && !out.contains(provider)) out.add((AddTarget) provider);
         }
-        for (AddTarget target : mExtraTargets) if (!out.contains(target)) out.add(target);
         return out;
     }
 
