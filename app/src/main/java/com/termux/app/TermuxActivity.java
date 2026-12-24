@@ -3280,7 +3280,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPickerRestore = null;
         View root = findViewById(R.id.activity_termux_root_view);
         Runnable open = () -> {
-            if (!isFinishing() && !isDestroyed()) mPicker.open();
+            if (isFinishing() || isDestroyed()) return;
+            mPicker.open();
+            if (!mPicker.isOpen()) resumeSetupWizardAfterPicker();
         };
         if (root != null) root.post(open);
         else open.run();
@@ -26663,6 +26665,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE.equals(key)) {
                 mArrangementAutosaveHandler.post(() -> {
+                    // And the rim of Home's widgets, which stand as far in as the bar does.
+                    pushHomeMarginToWidgetGrid(true);
                     if (mControlBarLayout == null || mControlBar == null) return;
                     applyBarDeck();
                     mControlBarLayout.sync();
