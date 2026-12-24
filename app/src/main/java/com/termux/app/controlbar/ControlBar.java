@@ -1758,8 +1758,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncButtonRows();
     }
 
+    private boolean mTyping;
+
     /** A keyboard is up (the launcher's or the phone's own), or none is: which rows show. */
     public void setTyping(boolean typing) {
+        // The Dock goes where the keyboard does: a hint's card would be left by no button.
+        if (typing != mTyping && mHintCard != null) mHintCard.dismiss();
+        mTyping = typing;
         mView.setTyping(typing);
         mFeed.litTools.refresh();
         syncStatusOnScreen();
@@ -5006,15 +5011,29 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public boolean onHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
                           @NonNull android.graphics.Rect cell, boolean usable) {
+        return showHint(from, button, cell, usable, null);
+    }
+
+    @Override
+    public boolean onHintAsked(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
+                               @NonNull android.graphics.Rect cell, boolean usable, @NonNull Runnable gone) {
+        if (!showHint(from, button, cell, usable, gone)) return false;
+        // As once a finger has lifted: a bar raised in full screen stays under the card.
+        scheduleIdle();
+        return true;
+    }
+
+    private boolean showHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
+                             @NonNull android.graphics.Rect cell, boolean usable, @Nullable Runnable gone) {
         if (mHintCard == null) mHintCard = new DockHintCard(mView, this::onHintRow);
         int[] at = new int[2];
         from.getLocationOnScreen(at);
         cell.offset(at[0], at[1]);
         com.termux.app.controlbar.dock.DockAct up = button.up();
         DockHintText words = DockHintText.of(from.getContext(), button, from.nameOf(button.tap()),
-            up == null ? null : from.nameOf(up), usable,
+            up == null ? null : from.nameOf(up), usable, gone != null,
             DockPreview.of(button.tap(), modes(), mDesktop::splitOutcome, mDesktop::paneOutcome, joinsBeside()));
-        if (!mHintCard.show(words, cell, isRail(from))) return false;
+        if (!mHintCard.show(words, cell, isRail(from), gone)) return false;
         mHintButton = button;
         mHintFrom = from;
         if (mWatch != null) mWatch.onButtonHint();
@@ -5103,6 +5122,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The next rows are a drop's: the button slides in from the finger, the rest to their places. */
     private boolean mLandsItem;
 
+    /** The hint on screen, or null. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    DockHintText hintForTest() {
+        return mHintCard == null ? null : mHintCard.hint();
+    }
+
     @Override
     public boolean onHintMove(float rawX, float rawY) {
         return mHintCard != null && mHintCard.move(rawX, rawY);
@@ -5139,13 +5165,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         ControlBarView from = mHintFrom;
         if (mHintCard != null) mHintCard.dismiss();
         forgetHint();
-        if (hinted == null || from == null || mModifiers == null || !keysHaveTarget()) return;
+        if (hinted != null && from != null) onDockLock(from, hinted.tap());
+    }
+
+    @Override
+    public void onDockLock(@NonNull ControlBarView from, @NonNull DockAct modifier) {
+        if (mModifiers == null || !keysHaveTarget()) return;
         com.termux.shared.termux.extrakeys.SpecialButton button =
-            com.termux.shared.termux.extrakeys.SpecialButton.valueOf(DockKeys.name(hinted.tap().value()));
+            com.termux.shared.termux.extrakeys.SpecialButton.valueOf(DockKeys.name(modifier.value()));
         if (button == null) return;
         mModifiers.lock(button);
         com.termux.app.notice.AppNotice.readout(from.getContext(), from.getContext().getString(
-            com.termux.R.string.dock_hint_locked, from.nameOf(hinted.tap())));
+            com.termux.R.string.dock_hint_locked, from.nameOf(modifier)));
     }
 
     private boolean isRail(@NonNull ControlBarView from) {

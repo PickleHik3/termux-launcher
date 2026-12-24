@@ -81,6 +81,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             onTool(tool);
         }
 
+        /** A screen reader keeps the modifier {@code act} on, whether it was off or on for one key. */
+        default void onDockLock(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockAct act) {
+        }
+
         default void onDockAct(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockAct act,
                                boolean hold) {
             onDockAct(act, hold);
@@ -252,6 +256,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
          */
         default boolean onHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
                                @NonNull Rect cell, boolean usable) {
+            return false;
+        }
+
+        /**
+         * A screen reader asks what {@code button} does, as {@link #onHint} with no finger on it: the
+         * hint stays until it is closed, then {@code gone} runs. False when no hint could be shown.
+         */
+        default boolean onHintAsked(@NonNull ControlBarView from,
+                                    @NonNull com.termux.app.controlbar.dock.DockButton button,
+                                    @NonNull Rect cell, boolean usable, @NonNull Runnable gone) {
             return false;
         }
 
@@ -7257,8 +7271,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 return;
             }
             mHintTool = mTouchIndex;
-            mHintButton = com.termux.app.controlbar.dock.DockButton.of(
-                com.termux.app.controlbar.dock.DockAct.action(ControlBarToolOrder.id(mToolOrder.get(mTouchIndex))));
+            mHintButton = toolButton(mTouchIndex);
             mHintCell.set(mToolCells.get(mTouchIndex));
             raiseHint(true);
             if (!mHintUp) {
@@ -8373,6 +8386,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     static final int MOVE_ACTION_MAX = 64;
     /** A Dock button's second key (its swipe up) as a screen reader's custom action. */
     static final int SECOND_KEY_ACTION = MOVE_ACTION_BASE + MOVE_ACTION_MAX;
+    /** "See what it does" on a modifier, whose hold keeps it on; on any other button that is the hold. */
+    static final int HINT_ACTION = SECOND_KEY_ACTION + 1;
 
     /** The place the badge names, as it is spoken: "Home", the Workspace's name or "Workspace N". */
     @NonNull
@@ -8543,14 +8558,75 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return DockButtonLook.legend(act);
     }
 
-    /** Dock button {@code index}'s node: a click, its second key, a modifier's lock and state. */
+    /** Tool {@code index} as the Dock button that runs it. */
+    @NonNull
+    private com.termux.app.controlbar.dock.DockButton toolButton(int index) {
+        return com.termux.app.controlbar.dock.DockButton.of(
+            com.termux.app.controlbar.dock.DockAct.action(ControlBarToolOrder.id(mToolOrder.get(index))));
+    }
+
+    /** Gives {@code node} the hint as its hold, or as an action beside a hold of its own ({@code beside}). */
+    private void addHint(@NonNull AccessibilityNodeInfoCompat node, boolean beside) {
+        if (!mHints || mEditTap != null) return;
+        if (!beside) node.setLongClickable(true);
+        node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+            beside ? HINT_ACTION : AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
+            getContext().getString(R.string.dock_hint_see)));
+    }
+
+    /** Whether {@code action} on node {@code id} asks for its hint. */
+    private boolean asksHint(int id, int action) {
+        if (!mHints || mEditTap != null) return false;
+        if (action == HINT_ACTION) return isButtonNode(id);
+        if (action != AccessibilityNodeInfoCompat.ACTION_LONG_CLICK) return false;
+        return isToolNode(id) || (isButtonNode(id) && !locks(id - BUTTON_BASE));
+    }
+
+    /** Whether a hold keeps Dock button {@code index} on: a modifier that has something to act on. */
+    private boolean locks(int index) {
+        if (index < 0 || index >= mButtonItems.size() || mButtonItems.get(index).isBlock()) return false;
+        com.termux.app.controlbar.dock.DockButton button = mButtonItems.get(index).button();
+        return DockHold.of(button) == DockHold.LOCKS && !DockButtonLook.dimmed(button, mKeyTarget);
+    }
+
+    private boolean isToolNode(int id) {
+        return id >= TOOL_BASE && id - TOOL_BASE < mToolCells.size() && id - TOOL_BASE < mToolOrder.size();
+    }
+
+    /** A screen reader asked what node {@code id} does: its hint, and the reader back on it afterwards. */
+    private boolean askHint(int id) {
+        com.termux.app.controlbar.dock.DockButton button;
+        RectF cell;
+        boolean usable = true;
+        if (isToolNode(id)) {
+            button = toolButton(id - TOOL_BASE);
+            cell = mToolCells.get(id - TOOL_BASE);
+        } else {
+            int index = id - BUTTON_BASE;
+            if (index < 0 || index >= mButtonItems.size() || mButtonItems.get(index).isBlock()) return false;
+            button = mButtonItems.get(index).button();
+            if (DockHold.of(button) == DockHold.NONE) return false;
+            cell = mButtonCells.get(index);
+            usable = !DockButtonLook.dimmed(button, mKeyTarget);
+        }
+        return mListener.onHintAsked(this, button, viewCell(cell), usable, () -> {
+            if (labelOf(id) == null) return;
+            mAccess.getAccessibilityNodeProvider(this)
+                .performAction(id, AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS, null);
+        });
+    }
+
+    /** Dock button {@code index}'s node: a click, its second key, what its hold does, a modifier's state. */
     @SuppressWarnings("deprecation")
     private void populateButton(int index, @NonNull AccessibilityNodeInfoCompat node) {
         if (index < 0 || index >= mButtonItems.size()) return;
         com.termux.app.controlbar.dock.DockButton button = mButtonItems.get(index).button();
         boolean dimmed = DockButtonLook.dimmed(button, mKeyTarget);
         node.setEnabled(!dimmed);
-        if (dimmed || button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) return;
+        DockHold hold = DockHold.of(button);
+        if (hold == DockHold.NONE) return;
+        addHint(node, locks(index));
+        if (dimmed) return;
         node.setClickable(true);
         node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
         if (mEditTap != null) return;
@@ -8586,11 +8662,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
         if (item.isBlock() || DockButtonLook.dimmed(item.button(), mKeyTarget)) return false;
         com.termux.app.controlbar.dock.DockButton button = item.button();
-        if (button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) return false;
-        if (hold && DockButtonLook.modifierIndex(button) < 0) return false;
+        DockHold kind = DockHold.of(button);
+        if (kind == DockHold.NONE || (hold && kind != DockHold.LOCKS)) return false;
         com.termux.app.controlbar.dock.DockAct act = second ? button.up() : button.tap();
         if (act == null) return false;
-        mListener.onDockAct(this, act, hold);
+        // A finger's hold lets go of a modifier that is on; this one is called Lock.
+        if (hold) mListener.onDockLock(this, act);
+        else mListener.onDockAct(this, act, false);
         return true;
     }
 
@@ -8893,8 +8971,18 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         context.getString(R.string.home_multi_pick_add));
                 }
             }
-            if (id >= TOOL_BASE && id - TOOL_BASE < mToolOrder.size()) {
+            if (pin >= 0 && pin < mPinned.size() && mEditTap == null && !mSearchShown) {
+                // The hold's menu, a folder's or an app's.
+                node.setLongClickable(true);
+                node.addAction(mPinned.get(pin).folderId != null
+                    ? AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK
+                    : new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
+                        getContext().getString(R.string.dock_frequent_menu)));
+            }
+            if (isToolNode(id)) {
                 node.setSelected(mLitTools.contains(mToolOrder.get(id - TOOL_BASE)));
+                addHint(node, false);
             }
             ControlBarRows rows = mRows;
             if (id < TOOL_BASE && rows != null && id < rows.marks.size()) {
@@ -8927,6 +9015,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 // A hold is no menu while the bar is edited: it opens the card like a tap.
                 mEditTap.run();
                 return true;
+            }
+            if (asksHint(id, action)) {
+                boolean shown = askHint(id);
+                if (shown) sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
+                return shown;
             }
             if (isButtonNode(id) && mEditTap == null
                     && (action == SECOND_KEY_ACTION || action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK)) {
@@ -8973,6 +9066,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 return true;
             }
             int pin = pinOfNode(id);
+            if (pin >= 0 && pin < mPinned.size() && !mSearchShown
+                    && action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK) {
+                Rect held = new Rect();
+                heldRect(mPinnedCells.get(id - APP_BASE), held);
+                mListener.onPinnedAppHeld(ControlBarView.this, pin, held);
+                sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
+                return true;
+            }
             if (pin >= 0 && mEditTap == null && action >= PIN_ACTION_BASE
                     && action <= PIN_ACTION_BASE + Listener.PIN_ADD_TO_MOVING) {
                 return mListener.onPinAction(pin, action - PIN_ACTION_BASE);

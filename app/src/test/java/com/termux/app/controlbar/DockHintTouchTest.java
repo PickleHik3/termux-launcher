@@ -181,23 +181,23 @@ public class DockHintTouchTest {
 
     private DockHintText fitHint() {
         DockAct fit = DockAct.action("pane.fit");
-        return DockHintText.of(view.getContext(), DockButton.of(fit), "Fit panes", null, true,
+        return DockHintText.of(view.getContext(), DockButton.of(fit), "Fit panes", null, true, false,
             DockPreview.of(fit, DockModes.NONE, way -> SplitOutcome.BESIDE, command -> PaneOutcome.DOES, true));
     }
 
     @Test public void aCardWithNoRoomForItsPicturesShowsItsWordsAlone() {
         DockHintCard card = new DockHintCard(view, hint -> { });
-        assertTrue(card.show(fitHint(), new Rect(20, 700, 60, 740), false));
+        assertTrue(card.show(fitHint(), new Rect(20, 700, 60, 740), false, null));
         assertNotNull(card.pictures());
         // Little of the screen is free over the button or under it.
-        assertTrue(card.show(fitHint(), new Rect(20, 160, 60, 640), false));
+        assertTrue(card.show(fitHint(), new Rect(20, 160, 60, 640), false, null));
         assertNull(card.pictures());
     }
 
     @Test public void theCardsPicturesPlayAgainAndRunNothing() {
         List<DockHintText> chosen = new ArrayList<>();
         DockHintCard card = new DockHintCard(view, chosen::add);
-        card.show(fitHint(), new Rect(20, 700, 60, 740), false);
+        card.show(fitHint(), new Rect(20, 700, 60, 740), false, null);
         DockPreviewView pictures = card.pictures();
         ShadowLooper.idleMainLooper();
         int[] at = new int[2];

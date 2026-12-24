@@ -33,7 +33,14 @@ The card a held **Dock button** raises over itself: its name, what it does, and 
 can be held the row, reached by sliding onto the card, holds it (a modifier stays on, an arrow repeats);
 for any other it is Edit Dock. Slid along the Dock instead, the held button lifts and the others part
 for it (ADR 0051, 2026-12-22). With the setting off a hold is the key's own, as in Termux. The Dock's
-own hold (Overview) is gone. Code: `DockHintCard`, `DockHintText`, `DockItemMove`.
+own hold (Overview) is gone. Which of these a button gets goes by its kind, `DockHold`: `LOCKS` (Ctrl,
+Alt, Shift, Fn), `REPEATS` (arrows, Backspace, Delete, Page Up, Page Down), `EXPLAINS` (every other)
+and `NONE` (the text field).
+A screen reader's long press goes by the same kinds: Lock on a modifier, with "See what it does" as an
+action beside it, and "See what it does" on every other button and tool, dimmed ones too. The card then
+takes the reader, stays until it is closed and hands it back to the button; its row is Keep it on for a
+modifier and Edit Dock for the rest, since there is no finger to slide.
+Code: `DockHold`, `DockHintCard`, `DockHintText`, `DockItemMove`.
 A button whose effect shows only later, or that is easily taken for another, has pictures under the words
 (#551): On | Off, Split | New window, Float | Pop out, Maximise | Full screen, with its own one outlined,
 or one picture alone. They are sample panes, play once and stand on their last pose; Play again, or a tap

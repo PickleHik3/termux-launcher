@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -19,6 +20,7 @@ import android.view.accessibility.AccessibilityNodeProvider;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
@@ -427,10 +429,9 @@ public class ControlBarButtonTouchTest {
         assertTrue(provider.performAction(esc, ControlBarView.SECOND_KEY_ACTION, null));
         assertEquals(Arrays.asList("key ESC", "key TAB"), sent);
 
-        // A modifier: click arms, long click locks, and the node says which.
+        // A modifier: click arms, long click locks one that is armed too, and the node says which.
         assertTrue(provider.performAction(ctrl, AccessibilityNodeInfo.ACTION_CLICK, null));
         assertEquals(ExtraKeyModifiers.State.ARMED, modifiers.state(SpecialButton.CTRL));
-        tap(1);
         assertTrue(provider.performAction(ctrl, AccessibilityNodeInfo.ACTION_LONG_CLICK, null));
         assertEquals(ExtraKeyModifiers.State.LOCKED, modifiers.state(SpecialButton.CTRL));
         AccessibilityNodeInfo locked = provider.createAccessibilityNodeInfo(ctrl);
@@ -438,6 +439,59 @@ public class ControlBarButtonTouchTest {
         assertEquals(activity.getString(com.termux.shared.R.string.a11y_special_key_latched_on),
             String.valueOf(androidx.core.view.accessibility.AccessibilityNodeInfoCompat.wrap(locked).getStateDescription()));
         assertFalse(provider.performAction(esc, AccessibilityNodeInfo.ACTION_LONG_CLICK, null));
+    }
+
+    /** The label of {@code action} on node {@code id}, or null when the node does not offer it. */
+    @Nullable
+    private String offered(int id, int action) {
+        AccessibilityNodeInfo node = view.getAccessibilityNodeProvider().createAccessibilityNodeInfo(id);
+        for (AccessibilityNodeInfo.AccessibilityAction each : node.getActionList()) {
+            if (each.getId() == action) return String.valueOf(each.getLabel());
+        }
+        return null;
+    }
+
+    /** What a screen reader's hold is goes by the kind of button: a modifier's keeps it on, any other says what it does. */
+    @Test public void aScreenReadersHoldGoesByTheKindOfButton() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 400));
+        bar.setHints(true);
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("esc")), 0),
+            button(DockButton.of(DockAct.modifier("ctrl")), 1), button(DockButton.of(DockAct.key("left")), 2));
+        AccessibilityNodeProvider provider = view.getAccessibilityNodeProvider();
+        int esc = ControlBarView.BUTTON_BASE;
+        int ctrl = esc + 1;
+        int left = esc + 2;
+        int hold = AccessibilityNodeInfo.ACTION_LONG_CLICK;
+        String see = activity.getString(R.string.dock_hint_see);
+        assertEquals(see, offered(esc, hold));
+        assertEquals(see, offered(left, hold));
+        assertEquals(activity.getString(R.string.dock_button_lock), offered(ctrl, hold));
+        assertEquals("a modifier says it beside its hold", see, offered(ctrl, ControlBarView.HINT_ACTION));
+
+        // Asked for, the card stays until it is closed, and offers nothing that needs a finger.
+        assertTrue(provider.performAction(left, hold, null));
+        ShadowLooper.idleMainLooper(2 * DockHintCard.STAY_MS, TimeUnit.MILLISECONDS);
+        assertEquals(activity.getString(R.string.dock_hint_edit), String.valueOf(bar.hintForTest().row));
+        assertFalse(bar.hintForTest().holds);
+
+        assertTrue(provider.performAction(ctrl, ControlBarView.HINT_ACTION, null));
+        assertEquals(activity.getString(R.string.dock_hint_keep_on), String.valueOf(bar.hintForTest().row));
+        assertEquals("asking changes nothing", ExtraKeyModifiers.State.OFF, modifiers.state(SpecialButton.CTRL));
+        // The keyboard comes, and the Dock goes up on it: the card would be left by no button.
+        bar.setTyping(true);
+        assertNull(bar.hintForTest());
+        assertTrue(provider.performAction(ctrl, hold, null));
+        assertEquals(ExtraKeyModifiers.State.LOCKED, modifiers.state(SpecialButton.CTRL));
+        assertTrue("nothing was sent", sent.isEmpty());
+
+        // With nothing to act on, a modifier's hold can only say when it works.
+        target = false;
+        bar.onFrontChanged();
+        lay();
+        assertEquals(see, offered(ctrl, hold));
+        assertTrue(provider.performAction(ctrl, hold, null));
+        assertEquals(activity.getString(R.string.dock_hint_no_target), String.valueOf(bar.hintForTest().line));
+        assertFalse("its row is Edit Dock, not Keep it on", bar.hintForTest().locks);
     }
 
     private final class FakeDesktop implements ControlBar.Desktop {
