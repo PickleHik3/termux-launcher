@@ -371,6 +371,33 @@ public class CalendarWidgetTest {
         assertTrue("clipped views:\n" + String.join("\n", clips), clips.isEmpty());
     }
 
+    /**
+     * "in 50 min" stayed put on a card whose own design does not count down, though its place was
+     * taken by one that does; and in what every card says to a screen reader.
+     */
+    @Test public void howFarOffAnEventIsFollowsTheClock() {
+        long now = CalendarWidgetSupport.previewNow(ZoneId.systemDefault());
+        BuiltinWidgetServices services = new BuiltinWidgetServices(context, host);
+        try {
+            CalendarWidgetView low = laidOut(services, CalendarDesign.WEEK, true);
+            layOut(low, 245f, 56f);
+            assertTrue(texts(low), texts(low).contains("in 50 min"));
+            low.refresh(now + 10 * 60_000L);
+            layOut(low, 245f, 56f);
+            assertTrue(texts(low), texts(low).contains("in 40 min"));
+
+            for (CalendarDesign design : CalendarDesign.values()) {
+                CalendarWidgetView view = laidOut(services, design, true);
+                String before = String.valueOf(view.getContentDescription());
+                view.refresh(now + 10 * 60_000L);
+                String after = String.valueOf(view.getContentDescription());
+                assertEquals(design.name(), before.replace("in 50 min", "in 40 min"), after);
+            }
+        } finally {
+            services.destroy();
+        }
+    }
+
     // ----- checks ---------------------------------------------------------------------------
 
     private static void check(@NonNull Result result, @NonNull String what) {
@@ -635,14 +662,29 @@ public class CalendarWidgetTest {
 
     private static void layOut(@NonNull CalendarWidgetView view, @NonNull BuiltinWidgetSpan span) {
         view.setCells(span.columns, span.rows);
-        int w = (int) Math.ceil(span.widthDp * DENSITY);
-        int h = (int) Math.ceil(span.heightDp * DENSITY);
+        layOut(view, span.widthDp, span.heightDp);
+    }
+
+    private static void layOut(@NonNull CalendarWidgetView view, float widthDp, float heightDp) {
+        int w = (int) Math.ceil(widthDp * DENSITY);
+        int h = (int) Math.ceil(heightDp * DENSITY);
         // The plan's views are placed in the layout after the plan is made.
         for (int i = 0; i < 2; i++) {
             view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
             view.layout(0, 0, w, h);
         }
+    }
+
+    /** Every text the card draws, in one line. */
+    @NonNull private static String texts(@NonNull CalendarWidgetView view) {
+        StringBuilder out = new StringBuilder();
+        WidgetLayoutPlan plan = view.plan();
+        assertNotNull(plan);
+        for (Part part : plan.parts) {
+            if (part.text != null) out.append(part.text).append(" | ");
+        }
+        return out.toString();
     }
 
     @Nullable private static View find(@NonNull View root, @NonNull CharSequence description) {

@@ -101,18 +101,18 @@ final class CalendarWidgetSupport {
         }
     }
 
-    /** The calendar as {@code view} should draw it now: live, or the picker's sample day. */
+    /** The calendar as {@code view} should draw it at {@code now}: live, or the picker's sample day. */
     @NonNull static Day dayFor(@NonNull BuiltinWidgetView view,
-                               @NonNull BuiltinWidgetServices services) {
+                               @NonNull BuiltinWidgetServices services, long now) {
         Context context = view.getContext();
         if (view.isPreview()) {
             ZoneId zone = ZoneId.systemDefault();
-            return new Day(context, preview(context, view.style(), zone), previewNow(zone), true);
+            return new Day(context, preview(context, view.style(), zone), now, true);
         }
         CalendarEventsSource.Snapshot snapshot = CalendarEventsSource.of(services).snapshot();
         boolean permitted = snapshot.loaded ? snapshot.permitted
             : CalendarEventsSource.hasPermission(context);
-        return new Day(context, snapshot, System.currentTimeMillis(), permitted);
+        return new Day(context, snapshot, now, permitted);
     }
 
     @NonNull static CalendarWidgetFormats.Words words(@NonNull Context context) {

@@ -19,6 +19,7 @@ import com.termux.app.launcher.widget.builtin.WidgetLayoutPlan.Part;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -53,10 +54,7 @@ public class CalendarWidgetView extends BuiltinWidgetView {
         if (isStarted()) populate();
     };
     private final BuiltinWidgetServices.TickListener tick = () -> {
-        if (!isStarted()) return;
-        if (!signature(CalendarWidgetSupport.dayFor(this, services)).equals(shownSignature)) {
-            populate();
-        }
+        if (isStarted()) refresh(now());
     };
 
     public CalendarWidgetView(@NonNull Context context, @NonNull BuiltinWidgetServices services,
@@ -142,8 +140,8 @@ public class CalendarWidgetView extends BuiltinWidgetView {
         source.subscribe(services, sourceListener);
         services.addTickListener(tick);
         // The day may have turned, or an event ended, while the widget was away.
-        if (source.snapshot() != shown || !signature(CalendarWidgetSupport.dayFor(this, services))
-            .equals(shownSignature)) populate();
+        if (source.snapshot() != shown) populate();
+        else refresh(now());
     }
 
     @Override protected void onStop() {
@@ -170,13 +168,22 @@ public class CalendarWidgetView extends BuiltinWidgetView {
     // ----- drawing --------------------------------------------------------------------------
 
     /** Plans the current span again with the events as they are now. */
-    private void populate() {
-        shown = isPreview() ? null : CalendarEventsSource.of(services).snapshot();
-        draw(CalendarWidgetSupport.dayFor(this, services));
+    private void populate() { draw(CalendarWidgetSupport.dayFor(this, services, now())); }
+
+    /** Draws again if what the card shows, or says to a screen reader, is another thing at {@code now}. */
+    @VisibleForTesting void refresh(long now) {
+        CalendarWidgetSupport.Day day = CalendarWidgetSupport.dayFor(this, services, now);
+        if (!signature(day).equals(shownSignature)) draw(day);
+    }
+
+    private long now() {
+        return isPreview() ? CalendarWidgetSupport.previewNow(ZoneId.systemDefault())
+            : System.currentTimeMillis();
     }
 
     /** Draws {@code day}. */
     private void draw(@NonNull CalendarWidgetSupport.Day day) {
+        shown = isPreview() ? null : CalendarEventsSource.of(services).snapshot();
         FrameLayout frame = content();
         BuiltinWidgetSpan span = span();
         permitted = day.permitted;
@@ -287,7 +294,6 @@ public class CalendarWidgetView extends BuiltinWidgetView {
 
     /** Everything on the card that moves with the clock; a tick that leaves it alone draws nothing. */
     @NonNull private String signature(@NonNull CalendarWidgetSupport.Day day) {
-        boolean relative = design().countsDown();
         StringBuilder out = new StringBuilder();
         out.append(day.today).append('|').append(day.permitted).append(day.loaded)
             .append('|').append(day.todays.size());
@@ -295,12 +301,11 @@ public class CalendarWidgetView extends BuiltinWidgetView {
         for (CalendarEvent event : day.remaining) {
             if (count++ == CalendarLayoutPlanner.ROWS_MAX) break;
             out.append('|').append(event.id).append('@').append(event.startMs)
-                .append(day.slot(event));
-            if (relative) out.append(day.relative(event));
+                .append(day.slot(event)).append(day.relative(event));
         }
         if (day.remaining.isEmpty() && day.tomorrowFirst != null) {
             out.append("|t").append(day.tomorrowFirst.id).append('@')
-                .append(day.tomorrowFirst.startMs);
+                .append(day.tomorrowFirst.startMs).append(day.relative(day.tomorrowFirst));
         }
         return out.toString();
     }

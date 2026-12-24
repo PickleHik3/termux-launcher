@@ -66,7 +66,4 @@ enum CalendarDesign {
 
     /** Whether it marks the days that have events. */
     boolean marksDays() { return this == DOTS || this == WEEK || this == WEEKS || this == ALMANAC; }
-
-    /** Whether it says how far off an event is, which moves with the minute. */
-    boolean countsDown() { return this == NEXT || this == DAY; }
 }
