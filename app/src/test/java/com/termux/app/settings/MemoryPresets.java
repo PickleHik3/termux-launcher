@@ -13,6 +13,10 @@ public final class MemoryPresets implements EffectsPresetAdapter.Presets {
     @Nullable @Override public Level level() { return mLevel; }
     @Override public boolean offers(@NonNull Level level) { return true; }
     @Override public void pick(@NonNull Level level) { mLevel = level; }
-    @Override public void leaveLowMemory() { mLevel = Level.BALANCED; }
+    @Override public boolean leaveLowMemory() {
+        boolean left = mLevel == Level.LOW_MEMORY;
+        if (left) mLevel = Level.BALANCED;
+        return left;
+    }
     @Override public void reset() { mLevel = Level.BALANCED; }
 }

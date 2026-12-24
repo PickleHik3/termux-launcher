@@ -284,17 +284,19 @@ public final class EffectsPreset {
 
     /**
      * Puts back what Low memory replaced, but for what was changed by hand since, and forgets it.
-     * With no record only its mark goes.
+     * With no record only its mark goes. False when there was nothing of it to leave.
      */
-    public void leaveLowMemory() {
+    public boolean leaveLowMemory() {
         SharedPreferences store = mPrefs.getSharedPreferences();
-        if (store == null) return;
+        if (store == null) return false;
+        boolean left = mPrefs.isLowMemoryPresetEnabled() || !mPrefs.getLowMemoryPresetSnapshot().isEmpty();
         Record record = Record.read(mPrefs.getLowMemoryPresetSnapshot());
         SharedPreferences.Editor editor = store.edit();
         record.restore(editor, store.getAll());
         editor.apply();
         if (!mPrefs.getLowMemoryPresetSnapshot().isEmpty()) mPrefs.setLowMemoryPresetSnapshot(null);
         unmark();
+        return left;
     }
 
     private void wearLook() {
@@ -349,7 +351,7 @@ public final class EffectsPreset {
             if (stored.isEmpty()) return record;
             try {
                 JSONObject json = new JSONObject(stored);
-                boolean older = !json.has(VERSION);
+                boolean older = !json.has(VERSION), named = false, dressed = false;
                 JSONObject keys = older ? json : json.getJSONObject(KEYS);
                 for (Iterator<String> names = keys.keys(); names.hasNext(); ) {
                     String key = names.next();
@@ -367,6 +369,15 @@ public final class EffectsPreset {
                         held.look = each.optBoolean("look");
                     }
                     record.mHeld.put(key, held);
+                    named |= key.equals(StoredTrmxLookStore.KEY_LOOK);
+                    dressed |= older && key.startsWith(StoredTrmxLookStore.PREFIX);
+                }
+                if (dressed && !named) {
+                    // Frosted was worn already, so that build had no new name to record.
+                    Held look = new Held(encode(LOW_MEMORY_LOOK));
+                    look.written = look.before;
+                    look.look = true;
+                    record.mHeld.put(StoredTrmxLookStore.KEY_LOOK, look);
                 }
             } catch (JSONException e) {
                 record.mHeld.clear();

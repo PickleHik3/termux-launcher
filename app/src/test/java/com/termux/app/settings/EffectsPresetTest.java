@@ -16,6 +16,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
+import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -357,6 +358,37 @@ public class EffectsPresetTest {
 
             assertEquals(another ? "solid" : TrmxLooks.CLEAR, SheetLook.trmxLook(preferences).look());
         }
+    }
+
+    /** Frosted already worn, so that build's record says what the Look had of its own, not its name. */
+    @Test
+    public void aLookPutOnSinceIsNotMixedWithWhatFrostedHadOnAnOlderBuild() {
+        onLowMemorySinceAnOlderBuild();
+        String own = StoredTrmxLookStore.PREFIX + "own.dock.opacity";
+        preferences.setLowMemoryPresetSnapshot("{\"" + own + "\":[\"i\",70]}");
+        SheetLook.trmxLook(preferences).pick(TrmxLooks.CLEAR, true);
+
+        effects.pick(Level.BALANCED);
+
+        assertFalse(preferences.getSharedPreferences().contains(own));
+        assertEquals(TrmxLooks.CLEAR, SheetLook.trmxLook(preferences).look());
+    }
+
+    /** A script's old switch: off leaves Low memory even once a switch was flipped, and says it did. */
+    @Test
+    public void theOldSwitchTurnsOffWhatIsLeftOfLowMemory() {
+        preferences.setTerminalCursorTrailEnabled(true);
+        EffectsPresetAdapter adapter = new EffectsPresetAdapter(EffectsPresetAdapter.over(effects));
+        SettingDeclaration old = adapter.declaration("battery.low_memory_preset");
+        adapter.set(old, "true");
+        effects.byHand(REFRACTION, true);
+        preferences.setFancierGlassEnabled(true);
+
+        SettingsRegistry.Outcome off = adapter.set(old, "false");
+
+        assertTrue(preferences.isTerminalCursorTrailEnabled());
+        assertTrue(((SettingsRegistry.Change) off).changed());
+        assertFalse(((SettingsRegistry.Change) adapter.set(old, "false")).changed());
     }
 
     private Map<String, Object> stored() {

@@ -40,7 +40,8 @@ public final class EffectsPresetAdapter implements SettingAdapter {
         void pick(@NonNull Level level);
 
         /** Leaves Low memory, back to what it replaced. */
-        void leaveLowMemory();
+        /** False when there was nothing of it to leave. */
+        boolean leaveLowMemory();
 
         /** Back to what the phone starts on. */
         void reset();
@@ -75,7 +76,7 @@ public final class EffectsPresetAdapter implements SettingAdapter {
             @Nullable @Override public Level level() { return presets.level(); }
             @Override public boolean offers(@NonNull Level level) { return presets.offers(level); }
             @Override public void pick(@NonNull Level level) { presets.pick(level); }
-            @Override public void leaveLowMemory() { presets.leaveLowMemory(); }
+            @Override public boolean leaveLowMemory() { return presets.leaveLowMemory(); }
             @Override public void reset() { presets.reset(); }
         };
     }
@@ -121,9 +122,12 @@ public final class EffectsPresetAdapter implements SettingAdapter {
         if (refusal != null) return refusal;
         String old = get(declaration);
         String now = word(value);
-        // Off also puts back what Low memory left behind once a switch was flipped since.
-        if (declaration == LOW_MEMORY && now.equals("false")) mPresets.leaveLowMemory();
-        else if (!old.equals(now)) mPresets.pick(declaration == LOW_MEMORY ? Level.LOW_MEMORY : levelOf(now));
+        if (declaration == LOW_MEMORY && now.equals("false")) {
+            // What it left behind goes too once a switch was flipped since, and the screen has to follow.
+            if (mPresets.leaveLowMemory()) old = "true";
+        } else if (!old.equals(now)) {
+            mPresets.pick(declaration == LOW_MEMORY ? Level.LOW_MEMORY : levelOf(now));
+        }
         return new SettingsRegistry.Change(declaration, old, now);
     }
 
