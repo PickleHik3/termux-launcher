@@ -566,7 +566,7 @@ public final class StackOverviewModel {
 
     @NonNull
     private static CardFacts.Pane pane(boolean lit) {
-        return new CardFacts.Pane(false, lit, null);
+        return new CardFacts.Pane(lit);
     }
 
     private static boolean contains(@NonNull List<TilingPane> panes, long id) {

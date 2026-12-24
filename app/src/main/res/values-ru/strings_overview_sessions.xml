@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="overview_menu_new_session">Новый сеанс</string>
-    <string name="overview_sessions_of">Сеансы: %1$s</string>
-    <string name="overview_session_number">Сеанс %1$d</string>
-</resources>

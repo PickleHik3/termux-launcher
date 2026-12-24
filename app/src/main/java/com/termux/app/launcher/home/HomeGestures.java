@@ -189,6 +189,16 @@ public final class HomeGestures {
     }
 
     /**
+     * Whether two fingers that started {@code startSpan} apart and are now {@code span} apart
+     * have pinched in: closer by at least {@code commitPx} and by at least a quarter of the start.
+     */
+    public static boolean isPinchIn(float startSpan, float span, float commitPx) {
+        if (startSpan <= 0f) return false;
+        float closer = startSpan - span;
+        return closer >= commitPx && span <= startSpan * 0.75f;
+    }
+
+    /**
      * Which way a two-finger swipe went once its fingers lift: -1 up, 1 down, 0 neither (short of
      * {@code commitPx}, or more sideways than vertical). {@code dx} and {@code dy} are the
      * fingers' mean travel.

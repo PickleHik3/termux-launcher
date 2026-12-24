@@ -33,7 +33,6 @@ public final class Rest {
         public final boolean keyboardRemembered;
         public final boolean minimal;
         public final boolean homeAlwaysOn;
-        public final boolean overviewPreviewing;
         public final boolean inAppKeyboard;
         /** Read by Home: a restored Home float asks for the keyboard as the wall lands on Home. */
         public final boolean floatAsksKeyboard;
@@ -49,17 +48,15 @@ public final class Rest {
         public final boolean mouseMode;
 
         public Inputs(boolean keyboardRemembered, boolean minimal, boolean homeAlwaysOn,
-                      boolean overviewPreviewing, boolean inAppKeyboard) {
+                      boolean inAppKeyboard) {
             this(new Builder().keyboardRemembered(keyboardRemembered).minimal(minimal)
-                .homeAlwaysOn(homeAlwaysOn).overviewPreviewing(overviewPreviewing)
-                .inAppKeyboard(inAppKeyboard));
+                .homeAlwaysOn(homeAlwaysOn).inAppKeyboard(inAppKeyboard));
         }
 
         private Inputs(Builder b) {
             this.keyboardRemembered = b.keyboardRemembered;
             this.minimal = b.minimal;
             this.homeAlwaysOn = b.homeAlwaysOn;
-            this.overviewPreviewing = b.overviewPreviewing;
             this.inAppKeyboard = b.inAppKeyboard;
             this.floatAsksKeyboard = b.floatAsksKeyboard;
             this.floatFocused = b.floatFocused;
@@ -74,7 +71,6 @@ public final class Rest {
             private boolean keyboardRemembered;
             private boolean minimal;
             private boolean homeAlwaysOn;
-            private boolean overviewPreviewing;
             private boolean inAppKeyboard;
             private boolean floatAsksKeyboard;
             private boolean floatFocused;
@@ -86,7 +82,6 @@ public final class Rest {
             public Builder keyboardRemembered(boolean v) { keyboardRemembered = v; return this; }
             public Builder minimal(boolean v) { minimal = v; return this; }
             public Builder homeAlwaysOn(boolean v) { homeAlwaysOn = v; return this; }
-            public Builder overviewPreviewing(boolean v) { overviewPreviewing = v; return this; }
             public Builder inAppKeyboard(boolean v) { inAppKeyboard = v; return this; }
             public Builder floatAsksKeyboard(boolean v) { floatAsksKeyboard = v; return this; }
             public Builder floatFocused(boolean v) { floatFocused = v; return this; }
@@ -109,7 +104,6 @@ public final class Rest {
             return keyboardRemembered == other.keyboardRemembered
                 && minimal == other.minimal
                 && homeAlwaysOn == other.homeAlwaysOn
-                && overviewPreviewing == other.overviewPreviewing
                 && inAppKeyboard == other.inAppKeyboard
                 && floatAsksKeyboard == other.floatAsksKeyboard
                 && floatFocused == other.floatFocused
@@ -125,7 +119,6 @@ public final class Rest {
             h = h * 31 + (keyboardRemembered ? 1 : 0);
             h = h * 31 + (minimal ? 1 : 0);
             h = h * 31 + (homeAlwaysOn ? 1 : 0);
-            h = h * 31 + (overviewPreviewing ? 1 : 0);
             h = h * 31 + (inAppKeyboard ? 1 : 0);
             h = h * 31 + (floatAsksKeyboard ? 1 : 0);
             h = h * 31 + (floatFocused ? 1 : 0);
@@ -142,7 +135,6 @@ public final class Rest {
             return "Inputs{keyboardRemembered=" + keyboardRemembered
                 + ", minimal=" + minimal
                 + ", homeAlwaysOn=" + homeAlwaysOn
-                + ", overviewPreviewing=" + overviewPreviewing
                 + ", inAppKeyboard=" + inAppKeyboard
                 + ", floatAsksKeyboard=" + floatAsksKeyboard
                 + ", floatFocused=" + floatFocused

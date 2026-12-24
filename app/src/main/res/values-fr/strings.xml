@@ -477,9 +477,6 @@
     <string name="launcher_media_play">Lecture</string>
     <string name="launcher_media_pause">Pause</string>
     <string name="page_switch_home">Accueil</string>
-    <string name="page_switch_terminal">Terminal</string>
-    <string name="page_switch_assistant">Assistant</string>
-    <string name="page_switch_display">Display</string>
     <string name="launcher_media_next">Suivant</string>
     <string name="launcher_media_previous">Précédent</string>
     <string name="termux_x11_app_display_failed">L’affichage n’a pas démarré, l’appli n’a donc pas pu s’ouvrir.</string>

@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="overview_menu_new_session">Nouvelle session</string>
-    <string name="overview_sessions_of">Sessions de %1$s</string>
-    <string name="overview_session_number">Session %1$d</string>
-</resources>

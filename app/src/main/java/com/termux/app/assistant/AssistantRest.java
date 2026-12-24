@@ -11,13 +11,12 @@ public final class AssistantRest {
     private AssistantRest() {}
 
     /**
-     * The keyboard is up unless the overview is previewing the page, or its remembered keyboard is
-     * down or minimal mode puts it away. With the launcher's keyboard off the phone's is the only
-     * one. The bar shows its own set and the chips show; the page wears the Terminal's look.
+     * The keyboard is up unless its remembered keyboard is down or minimal mode puts it away. With
+     * the launcher's keyboard off the phone's is the only one. The bar shows its own set and the chips show; the page wears the Terminal's look.
      */
     @NonNull
     public static Rest of(@NonNull Rest.Inputs in) {
-        boolean keyboardUp = !in.overviewPreviewing && in.keyboardRemembered && !in.minimal;
+        boolean keyboardUp = in.keyboardRemembered && !in.minimal;
         return new Rest(keyboardUp, PageKind.ASSISTANT, !in.inAppKeyboard,
             PageKind.TERMINAL);
     }

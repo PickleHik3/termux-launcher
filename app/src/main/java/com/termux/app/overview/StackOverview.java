@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.chrome.OverlayRegistry;
 import com.termux.app.launcher.popup.AnchoredMenu;
 import com.termux.app.launcher.popup.AnchoredMenuTheme;
 import com.termux.app.launcher.popup.AppMenuCard;
@@ -17,7 +18,6 @@ import com.termux.app.launcher.popup.MenuRowFactory;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.wall.PageCardMenuPolicy;
-import com.termux.app.wall.PageOverviewPolicy;
 import com.termux.app.window.WindowLayer;
 import com.termux.app.window.WindowLayers;
 
@@ -27,15 +27,15 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Overview (#430): {@link OverviewController} hands its opening, closing and
- * Back here once {@link OverviewController#setStack} is given one, and the wall's Overview is
- * left as it was. It puts {@link StackOverviewView} on the sheets layer with the pages and chrome
- * hidden under it ({@link LayersUnderOverview}); the pages layer (the tiling desktop and the control
- * bar) stays drawn under the sheet, which stands clear of the bar ({@link #keepBar}),
- * reads the rows from the stack each time it opens or something moved, and carries out what a tap or
- * a drop asks through its {@link Host}.
+ * Overview (#430), the launcher's only one: every door opens it here (the place badge, the Dock's
+ * button, leader+Tab, a pinch on Home), and it is the overlay that Back, a home
+ * press and the lifecycle drops reach. It puts {@link StackOverviewView} on the sheets layer with
+ * the chrome hidden under it ({@link LayersUnderOverview}); the pages layer (the tiling desktop and
+ * the control bar) stays drawn under the sheet, which stands clear of the bar ({@link #keepBar}).
+ * It reads the rows from the stack each time it opens or something moved, and carries out what a tap
+ * or a drop asks through its {@link Host}.
  */
-public final class StackOverview {
+public final class StackOverview implements OverlayRegistry.Overlay {
 
     /** What Home page cards' menu asks, by the page's index from 0. */
     public interface PageMenu {
@@ -72,7 +72,6 @@ public final class StackOverview {
         void closeWorkspace(int number, @NonNull Runnable closed);
     }
 
-    /** The tiling desktop and the launcher, as Overview reads and asks them. */
     /** Where the places stand, as Overview lays its lines ({@link com.termux.app.tiling.PlaceMap}), and the AI page. */
     public interface Places {
         /** Where Workspaces stand from Home. */
@@ -112,6 +111,7 @@ public final class StackOverview {
         void setOpenAtStart(@NonNull String name, boolean on, @NonNull Runnable onChanged);
     }
 
+    /** The tiling desktop and the launcher, as Overview reads and asks them. */
     public interface Host extends PageMenu, WorkspaceMenu, SavedShelf {
         /** A copy of the stack as it stands now. */
         @NonNull TilingStack stack();
@@ -151,14 +151,19 @@ public final class StackOverview {
     }
 
     @NonNull private final Activity mActivity;
-    @NonNull private final Host mHost;
+    /** Null until {@link #attach}; never while Overview is up. */
+    private Host mHost;
     @NonNull private final LayersUnderOverview mUnder = new LayersUnderOverview();
     @Nullable private StackOverviewView mView;
     @Nullable private StackOverviewModel mModel;
-    @Nullable private Runnable mOnClosed;
 
-    public StackOverview(@NonNull Activity activity, @NonNull Host host) {
+    /** Overview is registered before the desktop is built: it opens nothing until {@link #attach}. */
+    public StackOverview(@NonNull Activity activity) {
         mActivity = activity;
+    }
+
+    /** The desktop is there: Overview can open, over what {@code host} answers. */
+    public void attach(@NonNull Host host) {
         mHost = host;
     }
 
@@ -175,11 +180,6 @@ public final class StackOverview {
         mTakeOnOpen = takeOnOpen;
     }
 
-    /** Runs each time Overview closes, whichever way. */
-    public void setOnClosed(@Nullable Runnable onClosed) {
-        mOnClosed = onClosed;
-    }
-
     /**
      * Who is told when Overview has opened and when it has closed, whichever way: the keyboard's
      * typing claim is asked again then ({@link #keyInterceptor} owns it while it is up).
@@ -189,16 +189,6 @@ public final class StackOverview {
     }
 
     @Nullable private Runnable mOnClaimChanged;
-
-    /**
-     * What closes Overview from a tap on its backdrop or Esc: the controller's Back, which also
-     * runs a Settings return. Null closes it plainly.
-     */
-    public void setBackHandler(@Nullable Runnable backHandler) {
-        mBackHandler = backHandler;
-    }
-
-    @Nullable private Runnable mBackHandler;
 
     /**
      * A key aimed at Overview while it is up (a hardware keyboard with another view holding the
@@ -302,9 +292,50 @@ public final class StackOverview {
         return room;
     }
 
-    public boolean isOpen() {
+    @Override public boolean isOpen() {
         return mView != null;
     }
+
+    /** Opens Overview, or closes it when it is up. */
+    public void toggle() {
+        if (isOpen()) close();
+        else open();
+    }
+
+    @Override public boolean onBack() {
+        if (!isOpen()) return false;
+        close();
+        return true;
+    }
+
+    @Override public void closeImmediately(@NonNull OverlayRegistry.CloseReason reason) {
+        close();
+    }
+
+    /**
+     * Overview's keys when another view holds the focus and the key chain reaches the overlays: it
+     * spends them while it is up. Back is not handled here (the registry's Back route closes it,
+     * and swallows the release).
+     */
+    @NonNull
+    public OverlayRegistry.TypedOverlay keys() {
+        return mKeys;
+    }
+
+    @NonNull private final OverlayRegistry.TypedOverlay mKeys = new OverlayRegistry.TypedOverlay() {
+        @Override public boolean onBack() { return false; }
+        @Override public boolean isOpen() { return StackOverview.this.isOpen(); }
+        @Override public boolean onKeyDown(int keyCode, @NonNull android.view.KeyEvent event) {
+            return handleKey(keyCode, event);
+        }
+        @Override public boolean onCodePoint(int codePoint, boolean ctrlDown) {
+            // A system IME's text has no use here: spent, never typed behind the sheet.
+            return StackOverview.this.isOpen();
+        }
+        @Override public boolean swallowsKeyUp() { return StackOverview.this.isOpen(); }
+        @Override public void closeImmediately(@NonNull OverlayRegistry.CloseReason reason) { }
+        @Override public void exitViews(@NonNull List<View> out) { }
+    };
 
     /**
      * A finger went down where a tap opens Overview: the sheet is built and the panes on screen
@@ -312,7 +343,7 @@ public final class StackOverview {
      * nothing lets both go.
      */
     public void prepareOpen() {
-        if (mView != null || mReady != null) return;
+        if (mHost == null || mView != null || mReady != null) return;
         mTakeOnOpen.run();
         mHost.savedWorkspaces(this::savedRead);
         mReadying.start(() -> {
@@ -368,9 +399,9 @@ public final class StackOverview {
         return key.append(model.lines()).toString();
     }
 
-    /** Opens Overview over the place in front; nothing when it is up. */
+    /** Opens Overview over the place in front; nothing when it is up, or before the desktop is there. */
     public void open() {
-        if (mView != null) return;
+        if (mHost == null || mView != null) return;
         // Before the sheet covers them: the panes on screen are photographed as they stand.
         mTakeOnOpen.run();
         mModel = read();
@@ -397,8 +428,8 @@ public final class StackOverview {
         // prototype shows them; Overview writes no alpha there, so the desktop's own fade stays the
         // one writer of its alpha (ADR 0028). The chrome layer goes under it as before.
         View chrome = WindowLayers.host(mActivity, WindowLayer.CHROME);
-        if (motion == null) mUnder.hide(null, chrome);
-        else mUnder.fadeAway(null, chrome, motion.enterAlphaMs);
+        if (motion == null) mUnder.hide(chrome);
+        else mUnder.fadeAway(chrome, motion.enterAlphaMs);
         view.requestFocus();
         readSaved();
         if (mOnClaimChanged != null) mOnClaimChanged.run();
@@ -499,7 +530,7 @@ public final class StackOverview {
         if (shown != null) shown.dismiss();
     }
 
-    /** The menu card's inks: the sheets' surface, opaque, as the classic Overview's hold menus. */
+    /** The menu card's inks: the sheets' surface, opaque, as the launcher's other hold menus. */
     @NonNull
     private AnchoredMenuTheme menuTheme() {
         final int ink = com.termux.app.material.M3.onSurface(mActivity);
@@ -510,11 +541,10 @@ public final class StackOverview {
         };
     }
 
-    /** The rows Home page {@code page} has, by the same rule the classic Overview's page cards use. */
+    /** The rows Home page {@code page} has ({@link PageCardMenuPolicy}). */
     @NonNull
     private List<PageCardMenuPolicy.Action> pageActions(int page) {
-        return PageCardMenuPolicy.actions(PageOverviewPolicy.Kind.HOME_PAGE, !mHost.offersHome(Place.home(page)),
-            mHomePages, false);
+        return PageCardMenuPolicy.actions(!mHost.offersHome(Place.home(page)), mHomePages);
     }
 
     /** A held Home page's menu: Set as home, Rename and Remove, as its rule offers them. */
@@ -803,17 +833,16 @@ public final class StackOverview {
         com.termux.app.chrome.GlassMotion motion = sheetMotion();
         if (view.leave(motion)) mUnder.fadeBack(motion.exitAlphaMs);
         else mUnder.restore();
-        if (mOnClosed != null) mOnClosed.run();
         if (mOnClaimChanged != null) mOnClaimChanged.run();
     }
 
     /** The view the Home exit fades with the others; none when closed. */
-    public void exitViews(@NonNull List<View> out) {
+    @Override public void exitViews(@NonNull List<View> out) {
         if (mView != null) out.add(mView);
     }
 
     /** The Home exit started: the fade reveals the place the press lands on, not the bare ground. */
-    public void exitStarted() {
+    @Override public void exitStarted(long durationMs) {
         mUnder.restore();
     }
 
@@ -886,9 +915,7 @@ public final class StackOverview {
         }
 
         @Override public void onDismiss() {
-            Runnable back = mBackHandler;
-            if (back != null) back.run();
-            else close();
+            close();
         }
 
         @Override public void onEdit() {

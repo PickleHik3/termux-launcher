@@ -35,10 +35,7 @@
     <string name="home_actions_locked_note">Layout travado. Destrave para adicionar ou mudar itens do Início.</string>
     <string name="home_layout_locked_refusal">O Início está travado. Toque em um ponto vazio e segure para destravar.</string>
     <string name="home_layout_locked_refusal_editing">O Início está travado. Destrave em Configurações › Início.</string>
-    <string name="settings_home_edit_pages_title">Visão geral</string>
-    <string name="settings_home_edit_pages_summary">Veja, reordene, adicione ou remova páginas e Workspaces</string>
     <string name="home_actions_edit_widgets">Editar widgets</string>
-    <string name="page_overview_assistant_removed">Página do Assistente removida. Seus chats foram mantidos.</string>
     <string name="assistant_page_added">Página do Assistente adicionada</string>
     <string name="tai_chats_category_title">Chats</string>
     <string name="tai_delete_all_chats_title">Excluir todos os chats</string>
@@ -55,7 +52,6 @@
         <item quantity="other">Todos os %d chats são removidos deste celular. Isso não pode ser desfeito.</item>
     </plurals>
     <string name="tai_delete_all_chats_confirm">Excluir tudo</string>
-    <string name="page_overview_page_removed">Página %1$d removida</string>
     <string name="page_overview_undo">Desfazer</string>
     <string name="page_overview_menu_set_home">Definir como inicial</string>
     <string name="page_overview_menu_rename">Renomear</string>
@@ -63,6 +59,5 @@
     <string name="page_overview_rename_title">Renomear página</string>
     <string name="page_overview_rename_confirm">Renomear</string>
     <string name="home_pages_editor_remove_pending">Um widget ainda está sendo adicionado a esta página</string>
-    <string name="settings_home_edit_pages_locked">Destrave o layout do Início para editar páginas</string>
     <string name="settings_home_folder_density_title">Densidade das pastas</string>
 </resources>

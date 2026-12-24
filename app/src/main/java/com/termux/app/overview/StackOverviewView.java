@@ -1317,7 +1317,7 @@ final class StackOverviewView extends FrameLayout {
             });
     }
 
-    /** The label of a Home page's menu row; the strings the classic Overview's page menu uses. */
+    /** The label of a Home page's menu row; set as home, rename or remove. */
     static int pageActionLabel(@NonNull PageCardMenuPolicy.Action action) {
         switch (action) {
             case SET_HOME: return R.string.page_overview_menu_set_home;

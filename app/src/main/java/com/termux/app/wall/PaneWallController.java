@@ -497,8 +497,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     }
 
     /**
-     * True while the wall itself moves: its slide to another page, a border drag and Overview's
-     * settle. A finger swipe between Home pages is not covered: Home's own pager
+     * True while the wall itself moves: its slide to another page and a border drag. A finger swipe between Home pages is not covered: Home's own pager
      * ({@code WidgetPaneView}) turns it and the wall stays at rest.
      */
     public boolean isTurning() {
@@ -525,27 +524,6 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         }
         mHome.show(index);
         return goTo(PageKind.HOME, animate);
-    }
-
-    /**
-     * The swipe from Overview back to the first page starts (#356): the wall lands on its first
-     * page at once, whichever page Overview was opened from,
-     * and stands it one width right, under Overview, for the finger to bring in. False when the
-     * wall is moving or has no Overview before it.
-     */
-    public boolean beginOverviewReturn() {
-        if (mWall.isMoving() || !mWall.areGesturesEnabled()) return false;
-        goToFirstPageNow();
-        return mWall.beginOverviewReturn();
-    }
-
-    /** Lands on the wall's first page with no slide. */
-    private void goToFirstPageNow() {
-        java.util.List<PaneWallLayout.Cell> cells = mWall.cells();
-        if (cells.isEmpty()) return;
-        PaneWallLayout.Cell first = cells.get(0);
-        if (first.kind == PageKind.HOME) goToHomePage(0, false, true);
-        else goToPage(first.pageId, false);
     }
 
     /**
@@ -596,12 +574,11 @@ public final class PaneWallController implements PaneWallLayout.Listener {
                     && (mWall.neighbourId(1) != PaneWallLayout.NO_PAGE
                         || mFacts.canPassPastEnd(PageKind.HOME, 1));
             }
-            // Backward from Home 1 is the AI page, or Overview, which stands before the first page (#356).
+            // Backward from Home 1 is the AI page.
             @Override public boolean canLeaveBackward() {
                 return mWall.currentPage() == PageKind.HOME && !mWall.isMoving()
                     && mWall.areGesturesEnabled()
-                    && (mWall.neighbourId(-1) != PaneWallLayout.NO_PAGE
-                        || mWall.overviewBefore());
+                    && mWall.neighbourId(-1) != PaneWallLayout.NO_PAGE;
             }
             @Override public void begin() {
                 mWall.beginPlainDrag();

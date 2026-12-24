@@ -245,7 +245,7 @@ answers HTTP 409 `no_split` and a floating one HTTP 409 `pane_not_tiled`.
 pane (a web browser) says when one took or lost focus, and the launcher's keyboard follows, as it
 does for a text field in a Linux app. It works on any pane, owned or not, because it only moves the
 keyboard, and only for the pane that is focused and on screen: a pane on another Workspace or page,
-or one hidden behind Overview or a Linux window, answers `none`. `focused: true` raises the
+or one hidden behind a Linux window, answers `none`. `focused: true` raises the
 keyboard (`raised`) when "Auto keyboard" is on and the keyboard is not already up. `focused: false`
 lowers it (`lowered`) one main-thread turn later, only if a field raised it and nobody raised or
 lowered it by hand since, so a blur followed at once by a focus does not flicker. Focus moving to

@@ -105,10 +105,10 @@ public final class WallParallax {
     /**
      * How far the wall would have slid to move the wallpaper {@code gapPx}, in px of the wall's
      * own travel: the gap in pages ({@link #offsetPx} spreads {@code sparePx} over
-     * {@code rowCount - 1} steps) times a page's width. Edit pages holds the wallpaper still while
-     * the wall jumps from card to card under it; when it lets go the wallpaper settles the rest
-     * of the way on a page's spring ({@link SettleSpring#page}) over this distance, so it moves
-     * as it would had the wall slid there. 0 while nothing pans.
+     * {@code rowCount - 1} steps) times a page's width. When the wall's row has
+     * changed length, the wallpaper settles the rest of the way on a page's spring
+     * ({@link SettleSpring#page}) over this distance, so it moves as it would had the wall slid
+     * there. 0 while nothing pans.
      */
     public static float settleTravelPx(float gapPx, int rowCount, int sparePx, int pageWidthPx) {
         if (sparePx <= 0 || rowCount <= 1 || pageWidthPx <= 0) return 0f;

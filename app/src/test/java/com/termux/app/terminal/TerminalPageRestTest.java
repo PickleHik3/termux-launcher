@@ -12,18 +12,17 @@ public class TerminalPageRestTest {
 
     @Test
     public void everyInputCombinationMatchesToday() {
-        for (int bits = 0; bits < 32; bits++) {
+        for (int bits = 0; bits < 16; bits++) {
             boolean remembered = (bits & 1) != 0;
             boolean minimal = (bits & 2) != 0;
             boolean alwaysOn = (bits & 4) != 0;
-            boolean previewing = (bits & 8) != 0;
-            boolean inApp = (bits & 16) != 0;
+            boolean inApp = (bits & 8) != 0;
             Rest.Inputs in = new Rest.Inputs.Builder().keyboardRemembered(remembered)
-                .minimal(minimal).homeAlwaysOn(alwaysOn).overviewPreviewing(previewing)
+                .minimal(minimal).homeAlwaysOn(alwaysOn)
                 .inAppKeyboard(inApp).build();
             Rest rest = TerminalRest.of(in);
             String at = in.toString();
-            assertEquals(at, !previewing && PlaceKeyboard.keyboardOnEnter(
+            assertEquals(at, PlaceKeyboard.keyboardOnEnter(
                 PageKind.TERMINAL, remembered, minimal, alwaysOn), rest.keyboardUp);
             assertEquals(at, PageKind.TERMINAL, rest.keys);
             assertEquals(at, !inApp, rest.systemIme);
