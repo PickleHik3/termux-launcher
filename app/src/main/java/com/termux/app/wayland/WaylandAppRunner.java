@@ -673,7 +673,7 @@ public final class WaylandAppRunner {
      */
     public void setWaylandChosen(boolean chosen) {
         waylandChosen = chosen;
-        if (WaylandSocketPolicy.ownsSocket(com.termux.BuildConfig.WAYLAND_DISPLAY)) {
+        if (WaylandSocketPolicy.ownsSocket(com.termux.app.wayland.WaylandSupport.available())) {
             // A host an earlier launcher process left running holds its Linux apps: listen to it
             // now, so they are known again (their apps, scales, a desktop) before any tap.
             if (!bound && hostProcessRunning()) connect();
@@ -684,7 +684,7 @@ public final class WaylandAppRunner {
     }
 
     private static boolean owned() {
-        return WaylandSocketPolicy.ownsSocket(com.termux.BuildConfig.WAYLAND_DISPLAY);
+        return WaylandSocketPolicy.ownsSocket(com.termux.app.wayland.WaylandSupport.available());
     }
 
     /** The socket for the host to take over, or null for it to bind the path itself. */

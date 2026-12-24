@@ -8,11 +8,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
-import com.termux.BuildConfig;
 import com.termux.app.wayland.LinuxDisplayBackend;
 import com.termux.app.wayland.LinuxWindowsEnv;
 import com.termux.app.wayland.WaylandAppRunner;
 import com.termux.app.wayland.WaylandDesktopServer;
+import com.termux.app.wayland.WaylandSupport;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -820,7 +820,7 @@ public final class X11LinuxAppRunner {
 
     /** {@link #runUnderWayland(LinuxAppCatalog.LinuxApp)}; {@code newWindow} never goes to an open window instead. */
     public boolean runUnderWayland(@NonNull LinuxAppCatalog.LinuxApp app, boolean newWindow) {
-        LinuxDisplayBackend backend = LinuxDisplayBackend.forApp(BuildConfig.WAYLAND_DISPLAY,
+        LinuxDisplayBackend backend = LinuxDisplayBackend.forApp(WaylandSupport.available(),
             LinuxDisplayBackend.current(context), appSettings.display(app.id), app.session,
             isWaylandDesktop(app), app.container.kind == ProotDistro.Container.Kind.DISTRO);
         if (backend != LinuxDisplayBackend.WAYLAND) return false;

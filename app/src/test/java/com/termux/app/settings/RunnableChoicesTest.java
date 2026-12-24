@@ -31,13 +31,13 @@ public class RunnableChoicesTest {
         SettingsRegistry registry = registry(false, true);
         SettingsRegistry.Refusal refusal = registry.check(SettingDeclarations.LINUX_DISPLAY_SERVER.id, "wayland");
         assertNotNull(refusal);
-        assertEquals("linux.display_server can only be x11: this version has no Wayland display",
+        assertEquals("linux.display_server can only be x11: Wayland Display does not run on this phone",
             refusal.reason);
         assertEquals("x11", refusal.allowed);
         assertNotNull(registry.set(SettingDeclarations.LINUX_DISPLAY_SERVER.id, "wayland").refusal());
         assertEquals("x11", registry.get(SettingDeclarations.LINUX_DISPLAY_SERVER.id));
         assertNull(registry.check(SettingDeclarations.LINUX_DISPLAY_SERVER.id, "x11"));
-        assertEquals("[line 1: linux.display_server can only be x11: this version has no Wayland display]",
+        assertEquals("[line 1: linux.display_server can only be x11: Wayland Display does not run on this phone]",
             SettingsFile.check("linux.display_server = wayland", registry).errors.toString());
     }
 

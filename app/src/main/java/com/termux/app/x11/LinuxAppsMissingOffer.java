@@ -119,7 +119,7 @@ public final class LinuxAppsMissingOffer {
      */
     @MainThread
     public static void watchDisplayChoice(@NonNull Context context) {
-        if (!com.termux.BuildConfig.WAYLAND_DISPLAY || sDisplayWatch != null) return;
+        if (!com.termux.app.wayland.WaylandSupport.available() || sDisplayWatch != null) return;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(app);

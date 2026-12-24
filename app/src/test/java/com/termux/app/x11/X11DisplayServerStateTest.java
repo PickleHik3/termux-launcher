@@ -48,6 +48,8 @@ public class X11DisplayServerStateTest {
     @Before public void freshProcess() {
         X11DisplayServerState.resetForTest();
         X11DisplayReceiver.takeAnnouncement();
+        // An activity another test left undestroyed would take the announcement.
+        X11DisplayReceiver.setUnclaimedListener(null);
     }
 
     @After public void clearProcessState() {

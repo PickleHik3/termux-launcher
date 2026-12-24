@@ -316,7 +316,7 @@ public final class DesktopCatalogue {
     /** The entries this build offers. */
     @NonNull
     public static List<Desktop> offered() {
-        return offered(WAYLAND_DESKTOPS_OFFERED, com.termux.BuildConfig.WAYLAND_DISPLAY);
+        return offered(WAYLAND_DESKTOPS_OFFERED, com.termux.app.wayland.WaylandSupport.available());
     }
 
     /**

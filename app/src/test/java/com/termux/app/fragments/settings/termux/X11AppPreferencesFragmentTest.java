@@ -35,7 +35,7 @@ import org.robolectric.shadows.ShadowLooper;
  * without an app it shows nothing and leaves.
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+@Config(sdk = Build.VERSION_CODES.Q, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class X11AppPreferencesFragmentTest {
     private static final String ID = "firefox";

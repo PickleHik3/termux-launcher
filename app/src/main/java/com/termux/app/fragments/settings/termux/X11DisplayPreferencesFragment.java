@@ -112,14 +112,14 @@ public class X11DisplayPreferencesFragment extends MaterialPreferenceFragment {
         TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND;
 
     /**
-     * Display: X11 Display or Wayland Display, offered only in a build with the Wayland host.
+     * Display: X11 Display or Wayland Display, offered only where Wayland Display runs.
      * Going back to X11 Display stops the Wayland host at once, and its apps with it.
      */
     private void setUpDisplayBackend() {
         Preference backend = findPreference(KEY_DISPLAY_BACKEND);
         Preference hint = findPreference(KEY_DISPLAY_BACKEND + "_hint");
         if (backend == null) return;
-        if (!com.termux.BuildConfig.WAYLAND_DISPLAY) {
+        if (!com.termux.app.wayland.WaylandSupport.available()) {
             backend.setVisible(false);
             if (hint != null) hint.setVisible(false);
             return;

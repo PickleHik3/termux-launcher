@@ -353,7 +353,8 @@ longer on a charge.
 | Mali and other chips | **Phone's OpenGL, compatible** | The same | Tested by the graphics benchmark on your phone and marked the same way where it works |
 
 **Set up Linux apps** gets you there. Its Install step offers **Wayland Display** (recommended) or
-**X11 Display**, and installs what the one you choose needs. When you tap **Done** on the last step you
+**X11 Display**, and installs what the one you choose needs. On Android 9 and older only
+**X11 Display** is available. When you tap **Done** on the last step you
 land on the home screen, where a short graphics check runs and, on a phone where a way proves itself,
 sets it as your graphics pick (if it was on **Automatic**) and tells you; **Choose graphics** is still
 there for a manual pick. Running **Set up Linux apps** again later does the same, so it is also the way

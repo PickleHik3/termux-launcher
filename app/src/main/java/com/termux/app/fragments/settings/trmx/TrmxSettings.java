@@ -63,7 +63,7 @@ public final class TrmxSettings {
     static boolean has(@NonNull Context context, @NonNull TrmxSettingsTree.Need need) {
         switch (need) {
             case X11_SERVER: return com.termux.app.x11.X11ServerSupport.isAvailable(context);
-            case WAYLAND: return com.termux.BuildConfig.WAYLAND_DISPLAY;
+            case WAYLAND: return com.termux.app.wayland.WaylandSupport.available();
             case TERMINAL_ENGINE: return com.termux.terminal.TerminalEngine.isAvailable();
             default: return true;
         }

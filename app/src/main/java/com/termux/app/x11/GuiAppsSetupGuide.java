@@ -313,7 +313,7 @@ public final class GuiAppsSetupGuide {
     public static com.termux.app.wayland.LinuxDisplayBackend chosenDisplay(@NonNull Context context) {
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences launcher =
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
-        return chosenDisplay(com.termux.BuildConfig.WAYLAND_DISPLAY, displayStored(context),
+        return chosenDisplay(com.termux.app.wayland.WaylandSupport.available(), displayStored(context),
             launcher == null ? null : launcher.getLinuxDisplayBackend());
     }
 
@@ -397,7 +397,7 @@ public final class GuiAppsSetupGuide {
         String command = command(prefs, edition, installed, display, user, password);
         if (command == null) return null;
         // An untouched default (Wayland Display, recommended) is stored now.
-        if (com.termux.BuildConfig.WAYLAND_DISPLAY && !displayStored(context)) chooseDisplay(context, display);
+        if (com.termux.app.wayland.WaylandSupport.available() && !displayStored(context)) chooseDisplay(context, display);
         asked(prefs, edition, display);
         // Starting the setup answers the Display place's offer, so the place stops making it.
         try {

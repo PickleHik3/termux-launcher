@@ -21,7 +21,7 @@ import java.util.Set;
 
 /** F1's index: every screen of the tree and its rows, ranked with the searched-from section first. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+@Config(sdk = Build.VERSION_CODES.Q, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class SettingsSearchIndexTest {
 
