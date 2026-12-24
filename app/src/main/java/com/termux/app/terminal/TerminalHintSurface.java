@@ -76,24 +76,6 @@ public final class TerminalHintSurface {
     }
 
     /**
-     * @param topStartRadiusPx the terminal's own radius where the hint's leading top corner sits on
-     *     it, or 0 where the hint hangs clear of that corner.
-     * @param topEndRadiusPx the same for the trailing top corner.
-     * @param free where the hint leaves the terminal's edge, from
-     *     {@link #freeCornerRadiusPx}.
-     */
-    @NonNull
-    public static GradientDrawable background(@NonNull Context context, float topStartRadiusPx,
-                                              float topEndRadiusPx, float free) {
-        // top-left, top-right, bottom-right, bottom-left (x and y per corner)
-        return shape(context, SURFACE_ALPHA, new float[]{
-            topStartRadiusPx, topStartRadiusPx,
-            topEndRadiusPx, topEndRadiusPx,
-            free, free,
-            free, free});
-    }
-
-    /**
      * The same dress for a panel that rises from the terminal's <em>bottom</em> edge — the Terminal
      * prompts and the scrollback search bar — so the whole family reads as part of the terminal
      * window wherever it arrives from. The corners are simply the other way up: the terminal's own

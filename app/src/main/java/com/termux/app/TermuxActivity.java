@@ -2848,24 +2848,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mVoiceCardEdit.onWindowTouch(ev.getActionMasked(), ev.getRawX(), ev.getRawY());
         if (mScene != null) mScene.onWindowTouch(ev);
         if (!mAzTabTouch) feedTerminalPlank(ev);
-        if (!mAzTabTouch && touchBeganOverTerminal(ev))
-            mKeybindHintPresenter.onTerminalTouch(ev);
-        notifyKeybindHintPanelTouch(ev);
         return super.dispatchTouchEvent(ev);
-    }
-
-    /**
-     * Whether this touch is a tap on the terminal itself. The hint presenter reads such a tap
-     * while its strip is up as "the user has moved on from the chord", so a tap anywhere else must
-     * never reach it: every touch used to, and the in-app keyboard's Shift cap joining a latched
-     * Ctrl+Alt took the strip down and marked the chord spent, so letting Shift go again brought
-     * nothing back. The keyboard is ruled out on its own as well, since the floating keyboard sits
-     * over the terminal's bounds.
-     */
-    private boolean touchBeganOverTerminal(@NonNull MotionEvent ev) {
-        if (ev.getActionMasked() != MotionEvent.ACTION_DOWN) return false;
-        if (!viewContainsScreenPoint(hotView(R.id.terminal_surface_host), ev)) return false;
-        return !viewContainsScreenPoint(hotView(R.id.inapp_keyboard_container), ev);
     }
 
     private static boolean viewContainsScreenPoint(@Nullable View view, @NonNull MotionEvent ev) {
@@ -8737,10 +8720,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mChrome.ledger().markKeyboardStale();
             }
 
-            @Override public void onKeyboardClosed() {
-                mKeybindHintPresenter.hideAfterLinger();
-            }
-
             @Override public void requestApplyInsets() {
                 View content = findViewById(android.R.id.content);
                 if (content != null)
@@ -9355,7 +9334,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         azEngine().stopAzEdgePagingLoop();
         azEngine().cancelAzOverflowRefresh();
         if (mShellWatch != null) mShellWatch.stop();
-        mKeybindHintPresenter.hideNow(false);
         if (mStatsController != null) mStatsController.stop();
         if (mIsInvalidState)
             return;
@@ -13744,133 +13722,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     // ------------------------------------------------------------------ keybind hint popup
 
-    /**
-     * The keybind hint surfaces — lit caps on the in-app keyboard, the strip in the A-Z row's slot,
-     * the full grouped table behind {@code ?} — all live in
-     * {@link com.termux.app.terminal.keybind.KeybindHintPresenter}. The activity only lends it its
-     * view tree, its dress, this card host and a place to post delayed work.
-     */
-    private final com.termux.app.terminal.keybind.KeybindHintPresenter mKeybindHintPresenter =
-        new com.termux.app.terminal.keybind.KeybindHintPresenter(
-            new KeybindHintSurface(),
-            new com.termux.app.terminal.keybind.KeybindHintPresenter.Scheduler() {
-                @Override
-                public void postDelayed(@NonNull Runnable runnable, long delayMs) {
-                    getWindow().getDecorView().postDelayed(runnable, delayMs);
-                }
-
-                @Override
-                public void remove(@NonNull Runnable runnable) {
-                    getWindow().getDecorView().removeCallbacks(runnable);
-                }
-            },
-            com.termux.app.terminal.keybind.KeybindHintPresenter.resolverHints());
-
-    /** The activity's half of the hint surfaces' seam: its view tree, its dress, its card host. */
-    private final class KeybindHintSurface
-            implements com.termux.app.terminal.keybind.KeybindHintPresenter.Surface {
-
-        @NonNull
-        @Override
-        public Context context() {
-            return TermuxActivity.this;
-        }
-
-        @Override
-        public int accessoryGlassBaseColor() {
-            return resolveAccessoryGlassBaseColor();
-        }
-
-        @Override
-        public boolean isReducedMotionEnabled() {
-            return TermuxActivity.this.isReducedMotionEnabled();
-        }
-
-        @Override
-        public boolean isSplitPanesEnabled() {
-            return TermuxActivity.this.isSplitPanesEnabled();
-        }
-
-        @Override
-        public boolean isShowKeyHintsEnabled() {
-            return mPreferences == null || mPreferences.isShowKeyHintsEnabled();
-        }
-
-        @Override
-        public boolean isHintPanelShowing() {
-            return mKeybindHintPanel != null && mKeybindHintPanel.isShowing();
-        }
-
-        @Override
-        public void showHintPanel(@NonNull View content, boolean wide,
-                                  @Nullable Runnable onOutsideTap) {
-            com.termux.app.terminal.TerminalHintPanelView panel = obtainKeybindHintPanel();
-            if (panel == null) return;
-            syncTerminalHintPanelFrame(panel);
-            mKeybindHintPanelOutsideTap = onOutsideTap;
-            panel.show(content, wide);
-        }
-
-        @Override
-        public void dismissHintPanel(boolean animated) {
-            mKeybindHintPanelOutsideTap = null;
-            if (mKeybindHintPanel != null) mKeybindHintPanel.hide(animated);
-        }
-
-        @Override
-        public void setKeyboardHintHighlights(@Nullable Map<String, Integer> litTokens) {
-            if (mInAppKeyboard != null)
-                mInAppKeyboard.setKeybindHintHighlights(litTokens);
-        }
-
-        @Override
-        public void setKeyboardHintPulse(@Nullable String token) {
-            if (mInAppKeyboard != null)
-                mInAppKeyboard.setKeybindHintPulse(token);
-        }
-    }
-
-    @Nullable private com.termux.app.terminal.TerminalHintPanelView mKeybindHintPanel;
-    /** Retires the sticky {@code ?} table on a tap anywhere else; null while the strip is up. */
-    @Nullable private Runnable mKeybindHintPanelOutsideTap;
-
-    @Nullable
-    private com.termux.app.terminal.TerminalHintPanelView obtainKeybindHintPanel() {
-        FrameLayout host = findViewById(R.id.terminal_surface_host);
-        if (host == null)
-            return null;
-        if (mKeybindHintPanel == null)
-            mKeybindHintPanel = new com.termux.app.terminal.TerminalHintPanelView(this);
-        if (mKeybindHintPanel.getParent() == null) {
-            host.addView(mKeybindHintPanel,
-                com.termux.app.terminal.TerminalHintPanelView.buildHostLayoutParams());
-        }
-        com.termux.app.window.WindowLayers.raiseWithin(mKeybindHintPanel);
-        return mKeybindHintPanel;
-    }
-
-    /** The hints sit on the terminal's live edge, exactly as the mode legends do. */
-    private void syncTerminalHintPanelFrame(
-            @NonNull com.termux.app.terminal.TerminalHintPanelView panel) {
-        float radiusPx = terminalEdgeCornerRadiusPx();
-        panel.setTerminalFrame(terminalFrameInsetPx(false), terminalFrameInsetPx(true),
-            terminalFrameInsetPx(true), radiusPx);
-    }
-
-    /**
-     * A touch that misses the {@code ?} table retires it. The panel is passive — the prefix that
-     * raised it is still being held and the terminal underneath must keep working — so the tap is
-     * watched here rather than swallowed by a scrim.
-     */
-    private void notifyKeybindHintPanelTouch(@NonNull MotionEvent event) {
-        if (event.getActionMasked() != MotionEvent.ACTION_DOWN) return;
-        Runnable onOutsideTap = mKeybindHintPanelOutsideTap;
-        if (onOutsideTap == null || mKeybindHintPanel == null) return;
-        if (mKeybindHintPanel.containsScreenPoint(event.getRawX(), event.getRawY())) return;
-        mKeybindHintPanelOutsideTap = null;
-        onOutsideTap.run();
-    }
-
     public boolean isInAppKeyboardEnabled() {
         return mInAppKeyboard != null && mInAppKeyboard.isEnabled();
     }
@@ -14072,16 +13923,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override
         public void onKeyboardModifiersChanged(com.termux.app.terminal.inappkeyboard.TerminalModifiers modifiers) {
             com.termux.app.terminal.keybind.TrmxHintCardPresenter trmxCard = trmxHintCard();
+            if (trmxCard == null) return;
             // The keyboard says Shift only when it changes: the strip hears it wherever it happens.
-            if (trmxCard != null) trmxCard.setOnScreenShift(modifiers.isShift());
+            trmxCard.setOnScreenShift(modifiers.isShift());
             // The hint card answers the held leader or Ctrl+Alt.
-            if (trmxCard != null) {
-                trmxCard.setOnScreenCtrlAltHeld(modifiers.isCtrl() && modifiers.isAlt());
-                return;
-            }
-            // Over the display the modifiers are X's; the terminal's hint strip stays down.
-            if (isDisplayWindowInFront()) return;
-            mKeybindHintPresenter.onInAppModifiersChanged(modifiers);
+            trmxCard.setOnScreenCtrlAltHeld(modifiers.isCtrl() && modifiers.isAlt());
         }
 
         @Override
@@ -14153,7 +13999,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Every screen shows it (ADR 0042), the display's included.
             com.termux.app.terminal.keybind.TrmxHintCardPresenter card = trmxHintCard();
             if (card != null) card.setTrmxKeyHeld(held);
-            else mKeybindHintPresenter.setTrmxKeyHeld(held);
         }
 
         @Override
@@ -19810,11 +19655,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** {@link #applyPlaceKeyboard}; {@code keepUp}: a keyboard up for the page's own raiser stays. */
     private void applyPlaceKeyboard(@NonNull com.termux.app.page.PageKind page, boolean keepUp) {
-        if (page == com.termux.app.page.PageKind.DISPLAY) {
-            // The terminal's keybind hints have no meaning over the display; nothing here is
-            // a launcher chord.
-            mKeybindHintPresenter.hideNow(false);
-        }
         // The phone's keyboard belongs to the terminal's text; anywhere else it is put away, and a
         // place that wants one raises it again through its own focus.
         if (page != com.termux.app.page.PageKind.TERMINAL) {
@@ -26550,7 +26390,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.terminal.keybind.TrmxHintCardView card =
                 new com.termux.app.terminal.keybind.TrmxHintCardView(this, new TrmxHintCardHost());
             mTrmxHintCard = new com.termux.app.terminal.keybind.TrmxHintCardPresenter(card,
-                new com.termux.app.terminal.keybind.KeybindHintPresenter.Scheduler() {
+                new com.termux.app.terminal.keybind.TrmxHintCardPresenter.Scheduler() {
                     @Override public void postDelayed(@NonNull Runnable runnable, long delayMs) {
                         mSuperTapHandler.postDelayed(runnable, delayMs);
                     }
@@ -26559,8 +26399,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mSuperTapHandler.removeCallbacks(runnable);
                     }
                 },
-                com.termux.app.terminal.keybind.KeybindHintPresenter.resolverHints(),
-                (tool, label) -> com.termux.app.terminal.keybind.KeybindHintPresenter.registryLabel(
+                com.termux.app.terminal.keybind.TrmxHintCardPresenter.resolverHints(),
+                (tool, label) -> com.termux.app.terminal.keybind.TrmxHintCardPresenter.registryLabel(
                     TermuxActivity.this, tool, label));
         }
         return mTrmxHintCard;
@@ -28272,7 +28112,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean isKeybindHintPopupVisible() {
             com.termux.app.terminal.keybind.TrmxHintCardPresenter card = trmxHintCard();
-            return card != null ? card.isVisible() : mKeybindHintPresenter.isVisible();
+            return card != null && card.isVisible();
         }
 
         @Override public void onLeaderChordFired(@NonNull String chord) {
@@ -28283,23 +28123,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void onKeybindHintConsumed() {
             com.termux.app.terminal.keybind.TrmxHintCardPresenter card = trmxHintCard();
             if (card != null) card.onConsumed();
-            else mKeybindHintPresenter.onConsumed();
         }
 
         @Override public void toggleKeybindHintFullPopup() {
             com.termux.app.terminal.keybind.TrmxHintCardPresenter card = trmxHintCard();
             if (card != null) card.toggle();
-            else mKeybindHintPresenter.toggleFullPopup();
         }
 
         @Override public void setHardwareKeybindHintPrefix(@Nullable String prefix, boolean shift) {
             com.termux.app.terminal.keybind.TrmxHintCardPresenter card = trmxHintCard();
-            if (card != null) {
-                card.setHardwareShift(shift);
-                card.setHardwareLeaderHeld(prefix != null);
-            } else {
-                mKeybindHintPresenter.setHardwarePrefix(prefix, shift);
-            }
+            if (card == null) return;
+            card.setHardwareShift(shift);
+            card.setHardwareLeaderHeld(prefix != null);
         }
 
         @Override public void playKeyChordCancelledSound() {
