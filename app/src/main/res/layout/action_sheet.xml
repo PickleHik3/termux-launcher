@@ -49,11 +49,13 @@
             android:textAppearance="?attr/textAppearanceTitleLarge"
             android:textColor="?attr/colorPrimary" />
 
-        <!-- What does not fit (landscape, large text) scrolls under the title. -->
+        <!-- What does not fit (landscape, large text) scrolls under the title; the fade says there is more. -->
         <androidx.core.widget.NestedScrollView
             android:id="@+id/action_sheet_scroll"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:fadingEdgeLength="40dp"
+            android:requiresFadingEdge="vertical">
 
             <LinearLayout
                 android:layout_width="match_parent"

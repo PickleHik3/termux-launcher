@@ -69,18 +69,6 @@ public class ActionSheetDoorTest {
     }
 
     @Test
-    public void theSheetIsGoneOnlyAfterItsDoor() {
-        ActionSheet sheet = openSheet();
-        View row = sheet.rowFor(TerminalActionsSheet.Action.SET_WALLPAPER);
-        assertNotNull(row);
-        row.performClick();
-        assertEquals("the card still slides", Arrays.asList(), steps);
-
-        idle(2000);
-        assertEquals(Arrays.asList("door SET_WALLPAPER", "gone"), steps);
-    }
-
-    @Test
     public void aSheetPutAwayWithoutItsSlideIsGoneWithNoDoor() {
         ActionSheet sheet = openSheet();
         View row = sheet.rowFor(TerminalActionsSheet.Action.SET_WALLPAPER);

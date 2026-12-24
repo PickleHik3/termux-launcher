@@ -121,7 +121,7 @@ public class TerminalActionsSheetTest {
 
     @Test public void everyLabelIsWholeInItsRowWithLargeText() {
         Configuration large = new Configuration(themed.getResources().getConfiguration());
-        large.fontScale = 1.5f;
+        large.fontScale = 2f;
         themed = new ContextThemeWrapper(themed.createConfigurationContext(large),
             R.style.Theme_TermuxActivity_DayNight_NoActionBar);
         ActionSheet sheet = sheet();
