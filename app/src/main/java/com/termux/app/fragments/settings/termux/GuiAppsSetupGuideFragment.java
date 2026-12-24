@@ -813,9 +813,10 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         mProbeExecutor.execute(() -> {
             com.termux.app.wayland.MesaWaylandOverlay.Answer answer =
                 com.termux.app.wayland.MesaWaylandOverlay.check();
-            boolean listed = com.termux.app.wayland.GraphicsAddonRow.listed(
+            boolean listed = com.termux.app.store.StoreCatalogue.version(
+                com.termux.app.wayland.MesaWaylandOverlay.ITEM_ID,
                 readText(com.termux.app.store.TlstoreInstaller.refreshedCatalogFile()),
-                readText(com.termux.app.store.TlstoreInstaller.shippedCatalogFile()));
+                readText(com.termux.app.store.TlstoreInstaller.shippedCatalogFile())) != null;
             boolean turnipMissing = turnip && !X11GpuProbe.hasTurnip();
             com.termux.app.wayland.GraphicsAddonRow.Row row =
                 com.termux.app.wayland.GraphicsAddonRow.of(answer.state, listed, turnipMissing);

@@ -9,6 +9,7 @@ import androidx.annotation.WorkerThread;
 import com.termux.app.AppEdition;
 import com.termux.app.sound.SoundOverlay;
 import com.termux.app.store.InstalledPackageVersion;
+import com.termux.app.store.StoreCatalogue;
 import com.termux.app.store.TlstoreInstaller;
 import com.termux.app.wayland.LinuxDisplayBackend;
 import com.termux.app.wayland.MesaWaylandOverlay;
@@ -44,10 +45,10 @@ public final class LinuxAppsNeedsProbe {
         String shipped = readText(TlstoreInstaller.shippedCatalogFile());
         MesaWaylandOverlay.Answer graphics = MesaWaylandOverlay.check();
         boolean graphicsFits = MesaWaylandOverlay.listedFits(
-            LinuxAppsNeeds.catalogueVersion(MesaWaylandOverlay.ITEM_ID, refreshed, shipped),
+            StoreCatalogue.version(MesaWaylandOverlay.ITEM_ID, refreshed, shipped),
             InstalledPackageVersion.installed("mesa"));
         boolean soundFits = LinuxAppsNeeds.fits(
-            LinuxAppsNeeds.catalogueVersion(SoundOverlay.ITEM_ID, refreshed, shipped),
+            StoreCatalogue.version(SoundOverlay.ITEM_ID, refreshed, shipped),
             InstalledPackageVersion.installed("pulseaudio"));
         return new LinuxAppsNeeds.Facts(edition, display, installed, driver, X11GpuProbe.hasTurnip(),
             graphics.state, graphicsFits, SoundOverlay.check(), soundFits);
@@ -58,7 +59,7 @@ public final class LinuxAppsNeedsProbe {
     static boolean graphicsAddOnMissingButFits(@NonNull Context context) {
         if (AppEdition.of(context.getPackageName()) != AppEdition.TERMUX
             || MesaWaylandOverlay.check().state == MesaWaylandOverlay.State.USE) return false;
-        String listed = LinuxAppsNeeds.catalogueVersion(MesaWaylandOverlay.ITEM_ID,
+        String listed = StoreCatalogue.version(MesaWaylandOverlay.ITEM_ID,
             readText(TlstoreInstaller.refreshedCatalogFile()), readText(TlstoreInstaller.shippedCatalogFile()));
         String mesa = InstalledPackageVersion.installed("mesa");
         // The test brings Mesa itself where there is none yet.
