@@ -502,6 +502,11 @@ public final class LauncherAppDataProvider {
         return instance;
     }
 
+    /**
+     * Empties the list and drops the callbacks waiting for it, telling nobody: until someone loads it
+     * again, whatever reads it (the Dock's pins, the drawer) finds no apps. A change to a loaded list
+     * goes through {@link #refreshAsync}, which serves the old one until the new one is in.
+     */
     public synchronized void invalidate() {
         refreshGeneration++;
         iconPackIdentity = null;

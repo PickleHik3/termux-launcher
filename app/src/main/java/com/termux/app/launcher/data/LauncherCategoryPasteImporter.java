@@ -146,7 +146,6 @@ public final class LauncherCategoryPasteImporter {
         for (List<String> packages : written.values()) allPackages.addAll(packages);
         new LauncherCategorySortState(context).recordRun(System.currentTimeMillis(),
             allPackages.size(), LauncherCategorySortState.SOURCE_PASTED, null);
-        LauncherAppDataProvider.getInstance(context).invalidate();
 
         return new Result(applied, ignored, written.size(), null);
     }
