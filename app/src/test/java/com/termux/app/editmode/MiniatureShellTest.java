@@ -336,16 +336,17 @@ public class MiniatureShellTest {
         assertFalse(controller.touchTarget().hit(at[0] + 200f, below) != null);
     }
 
-    @Test public void aTapOnTheMiniatureSelectsItsSurfaceAndNeverReachesTheDesktop() {
+    @Test public void aTapOnTheMiniatureSelectsItsSurfaceAndNoTouchReachesTheDesktop() {
         boolean[] opened = {false};
-        int[] moves = {0};
+        List<Integer> heard = new java.util.ArrayList<>();
         // An app icon at full size under the whole desktop.
         View app = new View(shell.getContext());
         app.setOnClickListener(v -> opened[0] = true);
         app.setOnTouchListener((v, event) -> {
-            if (event.getActionMasked() == MotionEvent.ACTION_MOVE) moves[0]++;
+            heard.add(event.getActionMasked());
             return false;
         });
+        app.setOnGenericMotionListener((v, event) -> heard.add(event.getActionMasked()));
         shell.addView(app, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         openAndLayOut();
@@ -371,13 +372,18 @@ public class MiniatureShellTest {
         ShadowLooper.idleMainLooper();
         assertFalse(opened[0]);
         assertEquals("a tap on Home's page selects Home", ThingIds.HOME, controller.selectedThing());
-        // A swipe still reaches the desktop, whose pages turn under it.
+        // A swipe selects nothing, and the desktop hears neither it nor a mouse's wheel.
+        homeBox = null;
         t = SystemClock.uptimeMillis();
         root.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
         root.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x + 80f, y, 0));
-        root.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x + 80f, y, 0));
+        root.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x, y, 0));
+        MotionEvent wheel = MotionEvent.obtain(t, t, MotionEvent.ACTION_SCROLL, x, y, 0);
+        wheel.setSource(android.view.InputDevice.SOURCE_MOUSE);
+        root.dispatchGenericMotionEvent(wheel);
         ShadowLooper.idleMainLooper();
-        assertTrue("the swipe reached the desktop", moves[0] > 0);
+        assertEquals(ThingIds.HOME, controller.selectedThing());
+        assertEquals("nothing on the miniature is the desktop's", Collections.emptyList(), heard);
         controller.leave();
     }
 
@@ -780,24 +786,15 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
-    /** The press on the miniature's Dock goes through the touch layer, the route a finger takes (review P1). */
-    @Test public void aPressOnTheMiniaturesDockOpensItsLayoutTab() {
+    /** Like any surface: the miniature stays, and Edit Dock is the card's own row. */
+    @Test public void aTapOnTheMiniaturesDockSelectsItAndLeavesTheMiniatureUp() {
         FakeBoard board = new FakeBoard();
         controller.registerProvider(board);
         openAndLayOut();
-        assertFalse("the Dock is not selected yet", ThingIds.DOCK.equals(controller.selectedThing()));
-        // A drag or a hold on the Dock, not yet selected, only selects it: its card stands on Appearance.
         controller.touchTarget().select(new com.termux.app.things.ThingRegistry.Hit(board, board.dock, null));
         ShadowLooper.idleMainLooper();
         assertEquals(ThingIds.DOCK, controller.selectedThing());
-        assertEquals("a drag or a hold leaves the card on Appearance", 0, controller.dockTab());
         assertFalse(controller.isArranging());
-        // The Dock selected already, on Appearance: a tap opens Layout all the same.
-        controller.touchTarget().tap(new com.termux.app.things.ThingRegistry.Hit(board, board.dock, null));
-        ShadowLooper.idleMainLooper();
-        assertEquals(ThingIds.DOCK, controller.selectedThing());
-        assertTrue("the board stands", controller.isArranging());
-        assertEquals(1, controller.dockTab());
         controller.leave();
     }
 

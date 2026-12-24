@@ -1528,7 +1528,7 @@ public final class EditModeController {
         mStage = new MiniatureStage(context);
         overlay.addView(mStage, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
-        mOutlines = new EditOutlinesView(context, accentOf(context), () -> tapThing(ThingIds.WALLPAPER));
+        mOutlines = new EditOutlinesView(context, accentOf(context), () -> tapSurface(ThingIds.WALLPAPER));
         mOutlineLabels = new EditOutlines.Labels(
             context.getString(R.string.edit_mode_wallpaper_chip),
             context.getString(R.string.edit_mode_card_home),
@@ -1541,7 +1541,7 @@ public final class EditModeController {
             ViewGroup.LayoutParams.MATCH_PARENT));
         // The one touch owner, over the ring and under every card and the bar: those take their
         // own touches first, then it claims presses on things in the miniature, and the rest falls
-        // to the stage (outside the miniature) or the scaled desktop (inside it).
+        // to the stage (outside the miniature) or is a tap on a surface (inside it).
         mTouch = new ThingTouchView(context, mTouchTarget);
         // The Wallpaper chip answers its own press even where a widget stands under it (the touch
         // owner is above the outlines): its gesture goes to the outlines view, same bounds.
@@ -1612,28 +1612,27 @@ public final class EditModeController {
             ViewGroup.LayoutParams.MATCH_PARENT));
         mOverlay = overlay;
         mMiniature = new Miniature(mHost instanceof MiniatureHost ? ((MiniatureHost) mHost).shell() : null,
-            this::stand, mMiniaturePresses);
+            this::stand, this::miniatureTapped);
         holdDesktop(true);
         overlay.addOnAttachStateChangeListener(mOverlayAttach);
         overlay.getViewTreeObserver().addOnGlobalLayoutListener(mPlaceListener);
         ViewCompat.requestApplyInsets(overlay);
         look().syncAll();
         mHost.looks().addListener(mLookListener);
-        // Taps the desktop under edit mode reports where the shell lets a tap through (Arrange's
-        // board; inside the miniature the shell's ear takes taps, mMiniaturePresses): empty space
-        // selects its surface, the Dock and a pane select their things.
-        mHost.onWallpaperTap(() -> emptyTapOn(ThingIds.WALLPAPER));
+        // Taps the desktop itself reports, for a host with no miniature (on one, miniatureTapped
+        // hears them all): empty space selects its surface, the Dock and a pane select their things.
+        mHost.onWallpaperTap(() -> tapSurface(ThingIds.WALLPAPER));
         EditSession.Home home = mHost.home();
-        if (home != null) home.onEmptyTap(() -> emptyTapOn(ThingIds.HOME));
+        if (home != null) home.onEmptyTap(() -> tapSurface(ThingIds.HOME));
         // A tap on the bar selects the Dock; the bar answers nothing else meanwhile.
         if (mHost instanceof BarHost && barSettings() != null) {
-            ((BarHost) mHost).onBarTap(() -> tapThing(ThingIds.DOCK));
+            ((BarHost) mHost).onBarTap(() -> tapSurface(ThingIds.DOCK));
         }
         // The outlines follow the bar wherever its translation is written (a ride, the lift).
         if (mHost instanceof BarHost) ((BarHost) mHost).onBarDrawnMoved(this::postOutlines);
         // A tap on any pane selects the Workspace; a pane's body acts on nothing meanwhile.
         if (mHost instanceof PanesHost && paneSettings() != null) {
-            ((PanesHost) mHost).onPaneTap(() -> tapThing(ThingIds.WORKSPACE));
+            ((PanesHost) mHost).onPaneTap(() -> tapSurface(ThingIds.WORKSPACE));
         }
         mJournal.joining(() -> {
             for (ThingProvider provider : mThings.providers()) {
@@ -3256,24 +3255,14 @@ public final class EditModeController {
     }
 
     /**
-     * The miniature's presses that reach no thing: a tap selects the surface under it and the
-     * desktop never hears it; a swipe goes on to the desktop. Arrange's board takes every press.
+     * A tap on the miniature that no thing claimed: the surface under it is selected. Nothing goes
+     * where a tap would pick what is not the page's: Edit Dock, or under the palette's preview.
      */
-    private final com.termux.app.place.BottomInsetFrameLayout.MiniaturePresses mMiniaturePresses =
-        new com.termux.app.place.BottomInsetFrameLayout.MiniaturePresses() {
-            @Override public boolean holds() {
-                return isOpen() && !mArranging;
-            }
-
-            @Override public void tapped(float rawX, float rawY) {
-                // Under the palette preview a press on the miniature goes nowhere.
-                if (!isOpen() || mArranging || mPaletteCovers) return;
-                MiniatureMapper map = mapper();
-                String surface = surfaceAt(map.toDesktopX(rawX), map.toDesktopY(rawY));
-                if (ThingIds.WORKSPACE.equals(surface)) tapThing(ThingIds.WORKSPACE);
-                else emptyTapOn(surface);
-            }
-        };
+    private void miniatureTapped(float rawX, float rawY) {
+        if (!isOpen() || mArranging || mPaletteCovers) return;
+        MiniatureMapper map = mapper();
+        tapSurface(surfaceAt(map.toDesktopX(rawX), map.toDesktopY(rawY)));
+    }
 
     /** The surface at a desktop point that no thing claims: a pane's Workspace, Home, else the wallpaper. */
     @NonNull
@@ -3293,11 +3282,8 @@ public final class EditModeController {
         return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
     }
 
-    /**
-     * A tap on the miniature's empty space: bare Home selects Home, bare wallpaper (where no Home page
-     * covers it) the Wallpaper, in one tap whatever was selected (spec "Touch on the miniature").
-     */
-    private void emptyTapOn(@NonNull String thing) {
+    /** A tap on a surface selects it, in one tap whatever was selected. */
+    private void tapSurface(@NonNull String thing) {
         if (!isOpen()) return;
         if (mListShown) hideList();
         selectThing(thing, false, false);
@@ -3306,19 +3292,7 @@ public final class EditModeController {
     /** The host's empty-space taps, for a test: bare Home ({@code home}) or bare wallpaper. */
     @androidx.annotation.VisibleForTesting
     void tapEmpty(boolean home) {
-        emptyTapOn(home ? ThingIds.HOME : ThingIds.WALLPAPER);
-    }
-
-    /**
-     * A tap on a thing whose touch the screen under edit mode reports (the Dock, a pane, the
-     * keyboard). The Dock opens where it is laid out, its card on Layout, whichever tab it was left on.
-     */
-    private void tapThing(@NonNull String id) {
-        if (ThingIds.DOCK.equals(id) && board() != null && mCardTab[Card.BAR.ordinal()] != DOCK_LAYOUT_TAB) {
-            setDockTab(DOCK_LAYOUT_TAB);
-            return;
-        }
-        selectThing(id, false, false);
+        tapSurface(home ? ThingIds.HOME : ThingIds.WALLPAPER);
     }
 
     /**
@@ -4364,15 +4338,6 @@ public final class EditModeController {
         @Override public boolean hasSelection() {
             return !mSelection.isEmpty();
         }
-        @Override public void tap(@NonNull ThingRegistry.Hit hit) {
-            // A tap on the Dock opens its card on the Layout tab, selected already or not; a drag
-            // or a hold on it only selects it.
-            if (ThingIds.DOCK.equals(hit.thing.id) && !mArranging && !mListShown) {
-                tapThing(ThingIds.DOCK);
-                return;
-            }
-            select(hit);
-        }
         @Override public void select(@NonNull ThingRegistry.Hit hit) {
             if (mSelection.size() == 1 && mSelection.contains(hit.thing.id) && !mListShown) {
                 // Edit Dock: tap once picks a Dock item, tap it again lets it go.
@@ -4473,8 +4438,7 @@ public final class EditModeController {
     /**
      * Edit mode's own things: the Global look, the wallpaper, Home, the Dock, the Status bar, the
      * Workspace and the Keyboard. The Status bar, the keyboard and the Dock answer a hit test; a tap
-     * elsewhere on the miniature is the shell's ear's ({@link #mMiniaturePresses}), which picks the
-     * surface under it, and a swipe goes on to the desktop, whose pages still turn.
+     * elsewhere on the miniature is {@link #miniatureTapped}'s, which picks the surface under it.
      */
     private final class BuiltInThings implements ThingProvider {
         /**

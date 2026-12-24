@@ -50,8 +50,8 @@ The live desktop with every **thing** outlined, for changing how it looks and wh
 edit mode covers what were four: surface cards, widget editing, the **Dock editor** and the
 wallpaper picker. Its rule is **tap the thing**: a tap selects the smallest thing under the finger
 and raises its **card** low on the screen, in thumb reach; a drag moves it; its handles size it; a
-hold on a second thing adds it to the selection; a tap on empty space clears it. The stack still
-moves while editing: a swipe on empty space turns a page.
+hold on a second thing adds it to the selection. Nothing in the desktop runs while editing (see
+**Miniature**): the buttons beside it change the page, and the **pages view** reaches every one.
 One bar, always the same: Back, the selection, Undo, Revert, Done. The selection names the path
 (`Dock > Esc`); a tap on a parent's name selects the parent, and a tap on the selection opens a list
 of everything, on this screen and then everywhere (Global, Workspace, Home...), with search.
@@ -98,7 +98,10 @@ _Avoid_: customise mode, widget editing (it is edit mode on a widget)
 
 **Miniature** (edit mode, decided 2026-12-07):
 The whole live desktop drawn small at the top of **edit mode**, under the bar, with rounded corners:
-the shell under a view transform, never a picture. A tap selects the surface under the finger.
+the shell under a view transform, never a picture. A tap selects the surface under the finger, the
+Dock too; widgets and handles are edit mode's own to drag. No other touch does anything and none
+reaches the desktop (2026-12-24): no app opens, no button presses, nothing scrolls and no page turns.
+Trackpad's pointer hides meanwhile and comes back on leaving.
 _Avoid_: preview, thumbnail, snapshot
 
 **Number button** (Dock, decided 2026-12-08):

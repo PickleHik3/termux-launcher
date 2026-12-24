@@ -28,10 +28,12 @@ Holding a widget picks it up where it stands without opening edit mode; see
 - At the top: a live miniature of the desktop, and under it a strip naming the six things edit
   mode changes: **Global**, **Wallpaper**, **Home**, **Workspace**, **Dock** and **Keyboard**. Tap
   one to select it; a ring in the miniature shows what its card changes.
-- **Tap** anything on the screen to select the smallest thing under your finger. **Drag** it to
-  move it, and use its handles to size it. **Hold** a second thing to add it to the selection. A
-  tap on empty space clears the selection.
-- **Swipe** on empty space to turn the page, as outside edit mode.
+- **Tap** a surface in the miniature to select it: a widget, Home, a window, the Dock or the keyboard.
+  **Drag** a widget to move it, and use its handles to size it. **Hold** a second one to add it to the
+  selection.
+- The miniature is for picking what to change, not for using: apps, buttons and windows in it do
+  nothing, and a swipe does not turn the page. Switch between Home and your Workspace with the
+  buttons beside it.
 - **Pinch in** for the pages view: every Home page and Workspace over the wallpaper. Drag a page to
   reorder it, tap **+** to add one, tap a page to go in, hold it for its kind, name and delete.
 

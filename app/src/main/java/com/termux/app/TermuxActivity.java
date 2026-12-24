@@ -3038,6 +3038,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (streamAction == MotionEvent.ACTION_UP || streamAction == MotionEvent.ACTION_CANCEL)
                 mHandleStream = false;
             if (handleStream) return super.dispatchTouchEvent(ev);
+            // Edit mode draws the desktop small: a press that begins under it is on no bar, seam or
+            // pane where those stand at full size. The wallpaper's shader still wakes for it.
+            if (streamAction == MotionEvent.ACTION_DOWN) mEditModeStream = mEditMode.isOpen();
+            if (mEditModeStream) {
+                if (mScene != null) mScene.onWindowTouch(ev);
+                return super.dispatchTouchEvent(ev);
+            }
             if (mSurfaceLongPress.onWindowTouch(ev)) return true;
             if (routeDockSeamTouch(ev)) return true;
             return dispatchTouchToViews(ev);
@@ -3048,6 +3055,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** True from a down on full screen's handle to its lift: the stream goes to the views alone. */
     private boolean mHandleStream;
+
+    /** The stream now on the window began while edit mode was up: the views and the shader alone hear it. */
+    private boolean mEditModeStream;
 
     /** True from a down on the notice pill to its lift: the stream goes to the views alone. */
     private boolean mNoticePillStream;
@@ -26827,11 +26837,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return insets.getInsets(android.view.WindowInsets.Type.statusBars()).top;
     }
 
-    /**
-     * Runs what {@code gesture} on a Home page is set to. In edit mode's miniature only the move
-     * down to the Workspace runs: the drawer, the palette, the shade and an app stay shut.
-     */
+    /** Runs what {@code gesture} on a Home page is set to; nothing while edit mode is up. */
     private void runHomeGesture(@NonNull com.termux.app.launcher.home.HomeGestures.Gesture gesture) {
+        if (mEditMode.isOpen()) return;
         if (mTilingDesktop != null) {
             com.termux.app.launcher.home.HomeGestures.Action action =
                 com.termux.app.launcher.home.HomeSettings.gestureAction(this, gesture);
@@ -26843,7 +26851,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return;
             }
         }
-        if (mEditMode.isOpen()) return;
         com.termux.app.launcher.home.HomeGestureActions.run(this,
             com.termux.app.launcher.home.HomeSettings.gestureAction(this, gesture),
             com.termux.app.launcher.home.HomeSettings.gestureApp(this, gesture),
