@@ -13446,8 +13446,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public View root() {
-            View root = findViewById(R.id.activity_termux_root_view);
-            return root != null ? root : getWindow().getDecorView();
+            // In a window layer, so the card is one of the launcher's popups: Back closes it.
+            View pages = com.termux.app.window.WindowLayers.host(TermuxActivity.this::findViewById,
+                com.termux.app.window.WindowLayer.PAGES);
+            return pages != null ? pages : getWindow().getDecorView();
         }
 
         @Nullable @Override public View findView(int id) {
@@ -21634,6 +21636,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!com.termux.app.chrome.TrmxBackPolicy.keyboardTakesBack(
                 keyboardUp, onHome, isHomeKeyboardAlwaysOn())) return false;
         hideKeyboardByHand();
+        mSurfaceLongPress.onKeyboardPutDown();
         if (onHome) rememberPlaceKeyboard(com.termux.app.page.PageKind.HOME, false);
         return true;
     }

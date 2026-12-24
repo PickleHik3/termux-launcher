@@ -66,7 +66,7 @@ public final class SurfaceLongPress {
     public interface Host {
         @NonNull Context context();
 
-        /** The window's root, which the card is shown from and the outline is drawn over. */
+        /** The layer the targets stand in: the card is shown from it, the outline drawn over it. */
         @NonNull View root();
 
         @Nullable View findView(@IdRes int id);
@@ -128,6 +128,8 @@ public final class SurfaceLongPress {
     private boolean mOwnsStream;
 
     @Nullable private AnchoredMenu mMenu;
+    /** What the card on screen is about; null with none. */
+    @Nullable private Target mShown;
     @Nullable private GradientDrawable mOutline;
 
     public SurfaceLongPress(@NonNull Host host) {
@@ -173,6 +175,11 @@ public final class SurfaceLongPress {
     public void dismiss() {
         disarm();
         if (mMenu != null) mMenu.dismiss();
+    }
+
+    /** The keyboard went down: its own card goes with it. */
+    public void onKeyboardPutDown() {
+        if (mShown == Target.KEYBOARD) dismiss();
     }
 
     /** The App menu's Edit dock: the Dock card. */
@@ -349,7 +356,8 @@ public final class SurfaceLongPress {
         Rect anchorRect = new Rect(Math.round(anchor.left), Math.round(anchor.top),
             Math.round(anchor.right), Math.round(anchor.bottom));
         outline(zone.box);
-        mMenu.showAppMenu(card, anchorRect, this::removeOutline,
+        mShown = target;
+        mMenu.showAppMenu(card, anchorRect, this::onCardClosed,
             context.getString(R.string.surface_popup_a11y_pane, title));
     }
 
@@ -424,6 +432,11 @@ public final class SurfaceLongPress {
             Math.round(box.bottom) - mLocation[1] - inset);
         root.getOverlay().add(outline);
         mOutline = outline;
+    }
+
+    private void onCardClosed() {
+        mShown = null;
+        removeOutline();
     }
 
     private void removeOutline() {

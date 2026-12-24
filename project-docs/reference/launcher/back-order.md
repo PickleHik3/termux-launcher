@@ -11,10 +11,10 @@ policy or the registry disagrees with it. To change the order, change this list 
 
 ## The order, top first
 
-1. **Keyboard** (`KEYBOARD`): the launcher's keyboard goes down, and nothing else moves. Search,
-   a sheet, a rename or a Linux app it was typing into stays open for the next press. On Home with
-   the keyboard always on, Back leaves the keyboard up and goes on down the list. Under the
-   wallpaper picker, which covers it, the keyboard is passed over too.
+1. **Keyboard** (`KEYBOARD`): the launcher's keyboard goes down (its own hold menu with it), and
+   nothing else moves. Search, a sheet, a rename or a Linux app it was typing into stays open for
+   the next press. On Home with the keyboard always on, Back leaves the keyboard up and goes on
+   down the list. Under the wallpaper picker, which covers it, the keyboard is passed over too.
 2. **Popup** (`POPUP`): the newest popup in the layer closes (a menu card, a status card, the
    reply composer). A popup opened from another layer, the palette or the drawer, closes before
    that layer.
