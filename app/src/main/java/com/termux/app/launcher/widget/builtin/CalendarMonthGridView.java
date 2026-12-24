@@ -148,7 +148,7 @@ final class CalendarMonthGridView extends View {
         float inkCx = rect.centerX() - advance / 2f + (ink.left + ink.right) / 2f;
         float inkCy = baseline + (ink.top + ink.bottom) / 2f;
         Box cell = grid.cells.get(index);
-        float pitch = (grid.cells.size() > 7 ? grid.cells.get(7).top - cell.top
+        float pitch = (grid.cells.size() > 7 ? grid.cells.get(7).top - grid.cells.get(0).top
             : cell.height + CalendarLayoutPlanner.CELL_GAP_DP) * density;
         set(rect, cell, rtl, width);
         CalendarTodayDisc.fit(inkCx, inkCy, sizing.width(), sizing.height(), rect.left, rect.width(),
