@@ -19,7 +19,7 @@ final class FadingView {
     @NonNull private final View mView;
     @NonNull private final Runnable mAway;
     @NonNull private final Runnable mMoved;
-    @NonNull private final Fade mShown = new Fade(this::apply);
+    @NonNull private final Fade mShown;
     private boolean mLeaving;
 
     /** {@code moved} runs at each step of the fade, {@code away} when the view has gone. */
@@ -27,6 +27,7 @@ final class FadingView {
         mView = view;
         mMoved = moved;
         mAway = away;
+        mShown = new Fade(view.getContext(), this::apply);
     }
 
     /** Whether the view stands: shown and not on its way out. */

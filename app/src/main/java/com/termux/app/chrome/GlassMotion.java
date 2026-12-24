@@ -135,13 +135,18 @@ public final class GlassMotion {
      * This motion for a surface that fills most of the screen: no blur to come out of, which would
      * blur every pixel of the screen again on each frame and hide the sheet for its first tenth of a
      * second, half the growth, whose edge has further to go, and a fade that shows from its first
-     * frame ({@link GlassMotionPlayer#enter}).
+     * frame ({@link GlassMotionPlayer#enter}). {@code speed} is the time it takes as a share of its
+     * own, over 0 ({@code AnimationSpeed.multiplier}).
      */
     @NonNull
-    public GlassMotion forSheet() {
+    public GlassMotion forSheet(float speed) {
         return new GlassMotion(pressScale, pressSpring, releaseSpring,
-            1f - (1f - enterScaleFrom) / 2f, enterScaleSpring, 0f, null,
-            Math.min(enterAlphaMs, SHEET_IN_MS), Math.min(exitAlphaMs, SHEET_OUT_MS),
+            1f - (1f - enterScaleFrom) / 2f,
+            enterScaleSpring == null ? null
+                : new Spring(enterScaleSpring.dampingRatio, enterScaleSpring.stiffness / (speed * speed)),
+            0f, null,
+            Math.round(Math.min(enterAlphaMs, SHEET_IN_MS) * speed),
+            Math.round(Math.min(exitAlphaMs, SHEET_OUT_MS) * speed),
             1f - (1f - enterScaleFrom) / 4f, backdropDim, obsidianCurves, true);
     }
 

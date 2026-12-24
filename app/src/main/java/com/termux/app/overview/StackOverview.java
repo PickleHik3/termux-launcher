@@ -385,11 +385,12 @@ public final class StackOverview {
         if (mOnClaimChanged != null) mOnClaimChanged.run();
     }
 
-    /** How the sheet comes and goes, the bar over it with it; null for no motion. */
+    /** How the sheet comes and goes at the chosen speed, the bar over it with it; null for no motion. */
     @Nullable
     private com.termux.app.chrome.GlassMotion sheetMotion() {
         com.termux.app.chrome.GlassMotion motion = mHost.motion();
-        return motion == null ? null : motion.forSheet();
+        float speed = com.termux.app.AnimationSpeed.multiplier(mActivity);
+        return motion == null || speed <= 0f ? null : motion.forSheet(speed);
     }
 
     /** The Saved row is read again from the files. */

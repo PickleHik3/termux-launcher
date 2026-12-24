@@ -72,9 +72,9 @@ final class LandingOverlay {
     @NonNull private final float[] mFlyFrom = new float[4];
     @NonNull private final float[] mFlyTo = new float[4];
 
-    LandingOverlay(@NonNull Host host) {
+    LandingOverlay(@NonNull android.content.Context context, @NonNull Host host) {
         mHost = host;
-        mSeen = new Fade(host::invalidate);
+        mSeen = new Fade(context, host::invalidate);
     }
 
     /**

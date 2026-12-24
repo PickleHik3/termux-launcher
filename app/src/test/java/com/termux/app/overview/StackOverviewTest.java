@@ -567,6 +567,18 @@ public class StackOverviewTest {
         assertEquals(0, mSheets.getChildCount());
     }
 
+    /** Animation speed Off: the sheet is there, and gone, at once. */
+    @Test public void withAnimationsOffTheSheetComesAndGoesAtOnce() {
+        mMotion = com.termux.app.chrome.GlassMotion.CLASSIC;
+        com.termux.app.AnimationSpeed.set(mSheets.getContext(), com.termux.app.AnimationSpeed.OFF);
+        mController.open();
+        ViewGroup screen = (ViewGroup) mSheets.getChildAt(0);
+        for (int i = 0; i < screen.getChildCount(); i++) assertEquals(1f, screen.getChildAt(i).getAlpha(), 0f);
+        idle();
+        assertTrue(mController.onBack());
+        assertEquals(0, mSheets.getChildCount());
+    }
+
     // ---- the look (terl-integration-1) ----------------------------------------------------------
 
     @Test public void theEditPillStandsAtTheSheetsTopAboveTheRows() {

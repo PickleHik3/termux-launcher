@@ -448,7 +448,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @NonNull private final Paint mNavPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mNavRect = new RectF();
     /** The landing frame (spec landing-frame): drawn while a pane is carried, and the pill flying home. */
-    @NonNull private final LandingOverlay mLanding = new LandingOverlay(new LandingOverlay.Host() {
+    @NonNull private final LandingOverlay mLanding = new LandingOverlay(getContext(), new LandingOverlay.Host() {
         @Override public boolean stripOrigin(int level, @NonNull float[] out) {
             return TilingDesktopView.this.stripOrigin(level, out);
         }
@@ -2611,7 +2611,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     }
 
     /** How much every pane wears of the mode's look (dimmed, a white rim). */
-    @NonNull private final Fade mModeLook = new Fade(this::redrawPanes);
+    @NonNull private final Fade mModeLook = new Fade(getContext(), this::redrawPanes);
 
     private void redrawPanes() {
         for (Page page : mPages.values()) {
@@ -2625,7 +2625,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     }
 
     /** How far the carried pane's own frame has faded where it stood, 1 for {@link #CARRIED_ALPHA}. */
-    @NonNull private final Fade mCarryLook = new Fade(() -> {
+    @NonNull private final Fade mCarryLook = new Fade(getContext(), () -> {
         PaneFrame frame = mCarried == NavigationDrop.NO_PANE ? null : frameOf(mCarried);
         if (frame != null) frame.setAlpha(carriedAlpha());
     });
