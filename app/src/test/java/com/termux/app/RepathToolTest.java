@@ -13,6 +13,12 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Stream;
 
 /** An app update has to carry its tl-repath into a prefix that is already installed. */
 public class RepathToolTest {
@@ -55,6 +61,22 @@ public class RepathToolTest {
     public void aDpkgDebThatWasNeverDivertedIsLeftAlone() throws IOException {
         assertFalse(RepathTool.refresh(prefix, "installed 2", name -> bytes("tool 2")));
         assertEquals("stock dpkg-deb", read("bin/dpkg-deb"));
+    }
+
+    @Test
+    public void noScriptTheAppShipsIsTakenForOneMadeForTermux() throws IOException {
+        List<String> taken = new ArrayList<>();
+        try (Stream<Path> assets = Files.walk(Paths.get("src/main/assets"))) {
+            for (Path asset : (Iterable<Path>) assets.filter(Files::isRegularFile)::iterator) {
+                // It is the disguise, so it names the folder it stands in for.
+                if (asset.endsWith("repath/as-termux")) continue;
+                String text = new String(Files.readAllBytes(asset), StandardCharsets.ISO_8859_1);
+                if (text.startsWith("#!") && text.matches("(?s).*/data/(data|user/0)/com\\.termux/.*")) {
+                    taken.add(asset.toString());
+                }
+            }
+        }
+        assertEquals("these would run in the disguise", Collections.emptyList(), taken);
     }
 
     private static byte[] bytes(String text) { return text.getBytes(StandardCharsets.UTF_8); }

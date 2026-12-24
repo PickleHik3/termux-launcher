@@ -92,7 +92,8 @@ if [ $LENT_ONLY = 1 ] && { [ $ESTIMATE = 1 ] || [ $INSTALL_WRAPPER = 1 ]; }; the
 # them, and everything else the script says goes to stderr.
 if [ $ESTIMATE = 1 ]; then exec 3>&1 1>&2; fi
 
-PREFIX=${PREFIX:-/data/data/com.termux/files/usr}
+# The installed copy is in the prefix's bin.
+PREFIX=${PREFIX:-$(cd "$(dirname "$0")/.." && pwd)}
 # X programs in Termux look for the display's socket in the prefix's tmp, whatever TMPDIR a shell
 # has set, so the display the script starts must put it there too.
 export TMPDIR=$PREFIX/tmp
