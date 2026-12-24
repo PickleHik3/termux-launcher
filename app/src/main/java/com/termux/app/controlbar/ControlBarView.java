@@ -215,14 +215,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return false;
         }
 
-        /**
-         * A tap on the reading slot: the next reading, or the status popover on {@code glyph}'s tab
-         * when the status group's glyphs are shown ({@code glyph} is null where none was touched).
-         */
         /** The Notifications item was tapped: on the line of notification {@code key}, or elsewhere (null). */
         default void onNotifications(@Nullable String key) {
         }
 
+        /** A tap on the reading slot: the status popover, on {@code glyph}'s tab (null where none was touched). */
         default void onReading(@Nullable ReadingKind glyph) {
         }
 
