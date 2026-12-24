@@ -5437,6 +5437,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mTopSpot;
     }
 
+    /** Whether this is the top bar and it stands there ({@link TopSpot#stands}). */
+    boolean standsOnTop() {
+        return mTopSpot != null && mTopSpot.stands();
+    }
+
     @NonNull
     @Override
     public android.view.WindowInsets onApplyWindowInsets(@NonNull android.view.WindowInsets insets) {
@@ -6536,6 +6541,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mStaged) {
             stagedEditTap(event);
             return true;
+        }
+        // A top bar on its way out only draws: a new touch is for what stands under it.
+        if (mTopSpot != null && mTopSpot.leaving() && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            return false;
         }
         float top = contentTopPx();
         if (top == 0f) return super.dispatchTouchEvent(event);

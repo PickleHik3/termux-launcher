@@ -94,11 +94,14 @@ final class TopSpot {
     private int mCardGapFromPx;
     private int mCardGapToPx;
 
+    @NonNull private final FadingView mShown;
+
     TopSpot(@NonNull View view, @NonNull java.util.function.DoubleSupplier cornerPx,
             @NonNull java.util.function.IntConsumer inset) {
         mView = view;
         mCornerPx = cornerPx;
         mInset = inset;
+        mShown = new FadingView(view, this::fadeFar, this::letGlassGo);
         mDensity = view.getResources().getDisplayMetrics().density;
     }
 
@@ -185,6 +188,7 @@ final class TopSpot {
         }
         fitFar();
         if (far.getVisibility() != View.VISIBLE) far.setVisibility(View.VISIBLE);
+        fadeFar();
         dressFarGlass();
     }
 
@@ -298,21 +302,33 @@ final class TopSpot {
         GlassSource source = mGlassSource;
         if (source != null) source.letGo(mView);
         mGlassWorn = false;
-        if (mView.getBackground() != null) mView.setBackground(null);
+        FadingView.wearNothing(mView);
         hideFar();
     }
 
-    /** Shows or hides the top spot; nothing happens when it already is. */
+    /**
+     * Brings the top spot in, or sends it away, by a fade; nothing happens when it already is. Its
+     * glass goes with the last of it.
+     */
     void show(boolean shown) {
-        int visibility = shown ? View.VISIBLE : View.GONE;
-        if (mView.getVisibility() == visibility) return;
-        mView.setVisibility(visibility);
-        if (shown) {
-            follow();
-            dressGlass();
-        } else {
-            letGlassGo();
-        }
+        if (!mShown.show(shown) || !shown) return;
+        follow();
+        dressGlass();
+    }
+
+    /** Whether the spot stands: on its way out it draws on, but nothing is under or beside it. */
+    boolean stands() {
+        return mShown.stands();
+    }
+
+    /** Whether the spot only draws on, sent away. */
+    boolean leaving() {
+        return mShown.leaving();
+    }
+
+    /** The far card comes and goes with the spot. */
+    private void fadeFar() {
+        if (mFar != null) mFar.setAlpha(mView.getAlpha());
     }
 
     void attached() {

@@ -873,7 +873,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         out.setEmpty();
         if (bar == null) return false;
         bar.setPlacedListener(changed);
-        if (bar.getVisibility() != View.VISIBLE || bar.getWidth() <= 0) return false;
+        if (!bar.standsOnTop() || bar.getWidth() <= 0) return false;
         bar.widestFree(out);
         int[] at = new int[2];
         bar.getLocationInWindow(at);
@@ -1994,7 +1994,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mWorkspaceTopDp = workspaceDp;
         int sheetBefore = topSheetBottomPx();
         mFrontTopHeld = !top.isEmpty();
-        sizeTopBar(StatusPlacement.topBarDp(top));
+        // With no top row in front the bar leaves as it stands: a new height would be a layout for nothing.
+        if (mFrontTopHeld) sizeTopBar(StatusPlacement.topBarDp(top));
         // A rail starts under it.
         if (sheetBefore != topSheetBottomPx() && mAzRowListener != null) mAzRowListener.run();
         mReadingsOff.clear();
@@ -3526,7 +3527,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             || mHiddenForSearch && !mUnderSheet && mView.getVisibility() == View.INVISIBLE));
         // The readings sample only while a bar that holds one stands.
         boolean onScreen = (mDockReadings && dockShown)
-            || (mTopReadings && mTopBar != null && mTopBar.getVisibility() == View.VISIBLE);
+            || (mTopReadings && mTopBar != null && mTopBar.standsOnTop());
         if (mReadings != null) mReadings.setOnScreen(onScreen);
     }
 
@@ -3698,7 +3699,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         View layer = (View) line.getParent();
         float density = layer.getResources().getDisplayMetrics().density;
         TitleLine.Place place;
-        if (bar.getVisibility() == View.VISIBLE && bar.isLayoutRequested() && bar.isAttachedToWindow()
+        if (bar.standsOnTop() && bar.isLayoutRequested() && bar.isAttachedToWindow()
                 && !mTitleLineAfterLayout) {
             // The row is about to be laid out again (another front's rows, or its first show after a
             // Home without one): where it stands now is the old front's. Read it once the layout is
@@ -3717,7 +3718,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             return;
         }
-        if (bar.getVisibility() == View.VISIBLE && bar.getWidth() > 0) {
+        if (bar.standsOnTop() && bar.getWidth() > 0) {
             place = TitleLine.underRow(bar.getLeft(), bar.getRight(),
                 Math.round(bar.getBottom() + bar.getTranslationY()), mTitleLineHeightPx, bar.shownCornerPx());
         } else {
@@ -3727,8 +3728,42 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int rowLeft = place.left;
         int rowRight = place.right;
         place = TitleLine.besideDock(place, mLineLeftClearPx, mLineRightClearPx, layer.getWidth());
+        // Only over a Workspace: Home in front hides a window's line, which the desktop still holds.
+        boolean shown = !mTitleLineContents.isEmpty() && mTitleLineShare > 0f && !mTitleLineAtBottom
+            && mDockKind != DockLayoutKind.HOME;
+        // On its way out it stays where it stood, whatever stands there next.
+        if (shown || !line.leaving()) standTitleLine(line, bar.inkColour(), place);
+        line.show(shown);
+        boolean below = shown && place.joined && bar.standsOnTop();
+        bar.setLineBelow(below && place.left == rowLeft, below && place.right == rowRight);
+        // Home's own row is not where a Workspace's line stands: the band told last stays the
+        // Workspaces', so the one their row gives on the way back is told whenever it differs. Before
+        // any was in front it is worked out for the row they will have, or a lone pane is laid out
+        // without its line and takes it, two rows shorter, in the middle of the first slide.
+        if (mDockKind == DockLayoutKind.HOME) {
+            if (mTitleLineSeen) return;
+            place = workspaceLineAhead(bar, layer, density);
+            if (place == null) return;
+            place = TitleLine.besideDock(place, mWorkspaceLineLeftClearPx, mWorkspaceLineRightClearPx,
+                layer.getWidth());
+        } else if (mDockKind != null) {
+            mTitleLineSeen = true;
+        }
+        layer.getLocationInWindow(mTitleLineLayerAt);
+        android.graphics.Rect band = new android.graphics.Rect(place.left + mTitleLineLayerAt[0],
+            place.bandTop + mTitleLineLayerAt[1], place.right + mTitleLineLayerAt[0],
+            place.bottom + mTitleLineLayerAt[1]);
+        if (band.equals(mTitleLineBand) && place.cornerPx == mTitleLineCorner) return;
+        mTitleLineBand = band;
+        mTitleLineCorner = place.cornerPx;
+        TitleLineListener listener = mTitleLineListener;
+        if (listener != null) listener.onTitleLine(band, place.cornerPx, false);
+    }
+
+    /** Puts {@code line} at {@code place}, at its size in this frame already. */
+    private void standTitleLine(@NonNull TitleLineView line, int ink, @NonNull TitleLine.Place place) {
         line.setPlace(place);
-        line.setInk(bar.inkColour());
+        line.setInk(ink);
         if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
         if (line.getTranslationY() != place.top) line.setTranslationY(place.top);
         // It draws at its new size in this frame already, and again after any pass its old params
@@ -3753,34 +3788,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 line.setLayoutParams(p);
             });
         }
-        // Only over a Workspace: Home in front hides a window's line, which the desktop still holds.
-        boolean shown = !mTitleLineContents.isEmpty() && mTitleLineShare > 0f && !mTitleLineAtBottom
-            && mDockKind != DockLayoutKind.HOME;
-        line.show(shown);
-        boolean below = shown && place.joined && bar.getVisibility() == View.VISIBLE;
-        bar.setLineBelow(below && place.left == rowLeft, below && place.right == rowRight);
-        // Home's own row is not where a Workspace's line stands: the band told last stays the
-        // Workspaces', so the one their row gives on the way back is told whenever it differs. Before
-        // any was in front it is worked out for the row they will have, or a lone pane is laid out
-        // without its line and takes it, two rows shorter, in the middle of the first slide.
-        if (mDockKind == DockLayoutKind.HOME) {
-            if (mTitleLineSeen) return;
-            place = workspaceLineAhead(bar, layer, density);
-            if (place == null) return;
-            place = TitleLine.besideDock(place, mWorkspaceLineLeftClearPx, mWorkspaceLineRightClearPx,
-                layer.getWidth());
-        } else if (mDockKind != null) {
-            mTitleLineSeen = true;
-        }
-        layer.getLocationInWindow(mTitleLineLayerAt);
-        android.graphics.Rect band = new android.graphics.Rect(place.left + mTitleLineLayerAt[0],
-            place.bandTop + mTitleLineLayerAt[1], place.right + mTitleLineLayerAt[0],
-            place.bottom + mTitleLineLayerAt[1]);
-        if (band.equals(mTitleLineBand) && place.cornerPx == mTitleLineCorner) return;
-        mTitleLineBand = band;
-        mTitleLineCorner = place.cornerPx;
-        TitleLineListener listener = mTitleLineListener;
-        if (listener != null) listener.onTitleLine(band, place.cornerPx, false);
     }
 
     /**
@@ -3821,7 +3828,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         TitleLine.Place alone = titleLineAloneAtTop(layer, density, mWorkspaceTopHeld);
         if (alone == null || !mWorkspaceTopHeld) return alone;
         int row = StatusPlacement.topBarHeightPx(mWorkspaceTopDp, density);
-        boolean stands = bar.getVisibility() == View.VISIBLE && bar.getWidth() > 0;
+        boolean stands = bar.standsOnTop() && bar.getWidth() > 0;
         int bottom = stands ? Math.round(bar.getTop() + bar.getTranslationY()) + bar.topInsetPx() + row
             : alone.bandTop + row;
         float corner = ControlBarMorph.topCornerPx(mHost.cornerRadiusPx(), row);

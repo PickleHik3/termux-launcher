@@ -8,7 +8,7 @@ import androidx.annotation.NonNull;
  * How much of something shows, 0 to 1: it goes to where it is sent in {@link StackMotion#FADE_MS}
  * from where it stands, and runs nothing at rest. Main thread.
  */
-final class Fade {
+public final class Fade {
 
     @NonNull private final Runnable mMoved;
     private float mNow;
@@ -16,16 +16,16 @@ final class Fade {
     private ValueAnimator mMotion;
 
     /** {@code moved} runs whenever {@link #now} changed: draw again. */
-    Fade(@NonNull Runnable moved) {
+    public Fade(@NonNull Runnable moved) {
         mMoved = moved;
     }
 
-    float now() {
+    public float now() {
         return mNow;
     }
 
     /** Goes to {@code target} from where it stands; nothing when it is there or on its way. */
-    void to(float target) {
+    public void to(float target) {
         if (mTo == target) return;
         stop();
         mTo = target;
@@ -41,7 +41,7 @@ final class Fade {
     }
 
     /** Stands at {@code at}, now. */
-    void set(float at) {
+    public void set(float at) {
         stop();
         mTo = at;
         if (mNow == at) return;
