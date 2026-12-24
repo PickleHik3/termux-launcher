@@ -157,9 +157,6 @@ public final class BuiltinWidgetRows {
                 if (!option.value.equals(value(field))) mWidget.set(field.key, option.value);
             }));
         }
-        if (!chips.isEmpty()) {
-            ((LinearLayout.LayoutParams) chips.get(chips.size() - 1).getLayoutParams()).setMarginEnd(0);
-        }
         mKit.choiceRow(context, group, field.label, controls);
         mShow.add(() -> {
             String now = value(field);

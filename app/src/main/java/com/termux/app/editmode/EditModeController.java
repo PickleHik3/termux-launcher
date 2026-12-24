@@ -2206,6 +2206,7 @@ public final class EditModeController {
     private android.graphics.drawable.Drawable inDot(@NonNull android.graphics.drawable.Drawable face, int sizeDp) {
         int end = (dp(DOT_DP) - dp(sizeDp)) / 2;
         int above = (dp(TOUCH_DP) - dp(sizeDp)) / 2;
+        // Left and right as they are: the launcher's layers run left to right in every language.
         return new android.graphics.drawable.InsetDrawable(face, dp(TOUCH_DP) - dp(sizeDp) - end, above, end, above);
     }
 

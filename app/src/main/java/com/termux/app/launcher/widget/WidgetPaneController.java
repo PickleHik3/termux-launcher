@@ -6445,7 +6445,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 setGlass(appWidgetId, com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.BARE);
                 reshow();
             });
-            ((android.widget.LinearLayout.LayoutParams) bareChoice.getLayoutParams()).setMarginEnd(0);
             backgroundRow = kit.choiceRow(context, group, R.string.edit_widget_background, looks);
             glassSwitch = kit.switchRow(context, group, R.string.builtin_widget_glass);
             glassSwitchRow = group.getChildAt(group.getChildCount() - 1);
