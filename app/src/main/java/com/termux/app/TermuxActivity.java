@@ -1013,6 +1013,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void restyle(boolean recreate) {
+            // Home's own rows (its lock, labels, folders) are read here and as the launcher starts.
+            applyHomeSettings();
             reloadActivityStyling(recreate);
         }
 
