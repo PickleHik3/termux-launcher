@@ -787,6 +787,42 @@ public class TilingDesktopTest {
         assertEquals("no shift left", 0f, window.getTranslationX(), 0.01f);
     }
 
+    /**
+     * Pong, 12-24: closing a pane never showed its switch-off, the pane was gone before it could play.
+     * The slide starts at the line the picture is down to, and Close again on the way is the same close.
+     */
+    @Test @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void aClosedPaneSwitchesOffAndThePaneBesideItTakesItsRoomAtTheLine() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        paneHost.desktop = desktop;
+        root.addView(org.robolectric.util.ReflectionHelpers.<FrameLayout>getField(host.panes, "mHostView"));
+        host.panes.setRetroEffectPreference("crt");
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        landSlides();
+        long closing = desktop.stack().focusedPaneId();
+        assertNotEquals(1L, closing);
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+        animatorScale(1f);
+        try {
+            desktop.run(TilingInput.Command.CLOSE);
+            desktop.run(TilingInput.Command.CLOSE);
+            assertNotNull("it stands while it switches off", desktop.stack().pane(closing));
+            assertTrue(host.killed.isEmpty());
+
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+                java.time.Duration.ofMillis(com.termux.app.terminal.PaneScreenEvent.OFF_LINE_MS));
+            assertNull(desktop.stack().pane(closing));
+            assertNotNull("one close", desktop.stack().pane(1));
+            assertEquals(1, host.killed.size());
+        } finally {
+            animatorScale(0f);
+        }
+    }
+
     private static void landSlides() {
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
     }
@@ -9500,6 +9536,12 @@ public class TilingDesktopTest {
         int handedOver;
         /** The size a shell's text is drawn at, px; 0 leaves every shell with none, as most tests do. */
         int textSizePx;
+
+        /** Set where a pane's switch-off is asked about, as the activity asks its desktop. */
+        @Nullable TilingDesktop desktop;
+        @Override public boolean onHostedFloatSwitchesOff(@NonNull HostedOwner owner) {
+            return desktop != null && desktop.onPaneSwitchesOff(owner.paneId());
+        }
 
         @Override public void configurePaneView(TerminalView view) {
             if (textSizePx == 0) return;

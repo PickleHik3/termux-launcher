@@ -472,22 +472,14 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             termuxSessionListNotifyUpdated();
             return;
         }
-        // The pane plays its closing event before it goes: off for a close someone asked for while
-        // the shell ran, snow for a shell that ended on its own. The pane stays for the event's
-        // length, then goes as it would have at once; without an event it goes at once.
-        if (inWindow) {
-            PaneScreenEvent.Kind closing = finishedSession.isFinishRequested()
-                ? PaneScreenEvent.Kind.POWER_OFF : PaneScreenEvent.Kind.DEATH_SNOW;
-            if (panes.screenEvent(finishedSession, closing, true)
-                && panes.postOnHost(() -> finishedSessionAfterHold(finishedSession),
-                    closing.durationMs))
-                return;
-        }
+        // The pane switches off before it goes, whether the shell was closed or left with `exit`; the
+        // snow is for one that was killed, whose pane stays (above).
+        if (inWindow && panes.switchOff(finishedSession, () -> finishedSessionAfterHold(finishedSession))) return;
         removeFinishedPaneOrSession(service, finishedSession);
     }
 
     /**
-     * The rest of {@link #onSessionFinished} once a closing event has played: the host and the
+     * The rest of {@link #onSessionFinished} once the pane has switched off: the host and the
      * service are fetched again, and nothing happens when either is gone.
      */
     private void finishedSessionAfterHold(@NonNull TerminalSession finishedSession) {

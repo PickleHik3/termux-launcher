@@ -27595,6 +27595,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTerminalWidgets.onShellEnded(owner.widgetKey());
         }
 
+        @Override public boolean onHostedFloatSwitchesOff(@NonNull com.termux.app.terminal.HostedOwner owner) {
+            return owner.isWorkspacePane() && mTilingDesktop != null
+                && mTilingDesktop.onPaneSwitchesOff(owner.paneId());
+        }
+
         @Override public void onTerminalFocusGivenUp(
             @NonNull com.termux.app.terminal.TerminalFocus.Change change) {
             // The keyboard follows the owner's table (KeyboardOwner.eventFor), one cause at a
