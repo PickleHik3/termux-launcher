@@ -195,39 +195,6 @@ public class HomeMultiPickTest {
         assertEquals(Arrays.asList(5), layout.unplaced);
     }
 
-    @Test public void appsOnlyMakeAFolderWithAnIconInPickOrder() {
-        HomeMultiPick stack = new HomeMultiPick(app(-1, "a", 0, cell(0, 0)));
-        stack.add(app(-2, "b", 0, cell(1, 0)));
-        LauncherWidgetRecord target = app(-7, "t", 0, cell(3, 2));
-
-        LauncherWidgetRecord folder = stack.mergedFolder(target, 16, "Folder");
-
-        assertNotNull(folder);
-        assertTrue(folder.isFolder());
-        assertEquals(-7, folder.appWidgetId);
-        assertEquals(target.cell, folder.cell);
-        assertEquals("a", folder.folderName());
-        assertEquals(3, folder.folderApps().size());
-        assertEquals("a", folder.folderApps().get(0).label);
-        assertEquals("b", folder.folderApps().get(1).label);
-        assertEquals("t", folder.folderApps().get(2).label);
-    }
-
-    @Test public void appsJoinAFolderAtTheEndInPickOrder() {
-        HomeMultiPick stack = new HomeMultiPick(app(-1, "a", 0, cell(0, 0)));
-        stack.add(app(-2, "b", 0, cell(1, 0)));
-        LauncherWidgetRecord target = LauncherWidgetRecord.folder(-7, "Tools",
-            Arrays.asList(entry("x"), entry("y")), cell(3, 2), 0);
-
-        LauncherWidgetRecord folder = stack.mergedFolder(target, 16, "Folder");
-
-        assertNotNull(folder);
-        assertEquals("Tools", folder.folderName());
-        assertEquals(4, folder.folderApps().size());
-        assertEquals("a", folder.folderApps().get(2).label);
-        assertEquals("b", folder.folderApps().get(3).label);
-    }
-
     @Test public void aStackWithAWidgetOrAFolderOrNoRoomDoesNotMerge() {
         LauncherWidgetRecord target = app(-7, "t", 0, cell(3, 2));
         HomeMultiPick withWidget = new HomeMultiPick(app(-1, "a", 0, cell(0, 0)));
@@ -252,22 +219,6 @@ public class HomeMultiPickTest {
         assertTrue(two.canMergeInto(nearlyFull, 12));
         assertFalse("not into an item of its own stack", two.canMergeInto(app(-2, "b", 0,
             cell(1, 0)), 16));
-    }
-
-    @Test public void theDockTakesTheAppsLastPickedFirstSoTheRowReadsInPickOrder() {
-        HomeMultiPick stack = new HomeMultiPick(app(-1, "a", 0, cell(0, 0)));
-        stack.add(widget(5, 0, new WidgetCellRect(1, 0, 3, 1)));
-        stack.add(app(-2, "b", 0, cell(3, 0)));
-        stack.add(LauncherWidgetRecord.folder(-6, "F", Arrays.asList(entry("x"), entry("y")),
-            cell(0, 1), 0));
-        stack.add(app(-3, "c", 0, cell(1, 1)));
-
-        List<HomeMultiPick.Item> order = stack.dockInsertOrder();
-
-        assertEquals(3, order.size());
-        assertEquals(-3, order.get(0).id());
-        assertEquals(-2, order.get(1).id());
-        assertEquals(-1, order.get(2).id());
     }
 
     @Test public void aDockPinJoinsAsAOneCellAppAfterTheHomeItems() {

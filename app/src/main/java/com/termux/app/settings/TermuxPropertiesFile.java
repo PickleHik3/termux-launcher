@@ -48,13 +48,6 @@ public final class TermuxPropertiesFile {
         rewrite(lines -> withProperty(lines, propertyKey, propertyValue));
     }
 
-    /** Removes every uncommented assignment of {@code propertyKey}; a missing file stays missing. */
-    public static void remove(@NonNull String propertyKey) {
-        if (!resolveFile().exists())
-            return;
-        rewrite(lines -> withoutProperty(lines, propertyKey));
-    }
-
     private static void rewrite(@NonNull java.util.function.Function<List<String>, List<String>> edit) {
         File propertiesFile = resolveFile();
         File parentDir = propertiesFile.getParentFile();

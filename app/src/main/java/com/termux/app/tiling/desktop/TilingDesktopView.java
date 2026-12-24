@@ -287,11 +287,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         final int hue;
 
         FloatSpec(long paneId, @NonNull String name, @NonNull FloatGeometry.Box box, boolean focused,
-                  boolean pinned, @NonNull TilingTabStrip.Tab tab) {
-            this(paneId, name, box, focused, pinned, tab, false, TilingTabStrip.NO_HUE);
-        }
-
-        FloatSpec(long paneId, @NonNull String name, @NonNull FloatGeometry.Box box, boolean focused,
                   boolean pinned, @NonNull TilingTabStrip.Tab tab, boolean home, int hue) {
             this.home = home;
             this.hue = hue;
@@ -308,8 +303,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     public static final float EDGE_DP = 8f;
     /** A full-screen pane's outer band that holds as the air does, in dp. */
     static final float FULL_SCREEN_HOLD_DP = 12f;
-    /** The gap between two columns, in dp. */
-    public static final float GAP_DP = 8f;
     /** The square at a Float's bottom-right corner that sizes it, in dp. */
     static final float FLOAT_CORNER_DP = 32f;
     /** The band along a Float's sides and bottom that moves it, as its name strip does, in dp. */
@@ -2328,11 +2321,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         invalidate();
     }
 
-    /** The pane drawn at {@code sink} now (for tests): its scale, or 1 when none is sinking. */
-    float sinkScale() {
-        return mSinkFrame == null ? 1f : mSinkFrame.getScaleX();
-    }
-
     /**
      * The tiled pane of the place in front (or the place a slide is going to) nearest
      * ({@code x}, {@code y}) in this view: the one whose edge the press is on. Read on a press,
@@ -2556,10 +2544,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         applyVisibility();
         invalidate();
-    }
-
-    boolean isNavigating() {
-        return mNavigating;
     }
 
     /** How much every pane wears of the mode's look (dimmed, a white rim). */

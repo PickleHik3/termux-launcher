@@ -23,12 +23,10 @@ import com.termux.ai.TaiFunction;
 import com.termux.ai.FeatureRequest;
 import com.termux.ai.TaiManager;
 import com.termux.ai.TaiRuntimePresence;
-import com.termux.app.activities.SettingsActivity;
 import com.termux.app.launcher.drawer.AppDrawerCategory;
 import com.termux.app.launcher.drawer.AppDrawerCategoryList;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -150,8 +148,6 @@ public final class LauncherCategorySortService extends Service {
     private static volatile boolean sProposing;
     private long lastNotificationUpdateMs;
 
-    /** The current run's state in one read. */
-    @NonNull static Snapshot snapshot() { return state; }
     public static boolean isRunning() { return state.running; }
     /** A run is finding moves for the person to review. */
     public static boolean isProposing() { return state.running && sProposing; }

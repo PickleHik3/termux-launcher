@@ -1,11 +1,8 @@
 package com.termux.app.editmode;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
 
-import android.graphics.drawable.InsetDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -132,13 +129,6 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mRevert.setVisibility(centre == null ? VISIBLE : GONE);
         mStrip.bindFlexible(centre == null ? mPath : centre);
         mStrip.requestLayout();
-    }
-
-    /** What stands in the path's place, for a test; null for the path. */
-    @VisibleForTesting
-    @Nullable
-    View centre() {
-        return mCentre;
     }
 
     /** Shows or hides the Add chip (edit mode's bar has none); compares first. */
@@ -427,24 +417,6 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mGridChip.setText(text);
         mGridChip.setContentDescription(
             context.getString(R.string.widget_edit_grid_chip_label, columns, rows));
-    }
-
-    /**
-     * Words the bar's own users other than widget editing put on it (the Dock editor: "Button" on
-     * the add chip, its grid chip reading cells across by rows, its own help).
-     */
-    public void setWords(@NonNull CharSequence addChip, @NonNull CharSequence addSays,
-                        @NonNull CharSequence helpSays) {
-        mAddChip.setText(addChip);
-        mAddChip.setContentDescription(addSays);
-        mHelp.say(helpSays);
-    }
-
-    /** The grid chip's text and what a screen reader says on it; set only when it changed. */
-    public void setGridWords(@NonNull CharSequence text, @NonNull CharSequence says) {
-        if (android.text.TextUtils.equals(text, mGridChip.getText())) return;
-        mGridChip.setText(text);
-        mGridChip.setContentDescription(says);
     }
 
     /**

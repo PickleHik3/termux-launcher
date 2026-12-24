@@ -371,10 +371,6 @@ final class SceneLowRes {
         return mDivisor;
     }
 
-    long framesRendered() {
-        return mFrames;
-    }
-
     /** Lets go of the EGL surface, the held images and the reader; the context stays. */
     void close() {
         if (mClosed) return;

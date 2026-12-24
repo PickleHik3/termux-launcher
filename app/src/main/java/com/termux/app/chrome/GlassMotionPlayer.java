@@ -182,25 +182,6 @@ public final class GlassMotionPlayer {
         animator.start();
     }
 
-    /**
-     * Fades a whole glass surface in or out without the card's scale: the classic path is the
-     * caller's own {@code classicMs} tween, exactly as it ran; a springy profile takes its own
-     * arrival and departure times and curves.
-     */
-    public static void fade(@NonNull View surface, @NonNull GlassMotion motion, boolean in,
-                            long classicMs) {
-        surface.animate().cancel();
-        android.view.ViewPropertyAnimator animator = surface.animate().alpha(in ? 1f : 0f);
-        if (!motion.springy()) {
-            animator.setDuration(classicMs).start();
-            return;
-        }
-        animator.setDuration(in ? motion.enterAlphaMs : motion.exitAlphaMs)
-            .setInterpolator(in ? new PathInterpolator(0.4f, 0f, 0.2f, 1f)
-                : new PathInterpolator(0.4f, 0f, 1f, 1f))
-            .start();
-    }
-
     private static void cancelSprings(@NonNull View card) {
         List<Animator> running = RUNNING.remove(card);
         if (running == null) return;

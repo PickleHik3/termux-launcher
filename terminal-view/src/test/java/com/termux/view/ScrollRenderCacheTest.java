@@ -94,43 +94,39 @@ public class ScrollRenderCacheTest {
 
     @Test
     public void appliesToAPlainHardwareSmoothScroll() {
-        assertTrue(ScrollRenderCache.applies(true, API_Q, true, false, 0, false, false));
+        assertTrue(ScrollRenderCache.applies(true, API_Q, true, false, 0, false));
     }
 
     @Test
     public void neverAppliesAtRest() {
-        assertFalse(ScrollRenderCache.applies(true, API_Q, false, false, 0, false, false));
+        assertFalse(ScrollRenderCache.applies(true, API_Q, false, false, 0, false));
     }
 
     @Test
     public void neverAppliesWhileTravelling() {
-        assertFalse(ScrollRenderCache.applies(true, API_Q, true, true, 0, false, false));
+        assertFalse(ScrollRenderCache.applies(true, API_Q, true, true, 0, false));
     }
 
     @Test
     public void neverAppliesWithFillRows() {
-        assertFalse(ScrollRenderCache.applies(true, API_Q, true, false, 2, false, false));
+        assertFalse(ScrollRenderCache.applies(true, API_Q, true, false, 2, false));
     }
 
     @Test
     public void neverAppliesWhileSelecting() {
-        assertFalse(ScrollRenderCache.applies(true, API_Q, true, false, 0, true, false));
+        assertFalse(ScrollRenderCache.applies(true, API_Q, true, false, 0, true));
     }
 
     @Test
     public void neverAppliesBelowApi29() {
-        assertFalse(ScrollRenderCache.applies(true, API_Q - 1, true, false, 0, false, false));
+        assertFalse(ScrollRenderCache.applies(true, API_Q - 1, true, false, 0, false));
     }
 
     @Test
     public void neverAppliesOnASoftwareCanvas() {
-        assertFalse(ScrollRenderCache.applies(false, API_Q, true, false, 0, false, false));
+        assertFalse(ScrollRenderCache.applies(false, API_Q, true, false, 0, false));
     }
 
-    @Test
-    public void neverAppliesToAFrozenCopy() {
-        assertFalse(ScrollRenderCache.applies(true, API_Q, true, false, 0, false, true));
-    }
     // A held resize (ADR 0019): a divider drag changes the pane's height every move under a grid
     // that stays as it was, so the recording is replayed until the content itself changes.
 

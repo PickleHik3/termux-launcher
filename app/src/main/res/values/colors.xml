@@ -17,7 +17,6 @@
     <color name="termux_tertiary_container">#E8DEF8</color>
     <color name="termux_on_tertiary_container">#4F378B</color>
     <color name="termux_accent_container">#D8E3FF</color>
-    <color name="termux_on_accent_container">#0B1F44</color>
     <color name="termux_error">#BA1A1A</color>
     <!-- A window chip's "finished" dot. Material has no success role, and the busy accent
          cannot be it: done and running must not be the same colour. -->
@@ -33,7 +32,6 @@
     -->
     <color name="termux_place_display">#8D4E19</color>
     <color name="termux_error_container">#FFDAD6</color>
-    <color name="termux_on_error_container">#410002</color>
     <!--
       A scrollbar thumb is drawn over the terminal, and the terminal's background comes from the
       colour scheme rather than from the theme: a light scheme in dark mode is an ordinary choice.
@@ -52,11 +50,7 @@
     -->
     <color name="launcher_scheme_scrollbar">#B3808080</color>
 
-    <color name="main_accent">@color/termux_on_surface</color>
-    <color name="highlight_accent">@color/termux_surface_panel_highest</color>
     <color name="opposite_accent">@color/termux_error</color>
-    <color name="background_accent">@color/termux_surface_base</color>
-    <color name="hint_accent">@color/termux_on_surface_variant</color>
 
     <color name="icon_accent">@color/termux_on_surface</color>
     <color name="icon_accent_bg">@color/termux_surface_panel_high</color>
@@ -66,8 +60,6 @@
 
     <color name="icon_neutral_accent">@color/termux_on_surface_variant</color>
     <color name="icon_neutral_accent_bg">@color/termux_surface_panel</color>
-
-    <color name="menu_accent">@color/termux_on_surface_variant</color>
 
     <!-- The Black theme's surfaces: true black, and two faint steps for what stands on it. -->
     <color name="termux_true_black">#FF000000</color>

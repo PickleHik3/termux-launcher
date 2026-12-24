@@ -286,9 +286,6 @@ public final class WidgetDragLayerView extends View {
         stackCount = 1;
     }
 
-    /** Where the picture is now, in this view's coordinates. */
-    @NonNull public Rect pictureBounds() { return new Rect(bounds); }
-
     public void moveTo(@NonNull Rect at) {
         if (!isLifted() || bounds.equals(at)) return;
         bounds.set(at);

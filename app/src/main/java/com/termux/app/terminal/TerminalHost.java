@@ -79,8 +79,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
         return false;
     }
 
-    void runOnUiThread(@NonNull Runnable runnable);
-
     // --- Font size ---
 
     /** The focused pane's pinned size, or 0 while it follows the app-wide default. */

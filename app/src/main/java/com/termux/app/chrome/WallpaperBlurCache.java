@@ -1571,11 +1571,6 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         return mCapture != null;
     }
 
-    /** Debug counter: how many wallpaper captures the cache has begun. */
-    public int capturesBegun() {
-        return mCapturesBegun;
-    }
-
     /** Debug counter: how many blur-and-bake jobs have run (each one a {@code Blur.miss}). */
     public int blursRun() {
         return mBlursRun.get();

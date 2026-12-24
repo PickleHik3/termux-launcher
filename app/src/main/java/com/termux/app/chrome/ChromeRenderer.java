@@ -149,9 +149,12 @@ public final class ChromeRenderer {
             return groundUnder(screenRect);
         }
 
-        /** {@link #chromeGroundUnder} as a chrome glass blurred at {@code glassBlurDp} shows it. */
+        /**
+         * {@link #groundUnder} as a chrome glass blurred at {@code glassBlurDp} shows it. The
+         * default is {@link #groundUnder}.
+         */
         default int chromeGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect, int glassBlurDp) {
-            return chromeGroundUnder(screenRect);
+            return groundUnder(screenRect);
         }
 
         /**
@@ -172,14 +175,6 @@ public final class ChromeRenderer {
          * {@link #groundUnder}.
          */
         default int windowGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
-            return groundUnder(screenRect);
-        }
-
-        /**
-         * {@link #groundUnder} as base chrome in the Floating style shows it: none of a
-         * Workspace's tint ({@link WorkspaceGround#chromeAlpha}). The default is {@link #groundUnder}.
-         */
-        default int chromeGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
             return groundUnder(screenRect);
         }
 

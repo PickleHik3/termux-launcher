@@ -374,11 +374,6 @@ public final class SurfacePresets {
     /** Marks a look that names Home's per-half cells apart from the Terminal's. */
     static final String KEY_HOME_LOOK = "surface_look_home";
 
-    /** Whether a look holds Home's values apart from the Terminal's. */
-    public static boolean hasHomeLook(@NonNull Preset preset) {
-        return Boolean.TRUE.equals(preset.values.get(KEY_HOME_LOOK));
-    }
-
     /**
      * The page id a screen kind's look values are read and written under: the wall for Home's, the
      * Terminal page for any other, and "no page" (all) for none.
@@ -825,32 +820,6 @@ public final class SurfacePresets {
     }
 
     /**
-     * The user's saved Custom ({@link #custom}) put back whole, as one editor: what a Look would
-     * leave behind is cleared first (Keys back to the theme's, every Glass position forgotten),
-     * then the saved look applies as {@link #apply} applies one — every surface back on Global, each
-     * cell it names detached again, its Keys and Glass positions where it saved them — and, where
-     * it leaves the keyboard's blur on Global, that raw key goes back to "follow". A blob saved
-     * before Keys or the Glass positions were part of it reads them as the theme's and forgotten.
-     * The caller owns offering the Undo.
-     */
-    public static void applyCustom(@NonNull TermuxAppSharedPreferences prefs,
-                                   @NonNull Preset custom) {
-        SharedPreferences store = prefs.getSharedPreferences();
-        if (store == null) {
-            forgetSurfaceExtras(prefs);
-            applyEach(prefs, custom);
-            keyboardBlurFollowsWhereLinked(prefs);
-            return;
-        }
-        Batch batch = new Batch(store);
-        TermuxAppSharedPreferences into = writingInto(prefs, batch);
-        forgetSurfaceExtras(into);
-        applyEach(into, custom);
-        keyboardBlurFollowsWhereLinked(into);
-        batch.applyToStore();
-    }
-
-    /**
      * The per-surface glass values outside the preset format, as every Look has them: the
      * keyboard's Keys back to the theme's (-1), every Glass slider position forgotten (Global's and
      * each surface's, so each reads back from the glass it now draws), and, where the Look left the
@@ -887,51 +856,6 @@ public final class SurfacePresets {
     static void applyEach(@NonNull TermuxAppSharedPreferences prefs, @NonNull Preset preset) {
         // The chrome wears one look on every page (ADR 0031): the look lands once, everywhere.
         applyHalf(prefs, halfOf(preset, PageKind.TERMINAL), null, false);
-    }
-
-    /**
-     * A Look chosen on one half of the wall, as {@link #applyLook} chooses one for both: its
-     * per-half cells (material point, Global numbers, the dock's, status bar's and keyboard's own
-     * values) land on {@code half} alone. The values a Look sets that are not held per half (the
-     * glass ink, rim, motion, hue, vibrancy and edge, the terminal's own cells) have one value for
-     * the whole wall and are written for both, as is the reset of the per-surface extras.
-     */
-    public static void applyLook(@NonNull TermuxAppSharedPreferences prefs,
-                                 @NonNull Preset preset, @NonNull PageKind half) {
-        SharedPreferences store = prefs.getSharedPreferences();
-        Batch batch = store == null ? null : new Batch(store);
-        TermuxAppSharedPreferences into = batch == null ? prefs : writingInto(prefs, batch);
-        Preset look = halfOf(preset, half);
-        applyAtHalf(into, look, half);
-        resetSurfaceExtras(into);
-        if (batch != null)
-            batch.applyToStore();
-    }
-
-    /** A look, the same on every page (ADR 0031): {@link #applyHalf} for the wall. */
-    private static void applyAtHalf(@NonNull TermuxAppSharedPreferences prefs,
-                                    @NonNull Preset look, @NonNull PageKind half) {
-        applyHalf(prefs, look, half, false, false);
-    }
-
-    /** The material point and its intensity: held per page as strings and numbers of their own. */
-    private static boolean isMaterialKey(@NonNull String key) {
-        return TERMUX_APP.KEY_SURFACE_MATERIAL.equals(key)
-            || TERMUX_APP.KEY_SURFACE_MATERIAL_INTENSITY.equals(key);
-    }
-
-    /**
-     * The number a look gives a surface's property, in the grid's unit (a blur as its Frost stop):
-     * its own cell, else the look's Global, else the wall's Global as it is.
-     */
-    private static int lookCellValue(@NonNull TermuxAppSharedPreferences prefs,
-                                     @NonNull Preset look, @NonNull SurfaceSlot slot,
-                                     @NonNull SurfaceProperty property) {
-        Object own = look.values.get(cellKey(slot, property));
-        if (own != null) return intOf(own);
-        Object global = look.values.get(cellKey(null, property));
-        return global != null ? intOf(global)
-            : cellValue(prefs, null, property, pageOf(PageKind.HOME));
     }
 
     /**
@@ -984,11 +908,6 @@ public final class SurfacePresets {
         if (TermuxAppSharedPreferences.isPerPage(slot, property))
             return true;
         return !cellsOnly && half != PageKind.HOME;
-    }
-
-    private static void applyOne(@NonNull TermuxAppSharedPreferences prefs, @NonNull String key,
-                                 @NonNull Object value) {
-        applyOne(prefs, key, value, null);
     }
 
     private static void applyOne(@NonNull TermuxAppSharedPreferences prefs, @NonNull String key,
@@ -1092,23 +1011,15 @@ public final class SurfacePresets {
     public static boolean matches(@NonNull TermuxAppSharedPreferences prefs,
                                   @NonNull Preset preset, @NonNull PageKind half) {
         Preset look = halfOf(preset, half);
-        boolean scoped = false;
         for (SurfaceEditorRows.Row row : SurfaceEditorRows.rows()) {
             if (isLayoutOwned(row.property))
                 continue;
-            if (scoped && TermuxAppSharedPreferences.isPerPage(row.slot, row.property)) {
-                if (cellValue(prefs, row.slot, row.property, pageOf(half))
-                        != lookCellValue(prefs, look, row.slot, row.property))
-                    return false;
-                continue;
-            }
             if (prefs.isSurfaceInheriting(row.slot, row.property, pageOf(half))
                     == look.values.containsKey(cellKey(row.slot, row.property)))
                 return false;
         }
         for (Map.Entry<String, Object> entry : look.values.entrySet()) {
-            if (isLayoutOwned(entry.getKey()) || (scoped && isHalfKey(entry.getKey())
-                    && !isMaterialKey(entry.getKey())))
+            if (isLayoutOwned(entry.getKey()))
                 continue;
             Object current = currentOne(prefs, entry.getKey(), half);
             if (current != null && !current.equals(entry.getValue()))
@@ -1176,11 +1087,6 @@ public final class SurfacePresets {
 
         Batch(@NonNull SharedPreferences store) {
             mStore = store;
-        }
-
-        /** Whether anything is held: a write, a removal or a clear. */
-        boolean isEmpty() {
-            return !mCleared && mPending.isEmpty();
         }
 
         /** Writes everything held to the store as one editor, then forgets it. */

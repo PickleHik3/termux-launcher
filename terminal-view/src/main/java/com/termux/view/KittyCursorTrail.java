@@ -445,10 +445,6 @@ public final class KittyCursorTrail {
         return mPrevCornerX[corner];
     }
 
-    public float prevCornerY(int corner) {
-        return mPrevCornerY[corner];
-    }
-
     /** The pane the trail's accepted target belongs to, 0 before the first. */
     public long ownerId() {
         return mOwnerId;

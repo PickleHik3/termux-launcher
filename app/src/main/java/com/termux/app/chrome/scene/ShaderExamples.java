@@ -9,7 +9,6 @@ import androidx.annotation.WorkerThread;
 
 import org.json.JSONArray;
 import org.json.JSONException;
-import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -37,11 +36,6 @@ public final class ShaderExamples {
         /** The shader text, or null before it is read. */
         @Nullable public final String source;
         @Nullable public final ScenePackage.Scene scene;
-
-        public Example(@NonNull String slug, @NonNull String name, @NonNull ShaderSafety.Quality quality,
-                       int rateHz, @Nullable String source) {
-            this(slug, name, quality, rateHz, source, null);
-        }
 
         Example(@NonNull String slug, @NonNull String name, @NonNull ShaderSafety.Quality quality,
                 int rateHz, @Nullable String source, @Nullable ScenePackage.Scene scene) {

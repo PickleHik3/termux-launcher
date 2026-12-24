@@ -48,7 +48,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * with a blip and a haptic; the first {@link VoiceLeadInDiscard#START_TONE_MS} of capture are
  * dropped so the start blip is never transcribed.
  *
- * <p>The session ends on the configured silence timeout ({@link VoiceSilenceTimeout}, or never for
+ * <p>The session ends on the configured silence timeout (or never for
  * "Until tap"), a second tap (the voice key or the Dictate key), the pill's pause, a press of ✓
  * or Copy, the keyboard that started it going down, the activity pausing, or the first failure;
  * {@link #stop} releases the microphone at once and lets segments already captured finish,
@@ -87,7 +87,7 @@ public final class VoiceInputSession {
         @Nullable public final String languageHint;
         public final int pauseMs;
         public final int windowSeconds;
-        /** {@link VoiceSilenceTimeout#UNTIL_TAP} disables the timeout ("Until tap"). */
+        /** {@link VoiceActivityDetector#UNTIL_TAP} disables the timeout ("Until tap"). */
         public final int silenceTimeoutMs;
         /** The keyboard's "Voice sounds" setting: start/stop/error blips ({@link VoiceFeedback}). */
         public final boolean soundsEnabled;

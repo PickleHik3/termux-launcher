@@ -22,12 +22,6 @@ public final class RowKit {
 
     /** The side gutter, as Settings' {@code settings_gutter}. */
     public static final int EDGE_DP = 16;
-    /** The lead column: the glyph and the gap after it; the title starts here. */
-    public static final int ICON_COLUMN_DP = 56;
-    /** A row's least height. */
-    public static final int ROW_MIN_DP = 56;
-    /** A glyph's size, as Settings' {@code settings_row_icon}. */
-    public static final int GLYPH_DP = 24;
     /** A touch target's least size. */
     public static final int TOUCH_DP = 48;
 

@@ -54,11 +54,6 @@ final class GhosttySixel {
         mReader.drop();
     }
 
-    /** Whether a sixel string is being read. */
-    boolean isActive() {
-        return mActive;
-    }
-
     /** Whether the string being read still has an image to give (not dropped, not over a cap). */
     boolean isDecoding() {
         return mActive && mReader.isReading();

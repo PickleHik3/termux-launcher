@@ -61,10 +61,6 @@ public final class PillCapsule {
     private final int[] mAt = new int[2];
     private final int[] mBounds = new int[2];
 
-    public boolean isShowing() {
-        return mPopup != null && mPopup.isShowing();
-    }
-
     /**
      * Shows {@code pills} above the band {@code anchorLeft}..{@code anchorLeft + anchorWidth} wide
      * and {@code bandPx} tall from {@code anchorTop}, in {@code owner}'s coordinates, centred on it.

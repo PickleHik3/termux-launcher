@@ -3,13 +3,10 @@ package com.termux.app.fragments.settings.termux;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.preference.PreferenceDataStore;
 
 import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
-
-import java.util.Set;
 
 /**
  * Edit mode's door to the settings that moved into its cards (theme, wallpaper
@@ -54,10 +51,5 @@ public final class AppearanceSettingsStore {
             return;
         }
         styleOrRegistry(context, key).putBoolean(key, value);
-    }
-
-    @Nullable
-    public static Set<String> getStringSet(@NonNull Context context, @NonNull String key) {
-        return TermuxStylePreferencesDataStore.getInstance(context).getStringSet(key, null);
     }
 }

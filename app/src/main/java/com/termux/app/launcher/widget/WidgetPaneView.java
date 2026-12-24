@@ -1012,11 +1012,6 @@ public final class WidgetPaneView extends FrameLayout
     private WidgetEditOverlayView editOverlay;
 
     public void render(@NonNull LauncherWidgetRepository repository,
-                       @NonNull LauncherWidgetHostController.Capability capability) {
-        render(repository, capability, 0);
-    }
-
-    public void render(@NonNull LauncherWidgetRepository repository,
                        @NonNull LauncherWidgetHostController.Capability capability, int page) {
         hideWidgetEditOverlay();
         this.repository = repository;

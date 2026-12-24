@@ -2,7 +2,6 @@ package com.termux.app.launcher.folder;
 
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.widget.PopupWindow;
 
@@ -124,10 +123,6 @@ public final class LauncherFolderPopupController {
         }
         removePreDraw();
         expand.close(current::dismiss);
-    }
-
-    public void dismissDeleted(@NonNull String id) {
-        if (id.equals(folderId)) dismiss();
     }
 
     /**

@@ -15,7 +15,6 @@
     <string name="title_share_selected_text_with">Seçilen metni şuraya gönder:</string>
     <string name="action_kill_process">İşlemi sonlandır (%d)</string>
     <string name="action_style_terminal">Tarzı düzenle</string>
-    <string name="msg_generating_report">Rapor oluşturuluyor</string>
     <string name="notification_action_exit">Çıkış</string>
     <string name="notification_action_wake_lock">Uyandırma kilidini açın</string>
     <string name="notification_action_wake_unlock">Uyandırma kilidini serbest bırak</string>
@@ -23,12 +22,7 @@
     <string name="error_run_command_service_invalid_execution_command_runner">RunCommandService için geçersiz yürütme komutu çalıştırıcısı: `%1$s`</string>
     <string name="title_file_received">Dosyayı ~/downloads/ dizinine kaydedin</string>
     <string name="action_file_received_edit">Düzenle</string>
-    <string name="termux_debugging_preferences_title">Hata ayıklama</string>
     <string name="termux_log_level_title">Günlük seviyesi</string>
-    <string name="termux_plugin_error_notifications_enabled_title">Eklenti Hata Bildirimleri</string>
-    <string name="termux_crash_report_notifications_enabled_title">Çökme Raporu Bildirimleri</string>
-    <string name="termux_crash_report_notifications_enabled_off">Çökme raporları için bildirimleri devre dışı bırakın.</string>
-    <string name="termux_crash_report_notifications_enabled_on">Çökme raporları için bildirimleri göster. (Varsayılan)</string>
     <string name="permission_run_command_description">&amp;TERMUX_APP_NAME içinde isteğe bağlı komutlar yürütün; ortam ve erişim dosyaları</string>
     <string name="permission_run_command_label">&amp;TERMUX_APP_NAME içinde komutları çalıştırın; çevre</string>
     <string name="bootstrap_installer_body">Önyükleme paketleri yükleniyor…</string>
@@ -40,11 +34,9 @@
 \n%1$s.</string>
     <string name="msg_max_terminals_reached">Yenisini oluşturmadan önce mevcut olanları kapatın.</string>
     <string name="action_rename_session_confirm">Ayarla</string>
-    <string name="action_toggle_soft_keyboard">Klavye</string>
     <string name="bootstrap_error_not_primary_user_message">&amp;TERMUX_APP_NAME; yalnızca birincil kullanıcı olarak çalıştırılabilir.
 \n&amp;TERMUX_APP_NAME için derlenen önyükleme ikili dosyaları; sabit kodlu $PREFIX yoluna sahiptir ve aşağıdakilerden başka herhangi bir yol altına kurulamaz:
 \n%1$s.</string>
-    <string name="title_rename_session">Oturum ismini ayarla</string>
     <string name="title_select_url_none_found">Terminalde URL bulunamadı.</string>
     <string name="msg_select_url_copied_to_clipboard">URL panoya kopyalandı</string>
     <string name="title_select_url_dialog">Kopyalamak için URL\'ye tıklayın veya açmak için uzun basın</string>
@@ -53,9 +45,6 @@
     <string name="msg_terminal_reset">Terminali sıfırla</string>
     <string name="title_confirm_kill_process">Bu oturumu gerçekten sonlandırmak istiyor musunuz\?</string>
     <string name="action_open_settings">Ayarlar</string>
-    <string name="action_set_background_image">Arka plan resmini ayarla</string>
-    <string name="termux_terminal_view_key_logging_enabled_on">Logcat günlükleri, terminal görünüm anahtarları için girişlere sahip olacaktır. Bunlar çok ayrıntılıdır ve normal şartlar altında devre dışı bırakılmalıdır, aksi takdirde performans sorunlarına neden olabilir.</string>
-    <string name="msg_add_termux_debug_info">Raporlanacak hata ayıklama bilgisini; &TERMUX_APP_NAME; \'e eklensin mi\?</string>
     <string name="error_termux_service_invalid_execution_command_runner">TermuxService için geçersiz yürütme komutu çalıştırıcısı: `%1$s`</string>
     <string name="error_display_over_other_apps_permission_not_granted_to_start_terminal">&TERMUX_APP_NAME; arka planda oturum başlatmak için \"Diğer uygulamaların önüne geçme\" izninin aktif olması gerekir. Android -&gt;=10. Ayarlar -&gt; Uygulamalar -&gt; &TERMUX_APP_NAME; -&gt; Gelişmiş \' ten izin verin</string>
     <string name="error_termux_service_unsupported_execution_command_runner">TermuxService\'e desteklenmeyen yürütme komutu çalıştırıcısı: `%1$s`</string>
@@ -67,11 +56,5 @@
     <string name="title_activity_termux_settings">&TERMUX_APP_NAME; Ayarlar</string>
     <string name="error_termux_service_start_failed_general">TermuxService başlatılamadı. Hata mesajı için logcat\'i kontrol edin.</string>
     <string name="error_termux_service_start_failed_bg">Android arka plan kısıtlamaları nedeniyle uygulama arka plandayken TermuxService başlatılamadı.</string>
-    <string name="termux_debugging_preferences_summary">Hata ayıklama için tercihler</string>
-    <string name="termux_terminal_view_key_logging_enabled_title">Terminal Görünüm Anahtarı Günlükleme</string>
-    <string name="termux_logging_header">Günlükleme</string>
-    <string name="termux_terminal_view_key_logging_enabled_off">Günlükler, terminal görünüm anahtarları için girişlere sahip olmayacaktır. (Varsayılan)</string>
-    <string name="termux_plugin_error_notifications_enabled_off">Eklenti hataları için flaşları ve bildirimleri devre dışı bırakın.</string>
-    <string name="termux_plugin_error_notifications_enabled_on">Eklenti hataları için flaşları ve bildirimleri göster. (Varsayılan)</string>
     <string name="donate_preference_title">Bağış Yap</string>
 </resources>

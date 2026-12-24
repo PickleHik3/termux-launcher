@@ -16,7 +16,6 @@ import com.termux.app.launcher.LauncherLockAccessibilityAccess;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.settings.UseAsSetting;
 import com.termux.app.statusbar.EssentialNotificationRules;
-import com.termux.app.wall.UseAs;
 import com.termux.privileged.PrivilegedBackendManager;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -93,11 +92,6 @@ public final class SetupCardSystem {
     @NonNull
     public static List<SetupCards.Card> cards(@NonNull Context context) {
         return SetupCards.build(facts(context), stored(context), systemDone(context));
-    }
-
-    /** How many cards are open, for the Settings row. */
-    public static int openCount(@NonNull Context context) {
-        return SetupCards.openCount(cards(context));
     }
 
     /** Open cards that can be completed in this build (what brings the sheet back on start). */

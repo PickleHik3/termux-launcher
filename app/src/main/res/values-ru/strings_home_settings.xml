@@ -49,7 +49,6 @@
         <item quantity="other">С телефона удалятся %d чата. Это нельзя отменить.</item>
     </plurals>
     <string name="tai_delete_all_chats_confirm">Удалить все</string>
-    <string name="page_overview_undo">Отменить</string>
     <string name="page_overview_menu_set_home">Сделать главной</string>
     <string name="page_overview_menu_rename">Переименовать</string>
     <string name="page_overview_menu_remove">Убрать</string>

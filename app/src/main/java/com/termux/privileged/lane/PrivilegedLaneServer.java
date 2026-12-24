@@ -87,10 +87,6 @@ public final class PrivilegedLaneServer {
         Log.i(TAG, "Privileged lane listening on @" + name);
     }
 
-    public synchronized boolean isRunning() {
-        return acceptThread != null && acceptThread.isAlive();
-    }
-
     private void acceptLoop() {
         LocalServerSocket server = serverSocket;
         while (server != null) {

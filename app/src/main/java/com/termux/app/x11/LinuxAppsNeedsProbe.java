@@ -23,12 +23,6 @@ public final class LinuxAppsNeedsProbe {
 
     private LinuxAppsNeedsProbe() {}
 
-    @WorkerThread
-    @NonNull
-    public static LinuxAppsNeeds.Facts facts(@NonNull Context context) {
-        return facts(context, LinuxDisplayBackend.current(context));
-    }
-
     /** The facts for {@code display}: an app's own Display choice rather than the global one. */
     @WorkerThread
     @NonNull
@@ -56,13 +50,6 @@ public final class LinuxAppsNeedsProbe {
         String mesa = InstalledPackageVersion.installed("mesa");
         // The test brings Mesa itself where there is none yet.
         return listed != null && (mesa == null || MesaWaylandOverlay.listedFits(listed, mesa));
-    }
-
-    /** What is missing now. */
-    @WorkerThread
-    @NonNull
-    public static LinuxAppsNeeds.Missing missing(@NonNull Context context) {
-        return LinuxAppsNeeds.missing(facts(context));
     }
 
     /**

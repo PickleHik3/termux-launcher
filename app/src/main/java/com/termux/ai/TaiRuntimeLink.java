@@ -143,10 +143,6 @@ interface TaiRuntimeLink {
     @NonNull
     JSONObject keepWarm(@NonNull String body) throws JSONException;
 
-    /** The runtime's {@code status} reply. */
-    @NonNull
-    JSONObject status() throws JSONException;
-
     /** The runtime's state and its resident table, read together (one round trip over IPC). */
     final class RuntimeSnapshot {
         @NonNull final TaiRuntimeState state;

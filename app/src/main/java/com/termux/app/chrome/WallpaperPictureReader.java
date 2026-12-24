@@ -35,31 +35,6 @@ public final class WallpaperPictureReader {
     }
 
     /**
-     * @param preferences the app preferences, for the id the in-app picker stored; null (the
-     *                    settings page before its preferences are built) simply means the launcher
-     *                    cannot claim the picture as its own.
-     */
-    @NonNull
-    public static WallpaperPicture read(@NonNull Context context,
-                                        @Nullable TermuxAppSharedPreferences preferences) {
-        return read(context, preferences, UNKNOWN_WALLPAPER_ID);
-    }
-
-    /**
-     * {@link #read(Context, TermuxAppSharedPreferences)} for a caller that has just read the system
-     * wallpaper id itself, so the same answer is not asked of Android twice in one breath.
-     *
-     * @param currentSystemWallpaperId the id as the caller read it, -1 when that read failed
-     */
-    @NonNull
-    public static WallpaperPicture read(@NonNull Context context,
-                                        @Nullable TermuxAppSharedPreferences preferences,
-                                        int currentSystemWallpaperId) {
-        return read(context, preferences, currentSystemWallpaperId,
-            appOnlyPictureOnDisk(context, preferences));
-    }
-
-    /**
      * {@link #read(Context, TermuxAppSharedPreferences, int)} for a caller that already knows
      * whether the launcher wears its app-only picture ({@code WallpaperSourceFacts.appOnlyOnScreen}).
      * That picture is the one on screen whatever Android runs, so Android is not asked at all.

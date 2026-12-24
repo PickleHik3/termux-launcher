@@ -101,8 +101,6 @@ public final class VoiceEditModel {
 
     public int codePointCount() { return draft.codePointCount(0, draft.length()); }
 
-    public boolean isEmpty() { return draft.length() == 0; }
-
     /** Puts the caret at UTF-16 {@code offset}: a tap, or a line up or down. Clamped; a split pair goes after it. */
     public void setCaretUtf16(int offset) {
         int clamped = Math.max(0, Math.min(offset, draft.length()));

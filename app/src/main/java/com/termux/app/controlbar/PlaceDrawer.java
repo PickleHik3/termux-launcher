@@ -120,11 +120,6 @@ final class PlaceDrawer {
         mLabelShown = true;
     }
 
-    /** Whether the badge draws its label, as {@link #fitBadge} last decided. */
-    boolean labelShown() {
-        return mLabelShown;
-    }
-
     private float rowWidth(@NonNull ControlBarRows rows, boolean withLabel) {
         float badgeWidth = dp(8f) + dp(BADGE_ICON_DP) + dp(10f);
         if (!rows.home && rows.shownNumber() > 0) {

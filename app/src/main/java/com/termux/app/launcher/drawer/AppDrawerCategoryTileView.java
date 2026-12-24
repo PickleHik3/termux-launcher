@@ -169,11 +169,6 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
         }
     }
 
-    public void setMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
-        this.metrics = metrics;
-        requestLayout();
-    }
-
     public void bind(@Nullable AppShelf shelf, @NonNull AppDrawerCategoryBucket bucket,
         @NonNull AppDrawerCategoryGridMetrics metrics, @NonNull ExpansionListener listener,
         @NonNull AppDrawerAppCellView.ClickGate clickGate,
@@ -463,10 +458,6 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
         if (editOutline == on) return;
         editOutline = on;
         invalidate();
-    }
-
-    public boolean hasEditOutline() {
-        return editOutline;
     }
 
     @Override protected void onAttachedToWindow() {

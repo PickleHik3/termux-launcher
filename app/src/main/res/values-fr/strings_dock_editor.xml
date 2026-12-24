@@ -158,7 +158,6 @@
     <string name="dock_refusal_top_one_page">La rangée du haut montre une seule page.</string>
     <string name="dock_refusal_too_big_for_top">Seule une rangée d’une ligne sur une page tient en haut.</string>
     <string name="dock_refusal_button_twice">Ce bouton est déjà dans le Dock.</string>
-    <string name="dock_things_height">Hauteur</string>
     <string name="dock_things_row">Rangée %1$d</string>
     <string name="dock_things_layout">Disposition %1$s</string>
     <string name="dock_things_form">Forme</string>

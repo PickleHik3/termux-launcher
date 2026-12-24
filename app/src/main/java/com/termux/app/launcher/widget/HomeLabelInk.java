@@ -77,12 +77,6 @@ public final class HomeLabelInk {
         return wallpaper;
     }
 
-    /** The wallpaper last read, or transparent before any. */
-    @ColorInt
-    int wallpaper() {
-        return wallpaper;
-    }
-
     /**
      * Writes {@code label} in the ink the wallpaper under it asks for, with the soft shadow on the
      * far side of that ink when {@code shadow} is on. Nothing changes before a wallpaper is known,

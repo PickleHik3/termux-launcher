@@ -226,7 +226,7 @@ public final class RetroEffectBinder {
     }
 
     /**
-     * How far the picture is dimmed, 0..1 (an unfocused pane is 1, {@link PaneDimPolicy}): one
+     * How far the picture is dimmed, 0..1 (an unfocused pane is 1): one
      * uniform, wrapped again only when it changes. Every look but the Starfield's.
      */
     public void setDim(float dim) {
@@ -388,13 +388,6 @@ public final class RetroEffectBinder {
         } else {
             mView.postDelayed(mSettle, SETTLE_MS);
         }
-    }
-
-    /** Off for good: the effect comes off and the view keeps no reference to this binder. */
-    public void release() {
-        setStyle(PaneRetroStyle.NONE);
-        stopAmbient();
-        mHook.release();
     }
 
     /**

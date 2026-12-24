@@ -238,11 +238,6 @@ public interface DockEditorStage {
             this.drawnRadius = drawnRadius;
         }
 
-        /** Whether it covers unit {@code unit} on its first line. */
-        public boolean covers(int unit) {
-            return covers(spot.line, unit);
-        }
-
         /** Whether it covers unit {@code unit} on line {@code line}. */
         public boolean covers(int line, int unit) {
             return unit >= spot.first && unit < spot.first + width && line >= spot.line && line < spot.line + height;

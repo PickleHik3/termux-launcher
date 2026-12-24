@@ -44,8 +44,6 @@ public class WallpaperLiveHostBelow29Test {
             new WallpaperPickerPage.Listener() {
                 @Override public void onPickPhoto(@NonNull WallpaperSlots.Slot slot, @NonNull WallpaperPickerPage.ReturnState back) {}
                 @Override public void onApplied(@NonNull WallpaperSlots.Slot slot, @NonNull WallpaperSlots.Choice choice) {}
-                @Override public void onOpenLook() {}
-                @Override public void onOpenIcons() {}
             }, () -> {});
         WallpaperLiveHost host = new WallpaperLiveHost(themed, picker, () -> {});
         activity.setContentView(host.root());

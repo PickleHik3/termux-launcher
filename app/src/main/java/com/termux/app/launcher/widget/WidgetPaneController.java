@@ -227,10 +227,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private int currentPage;
     /** Settings › Home › Lock Home layout: nothing on the pages moves or changes by hand. */
     private boolean layoutLocked;
-    /** Settings › Home › Folders: how many apps a folder takes, and how its popup lays them out. */
-    private int folderCapacity = HomeFolderPolicy.MAX_APPS;
     /** Home's records as the one writer's items (spec step 3b); made on first use. */
     @Nullable private HomeItemBackend homeItems;
+    /** How a folder's popup lays its apps out. */
     @NonNull private HomeFolderDensity folderDensity = HomeFolderDensity.DEFAULT;
     private boolean editorFocusActive;
 
@@ -939,16 +938,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         currentPage = appended;
         render();
-    }
-
-    /**
-     * Puts {@code app} on Home as an icon: the page in front when it has room, else the first page
-     * that has, else a new page after the last. Returns the page it landed on, counting from 0,
-     * or -1 when it could not be written. The page in front stays in front.
-     */
-    public int addApp(@NonNull com.termux.app.launcher.model.LauncherAppEntry app) {
-        LauncherWidgetRecord placed = widgets.addApp(app.appRef, app.label, currentPage);
-        return placed == null ? -1 : placed.page;
     }
 
     /**
@@ -2064,7 +2053,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             moved = dropStackOnDock(held, dock);
         } else {
             if (overDock && dock != null) dock.leave();
-            if (!canceled && mergeArmed && held.canMergeInto(mergeTarget, folderCapacity)) {
+            if (!canceled && mergeArmed && held.canMergeInto(mergeTarget, HomeFolderPolicy.MAX_APPS)) {
                 moved = mergeStack(held, mergeTarget);
                 undoable = moved;
             } else if (!canceled && !overTarget && candidate != null) {
@@ -2360,36 +2349,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return widgets.repository().recordsOnPage(page).size();
     }
 
-    /** How many apps the folders on page {@code page} hold between them. */
-    public int folderAppsOnPage(int page) {
-        int apps = 0;
-        for (LauncherWidgetRecord record : widgets.repository().recordsOnPage(page)) {
-            if (record.isFolder()) apps += record.folderApps().size();
-        }
-        return apps;
-    }
-
-    /**
-     * The Home page with id {@code pageId} moves to position {@code toIndex} with
-     * everything on it. The page on screen follows its page; what else names a page (the floats)
-     * follows the Home pages' order through the wall's page store.
-     */
-    public boolean movePage(int pageId, int toIndex) {
-        if (refusedWhileLocked(HomeLayoutLock.Edit.EDIT_PAGES)) return false;
-        LauncherWidgetRepository repository = widgets.repository();
-        int from = repository.indexOfPage(pageId);
-        int count = repository.pageCount();
-        if (from < 0 || !com.termux.app.launcher.home.HomePageEdits.canMove(count, from, toIndex)) {
-            return false;
-        }
-        int viewingId = repository.pageIdAt(currentPage);
-        if (!repository.movePage(from, toIndex)) return false;
-        int viewing = repository.indexOfPage(viewingId);
-        if (viewing >= 0) currentPage = viewing;
-        render();
-        return true;
-    }
-
     /**
      * The Home page with id {@code pageId} goes, and with it every widget, icon and folder
      * on it (the caller has asked first when it held any); a widget's allocation is given back as
@@ -2506,7 +2465,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @NonNull
     private ItemWriter homeWriter() {
         ItemWriter writer = new ItemWriter(homeItems(),
-            ItemRules.Capacities.withHomeSetting(folderCapacity), ItemUndo.shared(),
+            ItemRules.Capacities.withHomeSetting(HomeFolderPolicy.MAX_APPS), ItemUndo.shared(),
             new ItemUndoNotices(pane.getContext()));
         writer.snapshot();
         return writer;
@@ -3904,7 +3863,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (!canceled && record != null && edit.mergeTargetId != 0) {
             LauncherWidgetRecord target = widgets.repository().get(edit.mergeTargetId);
             HomeFolderPolicy.Drop drop = HomeFolderPolicy.dropAction(record, target,
-                SystemClock.uptimeMillis() - edit.mergeSince, folderCapacity);
+                SystemClock.uptimeMillis() - edit.mergeSince, HomeFolderPolicy.MAX_APPS);
             if (drop != HomeFolderPolicy.Drop.MOVE && finishMerge(record, target)) return;
         }
         clearMergeTarget();
@@ -3996,7 +3955,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         for (LauncherWidgetRecord other : widgets.repository().recordsOnPage(edit.turn.page)) {
             if (other.appWidgetId == dragged.appWidgetId) continue;
             if (!metrics.boundsFor(other.cell).contains(centerX, centerY)) continue;
-            return HomeFolderPolicy.canTarget(dragged, other, folderCapacity) ? other : null;
+            return HomeFolderPolicy.canTarget(dragged, other, HomeFolderPolicy.MAX_APPS) ? other : null;
         }
         return null;
     }
@@ -4007,7 +3966,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetRecord dragged = widgets.repository().get(edit.appWidgetId);
         LauncherWidgetRecord target = widgets.repository().get(edit.mergeTargetId);
         if (dragged == null || HomeFolderPolicy.dropAction(dragged, target,
-            SystemClock.uptimeMillis() - edit.mergeSince, folderCapacity)
+            SystemClock.uptimeMillis() - edit.mergeSince, HomeFolderPolicy.MAX_APPS)
             == HomeFolderPolicy.Drop.MOVE) return;
         pane.widgetEditOverlay().setGhostBounds(paneBounds(target.cell), true);
         WidgetCellView cell = pane.grid().cellForId(target.appWidgetId);
@@ -4087,7 +4046,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @Nullable
     private LauncherWidgetRecord mergeOnHome(@NonNull LauncherWidgetRecord record,
                                              @NonNull LauncherWidgetRecord target) {
-        if (!HomeFolderPolicy.canTarget(record, target, folderCapacity)) return null;
+        if (!HomeFolderPolicy.canTarget(record, target, HomeFolderPolicy.MAX_APPS)) return null;
         LauncherWidgetRecord.FolderApp dropped = HomeFolderPolicy.entryOf(record);
         if (dropped == null) return null;
         String title = target.isFolder() ? target.folderName()

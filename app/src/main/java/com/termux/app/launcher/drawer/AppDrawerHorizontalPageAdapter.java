@@ -134,11 +134,6 @@ public final class AppDrawerHorizontalPageAdapter
         return mEntries;
     }
 
-    @Nullable
-    public LauncherAppEntry entryAt(int position) {
-        return position >= 0 && position < mEntries.size() ? mEntries.get(position) : null;
-    }
-
     /** The composed rows as bound, for drop-position resolution during a drag. */
     @NonNull public List<AppDrawerItem> items() {
         return mItems;

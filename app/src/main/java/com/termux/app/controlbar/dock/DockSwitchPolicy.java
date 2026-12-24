@@ -6,7 +6,6 @@ import com.termux.app.controlbar.ControlBarTool;
 import com.termux.app.controlbar.ControlBarToolOrder;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**

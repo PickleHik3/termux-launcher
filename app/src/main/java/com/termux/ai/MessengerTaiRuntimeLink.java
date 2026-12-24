@@ -115,12 +115,6 @@ final class MessengerTaiRuntimeLink implements TaiRuntimeLink {
 
     @NonNull
     @Override
-    public JSONObject status() throws JSONException {
-        return client.request(TaiRuntimeIpc.OP_STATUS, "{}", STATUS_TIMEOUT_MS);
-    }
-
-    @NonNull
-    @Override
     public RuntimeSnapshot runtimeStatus() {
         JSONObject reply = runtimeStatusReply();
         JSONArray residents = reply == null ? null : reply.optJSONArray("residents");

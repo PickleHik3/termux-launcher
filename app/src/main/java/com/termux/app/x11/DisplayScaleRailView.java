@@ -3,7 +3,6 @@ package com.termux.app.x11;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -81,11 +80,6 @@ public final class DisplayScaleRailView extends View {
         mDragging = false;
         animateTo(0f, true);
         mRetracting = true;
-    }
-
-    /** The stop the rail rests on; a drag in flight is not it until it lands. */
-    public int step() {
-        return mStep;
     }
 
     public void setStep(int step) {

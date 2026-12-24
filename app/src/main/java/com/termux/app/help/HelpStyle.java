@@ -286,8 +286,4 @@ final class HelpStyle {
         params.setMarginStart(startMargin);
         return params;
     }
-
-    LinearLayout.LayoutParams filling() {
-        return new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-    }
 }

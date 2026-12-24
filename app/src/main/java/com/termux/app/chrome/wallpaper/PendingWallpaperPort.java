@@ -5,7 +5,6 @@ import android.net.Uri;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.WorkerThread;
 
 import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.FramedPicture;

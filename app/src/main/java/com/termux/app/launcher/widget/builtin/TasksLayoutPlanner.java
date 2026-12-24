@@ -112,11 +112,6 @@ final class TasksLayoutPlanner {
             return measure.widthDp(text, role, numeric, sp(role));
         }
 
-        /** A line of {@code role} text in a box of its own height at {@code left, top}. */
-        Box line(float left, float top, float maxWidth, Role role) {
-            return new Box(left, top, maxWidth, WidgetTokens.lineDp(sp(role)));
-        }
-
         // ----- one by one --------------------------------------------------------------------
 
         void countOne(Box inner, int open) {

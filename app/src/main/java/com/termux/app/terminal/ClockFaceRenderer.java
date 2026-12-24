@@ -376,10 +376,6 @@ public final class ClockFaceRenderer {
         return true;
     }
 
-    public boolean isShowingPeriod() {
-        return mShowPeriod;
-    }
-
     /** The fit's ceiling, {@link #FIT_MAX_SCALE} unless a host asks for more. */
     public float fitCeiling() {
         return mFitCeiling;
@@ -470,11 +466,6 @@ public final class ClockFaceRenderer {
         return TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_ALIGNMENT_LEFT.equals(alignment)
             || TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_ALIGNMENT_CENTER.equals(alignment)
             || TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_ALIGNMENT_RIGHT.equals(alignment);
-    }
-
-    @NonNull
-    public String getAlignment() {
-        return mAlignment;
     }
 
     /**

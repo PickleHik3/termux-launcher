@@ -25,8 +25,6 @@ import org.robolectric.annotation.Config;
 
 /**
  * A download of a file that is already complete on disk keeps it instead of fetching it again.
- * Kept apart from {@link TaiModelDownloaderStateTest}, which the build excludes (it needs
- * com.sun.net.httpserver), so these network-free cases actually run.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)

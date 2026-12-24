@@ -26,16 +26,10 @@
     <color name="termux_tertiary_container">#E8DEF8</color>
     <color name="termux_on_tertiary_container">#4F378B</color>
     <color name="termux_accent_container">#D8E3FF</color>
-    <color name="termux_on_accent_container">#0B1F44</color>
     <color name="termux_error">#BA1A1A</color>
     <color name="termux_error_container">#FFDAD6</color>
-    <color name="termux_on_error_container">#410002</color>
 
-    <color name="main_accent">@color/termux_on_surface</color>
-    <color name="highlight_accent">@color/termux_surface_panel_highest</color>
     <color name="opposite_accent">@color/termux_error</color>
-    <color name="background_accent">@color/termux_surface_base</color>
-    <color name="hint_accent">@color/termux_on_surface_variant</color>
 
     <color name="icon_accent">@color/termux_on_surface</color>
     <color name="icon_accent_bg">@color/termux_surface_panel_high</color>

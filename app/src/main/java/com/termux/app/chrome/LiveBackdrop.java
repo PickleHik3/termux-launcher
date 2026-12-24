@@ -252,8 +252,6 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     @NonNull private final int[] mPoolOrder = new int[MAX_LIVE_SURFACES];
     @NonNull private final int[] mWhere = new int[2];
     @NonNull private final ArrayList<LivePicture> mGone = new ArrayList<>(MAX_LIVE_SURFACES);
-    @NonNull private int[] mSaves = new int[8];
-
     public LiveBackdrop(@NonNull ViewGroup root) {
         mRoot = root;
         // The phone's RAM sizes the pages pool; read once per process, before any capture.

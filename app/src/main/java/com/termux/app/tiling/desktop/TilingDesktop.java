@@ -451,16 +451,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private int mNavRenderedCentre = Integer.MIN_VALUE;
     private float mNavRenderedScroll = Float.NaN;
 
-    /**
-     * The desktop as it was left, or a first start: Home (when {@code hasHome}; without Home the
-     * stack starts at 1), then Workspace 1 with one terminal. Its view is {@link #view()}, for the
-     * activity to place.
-     */
-    public TilingDesktop(@NonNull Context context, @NonNull Host host, @NonNull TilingDesktopStore store,
-                         boolean hasHome) {
-        this(context, host, store, hasHome, HomePlacePolicy.StartIn.HOME, WRITER);
-    }
-
     /** As above, a cold start landing where Start in {@code startIn} names home. */
     public TilingDesktop(@NonNull Context context, @NonNull Host host, @NonNull TilingDesktopStore store,
                          boolean hasHome, @Nullable HomePlacePolicy.StartIn startIn) {
@@ -4089,11 +4079,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         focusChanged();
     }
 
-    private static int groupSize(@NonNull TilingWorkspace workspace, long paneId) {
-        int g = groupIndexOf(workspace, paneId);
-        return g < 0 ? 0 : workspace.groups().get(g).panes().size();
-    }
-
     /** The focused pane goes to the Workspace above ({@code -1}) or below and the view follows it. */
     private void moveFrontVertically(int step) {
         // Beside, Workspace 1 has nothing above it: Home stands to its left.
@@ -5299,15 +5284,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private final Map<Integer, List<ScrollingColumns.TabStrip>> mHeaders = new HashMap<>();
     @NonNull private final Map<Integer, Set<Long>> mHeaderMaximised = new HashMap<>();
     @NonNull private final Map<Integer, Set<Long>> mHeaderFilling = new HashMap<>();
-
-    /**
-     * Whether maximising pane {@code paneId} would change its bounds: false while it already
-     * fills its Workspace's room as last laid out. The pane menu offers Maximize only then.
-     */
-    public boolean wouldMaximiseChange(long paneId) {
-        for (Set<Long> filling : mHeaderFilling.values()) if (filling.contains(paneId)) return false;
-        return true;
-    }
 
     /** The header's height, in px: a tab group's strip and every single pane's header. */
     private float headerPx() {

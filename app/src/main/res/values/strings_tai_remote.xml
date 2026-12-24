@@ -2,7 +2,6 @@
 <!-- TAI settings → Remote model: a bring-your-own-key, OpenAI-compatible server. -->
 <resources>
     <!-- The row on the On-device AI page -->
-    <string name="tai_remote_zone_title">Remote model</string>
     <string name="tai_remote_row_title">Remote model</string>
     <string name="tai_remote_row_summary_off">Use a model from Google, OpenRouter, Groq, Mistral or your own server</string>
     <string name="tai_remote_row_summary_on">%1$s on %2$s</string>

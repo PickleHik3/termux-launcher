@@ -15,7 +15,6 @@ import android.os.RemoteException;
 import android.os.SystemClock;
 import android.system.ErrnoException;
 import android.system.Os;
-import android.text.TextUtils;
 import android.util.Log;
 import android.view.Display;
 
@@ -81,12 +80,6 @@ public final class WaylandAppRunner {
         }
     }
 
-    /** Told, on the main thread, when the launches waiting for the host are no longer waiting. */
-    public interface PendingListener {
-        /** {@code started}: the host ran and the apps were started; false: the host did not come up. */
-        void onPendingEnded(boolean started);
-    }
-
     @Nullable private static WaylandAppRunner sShared;
 
     /** The process's runner. Main thread only. */
@@ -105,7 +98,6 @@ public final class WaylandAppRunner {
     @NonNull private final Context context;
     @NonNull private final Handler main = new Handler(Looper.getMainLooper());
     @NonNull private final List<Launch> pending = new ArrayList<>();
-    @Nullable private PendingListener pendingListener;
 
     @Nullable private ILinuxWindows service;
     @Nullable private IBinder binder;
@@ -549,16 +541,6 @@ public final class WaylandAppRunner {
         this.context = context.getApplicationContext();
     }
 
-    /** Whether a launch is waiting for the host to run (the Linux windows screen says "Opening" only then). */
-    public boolean launchPending() {
-        return !pending.isEmpty();
-    }
-
-    /** The one listener for {@link #launchPending} ending; null clears it. */
-    public void setPendingListener(@Nullable PendingListener listener) {
-        pendingListener = listener;
-    }
-
     /**
      * Opens one app under Wayland Display: at once when the host runs, else once it does. Several
      * may wait together; each runs in the order asked.
@@ -948,7 +930,6 @@ public final class WaylandAppRunner {
             if (key != null) matcher.launched(key, SystemClock.uptimeMillis());
             launch.run(wayland, x);
         }
-        if (pendingListener != null) pendingListener.onPendingEnded(true);
     }
 
     private void failPending() {
@@ -959,7 +940,6 @@ public final class WaylandAppRunner {
         List<Launch> launches = new ArrayList<>(pending);
         pending.clear();
         for (Launch launch : launches) launch.failed();
-        if (pendingListener != null) pendingListener.onPendingEnded(false);
     }
 
     private void armIdleStop() {
@@ -1058,14 +1038,6 @@ public final class WaylandAppRunner {
             dispatchPending();
         } else if (windows == 0) {
             armIdleTimer();
-        }
-    }
-
-    private void stopService() {
-        if (service == null) return;
-        try {
-            service.stop();
-        } catch (RemoteException ignored) {
         }
     }
 

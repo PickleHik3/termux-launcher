@@ -77,11 +77,6 @@
         <item>Poussière de fée</item>
         <item>Comète</item>
     </string-array>
-    <string-array name="appearance_editor_tint_hue_entries">
-        <item>Primaire</item>
-        <item>Secondaire</item>
-        <item>Tertiaire</item>
-    </string-array>
     <string-array name="settings_terminal_retro_effect_entries">
         <item>Aucun</item>
         <item>CRT</item>

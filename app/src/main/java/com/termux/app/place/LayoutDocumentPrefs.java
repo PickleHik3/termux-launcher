@@ -42,8 +42,6 @@ final class LayoutDocumentPrefs implements SharedPreferences {
 
     private static final String LAYOUT = "layout.";
     private static final String DRESS = "place.dress.";
-    private static final String KEYBOARD_OPEN = "." + LayoutsJson.KEYBOARD_OPEN;
-
     /** Where a key lives: a kind's document (or the sizes, kind null), a section, a field. */
     static final class Route {
         @Nullable final LayoutKind kind;
@@ -72,11 +70,6 @@ final class LayoutDocumentPrefs implements SharedPreferences {
     @Nullable
     LayoutStore documents() {
         return mLayouts;
-    }
-
-    @NonNull
-    SharedPreferences flat() {
-        return mPrefs;
     }
 
     // ---------------------------------------------------------------- routing

@@ -282,35 +282,9 @@ public class PaneGlassBackdropViewTest {
         return paneFrame;
     }
 
-    /** A FLIP move in flight: the glass aims at the pane's on-screen position, then at layout. */
+    /** The plank's press moves and tips the frame; the glass inside keeps its aim. */
     @Test
-    public void aMovingPaneAimsAtItsOnScreenPositionAndSettlesAtLayout() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
-        FrameLayout paneFrame = movingPane(activity, backdrop);
-        int[] layout = new int[2];
-        backdrop.layoutOriginOnScreen(layout);
-
-        paneFrame.setTranslationX(-300f);
-        paneFrame.setTranslationY(120f);
-        PaneGlassMotion.publish(paneFrame);
-        int[] moving = new int[2];
-        backdrop.layoutOriginOnScreen(moving);
-        assertEquals(layout[0] - 300, moving[0]);
-        assertEquals(layout[1] + 120, moving[1]);
-
-        paneFrame.setTranslationX(0f);
-        paneFrame.setTranslationY(0f);
-        PaneGlassMotion.publish(paneFrame);
-        int[] landed = new int[2];
-        backdrop.layoutOriginOnScreen(landed);
-        assertEquals(layout[0], landed[0]);
-        assertEquals(layout[1], landed[1]);
-    }
-
-    /** The plank's press moves and tips the same frame but never publishes, so it stays out. */
-    @Test
-    public void aPressWithoutAPublishedMotionStillIgnoresRotationAndScale() {
+    public void aPressIsNotFollowed() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
         FrameLayout paneFrame = movingPane(activity, backdrop);
@@ -323,33 +297,6 @@ public class PaneGlassBackdropViewTest {
         backdrop.layoutOriginOnScreen(pressed);
         assertEquals(layout[0], pressed[0]);
         assertEquals(layout[1], pressed[1]);
-    }
-
-    /** A cancelled animation withdraws its motion, so the aim falls back to the layout. */
-    @Test
-    public void cancellingTheAnimationWithdrawsTheMotion() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        PaneGlassBackdropView backdrop = new PaneGlassBackdropView(activity);
-        FrameLayout paneFrame = movingPane(activity, backdrop);
-        int[] layout = new int[2];
-        backdrop.layoutOriginOnScreen(layout);
-
-        paneFrame.setTranslationX(-300f);
-        android.view.ViewPropertyAnimator animator =
-            paneFrame.animate().translationX(0f).setDuration(340L);
-        PaneGlassMotion.follow(paneFrame, animator);
-        animator.start();
-        PaneGlassMotion.publish(paneFrame);
-        int[] moving = new int[2];
-        backdrop.layoutOriginOnScreen(moving);
-        assertEquals(layout[0] - 300, moving[0]);
-
-        animator.cancel();
-        paneFrame.setTranslationX(-150f);   // a later owner (the plank) moves it; not ours
-        int[] after = new int[2];
-        backdrop.layoutOriginOnScreen(after);
-        assertEquals(layout[0], after[0]);
-        assertEquals(layout[1], after[1]);
     }
 
     /** A style that answers the veil per rect and counts its questions. */
@@ -411,9 +358,9 @@ public class PaneGlassBackdropViewTest {
         CountingSource source = new CountingSource(new Rect(40, 100, 1040, 1900));
         FrameLayout paneFrame = new FrameLayout(activity);
         PaneGlassBackdropView backdrop = slab(activity, paneFrame, source);
+        com.termux.app.chrome.GlassAnchor.markCarrier(paneFrame);
         int asksAtRest = source.veilAsks;
         for (int i = 1; i <= 8; i++) {
-            com.termux.app.chrome.GlassAnchor.setMotion(paneFrame, 120f * i, 0f);
             paneFrame.setTranslationX(120f * i);
             backdrop.draw(new android.graphics.Canvas(
                 Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)));

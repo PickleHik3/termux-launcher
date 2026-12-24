@@ -98,11 +98,6 @@ public final class TaiModelPreference extends Preference {
     }
 
     public void setPrimaryAction(@Nullable CharSequence text, boolean enabled,
-                                  @Nullable View.OnClickListener listener) {
-        setPrimaryAction(text, enabled, false, listener);
-    }
-
-    public void setPrimaryAction(@Nullable CharSequence text, boolean enabled,
                                   boolean destructive, @Nullable View.OnClickListener listener) {
         CharSequence value = text == null ? "" : text;
         // The listener is stored unconditionally but never forces a rebind: the bound view holds

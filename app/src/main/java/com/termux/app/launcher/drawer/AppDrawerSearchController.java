@@ -126,10 +126,6 @@ public final class AppDrawerSearchController
         mTextFieldOwnsInput = owns;
     }
 
-    public boolean textFieldOwnsInput() {
-        return mTextFieldOwnsInput;
-    }
-
     /** Esc on the text field: the same press the key channel would have spent inside the drawer. */
     public void requestDismiss() {
         dismiss();

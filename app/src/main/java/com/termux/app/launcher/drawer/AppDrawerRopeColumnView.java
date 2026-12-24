@@ -171,12 +171,6 @@ public final class AppDrawerRopeColumnView extends View {
         return mRestingHalo;
     }
 
-    /** The halo under the focused letter right now, alpha included. */
-    public int focusHaloColor() {
-        resolveInks(baseInkSeed());
-        return mFocusHalo;
-    }
-
     private int baseInkSeed() {
         return mShelf != null ? mShelf.getLauncherTextColor() : 0xFFFFFFFF;
     }

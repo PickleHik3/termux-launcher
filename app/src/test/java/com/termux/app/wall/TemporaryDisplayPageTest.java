@@ -39,16 +39,13 @@ public class TemporaryDisplayPageTest {
         return out;
     }
 
-    /** three() after a drawer launch from page 2: the temporary page is id 4, after Home 2. */
+    /** three() with a temporary page added from page 2: it is id 4, after Home 2. */
     private static WallPages launched() {
-        WallPages p = three();
-        WallPages.Route route = p.routeLinuxApp("firefox", 2);
-        assertTrue(route.needsNewPage());
-        return ok(route.addTo(p));
+        return ok(three().addTemporaryDisplay(2));
     }
 
     @Test
-    public void aLaunchWithNoDisplayPageGetsATemporaryPage() {
+    public void aTemporaryPageStandsAfterThePageItWasAddedFrom() {
         WallPages p = launched();
         WallPages.Page page = p.page(4);
         assertNotNull(page);
@@ -56,34 +53,7 @@ public class TemporaryDisplayPageTest {
         assertNull(page.binding);
         assertTrue(page.temporary);
         assertSame(page, p.temporaryDisplay());
-        // On the wall where the launch put it, so the wall can land there.
         assertEquals(java.util.Arrays.asList(1, 2, 4, 3), ids(p.pages()));
-    }
-
-    @Test
-    public void aLaunchWithALastingDisplayPageRoutesThereAndAddsNoTemporaryPage() {
-        WallPages p = ok(three().add(PageKind.DISPLAY, 3, null));
-        WallPages.Route route = p.routeLinuxApp("firefox", 1);
-        assertFalse(route.needsNewPage());
-        assertEquals(4, route.pageId);
-        assertNull(p.temporaryDisplay());
-        // A page bound to the app is taken first.
-        WallPages bound = ok(three().add(PageKind.DISPLAY, 3, "firefox"));
-        assertEquals(4, bound.routeLinuxApp("firefox", 1).pageId);
-    }
-
-    @Test
-    public void aSecondLaunchReusesTheTemporaryPage() {
-        WallPages p = launched();
-        WallPages.Route again = p.routeLinuxApp("gimp", 1);
-        assertFalse(again.needsNewPage());
-        assertEquals(4, again.pageId);
-    }
-
-    @Test
-    public void aLastingUnboundPageIsPreferredOverTheTemporaryOne() {
-        WallPages p = ok(launched().add(PageKind.DISPLAY, 3, null));
-        assertEquals(5, p.routeLinuxApp("gimp", 1).pageId);
     }
 
     @Test

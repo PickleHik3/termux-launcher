@@ -179,8 +179,6 @@ final class TilingTabStrip {
     static final float LABEL_PAD_DP = 6f;
     /** A label's size, in sp before the bar's font-scale cap. */
     static final float TEXT_SP = 11f;
-    /** The shown tab's lit ground inside the bar, its room above and below, in dp. */
-    static final float LIT_INSET_DP = 2f;
     /** The insertion marker's width, in dp. */
     static final float MARKER_DP = 2f;
     /** How much more tint the bar wears than its pane's ground, an alpha step (0..255). */

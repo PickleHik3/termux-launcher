@@ -341,15 +341,6 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
 
     public void hideNotice() { notice.removeCallbacks(expireHint); notice.setVisibility(GONE); }
 
-    /**
-     * A widget has been lifted out of the sheet into {@code pane}: this sheet keeps the finger's
-     * stream and hands it on, since the pane is not its parent. It hides at once and closes when
-     * the finger lets go.
-     */
-    public void forwardCarryTo(@NonNull View pane) {
-        forwardCarryTo(pane::dispatchTouchEvent);
-    }
-
     /** As {@link #forwardCarryTo(View)}, for a carry the Add sheet steers itself (Dock entries, apps). */
     public void forwardCarryTo(@NonNull java.util.function.Consumer<MotionEvent> sink) {
         carryForward = sink;
@@ -363,9 +354,6 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
     @NonNull public WidgetPickerAdapter adapter() { return adapter; }
     /** The sheet's side inset, dp: the title, the search field, the chips and a table's caps start here. */
     public static final int SIDE_DP = 16;
-    /** The filled search field's start padding, dp: where its text begins inside the field. */
-    public static final int FIELD_TEXT_INSET_DP = 16;
-
     @NonNull public RecyclerView list() { return list; }
     @NonNull public EditText searchField() { return search; }
 

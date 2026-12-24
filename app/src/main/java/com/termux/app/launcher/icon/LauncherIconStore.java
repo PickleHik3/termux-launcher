@@ -121,11 +121,6 @@ public final class LauncherIconStore {
         };
     }
 
-    /** One sixteenth of the per-app heap, clamped into [4MB, 16MB]: the budget at the base cap. */
-    public static int resolveBudgetBytes(int memoryClassMb) {
-        return IconArtworkPolicy.budgetBytes(memoryClassMb, IconArtworkPolicy.BASE_PX);
-    }
-
     /**
      * Tells the store the largest icon any surface will draw, in dp (the drawer's resolved size,
      * Home's size preset, the dock's), so the cap and budget follow the screen. When the cap
