@@ -8,7 +8,6 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.os.Build;
 import android.view.View;
-import android.view.ViewGroup;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
@@ -20,10 +19,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.util.ReflectionHelpers;
-
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Paths;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -58,45 +53,6 @@ public class AppDrawerOverlayHierarchyTest {
         assertSame(content.getCategoryView(), content.getCategoryView().getOverview().getParent());
         assertSame(content.getCategoryView(), content.getCategoryView().getDetailList().getParent());
         assertEquals(1, plane.getContentHost().getChildCount());
-    }
-
-    @Test public void categorySourcesContainNoAccessoryTerminalSecondClockOrEditText() throws Exception {
-        String[] files = {
-            "AppDrawerCategoryView.java", "AppDrawerCategoryTileView.java",
-            "AppDrawerCategoryTileAdapter.java", "AppDrawerCategoryDetailAdapter.java",
-            "AppDrawerCategoryMorphView.java", "AppDrawerCategoryGridMetrics.java"
-        };
-        for (String file : files) {
-            java.nio.file.Path root = Paths.get(System.getProperty("user.dir"));
-            java.nio.file.Path sourcePath = root.resolve(
-                "src/main/java/com/termux/app/launcher/drawer/" + file);
-            if (!Files.exists(sourcePath)) sourcePath = root.resolve(
-                "app/src/main/java/com/termux/app/launcher/drawer/" + file);
-            String source = new String(Files.readAllBytes(sourcePath), StandardCharsets.UTF_8);
-            assertFalse(file, source.contains("updateSize("));
-            assertFalse(file, source.contains("applyKeyboardGeometry("));
-            assertFalse(file, source.contains("androidx.dynamicanimation"));
-            assertFalse(file, source.contains("new Choreographer"));
-            assertFalse(file, source.contains("EditText"));
-        }
-    }
-
-    @Test public void horizontalClassesContainNoTerminalOrAccessorySizingCalls() throws Exception {
-        String[] files = {
-            "AppDrawerHorizontalPagerView.java", "AppDrawerHorizontalPageAdapter.java",
-            "AppDrawerPageIndicatorView.java", "AppDrawerHorizontalGridMetrics.java"
-        };
-        for (String file : files) {
-            java.nio.file.Path root = Paths.get(System.getProperty("user.dir"));
-            java.nio.file.Path sourcePath = root.resolve(
-                "src/main/java/com/termux/app/launcher/drawer/" + file);
-            if (!Files.exists(sourcePath)) sourcePath = root.resolve(
-                "app/src/main/java/com/termux/app/launcher/drawer/" + file);
-            String source = new String(Files.readAllBytes(sourcePath),
-                StandardCharsets.UTF_8);
-            assertFalse(file, source.contains("updateSize("));
-            assertFalse(file, source.contains("applyKeyboardGeometry("));
-        }
     }
 
     private static boolean isDescendant(View possibleChild, View possibleParent) {

@@ -383,15 +383,6 @@ public class KittyGraphicsProtocolTest extends TerminalTestCase {
         assertEquals(1, mTerminal.getCursorCol());
     }
 
-    public void testTransmissionLimitOverflowAnswersEnospcOnceAndAbsorbsTheRest() {
-        // A stream that keeps going past MAX_TRANSMITTED_BYTES gets one ENOSPC, then silence.
-        // Feeding 16 MiB through the test is slow, so shrink the check to the decoder edge by
-        // reflection-free means: the limit path is shared with the buffered chunk path, which the
-        // existing chunk tests already cover; here we only prove the reply and the absence of leaks
-        // for an invalid stream — see testMidPayloadFailureAbsorbsTheRemainderInsteadOfPrintingIt.
-        // Kept as documentation of intent.
-    }
-
     public void testCancelMidStreamLeavesTheProtocolCleanForTheNextImage() {
         enterString("\033_Gi=63,a=t,q=2,f=24,s=2,v=2;AAAA");
         enterString("\u0018"); // CAN cancels the sequence (and echoes the usual replacement glyph).

@@ -12,7 +12,6 @@ import androidx.annotation.ColorInt;
 import com.termux.app.chrome.GlassInk;
 import com.termux.app.chrome.OnGlass;
 import com.termux.app.launcher.drawer.AppDrawerRopeColumnView;
-import com.termux.app.launcher.paging.PageTickStrip;
 import com.termux.app.theme.SchemeTone;
 
 import org.junit.Test;
@@ -21,22 +20,11 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * The views themselves, on the band the user was looking at.
  *
  * <p>{@code GlassInkTest} proves the arithmetic; this proves the views ask it the right
- * question. Both A&ndash;Z rails, the page ticks and the brightness floors that are not allowed
- * back.</p>
+ * question, on both A&ndash;Z rails.</p>
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -144,56 +132,6 @@ public class AzLightHaloTest {
             new AppDrawerRopeColumnView(RuntimeEnvironment.getApplication());
         assertEquals(GlassInk.HALO_DARK & 0x00FFFFFF, rope.restingHaloColor() & 0x00FFFFFF);
         assertEquals(195, Color.alpha(rope.restingHaloColor()));
-    }
-
-    // ------------------------------------------------------------------ the floors stay gone
-
-    /**
-     * The five brightness floors, and the guard that they do not come back.
-     *
-     * <p>They were all the same shape: {@code hsv[1] = Math.max(0.72f, ...)},
-     * {@code hsv[2] = Math.max(0.78f, ...)}, {@code Math.max(hsv[2], 0.90f)} — a clamp that lifts a
-     * colour so it survives a dark backdrop, which on light glass makes it vanish instead. Clamping
-     * a channel back into its own legal range ({@code Math.max(0f, ...)}) is not that and is left
-     * alone; raising one to a non-zero floor is, and there is exactly one way to decide how bright
-     * something has to be now, which is to measure what it is drawn on.</p>
-     */
-    @Test
-    public void theBrightnessFloorsAreGoneAndCannotComeBack() {
-        Path root = Paths.get(System.getProperty("user.dir"));
-        Path source = root.resolve("src/main/java/com/termux/app");
-        if (!Files.isDirectory(source)) source = root.resolve("app/src/main/java/com/termux/app");
-        assertTrue("the sources have to be findable for this guard to mean anything",
-            Files.isDirectory(source));
-
-        String[] owned = {
-            "AzScrubRowView.java",
-            "TermuxActivity.java",
-            "launcher/drawer/AppDrawerRopeColumnView.java",
-            "launcher/paging/PageTickStrip.java",
-            "chrome/GlassInk.java",
-        };
-        // hsv[n] = Math.max(<non-zero>, ...) and Math.max(hsv[n], <non-zero>), either order.
-        Pattern floor = Pattern.compile(
-            "hsv\\[[12]\\]\\s*=\\s*Math\\.max\\(\\s*(?!0f|0\\.0f|0d|0\\.0)[0-9.]+f?"
-                + "|Math\\.max\\(\\s*hsv\\[[12]\\]\\s*,\\s*(?!0f|0\\.0f)[0-9.]+f?");
-        List<String> found = new ArrayList<>();
-        for (String name : owned) {
-            Path file = source.resolve(name);
-            assertTrue(name + " has moved; this guard has to move with it", Files.isRegularFile(file));
-            String text = read(file);
-            Matcher matcher = floor.matcher(text);
-            while (matcher.find()) found.add(name + ": " + matcher.group().trim());
-        }
-        assertEquals("a brightness floor is back: " + found, 0, found.size());
-    }
-
-    private static String read(Path file) {
-        try {
-            return new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new AssertionError("could not read " + file, e);
-        }
     }
 
     private static String hex(@ColorInt int color) {

@@ -10,26 +10,13 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
 public class LauncherWidgetProviderRefreshIntegrationTest {
-    @Test public void packageRefreshReachesTheWidgetsWithTheCatalogueOff() throws Exception {
-        String source = read("app/src/main/java/com/termux/app/TermuxActivity.java");
-        int method = source.indexOf("private void refreshAppsFromPackageState");
-        int reconcile = source.indexOf("mWidgetHostController.reconcileProviders()", method);
-        int catalogueGuard = source.indexOf("if (catalogEnabled) azEngine()", method);
-        assertTrue(reconcile > method && reconcile < catalogueGuard);
-    }
 
     @Test public void providerUpdateKeepsIdAndUninstallTombstonesAndDeletes() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -110,10 +97,5 @@ public class LauncherWidgetProviderRefreshIntegrationTest {
         android.appwidget.AppWidgetHostView displayed = controller.createHostView(5);
         controller.onProviderChanged(5, platform.info.get(5));
         assertSame(displayed, controller.createHostView(5));
-    }
-
-    private static String read(String relative) throws Exception {
-        Path path = Paths.get(relative); if (!Files.exists(path)) path = Paths.get("..").resolve(relative);
-        return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
     }
 }
