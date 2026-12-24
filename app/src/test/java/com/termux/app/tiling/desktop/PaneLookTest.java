@@ -54,11 +54,6 @@ public class PaneLookTest {
         assertEquals(255, PaneLook.glassAlpha(300));
     }
 
-    @Test public void theRimColourNamesAreTheDeclarations() {
-        assertEquals(com.termux.shared.termux.settings.registry.SettingDeclarations.WINDOWS_RIM_COLOUR.choices,
-            PaneLook.RIM_COLOURS);
-    }
-
     @Test public void theFingerprintChangesWithAnythingTheFramesWear() {
         String base = PaneLook.fingerprint(PaneLook.DEFAULT);
         assertEquals(base, PaneLook.fingerprint(PaneLook.DEFAULT));

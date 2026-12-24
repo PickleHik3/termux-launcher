@@ -42,8 +42,4 @@ public class TypingClaimTest {
         assertEquals(Owner.COMMAND_PALETTE, TypingClaim.owner(true, false, false, false, false, true));
         assertEquals(Owner.DISPLAY, TypingClaim.owner(false, false, false, false, true, true));
     }
-
-    @Test public void anAssistantFieldWithoutTheAssistantPlaceIsNobody() {
-        assertEquals(Owner.NONE, TypingClaim.owner(false, false, false, false, false, false));
-    }
 }

@@ -19,9 +19,7 @@ import java.util.function.ToIntFunction;
  * Every (surface, property) cell that participates in inheritance, as data.
  *
  * <p>One row per cell, tying it to the label and unit it announces, the ceiling its track runs to,
- * and the preference accessors that own its clamp. {@link SurfaceEditorProperties} builds the
- * editor's panels out of these, so a new surface or property is an entry here rather than a control
- * anywhere.
+ * and the preference accessors that own its clamp.
  *
  * <p>Each surface also has one {@link Page}, which is only its user-facing name — the tab row the
  * pages used to select is gone: a surface is picked by touching it.

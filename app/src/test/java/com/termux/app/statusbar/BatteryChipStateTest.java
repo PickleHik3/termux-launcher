@@ -64,9 +64,6 @@ public class BatteryChipStateTest {
         assertEquals(BatteryChipState.Kind.HOT, of(5, DISCHARGING, 0, GOOD, 460).kind());
     }
 
-    @Test public void hotKeepsItsRealFill() {
-    }
-
     @Test public void aScaleOtherThanOneHundredIsNormalised() {
         BatteryChipState s = BatteryChipState.of(127, 255, DISCHARGING, 0, GOOD, 300);
         assertEquals("50%", s.text());
