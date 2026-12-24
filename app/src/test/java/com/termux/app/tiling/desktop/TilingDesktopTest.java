@@ -1303,7 +1303,7 @@ public class TilingDesktopTest {
 
         // The keyboard is taller than the room it takes: the bar over it stands lower than before.
         up[0] = true;
-        desktop.beginKeyboardMove(true, 840);
+        desktop.beginKeyboardMove(true, 840, 0);
         desktop.keyboardMoveFrame(840f);
         desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
         idle();
@@ -1345,12 +1345,40 @@ public class TilingDesktopTest {
         idle();
 
         up[0] = true;
-        desktop.beginKeyboardMove(true, 800);
+        desktop.beginKeyboardMove(true, 800, 0);
         desktop.keyboardMoveFrame(600f);
         assertEquals("before any pass", down - 200f, shownRows(bottom)[1], 1f);
         desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
         idle();
         assertEquals("nor after it", down - 200f, shownRows(bottom)[1], 1f);
+        desktop.keyboardMoveFrame(0f);
+        desktop.endKeyboardMove(true);
+        idle();
+        assertEquals(down - 800f, shownRows(bottom)[1], 1f);
+        assertFalse(bottom.hasDragBox());
+    }
+
+    /**
+     * Emulator, 2026-12-24: the first keyboard after a start with it up. Its room was not known, so the
+     * panes joined the move only once a later message ran, near its end, and bare wallpaper showed under them.
+     */
+    @Test public void aFirstKeyboardHasThePanesOnTheirWayInItsFirstFrame() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        float down = shownRows(bottom)[1];
+
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 800, -780);
+        desktop.keyboardMoveFrame(600f);
+        assertEquals("before any pass", down - 195f, shownRows(bottom)[1], 1f);
+        // The Dock over the keyboard stands taller than was counted on: they land on it all the same.
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
         desktop.keyboardMoveFrame(0f);
         desktop.endKeyboardMove(true);
         idle();
@@ -1372,7 +1400,7 @@ public class TilingDesktopTest {
         float raised = shownRows(bottom)[1];
         List<Integer> heights = heightsOf(bottom);
 
-        desktop.beginKeyboardMove(false, 800);
+        desktop.beginKeyboardMove(false, 800, 0);
         desktop.keyboardMoveFrame(0f);
         idle();
         assertEquals("nothing moves before the keyboard does", raised, shownRows(bottom)[1], 1f);
@@ -1402,7 +1430,7 @@ public class TilingDesktopTest {
         TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
         float[] down = shownRows(bottom);
         up[0] = true;
-        desktop.beginKeyboardMove(true, 800);
+        desktop.beginKeyboardMove(true, 800, 0);
         desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
         idle();
         desktop.keyboardMoveFrame(200f);
@@ -1416,7 +1444,7 @@ public class TilingDesktopTest {
 
         keyboardUp(desktop, up);
         float[] raised = shownRows(bottom);
-        desktop.beginKeyboardMove(false, 800);
+        desktop.beginKeyboardMove(false, 800, 0);
         desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
         idle();
         desktop.keyboardMoveFrame(400f);

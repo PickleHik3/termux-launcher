@@ -5400,11 +5400,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /**
      * The launcher keyboard begins to move ({@code controlbar/KeyboardMove}), {@code travelPx} tall.
      * The view takes the room the keyboard lands on, or gives back, in the pass this move asks for,
-     * and the panes are arranged for it now where that room is known from the last time, so the
-     * first frame already has them on their way. They are shown on that way with the keyboard
-     * ({@link #keyboardMoveFrame}), each terminal resized once. Panes that fold into tabs fold at once.
+     * and the panes are arranged for it now, so the first frame already has them on their way: for
+     * that room as it was the last time, else for {@code roomChangePx} more than now, which knows
+     * nothing of a bar that is taller or lower over the keyboard. They are shown on that way with the
+     * keyboard ({@link #keyboardMoveFrame}), each terminal resized once. Panes that fold into tabs fold at once.
      */
-    public void beginKeyboardMove(boolean opening, int travelPx) {
+    public void beginKeyboardMove(boolean opening, int travelPx, int roomChangePx) {
         mKeyboardMoveTravelPx = Math.max(0, travelPx);
         mKeyboardMoveOpening = opening;
         if (!mDestroyed && !mNavigating && !mView.isResizingGap()
@@ -5416,7 +5417,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed || mView.getHeight() <= 0) return;
         float width = opening ? mKeyboardUpRoomWidth : mKeyboardDownRoomWidth;
         float bottom = opening ? mKeyboardUpRoomBottom : keyboardDownRoomBottom();
-        int ahead = width == mRoom.width() ? Math.round(bottom - mRoom.bottom) : 0;
+        int ahead = width == mRoom.width() ? Math.round(bottom - mRoom.bottom) : roomChangePx;
         // Until the view has that room, a pass or more from now, or the move ends without it.
         if (opening ? ahead < 0 : ahead > 0) renderForRoomAhead(ahead);
     }
