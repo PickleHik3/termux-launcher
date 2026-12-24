@@ -1138,6 +1138,32 @@ public class TilingDesktopTest {
         org.junit.Assert.assertNull(window.terminal().getClipBounds());
     }
 
+    /** Emulator, 12-24: under a gap's drag the text hung from its pane's top and fell to its place as the finger lifted. */
+    @Test public void aFullShellsLastLineStaysInItsPaneAsAGapIsDragged() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        paneHost.textSizePx = 16;
+        for (TilingDesktopView.PaneFrame pane : new TilingDesktopView.PaneFrame[] {top, bottom}) {
+            paneHost.configurePaneView(pane.terminal());
+            idle();
+            fill(pane.terminal());
+        }
+        float below = lastLineBottom(bottom);
+        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        desktop.onGapDragBegin(edge);
+        for (float down : new float[] {1f, 37f, 100f, 60f, -80f}) {
+            desktop.onGapDrag(edge, 0f, down);
+            assertLastLineInSight("above the gap, " + down, top);
+            assertEquals("below it the text stands still, " + down, below, lastLineBottom(bottom), 2f);
+        }
+        desktop.onGapDrag(edge, 0f, 100f);
+        assertTrue("the lines above come into the room", top.terminal().linesAbovePx() > 0);
+        desktop.onGapDragEnd();
+        assertEquals("and end with the drag", 0, top.terminal().linesAbovePx());
+        assertEquals(0f, top.getChildAt(0).getTranslationY(), 0f);
+    }
+
     /** The lines above a shell that ends bare show over its grid only where a bare window shows them there. */
     @Test public void theLinesAboveEndWhereABareWindowShowsThem() {
         host.motion = true;
@@ -1189,11 +1215,15 @@ public class TilingDesktopTest {
     }
 
     /** The bottom of the screen's last line is in the pane's box, less than three lines off its bottom. */
-    private static void assertLastLineInSight(String when, TilingDesktopView.PaneFrame frame) {
+    private static float lastLineBottom(TilingDesktopView.PaneFrame frame) {
         com.termux.view.TerminalView terminal = frame.terminal();
-        int line = terminal.mRenderer.getFontLineSpacing();
-        float bottom = gridAt(frame)[1] + terminal.mRenderer.getFontLineSpacingAndAscent()
-            + terminal.mEmulator.mRows * line;
+        return gridAt(frame)[1] + terminal.mRenderer.getFontLineSpacingAndAscent()
+            + terminal.mEmulator.mRows * terminal.mRenderer.getFontLineSpacing();
+    }
+
+    private static void assertLastLineInSight(String when, TilingDesktopView.PaneFrame frame) {
+        int line = frame.terminal().mRenderer.getFontLineSpacing();
+        float bottom = lastLineBottom(frame);
         float box = 0f;
         for (View v = frame; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) box += v.getY();
         box += frame.shownHeight();
@@ -6944,6 +6974,33 @@ public class TilingDesktopTest {
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
         assertTrue("the slide ended", slides(desktop).isEmpty());
         assertNull("the terminals sized once, after it", fieldOf(view(desktop), "mAfterSlides"));
+    }
+
+    /** The panes a drop moves carry their text as a split's do: the last line stays in sight to the end. */
+    @Test public void aFullShellsLastLineStaysInItsPaneAsAnotherIsDroppedBesideIt() {
+        float[] at = new float[3];
+        TilingDesktop desktop = tearTab(2, false, at);
+        long t0 = (long) at[2];
+        TilingDesktopView.PaneFrame target = frame(desktop, 3);
+        TilingDesktopView.PaneFrame dropped = frame(desktop, 2);
+        paneHost.textSizePx = 16;
+        for (TilingDesktopView.PaneFrame pane : new TilingDesktopView.PaneFrame[] {target, dropped}) {
+            paneHost.configurePaneView(pane.terminal());
+            idle();
+            fill(pane.terminal());
+        }
+        int[] in = inRoot(target);
+        float tx = in[0] + target.getWidth() / 2f;
+        float ty = in[1] + target.getHeight() * 0.92f;
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 48, tx, ty);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 64, tx, ty);
+        touch(android.view.MotionEvent.ACTION_UP, t0, t0 + 80, tx, ty);
+        for (float share : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, share);
+            assertLastLineInSight("beside the drop, " + share, target);
+        }
+        assertTrue("it gave way", target.dragHeight() < target.getHeight() - 1f);
+        assertLastLineInSight("dropped", dropped);
     }
 
     @Test public void cancelledHeaderCarryFliesHomeAfterModeExit() {

@@ -599,7 +599,7 @@ final class LandingSlide {
         else frame.clearDragBox();
         EndLook look = mBareAtEnd.remove(frame);
         if (look != null) look.wear();
-        if (mSplit) frame.restContent();
+        if (!mRide) frame.restContent();
     }
 
     /** The page's windows as the render set them; held back so a frame on its way is not cut by its new window. */
@@ -663,10 +663,12 @@ final class LandingSlide {
      * Where frame {@code at}'s text goes in it on the way: to its place there once it is laid out at
      * its end, in the look it takes then. A shell's rows go where its one resize, at the end, puts
      * them: the last line stays in a pane that shrinks, and one that grows shows the lines above.
+     * The dropped pane, laid out where it was picked up, shows them there from the start.
      */
     private void aimText(int at) {
         TilingDesktopView.PaneFrame frame = mFrames.get(at);
-        if (!mSplit || frame == mCarriedFrame) return;
+        // A split's opened pane is laid out as it will stand.
+        if (mRide || mSplit && frame == mCarriedFrame) return;
         float[] r = mRects.get(at);
         EndLook look = mBareAtEnd.get(frame);
         if (look != null) {
@@ -682,10 +684,19 @@ final class LandingSlide {
         if (look != null) look.textAt(width, height, end);
         else frame.textAt(width, height, end);
         r[15] = end[0] - now[0];
-        r[12] = end[1] - now[1] + end[2];
+        // A drop's new look may size the shell as it begins: only what is left from there.
+        float rows = end[2] - now[2];
+        r[12] = end[1] - now[1] + rows;
         // Where a bare window shows them they go on up to its top; elsewhere the grid is the first.
         boolean history = look == null ? frame.historyBand() : look.history();
-        r[17] = end[2] <= 0f ? 0f : history ? end[1] + end[2] : end[2];
+        r[17] = rows <= 0f ? 0f : history ? end[1] + rows : rows;
+        if (frame == mCarriedFrame) {
+            r[10] = r[15];
+            r[11] = r[12];
+            r[16] = r[17];
+        }
+        // A drop's frames took their looks as it began.
+        if (!mSplit) return;
         r[19] = (look == null ? frame.bare() : look.bare()) ? 1f : 0f;
         float[] room = new float[2];
         if (look != null) look.roomIn(room);
@@ -715,7 +726,7 @@ final class LandingSlide {
             if (mRide) landText(i, 1f);
             EndLook look = mBareAtEnd.remove(frame);
             if (look != null) look.wear();
-            if (mSplit) frame.restContent();
+            if (!mRide) frame.restContent();
         }
         letLeavingGo();
         if (mNarrowsAtEnd) page.setViewport(false, false);
@@ -797,11 +808,12 @@ final class LandingSlide {
         // The text goes with its frame, and what it keeps clear of there (a title bar, the top row
         // a bare pane reaches under, round corners) changes on the way: it lands where the layout
         // will have it.
-        if (mSplit && frame != mCarriedFrame) {
-            frame.setContentShift(Math.round(r[10] + (r[15] - r[10]) * t), Math.round(r[11] + (r[12] - r[11]) * t));
+        if (mRide || mSplit && frame == mCarriedFrame) return;
+        frame.setContentShift(Math.round(r[10] + (r[15] - r[10]) * t), Math.round(r[11] + (r[12] - r[11]) * t));
+        if (mSplit) {
             if (frame.setNearLine(r[13] + (r[14] - r[13]) * t)) page.barMoved();
             frame.setPictureRoom(Math.round(r[20] + (r[22] - r[20]) * t), Math.round(r[21] + (r[23] - r[21]) * t));
-            frame.showLinesAbove(Math.round(Math.max(r[16], r[17])), Math.round(r[16] + (r[17] - r[16]) * t));
         }
+        frame.showLinesAbove(Math.round(Math.max(r[16], r[17])), Math.round(r[16] + (r[17] - r[16]) * t));
     }
 }

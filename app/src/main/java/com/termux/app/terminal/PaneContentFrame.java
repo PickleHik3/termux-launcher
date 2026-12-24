@@ -1075,6 +1075,20 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         return true;
     }
 
+    /** The clearance at the size asked about, for {@link #rowsTravel}: it runs per touch move. */
+    @NonNull private final int[] mTravelClear = new int[3];
+
+    /**
+     * How far down the terminal's rows go, px, as this frame's height is dragged from
+     * {@code fromHeight} to {@code toHeight} ({@link TerminalView#rowsTravelPx}); 0 without one.
+     */
+    public float rowsTravel(int width, int fromHeight, float toHeight, float radiusPx) {
+        if (!(mContent instanceof TerminalView)) return 0f;
+        clearance(radiusPx, width, fromHeight, mTravelClear);
+        int clear = mTravelClear[1] + mTravelClear[2];
+        return ((TerminalView) mContent).rowsTravelPx(fromHeight - clear, toHeight - clear);
+    }
+
     /**
      * Hand a gesture that starts in the clearance to the content inside it.
      *

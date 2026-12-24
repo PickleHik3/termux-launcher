@@ -1959,8 +1959,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mZone = TilingInput.zoneNone();
         dimHandle();
         if (wasResizing) {
+            PaneFrame[] frames = mGapFrames;
+            if (frames != null) for (PaneFrame frame : frames) if (frame != null) frame.aimText();
             mListener.onGapDragEnd();
             endGapPreview();
+            if (frames != null) for (PaneFrame frame : frames) if (frame != null) frame.landText();
             return;
         }
         if (!tap) {
@@ -2007,6 +2010,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             laidLeft[i] = params.leftMargin;
             laidTop[i] = params.topMargin;
             frame.prepareDragBox(Math.round(plan.maxGrowth(i)), true);
+            frame.prepareTextTravel(plan.maxGrowth(i));
         }
         mGapPlan = plan;
         mGapPage = front;
@@ -2038,6 +2042,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 plan.clipBottomAt(i, d) * mGapScaleY);
             frame.setDragBox(plan.leftAt(i, d) - laidLeft[i], plan.topAt(i, d) * mGapScaleY - laidTop[i],
                 plan.widthAt(i, d), plan.heightAt(i, d) * mGapScaleY);
+            frame.travelText();
         }
         // White says the gap is back at home; a drag that has not left home yet says nothing.
         if (Math.abs(d) > mTouchSlop) mGapLeftHome = true;
@@ -6695,6 +6700,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * picture under a screen effect takes the box's size on the way ({@link #shapePicture}).
          */
         void prepareDragBox(int reachPx, boolean follows) {
+            stopTextLanding();
             mPictureFollows = follows;
             mDragGround.setColor(dragGroundColour());
             mLiveReach = Math.max(0, reachPx);
@@ -6953,6 +6959,70 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             setEdgeOut(com.termux.app.chrome.GlassEdge.AS_DRESSED);
         }
 
+        // A shell's rows under a gap drag go where its one resize, as the finger lifts, puts them: the
+        // last line stays by the bottom of a pane that shrinks, one that grows brings lines back above.
+
+        /** How far above the grid the lines that scrolled away may show in this drag, px. */
+        private int mTextReach;
+        /** What the rows had left to go as the finger lifted, px: never a whole line ({@link #aimText}). */
+        private float mTextLeft;
+        @Nullable private android.animation.ValueAnimator mTextLanding;
+
+        /** How far down the rows stand with the frame {@code height} tall and laid out as it is, px. */
+        private float rowsTravel(float height) {
+            com.termux.app.terminal.PaneContentFrame shell = shellFrame();
+            if (shell == null) return 0f;
+            int kept = textTopPx() + mBareBelowPx
+                + (hasTabBar() && mTabBar.atBottom() ? Math.round(mTabBar.heightPx()) : 0);
+            return shell.rowsTravel(getWidth(), getHeight() - kept, height - kept, cornerRadiusPx(mBare));
+        }
+
+        /** A gap drag that may make the frame {@code growthPx} taller begins. */
+        void prepareTextTravel(float growthPx) {
+            stopTextLanding();
+            mTextReach = Math.round(Math.max(0f, rowsTravel(getHeight() + growthPx)));
+        }
+
+        /** The rows go with the box the gap drag shows ({@link #setDragBox}). */
+        void travelText() {
+            int down = Math.round(rowsTravel(mDragHeight));
+            setContentShift(0f, down);
+            showLinesAbove(mTextReach, Math.max(0, down));
+        }
+
+        /** The finger lifts: the rows stand where they do, and land where the layout of this box has them. */
+        void aimText() {
+            mTextLeft = 0f;
+            if (mDragHeight < 0f || shellFrame() == null) return;
+            float[] now = new float[3];
+            float[] end = new float[3];
+            textAt(getWidth(), getHeight(), now);
+            textAt(Math.round(mDragWidth), Math.round(mDragHeight), end);
+            mTextLeft = now[1] + rowsTravel(mDragHeight) - end[1] - end[2];
+        }
+
+        /** The box is laid out: what the rows had left, the part of a line between, they go now. */
+        void landText() {
+            float left = mTextLeft;
+            mTextLeft = 0f;
+            if (Math.abs(left) < 1f || mMotionKind == StackMotion.Kind.FADE) return;
+            setContentShift(0f, left);
+            android.animation.ValueAnimator landing = android.animation.ValueAnimator.ofFloat(left, 0f);
+            landing.setDuration(StackMotion.fadeMs(getContext()));
+            landing.addUpdateListener(a -> setContentShift(0f, (float) a.getAnimatedValue()));
+            mTextLanding = landing;
+            landing.start();
+        }
+
+        private void stopTextLanding() {
+            android.animation.ValueAnimator landing = mTextLanding;
+            if (landing == null) return;
+            mTextLanding = null;
+            landing.removeAllUpdateListeners();
+            landing.cancel();
+            setContentShift(0f, 0f);
+        }
+
         /** Whether {@link #setContentShift} holds what the frame holds off its place. */
         private boolean mContentShifted;
 
@@ -6974,6 +7044,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         void clearDragBox() {
+            setContentShift(0f, 0f);
+            showLinesAbove(0, 0);
             mOwnDy = 0f;
             if (getTranslationX() != 0f) setTranslationX(0f);
             if (getTranslationY() != 0f) setTranslationY(0f);
