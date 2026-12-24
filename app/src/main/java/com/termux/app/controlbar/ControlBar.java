@@ -1041,7 +1041,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * it as gone until it stands whole.
      */
     public boolean steppedAside() {
-        return asideAsked() || mComingBack && !mView.form().isRail();
+        return asideAsked() || (mComingBack || mPassesKeyboard) && !mView.form().isRail();
+    }
+
+    /**
+     * The bar goes under the launcher's keyboard for full screen, or comes out from there: the keys
+     * have their own glass until it stands in its place, or its sheet would slide off them with it.
+     */
+    private boolean mPassesKeyboard;
+
+    private void passKeyboard(boolean passes) {
+        if (mPassesKeyboard == passes) return;
+        mPassesKeyboard = passes;
+        if (mShownChanged != null) mShownChanged.run();
+    }
+
+    /** Whether the bar stands on the launcher's keyboard, and goes under it. */
+    private boolean onKeyboard() {
+        return mFullScreenHost != null && mView.getHeight() > 0 && mFullScreenHost.keyboardGapPx() >= 0;
     }
 
     private static void fadeAside(@NonNull View view, float alpha, @Nullable Runnable then, long fadeMs) {
@@ -2557,6 +2574,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean moves = slides() && (fullScreen ? shown && !mRaised : from > 0f || !shown);
         mGoingDown = fullScreen && moves;
         mPeekGoesDown = mGoingDown && keyboardHandleShown();
+        passKeyboard(moves && onKeyboard());
         showForState();
         if (mFullScreenHost != null) mFullScreenHost.onFullScreenChanged(mFull.fullScreen());
         if (!moves) return;
@@ -2580,7 +2598,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Whether the bar slides to its place: a rail is a column at a side, with no height to rise from. */
     private boolean slides() {
         return !(mFullScreenHost != null && mFullScreenHost.reducedMotion()) && !mView.form().isRail()
-            && android.animation.ValueAnimator.areAnimatorsEnabled();
+            && android.animation.ValueAnimator.areAnimatorsEnabled()
+            && com.termux.app.tiling.desktop.StackMotion.moveMs(mView.getContext()) > 0L;
     }
 
     /** Where the keyboard under the bar begins, px from the top of the bar's place; -1: none is up. */
@@ -2613,11 +2632,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public void onAnimationEnd(android.animation.Animator ended) {
                 if (mRaiseAnimation != ended) return;
                 mRaiseAnimation = null;
-                if (!mGoingDown) return;
-                mGoingDown = false;
-                mPeekGoesDown = false;
-                showForState();
-                setRaiseOffset(0f);
+                if (mGoingDown) {
+                    mGoingDown = false;
+                    mPeekGoesDown = false;
+                    showForState();
+                    setRaiseOffset(0f);
+                }
+                passKeyboard(false);
             }
         });
         mRaiseAnimation = animation;
@@ -2644,6 +2665,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** A slide up on the handle: the bar rises over the pane and drops back after use or idle time. */
     private void onHandleRaise() {
         if (!mFull.slideUp()) return;
+        passKeyboard(slides() && onKeyboard());
         showForState();
         startRaise();
         scheduleIdle();
@@ -2705,6 +2727,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         closeReadingCard();
         mGoingDown = moves;
         mPeekGoesDown = moves && peek;
+        passKeyboard(moves && onKeyboard());
         showForState();
         if (moves) slideBar(from, belowPx(), RAISE_MS, new android.view.animation.AccelerateInterpolator());
     }

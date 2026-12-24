@@ -314,11 +314,14 @@ public class ControlBarFullScreenTest {
         View dock = bar.view();
         assertEquals(100, dock.getHeight());
         frameByFrame();
+        boolean[] aside = new boolean[1];
+        bar.setOnShownChanged(() -> aside[0] = bar.steppedAside());
 
         for (boolean goes : new boolean[] {true, false}) {
             fullScreen = goes;
             bar.onFrontChanged();
             assertTrue("drawn all the way", barShown());
+            assertTrue("on its way its glass is no sheet behind the keys", aside[0] && bar.steppedAside());
             float last = dock.getTranslationY();
             assertEquals(goes ? 0f : 108f, last, 1f);
             for (int i = 0; i < 12; i++) {
@@ -335,6 +338,43 @@ public class ControlBarFullScreenTest {
             assertEquals("the pill stands in for it", goes, handleShown());
             assertEquals(0f, dock.getTranslationY(), 0f);
             assertNull(dock.getClipBounds());
+            assertFalse(aside[0] || bar.steppedAside());
+        }
+    }
+
+    @Test public void theBarTurnsRoundWhereItIs() {
+        android.widget.FrameLayout host = new android.widget.FrameLayout(activity);
+        activity.setContentView(host);
+        host.addView(bar.view(), new android.widget.FrameLayout.LayoutParams(-1, 100));
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) {}
+            @Override public boolean reducedMotion() { return false; }
+            @Override public boolean surfaceOpen() { return false; }
+            @Override public int keyboardGapPx() { return 8; }
+        });
+        org.robolectric.shadows.ShadowLooper main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        main.idle();
+        frameByFrame();
+        View dock = bar.view();
+
+        for (boolean back : new boolean[] {true, false}) {
+            fullScreen = back;
+            bar.onFrontChanged();
+            for (int i = 0; i < 7; i++) main.idleFor(java.time.Duration.ofMillis(16));
+            float there = dock.getTranslationY();
+            assertTrue("half way: " + there, there > 4f && there < 104f);
+            fullScreen = !back;
+            bar.onFrontChanged();
+            assertEquals("from there", there, dock.getTranslationY(), 1f);
+            for (int i = 0; i < 25; i++) main.idleFor(java.time.Duration.ofMillis(16));
+            assertEquals("in its place, or gone", back, barShown());
+            assertEquals(!back, handleShown());
+            assertEquals(0f, dock.getTranslationY(), 0f);
+            assertNull(dock.getClipBounds());
+            assertFalse(bar.steppedAside());
+            fullScreen = true;
+            bar.onFrontChanged();
+            for (int i = 0; i < 25; i++) main.idleFor(java.time.Duration.ofMillis(16));
         }
     }
 
