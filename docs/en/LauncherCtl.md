@@ -2,7 +2,7 @@
 <!-- asked: how do I control the launcher from a shell script | launcherctl command not found in my terminal | open apps from command line -->
 
 `launcherctl` drives the launcher from a shell: open apps, open and drive panes and windows, post
-notifications, set the progress ring, use the clipboard, read notification history, raise or lower
+notifications, report progress, use the clipboard, read notification history, raise or lower
 the keyboard, and reach a few phone functions (vibration, the torch, the battery, volume, toasts and
 the wallpaper). It is installed in `$PREFIX/bin` when the launcher starts, and works from any
 shell, script or coding agent on the phone. For local AI models the companion command is `tai`;
@@ -180,14 +180,16 @@ launcherctl notify --title Build '42 tests passed'
 ```
 
 ## progress
-<!-- asked: how do I show progress on the window chip | the progress ring will not clear after my build | update progress ring -->
+<!-- asked: how do I report progress from a script | my pane still asks for attention after a failed build | progress ring -->
 
 ```text
 launcherctl progress <0-100|clear|error [PCT]|indeterminate|paused [PCT]> [--pane ID]
 ```
 
-Sets the progress ring on the window's chip, as the OSC 9;4 escape does. `error` and `paused` keep
-the last percentage when none is given. Always `clear` when the work is done.
+Reports how far a command has got, as the OSC 9;4 escape does. `error` marks the pane as needing
+you until you go to it. The percentage is kept with the pane, but 2.0 draws no progress ring for it.
+`error` and `paused` keep the last percentage when none is given. Always `clear` when the work is
+done.
 
 ```sh
 launcherctl progress 42; launcherctl progress clear
