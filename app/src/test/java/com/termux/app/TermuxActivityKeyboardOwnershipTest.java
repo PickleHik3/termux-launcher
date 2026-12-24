@@ -101,7 +101,7 @@ public class TermuxActivityKeyboardOwnershipTest {
     }
 
     private void composerFocus(boolean focused) {
-        mPages.fieldFocusChanged(null, focused);
+        mPages.fieldFocusChanged(focused);
         shadowOf(Looper.getMainLooper()).idle();
     }
 
@@ -425,8 +425,8 @@ public class TermuxActivityKeyboardOwnershipTest {
     public void focusMovingBetweenPageFieldsKeepsTheFieldsKeyboard() {
         mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
         composerFocus(true);
-        mPages.fieldFocusChanged(null, false);
-        mPages.fieldFocusChanged(null, true);
+        mPages.fieldFocusChanged(false);
+        mPages.fieldFocusChanged(true);
         shadowOf(Looper.getMainLooper()).idle();
         assertTrue(mKeyboard.isVisible());
         assertEquals(KeyboardOwner.Raiser.FIELD, mKeyboard.owner().owner());

@@ -2,7 +2,6 @@ package com.termux.app.wall;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -64,6 +63,7 @@ public class PaneWallLayoutTest {
         wall.setPages(PaneWallPolicy.availablePages(!widgetsPage, widgetsPage, displayPage));
         // Every page view is registered whether or not the install has that place: a view whose
         // page is switched off must go away, not sit on top of the terminal.
+        wall.setParkedHost(terminal);
         wall.setPageView(PageKind.TERMINAL, terminal);
         wall.setPageView(PageKind.HOME, widgets);
         wall.setPageView(PageKind.DISPLAY, display);
@@ -152,59 +152,8 @@ public class PaneWallLayoutTest {
         assertEquals(-WIDTH, widgets.getTranslationX(), EPS);
         assertEquals(WIDTH, display.getTranslationX(), EPS);
         assertEquals(View.VISIBLE, terminal.getVisibility());
-        assertEquals(1f, terminal.getAlpha(), EPS);
         assertEquals(View.INVISIBLE, widgets.getVisibility());
         assertEquals(View.INVISIBLE, display.getVisibility());
-    }
-
-    /**
-     * Unlike the other places, the Terminal page never goes INVISIBLE off screen: it stays
-     * VISIBLE and is faded to alpha 0 instead, so its display lists (kitty animation frames, the
-     * padding band, every pane's rows) survive the trip away and the frame that brings it back
-     * repaints them rather than re-recording from nothing (see PaneWallLayout#applyPagePositions
-     * and 707920f7, which is where an off-screen page first stopped drawing at all).
-     */
-    @Test
-    public void theTerminalPageStaysVisibleAndFadesInsteadOfGoingInvisible() {
-        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
-        wall.goTo(PageKind.HOME, false);
-        assertEquals(View.VISIBLE, terminal.getVisibility());
-        assertEquals(0f, terminal.getAlpha(), EPS);
-        // The place actually on screen is unaffected: it is fully opaque, same as before.
-        assertEquals(View.VISIBLE, widgets.getVisibility());
-        assertEquals(1f, widgets.getAlpha(), EPS);
-
-        wall.goTo(PageKind.TERMINAL, false);
-        assertEquals(View.VISIBLE, terminal.getVisibility());
-        assertEquals(1f, terminal.getAlpha(), EPS);
-    }
-
-    /**
-     * The Terminal page's own visibility no longer says when it left or came back, since it is
-     * never INVISIBLE any more — so the wall says so directly, once per actual crossing.
-     */
-    @Test
-    public void onTerminalOffScreenChangedFiresOnceASideOfEachCrossing() {
-        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
-        List<Boolean> reports = new ArrayList<>();
-        wall.setListener(new PaneWallLayout.Listener() {
-            @Override public void onTerminalOffScreenChanged(boolean offScreen) {
-                reports.add(offScreen);
-            }
-        });
-        // Registering a listener does not itself replay the current state; it hears the terminal
-        // leave for the first time when the wall actually moves off it.
-        assertTrue(reports.isEmpty());
-
-        wall.goTo(PageKind.HOME, false);
-        assertEquals(Collections.singletonList(true), reports);
-
-        // Moving between the two pages that are not the Terminal reports nothing new.
-        wall.goTo(PageKind.DISPLAY, false);
-        assertEquals(Collections.singletonList(true), reports);
-
-        wall.goTo(PageKind.TERMINAL, false);
-        assertEquals(Arrays.asList(true, false), reports);
     }
 
     /** Brings {@code page} on screen and runs the layout pass that follows. */
@@ -270,14 +219,12 @@ public class PaneWallLayoutTest {
     }
 
     @Test
-    public void theDisplayStandsAtTheFrameAndHomeAtTheWallsEdge() {
+    public void homeStandsAtTheWallsEdgeAndNotAtTheFrame() {
         build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
         android.view.ViewGroup.MarginLayoutParams margins =
             (android.view.ViewGroup.MarginLayoutParams) terminal.getLayoutParams();
-        // The frame is the model's opening (24, 10); the terminal's own margins carry 3 more.
         margins.setMargins(27, 13, 27, 33);
         terminal.setLayoutParams(margins);
-        wall.setTerminalFrameAirPx(3);
         wall.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
         wall.layout(0, 0, WIDTH, HEIGHT);
@@ -290,11 +237,6 @@ public class PaneWallLayoutTest {
         assertEquals(0, widgets.getTop());
         assertEquals(WIDTH, widgets.getRight());
         assertEquals(HEIGHT, widgets.getBottom());
-        showAndLayOut(PageKind.DISPLAY);
-        assertEquals(24, display.getLeft());
-        assertEquals(10, display.getTop());
-        assertEquals(WIDTH - 24, display.getRight());
-        assertEquals(HEIGHT - 30, display.getBottom());
     }
 
     @Test
@@ -305,27 +247,6 @@ public class PaneWallLayoutTest {
         assertEquals(-200f, terminal.getTranslationX(), EPS);
         assertEquals(WIDTH - 200f, display.getTranslationX(), EPS);
         assertTrue("a page sliding in has to be drawing", display.getVisibility() == View.VISIBLE);
-    }
-
-    @Test
-    public void anOffRestWallLogsEachPagePoseAndARestingWallLogsNone() {
-        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
-        com.termux.app.chrome.MotionLog.setEnabled(true);
-        com.termux.app.chrome.MotionLog.clear();
-        try {
-            wall.beginDrag();
-            wall.dragTo(-200f);
-            List<String> moving = com.termux.app.chrome.MotionLog.dump();
-            assertTrue(moving.toString(), moving.stream().anyMatch(l -> l.contains(" page-pose ")));
-            com.termux.app.chrome.MotionLog.clear();
-            wall.dragTo(0f);
-            for (String l : com.termux.app.chrome.MotionLog.dump()) {
-                assertFalse(l, l.contains(" page-pose "));
-            }
-        } finally {
-            com.termux.app.chrome.MotionLog.setEnabled(false);
-            com.termux.app.chrome.MotionLog.clear();
-        }
     }
 
     /**
@@ -361,29 +282,6 @@ public class PaneWallLayoutTest {
     }
 
     @Test
-    public void aDragTowardAnotherWindowKeepsTheNextViewOutOfSight() {
-        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
-        // Window 2 of 3: one more window on each side, inside the Terminal's view.
-        wall.setListener(new PaneWallLayout.Listener() {
-            @Override public boolean hasInnerPage(PageKind page, int steps) {
-                return page == PageKind.TERMINAL;
-            }
-        });
-        wall.goTo(PageKind.TERMINAL, false);
-        wall.beginDrag();
-        wall.dragTo(-300f);
-        assertEquals("the drag moves one to one toward the next window", -300f,
-            terminal.getTranslationX(), EPS);
-        assertEquals("the Display page waits beyond the window coming in", 2 * WIDTH - 300f,
-            display.getTranslationX(), EPS);
-        wall.dragTo(300f);
-        assertEquals("and Home beyond the window before", -2 * WIDTH + 300f,
-            widgets.getTranslationX(), EPS);
-        wall.cancelDrag();
-        assertEquals(PageKind.TERMINAL, wall.currentPage());
-    }
-
-    @Test
     public void threePagesAreALineSoTheOuterPageResists() {
         build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
         wall.goTo(PageKind.DISPLAY, false);
@@ -405,7 +303,7 @@ public class PaneWallLayoutTest {
         assertEquals(PageKind.TERMINAL, wall.currentPage());
         final int[] changes = {0};
         wall.setListener(new PaneWallLayout.Listener() {
-            @Override public void onWallPageChanged(PageKind page) { changes[0]++; }
+            @Override public void onWallCellChanged(int pageId, PageKind page) { changes[0]++; }
         });
         wall.setCells(java.util.Arrays.asList(
             new PaneWallLayout.Cell(1, PageKind.HOME, "Home"),
@@ -521,8 +419,6 @@ public class PaneWallLayoutTest {
         assertEquals(PageKind.HOME, wall.currentPage());
         assertEquals(0f, terminal.getTranslationX(), EPS);
         assertTrue(wall.isRestingOffPage());
-        assertTrue(wall.isPageOnScreen(PageKind.TERMINAL));
-        assertFalse(wall.isPageOnScreen(PageKind.HOME));
     }
 
     @Test
@@ -530,7 +426,7 @@ public class PaneWallLayoutTest {
         build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
         final PageKind[] settled = {null};
         wall.setListener(new PaneWallLayout.Listener() {
-            @Override public void onWallPageSettled(PageKind page) { settled[0] = page; }
+            @Override public void onWallCellSettled(int pageId, PageKind page) { settled[0] = page; }
         });
         cutASlideToWidgets();
         assertEquals(null, settled[0]);
@@ -545,13 +441,8 @@ public class PaneWallLayoutTest {
         assertEquals(0f, wall.offsetPx(), EPS);
         assertEquals(PageKind.HOME, settled[0]);
         assertEquals(WIDTH, terminal.getTranslationX(), EPS);
-        // The Terminal page stays VISIBLE off screen and is faded instead, so its display lists
-        // survive the trip away (see PaneWallLayout#applyPagePositions and 707920f7).
-        assertEquals(View.VISIBLE, terminal.getVisibility());
-        assertEquals(0f, terminal.getAlpha(), EPS);
+        assertEquals(View.INVISIBLE, terminal.getVisibility());
         assertEquals(0f, widgets.getTranslationX(), EPS);
-        assertTrue(wall.isPageOnScreen(PageKind.HOME));
-        assertFalse(wall.isPageOnScreen(PageKind.TERMINAL));
     }
 
     @Test
@@ -566,22 +457,6 @@ public class PaneWallLayoutTest {
 
     // ---- A page nudged in from the side ----------------------------------------------------
 
-    @Test
-    public void aNudgeMovesThePageOnTopOfTheWallsOwnPositionAndADragDropsIt() {
-        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
-        final int[] ended = {0};
-        wall.setReducedMotion(false);
-        wall.nudgePage(PageKind.TERMINAL, 300f, 380L, null, () -> ended[0]++);
-        // The first frame has the page beside its place and the neighbours where they were.
-        assertEquals(300f, terminal.getTranslationX(), EPS);
-        assertEquals(-WIDTH, widgets.getTranslationX(), EPS);
-        assertEquals(0, ended[0]);
-
-        wall.beginDrag();
-        assertEquals(0f, terminal.getTranslationX(), EPS);
-        assertEquals(1, ended[0]);
-    }
-
     /** A gate that only opens when the test says: on a view in a window, never drawn here. */
     private static FirstDrawGate heldGate() {
         Activity other = Robolectric.buildActivity(Activity.class).setup().get();
@@ -590,61 +465,6 @@ public class PaneWallLayoutTest {
         FirstDrawGate gate = FirstDrawGate.afterNextDraw(content);
         assertFalse(gate.isOpen());
         return gate;
-    }
-
-    @Test
-    public void aHeldNudgeStandsAtItsStartUntilTheArrivingPageHasDrawn() {
-        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
-        final int[] ended = {0};
-        wall.setReducedMotion(false);
-        FirstDrawGate gate = heldGate();
-        wall.nudgePage(PageKind.TERMINAL, 300f, 380L, null, () -> ended[0]++, gate);
-        assertEquals(300f, terminal.getTranslationX(), EPS);
-        assertEquals(0, ended[0]);
-        // The clock starts when the gate opens, and runs its whole course from there.
-        gate.open();
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-            .idleFor(java.time.Duration.ofMillis(1000L));
-        assertEquals(0f, terminal.getTranslationX(), EPS);
-        assertEquals(1, ended[0]);
-    }
-
-    @Test
-    public void aHeldNudgeCutShortEndsOnceAndItsGateDoesNotStartIt() {
-        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
-        final int[] ended = {0};
-        wall.setReducedMotion(false);
-        FirstDrawGate gate = heldGate();
-        wall.nudgePage(PageKind.TERMINAL, 300f, 380L, null, () -> ended[0]++, gate);
-        wall.beginDrag();
-        assertEquals(0f, terminal.getTranslationX(), EPS);
-        assertEquals(1, ended[0]);
-        gate.open();
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-            .idleFor(java.time.Duration.ofMillis(1000L));
-        assertEquals(0f, terminal.getTranslationX(), EPS);
-        assertEquals(1, ended[0]);
-    }
-
-    @Test
-    public void aNudgeOnAPageTheWallHasPutAwayLeavesItAway() {
-        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
-        assertTrue(wall.goTo(PageKind.HOME, false));
-        final int[] ended = {0};
-        wall.nudgePage(PageKind.TERMINAL, -WIDTH, 380L, null, () -> ended[0]++);
-        assertEquals(1, ended[0]);
-        assertEquals(WIDTH, terminal.getTranslationX(), EPS);
-        assertEquals(View.VISIBLE, terminal.getVisibility());
-        assertEquals(0f, terminal.getAlpha(), EPS);
-    }
-
-    @Test
-    public void aNudgeOnAPageTheWallDoesNotHaveJustRunsItsEnding() {
-        build(Robolectric.buildActivity(Activity.class).setup().get(), false, true);
-        final int[] ended = {0};
-        wall.nudgePage(PageKind.HOME, 300f, 380L, null, () -> ended[0]++);
-        assertEquals(1, ended[0]);
-        assertEquals(0f, terminal.getTranslationX(), EPS);
     }
 
     /**
@@ -823,24 +643,6 @@ public class PaneWallLayoutTest {
         wall.setGesturesEnabled(true);
         assertEquals(expected, wall.getSystemGestureExclusionRects());
 
-        // The stretches follow the page that is up. A Display page owns its picture to its rim
-        // since A3b (BorderReach.ownsContent), so its borders keep to the air beside it and its
-        // stretch is narrower than the terminal's; and a page change re-lays nothing, so the
-        // change itself has to republish.
-        final int air = 4;
-        wall.setTerminalFrameAirPx(air);
-        relayout();
-        assertEquals(expected, wall.getSystemGestureExclusionRects());
-        wall.goTo(PageKind.DISPLAY, false);
-        relayout();
-        List<android.graphics.Rect> onDisplay = Arrays.asList(
-            new android.graphics.Rect(0, centre - 72, MARGIN - air, centre + 72),
-            new android.graphics.Rect(WIDTH - MARGIN + air, centre - 72, WIDTH, centre + 72));
-        assertEquals(onDisplay, wall.getSystemGestureExclusionRects());
-        // Back to the terminal: no layout runs, and the stretches still come back to its zone.
-        wall.goTo(PageKind.TERMINAL, false);
-        assertEquals(expected, wall.getSystemGestureExclusionRects());
-
         // A wall of one place has nowhere to page to, so the back swipe keeps the edge.
         wall.setPages(Collections.singletonList(PageKind.TERMINAL));
         assertTrue(wall.getSystemGestureExclusionRects().isEmpty());
@@ -877,6 +679,7 @@ public class PaneWallLayoutTest {
         wall.addView(display);
         wall.setReducedMotion(true);
         wall.setPages(PaneWallPolicy.availablePages(false, true, true));
+        wall.setParkedHost(terminal);
         wall.setPageView(PageKind.TERMINAL, terminal);
         wall.setPageView(PageKind.HOME, widgets);
         wall.setPageView(PageKind.DISPLAY, display);
@@ -928,7 +731,7 @@ public class PaneWallLayoutTest {
     @Test
     public void aTapAndALongPressJustPastEachZoneReachTheContent() {
         buildWithContent();
-        listenForStatusSwipes(FOLD);
+        listenForKeyboardSwipes();
         float density = wall.getResources().getDisplayMetrics().density;
         assertTrue("the default Margin leaves more air than the minimum band",
             MARGIN >= BorderDrag.MIN_BAND_DP * density);
@@ -961,7 +764,6 @@ public class PaneWallLayoutTest {
             t += 5000L;
         }
         assertTrue(keyboardSwipes.isEmpty());
-        assertTrue(statusSwipes.isEmpty());
         assertEquals(PageKind.TERMINAL, wall.currentPage());
     }
 
@@ -1129,7 +931,7 @@ public class PaneWallLayoutTest {
     @Test
     public void aSlideOffTheBottomAirPagesAtOnceAndTheContentNeverHearsIt() {
         buildWithContent();
-        listenForStatusSwipes(FOLD);
+        listenForKeyboardSwipes();
         float y = HEIGHT - MARGIN / 2f;
         float x = WIDTH / 2f;
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, x, y, 0L));
@@ -1150,7 +952,6 @@ public class PaneWallLayoutTest {
         assertEquals(BorderDrag.Claim.NONE, wall.borderDragClaim());
         assertTrue("the page's content never heard the finger", content.actions.isEmpty());
         assertTrue("nor the keyboard", keyboardSwipes.isEmpty());
-        assertTrue("nor the bar", foldBegins.isEmpty() && statusSwipes.isEmpty());
         letTheHoldElapse();
         assertFalse("the hold's timer went with the claim", wall.isDragging());
     }
@@ -1158,7 +959,7 @@ public class PaneWallLayoutTest {
     @Test
     public void aSlideOffTheTopAirPagesTheOtherWayAndAShortOneSpringsBack() {
         buildWithContent();
-        listenForStatusSwipes(FOLD);
+        listenForKeyboardSwipes();
         float y = MARGIN / 2f;
         float x = WIDTH / 2f;
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, x, y, 0L));
@@ -1180,7 +981,6 @@ public class PaneWallLayoutTest {
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, x - 150f, y, 4000L));
         assertEquals(PageKind.TERMINAL, wall.currentPage());
         assertEquals(0f, terminal.getTranslationX(), EPS);
-        assertTrue(statusSwipes.isEmpty());
     }
 
     /**
@@ -1362,13 +1162,6 @@ public class PaneWallLayoutTest {
     public void aHeldBorderSinksThePageInEveryModeAndTheLiftSpringsItBack() {
         buildWithContent();
         wall.setReducedMotion(false);
-        final List<Float> frameScales = new ArrayList<>();
-        // No plank: the sink is not a Fancier Glass motion.
-        wall.setListener(new PaneWallLayout.Listener() {
-            @Override public void onPageSinkChanged(PageKind page, float scale) {
-                if (page == PageKind.TERMINAL) frameScales.add(scale);
-            }
-        });
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 2f, 0L));
         assertNull("not before the hold", wall.sinkPage());
         letTheHoldElapse();
@@ -1393,9 +1186,6 @@ public class PaneWallLayoutTest {
         assertEquals(1f, terminal.getScaleY(), EPS);
         assertEquals(View.LAYER_TYPE_NONE, terminal.getLayerType());
         assertEquals(PageKind.TERMINAL, wall.currentPage());
-        // The terminal's frame line was told every step, and told it was back at rest.
-        assertTrue(frameScales.contains(PageSink.SCALE));
-        assertEquals(1f, frameScales.get(frameScales.size() - 1), EPS);
     }
 
     @Test
@@ -1707,39 +1497,6 @@ public class PaneWallLayoutTest {
     }
 
     @Test
-    public void theLineInTheTerminalsOwnAirIsTheBorderAndThePageIsNot() {
-        // Margin 40, and the terminal's own margins carry its border's 3 of air on top: the line
-        // is drawn 40 in from the wall, in the air outside the terminal page.
-        buildWithContent();
-        android.view.ViewGroup.MarginLayoutParams margins =
-            (android.view.ViewGroup.MarginLayoutParams) terminal.getLayoutParams();
-        margins.setMargins(43, 43, 43, 43);
-        terminal.setLayoutParams(margins);
-        wall.setTerminalFrameAirPx(3);
-        wall.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
-        wall.layout(0, 0, WIDTH, HEIGHT);
-
-        // The page's last pixel row: the content's.
-        float lastRow = terminal.getBottom() - 1f;
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, lastRow,
-            0L));
-        letTheHoldElapse();
-        assertFalse("a hold on the last row is the content's", wall.isDragging());
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f, lastRow,
-            520L));
-        assertEquals(Arrays.asList(android.view.MotionEvent.ACTION_DOWN,
-            android.view.MotionEvent.ACTION_UP), content.actions);
-
-        // On the drawn line the hold pages.
-        float line = HEIGHT - 40f;
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, line,
-            1000L));
-        letTheHoldElapse();
-        assertTrue("a hold on the line pages", wall.isDragging());
-    }
-
-    @Test
     public void withGesturesOffTheBottomBorderIsTheContents() {
         // Margin 0, where the band would reach over the content's last row.
         buildWithContent(0);
@@ -1994,31 +1751,6 @@ public class PaneWallLayoutTest {
     }
 
     @Test
-    public void aGrabberItsListenerTurnsOffIsWipedWhileTheStatusGrabberStaysOn() {
-        // The top grabber stays on with a foldable status bar on the top edge; Home's pill going
-        // off under it (the keyboard put away by Back) still needs the wipe.
-        buildWithContent();
-        boolean[] swipeOn = {true};
-        wall.setListener(new PaneWallLayout.Listener() {
-            @Override public boolean isBorderKeyboardSwipeEnabled() { return swipeOn[0]; }
-            @Override public boolean isBorderStatusSwipeEnabled() { return true; }
-        });
-        ((Activity) wall.getContext()).setContentView(wall);
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        relayout();
-        android.graphics.Canvas canvas = new android.graphics.Canvas(
-            android.graphics.Bitmap.createBitmap(WIDTH, HEIGHT, android.graphics.Bitmap.Config.ARGB_8888));
-        wall.draw(canvas);
-        assertTrue(wall.isStatusGrabberShown());
-        wall.getViewTreeObserver().dispatchOnPreDraw();
-        assertFalse("nothing repaints at rest", wall.isDirty());
-
-        swipeOn[0] = false;
-        wall.getViewTreeObserver().dispatchOnPreDraw();
-        assertTrue("Home's pill is wiped though the top grabber stays", wall.isDirty());
-    }
-
-    @Test
     public void theGrabberLightsUnderAFingerOnTheBandAndRestsAfter() {
         buildWithContent();
         wall.setReducedMotion(false);
@@ -2066,298 +1798,24 @@ public class PaneWallLayoutTest {
             .idleFor(java.time.Duration.ofMillis(ms));
     }
 
-    // ---- The status bar's swipe off the top border -------------------------------------------
+    // ---- The swipe by the grabber pill, a row inside the page ------------------------------
 
-    private static final int FOLD = 150;
-    private final List<Boolean> statusSwipes = new ArrayList<>();
-    private final List<Boolean> foldBegins = new ArrayList<>();
-    private final List<Float> folds = new ArrayList<>();
-    private final List<Boolean> foldEnds = new ArrayList<>();
-
-    /**
-     * A listener that wants both border swipes, as the wall's controller does with the bar along
-     * the top; its fold follows the finger over {@code travelPx}, or not at all for 0.
-     */
-    private void listenForStatusSwipes(final int travelPx) {
-        wall.setListener(new PaneWallLayout.Listener() {
-            @Override public boolean isBorderKeyboardSwipeEnabled() { return true; }
-            @Override public void onBorderKeyboardSwipe(boolean open) { keyboardSwipes.add(open); }
-            @Override public boolean isBorderStatusSwipeEnabled() { return true; }
-            @Override public void onBorderStatusSwipe(boolean expand) { statusSwipes.add(expand); }
-            @Override public int onStatusFoldBegin(boolean expanding) {
-                foldBegins.add(expanding);
-                return travelPx;
-            }
-            @Override public void onStatusFoldProgress(float towardOpenPx) {
-                folds.add(towardOpenPx);
-            }
-            @Override public void onStatusFoldEnd(boolean expanded, float velocity) {
-                foldEnds.add(expanded);
-            }
-        });
-    }
-
-    private float lastFold() {
-        return folds.get(folds.size() - 1);
-    }
-
-    @Test
-    public void aHoldOnTheFirstTextRowIsTheContentsLongPress() {
-        buildWithContent();
-        listenForStatusSwipes(0);
-        // The first row's text, on the page's own first pixel row, away from the pill.
-        float y = terminal.getTop();
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, OFF_PILL_X, y, 0L));
-        letTheHoldElapse();
-        assertFalse("the hold never pages from the text", wall.isDragging());
-        assertEquals("nothing arms on the page", BorderDrag.Claim.NONE, wall.borderDragClaim());
-        // The long press goes on to a selection drag, the content's to the lift.
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, OFF_PILL_X - 200f,
-            y + 200f, 500L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, OFF_PILL_X - 200f,
-            y + 200f, 520L));
-        assertEquals(Arrays.asList(android.view.MotionEvent.ACTION_DOWN,
-            android.view.MotionEvent.ACTION_MOVE, android.view.MotionEvent.ACTION_UP),
-            content.actions);
-        assertTrue(statusSwipes.isEmpty());
-        assertEquals(PageKind.TERMINAL, wall.currentPage());
-
-        // A swipe down from the same row is the content's scroll, never the status bar's.
-        content.actions.clear();
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, OFF_PILL_X, y,
-            1000L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, OFF_PILL_X, y + 200f,
-            1050L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, OFF_PILL_X, y + 200f,
-            1080L));
-        assertTrue(statusSwipes.isEmpty());
-        assertEquals(Arrays.asList(android.view.MotionEvent.ACTION_DOWN,
-            android.view.MotionEvent.ACTION_MOVE, android.view.MotionEvent.ACTION_UP),
-            content.actions);
-        // One pixel higher, on the border's air, it is.
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, OFF_PILL_X, y - 1f,
-            2000L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, OFF_PILL_X, y + 200f,
-            2050L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, OFF_PILL_X, y + 200f,
-            2080L));
-        assertEquals(Collections.singletonList(true), statusSwipes);
-    }
-
-    @Test
-    public void aDownSwipeOffTheTopBorderUnfoldsTheBarAndCancelsTheContent() {
-        // Margin 0: the band reaches over the first row, so the content heard the DOWN.
-        buildWithContent(0);
-        listenForStatusSwipes(0);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 2f, 0L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 204f,
-            50L));
-        assertEquals(BorderDrag.Claim.STATUS, wall.borderDragClaim());
-        assertEquals("claimed at once: the content forgets the touch", Arrays.asList(
-            android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_CANCEL),
-            content.actions);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f, 204f, 80L));
-        assertEquals(Collections.singletonList(true), statusSwipes);
-        assertTrue("never the keyboard's", keyboardSwipes.isEmpty());
-        assertEquals(2, content.actions.size());
-        letTheHoldElapse();
-        assertFalse("the hold's timer went with the claim", wall.isDragging());
-    }
-
-    @Test
-    public void anUpSwipeOffTheTopBorderFoldsIt() {
-        buildWithContent();
-        listenForStatusSwipes(0);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 2f, 0L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, -150f,
-            50L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f, -150f,
-            80L));
-        assertEquals(Collections.singletonList(false), statusSwipes);
-    }
-
-    @Test
-    public void withoutTheStatusSwipeTheTopBorderStaysTheContentsAndAHoldStillPages() {
-        buildWithContent();
-        listenForKeyboardSwipes();
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 2f, 0L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 204f,
-            50L));
-        assertEquals(BorderDrag.Claim.ABANDONED, wall.borderDragClaim());
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f, 204f, 80L));
-
-        // With it on, a hold on the top border is still the wall's.
-        listenForStatusSwipes(FOLD);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 2f,
-            1000L));
-        letTheHoldElapse();
-        assertEquals(BorderDrag.Claim.PAGING, wall.borderDragClaim());
-        assertTrue(wall.isDragging());
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 304f,
-            1500L));
-        assertTrue("a held drag down the page moves no fold", foldBegins.isEmpty());
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f, 304f,
-            1520L));
-        assertTrue(statusSwipes.isEmpty());
-    }
-
-    @Test
-    public void theTopCornersStayTheCornerTabs() {
-        buildWithContent();
-        listenForStatusSwipes(FOLD);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, 4f, 4f, 0L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, 4f, 204f, 50L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, 4f, 204f, 80L));
-        assertTrue(foldBegins.isEmpty());
-        assertTrue(statusSwipes.isEmpty());
-    }
-
-    @Test
-    public void theFoldFollowsTheFingerAndPastAThirdItUnfolds() {
-        buildWithContent();
-        wall.setReducedMotion(false);
-        listenForStatusSwipes(FOLD);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 4f, 0L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 4f + 30f,
-            1000L));
-        assertEquals("asked once, going down", Collections.singletonList(true), foldBegins);
-        assertTrue(wall.isStatusFoldEngaged());
-        assertEquals("from where the finger landed", 30f, lastFold(), EPS);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 4f + 60f,
-            1100L));
-        assertEquals(60f / FOLD, wall.statusFold(), EPS);
-        // Past the bar's whole way the fold is held there.
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 4f + 400f,
-            1200L));
-        assertEquals((float) FOLD, lastFold(), EPS);
-        // Back to 60 px of 150, held still, let go: past a third, it unfolds.
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 4f + 60f,
-            2000L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 4f + 60f,
-            3000L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f, 4f + 60f,
-            4000L));
-        assertEquals(Collections.singletonList(true), foldEnds);
-        assertTrue("the release-only path is not asked", statusSwipes.isEmpty());
-        assertFalse(wall.isStatusFoldEngaged());
-        assertEquals(BorderDrag.Claim.NONE, wall.borderDragClaim());
-    }
-
-    @Test
-    public void aShortSlowSwipeUpIsTakenBack() {
-        buildWithContent();
-        wall.setReducedMotion(false);
-        listenForStatusSwipes(FOLD);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 4f, 0L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 4f - 30f,
-            1000L));
-        assertEquals("asked once, going up", Collections.singletonList(false), foldBegins);
-        assertEquals(-30f, lastFold(), EPS);
-        assertEquals(1f - 30f / FOLD, wall.statusFold(), EPS);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 4f - 30f,
-            2000L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f, 4f - 30f,
-            3000L));
-        assertEquals("short of a third and not flung: it stays open",
-            Collections.singletonList(true), foldEnds);
-    }
-
-    @Test
-    public void aCancelledOrInterruptedFoldGoesBackToTheFormTheBarHad() {
-        buildWithContent();
-        wall.setReducedMotion(false);
-        listenForStatusSwipes(FOLD);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 2f, 0L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 4f + 120f,
-            50L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_CANCEL, WIDTH / 2f,
-            4f + 120f, 60L));
-        assertEquals(Collections.singletonList(false), foldEnds);
-        assertFalse(wall.isStatusFoldEngaged());
-
-        // The wall moved by something else takes the fold back as well.
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 2f,
-            1000L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 4f + 120f,
-            1050L));
-        assertTrue(wall.goTo(PageKind.DISPLAY, false));
-        assertEquals(Arrays.asList(false, false), foldEnds);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f, 4f + 120f,
-            1100L));
-        assertEquals("the rest of that finger is swallowed", 2, foldEnds.size());
-        assertTrue(statusSwipes.isEmpty());
-    }
-
-    @Test
-    public void underReducedMotionTheFoldAnswersTheReleaseAlone() {
-        buildWithContent();
-        listenForStatusSwipes(FOLD);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 2f, 0L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 204f,
-            50L));
-        assertTrue("nothing follows the finger", foldBegins.isEmpty());
-        assertFalse(wall.isStatusFoldEngaged());
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f, 204f, 80L));
-        assertEquals(Collections.singletonList(true), statusSwipes);
-        assertTrue(foldEnds.isEmpty());
-    }
-
-    @Test
-    public void theTopGrabberIsDrawnOnlyWhileTheStatusSwipeIsOnAndLightsForItsOwnBand() {
-        buildWithContent();
-        wall.setReducedMotion(false);
-        listenForKeyboardSwipes();
-        assertFalse(wall.isStatusGrabberShown());
-        listenForStatusSwipes(FOLD);
-        assertTrue(wall.isStatusGrabberShown());
-        assertTrue(wall.statusGrabber().isTop());
-        assertFalse(wall.grabber().isTop());
-        wall.setGesturesEnabled(false);
-        assertFalse(wall.isStatusGrabberShown());
-        wall.setGesturesEnabled(true);
-
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 2f, 0L));
-        idle(200L);
-        assertEquals(1f, wall.statusGrabber().emphasis(), EPS);
-        assertEquals("the bottom one stays at rest", 0f, wall.grabber().emphasis(), EPS);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, 104f,
-            250L));
-        assertTrue("drawn down after the finger", wall.statusGrabber().trackOffsetPx() > 0f);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f, 104f,
-            280L));
-        idle(300L);
-        assertEquals(0f, wall.statusGrabber().emphasis(), EPS);
-        assertEquals(0f, wall.statusGrabber().trackOffsetPx(), EPS);
-
-        // A finger on the bottom band lights the keyboard's, not this one.
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f,
-            HEIGHT - 4f, 1000L));
-        idle(100L);
-        assertEquals(0f, wall.statusGrabber().emphasis(), EPS);
-        assertEquals(1f, wall.grabber().emphasis(), EPS);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f,
-            HEIGHT - 4f, 1100L));
-    }
-
-    // ---- The swipes by the grabber pills, a row inside the page ------------------------------
-
-    /** How far into the page the box by each pill reaches, in px. */
+    /** How far into the page the box by the pill reaches, in px. */
     private float pillReach() {
         return BorderDrag.PILL_SWIPE_REACH_DP * wall.getResources().getDisplayMetrics().density;
     }
 
     /**
-     * By either pill, inside the page: a tap, a long press that goes on to a selection drag, and
+     * By the pill, inside the page: a tap, a long press that goes on to a selection drag, and
      * a sideways drag all reach the content whole, and nothing pages or swipes.
      */
     @Test
-    public void aTapALongPressAndASidewaysDragByThePillsReachTheContent() {
+    public void aTapALongPressAndASidewaysDragByThePillReachTheContent() {
         buildWithContent();
-        listenForStatusSwipes(FOLD);
+        listenForKeyboardSwipes();
         float reach = pillReach();
         float x = WIDTH / 2f;
-        float[] ys = {terminal.getBottom() - 1f, terminal.getBottom() - reach, terminal.getTop(),
-            terminal.getTop() + reach - 1f};
+        float[] ys = {terminal.getBottom() - 1f, terminal.getBottom() - reach};
         long t = 0L;
         for (float y : ys) {
             content.actions.clear();
@@ -2397,8 +1855,6 @@ public class PaneWallLayoutTest {
             t += 5000L;
         }
         assertTrue(keyboardSwipes.isEmpty());
-        assertTrue(statusSwipes.isEmpty());
-        assertTrue(foldBegins.isEmpty());
         assertEquals(0f, terminal.getTranslationX(), EPS);
         assertEquals(PageKind.TERMINAL, wall.currentPage());
     }
@@ -2423,23 +1879,6 @@ public class PaneWallLayoutTest {
         assertEquals("and hears nothing after", 2, content.actions.size());
         letTheHoldElapse();
         assertFalse(wall.isDragging());
-    }
-
-    @Test
-    public void aDownSwipeByTheTopPillUnfoldsTheBarAndCancelsTheContent() {
-        buildWithContent();
-        listenForStatusSwipes(0);
-        float y = terminal.getTop() + pillReach() / 2f;
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, y, 0L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f, y + 200f,
-            50L));
-        assertEquals(BorderDrag.Claim.STATUS, wall.borderDragClaim());
-        assertEquals(Arrays.asList(android.view.MotionEvent.ACTION_DOWN,
-            android.view.MotionEvent.ACTION_CANCEL), content.actions);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f, y + 200f,
-            80L));
-        assertEquals(Collections.singletonList(true), statusSwipes);
-        assertTrue("never the keyboard's", keyboardSwipes.isEmpty());
     }
 
     @Test
@@ -2471,48 +1910,32 @@ public class PaneWallLayoutTest {
     }
 
     @Test
-    public void withTheSwipesOffThePillsBoxesAreTheContents() {
+    public void withTheSwipeOffThePillsBoxIsTheContents() {
         buildWithContent();
-        // A listener with neither swipe: the wall still pages, but has no pills.
+        // A listener without the swipe: the wall still pages, but has no pill.
         wall.setListener(new PaneWallLayout.Listener() { });
         float y = terminal.getBottom() - 1f;
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, y, 0L));
         assertEquals(BorderDrag.Claim.NONE, wall.borderDragClaim());
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f, y, 50L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f,
-            terminal.getTop(), 1000L));
-        assertEquals(BorderDrag.Claim.NONE, wall.borderDragClaim());
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f,
-            terminal.getTop(), 1050L));
     }
 
     @Test
-    public void aFingerByAPillLightsItsGrabberUntilTheHoldGivesItUp() {
+    public void aFingerByThePillLightsItsGrabberUntilTheHoldGivesItUp() {
         buildWithContent();
         wall.setReducedMotion(false);
-        listenForStatusSwipes(FOLD);
+        listenForKeyboardSwipes();
         float reach = pillReach();
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f,
             terminal.getBottom() - reach / 2f, 0L));
         idle(200L);
         assertEquals(1f, wall.grabber().emphasis(), EPS);
-        assertEquals(0f, wall.statusGrabber().emphasis(), EPS);
         // Held still through the hold: the content's long press, and the grabber goes back.
         letTheHoldElapse();
         idle(300L);
         assertEquals(0f, wall.grabber().emphasis(), EPS);
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f,
             terminal.getBottom() - reach / 2f, 1000L));
-
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f,
-            terminal.getTop() + reach / 2f, 2000L));
-        idle(200L);
-        assertEquals(1f, wall.statusGrabber().emphasis(), EPS);
-        assertEquals(0f, wall.grabber().emphasis(), EPS);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f,
-            terminal.getTop() + reach / 2f, 2100L));
-        idle(300L);
-        assertEquals(0f, wall.statusGrabber().emphasis(), EPS);
     }
 
     @Test
@@ -2527,253 +1950,6 @@ public class PaneWallLayoutTest {
         assertTrue(wall.tiltPages().isEmpty());
         assertEquals(0f, terminal.getRotationY(), EPS);
         assertEquals(View.LAYER_TYPE_NONE, terminal.getLayerType());
-    }
-
-    // ---- The Display's stand-in (SurfacePage) ----------------------------------------------------
-
-    /**
-     * A Display page as the wall sees it: a page that can stand a still copy in for its surface.
-     * The copy lands at once, or when the test says ({@link #land}); PixelCopy itself cannot run
-     * on the JVM, and its lifecycle is {@link SurfaceStandInTest}'s.
-     */
-    private static final class FakeSurfacePage extends FrameLayout implements SurfacePage {
-        boolean landsAtOnce = true;
-        boolean still;
-        @androidx.annotation.Nullable Runnable pending;
-        int holds;
-        int releases;
-        int drops;
-
-        FakeSurfacePage(android.content.Context context) {
-            super(context);
-        }
-
-        @Override public void holdStill(Runnable onReady) {
-            holds++;
-            if (still || landsAtOnce) {
-                still = true;
-                onReady.run();
-            } else {
-                pending = onReady;
-            }
-        }
-
-        /** The copy lands mid-motion. */
-        void land() {
-            still = true;
-            Runnable ready = pending;
-            pending = null;
-            if (ready != null) ready.run();
-        }
-
-        @Override public boolean isStill() { return still; }
-
-        @Override public void releaseStill() {
-            releases++;
-            still = false;
-            pending = null;
-        }
-
-        @Override public void dropStill() {
-            drops++;
-            still = false;
-            pending = null;
-        }
-    }
-
-    /** {@link #buildWithContent}, with a Display page that can stand a copy in. */
-    private FakeSurfacePage buildWithSurfaceDisplay() {
-        buildWithContent();
-        FakeSurfacePage page = new FakeSurfacePage(wall.getContext());
-        wall.removeView(display);
-        wall.addView(page);
-        wall.setPageView(PageKind.DISPLAY, page);
-        display = page;
-        wall.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
-        wall.layout(0, 0, WIDTH, HEIGHT);
-        return page;
-    }
-
-    @Test
-    public void theDisplaysStandInSinksOnALayerAndTheRestGivesTheSurfaceBack() {
-        FakeSurfacePage page = buildWithSurfaceDisplay();
-        showAndLayOut(PageKind.DISPLAY);
-        wall.setReducedMotion(false);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 2f, 0L));
-        letTheHoldElapse();
-        letTheMotionSettle();
-        assertTrue("the hold asked for the stand-in", page.holds > 0);
-        com.termux.app.window.Hold still = wall.stillHold(PageKind.DISPLAY);
-        assertNotNull("the wall's wait on the still is a named hold", still);
-        assertEquals(PaneWallLayout.STILL_HOLD, still.name());
-        assertEquals("a copy that lands at once ends it by its signal",
-            com.termux.app.window.Hold.SIGNAL, still.releaseReason());
-        assertEquals(display, wall.sinkPage());
-        assertEquals(PageSink.SCALE, display.getScaleX(), EPS);
-        assertEquals("the stand-in is a plain view: dimmed on a layer like any page",
-            View.LAYER_TYPE_HARDWARE, display.getLayerType());
-        assertEquals(0, page.releases);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_CANCEL, WIDTH / 2f, 4f,
-            3000L));
-        letTheMotionSettle();
-        assertNull(wall.sinkPage());
-        assertEquals(1f, display.getScaleX(), EPS);
-        assertEquals("the layer goes before the surface comes back", View.LAYER_TYPE_NONE,
-            display.getLayerType());
-        assertEquals("at rest, once", 1, page.releases);
-        assertTrue(wall.stillPlaces().isEmpty());
-    }
-
-    @Test
-    public void aCopyLandingMidSinkTakesTheLayerAndTheDimFromThere() {
-        FakeSurfacePage page = buildWithSurfaceDisplay();
-        page.landsAtOnce = false;
-        showAndLayOut(PageKind.DISPLAY);
-        wall.setReducedMotion(false);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 2f, 0L));
-        letTheHoldElapse();
-        letTheMotionSettle();
-        // The copy is on its way: today's sink, a scale on the live surface and no layer.
-        assertTrue("the wall's still wait is open while the copy is on its way",
-            wall.stillHold(PageKind.DISPLAY).isOpen());
-        assertEquals(PageSink.SCALE, display.getScaleX(), EPS);
-        assertEquals(View.LAYER_TYPE_NONE, display.getLayerType());
-        page.land();
-        assertEquals("snapped in where the sink stands", View.LAYER_TYPE_HARDWARE,
-            display.getLayerType());
-        assertEquals(PageSink.SCALE, display.getScaleX(), EPS);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_CANCEL, WIDTH / 2f, 4f,
-            3000L));
-        letTheMotionSettle();
-        assertEquals(View.LAYER_TYPE_NONE, display.getLayerType());
-        assertEquals(1, page.releases);
-    }
-
-    @Test
-    public void aCopyThatNeverLandsLeavesTheDisplaysMotionAsItWas() {
-        FakeSurfacePage page = buildWithSurfaceDisplay();
-        page.landsAtOnce = false;
-        showAndLayOut(PageKind.DISPLAY);
-        wall.setReducedMotion(false);
-        wall.setListener(new PaneWallLayout.Listener() {
-            @Override public boolean isPlankTiltEnabled(PageKind place) { return true; }
-        });
-        // The left border, pulled right: the held Display page would tip if it could.
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, 4f, HEIGHT / 2f, 0L));
-        letTheHoldElapse();
-        com.termux.app.window.Hold still = wall.stillHold(PageKind.DISPLAY);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, 304f, HEIGHT / 2f,
-            400L));
-        assertFalse(wall.tiltPages().contains(display));
-        assertEquals(0f, display.getRotationY(), EPS);
-        assertEquals(View.LAYER_TYPE_NONE, display.getLayerType());
-        assertTrue("the page arriving tips as ever", wall.tiltPages().contains(terminal));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, 4f, HEIGHT / 2f,
-            500L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, 4f, HEIGHT / 2f,
-            900L));
-        letTheMotionSettle();
-        assertEquals("rest still tells it, so a copy landing late is only kept", 1,
-            page.releases);
-        assertEquals("the rest ends the wall's wait that no copy answered",
-            com.termux.app.window.Hold.LANDING, still.releaseReason());
-    }
-
-    @Test
-    public void theDisplayArrivingOnItsKeptCopyTipsWithThePageLeaving() {
-        FakeSurfacePage page = buildWithSurfaceDisplay();
-        layOutEveryPage();
-        wall.setReducedMotion(false);
-        wall.setListener(new PaneWallLayout.Listener() {
-            @Override public boolean isPlankTiltEnabled(PageKind place) { return true; }
-        });
-        // Held by the right border and pulled left: the Display page comes in from the right.
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH - 4f,
-            HEIGHT / 2f, 0L));
-        letTheHoldElapse();
-        assertTrue("the drag asked the page beside it too", page.holds > 0);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH - 304f,
-            HEIGHT / 2f, 400L));
-        assertTrue(wall.tiltPages().contains(display));
-        assertEquals(View.LAYER_TYPE_HARDWARE, display.getLayerType());
-        assertTrue("it dips its left edge, at the finger", display.getRotationY() < -1f);
-        assertEquals("one motion: the two tip alike", Math.abs(terminal.getRotationY()),
-            Math.abs(display.getRotationY()), EPS);
-        // Let go short: both lie flat, and the Display is told the wall is at rest.
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH - 4f,
-            HEIGHT / 2f, 500L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH - 4f,
-            HEIGHT / 2f, 900L));
-        letTheMotionSettle();
-        assertTrue(wall.tiltPages().isEmpty());
-        assertEquals(0f, display.getRotationY(), EPS);
-        assertEquals(View.LAYER_TYPE_NONE, display.getLayerType());
-        assertEquals(1, page.releases);
-    }
-
-    @Test
-    public void theDisplayArrivingWithNoCopyToHandSlidesInFlat() {
-        FakeSurfacePage page = buildWithSurfaceDisplay();
-        page.landsAtOnce = false;
-        layOutEveryPage();
-        wall.setReducedMotion(false);
-        wall.setListener(new PaneWallLayout.Listener() {
-            @Override public boolean isPlankTiltEnabled(PageKind place) { return true; }
-        });
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH - 4f,
-            HEIGHT / 2f, 0L));
-        letTheHoldElapse();
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH - 304f,
-            HEIGHT / 2f, 400L));
-        assertTrue(terminal.getRotationY() > 0f);
-        assertFalse(wall.tiltPages().contains(display));
-        assertEquals(0f, display.getRotationY(), EPS);
-        assertEquals(View.LAYER_TYPE_NONE, display.getLayerType());
-    }
-
-    @Test
-    public void aSlideAsksOnlyForTheDisplayItCarries() {
-        FakeSurfacePage page = buildWithSurfaceDisplay();
-        wall.setReducedMotion(false);
-        // Terminal to Widgets: the Display stays parked the whole way.
-        assertTrue(wall.goTo(PageKind.HOME, true));
-        assertEquals(0, page.holds);
-        letTheMotionSettle();
-        assertEquals(0, page.releases);
-        // Widgets to Display: it lands on the Display, which is asked, and told at rest.
-        assertTrue(wall.goTo(PageKind.DISPLAY, true));
-        assertEquals(1, page.holds);
-        letTheMotionSettle();
-        assertEquals(1, page.releases);
-        // And off it again: the Display leaving is on screen as the slide starts.
-        assertTrue(wall.goTo(PageKind.TERMINAL, true));
-        assertEquals(2, page.holds);
-        letTheMotionSettle();
-        assertEquals(2, page.releases);
-    }
-
-    @Test
-    public void reducedMotionAsksForNoStandIn() {
-        FakeSurfacePage page = buildWithSurfaceDisplay();
-        showAndLayOut(PageKind.DISPLAY);
-        // buildWithContent leaves motion reduced.
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 2f, 0L));
-        letTheHoldElapse();
-        assertTrue(wall.isDragging());
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_CANCEL, WIDTH / 2f, 4f,
-            3000L));
-        assertTrue(wall.goTo(PageKind.TERMINAL, true));
-        assertEquals(0, page.holds);
-        assertEquals(View.LAYER_TYPE_NONE, display.getLayerType());
-    }
-
-    @Test
-    public void theDisplayLeavingTheWallDropsItsStandIn() {
-        FakeSurfacePage page = buildWithSurfaceDisplay();
-        wall.setPageView(PageKind.DISPLAY, null);
-        assertEquals(1, page.drops);
-        assertTrue(wall.stillPlaces().isEmpty());
     }
 
     // ---- The hold's glow -----------------------------------------------------------------------
@@ -2816,7 +1992,7 @@ public class PaneWallLayoutTest {
     public void theTopAndBottomAirLightFullAtTheTouchAndASwipeHandsTheGlowToItsGrabber() {
         buildWithContent();
         wall.setReducedMotion(false);
-        listenForStatusSwipes(0);
+        listenForKeyboardSwipes();
         BorderGlow glow = wall.borderGlow();
         float[][] presses = {{WIDTH / 2f, HEIGHT - MARGIN / 2f}, {WIDTH / 2f, MARGIN / 2f}};
         BorderDrag.Border[] sides = {BorderDrag.Border.BOTTOM, BorderDrag.Border.TOP};
@@ -2848,14 +2024,16 @@ public class PaneWallLayoutTest {
                 t + 4000L));
             letTheMotionSettle();
 
-            // Up or down: the swipe's grabber takes over and the glow fades.
-            float toward = sides[i] == BorderDrag.Border.BOTTOM ? y - 200f : y + 200f;
+            // Up off the bottom: the swipe's grabber takes over. Down off the top: nobody's. The
+            // glow fades either way.
+            boolean bottom = sides[i] == BorderDrag.Border.BOTTOM;
+            float toward = bottom ? y - 200f : y + 200f;
             wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, x, y, t + 6000L));
             assertTrue(glow.isHeld());
             wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, x, toward,
                 t + 6050L));
-            assertEquals(sides[i] == BorderDrag.Border.BOTTOM ? BorderDrag.Claim.KEYBOARD
-                : BorderDrag.Claim.STATUS, wall.borderDragClaim());
+            assertEquals(bottom ? BorderDrag.Claim.KEYBOARD : BorderDrag.Claim.ABANDONED,
+                wall.borderDragClaim());
             assertFalse(glow.isHeld());
             idle(BorderGlow.FADE_MS + 20L);
             assertEquals(0f, glow.level(now()), EPS);
@@ -2939,7 +2117,7 @@ public class PaneWallLayoutTest {
     @Test
     public void aPressThatCanOnlySwipeHasNoGlow() {
         buildWithContent();
-        listenForStatusSwipes(FOLD);
+        listenForKeyboardSwipes();
         BorderGlow glow = wall.borderGlow();
         // By the keyboard's pill, a row into the page: its swipe only.
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f,

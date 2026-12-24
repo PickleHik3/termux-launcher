@@ -34,17 +34,6 @@ public class PageOverviewDisplayCardsTest {
             new int[0], new boolean[0]));
     }
 
-    @Test public void displayCardStaysAndTheTerminalCardPassesIt() {
-        List<PageOverviewPolicy.Kind> strip = Arrays.asList(PageOverviewPolicy.Kind.HOME_PAGE,
-            PageOverviewPolicy.Kind.DISPLAY, PageOverviewPolicy.Kind.TERMINAL);
-        assertEquals(2, PageOverviewPolicy.terminalAt(strip));
-        assertEquals(PageOverviewPolicy.NONE, PageOverviewPolicy.dropTarget(1, 0, strip));
-        assertEquals("the Terminal card before the Display card", 1,
-            PageOverviewPolicy.dropTarget(2, 1, strip));
-        assertEquals(PageKind.DISPLAY, PageOverviewPolicy.wallPosition(1, strip, 0).kind);
-        assertEquals(PageKind.HOME, PageOverviewPolicy.wallPosition(0, strip, 0).kind);
-    }
-
     private static WallPagesStore storeWithDisplay() {
         WallPages p = WallPagesMigration.seed("workspace", 1, "home", 3);
         p = p.add(PageKind.DISPLAY, 1, "gimp").pages;

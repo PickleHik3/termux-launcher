@@ -133,11 +133,6 @@ public class SurfaceEditorHalvesTest {
                     case "places": return places;
                     case "placeOnScreen": return PageKind.TERMINAL;
                     case "placeOrientation": return PlaceOrientation.PORTRAIT;
-                    case "extraKeySlots": return new ArrayList<>();
-                    case "extraKeyCount":
-                    case "measuredDockHeightDp":
-                    case "measuredKeyboardHeightDp":
-                        return -1;
                     case "holdPaneWallOnPlace":
                         if ((Boolean) args[1]) wallMoves.add((PageKind) args[0]);
                         return null;

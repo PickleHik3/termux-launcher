@@ -38,9 +38,6 @@ public class PageOverviewPagesTest {
             this.choice = choice;
             calls.add("startIn " + choice.startIn);
         }
-        @Override @Nullable public String displayAppName(@NonNull String binding) {
-            return apps.get(binding);
-        }
         @Override public int pageAfterCurrent() { return after; }
         @Override public void refreshDisplayCards() { calls.add("cards"); }
         @Override public void refreshPages() { calls.add("pages"); }

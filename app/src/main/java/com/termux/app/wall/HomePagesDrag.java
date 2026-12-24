@@ -9,17 +9,17 @@ import com.termux.app.page.PageKind;
 import java.util.function.Supplier;
 
 /**
- * Home's pages under a drag that began outside them (the Dock, its top row). Between two pages of the
- * run in front the page's own turn moves; out of the run (the AI page) the wall does, as under a finger
- * on Home itself. Android's Overview, which the wall pulls in past its first page, is never pulled here.
+ * Home's pages under a drag that began outside them (the Dock, its top row). Between two Home
+ * pages the page's own turn moves; to the AI page the wall does, as under a finger on Home itself.
+ * Android's Overview, which the wall pulls in past its first page, is never pulled here.
  */
 final class HomePagesDrag implements PagesDrag {
 
     @NonNull private final PaneWallController mController;
     @NonNull private final PaneWallLayout mWall;
     @NonNull private final Supplier<WidgetPaneController> mHome;
-    /** The run's own page turns; else the wall slides. */
-    private boolean mInRun;
+    /** Home's own page turns; else the wall slides. */
+    private boolean mOnHome;
 
     HomePagesDrag(@NonNull PaneWallController controller, @NonNull PaneWallLayout wall,
                   @NonNull Supplier<WidgetPaneController> home) {
@@ -28,9 +28,9 @@ final class HomePagesDrag implements PagesDrag {
         mHome = home;
     }
 
-    /** Home's own page with a neighbour {@code step} away in its run; null when the wall holds that way. */
+    /** Home's own page with a Home page {@code step} away; null when there is none that way. */
     @Nullable
-    private WidgetPaneController inRun(int step) {
+    private WidgetPaneController homeWith(int step) {
         WidgetPaneController home = mWall.currentPage() == PageKind.HOME ? mHome.get() : null;
         return home != null && home.canDragPage(step) ? home : null;
     }
@@ -41,7 +41,7 @@ final class HomePagesDrag implements PagesDrag {
 
     @Override
     public boolean canTurn(int step) {
-        return inRun(step) != null || wallTurns(step);
+        return homeWith(step) != null || wallTurns(step);
     }
 
     @Override
@@ -51,8 +51,8 @@ final class HomePagesDrag implements PagesDrag {
 
     @Override
     public boolean begin(int step) {
-        mInRun = inRun(step) != null || !wallTurns(step);
-        if (!mInRun) {
+        mOnHome = homeWith(step) != null || !wallTurns(step);
+        if (!mOnHome) {
             mWall.beginPlainDrag();
             return mWall.isDragging();
         }
@@ -62,7 +62,7 @@ final class HomePagesDrag implements PagesDrag {
 
     @Override
     public void follow(float travelPx) {
-        if (mInRun) {
+        if (mOnHome) {
             WidgetPaneController home = mHome.get();
             if (home != null) home.dragPage(travelPx);
             return;
@@ -73,7 +73,7 @@ final class HomePagesDrag implements PagesDrag {
 
     @Override
     public void end(int step, float travelPx, float velocityPx) {
-        if (!mInRun) {
+        if (!mOnHome) {
             mWall.landDrag(step, velocityPx);
             return;
         }

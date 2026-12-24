@@ -2,9 +2,8 @@ package com.termux.app.wall;
 
 /**
  * What the wall asks of Home: how many Home pages there are, which is in front, turning to one,
- * the run of Home pages the one Home frame pages inside, the page a Home press lands on and how
- * far Home's own swipe has moved its page. The wall asks it for every Home question instead of
- * its Host; the Terminal row's windows stay with the Host. Main thread only.
+ * the page a Home press lands on and how far Home's own swipe has moved its page. Main thread
+ * only.
  */
 public interface WallHome {
 
@@ -25,12 +24,6 @@ public interface WallHome {
         show(index);
     }
 
-    /**
-     * Bind the one Home frame to the Home run of global Home-page indexes {@code first} to
-     * {@code last}, both included; {@code last} below 0 for every Home page.
-     */
-    void bindRun(int first, int last);
-
     /** The Home page the Home press lands on, counting from 0. */
     int pressPage();
 
@@ -41,12 +34,11 @@ public interface WallHome {
      */
     float shiftFraction();
 
-    /** A Home with one page and no run, for a wall whose host has none. */
+    /** A Home with one page, for a wall whose host has none. */
     WallHome NONE = new WallHome() {
         @Override public int count() { return 1; }
         @Override public int index() { return 0; }
         @Override public void show(int index) { }
-        @Override public void bindRun(int first, int last) { }
         @Override public int pressPage() { return 0; }
         @Override public float shiftFraction() { return 0f; }
     };

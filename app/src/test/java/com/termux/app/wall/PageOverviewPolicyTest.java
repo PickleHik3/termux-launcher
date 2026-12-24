@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.page.PageKind;
 import com.termux.app.wall.PageOverviewPolicy.Kind;
 import com.termux.app.wall.PageOverviewPolicy.Removal;
 
@@ -32,35 +31,11 @@ public class PageOverviewPolicyTest {
     }
 
     @Test
-    public void theTerminalPageIsOneCardWhateverItsWindows() {
-        // The strip is read from the wall's pages alone: the windows are not an input to it.
-        List<Integer> order = PageOverviewPolicy.wallOrder(2, true, 1,
-            new int[] {2}, new boolean[] {true});
-        List<Kind> kinds = PageOverviewPolicy.kinds(order, new boolean[] {false});
-        assertEquals(strip("HTHD"), kinds);
-        for (int windows : new int[] {0, 1, 4}) {
-            int front = PageOverviewPolicy.frontWindow(windows - 1, windows);
-            assertEquals("the window in front with " + windows,
-                Math.max(0, windows - 1), front);
-            assertEquals("tapping it opens the window in front with " + windows,
-                WallRow.window(front), PageOverviewPolicy.wallPosition(1, kinds, front));
-        }
-    }
-
-    @Test
     public void aWallWithoutATerminalPageHasNoTerminalCard() {
         List<Kind> kinds = PageOverviewPolicy.kinds(
             PageOverviewPolicy.wallOrder(2, false, 0, new int[0], new boolean[0]), new boolean[0]);
         assertEquals(strip("HH"), kinds);
         assertEquals(PageOverviewPolicy.NONE, PageOverviewPolicy.terminalAt(kinds));
-    }
-
-    @Test
-    public void theFrontWindowIsTheRowsCurrentOneClamped() {
-        assertEquals(2, PageOverviewPolicy.frontWindow(2, 4));
-        assertEquals(3, PageOverviewPolicy.frontWindow(9, 4));
-        assertEquals(0, PageOverviewPolicy.frontWindow(-1, 4));
-        assertEquals("no window", 0, PageOverviewPolicy.frontWindow(0, 0));
     }
 
     @Test
@@ -161,17 +136,6 @@ public class PageOverviewPolicyTest {
         assertEquals(2, PageOverviewPolicy.focusAfterRemoval(2, 5));
         assertEquals("the last card went", 4, PageOverviewPolicy.focusAfterRemoval(5, 5));
         assertEquals(PageOverviewPolicy.NONE, PageOverviewPolicy.focusAfterRemoval(0, 0));
-    }
-
-    @Test
-    public void aCardMapsToItsWallPosition() {
-        List<Kind> s = strip("HTHDA");
-        assertEquals(WallRow.homePage(0), PageOverviewPolicy.wallPosition(0, s, 2));
-        assertEquals("the window in front", WallRow.window(2),
-            PageOverviewPolicy.wallPosition(1, s, 2));
-        assertEquals(WallRow.homePage(1), PageOverviewPolicy.wallPosition(2, s, 2));
-        assertEquals(PageKind.DISPLAY, PageOverviewPolicy.wallPosition(3, s, 2).kind);
-        assertEquals(PageKind.ASSISTANT, PageOverviewPolicy.wallPosition(4, s, 2).kind);
     }
 
     @Test

@@ -15,10 +15,8 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
 import org.junit.Before;
 import org.junit.Test;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 public class PageLookTest {
@@ -29,7 +27,6 @@ public class PageLookTest {
 
     private MemoryLookStore store;
     private PageLook look;
-    private List<Set<Integer>> events;
 
     @Before
     public void setUp() {
@@ -37,8 +34,6 @@ public class PageLookTest {
         // A page's look is its kind's (ADR 0020 §2): Home pages 1 and 3 share the Home kind's
         // cells, the Terminal page 2 has the Terminal kind's.
         look = new PageLook(store);
-        events = new ArrayList<>();
-        look.addListener(events::add);
     }
 
     private static Set<Integer> ids(Integer... ids) {
@@ -205,8 +200,6 @@ public class PageLookTest {
         look.of(TERMINAL);
         look.of(HOME_B);
         assertTrue(look.write(PageLook.Scope.GLOBAL, TERMUX_APP.KEY_SURFACE_GLOBAL_GRAIN, 50));
-        assertEquals(1, events.size());
-        assertEquals(ids(1, 2, 3), events.get(0));
         assertNotSame(home, look.of(HOME));
         assertEquals(50, look.of(HOME).dockGlassGrain());
     }
@@ -216,24 +209,8 @@ public class PageLookTest {
         detach(SurfaceSlot.DOCK, SurfaceProperty.GRAIN);
         look.of(HOME);
         look.of(TERMINAL);
-        events.clear();
         look.write(PageLook.Scope.GLOBAL, dockGrain(), 31);
-        assertEquals(ids(1, 2), events.get(0));
         assertEquals(31, look.of(TERMINAL).dockGlassGrain());
-    }
-
-    @Test
-    public void unrelatedKeysAreIgnored() {
-        look.of(HOME);
-        put("font_size", 14);
-        put("font_size@1", 14);
-        assertTrue(events.isEmpty());
-    }
-
-    @Test
-    public void noEventWhenNothingIsCached() {
-        look.write(PageLook.Scope.GLOBAL, TERMUX_APP.KEY_SURFACE_GLOBAL_GRAIN, 50);
-        assertTrue(events.isEmpty());
     }
 
     // ---- reset per scope
@@ -249,7 +226,6 @@ public class PageLookTest {
         put("font_size@9", 3);
         put(dockGrain(), 4);
         look.of(HOME);
-        events.clear();
         int removed = look.pruneUnknown(ids(1, 2));
         assertEquals(2, removed);
         assertTrue(has(LookKeys.pageKey(dockGrain(), 1)));
@@ -257,7 +233,6 @@ public class PageLookTest {
         assertFalse(has(LookKeys.pageKey(TERMUX_APP.KEY_WALLPAPER_BACKDROP_DIM, 9)));
         assertTrue(has("font_size@9"));
         assertTrue(has(dockGrain()));
-        assertTrue(events.isEmpty());
     }
 
     @Test

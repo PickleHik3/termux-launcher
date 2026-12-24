@@ -30,7 +30,7 @@ public final class WallPages {
     /** Why an edit was refused. */
     public enum Error {
         UNKNOWN_PAGE, BAD_INDEX, SECOND_TERMINAL, SECOND_ASSISTANT, LAST_HOME, LAST_PAGE,
-        NEEDS_CONFIRM, NOT_PENDING, BINDING_NOT_DISPLAY
+        NOT_PENDING, BINDING_NOT_DISPLAY
     }
 
     /** What an accepted edit did. */
@@ -293,75 +293,6 @@ public final class WallPages {
 
     // ---- cells and named targets ----------------------------------------------------------
 
-    /** The index of the page's cell among the pages on the wall; -1 when it is not on the wall. */
-    public int cellIndexOf(int pageId) {
-        List<Page> visible = pages();
-        for (int i = 0; i < visible.size(); i++) if (visible.get(i).id == pageId) return i;
-        return -1;
-    }
-
-    /** The page in the cell left of this page's; null at the left end or when it is not on the wall. */
-    @Nullable
-    public Page leftOf(int pageId) {
-        int i = cellIndexOf(pageId);
-        return i > 0 ? pages().get(i - 1) : null;
-    }
-
-    /** The page in the cell right of this page's; null at the right end or when it is not on the wall. */
-    @Nullable
-    public Page rightOf(int pageId) {
-        int i = cellIndexOf(pageId);
-        List<Page> visible = pages();
-        return i >= 0 && i + 1 < visible.size() ? visible.get(i + 1) : null;
-    }
-
-    /**
-     * Where "Home" goes from {@code currentPageId}: the home page when it is a Home page, else
-     * the Home page nearest by cells (the left one on a tie); null when the wall has no Home page.
-     */
-    @Nullable
-    public Page homeTarget(int currentPageId) {
-        Page home = home();
-        if (home != null && home.kind == PageKind.HOME) return home;
-        return nearest(PageKind.HOME, currentPageId);
-    }
-
-    /**
-     * Where "Display" goes from {@code currentPageId}: the bound (last used) Display page while it
-     * is on the wall, else the Display page nearest by cells (the left one on a tie); null when
-     * the wall has no Display page.
-     */
-    @Nullable
-    public Page displayTarget(int currentPageId, int boundDisplayPageId) {
-        Page bound = page(boundDisplayPageId);
-        if (bound != null && bound.kind == PageKind.DISPLAY) return bound;
-        return nearest(PageKind.DISPLAY, currentPageId);
-    }
-
-    /** Where "Terminal" goes: the Terminal page; null when the wall has none. */
-    @Nullable
-    public Page terminalTarget() {
-        return terminal();
-    }
-
-    /** The page of {@code kind} nearest the current page's cell (an absent page counts as cell 0). */
-    @Nullable
-    private Page nearest(PageKind kind, int currentPageId) {
-        List<Page> visible = pages();
-        int at = Math.max(0, cellIndexOf(currentPageId));
-        Page best = null;
-        int bestDistance = Integer.MAX_VALUE;
-        for (int i = 0; i < visible.size(); i++) {
-            if (visible.get(i).kind != kind) continue;
-            int distance = Math.abs(i - at);
-            if (distance < bestDistance) {
-                best = visible.get(i);
-                bestDistance = distance;
-            }
-        }
-        return best;
-    }
-
     // ---- stops ----------------------------------------------------------------------------
 
     /**
@@ -549,28 +480,18 @@ public final class WallPages {
         return out;
     }
 
-    /** Removes a page that has no windows to close; see {@link #remove(int, int, boolean)}. */
-    @NonNull
-    public Result remove(int id) {
-        return remove(id, 0, false);
-    }
-
     /**
-     * Marks a page pending removal: it leaves the wall at once. A Terminal page with
-     * {@code openWindows} above 0 is removed only with {@code confirmed} (the caller has asked to
-     * close them). The only page left, and the last Home page while it is home and alone, are
-     * refused. Removing the home page makes the first page left home.
+     * Marks a page pending removal: it leaves the wall at once. The only page left, and the last
+     * Home page while it is home and alone, are refused. Removing the home page makes the first
+     * page left home.
      */
     @NonNull
-    public Result remove(int id, int openWindows, boolean confirmed) {
+    public Result remove(int id) {
         Page page = page(id);
         if (page == null) return refuse(Error.UNKNOWN_PAGE);
         List<Page> visible = pages();
         if (visible.size() == 1) {
             return refuse(page.kind == PageKind.HOME ? Error.LAST_HOME : Error.LAST_PAGE);
-        }
-        if (page.kind == PageKind.TERMINAL && openWindows > 0 && !confirmed) {
-            return refuse(Error.NEEDS_CONFIRM);
         }
         int from = visible.indexOf(page);
         List<Integer> marked = new ArrayList<>(pending);
@@ -822,14 +743,6 @@ public final class WallPages {
             return refuse(Error.BAD_INDEX);
         }
         return move(homes.get(from).id, visibleIndex(homes.get(to).id));
-    }
-
-    /** Marks the {@code index}th Home page pending removal. */
-    @NonNull
-    public Result removeHomePage(int index) {
-        List<Page> homes = homePages();
-        if (index < 0 || index >= homes.size()) return refuse(Error.BAD_INDEX);
-        return remove(homes.get(index).id);
     }
 
     /**

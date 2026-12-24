@@ -43,7 +43,7 @@ import com.termux.app.page.PageKind;
 import com.termux.app.place.Element;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.PlaceOrientation;
-import com.termux.app.place.SeamDress;
+import com.termux.app.place.LookScreen;
 import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.surfaces.AppearanceLooks.Control;
 import com.termux.app.surfaces.EditorRows.Row;
@@ -424,11 +424,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
      * The kind of page the editor shows, Home's or the Terminal's, fixed for the visit: the page
      * in front at the open, or the one a door names (ADR 0015 §6: no halves to switch between).
      * Cards write at {@link #scopeFor}. This is the look's screen ({@link
-     * SeamDress#editorLookScreenOf}): Home's over the AI page, which wears Home's look.
+     * LookScreen#editorLookScreenOf}): Home's over the AI page, which wears Home's look.
      */
     @NonNull private PageKind mScreen = PageKind.TERMINAL;
     /**
-     * The layout half's screen ({@link SeamDress#screenOf}), which differs from {@link #mScreen}
+     * The layout half's screen ({@link LookScreen#screenOf}), which differs from {@link #mScreen}
      * only over the AI page: it wears the Workspace's layout.
      */
     @NonNull private PageKind mLayoutScreen = PageKind.TERMINAL;
@@ -873,7 +873,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         // the AI page.
         PageKind onScreen = mHost.pageOnScreen();
         place = useAs.editorPlace(EditorDoor.placeFor(card, place, onScreen == null ? null
-            : SeamDress.editorLookScreenOf(onScreen, useAs.showsHomePage())));
+            : LookScreen.editorLookScreenOf(onScreen, useAs.showsHomePage())));
         if (mOpen) {
             if (place != null)
                 showPage(place, true);
@@ -925,8 +925,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             SurfacePresets.saveCustom(editing);
         PageKind page = useAs.editorPlace(place != null ? place : mHost.pageOnScreen());
         mScreen = page == null ? PageKind.TERMINAL
-            : SeamDress.screenOf(SeamDress.editorLookScreenOf(page, useAs.showsHomePage()));
-        mLayoutScreen = page == null ? PageKind.TERMINAL : SeamDress.screenOf(page);
+            : LookScreen.screenOf(LookScreen.editorLookScreenOf(page, useAs.showsHomePage()));
+        mLayoutScreen = page == null ? PageKind.TERMINAL : LookScreen.screenOf(page);
         com.termux.app.place.PlaceLayoutStore scopePlaces = scopePlaces();
         // The page in front, as the host knows it (a Display page included), unless a door named
         // another page of the wall.
@@ -1067,13 +1067,13 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     private void showPage(@NonNull PageKind place, boolean animate) {
         if (!mOpen)
             return;
-        PageKind layoutScreen = SeamDress.screenOf(place);
+        PageKind layoutScreen = LookScreen.screenOf(place);
         if (layoutScreen == PageKind.HOME && !useAs().showsHomePage()) {
             android.util.Log.i(EditorDoor.LOG_TAG, useAs().doorLine("editor-home-half"));
             return;
         }
-        PageKind screen = SeamDress.screenOf(
-            SeamDress.editorLookScreenOf(place, useAs().showsHomePage()));
+        PageKind screen = LookScreen.screenOf(
+            LookScreen.editorLookScreenOf(place, useAs().showsHomePage()));
         com.termux.app.place.PlaceLayoutStore places = scopePlaces();
         int pageId = places == null ? -1 : places.shownPageId(place);
         if (screen == mScreen && layoutScreen == mLayoutScreen

@@ -5,7 +5,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -44,37 +43,17 @@ public class PageStillsTest {
     private static final int WIDTH = 1080;
     private static final int HEIGHT = 1800;
 
-    private static final class Host implements WallFacts, WallHome, WallDisplay {
-        final WallTerminal terminal = new WallTerminal() {
-            @Override public int count() { return innerCount(PageKind.TERMINAL); }
-            @Override public int index() { return innerIndex(PageKind.TERMINAL); }
-            @Override public void show(int index) { showInnerPage(PageKind.TERMINAL, index); }
-
-        };
-        @Override public int count() { return innerCount(PageKind.HOME); }
-        @Override public int index() { return innerIndex(PageKind.HOME); }
-        @Override public void show(int index) { showInnerPage(PageKind.HOME, index); }
-        @Override public void bindRun(int first, int last) { }
-        @Override public int pressPage() { return 0; }
-        @Override public float shiftFraction() { return 0f; }
+    private static final class Host implements WallFacts, WallHome {
         WallPages pages;
         int homePage;
-        int boundDisplay = -1;
 
+        @Override public int count() { return Math.max(1, pages.homePages().size()); }
+        @Override public int index() { return homePage; }
+        @Override public void show(int index) { homePage = index; }
+        @Override public int pressPage() { return 0; }
+        @Override public float shiftFraction() { return 0f; }
         @Override public boolean reducedMotion() { return true; }
-        @Override public boolean hasWindow() { return true; }
         @Override public WallPages wallPages() { return pages; }
-        @Override public void bind(int pageId) { boundDisplay = pageId; }
-        @Override public void landed(int pageId) { }
-        public int innerCount(PageKind page) {
-            return page == PageKind.HOME ? Math.max(1, pages.homePages().size()) : 1;
-        }
-        public int innerIndex(PageKind page) {
-            return page == PageKind.HOME ? homePage : 0;
-        }
-        public void showInnerPage(PageKind page, int index) {
-            if (page == PageKind.HOME) homePage = index;
-        }
     }
 
     private Activity activity;
@@ -90,21 +69,9 @@ public class PageStillsTest {
         host = new Host();
     }
 
-    /** [Home 1][Terminal 2][Home 3]: a Home run on each side of the Terminal page. */
-    private static WallPages homeTerminalHome() {
-        return WallPagesMigration.seed("home", 0, "home", 1)
-            .add(PageKind.HOME, 2, null).pages;
-    }
-
-    /** [Home 1][Terminal 2][Display 3][Display 4]. */
-    private static WallPages twoDisplays() {
-        WallPages pages = WallPagesMigration.seed("home", 0, "home", 1)
-            .add(PageKind.DISPLAY, 2, null).pages;
-        return pages.add(PageKind.DISPLAY, 3, null).pages;
-    }
-
-    private void start(WallPages pages) {
-        host.pages = pages;
+    /** Home pages 1 and 2 on the wall, the frame on Home 1. */
+    private void start() {
+        host.pages = WallPagesMigration.seed("home", 0, "home", 2);
         PaneWallLayout layout = new PaneWallLayout(activity);
         View terminal = new FrameLayout(activity);
         View widgets = new View(activity) {
@@ -112,21 +79,19 @@ public class PageStillsTest {
                 drawnOnHomePage.add(host.homePage);
             }
         };
-        View display = new FrameLayout(activity);
-        layout.addView(widgets);
         layout.addView(terminal);
-        layout.addView(display);
+        layout.addView(widgets);
         controller = new PaneWallController(layout, host);
-        controller.setTerminal(host.terminal);
         controller.setHome(host);
-        controller.setDisplay(host);
         controller.attachTerminalPage(terminal);
+        controller.refreshPages();
         layout.setPageView(PageKind.HOME, widgets);
-        layout.setPageView(PageKind.DISPLAY, display);
         layout.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
         layout.layout(0, 0, WIDTH, HEIGHT);
         wall = controller.wall();
+        controller.landOnColdStart(WallRow.START_IN_HOME);
+        assertEquals(1, controller.currentPageId());
     }
 
     private static void idle() {
@@ -144,26 +109,7 @@ public class PageStillsTest {
         idle();
     }
 
-    // ---- the policy, the same for every kind ------------------------------------------------
-
-    @Test public void everyKindIsLiveWhereBoundElseItsPictureElseItsCard() {
-        for (PageKind kind : PageKind.values()) {
-            String k = kind.name();
-            assertEquals(k, PageStillPolicy.Shows.LIVE, PageStillPolicy.shows(4, 4, true, true));
-            assertEquals(k, PageStillPolicy.Shows.PICTURE,
-                PageStillPolicy.shows(5, 4, true, true));
-            assertEquals(k, PageStillPolicy.Shows.CARD, PageStillPolicy.shows(5, 4, true, false));
-            // A bound page whose view is not ready (the display down) is a still too.
-            assertEquals(k, PageStillPolicy.Shows.PICTURE,
-                PageStillPolicy.shows(4, 4, false, true));
-            assertEquals(k, PageStillPolicy.Shows.CARD, PageStillPolicy.shows(4, -1, true, false));
-            // Bound, in front, down, no picture: nothing of its own; the empty state shows.
-            assertEquals(k, PageStillPolicy.Shows.NONE, PageStillPolicy.shows(4, 4, false, false));
-            // Unbound or pending (bound -1) and down: still its card.
-            assertEquals(k, PageStillPolicy.Shows.CARD, PageStillPolicy.shows(4, -1, false, false));
-            assertEquals(k, PageStillPolicy.Shows.CARD, PageStillPolicy.shows(5, 4, false, false));
-        }
-    }
+    // ---- the policy ---------------------------------------------------------------------------
 
     @Test public void aMovingBindingTakesTheLeavingPagesPictureOnly() {
         assertEquals(1, PageStillPolicy.pictureOnRebind(1, 3));
@@ -173,116 +119,47 @@ public class PageStillsTest {
 
     // ---- the layout ---------------------------------------------------------------------------
 
-    @Test public void leavingAHomeRunKeepsItsLastGridAsAHalfSizePictureTakenBeforeTheFrameTurns() {
-        start(homeTerminalHome());
-        controller.landOnColdStart(WallRow.START_IN_HOME);
-        assertEquals(1, controller.currentPageId());
+    @Test public void aPageLeftKeepsAHalfSizePictureTakenBeforeTheFrameTurns() {
+        start();
+        assertNull("no picture yet: its card", wall.cardOf(2).picture());
         goRight();
-        goRight();
-        assertEquals(3, controller.currentPageId());
-        assertTrue(wall.isLive(3));
+        assertEquals(2, controller.currentPageId());
+        assertTrue(wall.isLive(2));
         // Taken once, while the frame still showed Home page 1 (index 0), not the arriving one.
         assertEquals(Collections.singletonList(0), drawnOnHomePage);
         assertEquals(1, host.homePage);
-        Bitmap picture = wall.pictureOf(1);
+        PageCardView still = wall.cardOf(1);
+        assertNotNull(still);
+        Bitmap picture = still.picture();
         assertNotNull(picture);
         assertEquals(WIDTH / 2, picture.getWidth());
         assertEquals(HEIGHT / 2, picture.getHeight());
-        PageCardView still = wall.cardOf(1);
-        assertNotNull(still);
-        assertSame(picture, still.picture());
-        assertEquals(PageStillPolicy.Shows.PICTURE, still.shows());
-        assertNull(wall.pictureOf(3));
     }
 
     @Test public void landingSwapsTheStillForTheViewAndDropsItsPicture() {
-        start(homeTerminalHome());
-        controller.landOnColdStart(WallRow.START_IN_HOME);
+        start();
         goRight();
-        goRight();
-        Bitmap first = wall.pictureOf(1);
-        assertNotNull(first);
-        goLeft();
+        Bitmap first = wall.cardOf(1).picture();
         goLeft();
         assertEquals(1, controller.currentPageId());
         assertTrue(wall.isLive(1));
         // Page 1 is live again: its picture went, and its still shows nothing of it.
-        assertNull(wall.pictureOf(1));
         assertTrue(first.isRecycled());
         assertNull(wall.cardOf(1).picture());
-        // Page 3 left: its still is its picture now.
-        PageCardView still = wall.cardOf(3);
-        assertNotNull(still);
-        assertEquals(PageStillPolicy.Shows.PICTURE, still.shows());
-        assertFalse(wall.isLive(3));
+        // Page 2 left: its still is its picture now.
+        assertNotNull(wall.cardOf(2).picture());
+        assertFalse(wall.isLive(2));
     }
 
     @Test public void aRemovedPageTakesItsPictureWithIt() {
-        start(homeTerminalHome());
-        controller.landOnColdStart(WallRow.START_IN_HOME);
+        start();
         goRight();
-        goRight();
-        Bitmap first = wall.pictureOf(1);
+        Bitmap first = wall.cardOf(1).picture();
         assertNotNull(first);
         host.pages = host.pages.remove(1).pages;
         controller.refreshPages();
-        assertNull(wall.pictureOf(1));
+        assertNull(wall.cardOf(1));
         assertTrue(first.isRecycled());
-    }
-
-    @Test public void aStillWithNoPictureShowsItsCard() {
-        start(homeTerminalHome());
-        controller.landOnColdStart(WallRow.START_IN_HOME);
-        PageCardView still = wall.cardOf(3);
-        assertNotNull(still);
-        assertEquals(PageStillPolicy.Shows.CARD, still.shows());
-    }
-
-    @Test public void aDisplayPagesPictureFromTheFrameShowsInItsStillButNeverOnTheLivePage() {
-        start(twoDisplays());
-        controller.landOnColdStart(WallRow.START_IN_HOME);
-        assertTrue(controller.goTo("display"));
-        idle();
-        assertEquals(3, host.boundDisplay);
-        Bitmap kept = Bitmap.createBitmap(WIDTH / 2, HEIGHT / 2, Bitmap.Config.ARGB_8888);
-        wall.keepPicture(4, kept);
-        assertEquals(PageStillPolicy.Shows.PICTURE, wall.cardOf(4).shows());
-        // A picture landing after the frame came back to its page is kept for the frame's own
-        // still, but the live page's cell does not wear it.
-        Bitmap onLive = Bitmap.createBitmap(WIDTH / 2, HEIGHT / 2, Bitmap.Config.ARGB_8888);
-        wall.keepPicture(3, onLive);
-        assertSame(onLive, wall.pictureOf(3));
-        assertTrue(wall.isLive(3));
-    }
-
-    @Test public void aDisplayPageHasOneBitmapFromItsCaptureOn() {
-        start(twoDisplays());
-        controller.landOnColdStart(WallRow.START_IN_HOME);
-        assertTrue(controller.goTo("display"));
-        idle();
-        List<Bitmap> dropped = new ArrayList<>();
-        wall.setOnPictureDropped(dropped::add);
-        // The frame's capture, at the frame's full size, is kept at half size, once.
-        Bitmap full = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
-        Bitmap half = PaneWallLayout.halfPicture(full, WIDTH, HEIGHT);
-        assertNotNull(half);
-        assertTrue(full.isRecycled());
-        assertEquals(PageStillPolicy.pictureSide(WIDTH), half.getWidth());
-        assertEquals(PageStillPolicy.pictureSide(HEIGHT), half.getHeight());
-        wall.keepPicture(4, half);
-        assertSame(half, wall.pictureOf(4));
-        assertSame(half, wall.cardOf(4).picture());
-        // The display bound to the page: the same bitmap stays for the frame's still.
-        wall.bind(PageKind.DISPLAY, 4);
-        assertSame(half, wall.pictureOf(4));
-        assertFalse(half.isRecycled());
-        // The next capture replaces it: the old one is let go, the frame told first.
-        Bitmap next = Bitmap.createBitmap(WIDTH / 2, HEIGHT / 2, Bitmap.Config.ARGB_8888);
-        wall.bind(PageKind.DISPLAY, 3);
-        wall.keepPicture(4, next);
-        assertSame(next, wall.pictureOf(4));
-        assertEquals(Collections.singletonList(half), dropped);
-        assertTrue(half.isRecycled());
     }
 
     // ---- the card's ink and type --------------------------------------------------------------

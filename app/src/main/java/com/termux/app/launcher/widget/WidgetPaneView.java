@@ -252,9 +252,6 @@ public final class WidgetPaneView extends FrameLayout
     private int neighbourPage = -1;
     /** The wall revision the neighbour's cells were built for. */
     private long neighbourRevision;
-    /** The bound run of Home pages ({@link #setRun}); runLast -1 for every page. */
-    private int runFirst = 0;
-    private int runLast = -1;
     @Nullable private LauncherWidgetRepository repository;
     @NonNull private final HomePageTransition.Transform neighbourTransform =
         new HomePageTransition.Transform();
@@ -524,31 +521,6 @@ public final class WidgetPaneView extends FrameLayout
     /** The wall's seam: a forward swipe on the last Home page carries on into the row. */
     public void setSeam(@Nullable Seam value) {
         seam = value;
-    }
-
-    /**
-     * The run of Home pages this view pages inside (ADR 0015, A2a): global Home-page indexes
-     * {@code first} to {@code last}, both included. The swipe stops, or hands to the wall, at the
-     * run's ends rather than the repository's. {@code last} below 0 is every page, as before.
-     */
-    public void setRun(int first, int last) {
-        runFirst = Math.max(0, first);
-        runLast = last;
-    }
-
-    /** The first page of the bound run, held to the pages there are. */
-    private int runFirstPage() {
-        return Math.max(0, Math.min(pageCount - 1, runFirst));
-    }
-
-    /** The last page of the bound run, held to the pages there are. */
-    private int runLastPage() {
-        int last = runLast < 0 ? pageCount - 1 : Math.min(pageCount - 1, runLast);
-        return Math.max(runFirstPage(), last);
-    }
-
-    private int runPageCount() {
-        return runLastPage() - runFirstPage() + 1;
     }
 
     public void setListener(@NonNull Listener value,
@@ -1168,7 +1140,7 @@ public final class WidgetPaneView extends FrameLayout
                     && !insideNestedScrollingChild(this, event)
                     && (!onFloat || pinnedLayerYieldsSideways(event));
                 // One page still tracks when the seam is open: its forward swipe is the wall's.
-                pagingTracking = (runPageCount() > 1 || seamOpen() || seamOpenBackward())
+                pagingTracking = (pageCount > 1 || seamOpen() || seamOpenBackward())
                     && free;
                 // A sideways swipe on a widget pages; a vertical one is Home's too (drawer, shade)
                 // unless the widget under the finger scrolls vertically, and a vertical one on a
@@ -1278,15 +1250,15 @@ public final class WidgetPaneView extends FrameLayout
                     verticalCandidate = false;
                     if (!pagingTracking) break;
                     int way = dx < 0 ? 1 : -1;
-                    if (com.termux.app.wall.WallRow.swipeLeavesRun(currentPage - runFirstPage(),
-                            runPageCount(), way, way > 0 ? seamOpen() : seamOpenBackward())) {
-                        // Off the run's edge page: the swipe goes on into the row.
+                    if (com.termux.app.wall.WallRow.swipeLeavesRun(currentPage,
+                            pageCount, way, way > 0 ? seamOpen() : seamOpenBackward())) {
+                        // Off Home's edge page: the swipe goes on into the row.
                         pagingDragging = true;
                         seamDragging = true;
                         beginSeamDrag(event);
                         return true;
                     }
-                    if (runPageCount() <= 1) {
+                    if (pageCount <= 1) {
                         // Nothing to page and no seam this way: the swipe is not Home's.
                         pagingTracking = false;
                         break;
@@ -1607,8 +1579,8 @@ public final class WidgetPaneView extends FrameLayout
     }
 
     private float resistedDrag(float dx) {
-        boolean pastStart = dx > 0 && currentPage <= runFirstPage();
-        boolean pastEnd = dx < 0 && currentPage >= runLastPage();
+        boolean pastStart = dx > 0 && currentPage <= 0;
+        boolean pastEnd = dx < 0 && currentPage >= pageCount - 1;
         return pastStart || pastEnd ? dx * PAGE_EDGE_RESISTANCE : dx;
     }
 
@@ -1631,10 +1603,10 @@ public final class WidgetPaneView extends FrameLayout
     private float outsideDragFromPx;
     private boolean outsideDragging;
 
-    /** Whether a page of the run in front stands {@code step} away. */
+    /** Whether a Home page stands {@code step} away. */
     boolean canDragPage(int step) {
         int to = currentPage + step;
-        return step != 0 && to >= runFirstPage() && to <= runLastPage();
+        return step != 0 && to >= 0 && to < pageCount;
     }
 
     /** A finger outside the page takes it, from where a settle under way has it; false while it is edited or held. */
@@ -1659,7 +1631,7 @@ public final class WidgetPaneView extends FrameLayout
 
     /** The drag at {@code dx}, begun with the content {@code fromPx} off its rest, ends on the page {@code direction} away. */
     private void turnPage(int direction, float dx, float fromPx, float velocityX) {
-        int target = Math.max(runFirstPage(), Math.min(runLastPage(), currentPage + direction));
+        int target = Math.max(0, Math.min(pageCount - 1, currentPage + direction));
         // The content moved with the finger, at its speed, except into an end, where it only
         // ever took the resistance's share of the travel and so of the speed too.
         float contentVelocity = resistedDrag(dx) != dx ? velocityX * PAGE_EDGE_RESISTANCE
@@ -1787,8 +1759,8 @@ public final class WidgetPaneView extends FrameLayout
         int width = getWidth();
         float position = width <= 0 ? 0f : contentShiftPx / width;
         // A turn is a page with another page that way; a pull against either end only slides.
-        boolean turning = position < 0f ? currentPage < runLastPage()
-            : position > 0f && currentPage > runFirstPage();
+        boolean turning = position < 0f ? currentPage < pageCount - 1
+            : position > 0f && currentPage > 0;
         // A widget carried across pages in edit mode turns them with the plain slide: its drop
         // is aimed at the grid, which must not be scaled or turned under it.
         HomePageTransition effect = widgetEditActive() ? HomePageTransition.SLIDE : transition;

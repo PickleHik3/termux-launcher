@@ -87,12 +87,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private boolean mTerminalScreenUpdatePending;
     /** Sessions with a coalesced screen-update posted but not yet drawn (one entry per pane). */
     private final java.util.Set<TerminalSession> mPendingScreenUpdateSessions = new java.util.HashSet<>();
-    /**
-     * Sessions whose screen moved while the terminal place was off the wall, so no redraw was
-     * posted for them. One entry per pane; each is drawn exactly once when the terminal can be
-     * seen again, whatever the shell printed in the meantime.
-     */
-    private final java.util.Set<TerminalSession> mDeferredScreenUpdateSessions = new java.util.HashSet<>();
     /** Scratch for {@link #paneCanBeSeen}, so the on-screen test allocates nothing per burst. */
     private final android.graphics.Rect mPaneVisibleRect = new android.graphics.Rect();
     private boolean mForegroundRefreshPending;
@@ -271,7 +265,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         releaseBellSoundPool();
         mTerminalScreenUpdatePending = false;
         mPendingScreenUpdateSessions.clear();
-        mDeferredScreenUpdateSessions.clear();
         mForegroundRefreshPending = false;
         mUiHandler.removeCallbacks(mForegroundTerminalRefreshRunnable);
         unwatchLazyMode();
@@ -332,14 +325,13 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         com.termux.view.TerminalView changedView = mHost.viewForSession(changedSession);
         if (changedView == null)
             return;
-        // A shell printing into a terminal that is a whole place away — the wall rests on Widgets
-        // or on the Display — is asking for a repaint of pixels nobody can see. Idle on the Home
-        // place that was a re-render per output burst, sixteen times a second, each one a full
-        // TerminalView.onDraw with its URL scan behind it. Remember the pane instead and draw it
-        // once when the terminal comes back; everything above this line — the activity's notion of
-        // shell activity, the emulator, the scrollback, titles and bells — is untouched.
-        if (!mHost.isTerminalPlaceOnScreen() && !paneCanBeSeen(changedView)) {
-            mDeferredScreenUpdateSessions.add(changedSession);
+        // A shell printing into a pane on another Workspace is asking for a repaint of pixels
+        // nobody can see. Idle on Home that was a re-render per output burst, sixteen times a
+        // second, each one a full TerminalView.onDraw with its URL scan behind it. The view is
+        // told instead and draws itself once as it comes into sight; everything above this line
+        // — the activity's notion of shell activity, the emulator, the scrollback, titles and
+        // bells — is untouched.
+        if (!paneCanBeSeen(changedView)) {
             changedView.noteScreenMissed();
             return;
         }
@@ -384,59 +376,15 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             view.noteScreenMissed();
             return;
         }
-        // The wall left for another place between the post and this frame: hand the pane to
-        // the deferred set rather than drawing it, so the one redraw happens on return.
-        if (!mHost.isTerminalPlaceOnScreen() && !paneCanBeSeen(view)) {
-            mDeferredScreenUpdateSessions.add(changedSession);
+        // The pane went out of sight between the post and this frame: it draws itself on return.
+        if (!paneCanBeSeen(view)) {
             view.noteScreenMissed();
             return;
         }
         drawScreen(view);
     }
 
-    /**
-     * The terminal place can be seen again — the wall moved, committed to the terminal, or came to
-     * rest on it. Every pane whose screen changed while it was away is drawn once, here and not on
-     * a post: a slide towards the terminal must not show a frame of stale text on the way in.
-     *
-     * <p>Called for any wall movement, so it has to be free when nothing was deferred, which it is:
-     * an empty set and a return.
-     */
-    public void onTerminalPlaceMayBeVisible() {
-        if (mDeferredScreenUpdateSessions.isEmpty())
-            return;
-        if (!mHost.isVisible())
-            return;
-        android.os.Trace.beginSection("Terminal.placeMayBeVisible");
-        try {
-            // Taken and emptied before a single pane is drawn, so a redraw that lands us back
-            // here — an accessibility event, a listener — finds nothing owed rather than the same
-            // list again.
-            java.util.List<TerminalSession> deferred =
-                new ArrayList<>(mDeferredScreenUpdateSessions);
-            mDeferredScreenUpdateSessions.clear();
-            for (TerminalSession session : deferred) {
-                com.termux.view.TerminalView view = mHost.viewForSession(session);
-                // Coming into sight it may have drawn itself already.
-                if (view != null && view.isScreenMissed())
-                    drawScreen(view);
-            }
-        } finally {
-            android.os.Trace.endSection();
-        }
-    }
-
-    /**
-     * Whether this pane really has pixels on screen, asked of the view hierarchy rather than of the
-     * wall's own record of which place it rests on.
-     *
-     * <p>The wall's page is bookkeeping and can disagree with what the user is looking at; when it
-     * does, believing it strands the terminal, because output is then filed for a redraw that only
-     * the next wall movement delivers — the screen sits frozen until something jogs it, and a
-     * keyboard opening is what people find. So the wall may only withhold a redraw for a pane the
-     * hierarchy also says is not showing. Off on another place the two agree, the pane is clipped
-     * away, and the saved repaints are saved exactly as before.
-     */
+    /** Whether this pane really has pixels on screen, asked of the view hierarchy. */
     @VisibleForTesting
     boolean paneCanBeSeen(@NonNull com.termux.view.TerminalView view) {
         return view.isShown() && view.getGlobalVisibleRect(mPaneVisibleRect);
@@ -490,7 +438,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         mHost.onShellFinished(finishedSession);
         // Nothing to paint for a shell that has ended, and no reason to hold it here until the
         // wall next moves.
-        mDeferredScreenUpdateSessions.remove(finishedSession);
         TermuxService service = mHost.service();
         if (service == null || service.wantsToStop()) {
             // The service wants to stop as soon as possible.
@@ -972,34 +919,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void setCurrentSession(TerminalSession session) {
         if (session == null)
             return;
-        // Which way the session list was walked, for the vertical arrival: sessions move on the
-        // other axis from windows, so the animation itself says which switch just happened.
-        // Session travel is a session-list boundary crossing, judged on session numbers, NOT on
-        // drawer indices: the drawer keys off the focused pane's shell, which is absent from the
-        // tab list whenever a secondary split pane holds focus — every switch made from such a
-        // pane used to silently skip its animation.
-        int fromNumber = mHost.sessions().currentNumber();
-        int toNumber = mHost.sessions().numberOf(session);
-        boolean travelled = fromNumber > 0 && toNumber > 0 && fromNumber != toNumber;
-        // A brand-new shell is appended to the session list, so — niri's language — it arrives
-        // the same way "next session" does: the old session is carried off and the new one
-        // scrolls in from beyond the end of the list.
-        boolean created = fromNumber > 0 && toNumber <= 0;
-        // Captured before the pane tree is swapped so the arrival has an outgoing half to slide
-        // away.
-        if (travelled || created)
-            mHost.captureTerminalDeparture();
-        // Route through the split-pane model: shows the session's tab (primary + optional
-        // secondary pane) and focuses the pane displaying this session.
-        if (mHost.activateSessionInPanes(session)) {
-            if (travelled)
-                mHost.animateSessionArrival(toNumber >= fromNumber ? 1 : -1);
-            else if (created)
-                mHost.animateSessionLifecycleArrival(1);
-            // No "[1] fish in ~" chip here any more: the action hint already narrates the switch,
-            // and two stacked notices for one keypress read as noise. The indicator view stays for
-            // notices that carry real news — an exited session, a refused split.
-        }
+        mHost.activateSessionInPanes(session);
         updateBackgroundColor();
     }
 
@@ -1288,12 +1208,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         final int indexOfSession = service.getIndexOfSession(session);
         if (indexOfSession < 0)
             return null;
-        // Number by the launcher's tmux-style session, not by raw shell count: every pane and
-        // window is its own service shell, so the service index kept flashing "[3]" for what the
-        // user sees as their second session.
-        int sessionNumber = mHost.sessions().numberOf(session);
-        if (sessionNumber < 1) sessionNumber = indexOfSession + 1;
-        StringBuilder toastTitle = new StringBuilder("[" + sessionNumber + "]");
+        StringBuilder toastTitle = new StringBuilder("[" + (indexOfSession + 1) + "]");
         String sessionName = mHost.sessions().nameOf(session);
         if (TextUtils.isEmpty(sessionName)) sessionName = session.mSessionName;
         if (!TextUtils.isEmpty(sessionName)) {

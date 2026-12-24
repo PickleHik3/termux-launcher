@@ -43,23 +43,6 @@ public final class TrmxWall {
     }
 
     /**
-     * The ids the wall lays out, in order: Home's pages, with the AI page first while
-     * {@code aiPage} is on. The order is the
-     * layout's alone; the pages are never changed.
-     */
-    @NonNull
-    public static java.util.List<Integer> laidOutIds(@NonNull WallPages pages,
-                                                      boolean aiPage) {
-        java.util.List<Integer> ids = new java.util.ArrayList<>();
-        if (aiPage) ids.add(aiPageId(pages));
-        for (WallPages.Page page : pages.pages()) {
-            if (page.kind != PageKind.HOME) continue;
-            ids.add(page.id);
-        }
-        return ids;
-    }
-
-    /**
      * How many stops the wallpaper's row spans under Trmx: every Home page, and the AI page left
      * of Home 1 while it is on. The windows are the Workspace stack's, not the row's.
      */

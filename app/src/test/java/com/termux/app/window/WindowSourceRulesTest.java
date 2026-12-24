@@ -238,8 +238,6 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/surfaces/EditorCardSheet.java:1",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/terminal/DepartureCard.java:2",
-        // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalCommandPaletteController.java:2",
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalHintPanelView.java:1",
@@ -257,7 +255,7 @@ public class WindowSourceRulesTest {
     /** Files that reach the decor or the content view while adding views, with the count of sites. */
     static final List<String> DECOR_OR_CONTENT_ADDS = Arrays.asList(
         // decor and content view: moves into the layer hosts
-        "app/TermuxActivity.java:60",
+        "app/TermuxActivity.java:59",
         // decor and content view: moves into the layer hosts
         "app/chrome/sheets/SheetsController.java:1"
     );
@@ -271,15 +269,11 @@ public class WindowSourceRulesTest {
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/launcher/widget/WidgetPaneController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/place/CrossingController.java#Host:1",
-        // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/surfaces/SurfaceEditorController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/terminal/TerminalCommandPaletteController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/terminal/TerminalHost.java#TerminalHost:1",
-        // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/terminal/TerminalPaneController.java#Host:1"
+        "app/terminal/TerminalHost.java#TerminalHost:1"
     );
 
     private static Map<String, String> sources;
@@ -365,16 +359,6 @@ public class WindowSourceRulesTest {
         Map<String, Integer> hosts = new TreeMap<>();
         for (String key : SourceRules.bigHosts(sources(), HOST_METHOD_CAP).keySet()) hosts.put(key, 1);
         assertNone(SourceRules.compare("Host over " + HOST_METHOD_CAP + " methods", hosts, BIG_HOSTS));
-    }
-
-    @Test
-    public void theActivityHasNoDisplayLandingAndTheBindingHostNoLand() throws IOException {
-        List<String> problems = new ArrayList<>();
-        if (sources().get("app/TermuxActivity.java").contains("onDisplayPageLandedAt("))
-            problems.add("TA has onDisplayPageLandedAt");
-        if (sources().get("app/x11/DisplayPageBinding.java").contains("void land("))
-            problems.add("DisplayPageBinding.Host has land(");
-        assertNone(problems);
     }
 
     @Test

@@ -14,10 +14,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -318,30 +315,6 @@ public class WaylandDesktopServerTest {
         // still fails libwayland's connect (only unset falls back to wayland-0) and sends gpui and
         // winit to X11.
         assertEquals("", WaylandDesktopServer.NO_WAYLAND_DISPLAY);
-    }
-
-    @Test public void theServersWindowIsNamedAfterItsDesktop() {
-        Map<Integer, String> names = new HashMap<>();
-        names.put(3, "Xfce Session");
-        assertEquals("Xfce Session", WaylandDesktopServer.tabTitle("Xwayland on :3", names));
-        assertEquals("Xfce Session", WaylandDesktopServer.tabTitle(
-            "Xwayland on :3 - ([ctrl]+[shift] grabs mouse and keyboard)", names));
-        // Another server's window, or any other title, is left as it is.
-        assertEquals("Xwayland on :4", WaylandDesktopServer.tabTitle("Xwayland on :4", names));
-        assertEquals("Xwayland on :", WaylandDesktopServer.tabTitle("Xwayland on :", names));
-        assertEquals("gedit", WaylandDesktopServer.tabTitle("gedit", names));
-        assertEquals(null, WaylandDesktopServer.tabTitle(null, Collections.emptyMap()));
-    }
-
-    @Test public void aForgottenDesktopNoLongerNamesTheWindow() {
-        WaylandDesktopServer.named(7, "LXQt Desktop");
-        assertEquals("LXQt Desktop", WaylandDesktopServer.tabTitle("Xwayland on :7"));
-        assertTrue(WaylandDesktopServer.isDesktopWindow("Xwayland on :7"));
-        assertFalse(WaylandDesktopServer.isDesktopWindow("Xwayland on :8"));
-        assertFalse(WaylandDesktopServer.isDesktopWindow(null));
-        WaylandDesktopServer.forget(7);
-        assertEquals("Xwayland on :7", WaylandDesktopServer.tabTitle("Xwayland on :7"));
-        assertFalse(WaylandDesktopServer.isDesktopWindow("Xwayland on :7"));
     }
 
     @Test public void xfconfCarriesTheLaunchersScaleAndOnlyWhenItIsInstalled() {

@@ -91,7 +91,7 @@ public class LinuxWindowsControllerTileTest {
     /** The window's frame, on screen as its tile shows it. */
     @NonNull
     private LinuxWindowPageView tile() {
-        LinuxWindowPageView frame = controller.takeIntoPane(ID, true);
+        LinuxWindowPageView frame = controller.takeIntoPane(ID);
         assertNotNull(frame);
         frame.onVisibilityAggregated(true);
         return frame;

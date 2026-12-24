@@ -151,8 +151,6 @@ public final class PageLook {
         store.removeListener(storeListener);
     }
 
-    public void addListener(@NonNull Listener listener) { listeners.add(listener); }
-
     public void removeListener(@NonNull Listener listener) { listeners.remove(listener); }
 
     /** The page's resolved Look, cached until a write that touches it. */

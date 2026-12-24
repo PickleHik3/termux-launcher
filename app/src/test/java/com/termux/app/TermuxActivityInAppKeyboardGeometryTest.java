@@ -1,6 +1,5 @@
 package com.termux.app;
 
-import com.termux.app.chrome.ChromePolicy;
 import com.termux.app.chrome.ChromeRenderer;
 
 import android.app.Application;
@@ -257,9 +256,9 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         preferences.setAppLauncherAppsRowEnabled(true);
         preferences.setAppLauncherAzRowEnabled(false);
         TerminalView terminalView = mActivity.findViewById(R.id.terminal_view);
-        // The terminal's room is its page's own rest, written into the wall.
-        preferences.setAppLauncherWidgetPaneEnabled(true);
-        preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        // Terminal only: the terminal's room is its page's own rest, written into the wall.
+        preferences.setUseAs(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.USE_AS_TERMINAL);
         buildWall().landOnColdStart(preferences.getLauncherStartIn());
 
         ReflectionHelpers.callInstanceMethod(mActivity, "initializeInAppKeyboard",
@@ -352,28 +351,16 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             mActivity.findViewById(R.id.inapp_keyboard_container).getVisibility());
     }
 
-    // The wall always carries its Display place, whose surface loads the X server's native
-    // library as it inflates; instrumenting that package lets Robolectric stub the load.
+    /** Home's grid draws its first page while it is still being built, the wall already there. */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test
-    public void coldStartOnTheWidgetsPlaceLandsWithTheKeyboardDown() {
-        TermuxAppSharedPreferences preferences = prepareActivity(true);
-        preferences.setAppLauncherWidgetPaneEnabled(true);
-        preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_HOME);
-
-        PaneWallController wall = buildWall();
-        wall.landOnColdStart(preferences.getLauncherStartIn());
-        assertEquals(PageKind.HOME, wall.currentPage());
-
-        // The keyboard is built after the wall, remembering itself up (no saved state).
-        hostKeyboard(null);
-        assertTrue(mController.isEnabled());
-        assertFalse(mController.isVisible());
-
-        // And the wall put it down, not the user: the terminal gets it back like it does after
-        // any Widgets -> Terminal move.
-        wall.goTo(PageKind.TERMINAL, false);
-        assertTrue(mController.isVisible());
+    public void homesGridIsBuiltOverAWallAlreadyThere() {
+        prepareActivity(true);
+        ReflectionHelpers.setField(mActivity, "mWidgetHostController",
+            new com.termux.app.launcher.widget.LauncherWidgetHostController(mActivity));
+        buildWall();
+        ReflectionHelpers.callInstanceMethod(mActivity, "createWidgetPaneController");
+        assertNotNull(ReflectionHelpers.getField(mActivity, "mWidgetPaneController"));
     }
 
     /** A size written by launcherctl or the Assistant while the launcher is in front. */
@@ -558,8 +545,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         mActivity.setMouseMode(true);
         assertTrue(searchHost().raiseKeyboard());
         ReflectionHelpers.setField(running, "running", false);
-        ReflectionHelpers.callInstanceMethod(mActivity, "tearDownEmbeddedDisplayWindow",
-            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+        ReflectionHelpers.callInstanceMethod(mActivity, "tearDownEmbeddedDisplayWindow");
         assertTrue(mController.isHeadingUp());
     }
 
@@ -587,8 +573,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         com.termux.app.x11.DisplayTouchpadSeat seat = ReflectionHelpers.getField(mActivity, "mTouchpadSeat");
         assertNotNull(seat.touchpad());
         ReflectionHelpers.setField(running, "running", false);
-        ReflectionHelpers.callInstanceMethod(mActivity, "tearDownEmbeddedDisplayWindow",
-            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+        ReflectionHelpers.callInstanceMethod(mActivity, "tearDownEmbeddedDisplayWindow");
         assertNull(seat.touchpad());
         assertFalse("the keyboard is on its way down", mController.isHeadingUp());
     }
@@ -750,33 +735,12 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertEquals(KeyboardOwner.Memory.UP, ownerStore().read());
     }
 
-    /** v1's counterpart: the Terminal page brings it back, and no Home park is left behind. */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test
-    public void v1ColdStartOnHomeLeavesNoHomeParkAndTheTerminalBringsItBack() {
+    public void aColdStartInTerminalOnlyKeepsTheRestoredKeyboardState() {
         TermuxAppSharedPreferences preferences = prepareActivity(true);
-        preferences.setAppLauncherWidgetPaneEnabled(true);
-        preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_HOME);
-        ownerStore().write(KeyboardOwner.Memory.UP);
-
-        PaneWallController wall = buildWall();
-        wall.landOnColdStart(preferences.getLauncherStartIn());
-        hostKeyboard(null);
-        assertFalse(mController.isVisible());
-        assertEquals(KeyboardOwner.Away.NONE, mController.owner().away());
-
-        wall.goTo(PageKind.TERMINAL, false);
-        assertTrue(mController.isVisible());
-        assertEquals(KeyboardOwner.Raiser.USER, mController.owner().owner());
-        assertEquals(KeyboardOwner.Memory.UP, ownerStore().read());
-    }
-
-    @Config(instrumentedPackages = {"com.termux.x11"})
-    @Test
-    public void coldStartOnTheTerminalKeepsTheRestoredKeyboardState() {
-        TermuxAppSharedPreferences preferences = prepareActivity(true);
-        preferences.setAppLauncherWidgetPaneEnabled(true);
-        preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        preferences.setUseAs(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.USE_AS_TERMINAL);
 
         PaneWallController wall = buildWall();
         wall.landOnColdStart(preferences.getLauncherStartIn());
@@ -798,8 +762,8 @@ public class TermuxActivityInAppKeyboardGeometryTest {
     @Test
     public void liveHeightPreviewInvalidatesCachedKeyboardAndTerminalGeometry() {
         TermuxAppSharedPreferences preferences = prepareActivity(true);
-        preferences.setAppLauncherWidgetPaneEnabled(true);
-        preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        preferences.setUseAs(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.USE_AS_TERMINAL);
         buildWall().landOnColdStart(preferences.getLauncherStartIn());
         hostKeyboard(null);
         float initialMarginScale = mActivity.getPreferences().getInAppKeyboardKeyMarginScale();

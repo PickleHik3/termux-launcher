@@ -133,21 +133,6 @@ public class CameraHoleGeometryTest {
             CameraHoleGeometry.split(box, 250, 21, 1059, 105, big).kind);
     }
 
-    @Test public void thePaneTopGapIsInThePanesOwnPixels() {
-        int[] box = auto(510, 30, 570, 90);
-        int[] gap = new int[2];
-        assertTrue(CameraHoleGeometry.paneTopGap(box, 0, 0, W, gap));
-        assertArrayEquals(new int[] {499, 581}, gap);
-        // The right half of a vertical split, 540..1080: the gap starts at its own 0.
-        assertTrue(CameraHoleGeometry.paneTopGap(box, 540, 0, W, gap));
-        assertArrayEquals(new int[] {0, 41}, gap);
-        // Beside it, below it, or without a box: none.
-        assertFalse(CameraHoleGeometry.paneTopGap(box, 0, 0, 400, gap));
-        assertFalse(CameraHoleGeometry.paneTopGap(box, 0, 90, W, gap));
-        assertFalse(CameraHoleGeometry.paneTopGap(null, 0, 0, W, gap));
-        assertArrayEquals(new int[] {0, 0}, gap);
-    }
-
     /**
      * The old Custom (a centre and a width, no margin) as the new nudges, within a pixel: the
      * migration the activity runs, from {@link CameraHoleGeometry#migrateScalePct} and

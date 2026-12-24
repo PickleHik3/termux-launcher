@@ -7,10 +7,6 @@
     <string name="app_drawer_corner_reset_order">Redefinir ordem</string>
     <string name="app_drawer_corner_grid_size">Tamanho da grade</string>
     <string name="pane_controls_wallpaper_style">Aparência</string>
-    <string name="pane_controls_auto_tiling_on_title">Organização automática ligada</string>
-    <string name="pane_controls_auto_tiling_on_sub">Os novos painéis se organizam sozinhos</string>
-    <string name="pane_controls_auto_tiling_off_title">Organização automática desligada</string>
-    <string name="pane_controls_auto_tiling_off_sub">Divida e ajuste os painéis você mesmo</string>
     <string name="pane_controls_open_settings">Abrir configurações</string>
     <string name="pane_controls_turn_display_on">Ligar o display</string>
     <string name="pane_controls_turn_display_off">Desligar o display</string>

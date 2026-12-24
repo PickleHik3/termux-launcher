@@ -4,19 +4,15 @@ import androidx.annotation.NonNull;
 
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
-import com.termux.app.place.PlaceLayout.KeyboardMode;
 
 /**
  * When an open keyboard floats over the place instead of shrinking it, and what that does to the
  * geometry underneath.
  *
- * <p>Two places are floated over. The Linux display draws a screen of its own, at a size the guest
- * chose, and has nothing to reflow — taking room away from it scales the whole picture rather than
- * giving the keyboard somewhere to go; it is the one place where this is a choice. The home place
- * is a fixed field of cells, and every widget in it is laid out against that field: a keyboard that
- * took room from it would move and re-cut every widget on the way in and again on the way out, so
- * it always floats there, whatever is stored. Everywhere else the content is text that wants the
- * room, so the keyboard takes it, and a stored overlay is ignored rather than obeyed.
+ * <p>Home is floated over. It is a fixed field of cells, and every widget in it is laid out against
+ * that field: a keyboard that took room from it would move and re-cut every widget on the way in and
+ * again on the way out. Everywhere else the content is text that wants the room, so the keyboard
+ * takes it.
  *
  * <p>A floating keyboard is the exception on every place, the terminal included: it is a frame the
  * user has moved somewhere of their own choosing, so it is over the content by definition and
@@ -30,59 +26,12 @@ public final class KeyboardOverlayPolicy {
 
     /** Whether an open keyboard floats over the place on screen rather than shrinking it. */
     public static boolean overlays(@NonNull PageKind place, @NonNull PlaceLayout layout) {
-        if (layout.keyboardForm == KeyboardForm.FLOATING) return true;
-        if (place == PageKind.HOME) return true;
-        return place == PageKind.DISPLAY && layout.keyboardMode == KeyboardMode.OVERLAY;
-    }
-
-    /**
-     * The place a keyboard question is asked of, derived from what is in front now: the display's
-     * place is the Terminal with a display window in front of it, so a committed
-     * {@link PageKind#DISPLAY} stands only while that window is the one in front. Whatever
-     * left it unrecorded (a window closed, another window brought forward, the display gone), the
-     * answer is the terminal's again, and the stored Overlay/Resize choice, which is the display's
-     * alone, is not read. Only a stale display is demoted: arriving at one is the settle's to
-     * commit, never a pass mid-slide.
-     */
-    @NonNull
-    public static PageKind keyboardPlace(@NonNull PageKind committed,
-                                             boolean displayWindowInFront) {
-        return committed == PageKind.DISPLAY && !displayWindowInFront
-            ? PageKind.TERMINAL : committed;
-    }
-
-    /** {@link #overlays(PageKind, PlaceLayout)} for the place {@link #keyboardPlace} derives. */
-    public static boolean overlays(@NonNull PageKind committed, boolean displayWindowInFront,
-                                   @NonNull PlaceLayout layout) {
-        return overlays(keyboardPlace(committed, displayWindowInFront), layout);
-    }
-
-    /** Read once: {@code Element.values()} copies its array on every call. */
-    private static final Element[] ELEMENTS = Element.values();
-
-    /**
-     * Whether the content behind an overlaying keyboard's bed runs under the whole of it, top to
-     * bottom: true while no band stands over the keyboard along the bottom. The bands over it
-     * take their room at rest, below the content, and the keyboard rises from the top of them, so
-     * the strip of bed in front of their rest room has the wallpaper behind it, not the content.
-     * Bands standing under the keyboard stay under its bed and leave the content reaching it.
-     * Allocates nothing: asked on every keyboard material pass.
-     */
-    public static boolean contentUnderWholeBed(@NonNull PlaceLayout layout) {
-        for (Element element : ELEMENTS) {
-            if (EdgeStackPolicy.claimsBand(layout, element)
-                && EdgeStackPolicy.edgeOf(layout, element) == PlaceLayout.Edge.BOTTOM
-                && !EdgeStackPolicy.standsUnderKeyboard(layout, element))
-                return false;
-        }
-        return true;
+        return layout.keyboardForm == KeyboardForm.FLOATING || place == PageKind.HOME;
     }
 
     /**
      * Whether a move from {@code from} to {@code to} changes whether the keyboard floats, and so
-     * the room the content keeps: the pass that settles the move has to lay the content out again
-     * even when no slide held it, as when the display window goes off the Terminal and a
-     * terminal window takes its place.
+     * the room the content keeps: the pass that settles the move has to lay the content out again.
      */
     public static boolean changesBetween(@NonNull PageKind from, @NonNull PageKind to,
                                          @NonNull PlaceLayout layout) {

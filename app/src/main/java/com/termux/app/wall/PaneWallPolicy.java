@@ -93,37 +93,9 @@ public final class PaneWallPolicy {
             || page == PageKind.ASSISTANT || page == PageKind.LINUX;
     }
 
-    /**
-     * Whether a drag the wall claimed gives {@code page} the border's weight: the sink under the
-     * finger and, under Slide, the plank's tip ({@link PageSink}). A press on a border or its hold
-     * does. A swipe that sets off from the page's body or seam band ({@code fromBody}) does not
-     * on the AI page, which pages as a Home page's grid does, so a Home page's plain swipe and
-     * the AI page's are one motion from the finger to the settle.
-     */
-    public static boolean claimWeighsPage(@Nullable PageKind page, boolean fromBody) {
-        return !(fromBody && page == PageKind.ASSISTANT);
-    }
-
     /** Whether {@code page} is a Home page. */
     public static boolean isHomePlace(@Nullable PageKind page) {
         return page == PageKind.HOME;
-    }
-
-    /**
-     * Whether a sideways swipe on the page's own content pages the wall: a terminal window's text
-     * where the terminal gives the swipe away ({@code terminalGivesAway}), and the Assistant page
-     * anywhere its view does not keep it for a sideways scroller ({@code assistantGivesAway}),
-     * and a Display page anywhere while no display runs on it ({@code displayRunning} false).
-     * Home pages page by their own plain swipe, and a running display's picture takes every touch:
-     * it pages only by its border.
-     */
-    public static boolean bodySwipePages(@NonNull PageKind page, boolean terminalGivesAway,
-                                         boolean assistantGivesAway, boolean displayRunning) {
-        if (page == PageKind.TERMINAL) return terminalGivesAway;
-        if (page == PageKind.ASSISTANT) return assistantGivesAway;
-        if (page == PageKind.DISPLAY) return !displayRunning;
-        // A Linux window's picture takes every touch: it pages only by its border.
-        return false;
     }
 
     /** The Assistant page's pane stands this far in from the wall's top and bottom (sheet 01: bottom gap 8). */
@@ -136,50 +108,22 @@ public final class PaneWallPolicy {
     }
 
     /**
-     * How far {@code page} stands in from the wall's edge on one side, in px, from the terminal
-     * page's margin there ({@code terminalMarginPx}, the chrome shape's opening plus the terminal
-     * border's own air) and that air ({@code terminalFrameAirPx}). A terminal window keeps its
-     * whole margin. The display window's card stands at the opening itself, the margin less the
-     * air: the wall asks for it as a page it does not know ({@code null}). A Home page
-     * has no frame, so it stands at none: it reaches the wall's
-     * edge and its content keeps Home's Margin as its own rim, the widget grid's, which makes the
-     * air from the screen's edge to the first cell exactly one Margin, as the dock's cards and the
-     * Home floats' room have it. Standing it in the opening as well had the grid's rim inside the
-     * opening's Margin: two Margins of air, and the caps worked out on a grid a Margin narrower.
-     * {@code null} is a page the wall does not know, kept at the opening: the display window's.
-     */
-    public static int pageInsetPx(@Nullable PageKind page, int terminalMarginPx,
-                                  int terminalFrameAirPx) {
-        if (page == PageKind.TERMINAL) return terminalMarginPx;
-        if (page == homePage()) return 0;
-        return Math.max(0, terminalMarginPx - Math.max(0, terminalFrameAirPx));
-    }
-
-    /**
-     * {@link #pageInsetPx(PageKind, int, int)} with the Assistant page's own pane: on the sides it
-     * stands where Home 1's widget cards do, the Margin (the Terminal's, the one every place wears)
-     * and a widget cell's gutter in, so a slide between the two moves no edge; at the top and
-     * bottom {@link #ASSISTANT_END_INSET_DP} (sheet 01: bottom gap 8). The one owner of that
-     * geometry; the page's view adds no margins of its own.
+     * How far {@code page} stands in from the wall's edge on one side, in px, with the Margin
+     * {@code marginPx} there. A Home page has no frame, so it stands at none: it reaches the wall's
+     * edge and its content keeps Home's Margin as its own rim, the widget grid's. The AI page's pane
+     * stands on the sides where Home 1's widget cards do, the Margin and a widget cell's gutter in,
+     * so a slide between the two moves no edge, and at the top and bottom {@link
+     * #ASSISTANT_END_INSET_DP} in; its view adds no margins of its own. Anything else keeps the
+     * whole Margin.
      *
      * @param side true for the left and right edges, false for the top and bottom
      */
-    public static int pageInsetPx(@Nullable PageKind page, int terminalMarginPx,
-                                  int terminalFrameAirPx, boolean side, float density) {
-        if (page == PageKind.ASSISTANT) {
-            if (side) return assistantCardInsetPx(terminalMarginPx, terminalFrameAirPx, density);
-            return Math.round(ASSISTANT_END_INSET_DP * density);
-        }
-        return pageInsetPx(page, terminalMarginPx, terminalFrameAirPx);
-    }
-
-    /**
-     * Where a Home widget card's edge stands from the wall's edge, px: the Margin, the widget grid's
-     * rim, and a cell's gutter. The AI page's card stands there too.
-     */
-    static int assistantCardInsetPx(int terminalMarginPx, int terminalFrameAirPx, float density) {
-        return pageInsetPx(PageKind.TERMINAL, terminalMarginPx, terminalFrameAirPx)
-            + WidgetGridMetrics.cellGutterPx(density);
+    public static int pageInsetPx(@Nullable PageKind page, int marginPx, boolean side,
+                                  float density) {
+        if (page == PageKind.HOME) return 0;
+        if (page != PageKind.ASSISTANT) return marginPx;
+        return side ? marginPx + WidgetGridMetrics.cellGutterPx(density)
+            : Math.round(ASSISTANT_END_INSET_DP * density);
     }
 
     /**
@@ -369,36 +313,6 @@ public final class PaneWallPolicy {
     }
 
     /**
-     * Whether a page whose own alpha is {@code pageAlpha}, as the wall last placed it, is being
-     * faded rather than only moved: posed by a transition that fades it (Stack, Depth, Fade), or
-     * parked off screen at 0. Its outline then goes with its fade instead of ahead of it.
-     */
-    public static boolean fadesWithPage(float pageAlpha) {
-        return pageAlpha < 1f;
-    }
-
-    /**
-     * How much of the terminal page's rims show, which its panes draw inside the page: the wall's
-     * outline fade ({@link #outlineAlpha}) while the page only moves, so two outlines never show
-     * side by side; all of them while the transition fades the page ({@link #fadesWithPage}),
-     * since they then fade with the page, as its text and its glass do. Faded on the outline's
-     * curve instead, the rims were gone a few percent into the way while the rest of the pane
-     * was still on screen, and came back only on the last few percent of an arrival.
-     */
-    public static float terminalRimAlpha(float outlineAlpha, float pageAlpha) {
-        return fadesWithPage(pageAlpha) ? 1f : outlineAlpha;
-    }
-
-    /**
-     * The same for the terminal's frame line, laid over the wall rather than drawn in the page:
-     * {@link #pageOutlineAlpha} while the page only moves, and the page's own alpha while the
-     * transition fades it, so the glass edge and what it frames come and go together.
-     */
-    public static float terminalFrameLineAlpha(float pageOutlineAlpha, float pageAlpha) {
-        return fadesWithPage(pageAlpha) ? Math.max(0f, pageAlpha) : pageOutlineAlpha;
-    }
-
-    /**
      * Whether the wall standing {@code offsetPx} from {@code current}'s rest shows two places: a
      * drag into a line's outer edge shows the page alone, resisting, and its outline stays.
      */
@@ -416,40 +330,4 @@ public final class PaneWallPolicy {
         return "home".equals(value) || "widgets".equals(value);
     }
 
-    /**
-     * Resolves the {@code page=} argument of {@code wall.go}, or null when it names nothing.
-     * {@code display} names a window, not a page: the activity opens or brings in the display
-     * window for it before asking here.
-     */
-    @Nullable
-    public static PageKind parsePage(@NonNull List<PageKind> pages,
-                                         @NonNull PageKind current, @Nullable String name) {
-        if (name == null) return null;
-        String value = name.trim().toLowerCase(java.util.Locale.ROOT);
-        switch (value) {
-            case "left":
-                return neighbour(pages, current, -1);
-            case "right":
-                return neighbour(pages, current, 1);
-            case "home":
-            case "widgets":
-                return pages.contains(PageKind.HOME) ? PageKind.HOME : null;
-            case "workspace":
-            case "terminal":
-                return pages.contains(PageKind.TERMINAL) ? PageKind.TERMINAL : null;
-            default:
-                return null;
-        }
-    }
-
-    /**
-     * The settle of a released drag that stepped to the next window: the arriving page from
-     * {@code fromPx} beside its rest, starting at the wall's speed at the release (clamped, see
-     * {@link SettleSpring#page}), so the release is one continuous motion. Land it with
-     * {@code durationMs(SettleSpring.PAGE_REST_PX)}.
-     */
-    public static SettleSpring innerStepSettle(float fromPx, float releaseVelocityPxPerSec,
-                                               float springTime) {
-        return SettleSpring.page(fromPx, releaseVelocityPxPerSec, springTime);
-    }
 }

@@ -91,7 +91,7 @@ public final class KeyboardRoom {
             // While the wall travels, the content keeps exactly the room it was committed with:
             // whatever the container grew by for the slide, the content reaches under it.
             if (in.travelHoldsContent) {
-                overlapPx = PlaceChromeTravel.heldOverlapPx(heightPx, bottomMarginPx,
+                overlapPx = KeyboardTravel.overlapPx(heightPx, bottomMarginPx,
                     in.heldReservationPx);
                 imeReachPx = 0;
             }

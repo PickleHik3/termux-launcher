@@ -35,19 +35,13 @@ public final class DisplayServer {
         /** Hand the Display window the reason the last Start died, or clear it with null. */
         void setStartFailure(@Nullable String reason);
         boolean hasDisplayWindow();
-        boolean isDisplayWindowInFront();
         /** Everything after the server's own teardown: the window, the row and the chrome. */
-        void onDisplayTornDown(boolean wasInFront);
+        void onDisplayTornDown();
         void onLinuxAppsRunningChanged(boolean running);
-        /** The display window, wall, still, bar, touchpad and environment told it runs or not. */
+        /** The display window, touchpad and environment told it runs or not. */
         void syncRunningChrome(boolean running);
-        /** The keyboard, its route and the row after a running change that kept the window. */
+        /** The keyboard and its route after a running change that kept the window. */
         void afterRunningChanged(boolean running);
-        /** Start in = Display: the cold start's landing finishes on the display window. */
-        void bringInFrontIfStartOnDisplayPending();
-        /** A stopped and not asked for display: the wall hears it and the bar is brought up. */
-        void onDisplayGone();
-        void onWindowsChanged(@NonNull List<X11WindowList.Window> windows, int active);
         @Nullable TermuxService service();
         @Nullable TermuxAppSharedPreferences preferences();
         boolean isActivityGone();
@@ -104,21 +98,8 @@ public final class DisplayServer {
         return controller;
     }
 
-    /**
-     * A display was asked for (the Display entry, a Linux app, {@code wall.display}) and has not
-     * come up yet: its window is on the row while it starts. Cleared when it runs — the running
-     * display holds the window from then on — and when the row leaves the window before it does.
-     */
-    public boolean isRequested() {
-        return requested;
-    }
-
     public void setRequested(boolean requested) {
         this.requested = requested;
-    }
-
-    public boolean ranThisLaunch() {
-        return ranThisLaunch;
     }
 
     @NonNull
@@ -205,14 +186,12 @@ public final class DisplayServer {
         }
         if (!running && !requested) {
             tearDown();
-            host.onDisplayGone();
             return;
         }
         host.syncRunningChrome(running);
         host.onLinuxAppsRunningChanged(running);
         syncWindowList(running);
         host.afterRunningChanged(running);
-        if (running) host.bringInFrontIfStartOnDisplayPending();
     }
 
     // ---- Window list ----------------------------------------------------------------------
@@ -241,7 +220,6 @@ public final class DisplayServer {
         }
         // A stop in progress is waiting for exactly this: the last app closing itself.
         if (stop != null) stop.onWindowsChanged(list.size());
-        host.onWindowsChanged(list, active);
     }
 
     // ---- Start ----------------------------------------------------------------------------
@@ -389,7 +367,6 @@ public final class DisplayServer {
      */
     public void tearDown() {
         if (!host.hasDisplayWindow()) return;
-        boolean wasInFront = host.isDisplayWindowInFront();
         requested = false;
         if (stop != null) {
             stop.abandon();
@@ -405,6 +382,6 @@ public final class DisplayServer {
             controller.destroy();
             controller = null;
         }
-        host.onDisplayTornDown(wasInFront);
+        host.onDisplayTornDown();
     }
 }

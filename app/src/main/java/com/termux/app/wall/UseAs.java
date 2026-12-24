@@ -126,14 +126,6 @@ public enum UseAs {
         return this == TERMINAL && place == PageKind.HOME ? null : place;
     }
 
-    /**
-     * Whether a switch to this mode with {@code onScreen} in front moves the wall: choosing
-     * Terminal only while on the Home page goes to the Terminal.
-     */
-    public boolean leaves(@Nullable PageKind onScreen) {
-        return this == TERMINAL && onScreen == PageKind.HOME;
-    }
-
     /** The line a door to something this mode took away logs: {@code "<door> hidden by terminal -> REST"}. */
     @NonNull
     public String doorLine(@NonNull String door) {

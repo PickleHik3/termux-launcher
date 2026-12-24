@@ -37,17 +37,6 @@ public final class TerminalNamePolicy {
     }
 
     @Nullable
-    public static String normalizeWindow(@Nullable CharSequence value) {
-        return normalize(value, WINDOW_MAX_CODE_POINTS);
-    }
-
-    /** A window's title from {@code window.open --title} or a restore: the same cap as {@link #normalizeWindow}. */
-    @Nullable
-    public static String normalizeWindowTitle(@Nullable CharSequence value) {
-        return normalizeWindow(value);
-    }
-
-    @Nullable
     public static String normalizePane(@Nullable CharSequence value) {
         return normalize(value, PANE_MAX_CODE_POINTS);
     }

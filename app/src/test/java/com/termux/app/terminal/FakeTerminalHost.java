@@ -49,7 +49,6 @@ class FakeTerminalHost implements TerminalHost {
         return tilingFloats;
     }
 
-
     /** Every host method the client under test called, in order, by name. */
     final List<String> calls = new ArrayList<>();
 
@@ -76,8 +75,6 @@ class FakeTerminalHost implements TerminalHost {
     // Activity state
     boolean alive = true;
     boolean visible = true;
-    /** Whether the wall lets the terminal place be seen; false means another place is at rest. */
-    boolean terminalPlaceOnScreen = true;
     boolean splitPanesEnabled = true;
     boolean activityRecreated;
     boolean onResumeAfterOnCreate;
@@ -122,8 +119,6 @@ class FakeTerminalHost implements TerminalHost {
     boolean promptCurrentWindowRenameResult = true;
     boolean promptCurrentSessionRenameResult = true;
     boolean beginTerminalRenameResult = true;
-    int windowCount = 2;
-    int windowIndex = 0;
     @Nullable String sessionName = "session";
     @Nullable String windowName = "window";
     @Nullable String browserSessionName = "browser";
@@ -204,15 +199,6 @@ class FakeTerminalHost implements TerminalHost {
 
         @Override @Nullable public TerminalSession currentTabPrimary() {
             return currentTabPrimary;
-        }
-
-        @Override public int currentNumber() {
-            return currentNumber;
-        }
-
-        @Override public int numberOf(@Nullable TerminalSession shell) {
-            Integer number = numbers.get(shell);
-            return number == null ? 0 : number;
         }
 
         @Override @Nullable public String nameOf(@Nullable TerminalSession shell) {
@@ -501,10 +487,6 @@ class FakeTerminalHost implements TerminalHost {
         return visible;
     }
 
-    @Override public boolean isTerminalPlaceOnScreen() {
-        return terminalPlaceOnScreen;
-    }
-
     @Override public void showTerminalActionHint(@NonNull String toolName) {
         record("showTerminalActionHint");
         lastActionHint = toolName;
@@ -527,21 +509,15 @@ class FakeTerminalHost implements TerminalHost {
         return null;
     }
 
-
-
     @Override public boolean goToWallPage(@NonNull String page) {
         record("goToWallPage");
         lastWallPage = page;
         return goToWallPageResult;
     }
 
-
     @Override @Nullable public String activePaneLayoutPolicy() {
         return layoutPolicy;
     }
-
-
-
 
     // --- Shells ---
 
@@ -589,18 +565,6 @@ class FakeTerminalHost implements TerminalHost {
         return true;
     }
 
-    @Override public void captureTerminalDeparture() {
-        record("captureTerminalDeparture");
-    }
-
-    @Override public void animateSessionArrival(int direction) {
-        record("animateSessionArrival");
-    }
-
-    @Override public void animateSessionLifecycleArrival(int direction) {
-        record("animateSessionLifecycleArrival");
-    }
-
     @Override public boolean resetCurrentSession() {
         record("resetCurrentSession");
         return resetCurrentSessionResult;
@@ -609,8 +573,6 @@ class FakeTerminalHost implements TerminalHost {
     @Override public void toggleOverview() {
         record("toggleOverview");
     }
-
-
 
     @Override public void createNewWindow() {
         record("createNewWindow");
@@ -633,16 +595,6 @@ class FakeTerminalHost implements TerminalHost {
         return toolName.equals(tilingTakes) || tilingAlsoTakes.contains(toolName);
     }
 
-
-    @Override public int currentWindowCount() {
-        return windowCount;
-    }
-
-    @Override public int currentWindowIndex() {
-        return windowIndex;
-    }
-
-
     @Override public boolean beginTerminalRename(@NonNull TerminalRenameTarget target) {
         record("beginTerminalRename");
         return beginTerminalRenameResult;
@@ -663,8 +615,6 @@ class FakeTerminalHost implements TerminalHost {
         lastDeletedWorkspaceName = name;
         if (workspaceFailure != null) throw workspaceFailure;
     }
-
-
 
     // --- Appearance ---
 

@@ -1,8 +1,5 @@
 package com.termux.app.wall;
 
-import androidx.annotation.NonNull;
-import com.termux.app.page.PageKind;
-
 /**
  * Where the wallpaper sits under the wall: the parallax's geometry, pure and tested.
  *
@@ -53,70 +50,12 @@ public final class WallParallax {
     }
 
     /**
-     * How many pages the row has: the Home pages (at least one), then the windows, the display
-     * window counted among them while it is on the row.
+     * The row position while Home's own swipe turns its page: the page at {@code arrivalAt} stands
+     * {@code shiftFraction} of a page width off its rest (positive to the right, as a translation),
+     * having come from the neighbour on that side.
      */
-    public static int rowCount(int homeCount, int windowCount) {
-        return Math.max(1, homeCount) + Math.max(0, windowCount);
-    }
-
-    /**
-     * Where a page sits in the row, counting from 0: Home page {@code index} is {@code index},
-     * and window {@code index} — the display window by its place in the row — comes after every
-     * Home page. An index past its kind's end is held at the kind's last page.
-     */
-    public static int rowIndex(@NonNull PageKind kind, int index, int homeCount,
-                               int windowCount) {
-        int homes = Math.max(1, homeCount);
-        int windows = Math.max(0, windowCount);
-        switch (kind) {
-            case HOME:
-                return clamp(index, 0, homes - 1);
-            case TERMINAL:
-            default:
-                return homes + clamp(index, 0, Math.max(0, windows - 1));
-        }
-    }
-
-    /**
-     * {@link #rowCount} read off the page list, whatever its order: one entry per stop
-     * ({@link WallPages#stops}), at least 1.
-     */
-    public static int rowCount(@NonNull WallPages pages, int windowCount) {
-        return Math.max(1, pages.stops(windowCount).size());
-    }
-
-    /**
-     * {@link #rowIndex} read off the page list, whatever its order: the stop's place among
-     * {@link WallPages#stops}, held at the ends. For [Home...][Terminal] it equals the Home-first
-     * arithmetic above.
-     */
-    public static int rowIndex(@NonNull WallPages pages, @NonNull WallPages.Stop stop,
-                               int windowCount) {
-        int count = rowCount(pages, windowCount);
-        return clamp(pages.indexOf(stop, windowCount), 0, count - 1);
-    }
-
-    /** {@link #innerPosition}'s departure when it is simply the page next door. */
-    public static final int ADJACENT = -1;
-
-    /**
-     * The row position while a page slides in inside its own stretch of the row: a Home page
-     * turned by Home's swipe, a window brought in by the border drag or the window bar. The page
-     * at {@code arrivalAt} stands {@code shiftFraction} of a page width off its rest (positive
-     * to the right, as a translation); the travel left over is that fraction of the way from the
-     * page it left, {@code departureAt}. A jump of several windows from the bar therefore pans
-     * over all of them on the arrival's own curve rather than snapping the rest of the way.
-     *
-     * @param departureAt the page the slide left, or {@link #ADJACENT} for the neighbour on the
-     *                    side the page comes in from: a shift to the right came from the left
-     */
-    public static float innerPosition(int arrivalAt, float shiftFraction, int departureAt) {
-        if (shiftFraction == 0f) return arrivalAt;
-        int from = departureAt == ADJACENT
-            ? arrivalAt - (shiftFraction > 0f ? 1 : -1) : departureAt;
-        float left = Math.min(1f, Math.abs(shiftFraction));
-        return arrivalAt + (from - arrivalAt) * left;
+    public static float innerPosition(float arrivalAt, float shiftFraction) {
+        return arrivalAt - Math.max(-1f, Math.min(1f, shiftFraction));
     }
 
     /**
@@ -188,7 +127,4 @@ public final class WallParallax {
         return Math.max(0f, Math.min(sparePx, livePx + gapPx * left));
     }
 
-    private static int clamp(int value, int low, int high) {
-        return Math.max(low, Math.min(high, value));
-    }
 }

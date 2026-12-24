@@ -3,7 +3,6 @@ package com.termux.app.wall;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import com.termux.app.page.PageKind;
 
@@ -23,8 +22,6 @@ public final class PageOverviewPages {
         void removeHomePage(int id);
         /** Writes a choice of Home that is Start in's ({@link StartInPolicy#choose}). */
         void applyStartIn(@NonNull StartInPolicy.Choice choice);
-        /** The name of the Linux app {@code binding} names, as the catalog read it; null when unknown. */
-        @Nullable String displayAppName(@NonNull String binding);
         /** The page a new page goes after: the page the wall stands on (-1 when there is none). */
         int pageAfterCurrent();
         /** The catalog and the bound Display pages' cards are read again. */
