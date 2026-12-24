@@ -245,6 +245,28 @@ public class LinuxWindowsControllerFixedPaneTest {
     }
 
     /**
+     * GTK 3 draws at the scale of whichever window was told one last, so beside a window at 3 a shrunk
+     * app's frame is three times its view: it must still fit the longest frame the host shows whole.
+     */
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    public void aShrunkAppsFrameStaysWholeBesideAWindowAtABiggerScale() throws Exception {
+        FrameLayout wide = splitTileOf(7L);
+        textureCame(wide.getChildAt(0));
+        float beside = (Float) lastConfigure(7L)[3];
+        assertTrue("the other window draws bigger: " + beside, beside > 2f);
+
+        callback.onWindowLeastSize(6L, 701, 493);
+        FrameLayout slot = splitTileOf(6L);
+        layOut(frame, 200);
+        FrameLayout.LayoutParams lp = lp(slot);
+        assertEquals(701, lp.width);
+        assertTrue("cut: " + lp.height, lp.height * Math.ceil(beside) <= ILinuxWindows.MAX_FRAME_SIDE);
+        View v = slot.getChildAt(0);
+        assertEquals("in its true shape", v.getScaleX(), v.getScaleY(), 0f);
+    }
+
+    /**
      * gtk3-demo --run=entry_buffer on pong (12-04): the dialog of a window already in a tile is
      * drawn over it at its own size, centred, told to draw (the host draws only a visible window;
      * the Linux page is not in front under the tiling desktop) and takes touches.

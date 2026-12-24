@@ -1090,6 +1090,15 @@ public final class WaylandAppRunner {
     }
 
     /**
+     * The app a window of process {@code clientPid} belongs to, as {@link #appFor} will say once the
+     * window is matched; null when no launch had that process. Main thread.
+     */
+    @Nullable
+    public String appOfProcess(int clientPid) {
+        return matcher.keyByPid(clientPid);
+    }
+
+    /**
      * The scale chosen on the rail for window {@code windowId} when it has no app to store it
      * for ({@link #appFor} null), kept while the window is open; 0 when none. Main thread.
      */

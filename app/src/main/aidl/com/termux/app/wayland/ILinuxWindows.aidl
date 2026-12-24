@@ -58,6 +58,9 @@ oneway interface ILinuxWindows {
     /** Pointers one touch() call carries; more are dropped. */
     const int MAX_TOUCH_POINTERS = 10;
 
+    /** The longest side, in px, of a frame the host puts in a window's Surface; a longer one is cut. */
+    const int MAX_FRAME_SIDE = 4096;
+
     // Pointer actions.
     /** x, y: position in view pixels. */
     const int POINTER_MOTION = 0;

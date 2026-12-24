@@ -613,6 +613,11 @@ impl Toplevel {
         self.class
     }
 
+    /// `own` cut to `view` as far as the client can draw itself (`geometry::kept_size`), in its own units.
+    pub fn kept_size(&self, own: (i32, i32), view: (i32, i32)) -> (i32, i32) {
+        crate::geometry::kept_size(own, view, self.shell.size_limits().0)
+    }
+
     /// The size the client last gave itself (xdg window geometry, logical; X11 geometry, px),
     /// or None while it has none. A non-Main window keeps it when the pane changes.
     fn own_size(&self) -> Option<(i32, i32)> {
@@ -1541,8 +1546,8 @@ impl State {
         t.scale = scale;
         let activated = self.focused == Some(t.id);
         let size = if t.shell.is_x11() { (width, height) } else { logical_size((width, height), scale) };
-        // Only a Main window is told the pane; the others keep their own size, cut to the pane.
-        let own = if t.class == WindowClass::Main { Some(size) } else { t.own_size().map(|o| (o.0.min(size.0), o.1.min(size.1))) };
+        // Only a Main window is told the pane; the others keep their own size, cut to the pane as far as they can be.
+        let own = if t.class == WindowClass::Main { Some(size) } else { t.own_size().map(|o| t.kept_size(o, size)) };
         t.shell.configure(own, size, activated);
         if scale_changed {
             self.apply_scale(i);

@@ -240,6 +240,11 @@ public final class LinuxWindowsController implements WallLinux {
             return (flags & ILinuxWindows.WINDOW_X11) == 0;
         }
 
+        /** The whole scale the host's output takes from this window when it was the last told one. */
+        int outputFactor() {
+            return scales() ? Math.max(1, (int) Math.ceil(sentScale)) : 1;
+        }
+
         /**
          * A Wayland desktop's window, by its launch tag ({@link WaylandAppRunner#isWaylandDesktopWindow}).
          * Asked late rather than at creation: the runner matches the window to its launch in its
@@ -1078,7 +1083,7 @@ public final class LinuxWindowsController implements WallLinux {
         boolean wasDesktop = WaylandDesktopServer.isRootfulTitle(w.title);
         w.title = title == null ? "" : title;
         // A title that names the window a desktop late changes the scale it is configured at.
-        if (wasDesktop != WaylandDesktopServer.isRootfulTitle(w.title)) reconfigure(w);
+        if (wasDesktop != WaylandDesktopServer.isRootfulTitle(w.title)) rescale(w);
         boolean appChanged = !w.appId.equals(appId == null ? "" : appId);
         w.appId = appId == null ? "" : appId;
         boolean sized = w.width != width || w.height != height;
@@ -1626,7 +1631,7 @@ public final class LinuxWindowsController implements WallLinux {
         fitSize[1] = slotH;
         if (least != null) {
             float px = w.scales() ? fitScale(w, scale(w, slotW), slotW, slotH) : 1f;
-            show = LinuxWindowRow.fitFrame(slotW, slotH, least[0] * px, least[1] * px, fitSize);
+            show = LinuxWindowRow.fitFrame(slotW, slotH, least[0] * px, least[1] * px, largestSide(w), fitSize);
         }
         w.fitted = show != 1f;
         int lw = w.fitted ? fitSize[0] : FrameLayout.LayoutParams.MATCH_PARENT;
@@ -1640,6 +1645,18 @@ public final class LinuxWindowsController implements WallLinux {
         }
         if (v.getScaleX() != show) v.setScaleX(show);
         if (v.getScaleY() != show) v.setScaleY(show);
+    }
+
+    /**
+     * The longest side {@code w}'s view may have for its frame to come whole. A client that reads only
+     * the output's scale draws at that of whichever window was told one last (the host's
+     * {@code integer_scale_view}), so the largest any window was told counts.
+     */
+    private int largestSide(@NonNull Win w) {
+        if (!w.scales()) return ILinuxWindows.MAX_FRAME_SIDE;
+        int factor = 1;
+        for (int i = 0; i < windows.size(); i++) factor = Math.max(factor, windows.valueAt(i).outputFactor());
+        return ILinuxWindows.MAX_FRAME_SIDE / factor;
     }
 
     /** What {@code w}'s app says it cannot draw itself smaller than; null when it says nothing, and for a desktop, which takes any size. */
@@ -1661,9 +1678,13 @@ public final class LinuxWindowsController implements WallLinux {
      */
     public float leastWidthPx(long id) {
         Win w = windows.get(id);
-        int[] least = w == null || w.isFixed() ? null : leastOf(w);
+        int[] least = w == null ? null : leastOf(w);
         if (least == null) return 0f;
-        return w.scales() ? least[0] * scale(w, 1) : least[0];
+        if (!w.scales()) return least[0];
+        // A window opening now may not be matched to its app yet: its process says which it is.
+        WaylandAppRunner runner = WaylandAppRunner.shared(context);
+        String app = runner.appFor(id);
+        return least[0] * scale(w, 1, app == null ? runner.appOfProcess(w.clientPid) : app);
     }
 
     // ---- windows over the page in front -------------------------------------------------------
@@ -1962,9 +1983,13 @@ public final class LinuxWindowsController implements WallLinux {
 
     /** The scale {@code w} draws at: its app's Scale, the rail's stop kept for it, else the screen's. */
     private float scale(@NonNull Win w, int widthPx) {
-        float density = context.getResources().getDisplayMetrics().density;
         if (!w.scales()) return LinuxDisplayScale.current(context);
-        String app = WaylandAppRunner.shared(context).appFor(w.id);
+        return scale(w, widthPx, WaylandAppRunner.shared(context).appFor(w.id));
+    }
+
+    /** {@link #scale(Win, int)} of a window of app {@code app} (null: not known). */
+    private float scale(@NonNull Win w, int widthPx, @Nullable String app) {
+        float density = context.getResources().getDisplayMetrics().density;
         if (app != null) return LinuxDisplayScale.windowScale(appSettings().scale(app), density, widthPx);
         float kept = WaylandAppRunner.shared(context).windowScale(w.id);
         return kept > 0f ? kept : LinuxDisplayScale.windowScale(null, density, widthPx);
@@ -1978,7 +2003,10 @@ public final class LinuxWindowsController implements WallLinux {
         service.configure(w.id, width, height, scale);
         w.sentWidth = width;
         w.sentHeight = height;
+        int factor = w.outputFactor();
         w.sentScale = scale;
+        // How long another window's frame may be went with it (largestSide).
+        if (w.outputFactor() != factor) main.post(replaceAll);
     }
 
     /** The scale {@link #sendConfigure} tells the host for a window sent {@code width} px. */

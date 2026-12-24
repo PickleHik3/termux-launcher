@@ -149,7 +149,12 @@ An app tells the host the least size it can draw itself at (`xdg_toplevel.set_mi
 Placement keeps such an app out of a half it does not fit (`Windows.Metrics.withLeast`). In a tile that
 is smaller all the same, a Wayland app draws at a finer scale, down to 1 (`LinuxWindowRow.fitScale`);
 what is still missing, and all of it for an X11 app, is made up by a view laid out bigger than the
-tile and shown smaller, the same on both axes (`fitFrame`). An app that looks squeezed on one axis drew
+tile and shown smaller, the same on both axes (`fitFrame`). That view stays within the longest frame the
+host puts in a window (`MAX_FRAME_SIDE`), so in a very thin tile the app stands in the middle and does not
+fill it; `frame WxH is over the limit` in the log means it was cut all the same. The limit is met sooner
+when another window draws at 2 or 3, since GTK 3 follows the output's scale and that is the last window's
+told one. A dialog is cut to its parent's tile but not under its least size
+(`geometry::kept_size`). An app that looks squeezed on one axis drew
 itself bigger than it was told without saying it needs to.
 
 ## Own layers (ADR 0058)
