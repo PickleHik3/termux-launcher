@@ -169,15 +169,4 @@ final class SetupUi {
         page.addView(row, matchWrap(dp(context, topMarginDp)));
         return toggle;
     }
-
-    /** A title with a quiet explanation under it, nothing to tap. */
-    static void infoRow(@NonNull LinearLayout page, int titleRes, int detailRes, int topMarginDp) {
-        Context context = page.getContext();
-        TextView title = text(context, 15f, true, onSurface(page));
-        title.setText(titleRes);
-        page.addView(title, matchWrap(dp(context, topMarginDp)));
-        TextView detail = text(context, 13.5f, false, onSurfaceVariant(page));
-        detail.setText(detailRes);
-        page.addView(detail, matchWrap(dp(context, 1)));
-    }
 }

@@ -204,7 +204,6 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     Integer chromeGround;
     boolean dockHole;
 
-    @Override
     public int chromeGroundUnder(@NonNull android.graphics.Rect screenRect) {
         return chromeGround != null ? chromeGround : groundUnder(screenRect);
     }

@@ -201,11 +201,6 @@ final class WorkspaceReelDrawer {
         return mAlong;
     }
 
-    /** The cylinder's radius of the shape in front, design px. */
-    float radius() {
-        return mShape.radius;
-    }
-
     /**
      * The stations are the levels {@code first} to {@code first + count - 1}: Home at 0, a
      * Workspace at its number. Builds the numbers' text once per change, not per draw.

@@ -160,11 +160,6 @@ public final class TipCardView extends FrameLayout {
         return Math.max(Math.max(0, statusBarPx), Math.max(0, cutoutTopPx)) + Math.max(0, gapPx);
     }
 
-    /** Whether the card shows its × (for tests). */
-    boolean closeShown() {
-        return mClose.getVisibility() == VISIBLE;
-    }
-
     /** The card stands where its hint, the bar and the layer say; set only when that moved. */
     private void place() {
         Tip tip = mTip;

@@ -61,10 +61,6 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
         return viewRoot == null ? null : (T) viewRoot.findViewById(viewId);
     }
 
-    @NonNull @Override public View decorView() {
-        return viewRoot != null ? viewRoot.getRootView() : decor;
-    }
-
     @Nullable @Override public TermuxInAppKeyboard inAppKeyboard() {
         return null;
     }

@@ -47,6 +47,28 @@ public class X11GpuProbeTest {
         assertTrue(env, env.contains("export MESA_LOADER_DRIVER_OVERRIDE=zink\n"));
     }
 
+    /** {@code debug.tl.gpu}: nothing of the real chip may show through, or an Adreno phone cannot stand in for a Mali. */
+    @Test public void aPretendedChipReplacesTheRealOne() {
+        X11GpuProbe.Inputs in = new X11GpuProbe.Inputs();
+        in.eglVendor = "adreno";
+        in.vulkanVendor = "adreno";
+        in.kgsl = true;
+        in.kgslModel = "Adreno730v2";
+        in.glRenderer = "Adreno (TM) 730";
+        in.platform = "taro qcom";
+
+        X11GpuProbe.pretend(in, "");
+        assertEquals("Adreno 730", X11GpuProbe.evaluate(in).gpu);
+
+        X11GpuProbe.pretend(in, "Mali-G57");
+        X11GpuProbe.Result result = X11GpuProbe.evaluate(in);
+        assertEquals("Mali-G57", result.gpu);
+        assertEquals(Arrays.asList("virgl-angle", "vulkan-wrapper", "virgl", "software"), order(result));
+
+        X11GpuProbe.pretend(in, "Adreno (TM) 830");
+        assertEquals("turnip-zink", order(X11GpuProbe.evaluate(in)).get(0));
+    }
+
     /** virgl needs a helper alive in Termux, and the exports have to say so. */
     @Test public void theExportsNameTheHelperWhenTheProfileNeedsOne() {
         X11GpuProbe.Inputs in = new X11GpuProbe.Inputs();

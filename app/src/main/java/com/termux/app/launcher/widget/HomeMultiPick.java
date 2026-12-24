@@ -30,7 +30,7 @@ import java.util.Set;
  *   next pages, then onto new pages after the last.</li>
  *   <li>A drop on an app or folder makes or joins that folder when every item is an app that can
  *   join it ({@link #canMergeInto}); otherwise it lays out from that cell.</li>
- *   <li>A drop on the dock pins the apps in pick order ({@link #dockInsertOrder}); folders and
+ *   <li>A drop on the dock pins the apps in pick order; folders and
  *   widgets fly back.</li>
  *   <li>A dock pin tapped by another finger joins too ({@link #addFromDock}): it lays out as a
  *   one-cell app; on the dock it stays where it is; a stack holding one never merges.</li>
@@ -175,49 +175,6 @@ public final class HomeMultiPick {
             if (app == null || !seen.add(app.stableId())) return false;
         }
         return seen.size() <= HomeFolderPolicy.clampCapacity(capacity);
-    }
-
-    /**
-     * The folder a release over {@code target} makes when {@link #canMergeInto} allows it, under
-     * the target's key in its cell: onto an app icon, the picked apps in pick order then the
-     * target, named after the first picked as a single drop names it; onto a folder, the picked
-     * apps join at the end. Null when it does not merge.
-     */
-    @Nullable
-    public LauncherWidgetRecord mergedFolder(@Nullable LauncherWidgetRecord target, int capacity,
-                                             @NonNull String fallbackName) {
-        if (!canMergeInto(target, capacity)) return null;
-        List<LauncherWidgetRecord.FolderApp> picked = new ArrayList<>();
-        for (Item item : items) {
-            LauncherWidgetRecord.FolderApp app = HomeFolderPolicy.entryOf(item.origin);
-            if (app == null) return null;
-            picked.add(app);
-        }
-        if (target.isFolder()) {
-            List<LauncherWidgetRecord.FolderApp> apps = new ArrayList<>(target.folderApps());
-            apps.addAll(picked);
-            return target.withFolder(target.folderName(), apps);
-        }
-        LauncherWidgetRecord.FolderApp own = HomeFolderPolicy.entryOf(target);
-        if (own == null) return null;
-        picked.add(own);
-        return LauncherWidgetRecord.folder(target.appWidgetId,
-            HomeFolderPolicy.name(picked.get(0).label, fallbackName), picked, target.cell,
-            target.page);
-    }
-
-    /**
-     * The apps to pin on the dock, in the order to hand them to it: each is put down at the same
-     * slot, which pushes the one before it along, so the last picked goes first and the row reads
-     * in pick order. Folders and widgets are left out; they fly back.
-     */
-    @NonNull public List<Item> dockInsertOrder() {
-        ArrayList<Item> apps = new ArrayList<>();
-        for (int i = items.size() - 1; i >= 0; i--) {
-            LauncherWidgetRecord origin = items.get(i).origin;
-            if (origin.isApp() && origin.appRef() != null) apps.add(items.get(i));
-        }
-        return apps;
     }
 
     /**

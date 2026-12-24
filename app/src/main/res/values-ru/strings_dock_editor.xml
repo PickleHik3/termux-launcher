@@ -160,7 +160,6 @@
     <string name="dock_refusal_top_one_page">В верхнем ряду одна страница.</string>
     <string name="dock_refusal_too_big_for_top">Вверх подходит только ряд в одну строку на одной странице.</string>
     <string name="dock_refusal_button_twice">Эта кнопка уже есть на Dock.</string>
-    <string name="dock_things_height">Высота</string>
     <string name="dock_things_row">Ряд %1$d</string>
     <string name="dock_things_layout">Раскладка: %1$s</string>
     <string name="dock_things_form">Форма</string>

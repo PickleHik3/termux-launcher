@@ -67,11 +67,6 @@ final class AssistantDictation {
         return session != null;
     }
 
-    /** Whether the phone has a speech model the voice-typing setting can use. */
-    boolean hasSpeechModel() {
-        return TaiSpeechModels.resolveActive(context) != null;
-    }
-
     boolean hasPermission() {
         return ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
             == PackageManager.PERMISSION_GRANTED;

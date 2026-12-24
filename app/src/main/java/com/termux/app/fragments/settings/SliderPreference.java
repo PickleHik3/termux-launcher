@@ -88,14 +88,6 @@ public class SliderPreference extends Preference {
         notifyChanged();
     }
 
-    public int getMin() {
-        return mMin;
-    }
-
-    public int getMax() {
-        return mMax;
-    }
-
     /**
      * Unit text shown after the readout (for example {@code "dp"} or {@code " ms"}); only the
      * display changes, the persisted int is untouched. Null or empty clears it.
@@ -103,11 +95,6 @@ public class SliderPreference extends Preference {
     public void setValueSuffix(@Nullable String suffix) {
         mValueSuffix = suffix == null || suffix.isEmpty() ? null : suffix;
         notifyChanged();
-    }
-
-    @Nullable
-    public String getValueSuffix() {
-        return mValueSuffix;
     }
 
     /** The readout text for a value: the number plus the suffix, if any. */

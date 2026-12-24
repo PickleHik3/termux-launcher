@@ -59,7 +59,6 @@ public class EditModeStripTest {
         lookStore = looks;
         controller = new EditModeController(new TestHost() {
             @Override public void copyAsConfig(@NonNull String id) { copied.add(id); }
-            @Override public void openExtraKeys() { opened.add("keys"); }
             @Override public void openKeyboardStyle() { opened.add("style"); }
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
@@ -134,9 +133,6 @@ public class EditModeStripTest {
         @Override public void setReading(boolean on) { reading = on; }
         @NonNull @Override public String railSide() { return rail; }
         @Override public void setRailSide(@NonNull String side) { rail = side; }
-        @NonNull @Override public List<String> toolOptions(@NonNull String place) {
-            return java.util.Arrays.asList("keyboard", "split");
-        }
         @NonNull @Override public String tools(@NonNull String place) { return "keyboard,split"; }
         @Override public void setTools(@NonNull String place, @NonNull String tools) { }
     };
@@ -214,7 +210,7 @@ public class EditModeStripTest {
      * The Keyboard card's Keyboard style is a row with a chevron, as every way to another page is,
      * and all of it takes the tap (2026-12-23).
      */
-    @Test public void theKeyboardCardsStyleRowOpensThePageAndTheExtraKeysSwitchIsGone() {
+    @Test public void theKeyboardCardsStyleRowOpensThePage() {
         controller.open(Card.KEYBOARD);
         idle();
         TextView appearance = find(layer, label(com.termux.R.string.edit_mode_tab_appearance));
@@ -224,9 +220,6 @@ public class EditModeStripTest {
         View style = described(layer, label(com.termux.R.string.edit_mode_keyboard_style));
         assertTrue("the whole row is the action", style.isClickable() && style.getWidth() > layer.getWidth() * 3 / 4);
         assertNull("no text action", chip("Open"));
-        // The strip's switch and its pencil are gone: its keys are Dock buttons now.
-        assertNull(described(layer, label(com.termux.R.string.edit_mode_extra_keys)));
-        assertNull(described(layer, label(com.termux.R.string.edit_mode_edit_keys)));
 
         style.performClick();
         assertEquals(java.util.Arrays.asList("style"), opened);

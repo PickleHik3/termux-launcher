@@ -266,12 +266,6 @@ final class FakeTaiRuntimeLink implements TaiRuntimeLink {
 
     @NonNull
     @Override
-    public JSONObject status() throws JSONException {
-        return new JSONObject().put("ok", true);
-    }
-
-    @NonNull
-    @Override
     public RuntimeSnapshot runtimeStatus() {
         return new RuntimeSnapshot(runtimeState(), new JSONArray());
     }

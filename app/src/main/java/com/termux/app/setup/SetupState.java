@@ -52,9 +52,6 @@ final class SetupState {
         /** Opens one scene of what the launcher does. */
         void show(@NonNull FlowScene scene);
 
-        /** Goes on to the next step. */
-        void next();
-
         /** Whether there is a terminal yet: the installer's answer, asked each time. */
         @Nullable TerminalState terminal();
 

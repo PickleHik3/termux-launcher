@@ -778,10 +778,4 @@ public final class GuiAppsSetup {
     static String singleQuote(@NonNull String value) {
         return "'" + value.replace("'", "'\\''") + "'";
     }
-
-    /** Every starter app, in the order the screen lists them. */
-    @NonNull
-    public static List<StarterApp> starterApps() {
-        return Collections.unmodifiableList(Arrays.asList(StarterApp.values()));
-    }
 }

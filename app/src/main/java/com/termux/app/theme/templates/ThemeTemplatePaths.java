@@ -32,10 +32,6 @@ public final class ThemeTemplatePaths {
             mEnvironment.put("XDG_CACHE_HOME", home + "/.cache");
     }
 
-    public String home() {
-        return mHome;
-    }
-
     /** The raw manifest value as an absolute path. */
     public String expand(String raw) {
         if (raw == null) return null;

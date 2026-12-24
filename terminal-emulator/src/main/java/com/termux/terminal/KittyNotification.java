@@ -164,12 +164,6 @@ public final class KittyNotification {
         return mApplicationName;
     }
 
-    /** Icon names the program suggested. The terminal is free to ignore them. */
-    @NonNull
-    public List<String> getIconNames() {
-        return mIconNames;
-    }
-
     /** Free-form categories the program tagged it with, for filtering. */
     @NonNull
     public List<String> getTypes() {

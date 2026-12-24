@@ -65,14 +65,6 @@ public final class AppearanceEditorEntry {
             .putExtra(EXTRA_SHADER, com.termux.app.chrome.wallpaper.ShaderEditorRequest.encode(id, photoFlow));
     }
 
-    /** Opens edit mode on {@code card} from any context. */
-    public static void open(@NonNull Context context, @Nullable EditorCard card) {
-        Intent intent = intent(context, card, null);
-        if (!(context instanceof android.app.Activity))
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        context.startActivity(intent);
-    }
-
     /** The card an intent's section names, or null for none. */
     @Nullable
     public static EditorCard cardOf(@Nullable String section) {

@@ -21,9 +21,7 @@
     <string name="action_new_session_failsafe">Failsafe</string>
     <string name="title_max_terminals_reached">ターミナルの最大数に到達しました</string>
     <string name="msg_max_terminals_reached">既存のセッションを閉じてから新規セッションを作成してください。</string>
-    <string name="title_rename_session">セッション名を入力</string>
     <string name="action_rename_session_confirm">適用</string>
-    <string name="action_toggle_soft_keyboard">キーボード</string>
     <string name="action_select_url">URLを選択する</string>
     <string name="title_select_url_dialog">URLをタップしてコピー or 長押しで開く</string>
     <string name="msg_select_url_copied_to_clipboard">URLをクリップボードにコピーしました</string>
@@ -37,11 +35,8 @@
     <string name="msg_terminal_reset">ターミナルをリセット</string>
     <string name="action_kill_process">プロセスをキル(%d)</string>
     <string name="title_confirm_kill_process">セッションを閉じますか?</string>
-    <string name="action_set_background_image">セッション背景に画像を設定</string>
     <string name="action_style_terminal">Termux:Stylingを開く</string>
     <string name="action_open_settings">設定</string>
-    <string name="msg_generating_report">デバッグレポートを生成する</string>
-    <string name="msg_add_termux_debug_info">&TERMUX_APP_NAME; のデバッグ情報をレポートに含めますか?</string>
     <string name="notification_action_exit">終了</string>
     <string name="notification_action_wake_lock">スリープモードへ移行させない(wakelock)</string>
     <string name="notification_action_wake_unlock">wakelockを解除する</string>
@@ -56,17 +51,8 @@
     <string name="action_file_received_open_directory">ディレクトリを開く</string>
     <string name="error_termux_service_start_failed_general">TermuxServiceを開始出来ませんでした。logcatのエラーメッセージを確認してください。</string>
     <string name="title_activity_termux_settings">&TERMUX_APP_NAME; の設定</string>
-    <string name="termux_debugging_preferences_title">デバッグ</string>
     <string name="termux_log_level_title">ログレベルを変更</string>
-    <string name="termux_plugin_error_notifications_enabled_on">プラグインのエラーに関する通知を有効化しています。(デフォルト)</string>
     <string name="error_termux_service_start_failed_bg">バックグラウンドアプリ最適化機能の制限設定によって、TermuxServiceをバックグラウンドで開始できませんでした。</string>
-    <string name="termux_debugging_preferences_summary">デバッグ機能の設定</string>
-    <string name="termux_logging_header">ログ</string>
     <string name="error_run_command_service_invalid_intent_action">RunCommandServiceに対する無効なアクション: `%1$s`</string>
     <string name="error_run_command_service_invalid_execution_command_runner">RunCommandServiceに対する無効なコマンド: `%1$s`</string>
-    <string name="termux_plugin_error_notifications_enabled_title">プラグインのエラー通知</string>
-    <string name="termux_plugin_error_notifications_enabled_off">プラグインのエラーに関する通知を無効化しています。</string>
-    <string name="termux_crash_report_notifications_enabled_title">クラッシュリポート通知</string>
-    <string name="termux_crash_report_notifications_enabled_off">クラッシュリポートに関する通知を無効化しています。</string>
-    <string name="termux_crash_report_notifications_enabled_on">クラッシュリポートに関する通知の表示を有効化しています。(デフォルト)</string>
 </resources>

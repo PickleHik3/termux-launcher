@@ -77,11 +77,6 @@
         <item>Polvo de hadas</item>
         <item>Cometa</item>
     </string-array>
-    <string-array name="appearance_editor_tint_hue_entries">
-        <item>Primario</item>
-        <item>Secundario</item>
-        <item>Terciario</item>
-    </string-array>
     <string-array name="settings_terminal_retro_effect_entries">
         <item>Ninguno</item>
         <item>CRT</item>

@@ -4,8 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.dock.DockLayoutPolicy;
-import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
-import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.util.List;
 
@@ -61,13 +59,6 @@ public final class AppearanceLooks {
 
     // ------------------------------------------------------------------ the controls
 
-    /** Key spacing is the key margin scale, 0.0 to 8.0, in tenths. */
-    public static final int KEY_SPACING_MAX_TENTHS = 80;
-
-    /** The dock's visible app buttons. */
-    public static final int APP_ICONS_MIN = 3;
-    public static final int APP_ICONS_MAX = 10;
-
     /**
      * The Icon size slider's ends, {@code {min, max}} in dp: the smallest and largest pinned icon
      * the dock draws under the Style on a screen of this density, for a row that stands
@@ -104,30 +95,8 @@ public final class AppearanceLooks {
 
     // ------------------------------------------------------------------------------ the controls
 
-    /**
-     * The global Opacity and Grain, in percent (DECISIONS item 13). Their ranges are the ones the
-     * stored values already have (the material curves' clamp and the keyboard grain's ceiling),
-     * and cover every Look: Clear 10 / 4, Mist 60 / 8, Tint 46 / 14, Solid 100 / 0.
-     */
-    public static final int OPACITY_MAX = 100;
-    public static final int GRAIN_MAX = 100;
-
-    /**
-     * Tint is how much accent colour a surface mixes in, in percent: 0 the Look's own colour, 35
-     * the Material blend the Tint Look wears, 100 the accent's container.
-     */
-    public static final int TINT_MAX = 100;
-
     /** Blur is one value for every surface, in dp; Glass writes it ({@link GlassControls}). */
     public static final int BLUR_MAX_DP = 48;
-
-    /**
-     * Key corners runs to the key cap radius's own ceiling. It writes the radius alone: the old
-     * Keys slider also moved key opacity along the same curve, and read as a radius control with
-     * the wrong name (2026-10-01). Key opacity is the Look's.
-     */
-    public static final int KEY_CORNERS_MAX_DP =
-        Math.round(TERMUX_APP.MAX_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP);
 
     /** What Soft wallpaper adds: this much dim, and this much blur on the wallpaper itself. */
     public static final int SOFT_DIM = 25;
@@ -164,10 +133,6 @@ public final class AppearanceLooks {
     public static int marginDp(int value) {
         return clamp(value, 0, MARGIN_MAX_DP);
     }
-
-    /** Legibility's three segments, in order. */
-    private static final TerminalContrastLevel[] LEGIBILITY = {
-        TerminalContrastLevel.SOFTER, TerminalContrastLevel.DEFAULT, TerminalContrastLevel.HARDER};
 
     static int clamp(int value, int min, int max) {
         return Math.max(min, Math.min(max, value));

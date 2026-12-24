@@ -43,7 +43,6 @@ public class ReadingSlotTest {
     @Before public void setUp() {
         slot = new ReadingSlot(ApplicationProvider.getApplicationContext(), new ReadingSlot.Host() {
             @Override public boolean shown() { return shown; }
-            @NonNull @Override public ReadingKind remembered() { return remembered; }
             @Override public void remember(@NonNull ReadingKind kind) { remembered = kind; }
             @Override public boolean fahrenheit() { return false; }
             @Override public void samplerWanted(boolean wanted, boolean hw, boolean card, boolean listed) {

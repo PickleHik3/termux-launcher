@@ -1,12 +1,10 @@
 package com.termux.app.editmode;
 
-import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.things.ThingIds;
-
 
 /**
  * The doors into edit mode from outside the launcher's screen: Settings search
@@ -30,11 +28,6 @@ public final class EditModeDoor {
     public static final String WINDOWS = "WINDOWS";
     /** Search hits that open edit mode carry this in place of a Settings page's class. */
     static final String SCREEN_PREFIX = "editmode:";
-
-    /** Whether edit mode's doors are offered: always, on the Trmx desktop. */
-    public static boolean offered(@NonNull Context context) {
-        return true;
-    }
 
     /** The page a search hit carries to open edit mode on {@code extra}'s card (or at rest). */
     @NonNull

@@ -76,10 +76,6 @@ final class AppDrawerCornerTabPolicy {
         return mArbiter.isClaimed();
     }
 
-    boolean contentMayLongPress() {
-        return mArbiter.contentMayLongPress();
-    }
-
     int corner() {
         return mArbiter.corner();
     }

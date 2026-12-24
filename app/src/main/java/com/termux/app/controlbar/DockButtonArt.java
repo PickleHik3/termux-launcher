@@ -169,14 +169,6 @@ final class DockButtonArt {
     }
 
     /**
-     * The App buttons placed now: whether the entries they want differ from those held (or were
-     * given back), so the caller reads them ({@link #resolve}) once it is out of its layout pass.
-     */
-    boolean want(@NonNull List<DockItem> placed) {
-        return want(placed, java.util.Collections.<DockItem>emptyList());
-    }
-
-    /**
      * As {@link #want(List)}, and also the App buttons of {@code beside}: the other pages of the
      * rows in front, so a swipe that turns the pages never waits on an icon. The page in front
      * comes first, so when the pages hold more App buttons than the budget has room for it is the

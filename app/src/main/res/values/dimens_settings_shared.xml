@@ -5,8 +5,6 @@
     <dimen name="settings_space_xs">4dp</dimen>
     <dimen name="settings_space_s">8dp</dimen>
     <dimen name="settings_space_m">12dp</dimen>
-    <dimen name="settings_space_l">16dp</dimen>
-    <dimen name="settings_space_xl">24dp</dimen>
     <dimen name="settings_category_top">24dp</dimen>
     <dimen name="settings_category_first_top">8dp</dimen>
     <dimen name="settings_category_bottom">8dp</dimen>

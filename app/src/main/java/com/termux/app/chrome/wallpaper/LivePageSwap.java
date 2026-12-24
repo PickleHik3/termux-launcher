@@ -24,12 +24,6 @@ final class LivePageSwap {
         return reducedMotion ? 0L : PickerMotion.PAGE_FADE.durationMs();
     }
 
-    /** Makes {@code in} the page and {@code out} not, with no fade. */
-    void show(@NonNull View in, @NonNull View out) {
-        cancel();
-        settle(in, out);
-    }
-
     /** Cross-fades from {@code out} to {@code in}; a flip under reduced motion. */
     void swap(@NonNull View out, @NonNull View in, boolean reducedMotion) {
         cancel();

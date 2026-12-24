@@ -365,12 +365,6 @@ public final class LauncherConfigRepository {
     }
 
     @NonNull
-    public synchronized List<PinnedItem> migrateFromLegacyIfNeeded() {
-        cached = null;
-        return new ArrayList<>(migrateFromLegacySnapshot().dockItems);
-    }
-
-    @NonNull
     private LauncherConfigSnapshot migrateFromLegacySnapshot() {
         List<PinnedItem> dock = new ArrayList<>();
         String legacy = preferences.getLegacyDefaultButtons();

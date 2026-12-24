@@ -190,8 +190,7 @@ public final class KeyboardHandle {
      * glass top is at or below the card's rest ({@code peekRideTyPx} 0, a half pixel of slack),
      * where the card is all the strip there is; once the keyboard has risen past it, the keyboard's
      * own glass and the handle in it own the strip and the card is out. At the switch the card
-     * stands where the keyboard's band does, so the hand-off moves nothing. Exactly one of this and
-     * {@link #gripOwnsStrip} holds where a handle stands.
+     * stands where the keyboard's band does, so the hand-off moves nothing.
      */
     public static boolean peekOwnsStrip(boolean handleShown, boolean peekRides, float peekRideTyPx) {
         return handleShown && peekRides && peekRideTyPx > -0.5f;
@@ -287,11 +286,6 @@ public final class KeyboardHandle {
     /** Whether the keyboard draws any glass above the screen's bottom on this frame. */
     private static boolean keyboardDrawn(float topAbovePx, float bottomAbovePx) {
         return topAbovePx > 0f && topAbovePx > Math.max(0f, bottomAbovePx);
-    }
-
-    /** The keyboard's glass and its handle own the strip: the handle stands and the card does not own it. */
-    public static boolean gripOwnsStrip(boolean handleShown, boolean peekRides, float peekRideTyPx) {
-        return handleShown && !peekOwnsStrip(handleShown, peekRides, peekRideTyPx);
     }
 
     /**

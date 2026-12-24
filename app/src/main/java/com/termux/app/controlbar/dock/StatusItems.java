@@ -10,17 +10,11 @@ import java.util.List;
 /**
  * Status as separate items (spec "Status", 2026-12-08): the place chip, the window marks, each
  * reading, the notifications mark, the text size and the clock are each a block that stands once,
- * in the Dock or in the top row. Pure: the items the table offers ({@link #ITEMS}), the top row of
- * a layout ({@link #top}, {@link #withTop}, {@link #withTopRow}).
+ * in the Dock or in the top row. Pure: the top row of a layout ({@link #top}, {@link #withTop}, {@link #withTopRow}).
  */
 public final class StatusItems {
 
     private StatusItems() {}
-
-    /** Every status item, in the order the table lists them. */
-    public static final List<DockBlock> ITEMS = Collections.unmodifiableList(java.util.Arrays.asList(
-        DockBlock.PLACE, DockBlock.MARKS, DockBlock.CPU, DockBlock.MEMORY, DockBlock.GPU, DockBlock.BATTERY,
-        DockBlock.WEATHER, DockBlock.NOTIFICATIONS, DockBlock.TEXT_SIZE, DockBlock.CLOCK, DockBlock.MEDIA));
 
     /** The readings the shipped layouts may show, in their order: the older switches can turn each off ({@link DockShippedLayouts.Source#readingsShown}). */
     public static final List<DockBlock> CLUSTER = Collections.unmodifiableList(java.util.Arrays.asList(

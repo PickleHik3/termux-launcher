@@ -8,25 +8,16 @@
     <string name="bw_files_save">Save</string>
 
     <!-- Tasks -->
-    <string name="bw_files_tasks_today">Today</string>
-    <plurals name="bw_files_tasks_left_label">
-        <item quantity="one">task left</item>
-        <item quantity="other">tasks left</item>
-    </plurals>
-    <string name="bw_files_tasks_left_short">left</string>
-    <string name="bw_files_tasks_header">%1$d left · %2$d done</string>
     <string name="bw_files_tasks_header_open">Today · %1$d open</string>
     <string name="bw_files_tasks_header_open_short">%1$d open</string>
     <string name="bw_files_tasks_open_label">open</string>
     <string name="bw_files_tasks_writes_to">Writes to %1$s</string>
     <string name="bw_files_tasks_empty">No tasks yet</string>
-    <string name="bw_files_tasks_add">Add</string>
     <string name="bw_files_tasks_add_description">Add a task</string>
     <string name="bw_files_tasks_new_title">New task</string>
     <string name="bw_files_tasks_new_hint">What needs doing?</string>
     <string name="bw_files_task_open">%1$s, not done</string>
     <string name="bw_files_task_done">%1$s, done</string>
-    <string name="bw_files_task_done_label">done</string>
     <string name="bw_files_tasks_save_failed">Couldn\'t save the change to your tasks</string>
     <plurals name="bw_files_tasks_description">
         <item quantity="one">%d task left</item>
@@ -40,7 +31,6 @@
     <string name="bw_files_notes_open">Edit %1$s</string>
     <string name="bw_files_notes_show">Show %1$s</string>
     <string name="bw_files_notes_empty">Tap to write</string>
-    <string name="bw_files_notes_name_age">%1$s · %2$s</string>
     <string name="bw_files_notes_description">%1$s %2$s, %3$s</string>
     <string name="bw_files_notes_description_empty">%1$s %2$s, empty</string>
 
@@ -52,7 +42,6 @@
     <string name="bw_files_age_label_minutes">%d min ago</string>
     <string name="bw_files_age_label_hours">%d h ago</string>
     <string name="bw_files_edited_now">edited just now</string>
-    <string name="bw_files_edited_ago">edited %1$s ago</string>
     <string name="bw_files_edited_on">edited %1$s</string>
     <plurals name="bw_files_edited_minutes_spoken">
         <item quantity="one">edited %d minute ago</item>

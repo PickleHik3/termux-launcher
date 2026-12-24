@@ -194,11 +194,6 @@ public final class GlassTouchLight {
         return mHeld;
     }
 
-    /** The radius the light reaches, in the sink's pixels. */
-    public float radiusPx() {
-        return mRadiusPx;
-    }
-
     private void dropNow() {
         mTicker.cancel();
         mValue = 0f;

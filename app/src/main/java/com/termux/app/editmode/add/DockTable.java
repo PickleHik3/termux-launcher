@@ -34,10 +34,6 @@ public final class DockTable {
             this.group = group;
             this.item = item;
         }
-
-        public boolean isHeader() {
-            return item == null;
-        }
     }
 
     /** Whether {@code item} survives {@code query}: every word is in its name or in what it sends. */

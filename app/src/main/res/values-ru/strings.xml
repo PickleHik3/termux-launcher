@@ -165,20 +165,11 @@
     <string name="settings_icon_appearance_title">Монохромные значки</string>
     <string name="settings_icon_pack_title">Набор значков</string>
     <string name="settings_pinned_icon_pack_title">Набор значков закреплённых приложений</string>
-    <string name="settings_extra_keys_preset_previous">До обновления</string>
-    <string name="settings_extra_keys_preset_launcher">Стандартные лаунчера</string>
-    <string name="settings_extra_keys_preset_classic">Классический Termux</string>
-    <string name="settings_extra_keys_preset_two_rows">Две строки</string>
-    <string name="settings_extra_keys_preset_empty">Очистить страницу</string>
-    <string name="settings_extra_keys_action_macro_title">Макрос: %1$s</string>
-    <string name="settings_extra_keys_action_types_title">Вводит «%1$s»</string>
     <string name="settings_start_in_title">Начинать с</string>
     <string name="settings_start_in_home">Главный экран</string>
     <string name="settings_start_in_terminal">Терминал</string>
     <string name="settings_start_in_display">Дисплей</string>
     <string name="settings_start_in_assistant">Ассистент</string>
-    <string name="settings_home_palette_gesture_swipe_up">Свайп вверх</string>
-    <string name="settings_home_palette_gesture_off">Выкл.</string>
     <string name="settings_home_widgets_header">Виджеты главного экрана</string>
     <string name="settings_widget_pane_enabled_title">Виджеты главного экрана</string>
     <string name="settings_widget_pane_enabled_summary">Показывать страницу виджетов рядом с терминалом</string>
@@ -328,7 +319,7 @@
     <string name="settings_gui_apps_addon_update">Обновите, чтобы оно соответствовало графическим пакетам.</string>
     <string name="settings_gui_apps_addon_packages">Установите графические пакеты, нужные приложениям Linux для работы с графическим чипом.</string>
     <string name="settings_gui_apps_addon_installed">Установлено.</string>
-    <string name="settings_gui_apps_addon_unavailable">Пока недоступно. Появится с обновлением магазина.</string>
+    <string name="settings_gui_apps_addon_unavailable">Пока недоступно. Появится с обновлением.</string>
     <string name="settings_gui_apps_back">Назад</string>
     <string name="settings_gui_apps_next">Далее</string>
     <string name="settings_gui_apps_done">Готово</string>
@@ -903,12 +894,6 @@
     <string name="app_drawer_category_linux_apps">Приложения Linux</string>
     <string name="app_drawer_category_other">Другое</string>
     <string name="app_drawer_category_automatic">Автоматически (рекомендуется)</string>
-    <plurals name="app_menu_notifications">
-        <item quantity="one">%d уведомление</item>
-        <item quantity="few">%d уведомления</item>
-        <item quantity="many">%d уведомлений</item>
-        <item quantity="other">%d уведомления</item>
-    </plurals>
     <string name="app_menu_more_shortcuts">Ещё ярлыки</string>
     <string name="app_menu_widgets">Виджеты</string>
     <string name="app_menu_app_info">О приложении</string>
@@ -1004,7 +989,6 @@
     <string name="action_new_session_failsafe">Аварийный</string>
     <string name="title_max_terminals_reached">Достигнут предел терминалов</string>
     <string name="msg_max_terminals_reached">Закройте лишние, прежде чем создавать новые.</string>
-    <string name="title_rename_session">Имя сеанса (до 8 символов)</string>
     <string name="title_rename_pane">Имя панели</string>
     <string name="action_rename_session_confirm">Задать</string>
     <string name="action_select_url">Выбрать URL</string>
@@ -1174,8 +1158,6 @@
     <string name="notice_reply_not_sent_unknown">Не отправлено: программа больше не ждёт</string>
     <string name="notice_reply_copy">Нажмите, чтобы скопировать ответ</string>
     <string name="action_open_settings">Настройки</string>
-    <string name="msg_generating_report">Создание отчёта</string>
-    <string name="msg_add_termux_debug_info">Добавить в отчёт отладочные сведения &TERMUX_APP_NAME;?</string>
     <string name="notification_action_exit">Выйти</string>
     <string name="notification_action_wake_lock">Включить wakelock</string>
     <string name="notification_action_wake_unlock">Отпустить wakelock</string>
@@ -1238,7 +1220,6 @@
     <string name="essential_rules_section_add">Добавить правило</string>
     <string name="essential_rules_remove">Убрать</string>
     <string name="essential_rules_clears_pill">Очищает</string>
-    <string name="termux_app_launcher_empty_pinned_hint">Удерживайте здесь, чтобы закрепить приложения</string>
     <string name="termux_log_level_title">Уровень журнала</string>
     <string name="font_toggle_compact_size_title">Размер мелкого текста</string>
     <string name="font_toggle_compact_size_summary">На какой размер переключает кнопка в строке состояния</string>
@@ -1262,7 +1243,6 @@
     <string name="termux_top_pane_clock_style_flip">Перекидные</string>
     <string name="termux_top_pane_clock_style_lcd">LCD</string>
     <string name="termux_top_pane_clock_style_minimal">Минимальные</string>
-    <string name="termux_top_pane_clock_style_minimal_medium">Минимальные, средние</string>
     <string name="termux_top_pane_clock_style_led">Светодиодная матрица</string>
     <string name="termux_top_pane_clock_style_tape">Лента</string>
     <string name="termux_top_pane_clock_style_slab">Плита</string>
@@ -1883,12 +1863,7 @@
     <string name="tai_bench_step_stopped">остановлено</string>
     <string name="tai_bench_step_cache_rebuilt">кэш создан заново</string>
     <string name="tai_bench_token_limit">остановлено на пределе в %1$d токенов</string>
-    <string name="tai_bench_test_title">Тест %1$d из %2$d: %3$s</string>
-    <string name="tai_bench_test_chat">Чат</string>
-    <string name="tai_bench_test_long_input">Длинный ввод</string>
     <string name="tai_bench_test_sanity">Проверка здравого смысла</string>
-    <string name="tai_bench_test_loading">Загрузка модели</string>
-    <string name="tai_bench_test_warmup">Прогрев</string>
     <string name="tai_bench_live_show">Показать</string>
     <string name="tai_bench_live_hide">Скрыть</string>
     <string name="tai_bench_live_idle">Сейчас ничего не пишется.</string>
@@ -1982,7 +1957,6 @@
     <string name="tai_bench_voice_choose_hint">Каждая модель обрабатывает три записи (59 с речи) на CPU, а если телефон позволяет — и на GPU.</string>
     <string name="tai_bench_voice_empty_installed">Речевых моделей нет. Скачайте в Центре моделей, раздел «Речь».</string>
     <string name="tai_bench_phase_voice">записи</string>
-    <string name="tai_bench_test_voice">Расшифровка записей</string>
     <string name="tai_bench_voice_result_speed">Скорость</string>
     <string name="tai_bench_voice_result_wer">Ошибки в словах</string>
     <string name="tai_bench_voice_result_ran_on">Работало на</string>
@@ -2184,9 +2158,6 @@
     <string name="palette_category_home">Главный экран</string>
     <string name="palette_category_linux_apps">Приложения Linux</string>
     <string name="palette_category_windows">Окна</string>
-    <string name="dock_drawer_tile">Все приложения</string>
-    <string name="dock_command_palette_tile">Палитра команд</string>
-    <string name="dock_float_terminal_tile">Новый плавающий терминал</string>
     <string name="minimised_pills_description">Свёрнутые окна. Нажмите на окно, чтобы вернуть его.</string>
     <string name="minimised_pill_description">Вернуть: %1$s</string>
     <string name="minimised_pill_unnamed">свёрнутое окно</string>
@@ -2445,7 +2416,6 @@
     <string name="tool_desc_terminal_search_scrollback">Находит текст в истории панели и переходит к совпадению.</string>
     <string name="terminal_scrollback_search_hint">Поиск текста</string>
     <string name="terminal_find_yanked">Выделение скопировано</string>
-    <string name="keybind_hint_all_shortcuts">все сочетания</string>
     <string name="terminal_scrollback_search_row">Строка %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d совпадение</item>
@@ -2504,8 +2474,6 @@
     <string name="settings_keyboard_voice_polish_summary">Проверка местных исправлений перед вставкой; нужна модель чистки.</string>
     <string name="settings_keyboard_voice_polish_model_title">Модель чистки</string>
     <string name="settings_keyboard_voice_polish_level_title">Уровень</string>
-    <string name="settings_keyboard_voice_polish_level_light">Лёгкая: то, что вы имели в виду, одним чистым абзацем.</string>
-    <string name="settings_keyboard_voice_polish_level_polished">Полная: ещё абзацы и списки.</string>
     <string name="settings_keyboard_voice_pause_title">Пауза между фразами</string>
     <string name="settings_keyboard_voice_silence_timeout_title">Остановка после тишины</string>
     <string name="settings_keyboard_voice_mic_sensitivity_title">Чувствительность микрофона</string>
@@ -2732,18 +2700,6 @@
     <string name="help_pad_one">Один палец двигает и нажимает.</string>
     <string name="help_pad_two">Два пальца прокручивают, масштабируют или делают правый щелчок.</string>
     <string name="help_pad_three">Три пальца делают средний щелчок или переключают окна.</string>
-    <string name="help_key_action">Действие</string>
-    <string name="help_key_form">вид клавиатуры</string>
-    <string name="help_key_mouse">Мышь</string>
-    <string name="help_key_widgets">Главный экран</string>
-    <string name="help_key_terminal">Терминал</string>
-    <string name="help_key_display">Дисплей</string>
-    <string name="help_key_assistant">Ассистент</string>
-    <string name="help_key_split">Разделить</string>
-    <string name="help_key_window">новое окно</string>
-    <string name="help_key_overview">Обзор</string>
-    <string name="help_key_pane">новая панель</string>
-    <string name="help_key_keyboard">Клавиатура</string>
     <string name="help_topic_dock_purpose">Dock — это полоса внизу каждого места с вашими приложениями. В Workspace на нём видны номер Workspace, метки окон и индикаторы — там же или в верхнем ряду под строкой состояния Android.</string>
     <string name="help_topic_dock_action">Нажмите кнопку или приложение. Удерживайте кнопку, чтобы узнать, что она делает.</string>
     <string name="help_topic_dock_reveal">В режиме правки нажмите Dock, затем «Изменить Dock», чтобы добавлять и перемещать элементы.</string>
@@ -3100,7 +3056,6 @@
     <string name="help_explore_back">Назад к справке</string>
     <string name="help_explore_read">Читать тему</string>
     <string name="help_overview_guide_action">Открыть руководство</string>
-    <string name="help_key_paste">Вставить</string>
     <string name="home_always_on_nothing_moved">Клавиатура всегда открыта. Ничего не сдвинуто.</string>
     <string name="home_always_on_no_rows">Клавиатура всегда открыта. На главном экране нет места.</string>
     <plurals name="home_always_on_moved">
@@ -3109,7 +3064,6 @@
         <item quantity="many">Клавиатура всегда открыта. Сдвинуто %1$d виджетов.</item>
         <item quantity="other">Клавиатура всегда открыта. Сдвинуто %1$d виджета.</item>
     </plurals>
-    <string name="notice_windows_restored">Окна, открытые до перезапуска, восстановлены</string>
     <string name="termux_ai_share_diagnostics_title">Отправить журнал диагностики</string>
     <string name="termux_ai_share_diagnostics_summary">Загрузки, выгрузки и ошибки, история среды и последний сбой одним текстовым файлом. Без запросов и ответов.</string>
     <string name="termux_ai_share_diagnostics_chooser">Отправить диагностику ИИ</string>
@@ -3195,16 +3149,7 @@
         <item quantity="many">Не удалось добавить: %1$d.</item>
         <item quantity="other">Не удалось добавить: %1$d.</item>
     </plurals>
-    <string name="setup_home_title">Как вы будете им пользоваться?</string>
-    <string name="setup_home_description">Это можно изменить позже в настройках.</string>
-    <string name="setup_home_choice">Главный экран</string>
-    <string name="setup_home_choice_summary">Приложения, виджеты и терминал.</string>
-    <string name="setup_terminal_home_choice">Главный экран с терминалом</string>
-    <string name="setup_terminal_home_choice_summary">Открывается терминал, а страницы главного экрана — в одном шаге.</string>
-    <string name="setup_terminal_choice">Только терминал</string>
-    <string name="setup_terminal_choice_summary">Открывается терминал. Без главного экрана.</string>
     <string name="setup_continue">Продолжить</string>
-    <string name="setup_finish">Готово</string>
     <string name="setup_skip">Пропустить</string>
     <string name="setup_back">Назад</string>
     <string name="setup_rerun_title">Пройти настройку заново</string>

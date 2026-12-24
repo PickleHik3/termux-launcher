@@ -119,15 +119,6 @@ public class LauncherToolRegistryTest {
     }
 
     @Test
-    public void uiProjectionCarriesBindingConditions() throws Exception {
-        JSONObject ui = registry.getTool("clipboard.paste").toUiJson();
-        JSONArray bindings = ui.getJSONArray("defaultBindings");
-        assertEquals(1, bindings.length());
-        assertEquals("ctrl+shift+v", bindings.getJSONObject(0).getString("stroke"));
-        assertEquals("always", bindings.getJSONObject(0).getString("condition"));
-    }
-
-    @Test
     public void terminalActions_followRiskConvention() {
         // Navigation is LOW and unconfirmed; spawning a shell is MEDIUM and
         // confirmed; terminating one is HIGH and confirmed.
@@ -546,32 +537,6 @@ public class LauncherToolRegistryTest {
                 assertFalse(tool.name + " " + binding.stroke, binding.stroke.startsWith("ctrl+alt+")
                     || binding.stroke.contains("kbd:"));
         assertEquals("ctrl+shift+v", registry.getTool("clipboard.paste").defaultBindings.get(0).stroke);
-    }
-
-    @Test
-    public void uiMetadata_isExposedThroughUiProjection() throws Exception {
-        LauncherToolRegistry.ToolMetadata tool = new LauncherToolRegistry.ToolMetadata(
-            "pane.split",
-            "Split the focused pane along its longer side.",
-            new JSONObject(),
-            LauncherToolRegistry.ToolRisk.LOW,
-            false,
-            LauncherToolRegistry.ToolExecutor.TERMINAL,
-            LauncherToolRegistry.CATEGORY_PANE,
-            0x7f0a0001,
-            0x7f0a0002,
-            LauncherToolRegistry.Binding.all("ctrl+alt+v", "ctrl+alt+shift+v"));
-
-        assertTrue(tool.hasUiMetadata());
-        assertEquals("terminal", tool.executor.label);
-
-        JSONObject ui = tool.toUiJson();
-        assertEquals("pane", ui.getString("category"));
-        assertEquals(0x7f0a0001, ui.getInt("titleRes"));
-        assertEquals(0x7f0a0002, ui.getInt("descriptionRes"));
-        assertEquals(2, ui.getJSONArray("defaultBindings").length());
-        assertEquals("ctrl+alt+v",
-            ui.getJSONArray("defaultBindings").getJSONObject(0).getString("stroke"));
     }
 
     @Test

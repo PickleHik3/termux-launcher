@@ -84,12 +84,4 @@ public final class GraphicsAddonRow {
             ? R.string.settings_gui_apps_addon_update
             : R.string.settings_gui_apps_addon_install, command);
     }
-
-    /** Whether any of the catalogue texts (the refreshed one, the shipped one) names the add-on. */
-    public static boolean listed(@NonNull String... catalogues) {
-        for (@Nullable String text : catalogues) {
-            if (text != null && text.contains(MesaWaylandOverlay.ITEM_ID)) return true;
-        }
-        return false;
-    }
 }

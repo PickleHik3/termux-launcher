@@ -119,10 +119,6 @@ public final class LiteRtTaiRuntime implements TaiRuntime {
     /** The loaded model's meter waiting for its first request; taken by the next generation. Guarded by {@code this}. */
     @Nullable private TaiLoadMeter.Pending pendingPrefill;
 
-    public LiteRtTaiRuntime(@NonNull Context context) {
-        this(context, new TaiResidency());
-    }
-
     public LiteRtTaiRuntime(@NonNull Context context, @NonNull TaiResidency residency) {
         appContext = context.getApplicationContext();
         this.residency = residency;

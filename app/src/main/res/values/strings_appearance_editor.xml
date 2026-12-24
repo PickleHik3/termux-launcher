@@ -7,22 +7,11 @@
 <resources>
     <string name="appearance_editor_done">Done</string>
 
-    <!-- The dock card's Style segments. -->
-    <string name="appearance_editor_style_docked">Docked</string>
-    <string name="appearance_editor_style_floating">Floating</string>
-
     <!-- A surface's Tint, as its accessibility row names it. -->
     <string name="appearance_editor_tint_name">Tint</string>
 
     <!-- The doors: Settings › Keyboard's row opens the editor on the Keyboard card. -->
     <string name="settings_look_appearance_editor_title">Edit on screen</string>
-    <string name="settings_look_appearance_editor_summary">The keyboard\'s glass, height and keys</string>
-
-    <!-- The editor bar: the orientation chip names the orientation the frame shows. -->
-    <string name="appearance_bar_portrait">Portrait</string>
-    <string name="appearance_bar_landscape">Landscape</string>
-    <string name="appearance_bar_turn_for_landscape">Turn the phone to edit landscape</string>
-    <string name="appearance_bar_turn_for_portrait">Turn the phone to edit portrait</string>
 
     <!-- The cards' titles: one per thing you can tap, and the palette's. -->
     <string name="appearance_card_home">Home</string>
@@ -30,12 +19,9 @@
     <string name="appearance_card_status">Status bar</string>
     <string name="appearance_card_dock">Dock</string>
     <string name="appearance_card_keyboard">Keyboard</string>
-    <string name="appearance_card_appearance">Appearance</string>
-    <string name="appearance_card_reset">Reset</string>
     <!-- Appearance cards overhaul §1: the header rows. -->
     <string name="appearance_card_customization">Global</string>
 
-    <string name="appearance_row_search_field">Search field</string>
     <string name="appearance_row_keyboard_width">Width</string>
     <string name="appearance_row_keyboard_float_height">Floating height</string>
     <string name="appearance_row_keyboard_split_gap">Split gap</string>
@@ -47,12 +33,8 @@
     <!-- The Match rows: copy the other screen's layout and glass onto this one. -->
     <!-- The Match row's button: Copy, then Undo while the copy can be taken back. -->
     <!-- The link from a screen's card to the card both screens share. -->
-    <string name="appearance_row_global">Global</string>
     <string name="appearance_row_wallpaper">Wallpaper</string>
     <string name="appearance_row_tool_colours">TUI app themes</string>
-
-    <!-- A glass strip's legend beside its track: the row's name and its value ("Frost · 20%"). -->
-    <string name="appearance_strip_legend">%1$s · %2$s</string>
 
     <!-- Segment choices: short, so three fit a phone at a large font size. -->
     <string name="appearance_contrast_softer">Softer</string>

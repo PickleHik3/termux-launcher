@@ -474,6 +474,46 @@ public class HostedFloatTest {
         assertEquals("and no Home float came or went", 0, mHost.floatsChanged);
     }
 
+    /** Pong, 12-24: typing `exit` filled the pane with static, which is for a shell something killed. */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void aShellLeftWithExitSwitchesItsPaneOffBeforeItGoes() throws Exception {
+        ViewGroup page = (ViewGroup) mGrid.getParent();
+        page.addView(org.robolectric.util.ReflectionHelpers.<FrameLayout>getField(mController, "mHostView"));
+        mController.setRetroEffectPreference("crt");
+        TerminalSession shell = terminal();
+        mController.attachHostedFloat(mController.openHostedFloat(shell, HostedOwner.workspacePane(1)), mSlot);
+        FakeTerminalHost host = new FakeTerminalHost(context(), FakeTerminalHost.testProperties()) {
+            @Override public TerminalPaneController paneController() { return mController; }
+        };
+        com.termux.shared.termux.shell.TermuxShellManager.init(context());
+        host.service = Robolectric.buildService(com.termux.app.TermuxService.class).create().get();
+        org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class,
+            "setDurationScale", org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, 1f));
+        try {
+            new TermuxTerminalSessionActivityClient(context(), host).onSessionFinished(shell);
+
+            assertEquals(PaneScreenEvent.Kind.POWER_OFF, playingOn(shell));
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+                java.time.Duration.ofMillis(PaneScreenEvent.Kind.POWER_OFF.durationMs));
+            assertNull("and then it goes", mController.windowOf(shell));
+        } finally {
+            org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class,
+                "setDurationScale", org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, 0f));
+        }
+    }
+
+    /** The screen event playing on {@code shell}'s pane, or null. */
+    @Nullable
+    private PaneScreenEvent.Kind playingOn(@NonNull TerminalSession shell) {
+        java.util.Map<TerminalSession, PaneContentFrame> frames =
+            org.robolectric.util.ReflectionHelpers.getField(mController, "mPaneFrames");
+        Object effect = org.robolectric.util.ReflectionHelpers.getField(frames.get(shell), "mRetroEffect");
+        PaneScreenEvent.Slot slot = org.robolectric.util.ReflectionHelpers.getField(effect, "mEvent");
+        PaneScreenEvent live = slot.live(android.os.SystemClock.uptimeMillis());
+        return live == null ? null : live.kind;
+    }
+
     @Test
     public void aWorkspacePanesShellEndingReportsItsPaneOwner() {
         TerminalSession shell = terminal();

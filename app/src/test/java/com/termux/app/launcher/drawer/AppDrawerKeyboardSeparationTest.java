@@ -521,7 +521,8 @@ public class AppDrawerKeyboardSeparationTest {
         assertEquals(0, host.keyboardScrolledAwayCalls);
 
         ReflectionHelpers.callInstanceMethod(controller, "onClosed",
-            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+            ReflectionHelpers.ClassParameter.from(boolean.class, true),
+            ReflectionHelpers.ClassParameter.from(boolean.class, false));
         assertEquals(1, host.keyboardScrolledAwayCalls);
     }
 
@@ -776,7 +777,8 @@ public class AppDrawerKeyboardSeparationTest {
         assertEquals(0, host.keyboardPutDownByHandCalls);
 
         ReflectionHelpers.callInstanceMethod(controller, "onClosed",
-            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+            ReflectionHelpers.ClassParameter.from(boolean.class, true),
+            ReflectionHelpers.ClassParameter.from(boolean.class, false));
         assertEquals(1, host.keyboardPutDownByHandCalls);
         assertEquals(0, host.keyboardScrolledAwayCalls);
     }

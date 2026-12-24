@@ -24,6 +24,12 @@ Use the host's android-control skill (`ad`) rather than re-deriving the setup. W
 - This launcher becomes the emulator's home screen when installed. Set the stock launcher back
   as home before you hand the emulator over.
 - Simulate other phones with `wm size` / `wm density` / `font_scale`.
+- Another phone's graphics chip, for which drivers it is offered and what the pages say:
+  `ad -s SLOT shell setprop debug.tl.gpu Mali-G57`, any GL renderer name (`Mali-G52` is one known to
+  freeze), then start the app again. The drivers still run on the real chip, so it says nothing about
+  whether they work there. Restarting the device clears the switch; results of a test run under it stay,
+  so clear the app's data too. List every `debug.tl` switch with
+  `git grep -hoE 'debug\.tl\.[a-z_]+' -- '*/src/main/*.java' | sort -u`; each is explained where it is read.
 - Swap checks (stable → drop → stable) need release builds of both; they install over each other
   because every build shares one signing key.
 - `SLOT=<slot> scripts/app-driver.sh fresh` puts the debug build on a clean emulator and gets past the

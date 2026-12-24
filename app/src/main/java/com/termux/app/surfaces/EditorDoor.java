@@ -155,12 +155,6 @@ public enum EditorDoor {
         }
     }
 
-    /** The card of the screen {@code page} is on: Home's on Home, the Terminal's elsewhere. */
-    @NonNull
-    static EditorCard screenCard(@NonNull PageKind page) {
-        return EditorCard.forScreen(page);
-    }
-
     /**
      * The page's own object, as the page-led doors have always opened it: Home's card on Home,
      * the terminal's over a terminal, the editor at rest over the display. Over the AI page the

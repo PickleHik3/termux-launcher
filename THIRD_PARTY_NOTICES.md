@@ -127,8 +127,6 @@ and in the source files' own headers. The same texts are in the app's
   terminal font config. The icon sets Nerd Fonts aggregates — Material Design Icons, Font Awesome,
   Octicons, Weather Icons, Devicons, Codicons, Powerline and others — remain under their own
   licenses; the upstream license audit and glyph notices are reproduced in THIRD_PARTY_LICENSES.txt.
-  The glyph names in
-  `app/src/main/res/raw/nerd_font_glyphs.csv` are generated from that font's own name table.
 - **[Libron](https://github.com/nicoverbruggen/libron)** — SIL OFL 1.1, with Reserved Font Name
   "Libron" — Copyright 2026 Nico Verbruggen; Libron is a modified version of Readerly (Copyright
   2026 Nico Verbruggen), itself based on Newsreader (Copyright 2020 The Newsreader Project

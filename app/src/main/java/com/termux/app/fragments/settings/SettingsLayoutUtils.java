@@ -22,7 +22,6 @@ import com.termux.app.fragments.settings.termux.TaiModelCentreRowPreference;
 import com.termux.app.fragments.settings.termux.TaiModelPreference;
 import com.termux.app.fragments.settings.termux.TaiOverridesPreference;
 
-import java.util.Collections;
 import java.util.Set;
 
 public final class SettingsLayoutUtils {
@@ -148,8 +147,6 @@ public final class SettingsLayoutUtils {
                 : R.layout.preference_settings_row);
         }
 
-        // PillPreference keeps its own trailing pill widget.
-        if (preference instanceof PillPreference) return;
 
         // Switches: the Material 3 switch, whose on state is a filled primary track — the same role
         // the segmented pills' selected segment uses — instead of appcompat's pale track + thumb.

@@ -12,7 +12,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.launcher.icon.DrawablePixels;
 import com.termux.app.launcher.widget.LauncherWidgetRecord;
 import com.termux.app.launcher.widget.WidgetAppGroup;
 import com.termux.app.launcher.widget.WidgetGridMetrics;
@@ -264,7 +263,4 @@ public final class BuiltinWidgetHost implements WidgetGridView.BuiltinFactory,
         views.clear();
         services.destroy();
     }
-
-    /** Keeps {@link DrawablePixels} in the picture: the picker budgets previews by held bytes. */
-    static int previewBytes(@Nullable Drawable drawable) { return DrawablePixels.heldBytes(drawable); }
 }

@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.media.AudioManager;
 import android.net.Uri;
-import android.os.Environment;
 import android.graphics.PointF;
 import android.os.Handler;
 import android.os.Looper;
@@ -21,18 +20,10 @@ import com.termux.app.notice.AppNotice;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.R;
 import com.termux.app.TypedSearchListener;
-import com.termux.shared.file.FileUtils;
-import com.termux.shared.interact.MessageDialogUtils;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.shell.ShellUtils;
-import com.termux.shared.termux.TermuxBootstrap;
 import com.termux.shared.termux.terminal.TermuxTerminalViewClientBase;
 import com.termux.shared.termux.extrakeys.SpecialButton;
-import com.termux.shared.android.AndroidUtils;
-import com.termux.shared.termux.TermuxConstants;
-import com.termux.shared.activities.ReportActivity;
-import com.termux.shared.models.ReportInfo;
-import com.termux.app.models.UserAction;
 import com.termux.app.terminal.io.KeyboardShortcut;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason;
@@ -45,8 +36,6 @@ import com.termux.shared.logger.Logger;
 import org.json.JSONObject;
 
 import juloo.keyboard2.KeyValue;
-import com.termux.shared.markdown.MarkdownUtils;
-import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.view.KeyboardUtils;
 import com.termux.shared.view.ViewUtils;
 import com.termux.terminal.GhosttyKeys;
@@ -68,8 +57,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Iterator;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -115,11 +102,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * keyboards where the next key takes a moment to find.
      */
     private static final long KEY_CHORD_TIMEOUT_MS = 4_000L;
-    private static final ExecutorService REPORT_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "termux-report-builder");
-        thread.setDaemon(true);
-        return thread;
-    });
     private TypedSearchListener mTypedSearchListener;
     private final View.OnFocusChangeListener mTerminalFocusChangeListener;
     private final Handler mKeyChordHandler = new Handler(Looper.getMainLooper());
@@ -1597,53 +1579,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     public void showScrollbackSearchFallback() {
         TerminalView view = mHost.focusedView();
         if (view != null) mHost.showScrollbackSearchOverlay(view);
-    }
-
-    public void reportIssueFromTranscript() {
-        TerminalSession session = mHost.currentSession();
-        if (session == null)
-            return;
-        final String transcriptText = ShellUtils.getTerminalSessionTranscriptText(session, false, true);
-        if (transcriptText == null) return;
-
-        MessageDialogUtils.showMessage(mContext, TermuxConstants.TERMUX_LAUNCHER_APP_DISPLAY_NAME + " Report Issue",
-            mContext.getString(R.string.msg_add_termux_debug_info),
-            mContext.getString(com.termux.shared.R.string.action_yes), (dialog, which) -> reportIssueFromTranscript(transcriptText, true),
-            mContext.getString(com.termux.shared.R.string.action_no), (dialog, which) -> reportIssueFromTranscript(transcriptText, false),
-            null);
-    }
-
-    private void reportIssueFromTranscript(String transcriptText, boolean addTermuxDebugInfo) {
-        com.termux.app.notice.AppNotice.show(mContext, mContext.getString(R.string.msg_generating_report), true);
-        REPORT_EXECUTOR.execute(() -> {
-            StringBuilder reportString = new StringBuilder();
-            String title = TermuxConstants.TERMUX_LAUNCHER_APP_DISPLAY_NAME + " Report Issue";
-            reportString.append("## Transcript\n");
-            reportString.append("\n").append(MarkdownUtils.getMarkdownCodeForString(transcriptText, true));
-            reportString.append("\n##\n");
-            if (addTermuxDebugInfo) {
-                reportString.append("\n\n").append(TermuxUtils.getAppInfoMarkdownString(mContext, TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES));
-            } else {
-                reportString.append("\n\n").append(TermuxUtils.getAppInfoMarkdownString(mContext, TermuxUtils.AppInfoMode.TERMUX_PACKAGE));
-            }
-            reportString.append("\n\n").append(AndroidUtils.getDeviceInfoMarkdownString(mContext, true));
-            if (TermuxBootstrap.isAppPackageManagerAPT()) {
-                String termuxAptInfo = TermuxUtils.geAPTInfoMarkdownString(mContext);
-                if (termuxAptInfo != null)
-                    reportString.append("\n\n").append(termuxAptInfo);
-            }
-            if (addTermuxDebugInfo) {
-                String termuxDebugInfo = TermuxUtils.getTermuxDebugMarkdownString(mContext);
-                if (termuxDebugInfo != null)
-                    reportString.append("\n\n").append(termuxDebugInfo);
-            }
-            String userActionName = UserAction.REPORT_ISSUE_FROM_TRANSCRIPT.getName();
-            ReportInfo reportInfo = new ReportInfo(userActionName, TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY_NAME, title);
-            reportInfo.setReportString(reportString.toString());
-            reportInfo.setReportStringSuffix("\n\n" + TermuxUtils.getReportIssueMarkdownString(mContext));
-            reportInfo.setReportSaveFileLabelAndPath(userActionName, Environment.getExternalStorageDirectory() + "/" + FileUtils.sanitizeFileName(TermuxConstants.TERMUX_APP_NAME + "-" + userActionName + ".log", true, true));
-            mHost.runOnUiThread(() -> ReportActivity.startReportActivity(mContext, reportInfo));
-        });
     }
 
     /**

@@ -160,14 +160,6 @@ public final class WallFraming {
         return mPhotoHeight;
     }
 
-    public int screenWidth() {
-        return mScreenWidth;
-    }
-
-    public int screenHeight() {
-        return mScreenHeight;
-    }
-
     /**
      * The least zoom: the home view as large as the photo allows, with the vertical reach held
      * above and below it for a photo framing.

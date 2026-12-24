@@ -109,7 +109,6 @@ final class ParakeetSttRuntime implements SttRuntime {
         this.memories = memories;
     }
 
-    @Override
     public synchronized boolean isLoaded(@NonNull String modelId) {
         return graph != null && modelId.equals(loadedModelId);
     }

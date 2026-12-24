@@ -377,7 +377,6 @@ public final class TerminalRenderer {
     private int mRowsLostLastFrame;
     /** How many rows the last frame re-recorded image draws for; zero when they were drawn inline. */
     private int mImageRowsRecordedLastFrame;
-    private boolean mRowCacheBypassed;
 
     /** Colour of the curly underline under a detected URL; 0 leaves URLs unmarked. */
     private int mUrlUnderlineColor;
@@ -642,11 +641,6 @@ public final class TerminalRenderer {
     private final DashPathEffect mDottedEffect;
 
     private final DashPathEffect mDashedEffect;
-
-    /** The regular face this renderer draws with (the wallpaper scenes borrow it for their glyphs). */
-    public Typeface getTypeface() {
-        return mTypeface;
-    }
 
     public TerminalRenderer(int textSize, Typeface typeface, Typeface italicTypeface) {
         this(textSize, typeface, null,
@@ -923,15 +917,6 @@ public final class TerminalRenderer {
     }
 
     /**
-     * While set, every row is drawn directly even on a hardware canvas. A recording made through
-     * the row cache would hold references to the live row nodes and follow their next re-record;
-     * a frozen copy of the pane — the split reveal's snapshot — needs the glyphs themselves.
-     */
-    public void setRowCacheBypassed(boolean bypassed) {
-        mRowCacheBypassed = bypassed;
-    }
-
-    /**
      * Mark every plain-text URL on screen with a curly underline in {@code color}, so a tap target
      * is visible before it is tapped — touch has no hover. Zero turns the marks off.
      */
@@ -939,10 +924,6 @@ public final class TerminalRenderer {
         if (mUrlUnderlineColor == color) return;
         mUrlUnderlineColor = color;
         mRowCache.invalidate();
-    }
-
-    public int getUrlUnderlineColor() {
-        return mUrlUnderlineColor;
     }
 
     /**
@@ -963,10 +944,6 @@ public final class TerminalRenderer {
         mContrastBackdrop = backdrop;
     }
 
-    public int getContrastBackdrop() {
-        return mContrastBackdrop;
-    }
-
     /**
      * The contrast normal text is held to, from the user's Terminal contrast level; faint text is
      * held proportionally lower. Zero or less means {@link ContrastFloor#TEXT}. Set on change
@@ -977,10 +954,6 @@ public final class TerminalRenderer {
         if (mContrastFloor == text) return;
         mContrastFloor = text;
         mContrastMemo.setTextFloor(text);
-    }
-
-    public double getContrastFloor() {
-        return mContrastFloor;
     }
 
     private boolean mContrastHeldPale;
@@ -998,10 +971,6 @@ public final class TerminalRenderer {
         if (mContrastHeldPale == heldPale) return;
         mContrastHeldPale = heldPale;
         mContrastMemo.setHeldPale(heldPale);
-    }
-
-    public boolean isContrastHeldPale() {
-        return mContrastHeldPale;
     }
 
     /**
@@ -1318,8 +1287,7 @@ public final class TerminalRenderer {
                                          boolean boldWithBright, boolean reverseVideo,
                                          boolean transparentBackground, int transparentOverlayColor,
                                          float horizontalOffset, int extraRows) {
-        if (mRowCacheBypassed
-            || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q
             || !canvas.isHardwareAccelerated()
             || !(canvas instanceof android.graphics.RecordingCanvas))
             return false;
@@ -2472,34 +2440,6 @@ public final class TerminalRenderer {
             right = left + mFontWidth / 4f;
         mTextPaint.setColor(cursorColor);
         canvas.drawRect(left, top, right, bottom, mTextPaint);
-    }
-
-    private void drawTextRun(Canvas canvas, char[] text, int[] palette, float y, int startColumn,
-                             int runWidthColumns, int startCharIndex, int runWidthChars, float mes,
-                             int cursor, int cursorStyle, long textStyle, boolean boldWithBright,
-                             boolean reverseVideo, float horizontalOffset, int decorationColor,
-                             boolean hyperlink, int foregroundOverride,
-                             @Nullable Typeface symbolTypeface, boolean drawBackgroundAndCursor) {
-        drawTextRun(canvas, text, palette, y, startColumn, runWidthColumns, startCharIndex,
-            runWidthChars, mes, cursor, cursorStyle, textStyle, boldWithBright, reverseVideo,
-            horizontalOffset, decorationColor, hyperlink, foregroundOverride, symbolTypeface, null,
-            drawBackgroundAndCursor);
-    }
-
-    private void drawTextRun(Canvas canvas, char[] text, int[] palette, float y, int startColumn,
-                             int runWidthColumns, int startCharIndex, int runWidthChars, float mes,
-                             int cursor, int cursorStyle, long textStyle, boolean boldWithBright,
-                             boolean reverseVideo, float horizontalOffset, int decorationColor,
-                             boolean hyperlink, int foregroundOverride,
-                             @Nullable Typeface symbolTypeface,
-                             @Nullable Typeface fallbackTypeface,
-                             boolean drawBackgroundAndCursor) {
-        // Callers with no matched map behind them keep the shared symbols slot they always used.
-        drawTextRun(canvas, text, palette, y, startColumn, runWidthColumns, startCharIndex,
-            runWidthChars, mes, cursor, cursorStyle, textStyle, boldWithBright, reverseVideo,
-            horizontalOffset, decorationColor, hyperlink, foregroundOverride, symbolTypeface,
-            fallbackTypeface, symbolTypeface == null ? null : mFontFeatures.symbols,
-            symbolTypeface == null ? null : mFontVariations.symbols, drawBackgroundAndCursor);
     }
 
     /**

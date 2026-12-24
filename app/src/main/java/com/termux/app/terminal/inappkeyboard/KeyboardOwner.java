@@ -199,11 +199,6 @@ public final class KeyboardOwner {
         return mUp;
     }
 
-    /** Whether {@code raiser} raised the keyboard and nobody claimed it since. */
-    public boolean owns(@NonNull Raiser raiser) {
-        return mOwner == raiser;
-    }
-
     // ---- Phase one: what an event means -------------------------------------------------------
 
     /**

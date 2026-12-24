@@ -16,7 +16,6 @@ import com.termux.app.launcher.widget.builtin.NotificationsWidgetView;
 import com.termux.launcherctl.LauncherCtlNotificationListener;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;

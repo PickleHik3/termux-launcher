@@ -27,8 +27,6 @@ import java.util.concurrent.TimeUnit;
  */
 public final class LinuxLentCheck {
 
-    /** The test program's app id (tlstore's mesa-wayland-egl add-on, the build after +tl.4; found by the file). */
-    public static final String TEST_APP_ID = "tl-gl-check";
     /** The add-on's test program; the benchmark runs it only where it exists. */
     public static final String TEST_PROGRAM_PATH = MesaWaylandOverlay.DIR_PATH + "/bin/tl-gl-check";
 

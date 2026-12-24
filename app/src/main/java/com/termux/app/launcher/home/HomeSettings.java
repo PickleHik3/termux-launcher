@@ -69,24 +69,6 @@ public final class HomeSettings {
         return false;
     }
 
-    /**
-     * The page set as home (Overview's Set as home): the Home page the Home press (and a cold start on Home) lands on,
-     * counting from 0. Page 1, as Home always did, until one is chosen.
-     */
-    public static final String KEY_DEFAULT_PAGE = "app_launcher_home_default_page";
-
-    public static int defaultPage(@NonNull Context context) {
-        try {
-            return Math.max(0, preferences(context).getInt(KEY_DEFAULT_PAGE, 0));
-        } catch (RuntimeException e) {
-            return 0;
-        }
-    }
-
-    public static void setDefaultPage(@NonNull Context context, int page) {
-        preferences(context).edit().putInt(KEY_DEFAULT_PAGE, Math.max(0, page)).apply();
-    }
-
     @NonNull
     public static com.termux.app.launcher.widget.HomeFolderDensity folderDensity(@NonNull Context context) {
         return com.termux.app.launcher.widget.HomeFolderDensity.fromValue(

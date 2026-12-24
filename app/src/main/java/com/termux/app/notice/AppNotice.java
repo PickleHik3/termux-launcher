@@ -119,13 +119,6 @@ public final class AppNotice {
         raise(context, kind, title, sub, null, longDuration);
     }
 
-    /** As above, with the glyph the action itself suggests instead of the kind's default. */
-    public static void show(@Nullable Context context, @NonNull AppNoticeItem.Kind kind,
-                            @Nullable String glyph, @Nullable CharSequence title,
-                            @Nullable CharSequence sub, boolean longDuration) {
-        raise(context, kind, title, sub, glyph, longDuration);
-    }
-
     /** As above, with an icon of the action's own instead of the kind's default. */
     public static void show(@Nullable Context context, @NonNull AppNoticeItem.Kind kind,
                             @DrawableRes int icon, @Nullable CharSequence title,
@@ -195,17 +188,6 @@ public final class AppNotice {
     }
 
     /**
-     * An offer: a notice whose tap does {@code action} (the AI page's one-time tip). The hint says
-     * what the tap does, as the subtitle, and is announced to TalkBack.
-     */
-    public static void offer(@Nullable Context context, @Nullable CharSequence title,
-                             @Nullable CharSequence hint, @DrawableRes int icon,
-                             @NonNull Runnable action) {
-        raise(context, AppNoticeItem.Kind.INFO, title, hint, null, icon,
-            AppNoticeHostView.HOLD_UNDO_MS, action, false, hint);
-    }
-
-    /**
      * Names what a key, a tool key or a binding just did, for a beat. The same pill as every other
      * notice — this used to be its own chip in the terminal's corner, one of three surfaces the app
      * showed transient text on — but fleeting: it replaces a read-out already showing rather than
@@ -261,13 +243,6 @@ public final class AppNotice {
     public static void held(@Nullable Context context, @NonNull AppNoticeItem.Kind kind,
                             @Nullable CharSequence message, @NonNull AppNoticeItem.Hold hold) {
         raise(context, kind, message, null, null, hold.ms, null, false, null);
-    }
-
-    /** Something the user asked for, done: copied, saved. */
-    public static void confirm(@Nullable Context context, @Nullable String glyph,
-                               @Nullable CharSequence message) {
-        raise(context, AppNoticeItem.Kind.SUCCESS, message, null, glyph,
-            AppNoticeItem.Hold.CONFIRM.ms, null, false, null);
     }
 
     /** Something the user asked for, done, wearing an icon. */

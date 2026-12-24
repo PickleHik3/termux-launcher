@@ -193,17 +193,6 @@ final class CursorTarget {
         out.set(NO_PANE, Part.NONE, 0f, 0f);
     }
 
-    /**
-     * What a press at ({@code x}, {@code y}) in a Float {@code width} × {@code height} px lands on:
-     * the corner sizes it, the name strip and the edge band move it, the rest is its content.
-     * The Float's own touch asks this too, so the cursor and a finger agree.
-     */
-    @NonNull
-    static Part floatPartAt(float width, float height, float x, float y, float stripPx, float edgePx,
-                            float cornerPx) {
-        return floatPartAt(width, height, x, y, stripPx, edgePx, cornerPx, false);
-    }
-
     /** As above, the name strip along the bottom edge when {@code stripAtBottom} (the titlebar's side). */
     @NonNull
     static Part floatPartAt(float width, float height, float x, float y, float stripPx, float edgePx,

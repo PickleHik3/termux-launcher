@@ -244,9 +244,7 @@ public class WindowSourceRulesTest {
     /** Files that reach the decor or the content view while adding views, with the count of sites. */
     static final List<String> DECOR_OR_CONTENT_ADDS = Arrays.asList(
         // decor and content view: moves into the layer hosts
-        "app/TermuxActivity.java:55",
-        // decor and content view: moves into the layer hosts
-        "app/chrome/sheets/SheetsController.java:1"
+        "app/TermuxActivity.java:54"
     );
 
     /** Host interfaces over the cap, as path#Name (listed until under the cap, then deleted). */

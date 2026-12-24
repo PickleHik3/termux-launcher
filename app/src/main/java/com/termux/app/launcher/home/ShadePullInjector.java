@@ -81,11 +81,6 @@ public final class ShadePullInjector {
         coords[0].size = 1f;
     }
 
-    /** Whether a pull is under way. Main thread. */
-    public boolean isActive() {
-        return active;
-    }
-
     /**
      * Starts a pull for the finger claimed at ({@code rawX}, {@code rawY}) at {@code time}
      * (uptime ms) on {@code displayId}; a pull still under way is cancelled first. Main thread.

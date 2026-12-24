@@ -287,11 +287,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         final int hue;
 
         FloatSpec(long paneId, @NonNull String name, @NonNull FloatGeometry.Box box, boolean focused,
-                  boolean pinned, @NonNull TilingTabStrip.Tab tab) {
-            this(paneId, name, box, focused, pinned, tab, false, TilingTabStrip.NO_HUE);
-        }
-
-        FloatSpec(long paneId, @NonNull String name, @NonNull FloatGeometry.Box box, boolean focused,
                   boolean pinned, @NonNull TilingTabStrip.Tab tab, boolean home, int hue) {
             this.home = home;
             this.hue = hue;
@@ -308,8 +303,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     public static final float EDGE_DP = 8f;
     /** A full-screen pane's outer band that holds as the air does, in dp. */
     static final float FULL_SCREEN_HOLD_DP = 12f;
-    /** The gap between two columns, in dp. */
-    public static final float GAP_DP = 8f;
     /** The square at a Float's bottom-right corner that sizes it, in dp. */
     static final float FLOAT_CORNER_DP = 32f;
     /** The band along a Float's sides and bottom that moves it, as its name strip does, in dp. */
@@ -2328,11 +2321,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         invalidate();
     }
 
-    /** The pane drawn at {@code sink} now (for tests): its scale, or 1 when none is sinking. */
-    float sinkScale() {
-        return mSinkFrame == null ? 1f : mSinkFrame.getScaleX();
-    }
-
     /**
      * The tiled pane of the place in front (or the place a slide is going to) nearest
      * ({@code x}, {@code y}) in this view: the one whose edge the press is on. Read on a press,
@@ -2556,10 +2544,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         applyVisibility();
         invalidate();
-    }
-
-    boolean isNavigating() {
-        return mNavigating;
     }
 
     /** How much every pane wears of the mode's look (dimmed, a white rim). */
@@ -3896,6 +3880,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mSlides.add(next);
     }
 
+    /**
+     * Shell pane {@code id} of page {@code level} switches off and then closes: true when a pane beside
+     * it in its window takes its room in one slide ({@link #armSplitSlide}), its frame going with it and
+     * carrying the line it is down to ({@link PaneFrame#drawOffLine}).
+     */
+    boolean carriesOffLine(int level, long id) {
+        Page page = mPages.get(level);
+        PaneFrame frame = page == null || page.mFullScreen || !page.isShown() || !panesSlide() ? null
+            : page.mFrames.get(id);
+        if (frame == null || !page.sharesWindow(id)) return false;
+        frame.mOffLine = 1f;
+        return true;
+    }
+
     /** Whether panes slide to new places now: a split's, a close's or a drop's motion, not the keyboard's. */
     boolean panesSliding() {
         for (int i = 0; i < mSlides.size(); i++) {
@@ -4686,6 +4684,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private boolean places(@NonNull ScrollingLayoutPolicy.Layout layout, long paneId) {
             for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
                 if (placement.paneId == paneId) return true;
+            }
+            return false;
+        }
+
+        /** Whether pane {@code paneId} stands in its window with another pane shown beside it. */
+        private boolean sharesWindow(long paneId) {
+            ScrollingLayoutPolicy.Layout layout = mLayout;
+            if (layout == null) return false;
+            int column = -1;
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) if (p.paneId == paneId) column = p.column;
+            if (column < 0) return false;
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                if (p.column == column && p.paneId != paneId && mFrames.containsKey(p.paneId)) return true;
             }
             return false;
         }
@@ -6145,6 +6156,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Override
         protected void dispatchDraw(Canvas canvas) {
             drawGrownGround(canvas);
+            drawOffLine(canvas);
             drawUnderDockLine(canvas);
             if (mContentShifted || topBarOnItsWay() || mShaped != null) {
                 int saved = canvas.save();
@@ -6498,9 +6510,46 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
         }
 
+        /** How bright the line of a pane that switched off still is, 0 for a pane that did not. */
+        private float mOffLine;
+        @Nullable private Paint mOffLinePaint;
+        /** Half the line's thickness, soft edge and all, as {@link com.termux.app.terminal.PaneRetroEffect} draws it. */
+        private static final float OFF_LINE_DP = 2f;
+        /** How much of the slide the line takes to fade. */
+        private static final float OFF_LINE_FADES_BY = 0.6f;
+
+        /** The slide that takes the frame away has run {@code share} of its time. */
+        void fadeOffLine(float share) {
+            if (mOffLine == 0f) return;
+            // Never brighter again: another close takes the slide over from where it stood.
+            mOffLine = Math.min(mOffLine, Math.max(0f, 1f - share / OFF_LINE_FADES_BY));
+            invalidate();
+        }
+
+        /**
+         * The line a terminal's picture was down to as its pane closed, in the middle of the room it
+         * had: the terminal goes as the slide starts, and its frame takes the line with it.
+         */
+        private void drawOffLine(@NonNull Canvas canvas) {
+            if (!mLeaving || mOffLine <= 0f || terminal() != null) return;
+            if (mOffLinePaint == null) {
+                float half = OFF_LINE_DP * mDensity;
+                mOffLinePaint = new Paint();
+                mOffLinePaint.setShader(new android.graphics.LinearGradient(0f, -half, 0f, half,
+                    new int[] {0x00FFFFFF, Color.WHITE, 0x00FFFFFF}, null, android.graphics.Shader.TileMode.CLAMP));
+            }
+            float half = OFF_LINE_DP * mDensity;
+            mOffLinePaint.setAlpha(Math.round(255f * mOffLine));
+            int saved = canvas.save();
+            canvas.translate(0f, (roomTopPx() + shownHeight() - getPaddingBottom()) / 2f);
+            canvas.drawRect(getPaddingLeft(), -half, shownWidth() - getPaddingRight(), half, mOffLinePaint);
+            canvas.restoreToCount(saved);
+        }
+
         /** Its pane is shown again after {@link #leaveBeside}. */
         void stay() {
             mLeaving = false;
+            mOffLine = 0f;
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         }
 

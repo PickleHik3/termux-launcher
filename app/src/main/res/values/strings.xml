@@ -35,7 +35,6 @@
     <string name="home_remove_from_home">Remove from Home</string>
     <string name="home_item_removed">Removed from Home</string>
     <string name="home_item_removed_undo_hint">Tap to undo</string>
-    <string name="home_item_restore_failed">Couldn’t put it back</string>
     <string name="home_multi_pick_add">Add to moving items</string>
     <string name="home_action_previous_page">Move to previous page</string>
     <string name="home_action_next_page">Move to next page</string>
@@ -82,14 +81,9 @@
     <string name="widget_grid_size_rows">Rows</string>
     <string name="launcher_widget_error">Widget couldn\'t load</string>
     <string name="settings_search_hint">Search settings</string>
-    <string name="settings_search_contains">Contains: %1$s</string>
     <string name="settings_layout_keyboard_form_docked">Docked</string>
     <string name="settings_layout_keyboard_form_floating">Floating</string>
     <string name="settings_layout_keyboard_form_split">Split</string>
-    <string name="settings_layout_miniature_status">Status bar</string>
-    <string name="settings_layout_miniature_apps">Pinned apps</string>
-    <string name="settings_layout_miniature_alphabets">A–Z index</string>
-    <string name="settings_layout_miniature_keys">Extra keys</string>
     <string name="az_pull_tab_description">A–Z index. Slide along it to find and open apps.</string>
     <!-- The one Settings row and corner button for wallpaper, Look, Layout and the icon pack. -->
     <string name="settings_destination_terminal">Terminal</string>
@@ -134,8 +128,6 @@
     <string name="settings_pane_agent_api_summary">Programs you run can open, switch and close panes on their own.</string>
     <string name="settings_terminal_body_swipe_title">Swipe on the terminal to switch windows</string>
     <string name="settings_terminal_body_swipe_summary">Swipe sideways across the text to move between windows and Home.</string>
-    <string name="settings_clock_status_header">Clock and status</string>
-    <string name="settings_clock_alignment_title">Clock alignment</string>
     <string name="settings_use_12_hour_title">12-hour time</string>
     <string name="settings_cpu_usage_title">CPU usage</string>
     <string name="settings_gpu_usage_title">GPU</string>
@@ -174,7 +166,6 @@
     <string name="settings_wallpaper_colors_title">Wallpaper colors</string>
     <string name="settings_wallpaper_colors_summary">Match the launcher and terminal to the wallpaper.</string>
     <string name="settings_terminal_contrast_title">Terminal contrast</string>
-    <string name="settings_terminal_contrast_summary">%1$s</string>
     <string name="settings_theme_templates_title">Tools that follow the terminal colours</string>
     <string name="settings_theme_templates_summary_none">Starship, Helix and other tools can pick up the terminal palette.</string>
     <string name="settings_theme_templates_setup_message">To finish, copy the command, paste it in the terminal and press Enter.</string>
@@ -193,30 +184,6 @@
     <string name="settings_icon_appearance_title">Monochrome icons</string>
     <string name="settings_icon_pack_title">Icon pack</string>
     <string name="settings_pinned_icon_pack_title">Pinned-app icon pack</string>
-    <string name="settings_keyboard_look_header">Keyboard look</string>
-    <string name="settings_extra_keys_preset_previous">Before the update</string>
-    <string name="settings_extra_keys_preset_launcher">Launcher default</string>
-    <string name="settings_extra_keys_preset_classic">Classic Termux</string>
-    <string name="settings_extra_keys_preset_two_rows">Two rows</string>
-    <string name="settings_extra_keys_preset_empty">Clear page</string>
-    <string name="extra_keys_default_offer_title">New key row</string>
-    <string name="extra_keys_default_offer_message">This update brings a new set of keys under the terminal. Your current row is kept in Settings, under Extra keys.</string>
-    <string name="extra_keys_default_offer_switch">Switch</string>
-    <string name="extra_keys_default_offer_keep">Keep mine</string>
-    <string name="extra_keys_default_offer_switched">New key row in place</string>
-    <string name="settings_extra_keys_color_title">Key colour</string>
-    <string name="settings_extra_keys_action_macro_title">Macro: %1$s</string>
-    <string name="settings_extra_keys_action_types_title">Types \"%1$s\"</string>
-    <string name="settings_extra_keys_action_clear_search">Clear search</string>
-    <string name="settings_use_as_title">Launcher mode</string>
-    <string name="settings_use_as_dialog_title">How will you use it?</string>
-    <string name="settings_use_as_terminal">Terminal</string>
-    <string name="settings_use_as_terminal_description"></string>
-    <string name="settings_use_as_home">Terminal + Home</string>
-    <string name="settings_use_as_home_description">Apps and widgets</string>
-    <string name="settings_use_as_display">Terminal + Home + Display</string>
-    <string name="settings_use_as_display_description">Also run Linux desktop apps</string>
-    <string name="settings_use_as_custom">Custom</string>
     <string name="settings_start_in_title">Start in</string>
     <string name="settings_start_in_home">Home</string>
     <string name="settings_start_in_terminal">Terminal</string>
@@ -232,17 +199,6 @@
         <item>workspace</item>
         <item>display</item>
     </string-array>
-    <string name="settings_home_palette_gesture_title">Palette gesture on Home</string>
-    <string name="settings_home_palette_gesture_swipe_up">Swipe up</string>
-    <string name="settings_home_palette_gesture_off">Off</string>
-    <string-array name="settings_home_palette_gesture_entries" translatable="false">
-        <item>@string/settings_home_palette_gesture_swipe_up</item>
-        <item>@string/settings_home_palette_gesture_off</item>
-    </string-array>
-    <string-array name="settings_home_palette_gesture_values" translatable="false">
-        <item>swipe_up</item>
-        <item>off</item>
-    </string-array>
     <string name="settings_use_as_still_home_title">Trmx is still your home app</string>
     <string name="settings_use_as_still_home_message">Pressing Home keeps opening the terminal. You can choose another home app now, or keep it this way.</string>
     <string name="settings_use_as_choose_home">Choose another home app</string>
@@ -250,8 +206,6 @@
     <string name="settings_home_widgets_header">Home widgets</string>
     <string name="settings_widget_pane_enabled_title">Home widgets</string>
     <string name="settings_widget_pane_enabled_summary">Show a widget page beside the terminal</string>
-    <string name="settings_widget_grid_columns_title">Grid columns</string>
-    <string name="settings_widget_grid_rows_title">Grid rows</string>
     <string name="widget_picker_no_space">No room for a %1$d × %2$d widget on this %3$d × %4$d page. You can make the grid bigger in edit mode.</string>
     <string name="termux_x11_no_display">No display is running.</string>
     <string name="termux_x11_start_failed">The display could not start.</string>
@@ -264,8 +218,6 @@
     <string name="termux_x11_start_display">Start display</string>
     <string name="termux_x11_display_off">The Linux display is switched off.</string>
     <string name="termux_x11_turn_on">Turn on</string>
-    <string name="termux_x11_stop_display">Stop display</string>
-    <string name="termux_x11_display_settings">Display settings</string>
     <string name="termux_x11_command_taken">Another app\'s display command is installed, so the launcher left its own out; the Linux display guide shows how to switch.</string>
     <string name="distro_setup_offer">Get GUI apps</string>
     <string name="settings_gui_apps_title">Set up Linux apps</string>
@@ -296,7 +248,6 @@
     <string name="settings_gui_apps_desktop_none">No desktop</string>
     <string name="settings_gui_apps_desktop_none_summary">Just the apps above</string>
     <string name="settings_gui_apps_desktop_note">To open the desktop with the display, set Start with to it in Settings › Workspace › Startup.</string>
-    <string name="settings_gui_apps_starter_terminal">Terminal</string>
     <string name="settings_gui_apps_step_source">Source</string>
     <string name="settings_gui_apps_step_linux">Linux</string>
     <string name="settings_gui_apps_step_apps">Apps</string>
@@ -407,7 +358,7 @@
     <string name="settings_gui_apps_addon_update">Update it to match your graphics packages.</string>
     <string name="settings_gui_apps_addon_packages">Install the graphics packages Linux apps need to draw with the graphics chip.</string>
     <string name="settings_gui_apps_addon_installed">Installed.</string>
-    <string name="settings_gui_apps_addon_unavailable">Not available yet. It arrives with a store update.</string>
+    <string name="settings_gui_apps_addon_unavailable">Not available yet. It arrives with an update.</string>
     <string name="settings_gui_apps_back">Back</string>
     <string name="settings_gui_apps_next">Next</string>
     <string name="settings_gui_apps_done">Done</string>
@@ -415,10 +366,7 @@
     <string name="settings_gui_apps_nix_headline">Linux apps with nix</string>
     <string name="settings_gui_apps_nix_card">Add an app such as xfce.mousepad and xkeyboard-config to home.nix, run nix-on-droid switch, and it appears in the app drawer.</string>
     <string name="settings_gui_apps_nix_docs">Read the docs</string>
-    <string name="settings_x11_display_title">Display</string>
-    <string name="settings_x11_display_summary">Show a Linux desktop or X11 apps beside the terminal.</string>
     <string name="permission_x11_display_label">Run a Linux display</string>
-    <string name="settings_x11_category_display">Display</string>
     <string name="settings_x11_touch_mode_title">Touch mode</string>
     <string name="settings_x11_touch_mode_trackpad">Drag to move the pointer, tap to click.</string>
     <string name="settings_x11_touch_mode_touch">Taps land where you touch.</string>
@@ -500,20 +448,10 @@
     <string name="linux_mesa_stale_tap_sub">Tap to update it and draw with the graphics chip again.</string>
     <string name="linux_wayland_start_failed">Wayland Display did not start, so the app could not open.</string>
     <string name="linux_wayland_desktop_screen_failed">This desktop could not open because its screen did not start.</string>
-    <string name="linux_windows_opening">Opening…</string>
-    <string name="linux_windows_no_apps">No Linux apps are open.</string>
     <string name="linux_windows_stopped">Wayland Display stopped, and its apps closed.</string>
-    <string name="linux_windows_untitled">Window</string>
-    <string name="linux_window_minimise">Minimise</string>
-    <string name="linux_window_scale">Scale</string>
-    <string name="linux_window_full_screen">Full screen</string>
     <string name="linux_window_app">Linux app</string>
     <string name="linux_window_force_close_title">Force close %1$s?</string>
     <string name="linux_window_force_close_hint">It did not close. Tap to stop it; unsaved work is lost.</string>
-    <string name="linux_windows_scale_shared">X11 apps share one size, set by your screen.</string>
-    <string name="linux_windows_scale_desktop">The desktop takes the new size the next time it opens.</string>
-    <string name="linux_windows_show_keyboard">Show keyboard</string>
-    <string name="linux_windows_hide_keyboard">Hide keyboard</string>
     <!-- Linux apps › Start with (#166): what opens on the display each time it starts. -->
     <string name="settings_x11_start_with_title">Start with</string>
     <string name="settings_x11_start_with_summary">Open a desktop or a command each time the display starts.</string>
@@ -549,15 +487,11 @@
     <string name="launcher_entry_display">Display</string>
     <string name="launcher_entry_assistant">Assistant</string>
     <string name="launcher_entry_new_float">New float here</string>
-    <string name="window_chip_home_float">Home float, page %1$d</string>
     <!-- A minimised Home float's window chip in the bar, spoken after its label: it is folded into the chip. -->
-    <string name="window_chip_home_float_minimised">Home float, minimised on page %1$d</string>
-    <string name="display_window_switch_to">Switch to %1$s</string>
     <string name="launcher_entry_new_window">New window</string>
     <string name="termux_x11_session_failed">This desktop could not be opened.</string>
     <string name="termux_x11_session_replace">Stop %1$s and open %2$s instead?</string>
     <string name="termux_x11_session_replace_confirm">Open</string>
-    <string name="termux_x11_window_unnamed">App</string>
     <string name="settings_x11_autostart_title">Start with the launcher</string>
     <string name="settings_x11_autostart_summary">Start the display whenever the launcher starts.</string>
     <string name="settings_x11_command_title">Start command</string>
@@ -567,7 +501,6 @@
     <string name="settings_x11_legacy_drawing_summary">Try this if the display stays black.</string>
     <string name="settings_x11_force_bgra_title">Swap colour channels</string>
     <string name="settings_x11_force_bgra_summary">Try this if colours look wrong on the display.</string>
-    <string name="settings_x11_category_graphics">Graphics</string>
     <string name="settings_x11_gpu_title">Graphics acceleration</string>
     <string name="settings_x11_gpu_entry_summary">Test and choose the fastest graphics for Linux apps</string>
     <string name="settings_x11_gpu_probing">Checking what this phone can do…</string>
@@ -701,15 +634,9 @@
     <string name="settings_x11_gpu_confirm_freeze">A driver that doesn\'t suit this phone can freeze it until you restart it. Save your work first.</string>
     <string name="settings_x11_gpu_confirm_run">Run</string>
     <string name="permission_x11_display_description">Lets the display server started from your shell show its screen in the launcher.</string>
-    <string name="termux_wall_tile_widgets">Widgets</string>
-    <string name="termux_wall_tile_display">Display</string>
-    <string name="termux_wall_tile_terminal">Terminal</string>
     <string name="termux_wall_display_stop_title">Stop the display?</string>
     <string name="termux_wall_display_stop_message">Apps running on it will close.</string>
     <string name="termux_wall_display_stop_confirm">Stop</string>
-    <string name="termux_wall_display_leave_running">Leave it running</string>
-    <string name="settings_customize_keyboard_title">Customize keyboard appearance</string>
-    <string name="settings_customize_keyboard_summary">Edit keyboard size, spacing, key radius, and colors live on the home screen. Shape follows the shared surface choice.</string>
     <string name="settings_input_method_header">Input method</string>
     <string name="settings_on_screen_keyboard_title">On-screen keyboard</string>
     <string name="settings_keyboard_input_built_in">Built-in</string>
@@ -719,9 +646,6 @@
     <string name="settings_hide_keyboard_hardware_summary">While a hardware keyboard is connected.</string>
     <string name="settings_pass_ctrl_space_title">Android language shortcut</string>
     <string name="settings_pass_ctrl_space_summary">Ctrl+Space switches Android keyboard languages. Off sends it to the terminal.</string>
-    <string name="settings_typeface_title">Typeface</string>
-    <string name="settings_keyboard_bottom_padding_title">Bottom padding</string>
-    <string name="settings_keyboard_bottom_padding_summary">Lift the bottom key row away from the edge of the screen.</string>
     <string name="settings_extra_keys_title">Keyboard extra keys</string>
     <string name="settings_extra_keys_summary">Add keys to the in-app keyboard\'s own layout.</string>
     <string name="settings_layout_documentation_title">Layout documentation</string>
@@ -749,15 +673,12 @@
         <item quantity="one">Typing got less accurate. Tap to resume. Learned from %1$d tap.</item>
         <item quantity="other">Typing got less accurate. Tap to resume. Learned from %1$d taps.</item>
     </plurals>
-    <string name="settings_haptic_feedback_title">Haptic feedback</string>
     <string name="settings_keypress_sound_title">Key sound</string>
     <string name="settings_key_popup_title">Key preview</string>
-    <string name="settings_keyboard_credits_header">Keyboard credits</string>
     <string name="settings_connected_services_header">Connected services</string>
     <string name="settings_tai_service_title">On-device AI</string>
     <string name="settings_shizuku_service_title">Shizuku</string>
     <string name="settings_termux_api_service_title">Termux:API</string>
-    <string name="settings_service_manage_summary">Manage the local AI service and models.</string>
     <string name="settings_service_connect_manage_summary">Connect or manage privileged access.</string>
     <string name="settings_service_configure_summary">Installed. Configure the add-on.</string>
     <string name="settings_termux_api_install_summary">Not installed · Open the install page.</string>
@@ -770,9 +691,6 @@
     <string name="settings_app_notifications_title">App notifications</string>
     <string name="settings_other_permissions_title">All app permissions</string>
     <string name="settings_other_permissions_summary">Opens Android app permissions.</string>
-    <string name="settings_status_running">Running</string>
-    <string name="settings_status_stopped">Stopped</string>
-    <string name="settings_status_not_configured">Not configured</string>
     <string name="settings_status_connected">Connected</string>
     <string name="settings_status_permission_required">Permission required</string>
     <string name="settings_status_unavailable">Unavailable</string>
@@ -798,7 +716,6 @@
     <string name="whats_new_full_notes">Full release notes online</string>
     <string name="whats_new_none">The notes for this version are not bundled with the app.</string>
     <string name="settings_version_build_title">Version and build</string>
-    <string name="settings_diagnostics_header">Diagnostics</string>
     <string name="settings_motion_log_title">Motion log</string>
     <string name="settings_motion_log_summary">Records page changes and resizes for bug reports.</string>
     <string name="settings_log_terminal_keys_title">Log keyboard input</string>
@@ -825,21 +742,13 @@
     <string name="settings_clear_logs_action">Clear</string>
     <string name="settings_logs_cleared">Logs cleared</string>
     <string name="settings_clear_logs_failed">Could not clear logs</string>
-    <string name="settings_show_pinned_apps_title">Pinned apps</string>
     <string name="settings_edit_pinned_apps_title">Pinned apps</string>
     <string name="settings_edit_pinned_apps_summary">Choose and reorder dock apps</string>
-    <string name="settings_app_browsing_header">App browsing</string>
-    <string name="settings_app_haptics_summary">Master control. Turn off to silence all launcher and keyboard vibration.</string>
-    <string name="settings_app_index_haptics_title">Launcher haptics</string>
-    <string name="settings_app_index_haptics_summary">Dock and app-index feedback.</string>
     <string name="settings_notification_badge_style_title">Badge style</string>
     <string name="settings_notification_badge_style_summary">A dot, or how many notifications an app has</string>
     <string name="settings_notification_badge_style_dot">Dot</string>
     <string name="settings_notification_badge_style_count">Count</string>
     <string name="settings_notification_dots_title">Notification dots</string>
-    <string name="settings_notification_history_title">Save notification history</string>
-    <string name="settings_notification_history_summary">Writes notification titles and text — including message bodies and one-time codes — into ~/.launcherctl, where any command or script you run in Termux can read them. Dots, the status bar and the top pane do not need this.</string>
-    <string name="settings_app_drawer_header">App drawer</string>
     <string name="settings_quick_reply_swipe_title">Swipe up on app icons for quick reply</string>
     <string name="settings_quick_reply_swipe_summary">Swipe up on an app icon with a notification dot to reply from the dock</string>
     <string name="settings_app_drawer_view_type_title">Drawer layout</string>
@@ -885,7 +794,6 @@
     <string name="settings_app_drawer_category_sort_paste_warning">Sends your installed-app list to that service</string>
     <string name="settings_app_drawer_category_sort_unavailable_model">Not available — model not downloaded</string>
     <string name="settings_app_drawer_category_sort_get_model_hint">Download one in %1$s.</string>
-    <string name="settings_app_drawer_category_sort_unavailable_memory">Not available — needs %1$s of RAM</string>
     <string name="settings_app_drawer_category_sort_load_failed">Couldn\'t start sorting. %1$s</string>
     <string name="settings_app_drawer_category_refresh_title">Re-sort apps</string>
     <string name="settings_app_drawer_category_order_reset_done">Category order reset</string>
@@ -1026,10 +934,6 @@
     <string name="app_drawer_category_automatic">Automatic (suggested)</string>
 
     <!-- The App menu: the card a long press on an app icon opens. -->
-    <plurals name="app_menu_notifications">
-        <item quantity="one">%d notification</item>
-        <item quantity="other">%d notifications</item>
-    </plurals>
     <string name="app_menu_more_shortcuts">More shortcuts</string>
     <string name="app_menu_widgets">Widgets</string>
     <string name="app_menu_app_info">App info</string>
@@ -1088,11 +992,9 @@
     <string name="settings_app_search_prefix_summary">Type this character in the terminal to start app search.</string>
     <string name="settings_reset_usage_ranking_title">Reset usage ranking</string>
     <string name="settings_reset_usage_ranking_summary">Clears learned app-use ranking without changing pinned apps.</string>
-    <string name="settings_home_behavior_header">Home behaviour</string>
     <string name="settings_set_default_launcher_title">Set as default launcher</string>
     <string name="settings_set_default_launcher_summary">Opens Android’s default home app settings</string>
     <string name="settings_double_tap_action_title">Double tap A–Z Row to lock screen</string>
-    <string name="settings_double_tap_action_summary">Shizuku and root keep the normal screen-off animation. Accessibility may flicker.</string>
 
     <string name="application_name">&TERMUX_APP_NAME;</string>
     <string name="shared_user_label">&TERMUX_APP_NAME; user</string>
@@ -1139,20 +1041,11 @@
     <string name="title_max_terminals_reached">Max terminals reached</string>
     <string name="msg_max_terminals_reached">Close down existing ones before creating new.</string>
 
-    <string name="settings_lazy_mode_header">Battery</string>
-    <string name="settings_lazy_mode_title">Lazy mode</string>
-    <string name="settings_lazy_mode_summary">Stops idle animations and slows status sampling so nothing repaints while you look.</string>
-    <string name="settings_fancier_glass_title">Fancier glass</string>
-    <string name="settings_fancier_glass_summary">Bends the wallpaper at glass edges. Set the wallpaper with the in-app wallpaper picker.</string>
     <string name="terminal_key_binding_failed">%1$s: %2$s</string>
     <!-- Brief confirmation of the binding that just ran: stroke, then the action's name. -->
     <string name="terminal_key_binding_ran">%1$s · %2$s</string>
-    <string name="title_rename_session">Set session name (8 characters max)</string>
-    <string name="title_rename_window">Set window name</string>
     <string name="title_rename_pane">Set pane name</string>
     <string name="action_rename_session_confirm">Set</string>
-
-    <string name="action_toggle_soft_keyboard">Keyboard</string>
 
     <!-- Terminal Extra Keys -->
 
@@ -1174,11 +1067,6 @@
     <string name="title_share_selected_text_with">Send selected text to:</string>
 
     <string name="action_reset_terminal">Reset</string>
-    <string name="msg_window_position">Window %1$d/%2$d</string>
-    <plurals name="msg_pane_count">
-        <item quantity="one">%d pane</item>
-        <item quantity="other">%d panes</item>
-    </plurals>
     <string name="msg_terminal_reset">Terminal reset</string>
     <string name="msg_shell_killed_by_signal">%1$s was killed (signal %2$d). Enter closes it.</string>
     <string name="msg_shell_killed_shell">A shell</string>
@@ -1194,13 +1082,9 @@
     <string name="clipboard_read_session">Allow for this session</string>
     <string name="clipboard_read_always">Always allow %1$s</string>
 
-    <string name="action_set_background_image">Set wallpaper</string>
     <string name="action_apply">Apply</string>
     <string name="action_enable_background_image">Show wallpaper</string>
     <string name="action_disable_background_image">Hide wallpaper</string>
-    <string name="wallpaper_target_home_screen">Home screen</string>
-    <string name="wallpaper_target_lock_screen">Lock screen</string>
-    <string name="wallpaper_target_home_and_lock_screen">Home &amp; Lock Screen</string>
     <string name="title_wallpaper_read_permission">Allow wallpaper access</string>
     <string name="msg_wallpaper_read_permission">The status bar, dock and keyboard blur your wallpaper. Allow storage access to turn the blur on.</string>
     <string name="action_wallpaper_read_permission_allow">Allow</string>
@@ -1259,9 +1143,6 @@
     <string name="workspace_list_home">Home</string>
     <string name="workspace_list_unnamed">Workspace %1$d</string>
     <string name="workspace_menu_auto_tile">Auto tile</string>
-    <string name="workspace_menu_layout">Layout</string>
-    <string name="workspace_layout_scrolling">Scrolling</string>
-    <string name="workspace_layout_dwindle">Dwindle</string>
     <string name="control_bar_tool_keyboard">Keyboard</string>
     <string name="control_bar_tool_split">New window here</string>
     <string name="control_bar_tool_new_terminal">New terminal</string>
@@ -1278,7 +1159,6 @@
     <string name="control_bar_reading_media">Media</string>
     <string name="status_popover_media_position">Position</string>
     <string name="control_bar_reading_charging">Charging</string>
-    <string name="control_bar_top_status">Home pages and status</string>
     <string name="control_bar_reading_no_media">Nothing playing</string>
     <string name="window_menu_description">Window card for %1$s</string>
     <string name="window_card_state_tiled">Tiled</string>
@@ -1345,9 +1225,6 @@
     <string name="notice_reply_not_sent_unknown">Not sent: the program is no longer waiting</string>
     <string name="notice_reply_copy">Tap to copy your reply</string>
     <string name="action_open_settings">Settings</string>
-    <string name="action_layout_editor">Layout</string>
-    <string name="msg_generating_report">Generating report</string>
-    <string name="msg_add_termux_debug_info">Add &TERMUX_APP_NAME; debug info to report?</string>
 
     <!-- Termux Notifications -->
     <string name="notification_action_exit">Exit</string>
@@ -1376,7 +1253,6 @@
     <string name="action_file_received_open_directory">Open directory</string>
 
     <string name="error_wallpaper_set_failed">Couldn\'t set wallpaper.</string>
-    <string name="msg_wallpaper_applying">Applying wallpaper…</string>
     <!-- The framing step after picking a photo: the photo under a dotted outline of the home screen. -->
     <string name="wallpaper_framing_title">Frame your wallpaper</string>
     <string name="wallpaper_framing_picture">Your photo. Drag to move it and pinch to zoom.</string>
@@ -1394,8 +1270,6 @@
     <!-- Termux App Preferences -->
 
     <!-- Notifications page -->
-    <string name="settings_notifications_access_header">Access</string>
-    <string name="settings_notifications_access_summary">Needed for notification dots, media and pinned notifications, and history for the shell.</string>
     <string name="settings_notifications_home_header">On the home screen</string>
     <string name="settings_notifications_pinned_header">Pinned to the status bar</string>
     <string name="settings_notifications_shell_header">For the shell</string>
@@ -1432,35 +1306,8 @@
     <string name="essential_rules_remove">Remove</string>
     <string name="essential_rules_clears_pill">Clears</string>
 
-    <string name="termux_app_launcher_empty_pinned_hint">Long-press here to pin your apps</string>
-
-        <!-- Debugging Preferences -->
-        <string name="termux_debugging_preferences_title">Debugging</string>
-        <string name="termux_debugging_preferences_summary">Preferences for debugging</string>
-
-            <!-- Logging Category -->
-            <string name="termux_logging_header">Logging</string>
-
                 <!-- Log Level -->
                 <string name="termux_log_level_title">Log level</string>
-
-                <!-- Terminal key-event logging -->
-                <string name="termux_terminal_view_key_logging_enabled_title">Log terminal key events</string>
-                <string name="termux_terminal_view_key_logging_enabled_off">Excludes terminal key events from logs.</string>
-                <string name="termux_terminal_view_key_logging_enabled_on">Logcat logs will have entries for terminal view keys.
-                    These are very verbose and should be disabled under normal circumstances or will cause performance issues.</string>
-
-                <!-- Plugin Error Notifications -->
-                <string name="termux_plugin_error_notifications_enabled_title">Plugin error alerts</string>
-                <string name="termux_plugin_error_notifications_enabled_off">Disable flashes and notifications for plugin errors.</string>
-                <string name="termux_plugin_error_notifications_enabled_on">Shows flashes and notifications for plugin errors.</string>
-
-                <!-- Crash Report Notifications -->
-                <string name="termux_crash_report_notifications_enabled_title">Crash report alerts</string>
-                <string name="termux_crash_report_notifications_enabled_off">Disable notifications for crash reports.</string>
-                <string name="termux_crash_report_notifications_enabled_on">Shows notifications for crash reports.</string>
-                <string name="termux_privileged_backend_smoke_test_title">Test privileged backend</string>
-                <string name="termux_privileged_backend_smoke_test_summary">Logs backend state/reason/type and runs a minimal privileged command test.</string>
 
         <!-- Terminal IO Preferences -->
 
@@ -1471,8 +1318,6 @@
     <string name="font_toggle_compact_size_auto">Auto, %1$d dp</string>
     <string name="font_toggle_compact_size_reset">Auto</string>
     <string name="settings_font_toggle_title">Text size button</string>
-                <string name="termux_top_pane_notification_access_title">Media and pinned notifications</string>
-                <string name="termux_top_pane_notification_access_summary">Grant notification access so the status bar can show the active media session and rule-matched notifications.</string>
                 <string name="settings_essential_notifications_title">Pinned notifications</string>
                 <string name="settings_essential_notifications_summary">Pin matching notifications to the top pane. Match an app package, keywords, or both</string>
                 <string name="essential_rules_empty">No rules yet. A rule needs an app package, keywords, or both.</string>
@@ -1480,7 +1325,6 @@
                 <string name="essential_rules_keywords_hint">Keywords in title or text</string>
                 <string name="essential_rules_clear_label">Dismissing the pin also clears the notification</string>
                 <string name="essential_rules_add">Add rule</string>
-                <string name="essential_rules_done">Done</string>
                 <string name="essential_rules_needs_field">Enter an app package, keywords, or both</string>
                 <string name="essential_rules_full">Rule list is full</string>
                 <string name="essential_rules_remove_description">Remove rule</string>
@@ -1492,7 +1336,6 @@
                 <string name="termux_top_pane_clock_style_lcd">LCD</string>
                 <string name="termux_top_pane_clock_style_minimal">Minimal</string>
                 <!-- Minimal in its heavier weight, as the settings list names it. -->
-                <string name="termux_top_pane_clock_style_minimal_medium">Minimal, medium</string>
                 <string name="termux_top_pane_clock_style_led">LED matrix</string>
                 <string name="termux_top_pane_clock_style_tape">Tape</string>
                 <string name="termux_top_pane_clock_style_slab">Slab</string>
@@ -1503,17 +1346,10 @@
                 <!-- Soft Keyboard -->
 
                 <!-- In-app Keyboard -->
-                <string name="termux_keyboard_preferences_title">Keyboard</string>
-                <string name="termux_keyboard_appearance_header">Appearance</string>
                 <string name="termux_keyboard_credits_text">If you like this keyboard, support its amazing developer ❤</string>
                 <string name="termux_keyboard_credits_summary">Powered by Unexpected Keyboard, an open-source project by Jules Aguillon.</string>
                 <string name="termux_keyboard_credits_github_title">Unexpected Keyboard on GitHub</string>
                 <string name="termux_keyboard_credits_play_title">Unexpected Keyboard on Google Play</string>
-                <string name="termux_in_app_keyboard_theme_title">Theme</string>
-                <string name="termux_in_app_keyboard_theme_system">System</string>
-                <string name="termux_in_app_keyboard_theme_light">Light</string>
-                <string name="termux_in_app_keyboard_theme_dark">Dark</string>
-                <string name="termux_in_app_keyboard_theme_imported">Imported · %1$s</string>
                 <string name="termux_keyboard_color_scheme_edit_colors">Edit colors</string>
                 <string name="termux_keyboard_color_scheme_save_colors">Save colors</string>
                 <string name="termux_keyboard_color_scheme_follow_theme">Reset to theme</string>
@@ -1573,8 +1409,6 @@
                 <string name="termux_in_app_keyboard_floating_handle">Drag to move the keyboard</string>
                 <string name="termux_in_app_keyboard_height_adjust_confirm">Confirm keyboard adjustments</string>
                 <string name="termux_in_app_keyboard_height_adjust_cancel">Cancel keyboard adjustments</string>
-                <string name="termux_in_app_keyboard_height_adjust_confirm_symbol">✓</string>
-                <string name="termux_in_app_keyboard_height_adjust_cancel_symbol">✗</string>
                 <string name="termux_in_app_keyboard_key_spacing">Key spacing</string>
                 <string name="termux_in_app_keyboard_key_spacing_slider">Adjust space between keyboard keys</string>
                 <string name="termux_in_app_keyboard_key_corner_radius">Corner radius</string>
@@ -1618,7 +1452,6 @@
                 <string name="settings_keyboard_layout_editor_name_required">Give the layout a name</string>
                 <string name="settings_keyboard_layout_editor_name_taken">Another layout already has this name</string>
                 <string name="settings_keyboard_layout_editor_xml">Layout XML</string>
-                <string name="settings_keyboard_layout_editor_file">Saved to %1$s</string>
                 <string name="settings_keyboard_layout_editor_checking">Checking…</string>
                 <string name="settings_keyboard_layout_editor_valid">Valid layout · saved to %1$s</string>
                 <string name="settings_keyboard_layout_editor_load_error">Could not open this layout: %1$s</string>
@@ -1631,17 +1464,6 @@
                 <string name="settings_keyboard_layout_editor_keep_editing">Keep editing</string>
                 <string name="keyboard_layout_ring_single">Only one layout is in the cycle — add more in Settings ▸ Keyboard ▸ Layouts</string>
                 <string name="termux_keyboard_docs_keys_summary">Every key name and value you can use in a layout</string>
-                <string-array name="termux_in_app_keyboard_theme_entries">
-                    <item>System</item>
-                    <item>Light</item>
-                    <item>Dark</item>
-                </string-array>
-                <string-array name="termux_in_app_keyboard_theme_values">
-                    <item>system</item>
-                    <item>light</item>
-                    <item>dark</item>
-                </string-array>
-                <string name="termux_in_app_keyboard_haptics_summary">Gentle haptic tick for every key.</string>
 
                 <!-- The keyboard's clipboard panel -->
                 <string name="clipboard_panel_title">Clipboard</string>
@@ -1682,26 +1504,15 @@
 
                 <!-- Terminal View Activity Remove Task -->
 
-        <!-- Termux Style Preferences -->
-
-        <string name="termux_theme_mode_system">System</string>
-        <string name="termux_theme_mode_light">Light</string>
-        <string name="termux_theme_mode_dark">Dark</string>
-
         <string name="termux_privileged_access_preferences_title">Shizuku and root</string>
 
         <string name="termux_ai_preferences_title">On-device AI</string>
         <string name="termux_ai_zone_runtime_title">Runtime</string>
         <string name="termux_ai_zone_models_title">Models &amp; voice</string>
         <string name="termux_ai_zone_advanced_title">Advanced</string>
-        <string name="termux_ai_action_unload_sub">Release engine</string>
         <string name="termux_ai_runtime_status_title">Runtime status</string>
         <string name="termux_ai_runtime_status_summary">Nothing is loaded. Models load when a feature needs them.</string>
-        <string name="termux_ai_runtime_stop_title">Stop</string>
-        <string name="termux_ai_runtime_stop_summary">Cancel current run</string>
-        <string name="termux_ai_runtime_unload_title">Unload model</string>
         <string name="termux_ai_runtime_logs_title">Logs</string>
-        <string name="termux_ai_runtime_logs_summary">Inspect runtime JSON</string>
         <string name="termux_ai_runtime_logs_copied">Runtime logs copied</string>
         <string name="termux_ai_catalog_backend_all">All</string>
         <string name="termux_ai_catalog_filter_installed">Installed</string>
@@ -1825,10 +1636,8 @@
         <string name="termux_ai_import_err_runtime_update">This model needs a newer version of this app.</string>
         <string name="termux_ai_import_err_mnn_folder">Choose the folder that has config.json inside it.</string>
         <string name="termux_ai_import_err_offline">Couldn\'t reach the website. Check the connection and try again.</string>
-        <string name="termux_ai_model_imported">Model imported</string>
         <string name="termux_ai_model_loaded">Model load requested</string>
         <string name="termux_ai_model_load_action">Load model</string>
-        <string name="termux_ai_model_set_active_action">Set default</string>
         <string name="termux_ai_model_active_action">Default</string>
         <string name="termux_ai_model_active_saved">Default model updated</string>
         <string name="termux_ai_model_tune_action">Parameters</string>
@@ -1841,7 +1650,6 @@
         <string name="termux_ai_runtime_action_failed">On-device AI runtime action failed</string>
         <string name="termux_ai_runtime_cancel_requested">Cancel requested</string>
         <string name="termux_ai_runtime_unloaded">Runtime unloaded</string>
-        <string name="termux_ai_model_delete_title">Delete %1$s</string>
         <string name="termux_ai_model_delete_message">Remove the downloaded or imported On-device AI model entry and any app-private downloaded files for this model.</string>
         <string name="termux_ai_model_delete_action">Delete</string>
         <string name="termux_ai_model_delete_action_loaded">Delete (unload first)</string>
@@ -1895,7 +1703,6 @@
         <string name="termux_ai_precision_title">Precision</string>
         <string name="termux_ai_memory_mode_title">Memory mode</string>
         <string name="termux_ai_general_prompt_title">General chat system prompt</string>
-        <string name="termux_ai_api_port_summary">OpenAI base URL: %1$s</string>
         <string name="termux_ai_api_port_randomized">API port randomized</string>
         <string name="termux_ai_api_token_rotated">API token recreated</string>
         <string name="termux_ai_api_token_copied">API bearer token copied</string>
@@ -1907,7 +1714,6 @@
         <string name="termux_ai_endpoint_update_failed">Endpoint setting update failed</string>
         <string name="termux_ai_endpoint_copy_title">API base URL</string>
         <string name="termux_ai_endpoint_notice_summary">OpenAI and Ollama clients use ~/.launcherctl/endpoint and ~/.launcherctl/token. Supported surfaces include /v1/models, /v1/chat/completions, /v1/responses, /api/tags, and /api/chat.</string>
-        <string name="termux_ai_endpoint_notice_summary_dynamic">OpenAI base URL: %1$s\nBearer token file: %2$s</string>
         <string name="termux_ai_endpoint_access_title">Endpoint &amp; access</string>
         <string name="termux_ai_endpoint_field_base_url">OpenAI base URL</string>
         <string name="termux_ai_endpoint_field_token">Bearer token</string>
@@ -1938,14 +1744,10 @@
         <string name="tai_centre_free_space">%1$s free</string>
         <string name="tai_centre_slots">%1$d of %2$d slots busy</string>
         <string name="tai_centre_slots_waiting">%1$d of %2$d slots busy · %3$d waiting</string>
-        <string name="tai_centre_segments_desc">Show installed models, chat models or speech models</string>
         <string name="tai_centre_segment_installed">Installed</string>
-        <string name="tai_centre_segment_chat">Chat</string>
-        <string name="tai_centre_segment_speech">Speech</string>
         <string name="tai_centre_kind_chat">chat</string>
         <string name="tai_centre_kind_speech">speech</string>
         <string name="tai_centre_kind_from_link">from link</string>
-        <string name="tai_centre_meta_default">default</string>
         <string name="tai_centre_meta_voice_input">voice input</string>
         <string name="tai_centre_pill_waiting">Waiting</string>
         <!-- Whether the line below takes "3rd" or "3": it goes with the text, not the phone. -->
@@ -1989,21 +1791,13 @@
         <string name="tai_centre_pill_default">Default</string>
         <string name="tai_centre_pill_backend_litert">LiteRT</string>
         <string name="tai_centre_pill_backend_mnn">MNN</string>
-        <string name="tai_centre_pill_loaded">Loaded</string>
-        <string name="tai_centre_pill_installed">Installed</string>
         <string name="tai_centre_installed_banner">%1$s installed</string>
         <string name="tai_centre_use_default">Use as default</string>
         <string name="tai_centre_use_voice">Use for voice</string>
         <string name="tai_centre_now_voice">Voice input now uses %1$s</string>
         <string name="tai_centre_install_queued">%1$s is in line to download</string>
         <string name="tai_centre_empty_installed_title">Nothing installed yet</string>
-        <string name="tai_centre_empty_installed_summary">Pick a model under Chat or Speech, or paste a link above.</string>
-        <string name="tai_centre_empty_chat">Every chat model in the catalogue is installed or on its way. Paste a link above to add any other.</string>
-        <string name="tai_centre_empty_speech">Every speech model in the catalogue is installed or on its way.</string>
-        <string name="tai_centre_embeddings_header">Embeddings</string>
-        <string name="tai_centre_embeddings_sub">Lets Dawn notes find notes by meaning</string>
         <string name="tai_centre_kind_embeddings">embeddings</string>
-        <string name="tai_centre_empty_embeddings">The embedding model is installed or on its way.</string>
         <string name="tai_centre_gated_note">Needs a Hugging Face token. Accept the model terms on its page first.</string>
         <string name="tai_centre_action_add_token">Add token</string>
         <string name="tai_centre_image_header">Image generation</string>
@@ -2016,11 +1810,8 @@
         <string name="tai_centre_layered_sub">Lets a photo wallpaper put your subject in front</string>
         <string name="tai_centre_delete_layered_title">Delete Layered photo models?</string>
         <string name="tai_centre_delete_layered_message">They download again the next time you make a Layered photo.</string>
-        <string name="tai_centre_voice_output_header">Voice output</string>
-        <string name="tai_centre_voice_output_sub">Hear text read aloud on the phone</string>
         <string name="tai_centre_kind_voice">voice</string>
         <string name="tai_centre_voice_names">4 voices</string>
-        <string name="tai_centre_empty_voice">The voice model is installed or on its way.</string>
         <string name="tai_centre_voice_settings">Voice settings</string>
         <string name="tai_centre_delete_voice_title">Delete %1$s?</string>
         <string name="tai_centre_delete_voice_message">Read aloud stops working until you download it again.</string>
@@ -2194,12 +1985,7 @@
         <string name="tai_bench_step_stopped">stopped</string>
         <string name="tai_bench_step_cache_rebuilt">cache rebuilt</string>
         <string name="tai_bench_token_limit">stopped at the %1$d-token limit</string>
-        <string name="tai_bench_test_title">Test %1$d of %2$d: %3$s</string>
-        <string name="tai_bench_test_chat">Chat</string>
-        <string name="tai_bench_test_long_input">Long input</string>
         <string name="tai_bench_test_sanity">Sanity check</string>
-        <string name="tai_bench_test_loading">Loading the model</string>
-        <string name="tai_bench_test_warmup">Warming up</string>
         <string name="tai_bench_live_show">Show</string>
         <string name="tai_bench_live_hide">Hide</string>
         <string name="tai_bench_live_idle">Nothing is being written right now.</string>
@@ -2297,7 +2083,6 @@
         <string name="tai_bench_voice_choose_hint">Each model runs on the CPU, and on the GPU where this phone offers it, over three recorded clips (59 s of speech).</string>
         <string name="tai_bench_voice_empty_installed">No speech model is installed. Get one in the Model centre under Speech.</string>
         <string name="tai_bench_phase_voice">clips</string>
-        <string name="tai_bench_test_voice">Transcribing the clips</string>
         <string name="tai_bench_voice_result_speed">Speed</string>
         <string name="tai_bench_voice_result_wer">Word errors</string>
         <string name="tai_bench_voice_result_ran_on">Ran on</string>
@@ -2310,9 +2095,6 @@
         <string name="tai_bench_voice_in_use">In use</string>
         <string name="tai_bench_voice_use_done">Voice input now uses %1$s on the %2$s.</string>
         <!-- Keyboard › Voice input › Speech model, the picker (D5). -->
-        <string name="speech_picker_get_more_title">Get more in Model centre</string>
-        <string name="speech_picker_get_more_summary">Whisper and Parakeet, with the size, language and window to choose</string>
-        <string name="speech_picker_switching">Getting the %1$d-second version…</string>
         <string name="termux_ai_parameters_model_configs_title">Model configs</string>
         <string name="termux_ai_caps_title">Modalities &amp; capabilities</string>
         <string name="termux_ai_caps_vision">Image input (vision)</string>
@@ -2426,88 +2208,29 @@
                 <string name="termux_surface_preset_liquid">Liquid</string>
                 <string name="termux_surface_preset_minimal">Clear</string>
                 <string name="termux_surface_preset_custom">Custom</string>
-                <string name="termux_surface_preset_applied">%1$s applied</string>
-                <string name="termux_surface_preset_saved">Look saved as Custom</string>
-                <string name="termux_surface_preset_custom_empty">No saved look yet</string>
-                <string name="termux_surface_preset_custom_empty_hint">Change something, then tap Save look to keep it here.</string>
-                <string name="termux_surface_editor_save_look">Save look</string>
-                <!-- The header's ↺: back to how everything looked when the editor was opened. Held
-                     down, it goes all the way back to the shipped defaults instead. -->
-                <string name="termux_surface_editor_revert">Undo changes. Hold to reset everything.</string>
-                <string name="termux_surface_editor_reset_done">Everything back to defaults</string>
-                <!-- Subtitle on the "applied" notice chip, whose tap undoes the preset. -->
-                <string name="termux_surface_preset_undo_hint">Tap to undo</string>
-                <string name="termux_surface_preset_card_description">%1$s preset</string>
-                <string name="termux_surface_preset_apply_action">apply this look</string>
-                <string name="termux_surface_preset_current_look">Current look</string>
 
-                <!-- The floating pill the editor rests as, and the card's header. The palette opens
-                     the card on every surface at once; the card's heading names one surface, or
-                     wears the palette glyph again for all of them; ✕ only puts the card away. -->
-                <string name="termux_surface_editor_open_look">Style all surfaces</string>
-                <string name="termux_surface_editor_all_surfaces">All surfaces</string>
-                <string name="surface_editor_global_heading">All surfaces</string>
-                <string name="termux_surface_editor_hide_panel">Hide panel</string>
-                <string name="termux_surface_editor_action_chevron">›</string>
-                <string name="termux_surface_editor_select_description">Edit %1$s</string>
-                <string name="termux_surface_editor_key_radius">Key radius</string>
-                <!-- The colour intensity (tint alpha) of the keyboard's slab, as against its key
-                     caps, which are the row below it. Was labelled "BG opacity"; renamed once the
-                     keyboard gained its own Opacity row for the whole backdrop's visibility. -->
-                <string name="termux_surface_editor_keyboard_intensity">Intensity</string>
-                <string name="termux_surface_editor_wallpaper_dim">Wallpaper</string>
-
-                <!-- The two questions that shape everything, one per line. One plain word each:
-                     they name what the row changes, not how it is composited. -->
-                <string name="termux_surface_editor_shape">Shape</string>
-                <string name="termux_surface_editor_material">Material</string>
-                <!-- Two more section names, one word each, naming the thing being changed. -->
-                <string name="termux_surface_editor_section_keys">Keys</string>
-                <string name="termux_surface_editor_section_indicator">Indicator</string>
-                <string name="termux_surface_tuning_material_solid">Solid</string>
-                <string name="termux_surface_tuning_material_glass">Glass</string>
-                <string name="termux_surface_tuning_material_frost">Frost</string>
-                <!-- Only rendered once a surface has taken a value of its own; tapping it puts
-                     the row back on the shared layer. -->
-                <string name="termux_surface_tuning_link_detached">↺</string>
-                <string name="termux_surface_tuning_link_detached_description">%1$s has its own value. Tap to follow Global again.</string>
-                <!-- The keyboard's shape, under the Layout editor's Keyboard heading. -->
-                <string name="termux_surface_editor_place_keyboard_type">Type</string>
                 <!-- One shape for the two chips on the status row: the sessions indicator and the
                      window pills. Content inside the bar, not a surface, so it has its own knob. -->
-                <string name="termux_surface_tuning_indicator_radius">Chip radius</string>
-                <string name="termux_surface_tuning_clock_open">Change the clock face or position</string>
                 <string name="termux_surface_tuning_dock">Dock</string>
                 <string name="termux_surface_tuning_keyboard">Keyboard</string>
                 <string name="termux_surface_tuning_status">Status</string>
                 <string name="termux_surface_tuning_terminal">Terminal</string>
-                <string name="termux_surface_tuning_keyboard_spacing">Key spacing</string>
-                <string name="termux_surface_tuning_keyboard_key_opacity">Key opacity</string>
                 <string name="termux_dock_tuning_blur">Blur</string>
                 <!-- Under a Blur row, only while the wallpaper the glass can read may not match the
                      screen (issue #37); tapping it opens the in-app wallpaper picker. Product copy:
                      one plain sentence, no mechanism words. -->
-                <string name="termux_surface_editor_blur_hint_best_effort">If the blur looks off, set your wallpaper from here.</string>
-                <string name="termux_surface_editor_blur_hint_no_still">Blur needs a still wallpaper. Set one from here.</string>
                 <string name="termux_dock_tuning_opacity">Opacity</string>
                 <string name="termux_dock_tuning_grain">Grain</string>
-                <string name="termux_dock_tuning_icons">Apps</string>
                 <string name="termux_dock_tuning_terminal">Opacity</string>
-                <string name="termux_dock_tuning_done">Done</string>
-                <string name="termux_surface_tuning_peek_readout">%1$s · %2$s</string>
                 <!-- The peek echo names the control in full; the card's own label column is too
                      narrow for that, and there the heading disambiguates anyway. -->
-                <string name="termux_surface_tuning_peek_keyboard_chin">Bottom padding</string>
                 <string name="termux_surface_tuning_unsaved_title">Unsaved changes</string>
-                <string name="termux_surface_tuning_unsaved_message">Discard them and put every surface back to how it looked when you opened the editor, or save and close?</string>
                 <string name="termux_surface_tuning_unsaved_discard">Discard</string>
                 <string name="termux_surface_tuning_unsaved_save">Save</string>
                 <string name="termux_surface_tuning_unsaved_keep_editing">Keep editing</string>
 
                 <!-- The editor's unsaved-changes question. -->
                 <string name="termux_layout_editor_unsaved_message">Discard your changes, or save them?</string>
-                <string name="termux_dock_tuning_value_dp">%1$d dp</string>
-                <string name="termux_dock_tuning_value_percent">%1$d%%</string>
 
             <!-- App Launcher Category -->
 
@@ -2539,7 +2262,6 @@
                 <string name="termux_app_launcher_reset_usage_ranking_done">Adaptive A-Z ranking reset</string>
                 
             <!-- Sessions Category -->
-            
 
         <!-- Legacy defaults retained so localized resources with older keys still merge on CI. -->
         <string name="action_style_terminal">Style</string>
@@ -2581,8 +2303,6 @@
     <string name="palette_category_workspace">Workspace</string>
     <string name="palette_category_window">Window</string>
     <string name="palette_category_pane">Pane</string>
-    <string name="settings_keyboard_form_title">Keyboard type</string>
-    <string name="settings_keyboard_form_summary">Docked, floating or split, on Home and in the Terminal.</string>
     <string name="settings_keyboard_floating_width_title">Floating keyboard width</string>
     <string name="settings_keyboard_floating_height_title">Floating keyboard height</string>
     <string name="settings_keyboard_split_gap_title">Split keyboard gap</string>
@@ -2609,8 +2329,6 @@
     <string name="palette_capture_saved">%1$s bound to %2$s</string>
     <string name="palette_capture_failed">Could not save the binding: %1$s</string>
     <string name="palette_meta_awaiting_key">press key</string>
-    <string name="palette_session_rename">Rename %1$s</string>
-    <string name="palette_session_rename_hint">Type a new name, up to 8 characters</string>
     <string name="palette_confirm_title">Run %1$s?</string>
     <string name="palette_confirm_run">Run</string>
     <string name="palette_action_failed">Could not run %1$s</string>
@@ -2626,16 +2344,11 @@
     <string name="palette_category_home">Home</string>
     <string name="palette_category_linux_apps">Linux apps</string>
     <string name="palette_category_windows">Windows</string>
-    <string name="dock_run_strip_attention">%1$s, needs attention</string>
     <!-- The Drawer tile (#97), spoken: it opens the app drawer; hold to move it. -->
-    <string name="dock_drawer_tile">All apps</string>
-    <string name="dock_command_palette_tile">Command palette</string>
-    <string name="dock_float_terminal_tile">New float terminal</string>
     <string name="minimised_pills_description">Minimised windows. Tap one to bring it back.</string>
     <string name="minimised_pill_description">Bring back %1$s</string>
     <string name="minimised_pill_unnamed">minimised window</string>
     <string name="palette_home_add_widget_hint">Place a widget on this page</string>
-    <string name="palette_jump_window_unnamed">Window %1$d</string>
     <string name="palette_window_row">Workspace %1$d</string>
     <string name="palette_window_row_current">Workspace %1$d · in front</string>
     <string name="palette_window_in_workspace">%1$s · Workspace %2$d</string>
@@ -2662,10 +2375,6 @@
     <!-- Terminal action titles, shown in the command palette -->
     <string name="tool_pane_split">Split pane</string>
     <!-- Classic mode's window chip menu. -->
-    <string name="window_chip_menu_switch">Switch to window</string>
-    <string name="window_chip_menu_move_left">Move window left</string>
-    <string name="window_chip_menu_move_right">Move window right</string>
-    <string name="window_chip_menu_close">Close window</string>
     <string name="tool_pane_new">New pane</string>
     <string name="tool_pane_focus_left">Focus pane left</string>
     <string name="tool_pane_focus_right">Focus pane right</string>
@@ -2680,8 +2389,6 @@
     <string name="tool_wall_go">Go to place</string>
     <string name="tool_mouse_toggle">Mouse mode</string>
     <!-- The size in cells a pane drag will give its panes (ADR 0019): a divider's two panes, top/left first; a floating pane. -->
-    <string name="pane_resize_readout_split">%1$d×%2$d · %3$d×%4$d</string>
-    <string name="pane_resize_readout_float">%1$d × %2$d</string>
     <string name="extra_key_readout_mouse_mode_on">Mouse mode on</string>
     <string name="extra_key_readout_mouse_mode_off">Mouse mode off</string>
     <!-- The display touchpad's two buttons, read by a screen reader. The mode button's state is
@@ -2897,15 +2604,12 @@
     <string name="tool_desc_terminal_select_at_cursor">Start a text selection at the shell cursor, on the word under it.</string>
     <string name="tool_desc_terminal_select_all">Select the whole buffer, scrollback included.</string>
     <string name="tool_desc_terminal_hints">Open or copy URLs, paths, hashes, and source line references by keyboard label.</string>
-    <string name="terminal_hints_title">Quick select</string>
     <string name="terminal_hints_instructions">Type a label to open or copy · uppercase copies</string>
     <string name="terminal_hints_none">No URLs, paths, hashes, or line references found.</string>
     <string name="terminal_hint_copied">Copied to clipboard</string>
     <string name="tool_desc_terminal_search_scrollback">Find text in this pane’s scrollback and jump to a match.</string>
     <string name="terminal_scrollback_search_hint">Search text</string>
     <string name="terminal_find_yanked">Copied selection</string>
-    <!-- The entry that opens the full keymap from the compact keybind hints. -->
-    <string name="keybind_hint_all_shortcuts">all shortcuts</string>
     <string name="terminal_scrollback_search_row">Row %1$s   %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">1 match</item>
@@ -2954,7 +2658,6 @@
     <string name="voice_typing_unavailable">Speech recognition unavailable</string>
 
     <!-- On-device voice input from the in-app keyboard's voice key (Whisper in the TAI runtime) -->
-    <string name="settings_keyboard_voice_header">Voice input</string>
     <string name="settings_keyboard_voice_engine_title">Speech engine</string>
     <string name="settings_keyboard_voice_engine_system">Android system</string>
     <string name="settings_keyboard_voice_engine_on_device">On-device</string>
@@ -2964,8 +2667,6 @@
     <string name="settings_keyboard_voice_polish_summary">Review local corrections before inserting; requires a cleanup model.</string>
     <string name="settings_keyboard_voice_polish_model_title">Cleanup model</string>
     <string name="settings_keyboard_voice_polish_level_title">Level</string>
-    <string name="settings_keyboard_voice_polish_level_light">Light: what you meant, as one cleaned-up paragraph.</string>
-    <string name="settings_keyboard_voice_polish_level_polished">Polished: also paragraphs and lists.</string>
     <string name="settings_keyboard_voice_pause_title">Phrase pause</string>
     <string name="settings_keyboard_voice_silence_timeout_title">Stop after silence</string>
     <string name="settings_keyboard_voice_mic_sensitivity_title">Mic sensitivity</string>
@@ -2975,8 +2676,6 @@
     <string name="settings_keyboard_voice_sounds_title">Listening sounds</string>
     <string name="settings_keyboard_voice_sounds_summary">Play a sound when listening starts or stops.</string>
     <string name="settings_keyboard_voice_model_title">Speech model</string>
-    <string name="settings_keyboard_voice_model_summary">On-device speech model for voice input</string>
-    <string name="speech_model_installed_header">Installed models</string>
     <string name="speech_model_empty_title">No speech model installed</string>
     <string name="speech_model_empty_summary">Voice input uses the Android recognizer until you get one in Model centre.</string>
     <string name="speech_model_in_use">In use</string>
@@ -2997,26 +2696,21 @@
     <string name="speech_model_delete_message_other">Voice input will use %1$s instead.</string>
     <string name="speech_model_delete_message_none">Voice input will use the Android recognizer until another model is downloaded.</string>
     <string name="speech_model_delete_message_plain">The downloaded files are removed.</string>
-    <string name="speech_model_deleted">Deleted %1$s</string>
     <string name="speech_model_window_change_title">Change the window</string>
     <string name="speech_model_window_change_message">Switch %1$s to a %2$d-second window? The %2$d-second version (~%3$s) is downloaded first; the %4$d-second one is removed once it has arrived.</string>
     <string name="speech_model_window_change_action">Download and switch</string>
     <string name="speech_model_window_changed">%1$s now uses the %2$d-second window</string>
     <string name="speech_model_window_kept">The %1$d-second version could not be downloaded. %2$s keeps its %3$d-second window.</string>
     <string name="speech_model_idle_unload_title">Unload after</string>
-    <string name="speech_model_idle_unload_summary">%1$s · frees memory when voice input has not been used for a while</string>
     <string name="speech_model_accelerator_title">Runs on</string>
     <string name="speech_model_accelerator_hint">GPU uses less battery, may be slower</string>
     <string name="speech_model_accelerator_hint_gpu_model">Built for the GPU: uses less battery and CPU</string>
     <string name="speech_model_get_more_models">Get more models</string>
     <string name="read_aloud_title">Read aloud</string>
     <string name="read_aloud_summary">The voice and speed for spoken answers</string>
-    <string name="speech_model_accelerator_summary">%1$s · which part of the phone runs voice input</string>
     <string name="speech_model_accelerator_auto">Auto</string>
     <string name="speech_model_accelerator_cpu">CPU</string>
     <string name="speech_model_accelerator_gpu">GPU</string>
-    <string name="speech_model_accelerator_gpu_choice">GPU · uses less battery, may be slower</string>
-    <string name="speech_model_accelerator_gpu_unavailable">GPU unavailable, using CPU</string>
     <string name="tai_centre_sheet_size_gpu">Base GPU\n%1$s</string>
     <string name="speech_gpu_size_hint">Runs on the GPU and uses little CPU. Many languages, 30-second window.</string>
     <string name="speech_gpu_advice_no_gpu">No usable GPU found on this phone</string>
@@ -3024,7 +2718,6 @@
     <string name="speech_gpu_advice_try">Try it on this phone\'s GPU</string>
     <string name="speech_gpu_advice_recommended">Recommended</string>
     <string name="speech_gpu_advice_slower">Slower on this phone</string>
-    <string name="speech_output_header">Voice output</string>
     <string name="speech_output_missing_title">No voice yet</string>
     <string name="speech_output_missing_summary">Get the voice model in Model centre to hear text read aloud</string>
     <string name="speech_output_voice_title">Voice</string>
@@ -3095,23 +2788,10 @@
     <string name="voice_input_permission_dismiss">Not now</string>
     <string name="voice_input_language_fallback">No speech language known for this keyboard layout — using English</string>
     <string name="voice_input_english_only_model">The installed speech model is English-only; download the multilingual model to speak %1$s</string>
-    <plurals name="background_process_hidden_count">
-        <item quantity="one">%d more background process</item>
-        <item quantity="other">%d more background processes</item>
-    </plurals>
-    <string name="session_browser_current">Current</string>
-    <string name="session_browser_unnamed">Session %1$d</string>
-    <string name="session_browser_named">Session %1$d · %2$s</string>
-    <plurals name="session_browser_pane_count">
-        <item quantity="one">%1$d pane</item>
-        <item quantity="other">%1$d panes</item>
-    </plurals>
-    <string name="session_browser_window">Window %1$d</string>
     <string name="session_browser_close">Close</string>
     <string name="session_browser_close_title">Close %1$s?</string>
     <string name="session_browser_close_unnamed">Close this window?</string>
     <string name="termux_window_close_running_message">Something is still running in this window.</string>
-    <string name="session_browser_overwrite">Replace</string>
 
     <string name="palette_unavailable_no_root">Unavailable: root access is off</string>
     <string name="palette_unavailable_no_selection">Unavailable: no text selected</string>
@@ -3203,9 +2883,6 @@
     <string name="weather_card_location_ask">See the forecast for where you are. The weather uses your approximate location, or a place you pick on the Weather widget.</string>
     <string name="weather_card_allow_location">Allow location</string>
 
-    <!-- The extra-keys offer card's heading kicker. -->
-    <string name="extra_keys_default_offer_kicker">Trmx Launcher</string>
-
     <!-- Settings: About & help, open the Getting around card -->
     <string name="open_guide_title">Getting around</string>
     <string name="open_guide_summary">Short demos of moving about Trmx.</string>
@@ -3242,18 +2919,6 @@
     <string name="help_pad_one">One finger moves and taps.</string>
     <string name="help_pad_two">Two fingers scroll, pinch or right-click.</string>
     <string name="help_pad_three">Three fingers middle-click or switch windows.</string>
-    <string name="help_key_action">Action</string>
-    <string name="help_key_form">keyboard type</string>
-    <string name="help_key_mouse">Mouse</string>
-    <string name="help_key_widgets">Home</string>
-    <string name="help_key_terminal">Terminal</string>
-    <string name="help_key_display">Display</string>
-    <string name="help_key_assistant">Assistant</string>
-    <string name="help_key_split">Split</string>
-    <string name="help_key_window">new window</string>
-    <string name="help_key_overview">Overview</string>
-    <string name="help_key_pane">new pane</string>
-    <string name="help_key_keyboard">Keyboard</string>
     <string name="help_topic_dock_purpose">The Dock is the bar at the bottom of every place, with your apps. On a Workspace it shows the Workspace number, window marks and status items, there or in a top row under Android\'s status bar.</string>
     <string name="help_topic_dock_action">Tap a button or an app. Hold a button to see what it does.</string>
     <string name="help_topic_dock_reveal">In edit mode, tap the Dock, then Edit Dock, to add or move things.</string>
@@ -3297,7 +2962,6 @@
     <string name="help_topic_widget_reveal">Hold an empty spot on Home, then tap Widgets.</string>
     <string name="help_topic_empty_action">Hold it for Edit, Widgets, Wallpaper, Float terminal or Settings.</string>
     <string name="help_topic_empty_reveal">Move a widget aside to make room.</string>
-    <string name="help_header">Help · %1$s</string>
     <string name="help_show_gesture">Show gesture</string>
     <string name="help_settings_title">Help</string>
     <string name="help_settings_summary">Open help for where you are: Home or the Terminal.</string>
@@ -3638,18 +3302,9 @@
     <string name="help_explore_back">Back to help</string>
     <string name="help_explore_read">Read topic</string>
     <!-- The curated overview help opens on. -->
-    <string name="help_overview_guide">Guide</string>
     <string name="help_overview_guide_action">Open the guide</string>
-    <string name="help_key_paste">Paste</string>
 
     <!-- The shelf under the phone in the Layout editor, when nothing is put away. -->
-
-    <!-- A split pane's corner tab: the three things a pane can do to itself, read by TalkBack. -->
-    <string name="pane_corner_tab_close_description">Close pane</string>
-    <string name="pane_corner_tab_move_description">Move pane</string>
-    <string name="pane_corner_tab_maximise_description">Maximise pane</string>
-
-    <string name="titlebar_menu_dock">Dock</string>
 
     <!-- Always on (the Home keyboard): the notice when the grid gives the keyboard its rows. Keep
          each short enough for one line of the notice on a 360dp phone. -->
@@ -3659,9 +3314,6 @@
         <item quantity="one">Keyboard always on. %1$d widget moved.</item>
         <item quantity="other">Keyboard always on. %1$d widgets moved.</item>
     </plurals>
-
-    <!-- A cold start rebuilt the windows and Home floats autosaved before the app was killed. -->
-    <string name="notice_windows_restored">Windows restored from before the restart</string>
 
     <!-- On-device AI: the diagnostics share row. -->
     <string name="termux_ai_share_diagnostics_title">Share diagnostics log</string>
@@ -3742,88 +3394,9 @@
         <item quantity="other">%1$d couldn\'t be added.</item>
     </plurals>
     <!-- Setup wizard -->
-    <string name="setup_section_home">Home screen</string>
-    <string name="setup_section_review">Review</string>
-    <string name="setup_home_title">How will you use it?</string>
-    <string name="setup_home_description">You can change this later in Settings.</string>
-    <string name="setup_home_choice">Home screen</string>
-    <string name="setup_home_choice_summary">Apps, widgets and the terminal.</string>
-    <string name="setup_terminal_home_choice">Terminal Home screen</string>
-    <string name="setup_terminal_home_choice_summary">Starts in the Terminal, with your Home pages a step away.</string>
-    <string name="setup_terminal_choice">Terminal only</string>
-    <string name="setup_terminal_choice_summary">Starts in the Terminal. No Home page.</string>
-    <string name="setup_review_title">Review setup</string>
-    <string name="setup_review_note">You can change these settings later.</string>
-    <string name="setup_group_use">Use</string>
-    <string name="setup_row_use_as">Use as</string>
-    <string name="setup_row_start_in">Start in</string>
-    <string name="setup_value_home_screen">Home screen</string>
-    <string name="setup_value_terminal">Terminal</string>
-    <string name="setup_value_terminal_home">Terminal Home screen</string>
-    <string name="setup_value_start_workspace">Workspace</string>
-    <string name="setup_value_unchanged">Unchanged</string>
-    <string name="setup_section_panes">Multiplexer</string>
-    <string name="setup_section_desktop">Linux apps</string>
-    <string name="setup_section_ai">On-device AI</string>
-    <string name="setup_section_power">Power</string>
-    <string name="setup_panes_title">Panes</string>
-    <string name="setup_panes_description">Several terminals on one page.</string>
-    <string name="setup_panes_status">Status strip shown</string>
-    <string name="setup_panes_status_help">The strip above the panes with the clock and status.</string>
-    <string name="setup_panes_autotiling_help">New panes tile automatically.</string>
-    <string name="setup_panes_grows_help">The focused pane takes more room.</string>
-    <string name="setup_desktop_title">Linux desktop apps?</string>
-    <string name="setup_desktop_description">Yes adds a setup card for the environment and the graphics profile.</string>
-    <string name="setup_desktop_yes">Yes</string>
-    <string name="setup_desktop_yes_summary">Set up from a card after this.</string>
-    <string name="setup_desktop_no">No</string>
-    <string name="setup_desktop_no_summary">The display still starts when a graphical app needs it.</string>
-    <string name="setup_desktop_note">Nothing downloads now.</string>
-    <string name="setup_ai_title">On-device AI?</string>
-    <string name="setup_ai_description">Chat, voice and vision models run on the phone.</string>
-    <string name="setup_ai_toggle">On-device AI</string>
-    <string name="setup_ai_toggle_help">Choose your models after setup</string>
-    <string name="setup_ai_stt">Speech to text</string>
-    <string name="setup_ai_stt_detail">Whisper ACFT Base or Small. Parakeet TDT 0.6B v3 for 25 European languages.</string>
-    <string name="setup_ai_cleanup">Cleanup</string>
-    <string name="setup_ai_cleanup_detail">A text model tidies the transcript after recognition.</string>
-    <string name="setup_ai_tts">Text to speech</string>
-    <string name="setup_ai_tts_detail">KittenTTS Nano 0.8</string>
-    <string name="setup_ai_note">Nothing downloads now.</string>
-    <string name="setup_row_multiplexer">Multiplexer</string>
-    <string name="setup_row_status_autotiling">Status strip / autotiling</string>
-    <string name="setup_row_focus_grows">Focused pane grows</string>
-    <string name="setup_group_cards">Setup cards</string>
-    <string name="setup_row_desktop_apps">Desktop apps</string>
-    <string name="setup_row_ai">On-device AI</string>
-    <string name="setup_value_on">On</string>
-    <string name="setup_value_off">Off</string>
-    <string name="setup_value_card">Setup card</string>
-    <string name="setup_value_not_now">Not now</string>
-    <string name="setup_section_look">Look</string>
-    <string name="setup_look_title">Wallpaper and look</string>
-    <string name="setup_look_description">Changes apply above as you pick.</string>
-    <string name="setup_wallpaper_in_app">Set an in-app wallpaper</string>
-    <string name="setup_wallpaper_in_app_summary">Needed for modern glass and wallpaper colours</string>
-    <string name="setup_wallpaper_system">Use the system wallpaper</string>
-    <string name="setup_wallpaper_nudge">Set an in-app wallpaper for glass and colours</string>
-    <string name="setup_look_preset">Look</string>
-    <string name="setup_colours">Colours from wallpaper</string>
-    <string name="setup_colours_helper">Terminal colours follow the wallpaper.</string>
-    <string name="setup_trail">Cursor trail</string>
-    <string name="setup_group_appearance">Appearance</string>
-    <string name="setup_tag_already_applied">Already applied</string>
-    <string name="setup_row_wallpaper">Wallpaper</string>
-    <string name="setup_row_look">Look</string>
-    <string name="setup_row_colours_trail">Wallpaper colours / cursor trail</string>
-    <string name="setup_value_system_wallpaper">System wallpaper</string>
-    <string name="setup_value_in_app">In-app</string>
-    <string name="setup_value_custom">Custom</string>
     <string name="setup_continue">Continue</string>
-    <string name="setup_finish">Finish</string>
     <string name="setup_skip">Skip</string>
     <string name="setup_back">Back</string>
-    <string name="setup_keep_current">Keep my current setup</string>
     <string name="setup_rerun_title">Run setup again</string>
     <string name="setup_rerun_summary">Choose again how you use the launcher.</string>
     <string name="setup_cards_row_title">Setup</string>

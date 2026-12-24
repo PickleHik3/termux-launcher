@@ -451,16 +451,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private int mNavRenderedCentre = Integer.MIN_VALUE;
     private float mNavRenderedScroll = Float.NaN;
 
-    /**
-     * The desktop as it was left, or a first start: Home (when {@code hasHome}; without Home the
-     * stack starts at 1), then Workspace 1 with one terminal. Its view is {@link #view()}, for the
-     * activity to place.
-     */
-    public TilingDesktop(@NonNull Context context, @NonNull Host host, @NonNull TilingDesktopStore store,
-                         boolean hasHome) {
-        this(context, host, store, hasHome, HomePlacePolicy.StartIn.HOME, WRITER);
-    }
-
     /** As above, a cold start landing where Start in {@code startIn} names home. */
     public TilingDesktop(@NonNull Context context, @NonNull Host host, @NonNull TilingDesktopStore store,
                          boolean hasHome, @Nullable HomePlacePolicy.StartIn startIn) {
@@ -2641,7 +2631,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     public void newFloatHere() {
         if (mDestroyed || refusedBySetup()) return;
-        long id = mStack.openIn(mStack.current(), PaneSpec.shell(focusedShellDirectory()), true);
+        long id = switchedOn(mStack.openIn(mStack.current(), PaneSpec.shell(focusedShellDirectory()), true));
         mStack.focusPane(id);
         focusChanged();
     }
@@ -2800,7 +2790,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** Opens {@code spec} in front as {@link TilingStack#open} does: a column right of the focused one. */
     private long openTiled(@NonNull PaneSpec spec) {
-        return mStack.open(spec);
+        return switchedOn(mStack.open(spec));
+    }
+
+    /** The panes just opened in front, whose terminals switch on as they come on screen; not one that comes back. */
+    @NonNull private final Set<Long> mToSwitchOn = new HashSet<>();
+
+    private long switchedOn(long id) {
+        mToSwitchOn.add(id);
+        return id;
     }
 
     /** Opens {@code spec} where a pane nobody asked for joins ({@link #quietPlace}), as {@link #openTiled} does. */
@@ -4081,11 +4079,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         focusChanged();
     }
 
-    private static int groupSize(@NonNull TilingWorkspace workspace, long paneId) {
-        int g = groupIndexOf(workspace, paneId);
-        return g < 0 ? 0 : workspace.groups().get(g).panes().size();
-    }
-
     /** The focused pane goes to the Workspace above ({@code -1}) or below and the view follows it. */
     private void moveFrontVertically(int step) {
         // Beside, Workspace 1 has nothing above it: Home stands to its left.
@@ -4304,16 +4297,37 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (closed != null) closed.run();
             return;
         }
+        // Asked again while it switches off: it is the same close.
+        if (mSwitchingOff.contains(id)) return;
         mHost.confirmClose(shell, paneOnScreen(id), () -> {
             // The answer may come after the pane went another way, or its shell changed.
             if (mDestroyed || mStack.pane(id) == null || shellOf(id) != shell) return;
-            TerminalPaneController panes = mHost.panes();
-            TerminalPaneController.Window hosted = panes == null ? null
-                : panes.hostedFloatFor(HostedOwner.workspacePane(id));
-            closePane(id, hosted);
-            mHost.killShell(shell);
-            if (closed != null) closed.run();
+            Runnable close = () -> {
+                mSwitchingOff.remove(id);
+                if (mDestroyed || mStack.pane(id) == null || shellOf(id) != shell) return;
+                TerminalPaneController panes = mHost.panes();
+                TerminalPaneController.Window hosted = panes == null ? null
+                    : panes.hostedFloatFor(HostedOwner.workspacePane(id));
+                closePane(id, hosted);
+                mHost.killShell(shell);
+                if (closed != null) closed.run();
+            };
+            // Overview, which waits to hear of it, shows a picture of the pane: that goes at once.
+            TerminalPaneController panes = closed == null ? mHost.panes() : null;
+            if (panes != null && panes.switchOff(shell, close)) mSwitchingOff.add(id);
+            else close.run();
         });
+    }
+
+    /** The shell panes switching off, which close once they have ({@link #closeAsked}). */
+    @NonNull private final Set<Long> mSwitchingOff = new HashSet<>();
+
+    /**
+     * Shell pane {@code id} switches off and closes then ({@link TerminalPaneController#switchOff}).
+     * True when the panes of its window slide over it as it goes: its frame has the line to carry.
+     */
+    public boolean onPaneSwitchesOff(long id) {
+        return !mDestroyed && mView.carriesOffLine(currentLevel(), id);
     }
 
     /**
@@ -4402,6 +4416,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void closePane(long id, @Nullable TerminalPaneController.Window hosted) {
         mShells.remove(id);
         mShellFolders.remove(id);
+        mToSwitchOn.remove(id);
+        mSwitchingOff.remove(id);
         mPictures.drop(id);
         TilingPane pane = mStack.pane(id);
         if (pane != null && pane.kind() != PaneKind.SHELL) letContentGo(pane);
@@ -5269,15 +5285,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private final Map<Integer, Set<Long>> mHeaderMaximised = new HashMap<>();
     @NonNull private final Map<Integer, Set<Long>> mHeaderFilling = new HashMap<>();
 
-    /**
-     * Whether maximising pane {@code paneId} would change its bounds: false while it already
-     * fills its Workspace's room as last laid out. The pane menu offers Maximize only then.
-     */
-    public boolean wouldMaximiseChange(long paneId) {
-        for (Set<Long> filling : mHeaderFilling.values()) if (filling.contains(paneId)) return false;
-        return true;
-    }
-
     /** The header's height, in px: a tab group's strip and every single pane's header. */
     private float headerPx() {
         return mView.titleBarPx();
@@ -5677,6 +5684,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             TerminalPaneController.Window hosted = panes.hostedFloatFor(owner);
             TilingDesktopView.PaneFrame frame = liveFrames.get(id);
             if (frame == null) {
+                mToSwitchOn.remove(id);
                 if (hosted != null) {
                     rememberShell(pane);
                     panes.removeWindow(hosted);
@@ -5721,6 +5729,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             }
             frame.setNotReady(null);
             panes.attachHostedFloat(hosted, frame);
+            if (mToSwitchOn.remove(id)) panes.switchOn(shellOf(id));
             // The bar was set before this content came: it wears the terminal's row from now on.
             frame.rejoinTopRow();
             TerminalView rowView = panes.getViewForSession(shellOf(id));

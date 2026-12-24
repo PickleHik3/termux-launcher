@@ -26,9 +26,7 @@
     <string name="action_new_session_failsafe">故障安全</string>
     <string name="title_max_terminals_reached">终端已到达最大数量</string>
     <string name="msg_max_terminals_reached">在创建新的之前关闭现有的.</string>
-    <string name="title_rename_session">设置会话名</string>
     <string name="action_rename_session_confirm">设置</string>
-    <string name="action_toggle_soft_keyboard">键盘</string>
     <!-- Terminal Extra Keys -->
     <!-- Terminal Popup -->
     <string name="action_select_url">选择网址</string>
@@ -46,8 +44,6 @@
     <string name="title_confirm_kill_process">确定杀死这个会话吗?</string>
     <string name="action_style_terminal">样式</string>
     <string name="action_open_settings">设置</string>
-    <string name="msg_generating_report">生成报告</string>
-    <string name="msg_add_termux_debug_info">添加 &TERMUX_APP_NAME; 调试信息以报告？</string>
     <!-- Termux Notifications -->
     <string name="notification_action_exit">退出</string>
     <string name="notification_action_wake_lock">开启唤醒锁</string>
@@ -73,25 +69,8 @@
     <!-- Termux Settings -->
     <string name="title_activity_termux_settings">&TERMUX_APP_NAME; 设置</string>
     <!-- Termux App Preferences -->
-    <!-- Debugging Preferences -->
-    <string name="termux_debugging_preferences_title">调试</string>
-    <string name="termux_debugging_preferences_summary">调试首选项</string>
-    <!-- Logging Category -->
-    <string name="termux_logging_header">日志记录</string>
     <!-- Log Level -->
     <string name="termux_log_level_title">日志等级</string>
-    <!-- Terminal View Key Logging -->
-    <string name="termux_terminal_view_key_logging_enabled_title">终端视图键记录</string>
-    <string name="termux_terminal_view_key_logging_enabled_off">日志将没有终端视图键的条目。（默认）</string>
-    <string name="termux_terminal_view_key_logging_enabled_on">Logcat 日志将包含终端视图键的条目。这些非常冗长，在正常情况下应该禁用，否则会导致性能问题。</string>
-    <!-- Plugin Error Notifications -->
-    <string name="termux_plugin_error_notifications_enabled_title">插件错误通知</string>
-    <string name="termux_plugin_error_notifications_enabled_off">禁用插件错误的闪烁和通知。</string>
-    <string name="termux_plugin_error_notifications_enabled_on">显示插件错误的闪烁和通知。（默认）</string>
-    <!-- Crash Report Notifications -->
-    <string name="termux_crash_report_notifications_enabled_title">崩溃报告通知</string>
-    <string name="termux_crash_report_notifications_enabled_off">禁用崩溃报告的通知。</string>
-    <string name="termux_crash_report_notifications_enabled_on">显示崩溃报告的通知。（默认）</string>
     <!-- Terminal IO Preferences -->
     <!-- Keyboard Category -->
     <!-- Soft Keyboard -->
@@ -107,5 +86,4 @@
     <!-- About Preference -->
     <!-- Donate Preference -->
     <string name="donate_preference_title">捐赠</string>
-    <string name="action_set_background_image">设置背景图片</string>
 </resources>

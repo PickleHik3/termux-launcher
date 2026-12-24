@@ -160,11 +160,6 @@ final class TaiSpeechOutput {
         return response;
     }
 
-    static boolean isSpeaking() {
-        Session session = current;
-        return session != null && !session.isCancelled();
-    }
-
     /**
      * Pauses the phone's speech mid-word; answers {@code {ok, paused}}, {@code paused} false when
      * nothing was being played (between sentences, or only files being written).

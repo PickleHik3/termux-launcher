@@ -10,9 +10,6 @@ import com.termux.app.look.StoredTrmxLookStore;
 
 import org.junit.Test;
 
-import java.util.Collections;
-import java.util.List;
-
 /** The Dock card's rows added by the overhaul (#493, #501, #492): each is one step of the edit-mode draft. */
 public class EditSessionDockCardTest {
 
@@ -23,7 +20,6 @@ public class EditSessionDockCardTest {
         @Override public void setReading(boolean on) {}
         @NonNull @Override public String railSide() { return RAIL_RIGHT; }
         @Override public void setRailSide(@NonNull String side) {}
-        @NonNull @Override public List<String> toolOptions(@NonNull String place) { return Collections.emptyList(); }
         @NonNull @Override public String tools(@NonNull String place) { return "-"; }
         @Override public void setTools(@NonNull String place, @NonNull String tools) {}
         @NonNull @Override public String readingDetail() { return detail; }

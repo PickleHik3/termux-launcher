@@ -11,7 +11,6 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceGroupAdapter;
-import androidx.preference.PreferenceScreen;
 import androidx.preference.PreferenceViewHolder;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -169,11 +168,6 @@ public final class SettingsSectionChips {
             this.filter = filter;
             recompute();
             notifyDataSetChanged();
-        }
-
-        @Nullable
-        public PreferenceCategory getFilter() {
-            return filter;
         }
 
         private void onInnerChanged() {

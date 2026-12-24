@@ -34,7 +34,6 @@ import com.termux.x11.Prefs;
  */
 public class X11DisplayPreferencesFragment extends MaterialPreferenceFragment {
 
-    private static final String KEY_KEYBOARD_FOLLOWS_TEXT = "x11_keyboard_follows_text";
     private static final String KEY_RESOLUTION_MODE = "displayResolutionMode";
     private static final String KEY_SCALE = "displayScale";
     private static final String KEY_RESOLUTION_EXACT = "displayResolutionExact";

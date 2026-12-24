@@ -121,11 +121,6 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
         return controller.isActive();
     }
 
-    @Nullable
-    public TerminalRenameTarget activeTarget() {
-        return controller.isActive() ? target : null;
-    }
-
     /**
      * Opens the chip for {@code target}, or the dialog when no in-app keyboard can serve it.
      *
@@ -296,12 +291,6 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
         if (followed != null && followed.isAlive()) followed.removeOnGlobalLayoutListener(follower);
         followed = null;
         lastAnchor = null;
-    }
-
-    private void redraw() {
-        TerminalRenameChipView view = chip;
-        if (view != null) view.refresh();
-        reposition();
     }
 
     @NonNull

@@ -158,7 +158,6 @@
     <string name="dock_refusal_top_one_page">A linha superior mostra uma página.</string>
     <string name="dock_refusal_too_big_for_top">Só uma linha de altura única, em uma página, cabe no topo.</string>
     <string name="dock_refusal_button_twice">Esse botão já está no Dock.</string>
-    <string name="dock_things_height">Altura</string>
     <string name="dock_things_row">Linha %1$d</string>
     <string name="dock_things_layout">Layout de %1$s</string>
     <string name="dock_things_form">Forma</string>

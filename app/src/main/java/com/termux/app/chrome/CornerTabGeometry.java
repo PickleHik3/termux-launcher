@@ -32,9 +32,6 @@ import androidx.annotation.NonNull;
  */
 public final class CornerTabGeometry {
 
-    /** Fuzz for the containment tests; a tab is not outside its frame by a thousandth of a pixel. */
-    private static final float EPSILON = 0.001f;
-
     /**
      * The stroke a tab paints its own outline with, in dp. Centred on the line it draws, which is
      * the one boundary the tab has of its own; the frame's own stroke is the rest of its outline.
@@ -115,37 +112,6 @@ public final class CornerTabGeometry {
     public static int refractionSeams(int corner) {
         return (CornerZones.isTop(corner) ? GlassRefraction.SEAM_TOP : GlassRefraction.SEAM_BOTTOM)
             | (CornerZones.isLeft(corner) ? GlassRefraction.SEAM_LEFT : GlassRefraction.SEAM_RIGHT);
-    }
-
-    /**
-     * Whether a point lies on or inside the frame's border — the rounded rectangle the border's
-     * inner edge traces. This is the shape everything a tab paints has to stay within, and the
-     * shape the callers clip to.
-     */
-    public static boolean insideBorder(@NonNull RectF bounds, float radiusPx, float borderStrokePx,
-                                       float x, float y) {
-        float border = Math.max(0f, borderStrokePx);
-        float left = bounds.left + border;
-        float top = bounds.top + border;
-        float right = bounds.right - border;
-        float bottom = bounds.bottom - border;
-        if (x < left - EPSILON || x > right + EPSILON
-            || y < top - EPSILON || y > bottom + EPSILON) {
-            return false;
-        }
-        float radius = Math.min(innerRadiusPx(radiusPx, borderStrokePx),
-            Math.min((right - left) / 2f, (bottom - top) / 2f));
-        if (radius <= 0f) return true;
-        // The nearest point of the rectangle the arcs are centred on; a point outside that
-        // rectangle is inside the shape only while it is within one radius of that centre.
-        float cx = Math.max(left + radius, Math.min(right - radius, x));
-        float cy = Math.max(top + radius, Math.min(bottom - radius, y));
-        float dx = x - cx;
-        float dy = y - cy;
-        // A point on the arc is on the arc: the slack is a hair of radius, not of radius squared,
-        // or a wide corner would fail its own tangent to floating-point noise.
-        float slack = radius + EPSILON;
-        return dx * dx + dy * dy <= slack * slack;
     }
 
     /**

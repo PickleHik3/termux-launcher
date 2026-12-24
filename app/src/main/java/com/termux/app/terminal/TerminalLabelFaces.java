@@ -4,7 +4,6 @@ import android.graphics.Typeface;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.view.TerminalRenderer;
@@ -15,9 +14,8 @@ import java.io.File;
  * The faces app-owned chrome draws terminal text with: the regular face plus the configured
  * {@code symbol_map} ranges, as one value taken from the same font config the panes are given.
  *
- * <p>One holder rather than a load per surface. {@link #publish} lets the side that already resolved
- * the config hand the result over, and until it does {@link #current} resolves the very same config
- * itself — the window row must never end up on a face the terminal is not using, because that is
+ * <p>One holder rather than a load per surface. {@link #current} resolves the very same config
+ * the panes use — the window row must never end up on a face the terminal is not using, because that is
  * precisely how an icon code point becomes tofu.
  */
 public final class TerminalLabelFaces {
@@ -32,8 +30,6 @@ public final class TerminalLabelFaces {
     @NonNull public final TerminalRenderer.SymbolMap[] symbolMaps;
 
     @Nullable private static TerminalLabelFaces sCurrent;
-    /** Once the loading side has spoken, this holder stops resolving anything on its own. */
-    private static boolean sPublished;
     private static long sSignature;
     private static long sCheckedAtNanos;
 
@@ -44,30 +40,12 @@ public final class TerminalLabelFaces {
     }
 
     /**
-     * Hand over already-resolved faces, e.g. from the font reload that pushes them into the panes.
-     * The instance is shared, so callers comparing identity see a change exactly when there is one.
-     */
-    public static synchronized void publish(@NonNull Typeface regular,
-                                            @NonNull TerminalRenderer.SymbolMap[] symbolMaps) {
-        TerminalLabelFaces current = sCurrent;
-        if (current != null && current.regular == regular
-            && sameMaps(current.symbolMaps, symbolMaps)) {
-            sPublished = true;
-            return;
-        }
-        sCurrent = new TerminalLabelFaces(regular,
-            symbolMaps.length == 0 ? NO_SYMBOL_MAPS : symbolMaps.clone());
-        sPublished = true;
-    }
-
-    /**
      * The faces to draw with now. The same instance is returned while nothing has changed, so a
      * caller can treat identity as "still current" and skip rebuilding its views.
      */
     @NonNull
     public static synchronized TerminalLabelFaces current() {
         TerminalLabelFaces current = sCurrent;
-        if (sPublished && current != null) return current;
         long now = System.nanoTime();
         if (current != null && now - sCheckedAtNanos < RECHECK_INTERVAL_NANOS) return current;
         sCheckedAtNanos = now;
@@ -111,24 +89,4 @@ public final class TerminalLabelFaces {
         return signature * 31L + file.lastModified() * 31L + file.length();
     }
 
-    private static boolean sameMaps(@NonNull TerminalRenderer.SymbolMap[] left,
-                                    @NonNull TerminalRenderer.SymbolMap[] right) {
-        if (left.length != right.length) return false;
-        for (int i = 0; i < left.length; i++) {
-            TerminalRenderer.SymbolMap a = left[i];
-            TerminalRenderer.SymbolMap b = right[i];
-            if (a.firstCodePoint != b.firstCodePoint || a.lastCodePoint != b.lastCodePoint
-                || a.typeface != b.typeface) return false;
-        }
-        return true;
-    }
-
-    /** Static state outlives a test, so a test that publishes has to hand the holder back. */
-    @VisibleForTesting
-    public static synchronized void resetForTests() {
-        sCurrent = null;
-        sPublished = false;
-        sSignature = 0L;
-        sCheckedAtNanos = 0L;
-    }
 }

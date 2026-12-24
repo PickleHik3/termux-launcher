@@ -185,17 +185,6 @@ public final class KeyboardRoom {
         }
     }
 
-    /**
-     * {@link #arrange} over a page's layout scrolled by {@code scroll}, the view {@code viewWidth}
-     * wide: the focused pane's placement takes its new bounds, the others keep theirs and are
-     * listed with their cover. Null when the keyboard leaves every pane whole.
-     */
-    @Nullable
-    public static Covered over(@NonNull ScrollingLayoutPolicy.Layout layout, long focused, float scroll,
-                               float viewWidth, float visibleBottom, float gap, float density) {
-        return over(layout, focused, scroll, viewWidth, visibleBottom, gap, density, false);
-    }
-
     /** As above, the covered panes' strips taken from their titlebar edge ({@code barAtBottom}: the bottom). */
     @Nullable
     public static Covered over(@NonNull ScrollingLayoutPolicy.Layout layout, long focused, float scroll,
