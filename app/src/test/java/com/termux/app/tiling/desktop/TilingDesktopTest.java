@@ -853,6 +853,35 @@ public class TilingDesktopTest {
         assertNull("and the closed pane is gone", closing.getParent());
     }
 
+    /** Emulator, 12-24: the last of a closing pane, its lit edges run together, was a bright bar over the Dock. */
+    @Test public void aPaneFadesWhereItIsAlmostNothing() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.frontFocusedPaneId());
+        holdAt(desktop, 0.05f);
+        float opening = pane.getAlpha();
+        assertTrue("opening: " + opening, opening > 0f && opening < 1f);
+        desktop.split();
+        assertEquals("another split takes over: as it was", opening, pane.getAlpha(), 0.02f);
+        holdAt(desktop, 0.9f);
+        assertEquals("whole once it has a size", 1f, pane.getAlpha(), 0f);
+        landSlides();
+        assertEquals(1f, pane.getAlpha(), 0f);
+
+        desktop.focusPane(pane.mPaneId);
+        idle();
+        desktop.run(TilingInput.Command.CLOSE);
+        holdAt(desktop, 0.1f);
+        assertEquals(1f, pane.getAlpha(), 0f);
+        holdAt(desktop, 0.95f);
+        assertTrue("closing: " + pane.getAlpha(), pane.getAlpha() < 1f);
+        holdAt(desktop, 1f);
+        assertEquals("nothing left to see", 0f, pane.getAlpha(), 0f);
+    }
+
     /** So is the room of one that closes over two side by side: none of them covers its middle. */
     @Test public void aPaneClosedOverTwoStaysTillTheyHaveItsRoom() {
         host.motion = true;

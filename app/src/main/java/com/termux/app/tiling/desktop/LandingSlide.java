@@ -67,12 +67,24 @@ final class LandingSlide {
      * its text is off its place at the start (x, y) and the end (y at 12, x at 15), how near its
      * title bar is to a title line, from and to (13), and how much shows above its shell's grid of
      * the lines that scrolled away, from and to (16); then how far outside it the glass's edge stands,
-     * from and to (18), and the room its terminal has short of its top and bottom, from (20) and to (22).
+     * from and to (18), the room its terminal has short of its top and bottom, from (20) and to (22),
+     * and how much of itself it was shown at last ({@link #solid}, less 1, at 24).
      */
     @NonNull private final List<float[]> mRects = new ArrayList<>();
 
     /** How many numbers {@link #mRects} holds for a frame. */
-    private static final int WAY = 24;
+    private static final int WAY = 25;
+
+    /**
+     * Below this a pane opening from nothing or closing to it is see-through, the more the thinner:
+     * its lit edges run together there and would show as one bright bar.
+     */
+    static final float SOLID_FROM_DP = 48f;
+
+    /** How much of itself a pane {@code width} by {@code height} px shows at on its way, 0..1. */
+    static float solid(float width, float height, float density) {
+        return Math.max(0f, Math.min(1f, Math.min(width, height) / (SOLID_FROM_DP * density)));
+    }
 
     /** The windows the page was given while the slide ran; applied when it ends. */
     @Nullable private List<Windows.Box> mBoxes;
@@ -576,6 +588,7 @@ final class LandingSlide {
         int at = mFrames.indexOf(frame);
         if (at < 0) return;
         ScrollingLayoutPolicy.Placement target = mTargets.get(at);
+        showSolid(frame, mRects.get(at), 1f);
         if (mRide) landText(at, 1f);
         mFrames.remove(at);
         if (mRide) mTexts.remove(at);
@@ -698,6 +711,7 @@ final class LandingSlide {
             ScrollingLayoutPolicy.Placement target = mTargets.get(i);
             if (target != null) frame.place(target);
             else frame.clearDragBox();
+            showSolid(frame, mRects.get(i), 1f);
             if (mRide) landText(i, 1f);
             EndLook look = mBareAtEnd.remove(frame);
             if (look != null) look.wear();
@@ -751,12 +765,20 @@ final class LandingSlide {
      * {@code frame} shown {@code t} along its way {@code r}, its edges on whole px: between two, the
      * ground beside what the frame holds would leave a line there.
      */
-    private static void box(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float t) {
+    private void box(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float t) {
         int left = leftAt(r, t);
         int top = topAt(r, t);
         int right = Math.round(r[0] + r[2] + (r[4] + r[6] - r[0] - r[2]) * t);
         int bottom = Math.round(r[1] + r[3] + (r[5] + r[7] - r[1] - r[3]) * t);
         frame.setDragBox(left - r[8], top - r[9], right - left, bottom - top);
+        if (mSplit) showSolid(frame, r, solid(right - left, bottom - top, page.getResources().getDisplayMetrics().density));
+    }
+
+    private static void showSolid(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float share) {
+        if (share == 1f && r[24] == 0f) return;
+        // Set each time: the render a slide takes over in shows every pane whole again.
+        r[24] = share - 1f;
+        frame.setAlpha(share);
     }
 
     private static int leftAt(@NonNull float[] r, float t) {
