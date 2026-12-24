@@ -315,8 +315,14 @@ final class StackOverviewView extends FrameLayout {
     /** The sheet's glass is cut before the next draw. */
     private boolean mCuttingGlass;
 
+    @Override protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        com.termux.app.chrome.UnderGlass.gone(this);
+    }
+
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        com.termux.app.chrome.UnderGlass.over(this);
         // Added after the window's insets went out: read as they stand. Asking for them again
         // would hand them to the whole window, a pass over every surface in the sheet's first frame.
         WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(this);

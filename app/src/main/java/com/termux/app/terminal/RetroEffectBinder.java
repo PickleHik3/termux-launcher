@@ -15,6 +15,7 @@ import androidx.annotation.RequiresApi;
 
 import com.termux.R;
 import com.termux.app.chrome.RetroVeilView;
+import com.termux.app.chrome.UnderGlass;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.Random;
@@ -451,6 +452,7 @@ public final class RetroEffectBinder {
             setDown();
             mScratch.moving(1f);
         } else if (mMoving) mScratch.moving(carry(share));
+        else if (UnderGlass.any()) hold();
         else setDown();
         long now = SystemClock.uptimeMillis();
         if (mFlicker > 0f && tube)
@@ -517,6 +519,27 @@ public final class RetroEffectBinder {
         mShape.carry(mView.getGlobalVisibleRect(mSight), mCarryScale);
         return mCarried ? 1f : 0f;
     }
+
+    /**
+     * The pane stands still under a sheet of glass, which draws it again on every frame the sheet
+     * moves: the picture it has is held as a layer, so its program does not run in there each time.
+     */
+    private void hold() {
+        mCarried = false;
+        if (!mShape.carries()) return;
+        java.util.Arrays.fill(mCarryScale, 1f);
+        mShape.carry(mView.getGlobalVisibleRect(mSight), mCarryScale);
+        if (mHeld) return;
+        mHeld = true;
+        UnderGlass.whenClear(mCleared);
+    }
+
+    /** Waits for the last sheet to go ({@link #hold}). */
+    private boolean mHeld;
+    @NonNull private final Runnable mCleared = () -> {
+        mHeld = false;
+        refresh();
+    };
 
     /** The pane stands still: no layer, and its lines on their rows. */
     private void setDown() {

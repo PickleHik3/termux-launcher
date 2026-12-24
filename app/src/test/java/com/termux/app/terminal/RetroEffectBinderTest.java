@@ -481,4 +481,37 @@ public class RetroEffectBinderTest {
         assertFalse(held[0]);
         assertEquals(rest + 2, binder.mWraps);
     }
+
+    /** Under Overview the pane's program ran again in the sheet's glass on each of its frames (pong, 12-24). */
+    @Test
+    public void aPaneUnderASheetOfGlassHoldsThePictureItHasUntilTheSheetIsGone() {
+        boolean[] held = {false};
+        RetroEffectBinder binder = new RetroEffectBinder(pane, new RetroEffectBinder.Shape() {
+            @Override public float card(@NonNull View view, @NonNull float[] rect) {
+                return whole.card(view, rect);
+            }
+
+            @Override public boolean carries() {
+                return true;
+            }
+
+            @Override public void carry(boolean on, @NonNull float[] by) {
+                held[0] = on;
+            }
+        });
+        binder.setStyle(PaneRetroStyle.CRT);
+        binder.refresh();
+        int rest = binder.mWraps;
+        Object sheet = new Object();
+        Object card = new Object();
+        com.termux.app.chrome.UnderGlass.over(sheet);
+        com.termux.app.chrome.UnderGlass.over(card);
+        binder.refresh();
+        assertTrue(held[0]);
+        com.termux.app.chrome.UnderGlass.gone(sheet);
+        assertTrue("the card is still over it", held[0]);
+        com.termux.app.chrome.UnderGlass.gone(card);
+        assertFalse(held[0]);
+        assertEquals("the same picture throughout", rest, binder.mWraps);
+    }
 }

@@ -559,6 +559,7 @@ public final class TerminalCommandPaletteController
         mFocus = 0;
         mOpen = true;
         mKeysUnder.opening();
+        com.termux.app.chrome.UnderGlass.over(this);
         startGlance();
         mPickQuery = null;
         mPickKey = null;
@@ -674,6 +675,7 @@ public final class TerminalCommandPaletteController
         if (mGlass != null) mGlass.setVisibility(View.INVISIBLE);
         releaseCardGlass();
         if (mHost != null) mHost.setVisibility(View.INVISIBLE);
+        com.termux.app.chrome.UnderGlass.gone(this);
         mPaletteHost.onPaletteSettledShut();
         endKeyboardPairing();
     }
@@ -822,6 +824,7 @@ public final class TerminalCommandPaletteController
             frost.setVisibility(View.GONE);
         }
         mHost.setVisibility(View.INVISIBLE);
+        com.termux.app.chrome.UnderGlass.gone(this);
         mPaletteHost.onPaletteSettledShut();
     }
 
