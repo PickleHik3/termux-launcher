@@ -137,8 +137,9 @@ final class LinuxAppWindowMatcher {
         unclaimed.clear();
     }
 
+    /** The launch process {@code clientPid} is of, by itself or by a parent; null for none. */
     @Nullable
-    private String keyByPid(int clientPid) {
+    String keyByPid(int clientPid) {
         int pid = clientPid;
         for (int depth = 0; depth < MAX_DEPTH && pid > 1; depth++) {
             for (Map.Entry<String, Set<Integer>> e : pids.entrySet()) {
