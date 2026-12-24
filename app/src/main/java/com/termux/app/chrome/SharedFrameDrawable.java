@@ -625,9 +625,9 @@ public final class SharedFrameDrawable extends Drawable
                 mPreviousPaint.setShader(previousShader);
             }
             mPreviousPaint.setAlpha(mAlpha);
-            canvas.drawRect(bounds, mPreviousPaint);
+            mPrograms.drawPrevious(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom);
             mPaint.setAlpha(Math.round(mAlpha * progress));
-            canvas.drawRect(bounds, mPaint);
+            mPrograms.draw(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom);
             // A glide is drawn again as the slide moves (FrameGlide.moved), a fade by the clock.
             if (!gliding) invalidateSelf();
             return;
@@ -639,7 +639,7 @@ public final class SharedFrameDrawable extends Drawable
             mPrograms.endCrossfade();
         }
         mPaint.setAlpha(mAlpha);
-        canvas.drawRect(bounds, mPaint);
+        mPrograms.draw(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom);
     }
 
     /**

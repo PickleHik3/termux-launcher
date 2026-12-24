@@ -124,6 +124,10 @@
         android:theme="@style/Theme.TermuxApp.DayNight.DarkActionBar"
         tools:targetApi="tiramisu">
 
+        <!-- Lets adb's profilers read a release build's timings (never its data), so a frame time is
+             measured on the code users run: a debuggable build runs its Java several times slower. -->
+        <profileable android:shell="true" />
+
         <uses-native-library
             android:name="libvndksupport.so"
             android:required="false" />

@@ -8,7 +8,7 @@ package com.termux.app.tiling;
  * them (both are glass, and a live glass records what is beneath it). Pure.
  *
  * <p>While the keyboard moves the floor is its top as drawn
- * ({@code controlbar.KeyboardMove#keyboardTopPx} over the held room), the one number the panes'
+ * ({@code controlbar.KeyboardMove#roomBottomPx} over the held room), the one number the panes'
  * visible bottom follows during the move. At rest with the keyboard up it is the view's own visible
  * bottom: the view already ends above the bar and the keyboard, so at rest the floor cuts nothing a
  * page's own bounds do not, and it can never hide a resting pane. With the keyboard down there is
@@ -54,7 +54,7 @@ public final class SlideFloor {
      * The room's bottom with the keyboard down, px: the room as laid out ({@code roomTop},
      * {@code roomBottom}) while it is that tall, else the down room's height remembered for the
      * same width ({@code downWidth}, {@code downHeight}; -1 before any). The keyboard's move is
-     * measured from it ({@code KeyboardMove#keyboardTopPx}), so a closing move's first frames,
+     * measured from it ({@code KeyboardMove#roomBottomPx}), so a closing move's first frames,
      * which run before the view is laid out for the taller room, still put the floor on the
      * keyboard's top rather than a keyboard's height above it.
      */

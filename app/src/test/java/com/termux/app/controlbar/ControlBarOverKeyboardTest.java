@@ -341,10 +341,11 @@ public class ControlBarOverKeyboardTest {
         assertEquals(View.VISIBLE, bar.view().getVisibility());
     }
 
-    @Test public void theBarIsUnderTheSheetFromTheFirstPullFrameAndBackAtZero() {
+    /** The sheet fades over a bar still there, on the way in and out (pong, 12-24: it came back in one frame). */
+    @Test public void theBarShowsThroughASheetThatIsNotWholeYet() {
         assertFalse("closed", ControlBar.underSheetAt(0f));
-        assertTrue("first frame", ControlBar.underSheetAt(0.01f));
-        assertTrue("open", ControlBar.underSheetAt(1f));
+        assertFalse("fading", ControlBar.underSheetAt(0.9f));
+        assertTrue("whole", ControlBar.underSheetAt(1f));
     }
 
     /**
@@ -458,7 +459,7 @@ public class ControlBarOverKeyboardTest {
         assertTrue(bar.keyboardHandleShown());
         bar.setForm(ControlBarForm.RAIL);
         assertTrue("a rail does not ride the keyboard", !bar.keyboardHandleShown());
-        assertEquals(View.GONE, bar.keyboardPeekView().getVisibility());
+        assertEquals(View.INVISIBLE, bar.keyboardPeekView().getVisibility());
         bar.setForm(ControlBarForm.ONE_ROW);
         assertTrue(bar.keyboardHandleShown());
     }

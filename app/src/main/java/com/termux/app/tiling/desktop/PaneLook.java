@@ -207,12 +207,13 @@ public final class PaneLook {
      * The black veil's alpha over a pane: the unfocused dim ({@link #dimAlpha}) and, in
      * navigation mode, every pane (the focused one too) darkened to {@link #NAVIGATION_BRIGHTNESS}
      * of the light the dim leaves (the prototype's {@code .nav .win{brightness(.82)}}, and
-     * {@code brightness(udim * .82)} on the unfocused).
+     * {@code brightness(udim * .82)} on the unfocused). {@code navigating} is how much of the mode's
+     * look shows, 0 to 1.
      */
-    public static int veilAlpha(boolean focused, int dimPercent, boolean navigating) {
+    public static int veilAlpha(boolean focused, int dimPercent, float navigating) {
         int dim = dimAlpha(focused, dimPercent);
-        if (!navigating) return dim;
-        float light = (1f - dim / 255f) * NAVIGATION_BRIGHTNESS;
+        if (navigating <= 0f) return dim;
+        float light = (1f - dim / 255f) * (1f - (1f - NAVIGATION_BRIGHTNESS) * navigating);
         return Math.round((1f - light) * 255f);
     }
 

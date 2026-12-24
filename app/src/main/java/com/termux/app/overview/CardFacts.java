@@ -137,4 +137,34 @@ public abstract class CardFacts {
             this.fill = Arrays.copyOf(fill, n);
         }
     }
+
+    /** Whether {@code a} and {@code b} draw the same Workspace; any other kinds only when they are one object. */
+    static boolean alike(@Nullable CardFacts a, @Nullable CardFacts b) {
+        if (a == b) return true;
+        if (!(a instanceof Workspace) || !(b instanceof Workspace)) return false;
+        Workspace one = (Workspace) a;
+        Workspace two = (Workspace) b;
+        if (!alike(one.root, two.root) || one.floats.size() != two.floats.size()) return false;
+        for (int i = 0; i < one.floats.size(); i++) {
+            Floating f = one.floats.get(i);
+            Floating g = two.floats.get(i);
+            if (f.left != g.left || f.top != g.top || f.right != g.right || f.bottom != g.bottom
+                || !alike(f.pane, g.pane)) return false;
+        }
+        return true;
+    }
+
+    private static boolean alike(@Nullable Node a, @Nullable Node b) {
+        if (a == b) return true;
+        if (a instanceof Pane && b instanceof Pane) {
+            Pane one = (Pane) a;
+            Pane two = (Pane) b;
+            return one.linux == two.linux && one.active == two.active && java.util.Arrays.equals(one.lines, two.lines);
+        }
+        if (!(a instanceof Split) || !(b instanceof Split)) return false;
+        Split one = (Split) a;
+        Split two = (Split) b;
+        return one.sideBySide == two.sideBySide && one.weightA == two.weightA && one.weightB == two.weightB
+            && alike(one.a, two.a) && alike(one.b, two.b);
+    }
 }

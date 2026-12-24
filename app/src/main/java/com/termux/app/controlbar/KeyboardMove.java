@@ -14,8 +14,9 @@ import androidx.annotation.NonNull;
  * reveal (0 down, 1 up) at any time comes from {@link Run}, and every reader takes its own figure
  * from that reveal here: the stack's translation, which the dock rides
  * ({@link #keyboardOffsetPx}, the same arithmetic as {@code KeyboardScene#keyboardTranslationPx}),
- * and the room's bottom the panes read ({@link #roomBottomPx}). At reveal 1 the room is the
- * keyboard-up rest's, at 0 the keyboard-down rest's, so the move lands where the rest stands.</p>
+ * and the room's bottom the panes read ({@link #roomBottomPx}), which is the Dock's top. At reveal 1
+ * the room is the keyboard-up rest's, at 0 the keyboard-down rest's, so the move lands where the rest
+ * stands.</p>
  *
  * <p>A drag on the keyboard pill sets the reveal under the finger (the wall's keyboard swipe's
  * arithmetic, {@code wall/KeyboardReveal}); its release settles from where the finger left it on the same curve, over the share of the move
@@ -58,30 +59,33 @@ public final class KeyboardMove {
     }
 
     /**
-     * The bottom of the room the panes have at {@code reveal}: {@code downBottomPx} with the
-     * keyboard down, {@code upBottomPx} with it up, and between them as the keyboard's top goes.
+     * How far the room's bottom, the Dock's top, stands below its up rest while the keyboard stands
+     * {@code offsetPx} below its own ({@link #keyboardOffsetPx}), px. The keyboard may travel further
+     * than the room's {@code roomTravelPx}: the Dock waits at its rest until the keyboard has come
+     * that far ({@link ControlBarPlacement#bottomAbovePx}), and on the way down rests before it.
      */
-    public static float roomBottomPx(float reveal, float downBottomPx, float upBottomPx) {
-        return downBottomPx + (upBottomPx - downBottomPx) * clamp01(reveal);
+    public static float roomLeftPx(float offsetPx, float roomTravelPx) {
+        return Math.max(0f, Math.min(offsetPx, roomTravelPx));
     }
 
     /**
-     * The keyboard's top, px, in the coordinates of a room whose bottom with the keyboard down is
-     * {@code downBottomPx}, while the keyboard {@code travelPx} tall stands {@code offsetPx} below
-     * its up rest ({@link #keyboardOffsetPx}): where every pane's visible bottom ends during the
-     * move. Equal to {@link #roomBottomPx} for the same reveal.
+     * The bottom of the room the panes have while the keyboard stands {@code offsetPx} below its up
+     * rest, px: {@code downBottomPx} with it down and {@code roomTravelPx} higher with it up, on the
+     * Dock's top all the way between them.
      */
-    public static float keyboardTopPx(float downBottomPx, int travelPx, float offsetPx) {
-        return downBottomPx - Math.max(0, travelPx) + Math.max(0f, offsetPx);
+    public static float roomBottomPx(float downBottomPx, float roomTravelPx, float offsetPx) {
+        return downBottomPx - roomTravelPx + roomLeftPx(offsetPx, roomTravelPx);
     }
 
     /**
-     * How far the room's bottom has still to rise at {@code reveal}, px: what the keyboard's top
-     * has still to travel, so a row standing on the room's bottom at the up rest stands on the
-     * keyboard's top all the way.
+     * How far, 0 to 1, the panes have gone from where they stood to where the move takes them, while
+     * the keyboard stands {@code offsetPx} below its up rest: they go with the Dock's top over the
+     * {@code roomTravelPx} it goes ({@link #roomLeftPx}), so none waits for it or runs ahead.
      */
-    public static float riseLeftPx(float reveal, float downBottomPx, float upBottomPx) {
-        return roomBottomPx(reveal, downBottomPx, upBottomPx) - upBottomPx;
+    public static float panesShare(boolean opening, float offsetPx, float roomTravelPx) {
+        if (roomTravelPx <= 0f) return 1f;
+        float down = roomLeftPx(offsetPx, roomTravelPx) / roomTravelPx;
+        return opening ? 1f - down : down;
     }
 
     /**

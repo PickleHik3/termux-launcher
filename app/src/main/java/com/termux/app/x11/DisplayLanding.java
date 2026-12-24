@@ -84,13 +84,9 @@ public final class DisplayLanding {
         LinuxAppCatalog.LinuxApp app = null;
         if (binding != null) {
             app = mBinding.cards().find(binding);
-            // Not in the cached catalog (not read yet, or installed since): one scan, on a landing
-            // only, never per frame.
-            if (app == null) {
-                app = LinuxAppCatalog.find(
-                    LinuxAppCatalog.scan(
-                        LinuxAppCatalog.roots()), binding);
-            }
+            // Not in the cached catalog (not read yet, or installed since): read on a landing only,
+            // never per frame.
+            if (app == null) app = LinuxAppCatalog.lookUp(LinuxAppCatalog.roots(), binding);
             if (app == null) {
                 Logger.logWarn(LOG_TAG, "Display page " + pageId + " is bound to " + binding
                     + ", which is gone; showing nothing new");

@@ -250,6 +250,26 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         }
     }
 
+    /**
+     * Shows the frame {@code dy} px down from its laid-out place, cut where it is laid out, and holds
+     * its picture for the whole way: nothing in it is drawn again until {@link #endCarry}.
+     */
+    public void carryTo(float dy) {
+        mRetroEffect.setTravels(true);
+        if (getTranslationY() != dy) setTranslationY(dy);
+        int shift = Math.round(dy);
+        mTravelClipRect.set(0, -shift, getWidth(), visibleHeight() - shift);
+        setClipBounds(mTravelClipRect);
+        mCardClipSet = true;
+    }
+
+    /** The end of {@link #carryTo}: back at its place. */
+    public void endCarry() {
+        mRetroEffect.setTravels(false);
+        if (getTranslationY() != 0f) setTranslationY(0f);
+        applyCardClipBounds();
+    }
+
     /** Whether {@link #applyCardClipBounds} set the clip bounds, so only it takes them off. */
     private boolean mCardClipSet;
 

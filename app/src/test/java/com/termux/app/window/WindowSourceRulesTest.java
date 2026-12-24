@@ -258,8 +258,6 @@ public class WindowSourceRulesTest {
     static final List<String> DECOR_OR_CONTENT_ADDS = Arrays.asList(
         // decor and content view: moves into the layer hosts
         "app/TermuxActivity.java:60",
-        // reads the decor to find the keys under a gesture; its debug recorder now wraps the window root
-        "app/chrome/scene/SceneController.java:1",
         // decor and content view: moves into the layer hosts
         "app/chrome/sheets/SheetsController.java:1"
     );

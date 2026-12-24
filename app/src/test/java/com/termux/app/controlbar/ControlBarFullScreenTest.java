@@ -443,12 +443,16 @@ public class ControlBarFullScreenTest {
         assertTrue(bar.keyboardHandleShown());
         for (int i = 0; i < 2; i++) { layout.sync(); lay(host); }
         layout.ride(0f);
+        int height = workspaces.getHeight();
+        int growth = layout.fullScreenGrowthPx();
+        assertTrue("the bar's room", growth > 0);
 
         fullScreen = true;
         bar.onFrontChanged();
         layout.setFullScreen(true);
         lay(host);
         layout.ride(0f);
+        assertEquals("told ahead as it comes out", height + growth, workspaces.getHeight());
         assertTrue(handleShown());
         assertEquals("the handle's foot stands on Android's gesture", host.getHeight() - 84,
             handle.getBottom() + handle.getTranslationY(), 0.5f);
@@ -899,6 +903,45 @@ public class ControlBarFullScreenTest {
         lay(host);
         assertEquals("the Workspaces stood where the keyboard was going", full, workspaces.getHeight());
         assertEquals("one resize into full screen", 1, resized[0]);
+    }
+
+    /** The panes start on their way with the keyboard's first frame: they are told the room before it is laid out. */
+    @Test public void theRoomTheKeyboardTakesAndGivesIsToldAheadAsItIsLaidOut() {
+        for (boolean full : new boolean[] {false, true}) {
+            RelativeLayout host = new RelativeLayout(activity);
+            View stack = new View(activity);
+            View workspaces = new View(activity);
+            host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+            RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 610);
+            stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+            host.addView(stack, stackParams);
+            activity.setContentView(host);
+            if (bar.view().getParent() != null) ((android.view.ViewGroup) bar.view().getParent()).removeView(bar.view());
+            bar.view().setId(View.generateViewId());
+            KeyboardHost keyboard = new KeyboardHost(600);
+            keyboard.downLaidOutPx = 600;
+            ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+            host.addView(bar.view(), layout.firstParams());
+            layout.setFullScreen(full);
+            lay(host);
+            layout.sync();
+            lay(host);
+            int down = workspaces.getHeight();
+
+            keyboard.shown = true;
+            int told = layout.keyboardRoomChangePx(true);
+            layout.sync();
+            lay(host);
+            assertTrue("full screen " + full, workspaces.getHeight() < down - 400);
+            int up = workspaces.getHeight();
+            assertEquals("up, full screen " + full, up - down, told);
+
+            keyboard.headingUp = false;
+            told = layout.keyboardRoomChangePx(false);
+            layout.sync();
+            lay(host);
+            assertEquals("down, full screen " + full, workspaces.getHeight() - up, told);
+        }
     }
 
     /**

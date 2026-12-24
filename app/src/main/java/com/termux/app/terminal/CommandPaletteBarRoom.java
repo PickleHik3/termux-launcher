@@ -141,6 +141,35 @@ final class CommandPaletteBarRoom {
     }
 
     /**
+     * Whether the card stands where the keyboard under it will settle, or on the keyboard as it is
+     * drawn. The keyboard the palette raises is still coming as the card opens, and the card opens
+     * for where it ends. From then on it goes where the keyboard goes: read as settled, it stood in
+     * the air while the keyboard left and dropped to the bottom in one frame (pong, 12-24).
+     */
+    static final class KeysUnder {
+        private boolean mComing;
+
+        /** The card opens. */
+        void opening() {
+            mComing = true;
+        }
+
+        /**
+         * How much of the keyboard's remaining {@code travelPx} the card is ahead of it:
+         * {@link #settledTopPx}'s. {@code cardStands} once the card is open.
+         */
+        float aheadPx(float travelPx, boolean keyboardUp, boolean cardStands) {
+            if (keyboardUp ? travelPx <= 0.5f : cardStands) mComing = false;
+            return mComing ? travelPx : 0f;
+        }
+
+        /** Whether the card goes with the keyboard, frame for frame. */
+        boolean followed() {
+            return !mComing;
+        }
+    }
+
+    /**
      * The card's height: nothing when shut, else its own lines ({@code chromePx}) plus the
      * results' wanted height up to {@code cap}, never past the {@code room} above the Dock and the
      * keys, and never less than its own lines.
