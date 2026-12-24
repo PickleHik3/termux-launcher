@@ -59,8 +59,6 @@ public class WallpaperPickerGridTest {
                                               @NonNull WallpaperPickerPage.ReturnState back) { }
             @Override public void onApplied(@NonNull WallpaperSlots.Slot slot,
                                             @NonNull WallpaperSlots.Choice choice) { }
-            @Override public void onOpenLook() { }
-            @Override public void onOpenIcons() { }
         }, () -> { }, null, new WallpaperThumbs(), loaded, WallpaperPickerPage.Io.INLINE);
         page.forCard();
         return page;

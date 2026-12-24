@@ -8,12 +8,9 @@
 <resources>
     <string name="action_new_session">Uus sessioon</string>
     <string name="title_max_terminals_reached">Maksimaalne arv terminale</string>
-    <string name="title_rename_session">Määra sessiooni nimi</string>
-    <string name="action_toggle_soft_keyboard">Klaviatuur</string>
     <string name="title_select_url_dialog">Vajuta URL, et kopeerida või hoia, et teha lahti</string>
     <string name="title_confirm_kill_process">Soovite tõesti sessiooni peatada?</string>
     <string name="action_style_terminal">Stiil</string>
-    <string name="action_set_background_image">Vali taustapilt</string>
     <string name="bootstrap_error_try_again">Proovi veel</string>
     <string name="action_rename_session_confirm">Määra</string>
     <string name="msg_terminal_reset">Terminali lähtestamine</string>
@@ -31,13 +28,9 @@
     <string name="donate_preference_title">Anneta</string>
     <string name="permission_run_command_label">Jooksuta käske &TERMUX_APP_NAME; keskkonnas</string>
     <string name="bootstrap_installer_body">Eellaadimise pakettide paigaldamine…</string>
-    <string name="msg_generating_report">Raporti genereerimine</string>
     <string name="title_file_received">Salvesta fail kausta ~/downloads/</string>
     <string name="action_file_received_open_directory">Ava kataloog</string>
     <string name="title_activity_termux_settings">&TERMUX_APP_NAME; seaded</string>
-    <string name="termux_debugging_preferences_title">Silumine</string>
-    <string name="termux_debugging_preferences_summary">Silumise eelistused</string>
-    <string name="termux_logging_header">Logimine</string>
     <string name="termux_log_level_title">Logimistase</string>
     <string name="shared_user_label">&TERMUX_APP_NAME; kasutaja</string>
 </resources>

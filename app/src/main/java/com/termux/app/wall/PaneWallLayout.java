@@ -822,15 +822,6 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /**
-     * Where the slide under way started, in px from the current page's rest as {@link #offsetPx}
-     * reads: the offset a tap's slide or a released finger's settle set off from. NaN while no
-     * slide runs: at rest, and under a finger.
-     */
-    public float slideFromPx() {
-        return mSlideFromPx;
-    }
-
-    /**
      * Signed distance of the wall from the current page's rest, in px: positive when the pages
      * sit to the right of where they will land, so the current page is arriving from the right.
      */
@@ -1769,11 +1760,6 @@ public final class PaneWallLayout extends ViewGroup
     /** True from a keyboard swipe the listener let the keyboard follow until it has landed. */
     public boolean isKeyboardRevealEngaged() {
         return mRevealTravelPx > 0;
-    }
-
-    /** How much of the keyboard the engaged reveal shows, for tests. */
-    float keyboardReveal() {
-        return mReveal;
     }
 
     // ---- The grabber -------------------------------------------------------------------------

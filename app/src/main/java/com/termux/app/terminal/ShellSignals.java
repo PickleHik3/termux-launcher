@@ -80,16 +80,6 @@ public final class ShellSignals {
             TerminalNoticeRecords.shared());
     }
 
-    /** For tests: the notifier is supplied. */
-    ShellSignals(@NonNull Context context, @NonNull TerminalHost host, @NonNull Notices notices,
-                 @NonNull ClipboardHistory history, @NonNull TerminalNotifier notifier) {
-        mContext = context;
-        mHost = host;
-        mNotices = notices;
-        mHistory = history;
-        mNotifier = notifier;
-    }
-
     /** What the notifier asks of the launcher, answered from the host. */
     private final class HostEnv implements TerminalNotifier.Env {
         @Override public boolean isLauncherVisible() {

@@ -264,12 +264,6 @@ public final class TaiSpeechModels {
         return entry != null && entry.gpuPrecisionFp32;
     }
 
-    /** The engine a model runs on, for a row's summary: "Whisper" or "Parakeet". */
-    @NonNull
-    public static String engineLabel(@NonNull TaiModelSpec spec) {
-        return engineLabel(spec.id, spec.localPath);
-    }
-
     @NonNull
     public static String engineLabel(@NonNull String modelId, @Nullable String path) {
         return isParakeet(modelId, path) ? "Parakeet" : "Whisper";
@@ -341,17 +335,6 @@ public final class TaiSpeechModels {
      *  continue, so the pending choice it carries must not settle as a failure meanwhile. */
     public static boolean isDownloadActive(@Nullable String status) {
         return TaiModelStore.isLiveDownloadState(status) || TaiModelStore.STATE_PAUSED.equals(status);
-    }
-
-    /** A download record is a speech model's when it says so, or when the catalog says so of its id. */
-    public static boolean isSpeechDownload(@NonNull JSONObject download) {
-        JSONArray capabilities = download.optJSONArray("capabilities");
-        if (capabilities != null) {
-            for (int i = 0; i < capabilities.length(); i++) {
-                if (TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT.equals(capabilities.optString(i, ""))) return true;
-            }
-        }
-        return TaiModelCatalog.speechEntries().containsKey(download.optString("modelId", ""));
     }
 
     /** The newest download record for {@code modelId}, or null. */

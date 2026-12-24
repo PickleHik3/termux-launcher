@@ -114,13 +114,6 @@ public final class TaiFunctionModels {
 
         /** The "Prefer remote" routing setting: Automatic then resolves to the remote model. */
         boolean prefersRemote();
-
-        Remote NONE = new Remote() {
-            @Override public boolean configured() { return false; }
-            @NonNull @Override public String modelId() { return ""; }
-            @Override public boolean understandsImages() { return false; }
-            @Override public boolean prefersRemote() { return false; }
-        };
     }
 
     /**
@@ -203,10 +196,6 @@ public final class TaiFunctionModels {
     private final Store store;
     private final Installed installed;
     private final Remote remote;
-
-    public TaiFunctionModels(@NonNull TaiTierPolicy.Env env, @NonNull Store store, @NonNull Installed installed) {
-        this(env, store, installed, Remote.NONE);
-    }
 
     public TaiFunctionModels(@NonNull TaiTierPolicy.Env env, @NonNull Store store, @NonNull Installed installed,
                              @NonNull Remote remote) {

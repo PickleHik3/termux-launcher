@@ -1,8 +1,6 @@
 package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.RectF;
@@ -12,7 +10,6 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import android.app.Application;
 import org.robolectric.annotation.Config;
@@ -112,32 +109,4 @@ public class CornerZonesTest {
         return Arrays.asList(new RectF(0f, 0f, 298f, 800f), new RectF(302f, 0f, 600f, 800f));
     }
 
-    @Test
-    public void aPaneThatHoldsThePointWinsOverOneThatOnlyReachesIt() {
-        List<RectF> panes = sideBySide();
-        CornerZones.Hit hit = CornerZones.pick(panes, 1, 296f, 4f, SIZE, 8f);
-        assertNotNull(hit);
-        assertEquals("the pane the finger is actually on", 0, hit.index);
-        assertEquals(CornerZones.TOP_RIGHT, hit.corner);
-    }
-
-    @Test
-    public void theDividersEmptyPixelsGoToTheFocusedPane() {
-        List<RectF> panes = sideBySide();
-        CornerZones.Hit first = CornerZones.pick(panes, 0, 300f, 2f, SIZE, 8f);
-        assertNotNull(first);
-        assertEquals("the focused pane keeps the seam", 0, first.index);
-        assertEquals(CornerZones.TOP_RIGHT, first.corner);
-
-        CornerZones.Hit second = CornerZones.pick(panes, 1, 300f, 2f, SIZE, 8f);
-        assertNotNull(second);
-        assertEquals(1, second.index);
-        assertEquals(CornerZones.TOP_LEFT, second.corner);
-    }
-
-    @Test
-    public void nothingIsPickedInTheMiddleOfASeam() {
-        assertNull(CornerZones.pick(sideBySide(), 0, 300f, 400f, SIZE, 8f));
-        assertNull(CornerZones.pick(Collections.emptyList(), 0, 0f, 0f, SIZE, 8f));
-    }
 }

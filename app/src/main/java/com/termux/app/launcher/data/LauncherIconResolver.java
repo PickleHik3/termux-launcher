@@ -61,65 +61,29 @@ public final class LauncherIconResolver {
             this.provisional = provisional;
         }
     }
-    public interface SystemIconLoader {
-        @Nullable Drawable load(@NonNull AppRef ref);
-    }
 
     private final Context context;
     private final PackageManager packageManager;
     private final IconPackRepository iconPackRepository;
     @Nullable private final LauncherConfigRepository configRepository;
     @Nullable private final TermuxAppSharedPreferences preferences;
-    @Nullable private final SystemIconLoader systemIconLoader;
 
     public LauncherIconResolver(@NonNull Context context) {
         this(context, IconPackRepository.getInstance(context), TermuxAppSharedPreferences.build(context, false),
-            null, LauncherConfigRepository.getInstance(context));
-    }
-
-    public LauncherIconResolver(
-        @NonNull Context context,
-        @NonNull IconPackRepository iconPackRepository,
-        @Nullable TermuxAppSharedPreferences preferences,
-        @Nullable SystemIconLoader systemIconLoader
-    ) {
-        this(context, iconPackRepository, preferences, systemIconLoader,
-            preferences == null ? null : new LauncherConfigRepository(preferences));
+            LauncherConfigRepository.getInstance(context));
     }
 
     private LauncherIconResolver(
         @NonNull Context context,
         @NonNull IconPackRepository iconPackRepository,
         @Nullable TermuxAppSharedPreferences preferences,
-        @Nullable SystemIconLoader systemIconLoader,
         @Nullable LauncherConfigRepository configRepository
     ) {
         this.context = context.getApplicationContext();
         this.packageManager = this.context.getPackageManager();
         this.iconPackRepository = iconPackRepository;
         this.preferences = preferences;
-        this.systemIconLoader = systemIconLoader;
         this.configRepository = configRepository;
-    }
-
-    @Nullable
-    public Drawable resolve(@NonNull AppRef ref) {
-        return resolve(ref, null);
-    }
-
-    @Nullable
-    public Drawable resolve(@NonNull AppRef ref, @Nullable PinnedIconOverride override) {
-        return resolve(ref, override, null);
-    }
-
-    /** Resolves app-wide theming while retaining a profile-specific system icon as the fallback. */
-    @Nullable
-    public Drawable resolve(
-        @NonNull AppRef ref,
-        @Nullable PinnedIconOverride override,
-        @Nullable Drawable systemFallback
-    ) {
-        return resolveDetailed(ref, override, systemFallback).drawable;
     }
 
     @NonNull
@@ -145,37 +109,6 @@ public final class LauncherIconResolver {
 
         return new ResolvedIcon(systemFallback != null ? systemFallback : loadSystemIcon(ref), false,
             provisional);
-    }
-
-    @Nullable
-    public Drawable resolvePinned(@NonNull AppRef ref, @Nullable PinnedIconOverride override) {
-        return resolvePinned(ref, override, resolve(ref, null));
-    }
-
-    /**
-     * Applies pinned-only choices over the already-resolved global icon. Keeping that baseline
-     * explicit prevents pinned pages from drifting back to a system icon when no pinned pack is
-     * selected.
-     */
-    @Nullable
-    public Drawable resolvePinned(
-        @NonNull AppRef ref,
-        @Nullable PinnedIconOverride override,
-        @Nullable Drawable globalIcon
-    ) {
-        ResolvedIcon picked = overrideArtwork(override);
-        if (picked != null) return picked.drawable;
-
-        Drawable icon;
-        if (preferences != null) {
-            String pinnedPack = preferences.getAppLauncherPinnedIconPackPackage();
-            if (pinnedPack != null && !pinnedPack.trim().isEmpty()) {
-                icon = loadFromPack(pinnedPack, ref);
-                if (icon != null) return icon;
-            }
-        }
-
-        return globalIcon != null ? globalIcon : resolve(ref, null);
     }
 
     @NonNull
@@ -244,12 +177,6 @@ public final class LauncherIconResolver {
         } catch (Exception ignored) {
             return null;
         }
-    }
-
-    @Nullable
-    public Drawable loadFromPack(@Nullable String packageName, @NonNull AppRef ref) {
-        ResolvedIcon fromPack = fromPack(packageName, ref, null);
-        return fromPack == null ? null : fromPack.drawable;
     }
 
     /**
@@ -422,9 +349,6 @@ public final class LauncherIconResolver {
 
     @Nullable
     private Drawable loadSystemIcon(@NonNull AppRef ref) {
-        if (systemIconLoader != null) {
-            return systemIconLoader.load(ref);
-        }
         try {
             ComponentName componentName = new ComponentName(ref.packageName, IconPackXmlParser.normalizeActivityName(ref.packageName, ref.activityName));
             return packageManager.getActivityIcon(componentName);

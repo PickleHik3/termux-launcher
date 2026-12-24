@@ -428,19 +428,6 @@ public final class LauncherWidgetRepository {
     }
 
     /**
-     * Puts a folder named {@code name} holding {@code apps} on Home at {@code cell} of
-     * {@code page}, as {@link #addAppAt} puts an app (a dock folder moved to Home). One commit.
-     * Returns the folder as stored, or null when the page is not there, the cell is taken or off
-     * the grid, or the write failed, with nothing changed.
-     */
-    @Nullable
-    public synchronized LauncherWidgetRecord addFolderAt(@NonNull String name,
-                                                         @NonNull List<LauncherWidgetRecord.FolderApp> apps,
-                                                         int page, @NonNull WidgetCellRect cell) {
-        return addFolderAt(name, apps, page, cell, null);
-    }
-
-    /**
      * {@link #addFolderAt(String, List, int, WidgetCellRect)} with the folder's {@code options}
      * (what a dock folder carries over, {@code FolderTransfer}).
      */
@@ -525,86 +512,6 @@ public final class LauncherWidgetRepository {
     }
 
     /**
-     * Takes the app {@code stableId} out of the folder {@code folderId} and puts it on Home as an
-     * icon: the page in front when it has room, else the first page that has, else a new page.
-     * What is left of the folder follows {@link HomeFolderPolicy#remove}: still a folder, the last
-     * app's own icon in the folder's cell under the folder's key, or nothing. One commit. Returns the
-     * icon as placed, or null when the app was not there or the write failed, with nothing
-     * changed.
-     */
-    @Nullable
-    public synchronized LauncherWidgetRecord removeFromFolder(int folderId,
-                                                              @NonNull String stableId,
-                                                              int preferredPage) {
-        LauncherWidgetRecord folder = records.get(folderId);
-        if (folder == null || !folder.isFolder()) return null;
-        HomeFolderPolicy.Removal removal = HomeFolderPolicy.remove(folder.folderApps(), stableId);
-        if (removal.taken == null) return null;
-        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
-        switch (removal.outcome) {
-            case FOLDER:
-                next.put(folderId, folder.withFolder(folder.folderName(), removal.remaining));
-                break;
-            case ICON:
-                next.put(folderId, appRecord(folderId, removal.lastApp, folder.cell, folder.page));
-                break;
-            case GONE:
-            default:
-                next.remove(folderId);
-                break;
-        }
-        int key = allocateBuiltinId();
-        final Map<Integer, LauncherWidgetRecord> settled = next;
-        HomeItemPlacementPolicy.Choice choice = HomeItemPlacementPolicy.place(grid, pageCount,
-            preferredPage, page -> occupancyOnPage(settled, page), 1, 1);
-        if (choice == null) return null;
-        LauncherWidgetRecord placed = appRecord(key, removal.taken, choice.cell, choice.page);
-        next.put(placed.appWidgetId, placed);
-        int nextPages = choice.appendsPage ? pageCount + 1 : pageCount;
-        return commitValidated(next, pending, grid, nextPages, revision + 1) ? placed : null;
-    }
-
-    /**
-     * Undoes {@link #removeFromFolder} for an app whose carry landed nowhere: the icon
-     * {@code placedId} goes and the folder {@code before} is back under its key, the app in its
-     * old place, in one commit. Only when nothing has touched the folder since
-     * ({@link HomeFolderPolicy#canPutBack}); false otherwise, or when the write failed, with
-     * nothing changed.
-     */
-    public synchronized boolean restoreFolder(@NonNull LauncherWidgetRecord before, int placedId,
-                                              @NonNull String stableId) {
-        LauncherWidgetRecord placed = records.get(placedId);
-        if (placed == null || !placed.isApp() || placed.appRef() == null
-            || !placed.appRef().stableId().equals(stableId)) return false;
-        if (!HomeFolderPolicy.canPutBack(before, records.get(before.appWidgetId), stableId)) {
-            return false;
-        }
-        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
-        next.remove(placedId);
-        next.put(before.appWidgetId, before);
-        int pages = Math.max(pageCount, before.page + 1);
-        return commitValidated(next, pending, grid, pages, revision + 1);
-    }
-
-    /**
-     * Moves the app {@code stableId} of the folder {@code folderId} to {@code toIndex} in its order
-     * ({@link HomeFolderPolicy#move}). True when the folder holds that order afterwards (also when
-     * nothing had to move); false when there is no such folder or app, or the write failed.
-     */
-    public synchronized boolean moveInFolder(int folderId, @NonNull String stableId, int toIndex) {
-        LauncherWidgetRecord folder = records.get(folderId);
-        if (folder == null || !folder.isFolder()) return false;
-        List<LauncherWidgetRecord.FolderApp> apps = folder.folderApps();
-        int from = HomeFolderPolicy.indexOf(apps, stableId);
-        if (from < 0 || toIndex < 0 || toIndex >= apps.size()) return false;
-        if (from == toIndex) return true;
-        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
-        next.put(folderId, folder.withFolder(folder.folderName(),
-            HomeFolderPolicy.move(apps, from, toIndex)));
-        return commitValidated(next, pending, grid, pageCount, revision + 1);
-    }
-
-    /**
      * Renames the folder {@code folderId}: {@code name} trimmed and capped
      * ({@link HomeFolderPolicy#name}), {@code fallbackName} when blank. False when there is no
      * such folder or the write failed.
@@ -665,10 +572,6 @@ public final class LauncherWidgetRepository {
         for (LauncherWidgetRecord record : records.values())
             if (record.page == page) out.add(record);
         return Collections.unmodifiableList(out);
-    }
-
-    public synchronized boolean canReserve(long expectedRevision, @NonNull WidgetCellRect cell) {
-        return canReserve(expectedRevision, cell, 0);
     }
 
     public synchronized boolean canReserve(long expectedRevision, @NonNull WidgetCellRect cell,
@@ -1462,12 +1365,6 @@ public final class LauncherWidgetRepository {
         if (!WidgetGridPlacementPolicy.canPlace(grid, recordsOnPage(transaction.page),
             transaction.cell, transaction.replacesId)) return false;
         return commitValidated(records, transaction, grid, pageCount, revision + 1);
-    }
-
-    public synchronized boolean clearPending(@NonNull String token) {
-        if (pending == null) return true;
-        if (!pending.token.equals(token)) return false;
-        return commitValidated(records, null, grid, pageCount, revision + 1);
     }
 
     /** Atomically makes the configured widget active in its exact reservation. */

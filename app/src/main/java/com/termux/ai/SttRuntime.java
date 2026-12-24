@@ -21,9 +21,6 @@ import java.io.File;
  * listened for it; see {@link WhisperLanguageDetection}) and {@code timings.detectMs}.
  */
 interface SttRuntime extends AutoCloseable {
-    /** Whether {@code modelId} is the graph held right now. */
-    boolean isLoaded(@NonNull String modelId);
-
     /** Loads the graph and its sidecars without transcribing, so a load overlaps the first words spoken. */
     @NonNull
     JSONObject warm(@NonNull TaiModelSpec spec) throws JSONException;

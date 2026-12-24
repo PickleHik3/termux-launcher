@@ -808,10 +808,4 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
             AppNotice.show(context, R.string.tai_bench_already_running, true);
         }
     }
-
-    /** The ids selected now, for tests. */
-    @NonNull
-    Set<String> selectedForTest() {
-        return new LinkedHashSet<>(selected);
-    }
 }

@@ -655,7 +655,8 @@ public final class TrmxGlassWear {
 
     /**
      * How much smaller than the surface the refraction pass runs: half on each side. The picture
-     * under it is the blur at a quarter (LivePicture.SCALE), so nothing of the picture is lost.
+     * under it is held at a quarter, or at this same half where the glass does not blur
+     * ({@link LivePicture#scaleFor}), so nothing of the picture is lost.
      * The pass's offscreen layer, a quarter of the surface's pixels, is counted with the surface's
      * effect layer in the residency's area budget ({@link LiveBackdrop#bendAreaPx}); a full-size
      * pass would be four times that.

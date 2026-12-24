@@ -21,11 +21,6 @@ import java.time.ZonedDateTime;
  * it stands on, and it draws again while a digit change animates.
  */
 final class ClockFaceView extends View {
-    /** The red of the station clock's seconds hand, on a light card and on a dark one. */
-    @ColorInt static final int SECONDS_RED_LIGHT = ClockFaceDrawer.SECONDS_RED_LIGHT;
-    @ColorInt static final int SECONDS_RED_DARK = ClockFaceDrawer.SECONDS_RED_DARK;
-    /** The numerals face's seconds and period, as a share of its time's size (never under 12 sp). */
-    static final float NUMERALS_META_SHARE = ClockFaceDrawer.NUMERALS_META_SHARE;
     /** A kept meta run may cost the digits no more than this share of their size alone. */
     static final float META_KEEP = ClockFaceDrawer.META_KEEP;
 
@@ -97,12 +92,6 @@ final class ClockFaceView extends View {
     // ----- for tests ------------------------------------------------------------------------
 
     @NonNull ClockFace face() { return drawer.face(); }
-    boolean showsSeconds() { return drawer.showsSeconds(); }
-    boolean is24Hour() { return drawer.is24Hour(); }
-
-    /** The drawer this view hosts, for the parity test. */
-    @VisibleForTesting @NonNull ClockFaceDrawer drawer() { return drawer; }
-
     /** The dial laid out now at this view's size. */
     @VisibleForTesting @NonNull StationDial.Geometry dialGeometry() {
         return drawer.dialGeometry(getWidth(), getHeight());

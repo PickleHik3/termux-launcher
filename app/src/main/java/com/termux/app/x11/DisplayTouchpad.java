@@ -69,10 +69,6 @@ public final class DisplayTouchpad {
         return mRaisingDisplayFrameKeyboard;
     }
 
-    public void setRaisingDisplayFrameKeyboard(boolean raising) {
-        mRaisingDisplayFrameKeyboard = raising;
-    }
-
     /**
      * True while mouse mode's touchpad owns the keyboard frame: the frame then holds the pad or a
      * keyboard parked in front of it, and every request for the keyboard swaps the two instead of

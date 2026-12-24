@@ -71,7 +71,6 @@ final class KittenTtsRuntime implements TtsRuntime {
         DICTIONARY_FILE, PHONEMIZER_META_FILE};
 
     static final int STYLE_DIM = 256;
-    static final int STYLE_ROWS = 400;
     static final int D_DIM = 256;
     static final int ASR_DIM = 128;
     static final int HAR_DIM = 22;

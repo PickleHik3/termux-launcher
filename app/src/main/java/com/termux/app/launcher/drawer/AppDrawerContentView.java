@@ -1210,10 +1210,6 @@ public final class AppDrawerContentView extends FrameLayout
         }
     }
 
-    public boolean isInteractive() {
-        return mInteractive;
-    }
-
     /**
      * Switches the query's owner. With the Android-keyboard search on, the hidden text field takes
      * the keyboard's edits and the search follows it; off, the field is emptied and left unfocused,
@@ -1229,10 +1225,6 @@ public final class AppDrawerContentView extends FrameLayout
             if (mInput.hasFocus()) mInput.clearFocus();
             mInput.mirror("", 0);
         }
-    }
-
-    public boolean isTextFieldSearch() {
-        return mTextFieldSearch;
     }
 
     /** The field the host focuses and shows the Android keyboard for. */
@@ -3580,16 +3572,6 @@ public final class AppDrawerContentView extends FrameLayout
             if (item.kind == AppDrawerItem.Kind.APP) return item.stableId;
         }
         return PinnedFolderItem.DRAWER_ANCHOR_END;
-    }
-
-    @Override public void onDragLocation(@NonNull View target, float localX, float localY) {
-        target.getLocationOnScreen(mDragLocation);
-        int rawX = Math.round(mDragLocation[0] + localX);
-        int rawY = Math.round(mDragLocation[1] + localY);
-        getLocationOnScreen(mDragLocation);
-        float x = rawX - mDragLocation[0];
-        float y = rawY - mDragLocation[1];
-        onContentDragLocation(x, y);
     }
 
     private void onContentDragLocation(float x, float y) {

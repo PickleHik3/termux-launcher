@@ -20,9 +20,6 @@ public interface ItemTarget {
     /** Which target this is, for the table of what it takes ({@link ItemTargets#takes}). */
     @NonNull ItemTargets.Kind kind();
 
-    /** Whether this target takes {@code p} now: the table allows it, and it is shown, not edited. */
-    boolean accepts(@NonNull Payload p);
-
     /**
      * {@code p} is carried at ({@code rawX}, {@code rawY}) on screen: true while the target is
      * under it and takes it (a gap opens, a single app may arm a merge on an icon, a rest at an

@@ -303,9 +303,4 @@ public final class OverlayRegistry {
         }
         return closed;
     }
-
-    /** Visible for tests. */
-    public int size() {
-        return mOverlays.size();
-    }
 }

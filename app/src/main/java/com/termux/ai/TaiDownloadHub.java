@@ -6,7 +6,6 @@ import android.os.Looper;
 import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -252,14 +251,5 @@ public final class TaiDownloadHub {
         if (listeners.isEmpty()) return;
         List<Snapshot> snapshots = snapshot();
         for (Listener listener : listeners) listener.onDownloadsChanged(snapshots);
-    }
-
-    /** The smoothed rate for one transfer, for callers outside a listener (the notification). */
-    public double bytesPerSecond(@Nullable String transferId) {
-        if (transferId == null) return 0.0;
-        synchronized (this) {
-            TaiDownloadRate rate = rates.get(transferId);
-            return rate == null ? 0.0 : rate.bytesPerSecond();
-        }
     }
 }

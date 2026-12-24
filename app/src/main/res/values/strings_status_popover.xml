@@ -2,7 +2,6 @@
 <resources>
     <!-- The status popover (#494): a tab per reading of the status group. -->
     <string name="status_popover">Status</string>
-    <string name="status_popover_tab">%1$s tab</string>
 
     <string name="status_popover_cpu_in_use">CPU utilization</string>
     <string name="status_popover_temperature">Temperature</string>

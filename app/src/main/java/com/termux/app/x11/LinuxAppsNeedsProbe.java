@@ -9,14 +9,10 @@ import androidx.annotation.WorkerThread;
 import com.termux.app.AppEdition;
 import com.termux.app.sound.SoundOverlay;
 import com.termux.app.store.InstalledPackageVersion;
-import com.termux.app.store.TlstoreInstaller;
+import com.termux.app.store.StoreCatalogue;
 import com.termux.app.wayland.LinuxDisplayBackend;
 import com.termux.app.wayland.MesaWaylandOverlay;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.Set;
 
 /**
@@ -27,12 +23,6 @@ public final class LinuxAppsNeedsProbe {
 
     private LinuxAppsNeedsProbe() {}
 
-    @WorkerThread
-    @NonNull
-    public static LinuxAppsNeeds.Facts facts(@NonNull Context context) {
-        return facts(context, LinuxDisplayBackend.current(context));
-    }
-
     /** The facts for {@code display}: an app's own Display choice rather than the global one. */
     @WorkerThread
     @NonNull
@@ -40,14 +30,12 @@ public final class LinuxAppsNeedsProbe {
         AppEdition edition = AppEdition.of(context.getPackageName());
         Set<String> installed = InstalledPackageVersion.installedNames();
         X11GpuProbe.Profile driver = edition == AppEdition.TERMUX ? GraphicsGuard.get(context).wanted() : null;
-        String refreshed = readText(TlstoreInstaller.refreshedCatalogFile());
-        String shipped = readText(TlstoreInstaller.shippedCatalogFile());
         MesaWaylandOverlay.Answer graphics = MesaWaylandOverlay.check();
         boolean graphicsFits = MesaWaylandOverlay.listedFits(
-            LinuxAppsNeeds.catalogueVersion(MesaWaylandOverlay.ITEM_ID, refreshed, shipped),
+            StoreCatalogue.version(MesaWaylandOverlay.ITEM_ID),
             InstalledPackageVersion.installed("mesa"));
         boolean soundFits = LinuxAppsNeeds.fits(
-            LinuxAppsNeeds.catalogueVersion(SoundOverlay.ITEM_ID, refreshed, shipped),
+            StoreCatalogue.version(SoundOverlay.ITEM_ID),
             InstalledPackageVersion.installed("pulseaudio"));
         return new LinuxAppsNeeds.Facts(edition, display, installed, driver, X11GpuProbe.hasTurnip(),
             graphics.state, graphicsFits, SoundOverlay.check(), soundFits);
@@ -58,18 +46,10 @@ public final class LinuxAppsNeedsProbe {
     static boolean graphicsAddOnMissingButFits(@NonNull Context context) {
         if (AppEdition.of(context.getPackageName()) != AppEdition.TERMUX
             || MesaWaylandOverlay.check().state == MesaWaylandOverlay.State.USE) return false;
-        String listed = LinuxAppsNeeds.catalogueVersion(MesaWaylandOverlay.ITEM_ID,
-            readText(TlstoreInstaller.refreshedCatalogFile()), readText(TlstoreInstaller.shippedCatalogFile()));
+        String listed = StoreCatalogue.version(MesaWaylandOverlay.ITEM_ID);
         String mesa = InstalledPackageVersion.installed("mesa");
         // The test brings Mesa itself where there is none yet.
         return listed != null && (mesa == null || MesaWaylandOverlay.listedFits(listed, mesa));
-    }
-
-    /** What is missing now. */
-    @WorkerThread
-    @NonNull
-    public static LinuxAppsNeeds.Missing missing(@NonNull Context context) {
-        return LinuxAppsNeeds.missing(facts(context));
     }
 
     /**
@@ -94,14 +74,5 @@ public final class LinuxAppsNeedsProbe {
         return com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.MISSING,
                 LinuxAppsNeeds.command(missing, facts.edition))
             .checkedBy(() -> LinuxAppsNeeds.missing(facts(app, display)).packages.isEmpty());
-    }
-
-    @Nullable
-    private static String readText(@NonNull File file) {
-        try {
-            return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-        } catch (IOException | RuntimeException e) {
-            return null;
-        }
     }
 }

@@ -219,9 +219,6 @@ public final class HomeAppIconFactory implements WidgetGridView.AppIconFactory,
     /** The live view for {@code id}, while it is on Home. */
     @Nullable HomeAppIconView viewOf(int id) { return views.get(id); }
 
-    /** The live folder view for {@code id}, while it is on Home. */
-    @Nullable HomeFolderView folderViewOf(int id) { return folders.get(id); }
-
     private void bind(@NonNull HomeAppIconView view, @NonNull LauncherWidgetRecord record,
                       @NonNull AppRef ref) {
         LauncherAppDataProvider apps = LauncherAppDataProvider.getInstance(context);
@@ -287,7 +284,9 @@ public final class HomeAppIconFactory implements WidgetGridView.AppIconFactory,
         watching = true;
         LauncherAppDataProvider.getInstance(context).addIconArtworkListener(this);
         try {
-            launcherApps = context.getSystemService(LauncherApps.class);
+            // The app's own: the system keeps the listener a while after it is unregistered, and
+            // with it the context it was made from.
+            launcherApps = context.getApplicationContext().getSystemService(LauncherApps.class);
             if (launcherApps == null) return;
             packageWatch = new LauncherApps.Callback() {
                 @Override public void onPackageRemoved(String packageName, UserHandle user) {

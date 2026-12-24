@@ -184,8 +184,6 @@ final class WorkspaceCapsuleDrawer {
      */
     float capsuleCornerPx() { return mCapsuleCorner; }
 
-    float plateCornerPx() { return mPlateCorner; }
-
     boolean followCorner(float barCornerPx, float density) {
         float across = mRail ? capsule.width() : capsule.height();
         float plateAcross = mRail ? plate.width() : plate.height();

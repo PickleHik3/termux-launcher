@@ -149,22 +149,6 @@ public class X11CliInstallerTest {
         assertEquals(X11CliInstaller.Result.NO_PREFIX, installer.install());
     }
 
-    @Test public void uninstallTakesOursOutAndLeavesAForeignOne() throws IOException {
-        installer.install();
-        installer.uninstall();
-        assertFalse(installer.serverScript().exists());
-        assertFalse(installer.preferenceScript().exists());
-        assertFalse(installer.gpuSetupScript().exists());
-        assertFalse(installer.imFocusScript().exists());
-        assertFalse(installer.loaderFile().exists());
-        assertFalse(installer.openboxRc().exists());
-        assertFalse(installer.markerFile().exists());
-
-        Files.write(installer.serverScript().toPath(), "#!/bin/sh\n".getBytes(StandardCharsets.UTF_8));
-        installer.uninstall();
-        assertTrue("not ours, not touched", installer.serverScript().exists());
-    }
-
     private static int countTempFiles(File dir) {
         String[] names = dir.list((d, name) -> name.endsWith(".tmp"));
         return names == null ? 0 : names.length;
@@ -419,37 +403,6 @@ public class X11CliInstallerTest {
         assertTrue(theirs.isDirectory());
     }
 
-    @Test public void uninstallTakesOurKeyboardLinkOutAndLeavesARealDirectory() throws IOException {
-        File prefix = new File(temp.getRoot(), "usr");
-        nixProfile(prefix);
-        xkeyboardConfig(prefix, "0amyq-xkeyboard-config-2.47");
-        installer.install();
-        File link = new File(prefix, "share/X11/xkb");
-        assertTrue(Files.isSymbolicLink(link.toPath()));
-
-        installer.uninstall();
-        assertFalse(Files.isSymbolicLink(link.toPath()));
-        assertFalse(link.exists());
-    }
-
-    /** A symlink at that path pointing anywhere but the store is not ours to take out. */
-    @Test public void someoneElsesSymlinkAtThatPathIsLeftAlone() throws IOException {
-        File prefix = new File(temp.getRoot(), "usr");
-        nixProfile(prefix);
-        xkeyboardConfig(prefix, "0amyq-xkeyboard-config-2.47");
-        File theirs = temp.newFolder("their-xkb");
-        File link = new File(prefix, "share/X11/xkb");
-        assertTrue(link.getParentFile().mkdirs());
-        Files.createSymbolicLink(link.toPath(), theirs.toPath());
-
-        installer.install();
-        installer.uninstall();
-
-        assertTrue("still theirs, still pointing where they put it",
-            Files.isSymbolicLink(link.toPath()));
-        assertEquals(theirs.toPath(), Files.readSymbolicLink(link.toPath()));
-    }
-
     /** No xkeyboard-config installed yet: nothing to point at, so nothing is pointed anywhere. */
     @Test public void withNoKeyboardDataInTheStoreNoLinkIsMade() throws IOException {
         File prefix = new File(temp.getRoot(), "usr");
@@ -609,19 +562,6 @@ public class X11CliInstallerTest {
         assertEquals(ourEntries(), text(diversions()));
     }
 
-    @Test public void aForeignDiversionIsKept() throws IOException {
-        aptPrefix();
-        String s = new File(bin, "termux-x11").getAbsolutePath();
-        String theirs = s + "\n" + s + ".mine\nsomebody\n";
-        assertTrue(diversions().getParentFile().isDirectory());
-        Files.write(diversions().toPath(), theirs.getBytes(StandardCharsets.UTF_8));
-        installer.install();
-        String p = new File(bin, "termux-x11-preference").getAbsolutePath();
-        assertEquals(theirs + p + "\n" + p + ".upstream\ntermux-launcher\n", text(diversions()));
-        installer.uninstall();
-        assertEquals(theirs, text(diversions()));
-    }
-
     /** Termux's resolver in the prefix, built for {@code manager}. */
     private void resolver(String manager) throws IOException {
         File f = new File(temp.getRoot(), "usr/bin/termux-setup-package-manager");
@@ -646,15 +586,6 @@ public class X11CliInstallerTest {
         assertTrue(conf.createNewFile());
         installer.install();
         assertEquals(ourEntries(), text(diversions()));
-    }
-
-    @Test public void uninstallRemovesOnlyOurEntries() throws IOException {
-        aptPrefix();
-        String other = "/x/y\n/x/y.z\nother\n";
-        Files.write(diversions().toPath(), other.getBytes(StandardCharsets.UTF_8));
-        installer.install();
-        installer.uninstall();
-        assertEquals(other, text(diversions()));
     }
 
     @Test public void aReplacedScriptWithTheMarkerPresentIsForeign() throws IOException {

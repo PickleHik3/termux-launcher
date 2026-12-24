@@ -134,10 +134,6 @@ public final class X11GpuProfileStore {
         /** Each profile's packages with their versions, as tested ({@code name=version ...}). */
         @NonNull private final Map<String, String> versions;
 
-        public Results(long timestamp, @NonNull Map<String, Score> byProfile) {
-            this(timestamp, byProfile, Collections.emptySet());
-        }
-
         public Results(long timestamp, @NonNull Map<String, Score> byProfile, @NonNull Set<String> batteryProven) {
             this(timestamp, byProfile, batteryProven, "", 0, 0L, Collections.emptyMap());
         }

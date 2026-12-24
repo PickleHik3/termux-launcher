@@ -19,7 +19,6 @@ import com.termux.app.launcher.az.AzPinnedRow;
 import com.termux.app.launcher.az.AzScrubGesture;
 import com.termux.app.launcher.icon.FocusOutlineRenderer;
 import com.termux.app.place.PlaceLayout;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -881,17 +881,6 @@ public final class EditWallpaper implements ThingProvider {
     }
 
     /**
-     * Tries {@code picture} on the live screen; one Undo step when it shows. {@code cb} hears
-     * whether it did, on the main thread. Where it goes on Done is decided then; {@code flags}
-     * and {@code recordLock} are not used.
-     */
-    @MainThread
-    public void show(@NonNull File picture, int flags, @Nullable String recordLock,
-                     @Nullable WallpaperSlots.Callback cb) {
-        show(picture, false, cb);
-    }
-
-    /**
      * Tries {@code picture} on the live screen; on Done it is set on the phone, or for the
      * launcher alone when {@code appOnly}. {@code cb} hears whether it showed, on the main thread.
      */

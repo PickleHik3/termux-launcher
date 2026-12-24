@@ -3,9 +3,6 @@ package com.termux.ai;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.WorkerThread;
-
-import java.io.File;
 
 /**
  * A depth cut: the front is the depth map cut at a level ({@link LayeredMath#depthCut}), so
@@ -31,20 +28,4 @@ public final class LayeredRecut {
         return LayeredMath.defaultLevel(depth);
     }
 
-    /** True when the front of the made Layered photo {@code id} is a depth cut. */
-    @WorkerThread
-    public static boolean isDepthCut(@NonNull Context context, @NonNull String id) {
-        LayeredStore.Choices choices = choicesOf(context, id);
-        return choices != null && choices.front == LayeredStore.Front.DEPTH;
-    }
-
-    @WorkerThread
-    @androidx.annotation.Nullable
-    private static LayeredStore.Choices choicesOf(@NonNull Context context, @NonNull String id) {
-        try {
-            return LayeredStore.readChoices(LayeredStore.dir(context, id));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
 }

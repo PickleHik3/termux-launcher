@@ -2,8 +2,6 @@ package com.termux.app.tiling.navigation;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.tiling.TilingStack;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;

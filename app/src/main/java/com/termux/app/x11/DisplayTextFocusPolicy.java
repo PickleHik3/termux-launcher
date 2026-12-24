@@ -166,11 +166,6 @@ public final class DisplayTextFocusPolicy {
         return windowOpen;
     }
 
-    /** True once a focus signal has been heard on this visit, so focus, not taps, decides. */
-    public boolean isFocusPresent() {
-        return focusHeard;
-    }
-
     // ---- The settings it reads ---------------------------------------------------------------
 
     /** The "Keyboard follows text fields" setting. */

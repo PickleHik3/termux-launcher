@@ -46,17 +46,6 @@ public final class TaiSubjectRuns {
         return file.isFile() && file.canRead() ? spec : null;
     }
 
-    /**
-     * Makes the subject mask of {@code photoPath} at {@code outPath} with the installed model
-     * {@code modelId} on {@code accelerator} ({@code cpu} or {@code gpu}), reporting each stage.
-     * Blocking: call off the main thread. Never throws; a refusal comes back as a failed result.
-     */
-    @NonNull
-    public SubjectMaker.Result make(@Nullable String photoPath, @Nullable String outPath, @Nullable String modelId,
-                                    @Nullable String accelerator, @Nullable TaiDepthRuns.StageSink stages) {
-        return make(photoPath, outPath, modelId, accelerator, SubjectMemoryGuard.NO_FLOOR, stages);
-    }
-
     /** As above under a lowered memory floor in MB ({@code floorMb} negative for none; see {@link SubjectMemoryGuard#floorsFor}). */
     @NonNull
     public SubjectMaker.Result make(@Nullable String photoPath, @Nullable String outPath, @Nullable String modelId,

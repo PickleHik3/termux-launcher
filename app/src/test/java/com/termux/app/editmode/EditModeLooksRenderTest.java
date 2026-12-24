@@ -50,28 +50,10 @@ import java.util.Map;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class EditModeLooksRenderTest {
 
-    private interface Both extends EditModeController.PanesHost, EditModeController.LooksHost,
-        EditModeController.GlassHost { }
+    private interface Both extends EditModeController.PanesHost, EditModeController.LooksHost { }
 
-    /** The glass the controller's host gives; it counts asks and lets-go by anchor. */
-    private final java.util.Map<View, float[]> worn = new java.util.LinkedHashMap<>();
-    private final java.util.List<Object> asks = new java.util.ArrayList<>();
     private EditModeController controller;
     private TrmxLookStore looksStore;
-    private final com.termux.app.surfaces.EditSurfaceLook.Glass countingGlass =
-        new com.termux.app.surfaces.EditSurfaceLook.Glass() {
-            @Nullable @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor) {
-                worn.put(anchor, new float[] {radiusPx, looksStore.value(com.termux.app.look.TrmxSurface.SHEETS,
-                    com.termux.app.look.TrmxProperty.OPACITY)});
-                asks.add(anchor);
-                return null;
-            }
-
-            @Override public void release(@NonNull View anchor) {
-                worn.remove(anchor);
-            }
-        };
-
     private final Map<String, Object> keyed = new HashMap<>();
 
     private Bitmap wallpaper(int width, int height) {
@@ -113,7 +95,6 @@ public class EditModeLooksRenderTest {
         };
         looksStore = looks;
         controller = new EditModeController(new Both() {
-            @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() { return countingGlass; }
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
             @NonNull @Override public TrmxLookStore looks() { return looks; }
@@ -154,19 +135,6 @@ public class EditModeLooksRenderTest {
         canvas.drawBitmap(Bitmap.createScaledBitmap(frame, width, height, true), 0, 0, null);
         layer.draw(canvas);
         return out;
-    }
-
-    @Test public void editModesSheetsAreSolidAndHoldNoGlass() {
-        render(false, Card.GLOBAL);
-        org.junit.Assert.assertEquals("the open card and the bar wear the solid fill", 0, worn.size());
-        controller.openCard(Card.HOME);
-        org.junit.Assert.assertEquals("another card asks for none either", 0, worn.size());
-        int asked = asks.size();
-        looksStore.wear(TrmxLookStore.CUSTOM);
-        looksStore.setCustomValue(com.termux.app.look.TrmxProperty.OPACITY, 37);
-        org.junit.Assert.assertEquals("a changed Look asks for no glass for the card", asked, asks.size());
-        controller.leave();
-        org.junit.Assert.assertEquals("nothing outlives edit mode", 0, worn.size());
     }
 
     @Test public void theCardsRender() throws IOException {

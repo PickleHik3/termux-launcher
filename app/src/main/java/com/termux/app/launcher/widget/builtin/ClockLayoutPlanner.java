@@ -91,20 +91,6 @@ final class ClockLayoutPlanner {
     };
 
     /**
-     * The Clock's plan at {@code span} in a {@code widthDp}×{@code heightDp} card at
-     * {@code fontScale}. {@code date} and {@code alarm} are the texts to show (an empty alarm
-     * shows none).
-     */
-    @NonNull static WidgetLayoutPlan plan(@NonNull BuiltinWidgetSpan span, float widthDp,
-                                          float heightDp, float fontScale,
-                                          @NonNull ClockFace face, @NonNull String date,
-                                          @NonNull String alarm, @NonNull FaceMeasure faceMeasure,
-                                          @NonNull Measure measure) {
-        return plan(span, widthDp, heightDp, fontScale, face, date, alarm,
-            Collections.emptyList(), faceMeasure, measure);
-    }
-
-    /**
      * As above, with the time zones: at 4×1 and 4×2 each is a column right of the face, behind a
      * hairline, its city over its time (and, at 4×2, its offset). Where the room is short the
      * column's roles step down, then the offset goes, then the second zone, then the first, so

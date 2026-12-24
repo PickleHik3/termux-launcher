@@ -232,10 +232,6 @@ public final class DepthDraft {
         }
     }
 
-    public boolean isOpen() {
-        return mNow != null;
-    }
-
     /** What is on the phone; null while closed. */
     @Nullable
     public Values saved() {

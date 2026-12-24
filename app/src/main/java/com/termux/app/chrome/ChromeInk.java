@@ -87,8 +87,8 @@ import java.util.Map;
  * <p>A band's rect is kept in the root container's own untransformed space, not on screen. The
  * editor shows the launcher scaled down inside a frame by scaling {@code terminal_root_container},
  * which carries the wallpaper backdrop with it, so a band drawn at three quarters size is still
- * over the wallpaper pixels it covers at full size. {@link #onGlass} and {@link #backdropUnder}
- * take the screen rects their callers have always passed and map them back through the root's
+ * over the wallpaper pixels it covers at full size. {@link #onGlass} takes the screen rects its
+ * callers have always passed and maps them back through the root's
  * scale and translation ({@link #mapIntoRoot}); the new bands pass laid-out rects, which already
  * ignore every transform. Either way the memo is keyed on the root-space rect, so a scale animation
  * does not re-sample every frame.</p>
@@ -1394,19 +1394,6 @@ public final class ChromeInk {
         return mWindows.size();
     }
 
-    /**
-     * The pane band's one vote: the mean of its panes' flat glass, over the panes measured under
-     * {@code tint} and the dim as they are now. Every pane wears the one tint, and every dress
-     * pass re-asks each live pane, so an answer under another tint is a rect no pane is laid out
-     * at any more (the window before the keyboard rose, the editor opened, a split closed): kept
-     * for its sample, never counted. Counted, it held the ground on the glass as it was, and a
-     * terminal taken to a white opacity 100 kept the pale ink of the opacity 0 it came from.
-     */
-    @ColorInt
-    private int meanPaneVote(@ColorInt int tint) {
-        return meanPaneVote(tint, false);
-    }
-
     /** {@link #meanPaneVote(int)}, optionally of the plain mean glass rather than the band's end. */
     @ColorInt
     private int meanPaneVote(@ColorInt int tint, boolean plainMean) {
@@ -2025,13 +2012,6 @@ public final class ChromeInk {
             (int) Math.round(blue / total));
     }
 
-    /** The user's legibility control as this answers by it. */
-    @NonNull
-    public LegibilityLevel legibility() {
-        readMode();
-        return mLevel;
-    }
-
     /**
      * {@code tier} at the user's legibility level: what a band asking at that tier is really held
      * to. For a caller that measures something on a band itself and must promise what the band
@@ -2040,21 +2020,6 @@ public final class ChromeInk {
     public double target(double tier) {
         readMode();
         return mLevel.target(tier);
-    }
-
-    /**
-     * What {@code band} is drawn on before its own glass, from a screen rect — the one-call read
-     * for a band with no glass of its own (the A&ndash;Z strip). Mapped into root space exactly as
-     * {@link #onGlass} maps it, so the two share one sample instead of taking turns.
-     *
-     * @see GlassBackdropCache#backdropUnder
-     */
-    @ColorInt
-    public int backdropUnder(@NonNull GlassBackdropCache.Band band, @NonNull Rect screenRect,
-                             @ColorInt int dim, @ColorInt int glassTint) {
-        readMode();
-        toRootSpace(screenRect, mTmpRootRect);
-        return mCache.backdropUnder(band, mTmpRootRect, dim, glassTint);
     }
 
     /**

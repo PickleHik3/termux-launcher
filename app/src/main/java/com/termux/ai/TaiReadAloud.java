@@ -398,12 +398,6 @@ public final class TaiReadAloud {
         return reading != null && reading.setPaused(false);
     }
 
-    /** Whether the reading started here is paused. */
-    public static boolean isPaused() {
-        Reading reading = current;
-        return reading != null && reading.isPaused();
-    }
-
     /**
      * Stops what is being read, wherever it was started (the phone has one voice); returns at
      * once. The reading started here, paused or not, sends no further sentence.

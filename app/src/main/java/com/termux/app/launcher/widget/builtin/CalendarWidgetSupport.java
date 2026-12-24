@@ -155,11 +155,6 @@ final class CalendarWidgetSupport {
         return context.getString(R.string.bw_calendar_joined, first, second);
     }
 
-    /** {@code event}'s colour, or {@code fallback} when the calendar gives it none. */
-    @ColorInt static int colorOf(@NonNull CalendarEvent event, @ColorInt int fallback) {
-        return event.color != 0 ? event.color : fallback;
-    }
-
     // ----- preview --------------------------------------------------------------------------
 
     /** The picker's clock: today at 13:40, the moment the design draws. */

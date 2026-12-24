@@ -23,7 +23,6 @@ import java.util.Set;
  */
 final class ToolDrawer {
     static final float TOOL_ICON_DP = 20f;
-    static final float TOOL_CORNER_DP = 14f;
     static final float PINNED_ICON_DP = 30f;
     @NonNull private final BarDrawKit mKit;
     @NonNull private final Paint mFill;

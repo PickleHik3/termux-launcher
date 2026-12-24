@@ -217,8 +217,9 @@ encodes; keep them if it changes.
   in its status comment), then a closing `## Editions` list of what is exclusive to Nix or VAJ. The
   whole file is every drop's release body (guidance sits in HTML comments, which GitHub does not
   render). When a stable ships, the lines that shipped move into `release-notes-v<version>.md`.
-- **tlstore** compares `min-launcher` numerically, so `min-launcher=1.1.0` is satisfied on
-  `1.1.0-pre.N`; on `1.0.x` the item stays hidden.
+- **tlstore** orders launcher versions as semver.org does, so an item a pre-release may have names that
+  pre-release: `min-launcher=2.0.0-pre.13` is met from there on, `2.0.0` included, and
+  `min-launcher=2.0.0` by no `2.0.0-pre.N` (until tlstore 0.31 the other way round).
 - Bug reports from the channel: ask for the About version string (ends in `-pre.N`); the fix goes to
   `pre`, or to `dev` when the current stable has the bug too.
 

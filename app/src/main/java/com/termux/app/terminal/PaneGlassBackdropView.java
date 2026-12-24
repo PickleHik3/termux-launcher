@@ -703,11 +703,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         invalidate();
     }
 
-    /** The veil this slab is drawn with right now, for tests and the departure card. */
-    public int veilColor() {
-        return mVeilColor;
-    }
-
     /**
      * Re-asks the veil for where this slab is laid out now. The rect is the laid-out one, which
      * ignores every transform — the root's editor scale among them — and the wall page's slide
@@ -781,9 +776,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     }
 
     /**
-     * Where this slab rests on screen: the laid-out position, without the wall page's slide and
-     * without any motion an owner published ({@link GlassAnchor#setMotion}: a window sliding in,
-     * a FLIP move). The veil and the even-out matrix belong to the resting rect, so a slide asks
+     * Where this slab rests on screen: the laid-out position, without the wall page's slide
+     * and without any carrier's ({@link GlassAnchor#markCarrier}). The veil and the even-out matrix belong to the resting rect, so a slide asks
      * once and draws with that answer on every frame, rather than treating each position as a new
      * pane and sampling the wallpaper for it.
      */
@@ -940,11 +934,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private boolean movesWithPose() {
         GlassRefraction.Look look = mLook;
         return look == null || !look.concave;
-    }
-
-    /** True while the frame is drawn through the refraction program rather than plain. */
-    public boolean refracts() {
-        return mPrograms.drawn();
     }
 
     /** The refraction look this slab bends with now, or null for none; for tests. */

@@ -25,9 +25,6 @@ public final class DisplayContent implements TilingPaneContent {
         /** The display's frame left its pane: the view lets go of the display. */
         void parked();
 
-        /** The display's touchpad or direct touch; true when it switched. */
-        boolean toggleMouseMode();
-
         /** The keyboard over the display comes up or goes; true when it was taken. */
         boolean toggleKeyboard();
 
@@ -68,12 +65,6 @@ public final class DisplayContent implements TilingPaneContent {
     @Override
     public void focus(long paneId, long contentId, boolean focused) {
         if (mPaneId == paneId) mHost.focus(focused);
-    }
-
-    /** Only the pane holding the frame has the display's mouse mode and keyboard. */
-    @Override
-    public boolean toggleMouseMode(long paneId, long contentId) {
-        return mPaneId == paneId && mHost.toggleMouseMode();
     }
 
     @Override

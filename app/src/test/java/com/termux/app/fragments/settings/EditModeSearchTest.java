@@ -28,8 +28,8 @@ import java.util.Map;
 public class EditModeSearchTest {
 
     private static List<SettingsSearchIndex.Entry> search(String query) {
-        return new SettingsSearchIndex(EditModeSearch.all(RuntimeEnvironment.getApplication()))
-            .search(query, null, 10);
+        return SettingsSearchIndexTest.search(
+            new SettingsSearchIndex(EditModeSearch.all(RuntimeEnvironment.getApplication())), query);
     }
 
     @Test

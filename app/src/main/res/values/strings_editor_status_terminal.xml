@@ -1,18 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Status bar and Terminal cards of the Appearance editor (editor-redesign §2). -->
 <resources>
-    <!-- Status bar card -->
-    <string name="editor_st_section_clock">Clock</string>
-    <string name="editor_st_option_12h">12-hour</string>
-    <string name="editor_st_option_fahrenheit">°F weather</string>
-    <string name="editor_st_option_camera_gap_hint">Camera gap: opens its setting, where the bar leaves room for the camera</string>
-    <!-- Under the clock rows while the Clock tile is off. -->
-    <string name="editor_st_clock_hidden">Clock is hidden</string>
-    <string name="editor_st_indicator_notifications_hint">Notifications: a bell with the count while notifications wait</string>
     <!-- The search hit for the Elements list, whose lines are dragged to set the bar's order. -->
     <string name="editor_st_row_order">Status bar order</string>
-
-    <!-- Terminal card -->
-    <string name="editor_st_section_cursor_trail">Cursor trail</string>
-    <string name="editor_st_section_more">More</string>
 </resources>

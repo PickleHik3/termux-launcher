@@ -26,7 +26,6 @@ import com.termux.app.terminal.TerminalClipboard;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 import com.termux.shared.view.KeyboardUtils;
-import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 
 import java.io.File;
@@ -172,7 +171,6 @@ public final class TermuxInAppKeyboard {
     private TerminalKeyEventHandler mKeyEventHandler;
     private Keyboard2View mKeyboardView;
     @Nullable private KeyPopupController mKeyPopup;
-    private TerminalSession mAttachedSession;
     private KeyboardData mMainKeyboardData;
     private KeyboardData mNumericKeyboardData;
     private KeyboardData mGreekMathKeyboardData;
@@ -530,7 +528,6 @@ public final class TermuxInAppKeyboard {
         mGreekMathKeyboardData = null;
         mTextLayoutCache.clear();
         mSystemImeFocusListener = null;
-        mAttachedSession = null;
         mLayoutLoader = null;
         mPreferences = null;
         mHost = null;
@@ -1098,13 +1095,6 @@ public final class TermuxInAppKeyboard {
         applyKeyboardForm();
     }
 
-    public void attachSession(TerminalSession session) {
-        if (mAttachedSession == session)
-            return;
-        resetInputPipeline();
-        mAttachedSession = session;
-    }
-
     /** Enters activity-owned keyboard geometry adjustment in the terminal foreground. */
     public void beginHeightAdjustment() {
         if (!mEnabled || mDestroyed)
@@ -1139,13 +1129,6 @@ public final class TermuxInAppKeyboard {
         if (!mHeightAdjusting || mDestroyed)
             return;
         applyKeyCornerRadiusDp(radiusDp, true);
-    }
-
-    /** Lightweight live previews used by the unified surface editor. */
-    public void previewSurfaceEditorHeightScale(float heightScale) {
-        if (!mEnabled || mDestroyed)
-            return;
-        applyHeightScale(heightScale, true);
     }
 
     public void previewSurfaceEditorKeyMarginScale(float keyMarginScale) {
@@ -1540,38 +1523,11 @@ public final class TermuxInAppKeyboard {
         return interceptor != null && interceptor.interceptKeyValue(value, ctrl, alt, shift);
     }
 
-    /**
-     * Whether something other than the terminal — the Display place, an overlay — has claimed
-     * typing. Voice input cleans transcripts for a shell only when nothing has.
-     */
-    public boolean hasKeyValueInterceptor() {
-        return mKeyValueInterceptor != null;
-    }
-
-    /**
-     * Act on a value as though a key of the keyboard had produced it, under Ctrl when asked: the
-     * interceptor gets first refusal, then the terminal. Spoken "enter" and "control c" land where
-     * the keyboard's own keys would. False when the keyboard has never been shown, so there is no
-     * handler to route through.
-     */
-    public boolean dispatchKeyValue(@NonNull KeyValue value, boolean ctrl) {
-        TerminalKeyEventHandler handler = mKeyEventHandler;
-        if (handler == null)
-            return false;
-        handler.dispatchKeyValue(value, ctrl);
-        return true;
-    }
-
     /** Draws the voice key as pressed while voice input is listening. */
     public void setVoiceTypingActive(boolean active) {
         Keyboard2View view = mKeyboardView;
         if (view != null)
             view.setVoiceTypingActive(active);
-    }
-
-    /** On-screen bounds of the rendered space bar, or false when there is none to seed from. */
-    public boolean getSpaceBarRectOnScreen(@NonNull Rect out) {
-        return getKeyRectOnScreen("space", out);
     }
 
     /**
@@ -1617,17 +1573,6 @@ public final class TermuxInAppKeyboard {
         androidx.core.view.WindowCompat.getInsetsController(activity.getWindow(),
                 activity.getWindow().getDecorView())
             .hide(androidx.core.view.WindowInsetsCompat.Type.ime());
-    }
-
-    /**
-     * Whether the place on screen owns the system IME. The home place does: its widgets carry
-     * their own text fields, and a tap in one has to reach a keyboard. While it is on screen and
-     * this keyboard is down, the suppression is lifted so the IME can open over the place — the
-     * window is never given room for it, so the widget field keeps its cell. Showing this
-     * keyboard, from the extra keys or anywhere else, takes the IME straight back.
-     */
-    public void setPlaceOwnsSystemIme(boolean owns) {
-        setPlaceOwnsSystemIme(owns, false);
     }
 
     /**
@@ -1915,7 +1860,7 @@ public final class TermuxInAppKeyboard {
         Objects.requireNonNull(mHost.getTerminalView(), "terminalView");
         // Supplier so the handler always targets the currently focused pane.
         mKeyEventHandler = new TerminalKeyEventHandler(mHost::getTerminalView,
-            () -> mAttachedSession != null ? mAttachedSession : mHost.getCurrentSession(),
+            mHost::getCurrentSession,
             mHost, new Handler(Looper.getMainLooper()));
         mKeyEventHandler.setKeyValueInterceptor(mKeyValueInterceptor);
         Config.Builder configBuilder = new Config.Builder(

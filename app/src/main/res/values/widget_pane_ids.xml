@@ -2,7 +2,6 @@
 <resources>
     <item name="widget_pane" type="id" />
     <item name="widget_grid" type="id" />
-    <item name="widget_grid_settings" type="id" />
     <item name="widget_empty_message" type="id" />
     <item name="widget_pane_notice" type="id" />
     <item name="widget_picker_sheet" type="id" />

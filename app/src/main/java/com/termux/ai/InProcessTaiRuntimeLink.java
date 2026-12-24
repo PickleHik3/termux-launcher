@@ -43,8 +43,6 @@ final class InProcessTaiRuntimeLink implements TaiRuntimeLink {
 
         @NonNull JSONObject keepWarmHere(@NonNull String body) throws JSONException;
 
-        @NonNull JSONObject statusHere() throws JSONException;
-
         /** The resident table, {@link TaiResidency#toJson}; empty for a runtime that keeps none. */
         @NonNull JSONArray residentsHere() throws JSONException;
 
@@ -131,12 +129,6 @@ final class InProcessTaiRuntimeLink implements TaiRuntimeLink {
     @Override
     public JSONObject keepWarm(@NonNull String body) throws JSONException {
         return host.keepWarmHere(body);
-    }
-
-    @NonNull
-    @Override
-    public JSONObject status() throws JSONException {
-        return host.statusHere();
     }
 
     @NonNull

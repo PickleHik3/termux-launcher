@@ -585,7 +585,6 @@ public class PaneWallControllerTest {
                 @Override public View frame() { return row.lendDisplayWindow(); }
                 @Override public void focus(boolean focused) { }
                 @Override public void parked() { }
-                @Override public boolean toggleMouseMode() { return false; }
                 @Override public boolean toggleKeyboard() { return false; }
             });
     }

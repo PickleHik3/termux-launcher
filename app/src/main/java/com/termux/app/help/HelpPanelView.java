@@ -13,12 +13,10 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import com.termux.R;
 import com.termux.app.page.PageKind;
 import com.termux.shared.termux.TermuxConstants;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,8 +34,6 @@ public final class HelpPanelView extends FrameLayout {
 
     /** Everything the reader can ask for from a page. The controller answers all of it. */
     public interface Listener {
-        void onBack();
-        void onClose();
         void onHome();
         void onSearch();
         void onQueryChanged(String text);
@@ -529,11 +525,6 @@ public final class HelpPanelView extends FrameLayout {
     @VisibleForTesting
     HelpDiagramView diagram() {
         return diagram;
-    }
-
-    @VisibleForTesting
-    List<String> names() {
-        return new ArrayList<>(named.keySet());
     }
 
     /** Everything the current page says, for a test that cares about a sentence, not a view. */

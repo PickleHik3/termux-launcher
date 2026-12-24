@@ -77,12 +77,6 @@ public final class PhysicalSurfaceDrawable extends Drawable {
         return mSpec;
     }
 
-    /** Where the surface stands inside the bounds, for tests and outlines. */
-    @NonNull
-    public RectF surface() {
-        return new RectF(mSurface);
-    }
-
     @Override
     protected void onBoundsChange(@NonNull Rect bounds) {
         super.onBoundsChange(bounds);

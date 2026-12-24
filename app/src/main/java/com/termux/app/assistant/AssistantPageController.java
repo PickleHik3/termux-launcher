@@ -252,12 +252,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         return moodEngine;
     }
 
-    void onDetached() {
-        onHidden();
-        releaseFace();
-        io.shutdown();
-    }
-
     /** The window regained focus: a permission dialog this page raised may have been answered. */
     void onWindowFocusGained() {
         if (!micRequestPending) return;
@@ -272,10 +266,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     // ------------------------------------------------------------------------ loading
-
-    private void loadRecent() {
-        conversation.loadRecent();
-    }
 
     @Override
     public void onRecent(@NonNull List<AssistantChat> latest) {

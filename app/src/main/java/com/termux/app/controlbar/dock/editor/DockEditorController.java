@@ -216,21 +216,8 @@ public final class DockEditorController {
     /** Done, Back past everything, or the activity stopping: the Dock gets its own layout back. */
     public void close() {
         mStage.setListener(null);
-        boolean wasOpen = isOpen();
-        try {
-            closeEditor();
-        } finally {
-            Runnable closed = mOnClosed;
-            if (wasOpen && closed != null) closed.run();
-        }
+        closeEditor();
     }
-
-    /** What to do after the editor has closed (Done, Back or the activity stopping); null for nothing. */
-    public void setOnClosed(@Nullable Runnable onClosed) {
-        mOnClosed = onClosed;
-    }
-
-    @Nullable private Runnable mOnClosed;
 
     private void closeEditor() {
         if (!isOpen()) {
@@ -323,16 +310,6 @@ public final class DockEditorController {
     @NonNull
     public DockEditorStage.Geometry geometry() {
         return mStage.geometry();
-    }
-
-    /**
-     * The rows of the grid that show in the keyboard state in front: lines, so a band of two counts
-     * two; the A-Z strip is not counted, as the row limits do not count it.
-     */
-    public int rowsShown() {
-        int lines = 0;
-        for (DockRow row : layout().rows()) if (stands(row) && row.countsAsRow()) lines += Math.max(1, row.lines());
-        return lines;
     }
 
     /** Whether an Add went on from the sheet to one of the Dock's forms: it ends when that form is put away. */
@@ -2017,17 +1994,4 @@ public final class DockEditorController {
         if (mScreen != null) mScreen.say(what);
     }
 
-    /** Whether the selected item is a block (it has no Button card). */
-    public boolean selectedIsBlock() {
-        DockItem item = itemAt(mSelection.single());
-        return item != null && item.isBlock();
-    }
-
-    /** For tests and the Button card: the act of a slot of the selected button. */
-    @Nullable
-    public DockAct selectedAct(@NonNull Slot slot) {
-        DockButton button = selectedButton();
-        if (button == null) return null;
-        return slot == Slot.TAP ? button.tap() : button.up();
-    }
 }

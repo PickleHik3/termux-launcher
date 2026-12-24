@@ -56,18 +56,6 @@ public enum EditorCard {
         return screen == PageKind.HOME ? HOME : TERMINAL;
     }
 
-    /** The card a surface opens. */
-    @Nullable
-    public static EditorCard forSlot(@Nullable SurfaceSlot slot) {
-        if (slot == null)
-            return null;
-        for (EditorCard card : values()) {
-            if (card.slot == slot)
-                return card;
-        }
-        return null;
-    }
-
     /**
      * The card a door or a deep link names, or null for none (the editor opens at rest). The old
      * section names are kept: {@code canvas}, {@code other}, {@code workspace} and

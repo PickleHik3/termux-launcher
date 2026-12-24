@@ -27,7 +27,6 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -338,12 +337,6 @@ public final class AppDrawerCategoryView extends ViewGroup
         row.bind(text, action, detailHeader.getCurrentTextColor());
         noticeShown = true;
         applyNoticeBand();
-    }
-
-    /** The row's words while it shows, or null. */
-    @VisibleForTesting
-    @Nullable CharSequence noticeText() {
-        return noticeShown && noticeRow != null ? noticeRow.message.getText() : null;
     }
 
     /**
@@ -941,8 +934,6 @@ public final class AppDrawerCategoryView extends ViewGroup
     private static final float COLLAPSE_MAX_INJECTED_VELOCITY = 6f;
 
     public void suppressClicks() { clickGate.suppress(); }
-    public boolean suppressCellClick() { return clickGate.suppressCellClick(); }
-
     public void cancelGesture() {
         streamFinalized = true;
         streamPart = Part.OUTSIDE;
@@ -1407,7 +1398,6 @@ public final class AppDrawerCategoryView extends ViewGroup
     public boolean isOverview() {
         return expansion.state() == AppDrawerCategoryExpansionModel.State.OVERVIEW;
     }
-    public boolean isExpandedOrTransitioning() { return !isOverview(); }
     @NonNull public AppDrawerCategoryExpansionModel.State expansionState() { return expansion.state(); }
     public float expansionProgress() { return expansion.progress(); }
     @NonNull public RecyclerView getOverview() { return overview; }

@@ -79,10 +79,6 @@ final class DockCueGlyph extends Drawable {
         icon().setAlpha(255);
     }
 
-    boolean playing() {
-        return mPlaying != null;
-    }
-
     @NonNull
     private Drawable icon() {
         return mIsOn ? mOn : mOff;

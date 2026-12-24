@@ -41,14 +41,6 @@ public interface TilingPaneContent {
     boolean close(long paneId, long contentId);
 
     /**
-     * The control bar's Mouse mode for this pane (#424): touchpad or direct touch. True when the
-     * pane's kind has a mouse mode and it switched; false, with nothing changed, when it has none.
-     */
-    default boolean toggleMouseMode(long paneId, long contentId) {
-        return false;
-    }
-
-    /**
      * The pill's Settings ({@link TilingTabStrip#hasSettings}): opens the settings of what pane
      * {@code paneId} shows. False, with nothing opened, for a kind that has none.
      */
@@ -62,15 +54,6 @@ public interface TilingPaneContent {
      */
     default boolean toggleKeyboard(long paneId, long contentId) {
         return false;
-    }
-
-    /**
-     * The smallest pane {@code paneId} can be used at, as {width, height} in px, where its
-     * content reports one (an app's own minimum size); null when it reports none.
-     */
-    @Nullable
-    default int[] minimumSizePx(long paneId, long contentId) {
-        return null;
     }
 
     /**

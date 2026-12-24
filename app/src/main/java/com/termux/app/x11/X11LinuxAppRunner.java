@@ -623,25 +623,6 @@ public final class X11LinuxAppRunner {
     }
 
     /**
-     * Forget everything, for a runner that is truly done with. Not what an activity's destroy
-     * does: that is {@link #detach}, which keeps the bookkeeping for the next activity.
-     */
-    public void destroy() {
-        pending = null;
-        host = null;
-        queued.clear();
-        // A desktop on the display outlives this runner — the display does too — but nothing here
-        // will hear of its exit any more, so the bookkeeping goes rather than growing stale.
-        setRunningSession(null);
-        takeOver = null;
-        survivingDesktop = null;
-        survivingDesktopToken = null;
-        // Cancels giveUp and any quick-fail watch left over from a launch this runner will never
-        // hear the result of.
-        handler.removeCallbacksAndMessages(null);
-    }
-
-    /**
      * D2, after the user said yes: stop the desktop that has the display, and give it to
      * {@code app} once it is actually gone. The stop script does the waiting — it is the one that
      * can see the process — so this simply runs {@code app} when that script comes back.

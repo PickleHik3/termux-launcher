@@ -18,10 +18,6 @@ public final class ExtraKeyPressPolicy {
 
     public static final int REPEAT_INTERVAL_MS = 80;
     public static final float SWIPE_FIRE_DP = 24f;
-    public static final int GLOW_FADE_MS = 220;
-    public static final int PULSE_MS = 60;
-    public static final float PULSE_SCALE = 0.92f;
-
     private final Kind mKind;
     private final boolean mHasSecond;
     private final boolean mHoldActsOnKey;

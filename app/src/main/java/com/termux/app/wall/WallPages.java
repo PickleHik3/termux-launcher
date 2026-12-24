@@ -118,17 +118,6 @@ public final class WallPages {
         @Override public String toString() { return "Stop(" + pageId + "," + window + ")"; }
     }
 
-    /** The stops either side of one; null at an end. */
-    public static final class Neighbours {
-        @Nullable public final Stop previous;
-        @Nullable public final Stop next;
-
-        Neighbours(@Nullable Stop previous, @Nullable Stop next) {
-            this.previous = previous;
-            this.next = next;
-        }
-    }
-
     /** The outcome of an edit: the value to use, what changed, or why it was refused. */
     public static final class Result {
         /** The new value; the old one when refused. */
@@ -295,16 +284,6 @@ public final class WallPages {
         return stops(windowCount).indexOf(stop);
     }
 
-    /** The stops either side of {@code stop}; both null when it is not a stop. */
-    @NonNull
-    public Neighbours neighbours(@NonNull Stop stop, int windowCount) {
-        List<Stop> stops = stops(windowCount);
-        int i = stops.indexOf(stop);
-        if (i < 0) return new Neighbours(null, null);
-        return new Neighbours(i > 0 ? stops.get(i - 1) : null,
-            i < stops.size() - 1 ? stops.get(i + 1) : null);
-    }
-
     /** The place of a Home page among the Home pages on the wall, from 1; 0 when it is not one of them. */
     public int homeNumber(@NonNull Page page) {
         int n = 0;
@@ -431,12 +410,6 @@ public final class WallPages {
         return new Result(next, ChangeType.MOVED, page, null, from, toIndex);
     }
 
-    private static List<Page> visible(List<Page> list, List<Integer> pending) {
-        List<Page> out = new ArrayList<>(list.size());
-        for (Page p : list) if (!pending.contains(p.id)) out.add(p);
-        return out;
-    }
-
     /**
      * Marks a page pending removal: it leaves the wall at once. The only page left, and the last
      * Home page while it is home and alone, are refused. Removing the home page makes the first
@@ -537,60 +510,6 @@ public final class WallPages {
         return new Result(set.pages, ChangeType.ADDED, added.page, null, -1, added.toIndex);
     }
 
-    /** Where a Linux app opens: an existing page, or a place to add one. */
-    public static final class Route {
-        /** The page to open on, or 0 when one has to be added. */
-        public final int pageId;
-        /** When {@link #pageId} is 0: the page to add a new temporary Display page after. */
-        public final int addAfterId;
-
-        Route(int pageId, int addAfterId) {
-            this.pageId = pageId;
-            this.addAfterId = addAfterId;
-        }
-
-        public boolean needsNewPage() { return pageId == 0; }
-
-        /**
-         * Adds the new temporary unbound Display page after {@link #addAfterId}; null when none is
-         * needed. It goes again with its display: a drawer launch leaves no lasting page behind.
-         */
-        @Nullable
-        public Result addTo(@NonNull WallPages pages) {
-            return needsNewPage() ? pages.addTemporaryDisplay(addAfterId) : null;
-        }
-
-        @Override public boolean equals(Object o) {
-            return o instanceof Route && ((Route) o).pageId == pageId
-                && ((Route) o).addAfterId == addAfterId;
-        }
-
-        @Override public int hashCode() { return 31 * pageId + addAfterId; }
-
-        @Override public String toString() {
-            return needsNewPage() ? "add after " + addAfterId : "page " + pageId;
-        }
-    }
-
-    /**
-     * The page a Linux app opens on: the Display page bound to {@code app} (the id as
-     * {@link Page#binding} stores it), else the first unbound Display page (a lasting one before
-     * a temporary one), else a new temporary unbound Display page after {@code currentPageId}
-     * (the end when that page is not on the wall).
-     * Pages pending removal do not count. A null or empty {@code app} skips the bound match.
-     */
-    @NonNull
-    public Route routeLinuxApp(@Nullable String app, int currentPageId) {
-        if (app != null && !app.isEmpty()) {
-            for (Page p : pages()) {
-                if (p.kind == PageKind.DISPLAY && app.equals(p.binding)) return new Route(p.id, 0);
-            }
-        }
-        Page unbound = firstUnboundDisplay();
-        if (unbound != null) return new Route(unbound.id, 0);
-        return new Route(0, page(currentPageId) != null ? currentPageId : END);
-    }
-
     @Nullable
     private Page firstUnboundDisplay() {
         Page temporary = null;
@@ -671,16 +590,6 @@ public final class WallPages {
         List<Page> homes = homePages();
         if (index < 0 || index >= homes.size()) return refuse(Error.BAD_INDEX);
         return setHome(homes.get(index).id);
-    }
-
-    /** Adds a Home page after the {@code afterIndex}th Home page (-1: at the end of the Homes). */
-    @NonNull
-    public Result addHomePage(int afterIndex) {
-        List<Page> homes = homePages();
-        if (afterIndex < 0 || afterIndex >= homes.size()) {
-            return add(PageKind.HOME, homes.isEmpty() ? END : homes.get(homes.size() - 1).id, null);
-        }
-        return add(PageKind.HOME, homes.get(afterIndex).id, null);
     }
 
     /** Moves the Home page at index {@code from} to index {@code to} among the Home pages. */

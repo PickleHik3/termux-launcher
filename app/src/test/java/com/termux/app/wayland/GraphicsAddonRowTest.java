@@ -92,10 +92,4 @@ public class GraphicsAddonRowTest {
         assertFalse(GraphicsAddonRow.shows(true, LinuxDisplayBackend.WAYLAND, AppEdition.VAJ));
         assertFalse(GraphicsAddonRow.shows(true, LinuxDisplayBackend.WAYLAND, AppEdition.NIX));
     }
-
-    @Test public void listedFindsTheItemInAnyCatalogue() {
-        assertTrue(GraphicsAddonRow.listed(null, "a\tmesa-wayland-egl\tb\n"));
-        assertFalse(GraphicsAddonRow.listed(null, "a\tfastfetch\n"));
-        assertEquals("tlstore install mesa-wayland-egl", GraphicsAddonRow.INSTALL_COMMAND);
-    }
 }

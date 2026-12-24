@@ -26,7 +26,6 @@ public final class InlineRenameModel {
 
     @NonNull public String text() { return draft.toString(); }
     public int caret() { return caret; }
-    public int maxCodePoints() { return maxCodePoints; }
     public int codePointCount() { return draft.codePointCount(0, draft.length()); }
     public int remaining() { return maxCodePoints - codePointCount(); }
     public boolean isEmpty() { return draft.length() == 0; }

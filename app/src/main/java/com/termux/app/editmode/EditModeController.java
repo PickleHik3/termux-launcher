@@ -226,9 +226,6 @@ public final class EditModeController {
      * stands at its method cap). Its sizes and extra-keys row are {@link PanesHost#panes}'s.
      */
     public interface KeyboardHost extends Host {
-        /** Opens Settings' extra-keys editor. */
-        void openExtraKeys();
-
         /** Opens Settings' keyboard style page: theme, per-key colours and typeface. */
         void openKeyboardStyle();
     }
@@ -252,16 +249,6 @@ public final class EditModeController {
          * layout (a Workspace's columns scrolled, a move between places); null stops.
          */
         void onPanesAtRest(@Nullable Runnable atRest);
-    }
-
-    /**
-     * Where edit mode's bar and cards take their glass (a sub-interface: Host stands at its method
-     * cap). A host that is not a GlassHost leaves them on the solid sheet fill.
-     */
-    public interface GlassHost extends Host {
-        /** The sheets' glass for a sheet's view, or null for the solid fill. */
-        @Nullable
-        com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass();
     }
 
     /**
@@ -381,7 +368,6 @@ public final class EditModeController {
     private static final float KEYBOARD_OUTLINE_RADIUS_DP = 16f;
 
     private static final int OUTLINE_STROKE_DP = 2;
-    private static final int OUTLINE_RADIUS_DP = 12;
     private static final int CARD_RADIUS_DP = 24;
     private static final int GAP_DP = 12;
     /** The space above a card's first control: its filmstrip, tabs, effects header and row labels. */
@@ -3050,15 +3036,6 @@ public final class EditModeController {
         }
     }
 
-    public void unregisterProvider(@NonNull ThingProvider provider) {
-        if (provider == mBuiltIn) return;
-        if (isOpen()) {
-            provider.listen(null);
-            provider.attach(null);
-        }
-        mThings.unregister(provider);
-    }
-
     /**
      * The card for things with id {@code idOrKind}, or of that kind; null takes it away. A registered
      * card wins over edit mode's own (a slice replacing the Wallpaper card registers under
@@ -3680,10 +3657,6 @@ public final class EditModeController {
             mPicturesFor = board.picturesKey();
             mAddSheet.refreshShelfPictures();
         }
-    }
-
-    private static void setTextIfChanged(@Nullable TextView view, @NonNull String words) {
-        if (view != null && !words.contentEquals(view.getText())) view.setText(words);
     }
 
     /**
@@ -5186,13 +5159,6 @@ public final class EditModeController {
         return mSheetRaised;
     }
 
-    /** The room as last placed, for a test; null before the first layout. */
-    @androidx.annotation.VisibleForTesting
-    @Nullable
-    MiniatureGeometry.Room room() {
-        return mRoom;
-    }
-
     /** The screen as last placed, for a test; null before the first layout. */
     @androidx.annotation.VisibleForTesting
     @Nullable
@@ -5219,13 +5185,6 @@ public final class EditModeController {
     @Nullable
     View previewKeyboardButton() {
         return mShowKeyboard;
-    }
-
-    /** The bar's Help button (shown while the board stands), for a test. */
-    @androidx.annotation.VisibleForTesting
-    @Nullable
-    View helpButton() {
-        return mStrip == null ? null : mStrip.helpButton();
     }
 
     /** The Layout tab's table's scroll (its search and tiles), for a test. */
@@ -6916,12 +6875,6 @@ public final class EditModeController {
         int wanted = visible ? View.VISIBLE : View.GONE;
         if (view.getVisibility() != wanted) view.setVisibility(wanted);
         if (mLook != null) mLook.sync(view);
-    }
-
-    private static void setEnabled(@NonNull View view, boolean enabled) {
-        if (view.isEnabled() != enabled) view.setEnabled(enabled);
-        float alpha = enabled ? 1f : DISABLED_ALPHA;
-        if (view.getAlpha() != alpha) view.setAlpha(alpha);
     }
 
     private static int withAlpha(int color, int alpha) {

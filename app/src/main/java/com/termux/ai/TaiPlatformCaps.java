@@ -6,7 +6,6 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import com.termux.BuildConfig;
 
@@ -752,13 +751,5 @@ public final class TaiPlatformCaps {
     @NonNull
     private static String cacheBuild() {
         return BuildConfig.VERSION_CODE + ":" + BuildConfig.VERSION_NAME;
-    }
-
-    /** Forgets this process's probe answer and file read; tests only. */
-    @VisibleForTesting
-    static void resetForTesting() {
-        sProbed = null;
-        sProbeReader.forget();
-        sVerdict = null;
     }
 }

@@ -579,10 +579,6 @@ public final class VoiceListeningIndicator implements VoiceCardEdit.Card {
         refreshHeader();
     }
 
-    public void setListening() {
-        setStatus(R.string.voice_input_listening);
-    }
-
     /**
      * The mic has closed but a captured segment is still transcribing: "Listening…" no longer
      * fits, and resume waits until the phrases are in.

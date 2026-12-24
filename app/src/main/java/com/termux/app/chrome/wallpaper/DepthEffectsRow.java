@@ -2,7 +2,6 @@ package com.termux.app.chrome.wallpaper;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -179,12 +178,6 @@ public final class DepthEffectsRow extends LinearLayout {
             case SAVE: return R.string.layered_photo_step_save;
             default: return R.string.layered_photo_step_starting;
         }
-    }
-
-    @VisibleForTesting
-    @Nullable
-    DepthRow shown() {
-        return mShown;
     }
 
     @VisibleForTesting

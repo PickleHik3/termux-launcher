@@ -116,11 +116,6 @@ public final class AzFold {
             for (int k = 0; k < at.length; k++) mKnotPos[k] = along[at[k]];
         }
 
-        /** Letters one standing letter stands for; 1 when nothing is folded. */
-        public int group() {
-            return mGroup;
-        }
-
         public boolean folded() {
             return mGroup > 1;
         }

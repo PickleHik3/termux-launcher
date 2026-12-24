@@ -333,10 +333,6 @@ public final class BotDirector {
         return rest[i];
     }
 
-    int draws() {
-        return draws;
-    }
-
     int blinksStarted() {
         return blinksStarted;
     }

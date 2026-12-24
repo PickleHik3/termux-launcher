@@ -59,10 +59,6 @@ public interface CardRows {
     /** A door (label, then ›) added to {@code group}; returns the row, which takes the tap. */
     @NonNull View door(@NonNull Context context, @NonNull LinearLayout group, @StringRes int labelRes);
 
-    /** A door that also turns on and off: {@code open} on the label, the switch returned. */
-    @NonNull CompoundButton doorWithSwitch(@NonNull Context context, @NonNull LinearLayout group,
-                                           @StringRes int labelRes, @NonNull View.OnClickListener open);
-
     /** Choices on their label's line, folded into a menu where they do not fit. */
     @NonNull View choiceRow(@NonNull Context context, @NonNull LinearLayout group, @StringRes int labelRes,
                    @NonNull View controls);
@@ -95,7 +91,4 @@ public interface CardRows {
         /** Shows tab {@code index} without telling the listener. */
         void select(int index);
     }
-
-    /** Edit mode's slider. */
-    @NonNull SeekBar slider(@NonNull Context context, @StringRes int nameRes);
 }

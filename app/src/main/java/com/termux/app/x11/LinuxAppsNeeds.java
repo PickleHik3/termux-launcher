@@ -160,23 +160,6 @@ public final class LinuxAppsNeeds {
     }
 
     /**
-     * The version a tlstore catalogue lists {@code item} at (its third column), or null. The
-     * refreshed catalogue first, then the shipped one.
-     */
-    @Nullable
-    public static String catalogueVersion(@NonNull String item, @Nullable String... catalogues) {
-        for (String text : catalogues) {
-            if (text == null) continue;
-            for (String line : text.split("\n")) {
-                if (!line.startsWith(item + "\t")) continue;
-                String[] f = line.split("\t", 4);
-                if (f.length >= 3 && !f[2].trim().isEmpty()) return f[2].trim();
-            }
-        }
-        return null;
-    }
-
-    /**
      * Whether an add-on listed at {@code listed} (say {@code 17.0+tl.1}) fits the installed
      * package at {@code installed} (say {@code 17.0-4}): the same upstream release.
      */

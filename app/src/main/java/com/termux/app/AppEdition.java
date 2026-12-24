@@ -30,9 +30,4 @@ public enum AppEdition {
         if (VAJ_PACKAGE_NAME.equals(packageName)) return VAJ;
         return TERMUX;
     }
-
-    /** Whether this edition installs with nix rather than {@code pkg}. */
-    public boolean usesNixPackages() {
-        return this == NIX;
-    }
 }

@@ -51,15 +51,6 @@ public final class ReadingSet {
         return mValues.get(kind);
     }
 
-    public boolean has(@NonNull ReadingKind kind) {
-        return mValues.containsKey(kind);
-    }
-
-    /** Whether {@code kind}'s source has answered that it has none. */
-    public boolean isMissing(@NonNull ReadingKind kind) {
-        return mMissing.contains(kind);
-    }
-
     /** The reading to show when {@code chosen} is remembered: its value, or {@code "--"} while it loads. */
     @NonNull
     public ReadingValue shown(@NonNull ReadingKind chosen) {

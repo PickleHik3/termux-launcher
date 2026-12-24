@@ -371,10 +371,6 @@ final class AssistantComposer extends FrameLayout {
 
     // -------------------------------------------------------------------------- listening
 
-    boolean isListening() {
-        return listening;
-    }
-
     void setListening(boolean on) {
         if (listening == on) return;
         listening = on;
