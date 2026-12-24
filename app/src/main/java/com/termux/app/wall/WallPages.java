@@ -35,7 +35,7 @@ public final class WallPages {
 
     /** What an accepted edit did. */
     public enum ChangeType {
-        NONE, ADDED, MOVED, REMOVAL_PENDING, UNDONE, REMOVAL_COMMITTED, HOME_SET, RENAMED, BOUND,
+        NONE, ADDED, MOVED, REMOVAL_PENDING, UNDONE, REMOVAL_COMMITTED, HOME_SET, RENAMED,
         HOMES_DETACHED, HOMES_ATTACHED, MADE_PERMANENT
     }
 
@@ -73,7 +73,6 @@ public final class WallPages {
 
         Page withName(@Nullable String value) { return new Page(id, kind, value, binding, temporary); }
 
-        Page withBinding(@Nullable String value) { return new Page(id, kind, name, value, temporary); }
 
         Page permanent() { return new Page(id, kind, name, binding, false); }
 
@@ -611,15 +610,6 @@ public final class WallPages {
         if (page == null) return refuse(Error.UNKNOWN_PAGE);
         String value = name == null || name.trim().isEmpty() ? null : name.trim();
         return replace(page, page.withName(value), ChangeType.RENAMED);
-    }
-
-    /** Binds a Display page to a Linux app id (null: the screen as it is). */
-    @NonNull
-    public Result bind(int id, @Nullable String binding) {
-        Page page = page(id);
-        if (page == null) return refuse(Error.UNKNOWN_PAGE);
-        if (page.kind != PageKind.DISPLAY) return refuse(Error.BINDING_NOT_DISPLAY);
-        return replace(page, page.withBinding(binding), ChangeType.BOUND);
     }
 
     // ---- Home, Start in and the Home pages as the app's settings speak of them ------------------

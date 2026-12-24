@@ -1,7 +1,7 @@
 package com.termux.app.tiling;
 
 /**
- * Adds and takes away the Display place (ADR 0055): the tiling desktop's, asked by the Overviews.
+ * Adds and takes away the Display place (ADR 0055): the tiling desktop's, asked by Overview.
  * The place stands in the stack as {@link TilingStack#addDisplayPlace} puts it.
  */
 public interface DisplayPlaceEdit {

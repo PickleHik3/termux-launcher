@@ -865,7 +865,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 ? homePageKeyboardRemembered(store) : store.wasKeyboardOpen(place)))
             .minimal(isMinimalMode())
             .homeAlwaysOn(store != null && store.isHomeKeyboardAlwaysOn())
-            .overviewPreviewing(false)
             .inAppKeyboard(isInAppKeyboardEnabled())
             .floatFocused(mPaneController != null && mPaneController.focusedHomeFloat() != null)
             .androidKeyboard(mPreferences != null && mPreferences.isX11AndroidKeyboardEnabled())
@@ -25525,7 +25524,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar != null) mControlBar.onStats(stats, android.os.SystemClock.uptimeMillis());
     }
 
-    /** Overview: opened by the status bar's session chip and overview.toggle, closed by the same tap. */
+    /** Opens Overview, or closes it: its place badge, its Dock button and overview.toggle. */
     public void toggleOverview() {
         overview().toggle();
     }

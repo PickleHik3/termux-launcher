@@ -22,8 +22,8 @@ public final class RestAnswers {
     public static boolean keyboardOnEnter(@NonNull PageKind kind, @NonNull Rest.Inputs in,
                                           @NonNull Rest rest) {
         if (kind == PageKind.DISPLAY) {
-            return !in.overviewPreviewing && PlaceKeyboard.keyboardOnEnter(kind,
-                in.keyboardRemembered, in.minimal, in.homeAlwaysOn);
+            return PlaceKeyboard.keyboardOnEnter(kind, in.keyboardRemembered, in.minimal,
+                in.homeAlwaysOn);
         }
         return rest.keyboardUp;
     }

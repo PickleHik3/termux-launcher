@@ -68,7 +68,7 @@ public class TemporaryDisplayPageTest {
         assertEquals(4, route.pageId);
         assertNull(p.temporaryDisplay());
         // A page bound to the app is taken first.
-        WallPages bound = ok(p.bind(4, "firefox"));
+        WallPages bound = ok(three().add(PageKind.DISPLAY, 3, "firefox"));
         assertEquals(4, bound.routeLinuxApp("firefox", 1).pageId);
     }
 
