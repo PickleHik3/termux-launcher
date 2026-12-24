@@ -34,7 +34,6 @@
     <string name="editor_st_row_order">Orden de la barra de estado</string>
     <string name="editor_reorder_up">Subir</string>
     <string name="editor_reorder_down">Bajar</string>
-    <string name="editor_st_notifications_indicator_description">Notificaciones pendientes</string>
     <string name="editor_st_trail_off">No</string>
     <string name="editor_st_trail_default">Predeterminada</string>
     <string name="editor_st_trail_motion">Movimiento</string>

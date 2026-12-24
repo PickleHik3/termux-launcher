@@ -4,14 +4,12 @@ import android.content.Context;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.provider.Settings;
 import android.view.Choreographer;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
-import android.view.ViewTreeObserver;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -462,7 +460,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     @Nullable private Frame mOpenRect;
     @Nullable private AppDrawerAccessoryChoreography.Band mExtraKeysBand;
     @Nullable private AppDrawerAccessoryChoreography.Band mKeyboardBand;
-    @Nullable private AppDrawerAccessoryChoreography.Band mStatusBand;
     @Nullable private View mAccessorySurface;
     @Nullable private View mAppsPager;
     @Nullable private View mAzRow;
@@ -475,11 +472,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     @Nullable private View[] mDockLiftGroup;
     /** Every row that leaves before the plane fills it, on one curve. */
     @Nullable private View[] mDockRowFadeGroup;
-    /** The app-owned top status bar, the one band above the plane. */
-    @Nullable private View mStatusBarView;
-    /** The status-bar inset strip: the same pane's glass, continued above the pane's own top. */
-    @Nullable private View mStatusInsetStripView;
-    private float mStatusCompactHeightPx;
     private boolean mRoundedStyle;
     private boolean mHasBands;
     private float mSeedRadiusPx;
@@ -1810,29 +1802,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mDockRowFadeGroup = new View[] {
             mAzRow, mIndicatorBand, mAzFxUnderlay, mAzFxOverlay, mAzLabelOverlay};
         captureBands(dockRect);
-        captureStatusBand(dockLayout);
         return true;
-    }
-
-    /**
-     * The top status bar, measured once — whichever form it is in.
-     *
-     * <p>Captured like the bottom bands and for the same reason: the pane's height <em>is</em> the
-     * terminal's height, so the transition may only transform it. The compact height comes from the
-     * dock layout rather than being assumed, because the rounded style's pane is a different size
-     * and the collapse channel is the difference between the two.
-     *
-     * <p>A hidden bar (terminal-only styles, fullscreen) leaves a null band and no writes at all,
-     * which is what keeps a pane that is {@code GONE} from being handed a translation it would still
-     * be wearing the next time something makes it visible.
-     */
-    private void captureStatusBand(@NonNull DockLayout dockLayout) {
-        mStatusBarView = mHost.findView(R.id.terminal_window_bar_host);
-        mStatusInsetStripView = mHost.findView(R.id.terminal_status_bar_background);
-        Frame bar = isBandVisible(mStatusBarView) ? frameOf(mStatusBarView) : null;
-        mStatusBand = bar == null ? null
-            : new AppDrawerAccessoryChoreography.Band(bar.top, bar.height());
-        mStatusCompactHeightPx = dockLayout.compactStatusBarHeightPx;
     }
 
     /**
@@ -1846,7 +1816,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * that bled host as a card ({@link AppDrawerKeyboardSeparation#dockedCardRestFrame}): Margin in
      * from the sides, below the status bar and above the navigation band, keyboard up or down. A
      * keyboard only moves its bottom; its width never changes, so the grid is laid out once per
-     * open. The launcher's own status bar leaves through {@link AppDrawerStatusBandChoreography}.
+     * open.
      *
      * <p>The rounded style keeps its panel inside the system bars, the dock's outer margin in from
      * the sides.
@@ -2823,7 +2793,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (keyboardSlides) applyBand(keyboardBandView(), keyboardSlidePx, 0f, 1f);
         // After the bands: the hole follows the keyboard card where this frame has put it.
         if (scrimAroundKeyboard) applyKeyboardScrim(p);
-        applyStatusBand(p);
         mHost.setHomeContentAlpha(AppDrawerHomeCoverPolicy.homeAlpha(p));
 
         // Not the settled-scene capture's p = 1: that is a picture of the open drawer, not a frame.
@@ -3000,25 +2969,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     }
 
     /**
-     * The top band, on the same three channels the bottom ones use. Skipped entirely when no bar
-     * was captured — the plane still grows to the host's top edge either way.
-     */
-    private void applyStatusBand(float p) {
-        AppDrawerAccessoryChoreography.Band band = mStatusBand;
-        if (band == null) return;
-        AppDrawerStatusBandChoreography.Result result = AppDrawerStatusBandChoreography.resolve(
-            p, band.heightPx, mStatusCompactHeightPx);
-        applyBand(mStatusBarView, result.translationY, result.clipTopPx, result.alpha);
-        // The inset strip is that same pane's glass continued above it, so it leaves on the pane's
-        // own fade and on nothing else: its height and its translation are the activity's, written
-        // from the status inset, and a transform here would drop it back over the terminal. The
-        // plane covers the strip outright at p = 1 — it is the later sibling — but the plane's top
-        // edge does not arrive until then, and a bright band standing over a darkening scene for
-        // the whole transition is the thing being fixed.
-        applyAlpha(mStatusInsetStripView, result.alpha);
-    }
-
-    /**
      * One band, one frame: a translation, a top clip and an alpha. The clip is what shrinks the
      * rounded style's capsule without touching its layout — and therefore without disturbing the
      * padding inside it.
@@ -3128,10 +3078,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
                 applyBand(mKeyboardView, 0f, 0f, 1f);
             }
             mKeyboardBandGone = false;
-            // Unconditional, unlike applyStatusBand's null guard: a bar that was captured and then
-            // hidden mid-transition must still be handed back untransformed.
-            applyBand(mStatusBarView, 0f, 0f, 1f);
-            applyAlpha(mStatusInsetStripView, 1f);
             mHost.setHomeContentAlpha(1f);
             mHost.onDrawerSheetFraction(0f, 0f);
             if (mHostLayout != null) {
@@ -3149,8 +3095,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
                 frost.setVisibility(View.GONE);
             }
             mHasBands = false;
-            mStatusBand = null;
-            mStatusInsetStripView = null;
         } finally {
             mEngaged = false;
             mHost.flushPendingAccessoryGeometry();

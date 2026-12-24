@@ -119,14 +119,12 @@ public final class LiftOverlay {
     }
 
     /**
-     * Puts {@code kinds} up in {@code hostBand} (the status chrome along the top, on screen), or
-     * just under the system bar when there is none, dressed as the notice pill {@code dress}
+     * Puts {@code kinds} up just under the system bar, dressed as the notice pill {@code dress}
      * wears. Returns where they are, or null when there is no window or nothing to show. A picture
      * already carried stays on top of them.
      */
     @Nullable
     public HomeDropTargets.Layout showTargets(@NonNull List<HomeDropTargets.Target> kinds,
-                                              @Nullable Rect hostBand,
                                               @Nullable TerminalDress.Source dress,
                                               boolean animate) {
         if (kinds.isEmpty()) return null;
@@ -139,17 +137,11 @@ public final class LiftOverlay {
             labels.add(context.getString(kind == HomeDropTargets.Target.UNINSTALL
                 ? R.string.app_menu_uninstall : R.string.home_drop_remove));
         }
-        HomeDropTargets.Box band;
-        if (hostBand != null && !hostBand.isEmpty()) {
-            band = new HomeDropTargets.Box(hostBand.left, hostBand.top, hostBand.right,
-                hostBand.bottom);
-        } else {
-            WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(root);
-            int insetTop = insets == null ? 0
-                : insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
-            band = HomeDropTargets.fallbackBand(windowLocation[0], windowLocation[1],
-                root.getWidth(), insetTop, density);
-        }
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(root);
+        int insetTop = insets == null ? 0
+            : insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+        HomeDropTargets.Box band = HomeDropTargets.topBand(windowLocation[0],
+            windowLocation[1], root.getWidth(), insetTop, density);
         HomeDropTargetsDrawable drawable = targets;
         if (drawable == null) {
             drawable = new HomeDropTargetsDrawable(context);

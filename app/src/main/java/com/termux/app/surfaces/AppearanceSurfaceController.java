@@ -3,6 +3,7 @@ package com.termux.app.surfaces;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.Handler;
@@ -16,9 +17,12 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
@@ -473,6 +477,8 @@ public final class AppearanceSurfaceController {
     @Nullable private Runnable mOnReopened;
     private boolean mWallpaperShown;
     @Nullable private View mScrim;
+    /** Whether Android's status icons were dark before the scrim; null while it is not up. */
+    @Nullable private Boolean mIconsWereDark;
     private final List<Animator> mRunning = new ArrayList<>();
     /** The surface was opened onto the picker ({@link #resumeWallpaper}): its Done closes. */
     private boolean mPickerIsDoor;
@@ -1354,8 +1360,9 @@ public final class AppearanceSurfaceController {
         if (scrim != null && scrim.getParent() == content)
             return;
         scrim = new View(mHost.context());
-        scrim.setBackgroundColor(MaterialColors.getColor(mHost.context(),
-            com.google.android.material.R.attr.colorSurface, Color.BLACK));
+        int ground = MaterialColors.getColor(mHost.context(),
+            com.google.android.material.R.attr.colorSurface, Color.BLACK);
+        scrim.setBackgroundColor(ground);
         scrim.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         scrim.setClickable(false);
         scrim.setFocusable(false);
@@ -1363,6 +1370,27 @@ public final class AppearanceSurfaceController {
         content.addView(scrim, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         mScrim = scrim;
+        WindowInsetsControllerCompat bars = bars(content);
+        if (bars != null) {
+            if (mIconsWereDark == null)
+                mIconsWereDark = bars.isAppearanceLightStatusBars();
+            bars.setAppearanceLightStatusBars(ColorUtils.calculateLuminance(ground) > 0.5);
+        }
+    }
+
+    /** Android's status icons go back to the colour they had before the scrim lay under them. */
+    private void restoreIcons(@NonNull View scrim) {
+        WindowInsetsControllerCompat bars = bars(scrim);
+        if (bars != null && mIconsWereDark != null)
+            bars.setAppearanceLightStatusBars(mIconsWereDark);
+        mIconsWereDark = null;
+    }
+
+    @Nullable
+    private WindowInsetsControllerCompat bars(@NonNull View view) {
+        Context context = mHost.context();
+        return context instanceof Activity
+            ? WindowCompat.getInsetsController(((Activity) context).getWindow(), view) : null;
     }
 
     @VisibleForTesting
@@ -1386,6 +1414,7 @@ public final class AppearanceSurfaceController {
         mScrim = null;
         if (scrim == null || !(scrim.getParent() instanceof ViewGroup))
             return;
+        restoreIcons(scrim);
         final ViewGroup parent = (ViewGroup) scrim.getParent();
         if (!editorWasUp || ReducedMotion.isEnabled(mHost.context())) {
             parent.removeView(scrim);

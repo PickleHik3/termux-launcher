@@ -239,17 +239,6 @@ public class GlassStackTest {
             keyboardSpec(FANCIER).withTintColor(0x80112233), 2f, backdrop, b -> true)));
     }
 
-    @Test
-    public void theWindowBarOverAFrostThatDrawsTheEdgeLaysNoStrokeButKeepsItsCorner() {
-        Drawable stroked = glass.statusBarSurface(0.4f, 0f, 1f, ChromeEdgeRule.ALL, null, false);
-        Drawable bare = glass.statusBarSurface(0.4f, 0f, 1f, ChromeEdgeRule.ALL, null, true);
-        assertEquals(1, rimsIn(stroked));
-        assertEquals(0, rimsIn(bare));
-        assertEquals(layerCount(stroked) - 1, layerCount(bare));
-        // The five-argument form is the stroked one, as before.
-        assertEquals(1, rimsIn(glass.statusBarSurface(0.4f, 0f, 1f, ChromeEdgeRule.ALL, null)));
-    }
-
     /** How many leaf layers a stack holds, at any depth. */
     private static int layerCount(Drawable drawable) {
         if (!(drawable instanceof LayerDrawable)) return 1;

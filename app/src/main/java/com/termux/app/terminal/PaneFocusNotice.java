@@ -6,8 +6,8 @@ import androidx.annotation.Nullable;
 /**
  * What the host has to hear after a touch focuses a pane: nothing, the pane alone, or the whole
  * change. A finger landing on the pane that already has focus (every swipe that starts on the
- * Terminal) changes nothing the window bar shows, so the host is told nothing; a tap on another
- * pane of the same window moves only the bar's window chips; a change of window, or Home's float
+ * Terminal) changes nothing on screen, so the host is told nothing; a tap on another
+ * pane of the same window moves only the focus; a change of window, or Home's float
  * giving the keyboard back, is the full refresh it always was.
  *
  * <p>Compared against what the host was last told, not against the pane before the tap, so a
@@ -18,7 +18,7 @@ public final class PaneFocusNotice {
     public enum Kind {
         /** The host already shows this pane: nothing to refresh. */
         NONE,
-        /** Another pane of the window the host already shows: the window chips, not the bar's glass. */
+        /** Another pane of the window the host already shows. */
         PANE,
         /** A different window, or the focus taken from a Home float: everything keyed off the pane. */
         FULL

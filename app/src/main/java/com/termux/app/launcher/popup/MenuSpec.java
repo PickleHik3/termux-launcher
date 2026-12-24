@@ -3,7 +3,6 @@ package com.termux.app.launcher.popup;
 import android.view.View;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -70,9 +69,6 @@ public final class MenuSpec {
 
         @NonNull public Builder tightWrap(boolean value) { this.tightWrap = value; return this; }
         @NonNull public Builder width(int px) { this.requestedWidth = px; return this; }
-        @NonNull public Builder minimumOpacityPercent(int p) { this.minimumOpacityPercent = p; return this; }
-        @NonNull public Builder verticalScrollbar(boolean v) { this.showVerticalScrollbar = v; return this; }
-        @NonNull public Builder animateEntry(boolean v) { this.animateEntry = v; return this; }
         @NonNull public Builder rows(@NonNull List<MenuRow> v) { this.rows = v; return this; }
 
         @NonNull public MenuSpec build() { return new MenuSpec(this); }

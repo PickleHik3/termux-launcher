@@ -9,7 +9,6 @@ import android.graphics.Typeface;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.core.graphics.PathParser;
 
 import com.termux.app.page.PageKind;
@@ -158,16 +157,6 @@ public final class PageGlyphPainter {
     }
 
     /**
-     * The glyph's silhouette alone (its interior's edge: no inner marks, ears or stand), stroked
-     * {@code stroke} units wide; what a folded stack's back card draws.
-     */
-    void drawSilhouette(@NonNull Canvas canvas, @NonNull PageKind kind, int color, float stroke) {
-        mStroke.setColor(color);
-        mStroke.setStrokeWidth(stroke);
-        canvas.drawPath(mInterior[kind.ordinal()], mStroke);
-    }
-
-    /**
      * Where {@code number} is drawn in {@code kind}'s box, in units: {@code out[0]} the text's x,
      * {@code out[1]} its baseline, {@code out[2]} its size. False when the glyph shows no number.
      * The ink is centred on the box: horizontally this number's, vertically the digits' caps.
@@ -192,18 +181,6 @@ public final class PageGlyphPainter {
     /** The paint the numbers are drawn with, for measuring them. */
     @NonNull Paint textPaint() {
         return mText;
-    }
-
-    @NonNull Path outline(@NonNull PageKind kind) {
-        return mOutline[kind.ordinal()];
-    }
-
-    @NonNull Path interior(@NonNull PageKind kind) {
-        return mInterior[kind.ordinal()];
-    }
-
-    @Nullable Path dot(@NonNull PageKind kind) {
-        return mDot[kind.ordinal()];
     }
 
     /**
@@ -236,8 +213,4 @@ public final class PageGlyphPainter {
     private static final float[] GLOW_WIDTH = {6f, 4f, 2f};
     private static final int[] GLOW_ALPHA = {0x1C, 0x40, 0x70};
 
-    /** {@code color} with its alpha scaled by {@code share}. */
-    static int scaleAlpha(int color, float share) {
-        return (color & 0x00FFFFFF) | (Math.round(Color.alpha(color) * share) << 24);
-    }
 }

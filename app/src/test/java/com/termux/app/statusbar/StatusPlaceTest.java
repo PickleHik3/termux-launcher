@@ -1,8 +1,6 @@
 package com.termux.app.statusbar;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -16,7 +14,5 @@ public class StatusPlaceTest {
         assertEquals(StatusPlace.STRIP, StatusPlace.fromValue(null));
         assertEquals(StatusPlace.STRIP, StatusPlace.fromValue("elsewhere"));
         assertEquals(StatusPlace.STRIP, StatusPlace.DEFAULT);
-        assertTrue(StatusPlace.PANE.inPane());
-        assertFalse(StatusPlace.STRIP.inPane());
     }
 }

@@ -4,22 +4,13 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
-import android.graphics.DashPathEffect;
-import android.graphics.Outline;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.view.Gravity;
-import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
-import android.graphics.RectF;
 import android.view.ViewGroup;
-import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -35,7 +26,6 @@ import com.termux.R;
 import com.termux.app.ReducedMotion;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.chrome.GlassMotion;
-import com.termux.app.dock.DockStyle;
 import com.termux.app.fragments.settings.termux.AppearanceSettingsStore;
 import com.termux.app.fragments.settings.termux.HomePreferencesFragment;
 import com.termux.app.fragments.settings.termux.KeyboardColorSchemeFragment;
@@ -46,7 +36,6 @@ import com.termux.app.fragments.settings.termux.TuiAppThemesPreferencesFragment;
 import com.termux.app.launcher.home.HomeSettings;
 import com.termux.app.launcher.home.HomePageIndicator;
 import com.termux.app.layouteditor.BarLandingPolicy;
-import com.termux.app.layouteditor.EditorM3;
 import com.termux.app.layouteditor.LayoutEditorController;
 import com.termux.app.layouteditor.HintText;
 import com.termux.app.layouteditor.LayoutEditorPlan;
@@ -58,7 +47,6 @@ import com.termux.app.place.SeamDress;
 import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.surfaces.AppearanceLooks.Control;
 import com.termux.app.surfaces.EditorRows.Row;
-import com.termux.app.terminal.Motion;
 import com.termux.app.terminal.PaneBorderColours;
 import com.termux.app.terminal.PaneBorderStyle;
 import com.termux.app.terminal.PaneRim;
@@ -74,7 +62,6 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 
-import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -172,8 +159,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         boolean isFloatingDock();
         /** The pinned-apps row shares its container with nothing; Height reads its icon off it. */
         boolean isAppsRowAlone();
-        /** Lets the top status bar rest as it is stored (the editor never holds it open). */
-        void setTopStatusBarExpandedForEditor(boolean expanded, boolean animate);
         /** The dock now shows {@code count} app buttons: its row is rebuilt for them, live. */
         void applyDockButtonCount(int count);
         /** The window's top status inset, as last delivered to the activity. */
@@ -190,7 +175,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         void redressChrome();
         /** The session is over and the chrome is dressed again. */
         default void editorSessionEnded() { }
-        void refreshTerminalWindowBar();
+        void refreshSurfaces();
         /** Rebuilds the terminal palette if the contrast level moved. */
         void refreshTerminalPalette();
         /** Pushes the cursor trail and the terminal effect into the panes. */
@@ -667,11 +652,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     /** The quiet outline's share of colorOutline. */
     private static final float QUIET_ALPHA = 0.4f;
     private static final long POSE_MS = EditorMotion.Use.FRAME_POSE.settleMs();
-
-    /** The activity resumed with the editor open: the status pane rests as it is stored. */
-    public void collapseStatusPaneIfLeftExpanded() {
-        mHost.setTopStatusBarExpandedForEditor(false, false);
-    }
 
     /**
      * The activity came back to the front with the editor still open — from a Settings page a
@@ -2183,15 +2163,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     private int measureTopReveal(@NonNull View root) {
         int[] element = null;
         float elementRadius = 0f;
-        View status = mHost.findView(R.id.terminal_window_bar_host);
-        if (status != null && status.getVisibility() == View.VISIBLE && status.getWidth() > 0
-            && AppearanceEditorFrame.offsetIn(status, root, mTmpOffset)) {
-            element = new int[] {mTmpOffset[0], mTmpOffset[1], mTmpOffset[0] + status.getWidth()};
-            elementRadius = outlineRadiusPx(EditorCard.STATUS);
-        }
         int[] terminal = mHost.terminalFrameRectInRoot();
-        if (terminal != null && terminal[2] > terminal[0]
-            && (element == null || terminal[1] < element[1])) {
+        if (terminal != null && terminal[2] > terminal[0]) {
             element = new int[] {terminal[0], terminal[1], terminal[2]};
             elementRadius = mHost.terminalFrameCornerRadiusPx();
         }
@@ -2664,7 +2637,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     return;
                 prefs.setCompatibilityModeEnabled(!on);
                 // The bar stands only with the Multiplexer on; the two below follow it.
-                mHost.refreshTerminalWindowBar();
+                mHost.refreshSurfaces();
                 restateRows(Row.AUTO_TILING, Row.FOCUS_GROWS);
                 break;
             case AUTO_TILING:
@@ -3595,7 +3568,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case CLOCK_12H:
                 if (prefs.isTopPaneClockAmPmEnabled() != (value != 0)) {
                     prefs.setTopPaneClockAmPmEnabled(value != 0);
-                    mHost.refreshTerminalWindowBar();
+                    mHost.refreshSurfaces();
                     syncDirty();
                 }
                 break;
@@ -4696,14 +4669,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             int[] ids;
             switch (bar) {
                 case STATUS_BAR:
-                    ids = new int[] {R.id.terminal_window_bar_host};
-                    break;
+                case PAGE_BAR:
+                    return false;
                 case KEYBOARD:
                     ids = mHost.isInAppKeyboardShown()
                         ? new int[] {R.id.inapp_keyboard_view_host} : new int[0];
-                    break;
-                case PAGE_BAR:
-                    ids = new int[] {R.id.widget_page_dots};
                     break;
                 default: {
                     Element element = bar.element();
@@ -4806,7 +4776,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             if (prefs == null || place.value.equals(prefs.getStatusPlace()))
                 return;
             prefs.setStatusPlace(place.value);
-            mHost.refreshTerminalWindowBar();
+            mHost.refreshSurfaces();
             syncDirty();
         }
 
@@ -4967,8 +4937,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         if (slot == null || !scene().offersSurface(slot))
             return null;
         switch (slot) {
-            case STATUS:
-                return mHost.findView(R.id.terminal_window_bar_host);
             case KEYBOARD:
                 return mHost.isInAppKeyboardShown()
                     ? mHost.findView(R.id.inapp_keyboard_view_host) : null;
@@ -5369,7 +5337,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         long signature = root == null ? -1 : root.getWidth();
         signature = mix(signature, root == null ? -1 : root.getHeight());
         signature = mix(signature, content == null ? -1 : content.getHeight());
-        signature = mix(signature, rectSignature(mHost.findView(R.id.terminal_window_bar_host)));
         signature = mix(signature, rectSignature(mHost.findView(R.id.accessory_surface_host)));
         signature = mix(signature, rectSignature(mHost.isInAppKeyboardShown()
             ? mHost.findView(R.id.inapp_keyboard_view_host) : null));
@@ -5462,7 +5429,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         if (prefs() == null || alignment.equals(prefs().getTopPaneClockAlignment()))
             return;
         prefs().setTopPaneClockAlignment(alignment);
-        mHost.refreshTerminalWindowBar();
+        mHost.refreshSurfaces();
         syncDirty();
     }
 
@@ -5470,7 +5437,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         if (prefs() == null || style.equals(prefs().getTopPaneClockStyle()))
             return;
         prefs().setTopPaneClockStyle(style);
-        mHost.refreshTerminalWindowBar();
+        mHost.refreshSurfaces();
         syncDirty();
     }
 
@@ -5793,7 +5760,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         // The session's end: the keyboard owner lowers what the editor raised and nobody claimed.
         mHost.endInAppKeyboardForEditor();
         mHost.holdPaneWall(false);
-        mHost.setTopStatusBarExpandedForEditor(false, false);
         mHost.editorSessionEnded();
     }
 
@@ -5802,7 +5768,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     public void onStopWhileOpen() {
         if (mSliderDragActive)
             endDrag();
-        mHost.setTopStatusBarExpandedForEditor(false, false);
     }
 
     // -------------------------------------------------------------------------- the preview pass
@@ -5915,7 +5880,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 (scopes & SurfaceEditorProperties.PREVIEW_GEOMETRY_COMMIT) != 0);
         if ((scopes & SurfaceEditorProperties.PREVIEW_SURFACES) != 0) {
             mHost.applyTerminalSurfaceAppearance();
-            mHost.refreshTerminalWindowBar();
+            mHost.refreshSurfaces();
         }
         if ((scopes & SurfaceEditorProperties.PREVIEW_KEYBOARD) != 0 && keyboard() != null) {
             if (defersHeavyPasses()) mDragTouchedKeyboard = true;
@@ -5946,7 +5911,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         if (prefs == null)
             return;
         mHost.applyTerminalSurfaceAppearance();
-        mHost.refreshTerminalWindowBar();
+        mHost.refreshSurfaces();
         mHost.refreshTerminalPalette();
         mHost.applyTerminalMotionLook();
         SoftWallpaper.apply(mHost.findView(R.id.wallpaper_backdrop), prefs);
@@ -6067,7 +6032,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                             return;
                         prefs.setPageBarLook(
                             com.termux.app.surfaces.cards.StatusBarCard.pageBarValue(index));
-                        mHost.refreshTerminalWindowBar();
+                        mHost.refreshSurfaces();
                         syncDirty();
                         return;
                     default:
@@ -6109,7 +6074,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     default:
                         return;
                 }
-                mHost.refreshTerminalWindowBar();
+                mHost.refreshSurfaces();
                 syncDirty();
             }
 
@@ -6180,7 +6145,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                         return;
                 }
                 // The bar's refresh ends in its widgets' pass, which reads every indicator.
-                mHost.refreshTerminalWindowBar();
+                mHost.refreshSurfaces();
                 syncDirty();
             }
 
@@ -6197,7 +6162,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     return;
                 prefs.setStatusRowOrder(com.termux.app.statusbar.StatusRowOrder.normalize(order));
                 // The bar's refresh ends in its widgets' pass, which stands the row in this order.
-                mHost.refreshTerminalWindowBar();
+                mHost.refreshSurfaces();
                 syncDirty();
             }
 

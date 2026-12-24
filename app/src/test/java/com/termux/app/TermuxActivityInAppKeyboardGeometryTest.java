@@ -129,14 +129,6 @@ public class TermuxActivityInAppKeyboardGeometryTest {
 
     @Test
     public void toolbarKeyboardMatrixAndCombinedHeightPreserveToolbarBaseline() {
-        // Updated for P9: a status bar the place stands along the bottom is a band of this stack,
-        // so it keeps the stack on screen with every dock row hidden and the keyboard down.
-        assertFalse(TermuxActivity.shouldShowAccessoryStack(false, false, false));
-        assertTrue(TermuxActivity.shouldShowAccessoryStack(true, false, false));
-        assertTrue(TermuxActivity.shouldShowAccessoryStack(false, true, false));
-        assertTrue(TermuxActivity.shouldShowAccessoryStack(true, true, false));
-        assertTrue(TermuxActivity.shouldShowAccessoryStack(false, false, true));
-
         assertEquals(147, TermuxActivity.computeAccessoryStackHeight(140, 7, 0));
         assertEquals(420, TermuxActivity.computeAccessoryStackHeight(0, 0, 420));
         assertEquals(560, TermuxActivity.computeAccessoryStackHeight(140, 0, 420));
@@ -327,7 +319,6 @@ public class TermuxActivityInAppKeyboardGeometryTest {
 
         View root = mActivity.findViewById(R.id.activity_termux_root_relative_layout);
         View accessoryContainer = mActivity.findViewById(R.id.accessory_stack_container);
-        View firstAccessoryContent = mActivity.findViewById(R.id.accessory_surface_host);
         View keyboardContainer = mActivity.findViewById(R.id.inapp_keyboard_container);
         int desiredKeyboardHeight = desiredKeyboardHeightPx();
 
@@ -335,17 +326,16 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             accessoryContainer.getHeight() != root.getHeight());
         assertEquals("keyboard layout must converge to the independently measured height",
             desiredKeyboardHeight, keyboardContainer.getHeight());
-        assertEquals(View.VISIBLE, firstAccessoryContent.getVisibility());
         int[] accessoryLocation = new int[2];
         int[] contentLocation = new int[2];
         accessoryContainer.getLocationInWindow(accessoryLocation);
-        firstAccessoryContent.getLocationInWindow(contentLocation);
-        assertEquals("the first dock content must start flush at the accessory stack top",
+        keyboardContainer.getLocationInWindow(contentLocation);
+        assertEquals("the keyboard must start flush at the accessory stack top",
             accessoryLocation[1], contentLocation[1]);
     }
 
     @Test
-    public void keyboardAndDockCombinedHeightDefinesTerminalBounds() {
+    public void theKeyboardsHeightDefinesTerminalBounds() {
         TermuxAppSharedPreferences preferences = prepareActivity(true);
         preferences.setShowTerminalToolbar(true);
         preferences.setAppLauncherExtraKeysRowEnabled(true);
@@ -366,18 +356,12 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         View rootRelativeLayout = mActivity.findViewById(R.id.activity_termux_root_relative_layout);
         View accessoryContainer = mActivity.findViewById(R.id.accessory_stack_container);
         View keyboardContainer = mActivity.findViewById(R.id.inapp_keyboard_container);
-        View appsBar = mActivity.findViewById(R.id.apps_bar_viewpager);
-        // Updated with a reason: the apps row's host is its icons and the strip its ticks stand
-        // in, with the letters off the dock as much as on it, so the dock counts both.
-        View appsTicks = mActivity.findViewById(R.id.apps_bar_indicator_band);
-        int dockContentHeight = appsBar.getLayoutParams().height
-            + appsTicks.getLayoutParams().height;
         int keyboardHeight = desiredKeyboardHeightPx();
         int[] location = new int[2];
         rootRelativeLayout.getLocationInWindow(location);
         int accessoryBottom = location[1] + rootRelativeLayout.getHeight();
         terminalView.getLocationInWindow(location);
-        int baseTerminalHeight = accessoryBottom - dockContentHeight - keyboardHeight - location[1];
+        int baseTerminalHeight = accessoryBottom - keyboardHeight - location[1];
         int expectedFlushPadding = 0;
         for (int textSize = 12; textSize <= 48 && expectedFlushPadding == 0; textSize++) {
             terminalView.setTextSize(textSize);
@@ -388,7 +372,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertTrue("test geometry must require non-zero flush padding", expectedFlushPadding > 0);
         int actualFlushPadding = ReflectionHelpers.callInstanceMethod(mActivity,
             "resolveTerminalFlushDockPaddingPx",
-            ReflectionHelpers.ClassParameter.from(int.class, dockContentHeight + keyboardHeight),
+            ReflectionHelpers.ClassParameter.from(int.class, keyboardHeight),
             ReflectionHelpers.ClassParameter.from(int.class, 0));
 
         assertEquals(expectedFlushPadding, actualFlushPadding);
@@ -402,8 +386,6 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         int appliedFlushPadding = ReflectionHelpers.getField(
             mActivity, "mAppliedTerminalFlushPaddingPx");
         assertEquals(0, appliedFlushPadding);
-        int combinedHeight = TermuxActivity.computeAccessoryStackHeight(
-            dockContentHeight, 0, keyboardHeight);
         // The open reveal is gated on the first pre-draw pass. Robolectric never draws, and the
         // blur backdrop cannot become ready headless, so drive the gate until its frame fail-safe
         // reveals the keyboard.
@@ -412,14 +394,12 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         }
         assertEquals(View.VISIBLE, keyboardContainer.getVisibility());
-        assertEquals(View.VISIBLE, appsBar.getVisibility());
-        assertTrue(dockContentHeight > 0);
-        assertEquals(combinedHeight, accessoryContainer.getLayoutParams().height);
+        assertEquals(keyboardHeight, accessoryContainer.getLayoutParams().height);
         // The page's room is the rest's, the stack's height: it ends at the stack's top, and
         // starts where the wall puts its frame.
         assertEquals(accessoryContainer.getTop(),
             terminalTopInRoot(terminalView) + terminalView.getHeight());
-        assertEquals(rootRelativeLayout.getHeight() - combinedHeight
+        assertEquals(rootRelativeLayout.getHeight() - keyboardHeight
             - terminalTopInRoot(terminalView), terminalView.getHeight());
     }
 
@@ -460,39 +440,6 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             assertEquals(form + ": the stack is the rows plus the keyboard column",
                 rowsPx + keyboardColumn.getHeight(), accessoryContainer.getHeight());
         }
-    }
-
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    public void aKeyboardLaidOutAtAHeightTheStackDidNotReserveBooksOneCorrection() {
-        TermuxAppSharedPreferences preferences = prepareActivity(true);
-        preferences.setShowTerminalToolbar(true);
-        preferences.setAppLauncherExtraKeysRowEnabled(true);
-        preferences.setAppLauncherAppsRowEnabled(true);
-        preferences.setAppLauncherAzRowEnabled(false);
-        hostKeyboard(null);
-        ReflectionHelpers.callInstanceMethod(mActivity, "addAccessoryLayoutChangeListeners");
-        settleLayout();
-        View accessoryContainer = mActivity.findViewById(R.id.accessory_stack_container);
-        View keyboardContainer = mActivity.findViewById(R.id.inapp_keyboard_container);
-        int keyboardPx = keyboardContainer.getHeight();
-        assertTrue(keyboardPx > 0);
-
-        // A memo measured against an older host: the stack reserves less than the keyboard takes,
-        // and the keyboard lays out at the very height it had before.
-        KeyboardGeometryChoreographer choreographer = choreographer();
-        ReflectionHelpers.setField(choreographer, "mDesiredHeightPx", keyboardPx - 43);
-        ReflectionHelpers.setField(choreographer, "mHeightDirty", false);
-        ReflectionHelpers.callInstanceMethod(mActivity, "setTerminalToolbarHeight",
-            ReflectionHelpers.ClassParameter.from(boolean.class, true));
-        assertEquals(keyboardPx - 43, choreographer.reservedHeightPx());
-        layoutActivityRoot();
-        assertEquals(keyboardPx, keyboardContainer.getHeight());
-
-        settleLayout();
-        assertEquals(keyboardPx, choreographer.reservedHeightPx());
-        int rowsPx = appliedDockContentHeightPx();
-        assertEquals(rowsPx + keyboardPx, accessoryContainer.getHeight());
     }
 
     /** The dock's rows and the bottom status band, as the last geometry pass's stack holds them. */

@@ -29,8 +29,6 @@ public class AssistantRestTest {
             assertEquals(at, today, rest.keyboardUp);
             assertEquals(at, !inApp, rest.systemIme);
             assertEquals(at, PageKind.ASSISTANT, rest.keys);
-            assertTrue(at, rest.statusBar);
-            assertTrue(at, rest.windowChips);
             assertEquals(at, PageKind.TERMINAL, rest.look);
         }
     }

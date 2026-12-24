@@ -2257,9 +2257,6 @@ public class LauncherCtlApiServer {
         // memory; a script changes it now and then, so the limit is tight.
         rateLimiters.put("POST:/v1/wallpaper", new SimpleRateLimiter(6, 60_000));
         rateLimiters.put("GET:/v1/wallpaper", new SimpleRateLimiter(30, 60_000));
-        // A developer switch flipped by hand to compare two looks.
-        rateLimiters.put("GET:/v1/pagebar-glass", new SimpleRateLimiter(30, 60_000));
-        rateLimiters.put("POST:/v1/pagebar-glass", new SimpleRateLimiter(30, 60_000));
         // Root system actions: a script flips a toggle now and then; a restart is rarer still.
         rateLimiters.put("POST:/v1/root/lock", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("POST:/v1/root/reboot", new SimpleRateLimiter(3, 60_000));
@@ -3527,7 +3524,7 @@ public class LauncherCtlApiServer {
             "  launcherctl agent session --agent NAME [--id ID]\n" +
             "  launcherctl agent install-hooks\n" +
             "\n" +
-            "The state shows on the window chips and in the sessions browser, so a pane that needs\n" +
+            "The state shows on the window titles and in the sessions browser, so a pane that needs\n" +
             "an answer is visible from anywhere. It is reported for $TERMUX_LAUNCHER_PANE unless\n" +
             "--pane says otherwise; --agent names the agent; clear hands the pane back to the\n" +
             "screen's own reading. session --agent NAME [--id ID] says which conversation the agent\n" +
@@ -3551,7 +3548,7 @@ public class LauncherCtlApiServer {
             "EOF\n" +
             "      ;;\n" +
             "    progress) cat <<'EOF'\n" +
-            "launcherctl progress - the progress ring on this window's chip\n" +
+            "launcherctl progress - the progress of this window\n" +
             "\n" +
             "Usage:\n" +
             "  launcherctl progress <0-100|clear|error [PCT]|indeterminate|paused [PCT]> [--pane ID]\n" +
@@ -3625,19 +3622,6 @@ public class LauncherCtlApiServer {
             "\n" +
             "Prints health, percentage, plugged, status, temperature (°C) and current\n" +
             "(microamperes) as JSON, as termux-battery-status does.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    pagebar-glass) cat <<'EOF'\n" +
-            "launcherctl pagebar-glass - how Home's page bar draws its glass (developer)\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl pagebar-glass\n" +
-            "  launcherctl pagebar-glass concave|well\n" +
-            "\n" +
-            "Without a style, prints the one in use. concave sinks the glass into the page: the\n" +
-            "wallpaper is drawn in toward the bar's middle (with Fancier Glass on), dark along the\n" +
-            "top edge and light along the bottom. well draws the shaded well instead. The bar\n" +
-            "changes at once.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    motion-log) cat <<'EOF'\n" +
@@ -4474,13 +4458,6 @@ public class LauncherCtlApiServer {
             "      go) [ -n \"${3:-}\" ] || { echo 'usage: launcherctl motion-log go home:N|workspace:N' >&2; exit 2; }\n" +
             "        api POST /v1/motion-log/go \"{\\\"place\\\":\\\"$3\\\"}\" ;;\n" +
             "      *) echo 'usage: launcherctl motion-log dump|clear|places|go PLACE' >&2; exit 2 ;;\n" +
-            "    esac\n" +
-            "    ;;\n" +
-            "  pagebar-glass)\n" +
-            "    case \"${2:-}\" in\n" +
-            "      '') api GET /v1/pagebar-glass ;;\n" +
-            "      concave|well) api POST /v1/pagebar-glass \"{\\\"style\\\":\\\"$2\\\"}\" ;;\n" +
-            "      *) echo 'usage: launcherctl pagebar-glass [concave|well]' >&2; exit 2 ;;\n" +
             "    esac\n" +
             "    ;;\n" +
             "  layout)\n" +

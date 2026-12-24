@@ -142,7 +142,6 @@ public class SharedChromeTest {
             // The slot edge: a put-away bar (Terminal-minimal) still names the shared one.
             assertEquals(variant.toString(), Edge.BOTTOM,
                 view.slot(PlaceOrientation.PORTRAIT, Element.STATUS).edge);
-            assertTrue(view.isStatusCompact(PlaceOrientation.PORTRAIT));
         }
     }
 
@@ -152,12 +151,10 @@ public class SharedChromeTest {
         PlaceLayoutStore terminal = store.forVariant(LayoutVariant.NORMAL);
         terminal.setSearchField(true);
         terminal.setStatusBarEdge(PlaceOrientation.PORTRAIT, Edge.BOTTOM);
-        terminal.setStatusCompact(PlaceOrientation.PORTRAIT, true);
 
         PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
         assertTrue(home.searchField());
         assertEquals(Edge.BOTTOM, home.statusBarEdge(PlaceOrientation.PORTRAIT));
-        assertTrue(home.isStatusCompact(PlaceOrientation.PORTRAIT));
         assertEquals(Edge.BOTTOM, home.slot(PlaceOrientation.PORTRAIT, Element.STATUS).edge);
         assertEquals("the Terminal document holds no copy", null,
             LayoutStore.shared(app).current().kind(LayoutKind.TERMINAL)

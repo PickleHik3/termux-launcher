@@ -77,11 +77,11 @@ public class GlassBackdropCacheTest {
     public void aBandWithNoSamplerAtAllAnswersFromTheNominalGlass() {
         GlassBackdropCache cache = new GlassBackdropCache();
         cache.setFallbackWallpaper(NOMINAL_LIGHT_GLASS);
-        assertFalse(cache.hasSample(GlassBackdropCache.Band.STATUS_BAR));
+        assertFalse(cache.hasSample(GlassBackdropCache.Band.DOCK));
         assertEquals(NOMINAL_LIGHT_GLASS,
-            cache.wallpaperUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT));
+            cache.wallpaperUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT));
         // And it is a real answer, not a crash and not a flash of unstyled colour.
-        OnGlass.Resolution resolution = cache.resolve(GlassBackdropCache.Band.STATUS_BAR,
+        OnGlass.Resolution resolution = cache.resolve(GlassBackdropCache.Band.DOCK,
             STATUS_RECT, Color.TRANSPARENT, Color.TRANSPARENT, LIGHT_INK, NIGHT_INK,
             LIGHT_SURFACE, OnGlass.TARGET_BODY_TEXT);
         assertEquals(NOMINAL_LIGHT_GLASS, resolution.surface);
@@ -93,24 +93,24 @@ public class GlassBackdropCacheTest {
     public void aBandWhoseWallpaperCannotBeReadYetAlsoFallsBack() {
         mSampler.answer = GlassBackdropCache.UNREADABLE;
         assertEquals(NOMINAL_LIGHT_GLASS,
-            mCache.wallpaperUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT));
-        assertFalse(mCache.hasSample(GlassBackdropCache.Band.STATUS_BAR));
+            mCache.wallpaperUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT));
+        assertFalse(mCache.hasSample(GlassBackdropCache.Band.DOCK));
     }
 
     @Test
     public void aBandHealsItselfWhenTheWallpaperBecomesReadable() {
         mSampler.answer = GlassBackdropCache.UNREADABLE;
-        mCache.wallpaperUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT);
+        mCache.wallpaperUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT);
         // No invalidate: the blur frame simply landed on a later frame.
         mSampler.answer = STATUS_GLASS_LIGHT;
         assertEquals(STATUS_GLASS_LIGHT,
-            mCache.wallpaperUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT));
-        assertTrue(mCache.hasSample(GlassBackdropCache.Band.STATUS_BAR));
+            mCache.wallpaperUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT));
+        assertTrue(mCache.hasSample(GlassBackdropCache.Band.DOCK));
     }
 
     @Test
     public void anEmptyRectIsNeverSampled() {
-        mCache.wallpaperUnder(GlassBackdropCache.Band.STATUS_BAR, new Rect());
+        mCache.wallpaperUnder(GlassBackdropCache.Band.DOCK, new Rect());
         assertTrue(mSampler.calls.isEmpty());
     }
 
@@ -119,7 +119,7 @@ public class GlassBackdropCacheTest {
     @Test
     public void aBandIsSampledOnceHoweverOftenItRepaints() {
         for (int frame = 0; frame < 60; frame++) {
-            mCache.resolve(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, Color.TRANSPARENT,
+            mCache.resolve(GlassBackdropCache.Band.DOCK, STATUS_RECT, Color.TRANSPARENT,
                 Color.TRANSPARENT, LIGHT_INK, NIGHT_INK, LIGHT_SURFACE, OnGlass.TARGET_BODY_TEXT);
         }
         assertEquals(1, mSampler.calls.size());
@@ -137,7 +137,7 @@ public class GlassBackdropCacheTest {
         assertSame(large, resolveStatus(OnGlass.TARGET_LARGE_TEXT));
         assertSame(body, resolveStatus(OnGlass.TARGET_BODY_TEXT));
         // A different ink is a different question.
-        assertNotSame(body, mCache.resolve(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT,
+        assertNotSame(body, mCache.resolve(GlassBackdropCache.Band.DOCK, STATUS_RECT,
             Color.TRANSPARENT, Color.TRANSPARENT, 0xFF7A1F1F, NIGHT_INK, LIGHT_SURFACE,
             OnGlass.TARGET_BODY_TEXT));
         assertSame(body, resolveStatus(OnGlass.TARGET_BODY_TEXT));
@@ -155,19 +155,19 @@ public class GlassBackdropCacheTest {
 
     @Test
     public void aMovedBandIsResampled() {
-        mCache.wallpaperUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT);
-        mCache.wallpaperUnder(GlassBackdropCache.Band.STATUS_BAR, new Rect(0, 0, 2400, 96));
+        mCache.wallpaperUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT);
+        mCache.wallpaperUnder(GlassBackdropCache.Band.DOCK, new Rect(0, 0, 2400, 96));
         assertEquals(2, mSampler.calls.size());
     }
 
     @Test
     public void everyBandIsMeasuredOnItsOwnRect() {
         mSampler.answer = STATUS_GLASS_LIGHT;
-        mCache.wallpaperUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT);
+        mCache.wallpaperUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT);
         mSampler.answer = AZ_GLASS_LIGHT;
         mCache.wallpaperUnder(GlassBackdropCache.Band.AZ_STRIP, AZ_RECT);
         assertEquals(STATUS_GLASS_LIGHT,
-            mCache.wallpaperUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT));
+            mCache.wallpaperUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT));
         assertEquals(AZ_GLASS_LIGHT,
             mCache.wallpaperUnder(GlassBackdropCache.Band.AZ_STRIP, AZ_RECT));
         assertEquals(2, mSampler.calls.size());
@@ -178,42 +178,42 @@ public class GlassBackdropCacheTest {
     @Test
     public void invalidatingDropsEverySampleAndBumpsTheGeneration() {
         int generation = mCache.generation();
-        mCache.wallpaperUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT);
+        mCache.wallpaperUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT);
         assertEquals(1, mSampler.calls.size());
         mCache.invalidate();
         assertTrue(mCache.generation() > generation);
-        assertFalse(mCache.hasSample(GlassBackdropCache.Band.STATUS_BAR));
+        assertFalse(mCache.hasSample(GlassBackdropCache.Band.DOCK));
         mSampler.answer = AZ_GLASS_LIGHT;
         assertEquals("a new wallpaper has to reach the band", AZ_GLASS_LIGHT,
-            mCache.wallpaperUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT));
+            mCache.wallpaperUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT));
         assertEquals(2, mSampler.calls.size());
     }
 
     @Test
     public void changingTheFallbackOrTheSamplerInvalidates() {
-        mCache.wallpaperUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT);
+        mCache.wallpaperUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT);
         int generation = mCache.generation();
         mCache.setFallbackWallpaper(0xFF101010);
         assertTrue(mCache.generation() > generation);
-        assertFalse(mCache.hasSample(GlassBackdropCache.Band.STATUS_BAR));
+        assertFalse(mCache.hasSample(GlassBackdropCache.Band.DOCK));
         generation = mCache.generation();
         mCache.setSampler(null);
         assertTrue(mCache.generation() > generation);
         assertEquals(0xFF101010,
-            mCache.wallpaperUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT));
+            mCache.wallpaperUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT));
     }
 
     // ------------------------------------------------------------ the composed answer
 
     @Test
     public void theBackdropCarriesTheDimAndTheBandsOwnTint() {
-        int bare = mCache.backdropUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT,
+        int bare = mCache.backdropUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT,
             Color.TRANSPARENT, Color.TRANSPARENT);
-        int dimmed = mCache.backdropUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT,
+        int dimmed = mCache.backdropUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT,
             0x66000000, Color.TRANSPARENT);
         assertEquals(STATUS_GLASS_LIGHT, bare);
         assertTrue("the user's dim can only darken", SchemeTone.tone(dimmed) < SchemeTone.tone(bare));
-        int tinted = mCache.backdropUnder(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT,
+        int tinted = mCache.backdropUnder(GlassBackdropCache.Band.DOCK, STATUS_RECT,
             Color.TRANSPARENT, 0x66FFFFFF);
         assertTrue(SchemeTone.tone(tinted) > SchemeTone.tone(bare));
     }
@@ -221,7 +221,7 @@ public class GlassBackdropCacheTest {
     @Test
     public void theUsersMeasuredStatusBandComesBackLegible() {
         OnGlass.Resolution resolution = resolveStatus(OnGlass.TARGET_BODY_TEXT);
-        assertTrue(mCache.hasSample(GlassBackdropCache.Band.STATUS_BAR));
+        assertTrue(mCache.hasSample(GlassBackdropCache.Band.DOCK));
         assertTrue(SchemeTone.contrastRatio(resolution.ink, resolution.surface)
             >= OnGlass.TARGET_BODY_TEXT);
         assertTrue(resolution.veilAlpha() <= OnGlass.MAX_VEIL_ALPHA);
@@ -296,7 +296,7 @@ public class GlassBackdropCacheTest {
 
     @NonNull
     private OnGlass.Resolution resolveStatus(double target) {
-        return mCache.resolve(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, Color.TRANSPARENT,
+        return mCache.resolve(GlassBackdropCache.Band.DOCK, STATUS_RECT, Color.TRANSPARENT,
             Color.TRANSPARENT, LIGHT_INK, NIGHT_INK, LIGHT_SURFACE, target);
     }
 }

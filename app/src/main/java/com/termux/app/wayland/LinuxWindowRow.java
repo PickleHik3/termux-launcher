@@ -114,14 +114,6 @@ public final class LinuxWindowRow {
     }
 
     /**
-     * Where the app's pixels start below the window's top: the status row's room and nothing more.
-     * The window controls live on the window's mark, so no band stands above the app for a tab.
-     */
-    public static int slotTopPx(int topInsetPx) {
-        return Math.max(0, topInsetPx);
-    }
-
-    /**
      * Where a dialog draws over its parent's area of {@code parentW} x {@code parentH}: centred,
      * at its own drawn size but never larger than the area. {@code out} gets left, top, width,
      * height; a dialog that has not drawn yet (0) takes the area's size until it has.

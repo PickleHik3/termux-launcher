@@ -32,7 +32,6 @@ public final class DisplayServer {
 
     /** What the activity does about the display. At most fifteen methods. */
     public interface Host {
-        void refreshPageGlyphs();
         /** Hand the Display window the reason the last Start died, or clear it with null. */
         void setStartFailure(@Nullable String reason);
         boolean hasDisplayWindow();
@@ -49,7 +48,6 @@ public final class DisplayServer {
         /** A stopped and not asked for display: the wall hears it and the bar is brought up. */
         void onDisplayGone();
         void onWindowsChanged(@NonNull List<X11WindowList.Window> windows, int active);
-        void syncPlaceBar();
         @Nullable TermuxService service();
         @Nullable TermuxAppSharedPreferences preferences();
         boolean isActivityGone();
@@ -144,13 +142,6 @@ public final class DisplayServer {
         return true;
     }
 
-    /** Ask the app window with this id to close; false when no display is followed. */
-    public boolean closeWindowById(int id) {
-        if (windowList == null) return false;
-        windowList.close(id);
-        return true;
-    }
-
     // ---- The controller -------------------------------------------------------------------
 
     /** Hold the controller the activity just built. */
@@ -206,7 +197,6 @@ public final class DisplayServer {
      * window on its left, or the last Home page when there is none.
      */
     private void onRunningChanged(boolean running) {
-        host.refreshPageGlyphs();
         if (running) {
             requested = false;
             connectedSinceStart = true;
@@ -387,7 +377,6 @@ public final class DisplayServer {
                     TermuxConstants.TERMUX_HOME_DIR_PATH);
             });
         }, "x11-stop").start();
-        host.syncPlaceBar();
     }
 
     // ---- Teardown -------------------------------------------------------------------------

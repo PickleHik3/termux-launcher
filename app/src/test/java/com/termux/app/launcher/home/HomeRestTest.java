@@ -7,7 +7,6 @@ import static org.junit.Assert.assertTrue;
 import com.termux.app.page.PageKind;
 import com.termux.app.page.Rest;
 import com.termux.app.place.PlaceKeyboard;
-import com.termux.app.wall.PaneWallPolicy;
 
 import org.junit.Test;
 
@@ -23,13 +22,12 @@ public class HomeRestTest {
             .floatAsksKeyboard((bits & 32) != 0)
             .floatFocused((bits & 64) != 0)
             .floatIsDisplay((bits & 128) != 0)
-            .barShown((bits & 256) != 0)
             .build();
     }
 
     @Test
     public void everyInputCombinationMatchesToday() {
-        for (int bits = 0; bits < 512; bits++) {
+        for (int bits = 0; bits < 256; bits++) {
             Rest.Inputs in = inputs(bits);
             Rest rest = HomeRest.of(in);
             String at = in.toString();
@@ -40,9 +38,6 @@ public class HomeRestTest {
             assertEquals(at, !in.floatFocused ? PageKind.HOME
                 : in.floatIsDisplay ? PageKind.DISPLAY : PageKind.TERMINAL, rest.keys);
             assertTrue(at, rest.systemIme);
-            assertEquals(at, in.barShown, rest.statusBar);
-            assertEquals(at, PaneWallPolicy.showsWindowChips(PageKind.HOME),
-                rest.windowChips);
             assertEquals(at, PageKind.HOME, rest.look);
         }
     }

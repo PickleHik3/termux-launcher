@@ -154,9 +154,6 @@ public final class DockLayout {
      */
     public final int slabTopInsetPx;
 
-    /** The top pane's compact height in the active style, read by the drawer's top-band clip. */
-    public final int compactStatusBarHeightPx;
-
     /** Configured dock corner radius in dp, or a negative value for the follow-the-style radius. */
     private final int mConfiguredCornerRadiusDp;
 
@@ -243,7 +240,6 @@ public final class DockLayout {
         this.railAirPx = Math.max(0, b.railAirPx);
         this.surface = b.surface != null ? b.surface : DockSurfaceSpec.PLAIN;
         this.slabTopInsetPx = Math.max(0, b.slabTopInsetPx);
-        this.compactStatusBarHeightPx = b.compactStatusBarHeightPx;
         this.mConfiguredCornerRadiusDp = b.configuredCornerRadiusDp;
     }
 
@@ -342,7 +338,6 @@ public final class DockLayout {
         int railAirPx;
         DockSurfaceSpec surface = DockSurfaceSpec.PLAIN;
         int slabTopInsetPx;
-        int compactStatusBarHeightPx;
         int configuredCornerRadiusDp;
 
         DockLayout build() {

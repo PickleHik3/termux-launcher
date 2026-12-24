@@ -66,19 +66,6 @@ public final class ChromeShapeOutlineProvider extends ViewOutlineProvider {
         out[3] = height + (clip == null ? 0 : clip.reachBottom);
     }
 
-    /**
-     * How far the outline is drawn out past each side of the view, px: a still status bar easing
-     * its Margin across a crossing (BarMarginEase); 0 at rest.
-     */
-    private int mHorizontalGrowPx;
-
-    /** Sets {@link #mHorizontalGrowPx}; whether it moved, so the caller invalidates the outline. */
-    public boolean setHorizontalGrow(int growPx) {
-        if (growPx == mHorizontalGrowPx) return false;
-        mHorizontalGrowPx = growPx;
-        return true;
-    }
-
     /** The clip's radius, 0 with none. */
     public float radiusPx() {
         return mClip == null ? 0f : mClip.radius;
@@ -97,8 +84,6 @@ public final class ChromeShapeOutlineProvider extends ViewOutlineProvider {
             // A screen corner raised some corners past the others: each at its own radius, which
             // only a path outline can say (and clip to, from Android 13).
             cardRect(clip, view.getWidth(), view.getHeight(), rect);
-            rect[0] -= mHorizontalGrowPx;
-            rect[2] += mHorizontalGrowPx;
             android.graphics.Path path = new android.graphics.Path();
             path.addRoundRect(rect[0], rect[1], rect[2], rect[3], new float[] {
                 clip.topLeft, clip.topLeft, clip.topRight, clip.topRight,
@@ -107,7 +92,7 @@ public final class ChromeShapeOutlineProvider extends ViewOutlineProvider {
             outline.setPath(path);
             return;
         }
-        float r = roundRect(clip, view.getWidth(), view.getHeight(), mHorizontalGrowPx, rect);
+        float r = roundRect(clip, view.getWidth(), view.getHeight(), rect);
         if (clip == null) {
             outline.setRect(rect[0], rect[1], rect[2], rect[3]);
             return;
@@ -122,10 +107,8 @@ public final class ChromeShapeOutlineProvider extends ViewOutlineProvider {
      * excess off.
      */
     private static float roundRect(@Nullable LiveChromeShape.Clip clip, int width, int height,
-                                   int growPx, @NonNull int[] rect) {
+                                   @NonNull int[] rect) {
         cardRect(clip, width, height, rect);
-        rect[0] -= growPx;
-        rect[2] += growPx;
         if (clip == null) return 0f;
         float r = clip.radius;
         int grow = Math.round(r);

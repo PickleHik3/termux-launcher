@@ -13,7 +13,7 @@ import java.util.Map;
 /**
  * The icon of a Linux window: the one the app set at run time (xdg_toplevel_icon_v1) when it set
  * one, else the desktop entry's by app id. {@link #iconOf} is the one place that answers, in one
- * order, in the form the caller wants ({@link Form}): the single-colour silhouette a window chip
+ * order, in the form the caller wants ({@link Form}): the single-colour silhouette a window's tab
  * wears, or the icon in its own colours, which the page marks draw.
  *
  * <p>A run-time icon is kept in colour, at most {@link #COLOUR_MAX_PX} on a side, and its
@@ -22,16 +22,12 @@ import java.util.Map;
  * least recently used goes first. An icon is dropped when its window closes ({@link #drop}). The
  * entry's icons are not kept here: they come from the launcher's own bounded icon store. Main
  * thread only.
- *
- * <p>Each window has a serial that changes whenever its icon changes (a run-time icon set, taken
- * away or evicted; its app id changed), and the page marks key a Linux window by it
- * ({@link #key}), so a view that asks again only when its model changed sees the new icon.
  */
 public final class LinuxWindowIcons {
 
     /** The two forms an icon is asked for. */
     public enum Form {
-        /** White shape carrying the artwork's outline and brightness in its alpha: the window chip's. */
+        /** White shape carrying the artwork's outline and brightness in its alpha: a window's tab's. */
         SILHOUETTE,
         /** The artwork in its own colours: the page mark's. */
         COLOUR
@@ -42,9 +38,6 @@ public final class LinuxWindowIcons {
 
     /** What the run-time icons may hold in all, in bytes of pixels: 19 icons of both forms at full size. */
     public static final long BUDGET_BYTES = 1024L * 1024L;
-
-    /** The mark key of a Linux window starts with this; a Display page's key is its bound app id. */
-    public static final String KEY_PREFIX = "linux-window:";
 
     /** What an icon lookup falls back on: the desktop entry's icon for an app id, or by name. */
     public interface Lookup {
@@ -63,7 +56,6 @@ public final class LinuxWindowIcons {
     }
 
     private static final class Slot {
-        int serial;
         /** The theme name the app set; null for none. */
         @Nullable String name;
         /** The pixels the app set, in colour; null for none. */
@@ -78,7 +70,6 @@ public final class LinuxWindowIcons {
     /** Counts every set and every icon shown, so the least recently used pixels are known. */
     private long clock;
     private long heldBytes;
-    private int version;
 
     /**
      * Window {@code id}'s app set its run-time icon to a theme {@code name} (null for none) and/or
@@ -105,18 +96,7 @@ public final class LinuxWindowIcons {
             }
         }
         slot.used = ++clock;
-        changed(slot);
         trim(id);
-    }
-
-    /** The window's app id changed: its entry icon may differ, so its key does. */
-    public void appChanged(long id) {
-        Slot slot = slots.get(id);
-        if (slot == null) {
-            slot = new Slot();
-            slots.put(id, slot);
-        }
-        changed(slot);
     }
 
     /** Window {@code id} closed: its icon goes. */
@@ -124,7 +104,6 @@ public final class LinuxWindowIcons {
         Slot slot = slots.remove(id);
         if (slot == null) return;
         release(slot);
-        version++;
     }
 
     /** Every window is gone. */
@@ -132,7 +111,6 @@ public final class LinuxWindowIcons {
         if (slots.isEmpty()) return;
         slots.clear();
         heldBytes = 0;
-        version++;
     }
 
     /**
@@ -162,17 +140,6 @@ public final class LinuxWindowIcons {
         return slot != null && (slot.colour != null || slot.name != null);
     }
 
-    /** The window's icon serial; changes whenever {@link #iconOf} could answer differently. */
-    public int serial(long id) {
-        Slot slot = slots.get(id);
-        return slot == null ? 0 : slot.serial;
-    }
-
-    /** Raised by every change to any window's icon, for a refresh that compares before it runs. */
-    public int version() {
-        return version;
-    }
-
     /** What the store holds in pixels, in bytes, both forms counted. */
     public long heldBytes() {
         return heldBytes;
@@ -180,29 +147,6 @@ public final class LinuxWindowIcons {
 
     public int size() {
         return slots.size();
-    }
-
-    /** The page mark key of window {@code id}: names the window and changes with its icon. */
-    @NonNull
-    public String key(long id) {
-        return KEY_PREFIX + id + ":" + serial(id);
-    }
-
-    /** The window id a {@link #key} names; 0 for a key that is not one (a Display page's app id). */
-    public static long windowOfKey(@Nullable String key) {
-        if (key == null || !key.startsWith(KEY_PREFIX)) return 0L;
-        int end = key.indexOf(':', KEY_PREFIX.length());
-        if (end < 0) return 0L;
-        try {
-            return Long.parseLong(key.substring(KEY_PREFIX.length(), end));
-        } catch (NumberFormatException e) {
-            return 0L;
-        }
-    }
-
-    private void changed(Slot slot) {
-        slot.serial++;
-        version++;
     }
 
     private void release(Slot slot) {
@@ -236,7 +180,6 @@ public final class LinuxWindowIcons {
             }
             if (oldest == null) return;
             release(oldest);
-            changed(oldest);
         }
     }
 

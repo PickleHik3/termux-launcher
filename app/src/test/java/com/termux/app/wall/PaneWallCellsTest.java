@@ -90,7 +90,7 @@ public class PaneWallCellsTest {
                 @Override public PageKind kind() { return PageKind.ASSISTANT; }
                 @Override public View view() { return view; }
                 @Override public com.termux.app.page.Rest rest(com.termux.app.page.Rest.Inputs in) {
-                    return new com.termux.app.page.Rest(false, PageKind.ASSISTANT, false, true, false,
+                    return new com.termux.app.page.Rest(false, PageKind.ASSISTANT, false,
                         PageKind.ASSISTANT);
                 }
                 @Override public void onFront() { }

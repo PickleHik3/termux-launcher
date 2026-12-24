@@ -59,12 +59,10 @@ public class TerminalRoundTripParityTest {
 
     // ---- The adapter: only the page's inset is read ----
 
-    private static final class Views implements Crossing.Stack, Crossing.Bar, Crossing.Cover,
+    private static final class Views implements Crossing.Stack, Crossing.Cover,
             Crossing.Keyboard {
         @Override public void translate(float dockPx, float keyboardPx) {}
         @Override public void sink(float px) {}
-        @Override public void alpha(float status) {}
-        @Override public void rideX(float px) {}
         @Override public void cover(int px) {}
         @Override public void preRoll(@NonNull PageKind target) {}
     }
@@ -91,7 +89,7 @@ public class TerminalRoundTripParityTest {
     }
 
     private final Views views = new Views();
-    private final Crossing crossing = new Crossing(views, views, views, views);
+    private final Crossing crossing = new Crossing(views, views, views);
 
     private SeamCrossing.Endpoint end(@NonNull PageKind page) {
         Dress dress = new DressResolver(new Stored()).dressOf(page);

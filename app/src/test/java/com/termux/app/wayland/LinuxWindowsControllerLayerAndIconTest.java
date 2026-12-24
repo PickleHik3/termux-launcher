@@ -2,8 +2,6 @@ package com.termux.app.wayland;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -94,20 +92,17 @@ public class LinuxWindowsControllerLayerAndIconTest {
             0, 0, 0, 0, 600, 400);
         idle();
         assertTrue("no place in the row", added.isEmpty());
-        assertTrue("no chip", controller.chips().isEmpty());
         assertNull(controller.chip(7L));
-        assertNull("no page mark", controller.iconKey(7L));
         // An app's own window still joins the row.
         callback.onWindowCreated(8L, "Demo", "gtk3-demo", 1234, 0, 0L);
         idle();
         assertEquals(1, added.size());
         assertEquals(8L, (long) added.get(0));
-        assertEquals(1, controller.chips().size());
-        assertEquals(8L, controller.chips().get(0).id);
+        assertNotNull(controller.chip(8L));
         // A layer surface closing leaves the row as it was.
         callback.onWindowDestroyed(7L);
         idle();
-        assertEquals(1, controller.chips().size());
+        assertNotNull(controller.chip(8L));
     }
 
     @Test
@@ -130,7 +125,7 @@ public class LinuxWindowsControllerLayerAndIconTest {
         callback.onWindowLayer(99L, 0, ILinuxWindows.LAYER_KEYBOARD_EXCLUSIVE, 0, 0, 0, 0, 10, 10);
         idle();
         assertTrue(focused.isEmpty());
-        assertEquals(1, controller.chips().size());
+        assertNotNull(controller.chip(8L));
     }
 
     @Test
@@ -161,8 +156,6 @@ public class LinuxWindowsControllerLayerAndIconTest {
         idle();
         // No run-time icon and no entry icon (the host's default answers none): null.
         assertNull(controller.windowIcon(8L, LinuxWindowIcons.Form.COLOUR));
-        String before = controller.iconKey(8L);
-        int version = controller.iconVersion();
         int refreshes = chipRefreshes;
 
         int[] argb = new int[16 * 16];
@@ -171,15 +164,11 @@ public class LinuxWindowsControllerLayerAndIconTest {
         idle();
         Bitmap icon = controller.windowIcon(8L, LinuxWindowIcons.Form.COLOUR);
         assertNotNull("the run-time icon", icon);
-        assertNotEquals("the mark key changes with the icon", before, controller.iconKey(8L));
-        assertNotEquals(version, controller.iconVersion());
-        assertTrue("the window bar was told", chipRefreshes > refreshes);
+        assertTrue("the host was told", chipRefreshes > refreshes);
 
-        String during = controller.iconKey(8L);
         callback.onWindowIcon(8L, "", 0, new int[0]);
         idle();
         assertNull("back to the entry's icon, which is none here", controller.windowIcon(8L, LinuxWindowIcons.Form.COLOUR));
-        assertNotEquals(during, controller.iconKey(8L));
     }
 
     @Test
@@ -191,12 +180,11 @@ public class LinuxWindowsControllerLayerAndIconTest {
         callback.onWindowDestroyed(8L);
         idle();
         assertNull(controller.windowIcon(8L, LinuxWindowIcons.Form.COLOUR));
-        assertNull(controller.iconKey(8L));
-        int version = controller.iconVersion();
+        int refreshes = chipRefreshes;
         callback.onWindowIcon(8L, "", 8, new int[64]);
         idle();
-        assertEquals(version, controller.iconVersion());
-        assertFalse(controller.chips().stream().anyMatch(c -> c.id == 8L));
+        assertEquals(refreshes, chipRefreshes);
+        assertNull(controller.chip(8L));
     }
 
     @Test

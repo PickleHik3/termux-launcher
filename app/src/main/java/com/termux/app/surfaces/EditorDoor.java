@@ -82,8 +82,6 @@ public enum EditorDoor {
     SECTION_INTENT("section-intent"),
     /** Long-press the dock, then the popup's Edit: the Dock card, on the bar pressed. */
     POPUP_DOCK("popup-dock"),
-    /** Long-press the status bar, then the popup's Edit. */
-    POPUP_STATUS("popup-status"),
     /** Long-press the keyboard's frame, then the popup's Edit. */
     POPUP_KEYBOARD("popup-keyboard"),
     /** Long-press an app icon on the dock, then the App menu's Edit dock. */
@@ -129,7 +127,6 @@ public enum EditorDoor {
             case POPUP_DOCK:
             case APP_MENU_EDIT_DOCK:
                 return EditorCard.DOCK;
-            case POPUP_STATUS:
             case SETTINGS_STATUS:
                 return EditorCard.STATUS;
             case EDITOR_PAGE_LABEL:

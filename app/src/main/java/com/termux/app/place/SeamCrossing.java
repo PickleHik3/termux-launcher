@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.Dress;
-import com.termux.app.dock.DockStyle;
 import com.termux.app.look.PageLook;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceChromeTravel.Frame;
@@ -201,27 +200,6 @@ public final class SeamCrossing {
             return endShare;
         }
 
-        /**
-         * How far a bar that stands still eases from the committed page's Margin toward the other
-         * page's, 0 to 1 with the wall's offset; NaN while the bar's Margin does not ease (one
-         * Margin on both ends, or a bar that rides or fades). The bar is drawn at
-         * {@link SeamCrossing#barMarginDp} of that share, so the frame the wall lands on draws it
-         * at the arriving page's Margin and the landing's re-dress changes nothing on screen.
-         */
-        public float barMarginShare() {
-            return barMarginShare;
-        }
-
-        /**
-         * The status bar's alpha on a crossing between two Home pages whose bar fades rather than
-         * rides ({@link Stage#pagesSlide}): the share of the way toward the page that wears it,
-         * laid out over the other from the first frame where that page is arriving. NaN while the
-         * bar does not fade, and the frame's own status reveal stands.
-         */
-        public float statusFade() {
-            return statusFade;
-        }
-
         /** How much of the dock rows the stack stands shows: the seam's reveal, else the frame's. */
         public float dockReveal() {
             return dockReveal;
@@ -266,10 +244,6 @@ public final class SeamCrossing {
             return moved;
         }
 
-        /** Whether the bar is dressed for another page from this frame ({@link #rideBar}). */
-        public boolean barRedressed() {
-            return barRedressed;
-        }
     }
 
     /** What a settle has left to do for the crossing ({@link #land}). The same object each time. */
@@ -288,11 +262,6 @@ public final class SeamCrossing {
         /** Whether the seam stood another arrangement: the committed one is laid out again. */
         public boolean laidOut() {
             return laidOut;
-        }
-
-        /** Whether the bar was dressed for a page it rode with: it is dressed for its own again. */
-        public boolean barTravelled() {
-            return barTravelled;
         }
 
         /**
@@ -506,17 +475,6 @@ public final class SeamCrossing {
     }
 
     /**
-     * Whether the status bar takes off Home's dress for the Terminal's as a crossing begins,
-     * while it is still hidden, before any pass lays it out over Home: from Home, toward a half
-     * that shapes the stack otherwise, unless the bar stands still on screen. Asked once, right
-     * after the {@link #begin} that started the crossing.
-     */
-    public boolean barTakesTerminalDressFirst() {
-        return mRun.shapeDiffers && mRun.committed == PageKind.HOME && !mRun.oneKind
-            && !mRun.barStill;
-    }
-
-    /**
      * One frame of the wall's travel: every answer the seam has for it. A frame of a gesture that
      * has not reached the other half answers the travel's own reveals and nothing else.
      *
@@ -618,69 +576,6 @@ public final class SeamCrossing {
     }
 
     /**
-     * Whether the status bar rides with the Terminal's page on this frame, which crosses the seam
-     * to a Home page while the halves wear the bar apart (a Home layout that places or shapes it
-     * otherwise): a bar both halves wear alike stands still (#90), and so does every bar on a
-     * slide between Home's own pages. Notes the page it is dressed for, so its chips do not
-     * change while it is on screen ({@link Answers#barRedressed}).
-     *
-     * @param hostCanRide whether the bar's host is laid out, along the top, on a wall
-     */
-    public boolean rideBar(@NonNull Frame frame, boolean hostCanRide) {
-        if (mRun.oneKind) {
-            // Home's own bar on both ends: it rides with the page that wears it and is dressed
-            // for Home throughout, so its chips are never dressed again.
-            boolean rides = hostCanRide && mRun.other != null && mRun.barRides;
-            mAnswers.barRedressed = false;
-            mRun.barPage = null;
-            return rides;
-        }
-        boolean rides = hostCanRide && mRun.other != null && mRun.barRides
-            && (frame.from == PageKind.HOME || frame.toward == PageKind.HOME);
-        PageKind barPage = null;
-        if (rides) {
-            barPage = frame.toward != PageKind.HOME ? frame.toward
-                : frame.from != PageKind.HOME ? frame.from
-                : mRun.committed == PageKind.HOME ? null : mRun.committed;
-        }
-        mAnswers.barRedressed = barPage != mRun.barPage;
-        mRun.barPage = barPage;
-        return rides;
-    }
-
-    /**
-     * Where the bar is drawn on this frame while it rides ({@link #rideBar}), as an x offset from
-     * its rest: with the Terminal's page across the seam ({@link SeamTravel#terminalScreenXPx}),
-     * with the Home page that wears it between two Home pages ({@link SeamTravel#endScreenXPx}).
-     */
-    public float barScreenXPx(@NonNull Frame frame, int widthPx) {
-        PageRef barEnd = mRun.barEnd;
-        if (mRun.oneKind && barEnd != null) return SeamTravel.endScreenXPx(frame, barEnd, widthPx);
-        return SeamTravel.terminalScreenXPx(frame, widthPx);
-    }
-
-    /**
-     * The Margin, in dp as stored, a still bar is drawn at {@code share} of the way from the
-     * committed page toward the other ({@link Answers#barMarginShare}): the committed page's at 0,
-     * the other's at 1. The activity resolves both ends to px and draws between those, since a
-     * surface's inset is not linear in its Margin; this is the stored value the ends name.
-     */
-    public float barMarginDp(float share) {
-        float t = Float.isNaN(share) ? 0f : clamp01(share);
-        return mRun.committedMarginDp + (mRun.otherMarginDp - mRun.committedMarginDp) * t;
-    }
-
-    /** The committed page's Margin as the crossing read it, in dp as stored. */
-    public int committedBarMarginDp() {
-        return mRun.committedMarginDp;
-    }
-
-    /** The other page's Margin as the crossing read it, in dp as stored. */
-    public int otherBarMarginDp() {
-        return mRun.otherMarginDp;
-    }
-
-    /**
      * Whether two ends make a crossing (#173 slice E, spec #167 E): pages of the two halves
      * always do; two Home pages only where their layouts differ in what can morph mid-slide,
      * the dock's rows ({@link SeamTravel#dockPlan}) or a bar one of them wears
@@ -712,51 +607,6 @@ public final class SeamCrossing {
     /** Whether the crossing runs between two pages of one kind: two Home pages. */
     public boolean oneKind() {
         return mRun.other != null && mRun.oneKind;
-    }
-
-    /** The committed end the crossing was begun from, as a page; null while none runs. */
-    @Nullable
-    public PageRef committedEnd() {
-        return mRun.other == null ? null : mRun.committedEnd;
-    }
-
-    /** The other end the crossing was begun for, as a page; null while none runs. */
-    @Nullable
-    public PageRef otherEnd() {
-        return mRun.other == null ? null : mRun.otherEnd;
-    }
-
-    /**
-     * Whether both ends stand the bar alike, in one outline, so it stays put across the crossing
-     * and nothing but its glass and ink changes. The top stack's scene
-     * ({@code TopStackScene#shared}) is told the same through its ends' outline keys, so the two
-     * agree on which bar is one slab.
-     */
-    public boolean barStill() {
-        return mRun.other != null && mRun.barStill;
-    }
-
-    /**
-     * Whether the riding bar wears the other end's look ({@link #rideBar}): across the seam the
-     * Terminal's, which is the other end when the crossing began on Home; between two Home pages
-     * the page that wears the bar, when that is the other one.
-     */
-    public boolean barRideWearsOther() {
-        if (mRun.other == null) return false;
-        if (mRun.oneKind) return mRun.barEnd != null && mRun.barEnd.equals(mRun.otherEnd);
-        return mRun.committed == PageKind.HOME;
-    }
-
-    /**
-     * Whether the status bar wears the other half's dress on this frame, the {@code seamTravel}
-     * the bar's dress reads ({@link SeamDress#wearsHome}): the Terminal's while a bar that rides
-     * with its page slides across the seam ({@link #sliding}). Never on a slide between two Home
-     * pages, where the bar is Home's on both ends, and never for a bar both ends stand alike
-     * ({@link #barStill}): that one stays put in the committed page's look and its glass blends
-     * with the wall.
-     */
-    public boolean barDressedAcross() {
-        return sliding() && !mRun.oneKind && !mRun.barStill;
     }
 
     /**
@@ -794,16 +644,6 @@ public final class SeamCrossing {
         landing.shapeDiffered = mRun.shapeDiffers;
         mRun = mRun.landed();
         return landing;
-    }
-
-    /**
-     * Whether the landing's re-dress would move the bar from where the last moving frame drew it:
-     * the Margin that frame drew ({@code drawnMarginDp}, {@link #barMarginDp} of its share) apart
-     * from the Margin of the page the wall landed on ({@code landedMarginDp}, what the re-dress
-     * lays it out at). Pure, so the landing's "nothing changes" is tested without the activity.
-     */
-    public static boolean landingMovesBar(float drawnMarginDp, int landedMarginDp) {
-        return Math.abs(drawnMarginDp - landedMarginDp) > 1e-3f;
     }
 
     /** The settle's second half, after the page's commit: the stack's dress lets go. */
@@ -860,18 +700,6 @@ public final class SeamCrossing {
     @Nullable
     public PageKind other() {
         return mRun.other;
-    }
-
-    /**
-     * Whether the wall is sliding across the seam: a crossing has begun and has not landed. This
-     * is what the status bar's dress reads ({@link SeamDress#wearsHome}): the Terminal's while
-     * the wall slides, its own half's from the moment it lands. A landed crossing still names its
-     * {@link #other} page through the page's commit, but only for the stack, which keeps the dress
-     * it travelled in; the status bar does not, so the commit dresses it for the page it lands on
-     * and every pass after the settle finds it in that same dress.
-     */
-    public boolean sliding() {
-        return mRun.other != null && !mRun.landed;
     }
 
     /** The other half's layout as the crossing read it; null while none runs and once landed. */

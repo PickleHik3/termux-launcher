@@ -14,11 +14,9 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
-import android.view.View;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
-
 
 import org.junit.Before;
 import org.junit.Test;
@@ -106,7 +104,7 @@ public class ChromeInkTest {
     // ------------------------------------------------------------------ the coherence rule
 
     /**
-     * A bare window's dark glass tint lies around it, but the status bar's frost is blurrier than
+     * A bare window's dark glass tint lies around it, but the Dock's frost is blurrier than
      * the window's and keeps its own, drawing none of that tint: its ink reads the bright
      * wallpaper as it shows, not the tint. A frost as clear as the window's reads the tint.
      */
@@ -115,16 +113,16 @@ public class ChromeInkTest {
         wallpaper.status = 0xFFEEEEEE;
         surfaces.bareTint = 0xE6101010;
         surfaces.bareTintBlurDp = 10;
-        surfaces.statusBlurRadiusDp = 25;
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        surfaces.dockBlurRadiusDp = 25;
+        ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
         assertEquals("a blurrier bar: dark ink on the bright wallpaper",
             ChromeInk.Polarity.DARK_INK, ink.polarity());
 
-        surfaces.statusBlurRadiusDp = 5;
+        surfaces.dockBlurRadiusDp = 5;
         ChromeInk clear = new ChromeInk(surfaces, blurCache, null);
         clear.backdrops().setSampler(wallpaper);
-        clear.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        clear.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
         assertEquals("a bar as clear as the window: pale ink on its dark tint",
             ChromeInk.Polarity.PALE_INK, clear.polarity());
@@ -137,7 +135,7 @@ public class ChromeInkTest {
      */
     @Test
     public void everyBandTakesTheSameInkPolarity() {
-        OnGlass.Resolution status = ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT,
+        OnGlass.Resolution status = ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT,
             LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
         OnGlass.Resolution az = ink.onGlass(GlassBackdropCache.Band.AZ_STRIP, AZ_RECT,
             LIGHT_INK, NIGHT_INK, OnGlass.TARGET_LARGE_TEXT);
@@ -183,7 +181,7 @@ public class ChromeInkTest {
      */
     @Test
     public void theMarginalStripKeepsItsAnswerOnEitherSideOfItsTarget() {
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
         OnGlass.Resolution measured = ink.onGlass(GlassBackdropCache.Band.AZ_STRIP, AZ_RECT,
             LIGHT_INK, NIGHT_INK, OnGlass.TARGET_LARGE_TEXT);
@@ -213,7 +211,7 @@ public class ChromeInkTest {
      */
     @Test
     public void aRedressDecidesThePolarityAsAFreshChromeWould() {
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
         assertEquals(ChromeInk.Polarity.PALE_INK, ink.polarity());
 
@@ -226,14 +224,14 @@ public class ChromeInkTest {
         assertEquals("nothing is remembered, as at launch", fresh.polarity(), ink.polarity());
 
         wallpaper.status = 0xFFDDDDDD;
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
         fresh.backdrops().setSampler(wallpaper);
-        fresh.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        fresh.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
         assertEquals(fresh.polarity(), ink.polarity());
-        assertEquals(fresh.resolution(GlassBackdropCache.Band.STATUS_BAR).veil,
-            ink.resolution(GlassBackdropCache.Band.STATUS_BAR).veil);
+        assertEquals(fresh.resolution(GlassBackdropCache.Band.DOCK).veil,
+            ink.resolution(GlassBackdropCache.Band.DOCK).veil);
     }
 
     /**
@@ -244,7 +242,7 @@ public class ChromeInkTest {
     public void aLightWallpaperFlipsTheWholeChromeToTheDarkInk() {
         wallpaper.status = 0xFFDDDDDD;
         wallpaper.az = 0xFFDDDDDD;
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
         OnGlass.Resolution az = ink.onGlass(GlassBackdropCache.Band.AZ_STRIP, AZ_RECT,
             LIGHT_INK, NIGHT_INK, OnGlass.TARGET_LARGE_TEXT);
@@ -261,14 +259,14 @@ public class ChromeInkTest {
         int justAbove = 0xFF7C7C7C;
         wallpaper.status = justBelow;
         wallpaper.az = justBelow;
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
         ChromeInk.Polarity settled = ink.polarity();
 
         for (int i = 0; i < 6; i++) {
             wallpaper.status = (i % 2 == 0) ? justAbove : justBelow;
             ink.invalidate();
-            ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+            ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
                 OnGlass.TARGET_BODY_TEXT);
             assertEquals("four RGB units either side of the crossover is not a repaint",
                 settled, ink.polarity());
@@ -285,14 +283,14 @@ public class ChromeInkTest {
     @Test
     public void aBandThatReadsBareGrowsNoVeilLayer() {
         GlassSurfaceFactory glass = new GlassSurfaceFactory(surfaces, ink);
-        glass.surface(0f, 0f, 1f, true, 0, 0f, false, GlassBackdropCache.Band.STATUS_BAR);
-        OnGlass.Resolution resolved = ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT,
+        glass.surface(0f, 0f, 1f, true, 0, 0f, false, GlassBackdropCache.Band.DOCK);
+        OnGlass.Resolution resolved = ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT,
             LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
 
         assertTrue("a dark band takes the pale ink and keeps the user's wallpaper",
             resolved.isBare());
         LayerDrawable drawn = (LayerDrawable) glass.surface(0f, 0f, 1f, true, 0, 0f, false,
-            GlassBackdropCache.Band.STATUS_BAR);
+            GlassBackdropCache.Band.DOCK);
         assertEquals("base and light model only", 2, drawn.getNumberOfLayers());
     }
 
@@ -328,11 +326,11 @@ public class ChromeInkTest {
                 // The order the activity really uses: the surface is dressed by the apply, the
                 // bar's ink is measured after it. The veil must survive that, whichever way round.
                 glass.surface(MID_OPACITY, 0f, 1f, true, 0, 0f, false,
-                    GlassBackdropCache.Band.STATUS_BAR);
-                OnGlass.Resolution band = ink.onGlass(GlassBackdropCache.Band.STATUS_BAR,
+                    GlassBackdropCache.Band.DOCK);
+                OnGlass.Resolution band = ink.onGlass(GlassBackdropCache.Band.DOCK,
                     STATUS_RECT, seed, seed, OnGlass.TARGET_BODY_TEXT);
                 LayerDrawable drawn = (LayerDrawable) glass.surface(MID_OPACITY, 0f, 1f, true, 0,
-                    0f, false, GlassBackdropCache.Band.STATUS_BAR);
+                    0f, false, GlassBackdropCache.Band.DOCK);
 
                 String where = (night ? "dark" : "light") + " mode, "
                     + (paleSeed ? "pale" : "dark") + " seed";
@@ -356,80 +354,6 @@ public class ChromeInkTest {
             .surface(MID_OPACITY, 0f, 1f, true, 0, 0f, false, GlassBackdropCache.Band.DOCK);
 
         assertEquals("base and light model only", 2, drawn.getNumberOfLayers());
-    }
-
-    /**
-     * The three labels the user reported, on the band they were reported on. Dark mode, the bright
-     * warm wallpaper's own status band: they measured 1.73, 1.77 and 1.77 against a 4.5 floor. The
-     * seeds here are the colours that were actually drawn, which is as close to the device's
-     * Material You roles as a fixture can get without the device.
-     */
-    @Test
-    public void theReportedStatsReachTheirFloorOnTheUsersOwnBand() {
-        surfaces.glassBase = NIGHT_BASE;
-        surfaces.accent = WARM_ACCENT;
-        wallpaper.status = MID_WARM_GLASS;
-        GlassSurfaceFactory glass = new GlassSurfaceFactory(surfaces, ink);
-        glass.surface(MID_OPACITY, 0f, 1f, true, 0, 0f, false, GlassBackdropCache.Band.STATUS_BAR);
-
-        // The strip's owner resolves it once, in the hue of its most saturated content.
-        OnGlass.Resolution band = ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT,
-            WARM_INK_NIGHT, WARM_INK_NIGHT, OnGlass.TARGET_BODY_TEXT);
-        LayerDrawable drawn = (LayerDrawable) glass.surface(MID_OPACITY, 0f, 1f, true, 0, 0f, false,
-            GlassBackdropCache.Band.STATUS_BAR);
-
-        int[] seeds = {WARM_INK_NIGHT, 0xFFE4C084, 0xFFE4C06C};   // CPU, RAM, weather as drawn
-        String[] names = {"CPU", "RAM", "weather"};
-        for (int i = 0; i < seeds.length; i++) {
-            int label = ink.inkOn(band, seeds[i], seeds[i], OnGlass.TARGET_BODY_TEXT);
-            int composed = composeDrawnBand(drawn, MID_WARM_GLASS, MID_OPACITY, 0f, 1f, label);
-            assertTrue(names[i] + " reads " + OnGlass.ratio(label, composed) + " as drawn",
-                OnGlass.ratio(label, composed) >= OnGlass.TARGET_BODY_TEXT);
-            assertTrue(names[i] + " stays on the chrome's own side of the band",
-                isPale(label, band.surface) == (ink.polarity() == ChromeInk.Polarity.PALE_INK));
-        }
-    }
-
-    /**
-     * A mid band is where an undirected tone walk is a coin flip: the nearest qualifying tone of a
-     * pale seed is paler, of a dark seed darker, and the two land on opposite sides of one strip of
-     * glass. Three phases had each grown a directed walk of their own before the primitive existed.
-     */
-    @Test
-    public void twoSeedsOnOneMidBandLandOnTheSameSide() {
-        surfaces.glassBase = NIGHT_BASE;
-        surfaces.accent = WARM_ACCENT;
-        wallpaper.status = MID_WARM_GLASS;
-        new GlassSurfaceFactory(surfaces, ink)
-            .surface(MID_OPACITY, 0f, 1f, true, 0, 0f, false, GlassBackdropCache.Band.STATUS_BAR);
-        OnGlass.Resolution band = ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT,
-            WARM_INK_NIGHT, WARM_INK_NIGHT, OnGlass.TARGET_BODY_TEXT);
-        boolean pale = ink.polarity() == ChromeInk.Polarity.PALE_INK;
-
-        int fromPale = ink.inkOn(band, WARM_INK_NIGHT, WARM_INK_NIGHT, OnGlass.TARGET_LARGE_TEXT);
-        int fromDark = ink.inkOn(band, WARM_INK_LIGHT, WARM_INK_LIGHT, OnGlass.TARGET_LARGE_TEXT);
-
-        assertEquals("a pale seed and a dark seed on one band come out on one side",
-            isPale(fromPale, band.surface), isPale(fromDark, band.surface));
-        assertEquals("and that side is the chrome's", pale, isPale(fromPale, band.surface));
-        assertTrue(OnGlass.ratio(fromDark, band.surface) >= OnGlass.TARGET_LARGE_TEXT);
-    }
-
-    /** Content that draws its own wash stands on the wash, and says so. */
-    @Test
-    public void anInkOnAWashIsMeasuredAgainstTheWash() {
-        OnGlass.Resolution band = ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT,
-            LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
-        // A chip's container: the mode's panel colour at a fair alpha, over the band.
-        int ground = OnGlass.opaque(OnGlass.composite(OnGlass.withAlpha(LIGHT_BASE, 200),
-            band.surface));
-
-        int onWash = ink.inkOn(band, ground, LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
-
-        assertTrue("the label clears its floor on what it actually stands on",
-            OnGlass.ratio(onWash, ground) >= OnGlass.TARGET_BODY_TEXT);
-        assertNotEquals("which is not the answer the band alone would have given",
-            onWash, ink.inkOn(band, LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT));
     }
 
     // ------------------------------------------------------------------ the foot
@@ -520,11 +444,11 @@ public class ChromeInkTest {
         // No sampler of its own: ChromeInk's real one, over a fake with no wallpaper frame view.
         ChromeInk bare = new ChromeInk(surfaces, blurCache, null);
 
-        OnGlass.Resolution resolution = bare.onGlass(GlassBackdropCache.Band.STATUS_BAR,
+        OnGlass.Resolution resolution = bare.onGlass(GlassBackdropCache.Band.DOCK,
             STATUS_RECT, LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
 
         assertFalse("nothing was measured", bare.backdrops().hasSample(
-            GlassBackdropCache.Band.STATUS_BAR));
+            GlassBackdropCache.Band.DOCK));
         assertEquals("so the band stands on the mode's nominal glass, as it did before this round",
             OnGlass.opaque(LIGHT_BASE), resolution.surface);
         assertEquals("which is what the cache was told to assume",
@@ -532,9 +456,9 @@ public class ChromeInkTest {
 
         // And it re-asks: a band that read UNREADABLE is not a band that gives up.
         bare.backdrops().setSampler(wallpaper);
-        bare.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        bare.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
-        assertTrue(bare.backdrops().hasSample(GlassBackdropCache.Band.STATUS_BAR));
+        assertTrue(bare.backdrops().hasSample(GlassBackdropCache.Band.DOCK));
     }
 
     // ------------------------------------------------------------------ mode changes
@@ -542,30 +466,16 @@ public class ChromeInkTest {
     /** A palette or light/dark change nobody remembered to report still reaches the ink. */
     @Test
     public void aPaletteChangeInvalidatesWithoutBeingTold() {
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
-        assertTrue(ink.backdrops().hasSample(GlassBackdropCache.Band.STATUS_BAR));
+        assertTrue(ink.backdrops().hasSample(GlassBackdropCache.Band.DOCK));
 
         surfaces.glassBase = 0xFF1C1B1F;   // the app went dark
-        ink.onGlass(GlassBackdropCache.Band.WINDOW_BAR, WINDOW_RECT, LIGHT_INK, NIGHT_INK,
+        ink.onGlass(GlassBackdropCache.Band.KEYBOARD, WINDOW_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
 
         assertEquals("the new mode's glass is what an unmeasured band now assumes",
             0xFF1C1B1F, ink.backdrops().fallbackWallpaper());
-    }
-
-    /** The second ink on a settled band never argues with the first about which way is up. */
-    @Test
-    public void aSecondInkOnTheSameBandKeepsThePolarity() {
-        OnGlass.Resolution status = ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT,
-            LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
-
-        int dots = ink.inkOn(status, LIGHT_INK, NIGHT_INK, OnGlass.TARGET_DECORATION);
-
-        assertTrue("the separator dots clear their own, looser tier",
-            OnGlass.ratio(dots, status.surface) >= OnGlass.TARGET_DECORATION);
-        assertTrue("in the same polarity as the label beside them",
-            isPale(dots, status.surface));
     }
 
     /** The cache and the ink go stale together, on the one callback the blur frames already fire. */
@@ -574,49 +484,14 @@ public class ChromeInkTest {
         ChromeRenderer renderer = new ChromeRenderer(surfaces);
         assertSame(renderer.ink().backdrops(), renderer.ink().backdrops());
         renderer.ink().backdrops().setSampler(wallpaper);
-        renderer.ink().onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK,
+        renderer.ink().onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK,
             NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
-        assertTrue(renderer.ink().backdrops().hasSample(GlassBackdropCache.Band.STATUS_BAR));
+        assertTrue(renderer.ink().backdrops().hasSample(GlassBackdropCache.Band.DOCK));
 
         renderer.blurCache().clear();
 
         assertFalse("a sample outlives the frame it was read from exactly never",
-            renderer.ink().backdrops().hasSample(GlassBackdropCache.Band.STATUS_BAR));
-    }
-
-    // --------------------------------------------- one pane, two bands, one veil
-
-    /**
-     * The regression this round is about. Every piece of the status strip's content — the CPU/RAM
-     * widgets, the weather, the dots, the lens, the sessions chip — is laid out inside the top
-     * pane, whose glass is {@code terminal_window_bar_background}. The band used to be measured on
-     * {@code terminal_status_bar_background} instead, which is the strip that continues that glass
-     * under the system status bar and holds nothing at all: the veil was derived for, and painted
-     * on, a strip nobody stands on.
-     */
-    @Test
-    public void theStatusBandIsMeasuredOnThePaneItsContentStandsOn() {
-        View strip = new View(RuntimeEnvironment.getApplication());
-        strip.layout(0, 0, 1080, 126);                 // the inset strip, on the reporting device
-        View pane = new View(RuntimeEnvironment.getApplication());
-        pane.layout(0, 0, 1080, 288);                  // the pane the widgets are laid out in
-        surfaces.views.put(com.termux.R.id.terminal_status_bar_background, strip);
-        surfaces.views.put(com.termux.R.id.terminal_window_bar_background, pane);
-
-        Rect status = new Rect();
-        Rect window = new Rect();
-        assertTrue(ink.bandRect(GlassBackdropCache.Band.STATUS_BAR, status));
-        assertTrue(ink.bandRect(GlassBackdropCache.Band.WINDOW_BAR, window));
-
-        assertEquals("the status content and the chips stand on one pane, so one rect answers both",
-            window, status);
-        assertEquals("and it is the pane's height, not the system inset's", 288, status.height());
-
-        // And the strip is not consulted at all: it can go away without moving the answer.
-        surfaces.views.remove(com.termux.R.id.terminal_status_bar_background);
-        Rect again = new Rect();
-        assertTrue(ink.bandRect(GlassBackdropCache.Band.STATUS_BAR, again));
-        assertEquals(window, again);
+            renderer.ink().backdrops().hasSample(GlassBackdropCache.Band.DOCK));
     }
 
     // ------------------------------------------------------------------ helpers
@@ -642,7 +517,7 @@ public class ChromeInkTest {
         ChromeInk alone = new ChromeInk(surfaces, blurCache, null);
         alone.backdrops().setSampler(wallpaper);
         new GlassSurfaceFactory(surfaces, alone).surface(MID_OPACITY, 0.3f, 1f, true, 0, 0f, false,
-            GlassBackdropCache.Band.WINDOW_BAR);
+            GlassBackdropCache.Band.KEYBOARD);
         return alone.onGlass(band, WINDOW_RECT, seed, seed, OnGlass.TARGET_BODY_TEXT).veil;
     }
 
@@ -691,46 +566,6 @@ public class ChromeInkTest {
         return worstSurface;
     }
 
-    /**
-     * Every chrome pass asks the bar's ink questions again, several times a page change. The
-     * answer depends on the question alone, so a remembered one must be exactly what the walk
-     * would give, and asking again must not grow the memory.
-     */
-    @Test
-    public void aRememberedInkIsTheInkTheWalkGives() {
-        OnGlass.Resolution band = ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT,
-            LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
-        boolean pale = ink.polarity() == ChromeInk.Polarity.PALE_INK;
-        int[] grounds = {band.surface, 0xFF202020, 0xFFE0E0E0, 0xFF3355AA};
-        double[] targets = {OnGlass.TARGET_BODY_TEXT, OnGlass.TARGET_LARGE_TEXT,
-            OnGlass.TARGET_DECORATION};
-        for (int round = 0; round < 2; round++) {
-            for (int ground : grounds) {
-                for (double target : targets) {
-                    int opaque = OnGlass.opaque(ground);
-                    int preferred = pale ? NIGHT_INK : LIGHT_INK;
-                    int walked = OnGlass.inkOnBand(band, opaque, preferred, preferred, target, pale);
-                    if (OnGlass.ratio(walked, opaque) < target)
-                        walked = OnGlass.inkOnBand(band, opaque, LIGHT_INK, NIGHT_INK, target, null);
-                    assertEquals(walked, ink.inkOn(band, ground, LIGHT_INK, NIGHT_INK, target));
-                }
-            }
-        }
-        assertEquals("the second round asked nothing new",
-            grounds.length * targets.length, ink.inkAnswerCountForTests());
-    }
-
-    @Test
-    public void theInkMemoryStaysBounded() {
-        OnGlass.Resolution band = ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT,
-            LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
-        for (int i = 0; i < ChromeInk.MAX_INK_ANSWERS * 3; i++) {
-            ink.inkOn(band, 0xFF000000 | (i * 2654435), LIGHT_INK, NIGHT_INK,
-                OnGlass.TARGET_BODY_TEXT);
-        }
-        assertTrue(ink.inkAnswerCountForTests() <= ChromeInk.MAX_INK_ANSWERS);
-    }
-
     /** Grey value of a vertical gradient, 0 at y 0 to 200 at y 100. */
     private static int gradientMean(int top, int bottom) {
         int mid = (top + bottom) / 2 * 2;
@@ -767,7 +602,7 @@ public class ChromeInkTest {
     public void aCrossingCastsNoVote() {
         com.termux.app.glass.LegibilityStore store = new com.termux.app.glass.LegibilityStore();
         ink.attachLegibility(store);
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
         assertEquals(ChromeInk.Polarity.PALE_INK, ink.polarity());
 
@@ -775,7 +610,7 @@ public class ChromeInkTest {
         wallpaper.other = 0xFFDDDDDD;
         Rect moved = new Rect(0, 400, 1080, 500);
         for (int i = 0; i < 3; i++) {
-            ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, moved, LIGHT_INK, NIGHT_INK,
+            ink.onGlass(GlassBackdropCache.Band.DOCK, moved, LIGHT_INK, NIGHT_INK,
                 OnGlass.TARGET_BODY_TEXT);
             moved = new Rect(0, 400 + i + 1, 1080, 500);
         }
@@ -783,7 +618,7 @@ public class ChromeInkTest {
             ink.polarity());
 
         store.endCrossing();
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, new Rect(0, 600, 1080, 700), LIGHT_INK,
+        ink.onGlass(GlassBackdropCache.Band.DOCK, new Rect(0, 600, 1080, 700), LIGHT_INK,
             NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
         assertEquals("at rest the vote counts as before", ChromeInk.Polarity.DARK_INK,
             ink.polarity());
@@ -802,14 +637,14 @@ public class ChromeInkTest {
                 return STATUS_GLASS;
             }
         });
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+        ink.onGlass(GlassBackdropCache.Band.DOCK, STATUS_RECT, LIGHT_INK, NIGHT_INK,
             OnGlass.TARGET_BODY_TEXT);
         int atRest = reads[0];
         assertTrue(atRest > 0);
 
         store.beginCrossing();
         for (int i = 0; i < 4; i++) {
-            ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, new Rect(0, 300 + i, 1080, 400),
+            ink.onGlass(GlassBackdropCache.Band.DOCK, new Rect(0, 300 + i, 1080, 400),
                 LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
             ink.onGlass(GlassBackdropCache.Band.AZ_STRIP, AZ_RECT, LIGHT_INK, NIGHT_INK,
                 OnGlass.TARGET_LARGE_TEXT);
@@ -827,7 +662,7 @@ public class ChromeInkTest {
     private void voteStatus(boolean onHome, int glass) {
         ink.setFrontHome(() -> onHome);
         wallpaper.other = glass;
-        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, new Rect(0, 1000 + homeRects++, 1080, 1100),
+        ink.onGlass(GlassBackdropCache.Band.DOCK, new Rect(0, 1000 + homeRects++, 1080, 1100),
             LIGHT_INK, NIGHT_INK, OnGlass.TARGET_BODY_TEXT);
     }
 

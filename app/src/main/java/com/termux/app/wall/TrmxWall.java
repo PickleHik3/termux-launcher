@@ -19,17 +19,6 @@ public final class TrmxWall {
 
     private TrmxWall() {}
 
-    /**
-     * Settings › Home › Page indicator as the Home grid wears it: under Trmx always off,
-     * never v1's choice.
-     */
-    @androidx.annotation.NonNull
-    public static com.termux.app.launcher.home.HomePageIndicator indicator(
-            @androidx.annotation.NonNull com.termux.app.launcher.home.HomePageIndicator chosen,
-            boolean trmx) {
-        return trmx ? com.termux.app.launcher.home.HomePageIndicator.OFF : chosen;
-    }
-
     /** Whether the wall lays out a page of {@code kind}: under Trmx only Home's (the AI page off). */
     public static boolean laysOut(@Nullable PageKind kind, boolean trmx) {
         return laysOut(kind, trmx, false);

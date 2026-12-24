@@ -34,7 +34,6 @@
     <string name="editor_st_row_order">Ordre de la barre d’état</string>
     <string name="editor_reorder_up">Déplacer vers le haut</string>
     <string name="editor_reorder_down">Décaler vers le bas</string>
-    <string name="editor_st_notifications_indicator_description">Notifications en attente</string>
     <string name="editor_st_trail_off">Désactivé</string>
     <string name="editor_st_trail_default">Par défaut</string>
     <string name="editor_st_trail_motion">Mouvement</string>

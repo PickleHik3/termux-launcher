@@ -44,7 +44,7 @@ public class KeyboardLaidOutParityTest {
         StackLayout.Result r = f.settle(page, true, floating);
         StackGeometry g = new StackGeometry();
         int kb = f.keyboardLaidOutPx();
-        int rows = PlaceChromeTravel.dockRowsLaidOutPx(r.stackHeightPx, kb, r.statusBandPx);
+        int rows = PlaceChromeTravel.dockRowsLaidOutPx(r.stackHeightPx, kb);
         g.displayWidthPx = f.widthPx;
         g.displayHeightPx = f.heightPx;
         g.containerWidthPx = f.widthPx;

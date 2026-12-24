@@ -34,7 +34,6 @@
     <string name="editor_st_row_order">Reihenfolge der Statusleiste</string>
     <string name="editor_reorder_up">Nach oben</string>
     <string name="editor_reorder_down">Nach unten</string>
-    <string name="editor_st_notifications_indicator_description">Benachrichtigungen warten</string>
     <string name="editor_st_trail_off">Aus</string>
     <string name="editor_st_trail_default">Standard</string>
     <string name="editor_st_trail_motion">Bewegung</string>

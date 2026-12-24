@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.PointF;
 import android.view.KeyEvent;
 import android.view.View;
-import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -99,9 +98,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     /** Pins a size on the focused pane; false when there is no pane controller to pin it on. */
     boolean setActivePaneFontSize(int size);
-
-    /** Whether the focused pane is at the Compact size the font toggle gave it. */
-    boolean activePaneCompact();
 
     /** The font toggle on the focused pane; false when there is no pane to toggle. */
     boolean toggleActivePaneCompact(int compactSize);
@@ -384,8 +380,8 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Marks output activity on a shell, which is tmux's monitor-activity. */
     void noteShellActivity(@Nullable TerminalSession session);
 
-    /** Asks for one coalesced repaint of the window chips, without counting anything as activity. */
-    default void scheduleWindowBarRefresh() {}
+    /** Asks for one coalesced repaint of the pane headers, without counting anything as activity. */
+    default void scheduleHeaderRefresh() {}
 
     /** Marks a shell as wanting attention, e.g. after a bell. */
     void noteShellAttention(@NonNull TerminalSession session);
@@ -441,7 +437,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Rebuilds the visible session list from the live session/window/pane topology. */
     void rebuildDrawerSessions();
 
-    /** Tells the window bar and the sessions browser their rows changed. */
+    /** Tells the sessions browser its rows changed. */
     void notifySessionListUpdated();
 
     /** Shows the session's tab and focuses the pane displaying it. */

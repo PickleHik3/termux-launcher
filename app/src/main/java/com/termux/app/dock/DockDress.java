@@ -281,7 +281,6 @@ final class DockDress {
         boolean drawerTile = mHost.hasPreferences() && mHost.arrangementOf(rowsPage).drawerTile();
         return new com.termux.app.dock.CommitDockDress.Inputs(mHost.lastWallPage(), rowsPage,
             committedDockDesign(), mHost.committedSearchField(), drawerTile, mHost.arrangementRevision(),
-            mHost.isStatusBarCompact(), mHost.statusBarEdge(),
             mHost.isInAppKeyboardVisible(), mHost.halfRedressCount());
     }
 

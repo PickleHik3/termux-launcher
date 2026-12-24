@@ -174,12 +174,6 @@ public final class PlaceLayoutStore {
      */
     private static final String KEY_STATUS_EDGE = LayoutsJson.STATUS_EDGE;
 
-    /**
-     * Where the bar has never been rested in landscape, it rests compact: it is the orientation
-     * with the least height and the most of it already spoken for. A default, never a write.
-     */
-    private static final boolean LANDSCAPE_RESTS_COMPACT = true;
-
     private static final String KEY_KEYBOARD_OPEN = "keyboard_open";
     /**
      * The Home layout's keyboard element, one value for both orientations like the Terminal's:
@@ -1744,30 +1738,6 @@ public final class PlaceLayoutStore {
     }
 
     // ---------------------------------------------------------------- memory
-
-    /**
-     * Whether the status bar was left compact, in this orientation. Per orientation rather than
-     * once: the bar costs height off the short axis, and a screen turned on its side has a third of
-     * the height it had — expanding the bar where there is room for it is not a decision about the
-     * screen where there is not. Every place shares it, like the rest of the arrangement.
-     *
-     * <p>An orientation nobody has ever rested the bar in answers with a default, and only with a
-     * default: landscape rests compact, portrait keeps the state the launcher's one bar always
-     * read. Nothing writes either of them — the store has no way to tell a pinned default from a
-     * choice afterwards, so a default that was written is a choice the user can never be given
-     * back.
-     */
-    public boolean isStatusCompact(@NonNull PlaceOrientation orientation) {
-        // The bar's rest belongs to each kind (ADR 0018 §4, ADR 0020 §6).
-        String key = variantKey(orientation, KEY_STATUS_COMPACT);
-        if (mStore != null && mStore.contains(key)) return mStore.getBoolean(key, false);
-        return orientation == PlaceOrientation.LANDSCAPE
-            ? LANDSCAPE_RESTS_COMPACT : mPreferences.isTopPaneClockCollapsed();
-    }
-
-    public void setStatusCompact(@NonNull PlaceOrientation orientation, boolean compact) {
-        writeBoolean(variantKey(orientation, KEY_STATUS_COMPACT), compact);
-    }
 
     /**
      * Whether the place was left with the keyboard up, which is what it comes back with. This is

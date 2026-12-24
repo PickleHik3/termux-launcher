@@ -659,20 +659,14 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
         out.set(mFrameRect);
     }
 
-    public int frameRectWidth() {
+    @androidx.annotation.VisibleForTesting
+    int frameRectWidth() {
         return mFrameRect.width();
     }
 
-    public int frameRectHeight() {
+    @androidx.annotation.VisibleForTesting
+    int frameRectHeight() {
         return mFrameRect.height();
-    }
-
-    public int frameRectLeft() {
-        return mFrameRect.left;
-    }
-
-    public int frameRectTop() {
-        return mFrameRect.top;
     }
 
     /**

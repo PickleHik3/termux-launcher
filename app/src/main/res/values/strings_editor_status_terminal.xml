@@ -49,7 +49,6 @@
     <!-- A reorderable line's actions for a screen reader. -->
     <string name="editor_reorder_up">Move up</string>
     <string name="editor_reorder_down">Move down</string>
-    <string name="editor_st_notifications_indicator_description">Notifications waiting</string>
 
     <!-- Terminal card -->
     <string name="editor_st_section_cursor_trail">Cursor trail</string>

@@ -87,7 +87,7 @@ public class WindowLayoutTest {
         assertEquals(Arrays.asList("wallpaper_backdrop", "ground_frost", "ground_strip",
             "docked_frame_glass", "terminal_status_bar_background"),
             ids(children(byId(container, "window_layer_ground"))));
-        assertEquals(Arrays.asList("page_switch_layer"),
+        assertEquals("the chrome's own views are put in from code", Arrays.asList(),
             ids(children(byId(container, "window_layer_chrome"))));
         assertEquals(Arrays.asList("app_drawer_host", "command_palette_host", "terminal_sheet_host",
             "terminal_rename_chip_host"), ids(children(byId(container, "window_layer_sheets"))));

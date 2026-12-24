@@ -1,6 +1,5 @@
 package com.termux.app.place;
 
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -121,10 +120,8 @@ public class CrossingTest {
 
     // ---- The adapter, recorded ----
 
-    private static final class Moves implements Crossing.Stack, Crossing.Bar, Crossing.Cover,
-            Crossing.Keyboard {
+    private static final class Moves implements Crossing.Stack, Crossing.Cover, Crossing.Keyboard {
         float dockPx = Float.NaN, keyboardPx = Float.NaN, sinkPx = Float.NaN;
-        float statusAlpha = Float.NaN, barX = Float.NaN;
         int coverPx = -1;
         int covers;
         final List<PageKind> preRolls = new ArrayList<>();
@@ -134,10 +131,6 @@ public class CrossingTest {
             keyboardPx = keyboard;
         }
         @Override public void sink(float px) { sinkPx = px; }
-        @Override public void alpha(float status) {
-            statusAlpha = status;
-        }
-        @Override public void rideX(float px) { barX = px; }
         @Override public void cover(int px) {
             coverPx = px;
             covers++;
@@ -151,7 +144,7 @@ public class CrossingTest {
 
     private static final class Drive {
         final Moves moves = new Moves();
-        final Crossing crossing = new Crossing(moves, moves, moves, moves);
+        final Crossing crossing = new Crossing(moves, moves, moves);
         final PageKind committed;
         final SeamCrossing.Endpoint here, there;
         final PlaceChromeTravel.States states;
@@ -309,14 +302,12 @@ public class CrossingTest {
             assertTrue(landing.keyboardPreRolled());
             assertTrue(landing.contentPreRolled());
             assertFalse(landing.storeMoved());
-            // In the one step: the cover off the window in front, the stack, its rows and the bar
-            // back at rest.
+            // In the one step: the cover off the window in front, the stack and its rows back at
+            // rest.
             assertEquals(0, moves.coverPx);
             assertEquals(0f, moves.dockPx, 0f);
             assertEquals(0f, moves.keyboardPx, 0f);
             assertEquals(0f, moves.sinkPx, 0f);
-            assertEquals(1f, moves.statusAlpha, 0f);
-            assertEquals(0f, moves.barX, 0f);
             assertNull(crossing.heldRest(PageRef.HOME));
             assertNull(crossing.heldRest(PageRef.TERMINAL));
             assertNull(crossing.heldArrangement(PageRef.HOME));
@@ -335,7 +326,7 @@ public class CrossingTest {
     @Test
     public void aKeyboardSwipeLetsTheHoldGoInOneStep() {
         Moves moves = new Moves();
-        Crossing crossing = new Crossing(moves, moves, moves, moves);
+        Crossing crossing = new Crossing(moves, moves, moves);
         crossing.preRollKeyboard(PageKind.TERMINAL, 500);
         crossing.heldOverlap(200);
         // The swipe's frame goes through the crossing: the stack, all of it the keyboard's, and
@@ -364,7 +355,6 @@ public class CrossingTest {
         Crossing.Landing released = drive.crossing.releaseHold();
         assertFalse(released.seam().laidOut());
         assertFalse(released.seam().bandsMoved());
-        assertFalse(released.seam().barTravelled());
         assertFalse(released.seam().redressesBack(PageKind.HOME));
         assertFalse(released.storeMoved());
     }
@@ -377,7 +367,7 @@ public class CrossingTest {
     @Test
     public void aCrossingLeavesNothingOfTheRoomToPutBackAtTheLanding() {
         Moves moves = new Moves();
-        Crossing crossing = new Crossing(moves, moves, moves, moves);
+        Crossing crossing = new Crossing(moves, moves, moves);
         assertFalse(crossing.holdsContent());
         crossing.land(PageRef.of(PageKind.TERMINAL), REVISION);
         crossing.end();
@@ -388,7 +378,7 @@ public class CrossingTest {
     @Test
     public void theCoverIsOnlyEverAppliedUnderAHold() {
         Moves moves = new Moves();
-        Crossing crossing = new Crossing(moves, moves, moves, moves);
+        Crossing crossing = new Crossing(moves, moves, moves);
         crossing.heldOverlap(200);
         crossing.coverAt(0f);
         assertEquals(-1, moves.coverPx);
@@ -463,7 +453,7 @@ public class CrossingTest {
         assertSame(SeamTravel.DockPlan.NONE, SeamTravel.dockPlan(HOME, HOME_WITH_INDEX));
         assertTrue(SeamCrossing.crosses(here, there));
         Moves moves = new Moves();
-        Crossing crossing = new Crossing(moves, moves, moves, moves);
+        Crossing crossing = new Crossing(moves, moves, moves);
         Rest home = new Rest(false, false, true);
         crossing.begin(here, there, SeamCrossing.Stage.of(true), rest2,
             rest3, REVISION);

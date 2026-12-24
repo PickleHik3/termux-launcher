@@ -222,26 +222,15 @@ public final class CrossingPath {
 
     /**
      * The status bar's verb: shown at both ends on one edge, in one place on it, in one outline,
-     * it STAYs (one slab, its content crossfading where the two ends' content differs,
-     * {@link #statusCrossfades}); shown at one end only, or on another edge or slot, or in another
-     * outline, it RIDEs with the page that wears it (decision Q3); shown at neither, NONE. The one
-     * answer {@code SeamCrossing} (whether the bar stands still) and {@code TopStackScene} (whether
-     * the slab is shared) both read. Symmetric.
+     * it STAYs (one slab); shown at one end only, or on another edge or slot, or in another
+     * outline, it RIDEs with the page that wears it (decision Q3); shown at neither, NONE.
+     * {@code SeamCrossing} reads it. Symmetric.
      */
     @NonNull
     public static Verb status(boolean fromShown, boolean toShown, boolean samePlace,
                               boolean sameOutline) {
         if (!fromShown && !toShown) return Verb.NONE;
         return fromShown && toShown && samePlace && sameOutline ? Verb.STAY : Verb.RIDE;
-    }
-
-    /**
-     * Whether a bar that STAYs crossfades its content: the two ends draw it in different looks or
-     * with different chips. Equal content shows no fade.
-     */
-    public static boolean statusCrossfades(@NonNull Verb verb, int fromLookId, int toLookId,
-                                           boolean fromChips, boolean toChips) {
-        return verb == Verb.STAY && (fromLookId != toLookId || fromChips != toChips);
     }
 
     // ---- The keyboard ----------------------------------------------------------------------

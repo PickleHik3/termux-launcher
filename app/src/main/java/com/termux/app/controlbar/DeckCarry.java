@@ -337,10 +337,6 @@ final class DeckCarry implements DockFolderDeck {
             return moved;
         }
 
-        @Override public boolean targetBand(@NonNull Rect outOnScreen) {
-            return mHost.dropTargetBand(outOnScreen);
-        }
-
         @Nullable @Override public TerminalDress.Source targetDress() {
             return mHost.dropTargetDress();
         }

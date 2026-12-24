@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.content.res.Configuration;
 import android.os.Build;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -20,7 +19,6 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.chrome.wallpaper.LiveWallpaperApplier;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -421,9 +419,9 @@ public final class SceneController implements LatencyProbe.CommitListener {
     public void onBell(@Nullable TerminalView pane) {}
 
     /**
-     * The window in front of the Dock's windows (its id, or the display's app), on every refresh
-     * of them. A change of window (sliding to the next, or a tap on its chip) wakes the scene
-     * (ADR 0066); a refresh that only renames its chip, as a running command does, does not.
+     * The window in focus on the Workspace in front (its id; null on Home), told again whenever it
+     * may have changed. Another window than the last wakes the scene (ADR 0066); the same one told
+     * again, as a running command causes, does not.
      */
     public void onFocusedWindow(@Nullable Object window) {
         Object was = mFocusedWindow;

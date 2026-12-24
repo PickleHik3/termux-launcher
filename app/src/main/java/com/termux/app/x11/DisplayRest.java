@@ -23,7 +23,7 @@ public final class DisplayRest {
         boolean touchpadFrame = in.mouseMode && in.displayRunning && in.inAppKeyboard;
         boolean keyboardUp = !in.overviewPreviewing && in.keyboardRemembered && !in.minimal
             && !(systemIme && !touchpadFrame);
-        return new Rest(keyboardUp, PageKind.DISPLAY, systemIme, in.barShown, true,
+        return new Rest(keyboardUp, PageKind.DISPLAY, systemIme,
             PageKind.TERMINAL);
     }
 }

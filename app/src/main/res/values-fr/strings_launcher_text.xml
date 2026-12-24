@@ -38,21 +38,6 @@
     </plurals>
     <string name="service_notification_working">Garde vos programmes en marche</string>
     <string name="service_notification_wake_lock">(wake lock actif)</string>
-    <plurals name="stats_card_cores">
-        <item quantity="one">%1$d cœur</item>
-        <item quantity="many">%1$d cœurs</item>
-        <item quantity="other">%1$d cœurs</item>
-    </plurals>
-    <string name="stats_card_load">charge %1$s</string>
-    <string name="stats_card_stale">périmé</string>
-    <string name="stats_card_memory">Mémoire</string>
-    <string name="stats_card_processes">Processus</string>
-    <string name="stats_card_used">UTILISÉE</string>
-    <string name="stats_card_available">DISPONIBLE</string>
-    <string name="stats_card_cache">CACHE</string>
-    <string name="stats_card_swap">SWAP</string>
-    <string name="stats_card_swap_off">désactivé</string>
-    <string name="stats_card_unavailable">indisponible</string>
     <string name="video_import_too_large">Ce fichier dépasse 150 Mo.</string>
     <string name="video_import_no_folder">Impossible de créer le dossier vidéo.</string>
     <string name="video_import_not_opened">Impossible d’ouvrir ce fichier.</string>
@@ -72,7 +57,6 @@
     <string name="weather_condition_snow_showers">Averses de neige</string>
     <string name="weather_condition_thunderstorm">Orage</string>
     <string name="weather_condition_thunderstorm_hail">Orage avec grêle</string>
-    <string name="weather_condition_night">%1$s, nuit</string>
     <string name="extra_key_label_copy">Copier</string>
     <string name="extra_key_label_paste">Coller</string>
     <string name="extra_key_label_cut">Couper</string>
@@ -102,7 +86,6 @@
     <string name="leader_not_a_key">« %1$s » n’est pas une touche utilisable dans un Leader.</string>
     <string name="termux_ai_status_kept_warm">Gardé prêt pendant %1$s</string>
     <string name="termux_ai_status_unloads_in">Déchargement dans %1$s</string>
-    <string name="clock_face_a11y">%1$s, %2$s, horloge %3$s</string>
     <string name="trmx_free_assistant_note_groq">Rapide, avec quelques centaines de requêtes par jour.</string>
     <string name="trmx_free_assistant_note_openrouter">Environ 50 requêtes gratuites par jour.</string>
     <string name="trmx_free_assistant_note_nvidia">Des modèles puissants. L’inscription demande un numéro de téléphone accepté.</string>
@@ -123,9 +106,4 @@
     <string name="video_variant_none">Aucune vidéo enregistrée.</string>
     <string name="video_variant_no_original">La vidéo d’origine n’existe plus.</string>
     <string name="video_variant_failed">Impossible de préparer la version à %1$d ips.</string>
-    <string name="window_tab_spoken">%1$s dans %2$s</string>
-    <string name="window_tab_spoken_editing">%1$s modifie %2$s</string>
-    <string name="window_tab_spoken_terminal">terminal</string>
-    <string name="window_tab_spoken_number">fenêtre %1$d</string>
-    <string name="stats_card_app">APPLI</string>
 </resources>

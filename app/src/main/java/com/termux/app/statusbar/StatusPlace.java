@@ -28,8 +28,4 @@ public enum StatusPlace {
         return DEFAULT;
     }
 
-    /** Whether the status bar is the thin row in the top pane rather than its own strip. */
-    public boolean inPane() {
-        return this == PANE;
-    }
 }

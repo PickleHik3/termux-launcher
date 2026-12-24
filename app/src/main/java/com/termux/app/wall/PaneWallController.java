@@ -160,11 +160,6 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mKeyboardSwipe = swipe == null ? WallKeyboardSwipe.NONE : swipe;
     }
 
-    /** The status bar fold's seam. */
-    public void setStatusFold(@Nullable WallStatusFold fold) {
-        mStatusFold = fold == null ? WallStatusFold.NONE : fold;
-    }
-
     /** The wall's pose; written only by this controller. */
     @NonNull public WallPose pose() { return mPose; }
 
@@ -553,8 +548,6 @@ public final class PaneWallController implements PaneWallLayout.Listener {
                 mPages == null ? com.termux.app.page.PageHost.NONE : mPages.host()), mAssistantStage);
             View view = mAssistant.view();
             if (view instanceof DressedPage) ((DressedPage) view).applyStyle(mStyle);
-            if (view instanceof com.termux.app.terminal.PaneContentFrame)
-                ((com.termux.app.terminal.PaneContentFrame) view).setStatusRowPx(mStatusRowPx);
         }
         mWall.bind(PageKind.ASSISTANT, id);
         mAssistant.register(mPages, id);
@@ -1071,45 +1064,11 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     @NonNull
     com.termux.app.x11.X11PaneFrame attachDisplayWindow(@NonNull com.termux.app.x11.X11PaneFrame frame) {
         if (mDisplayWindow != null) return mDisplayWindow;
-        frame.setStatusRowPx(mStatusRowPx);
         mWall.addView(frame);
         mDisplayWindow = frame;
         mWall.setPageView(PageKind.DISPLAY, frame);
         applyStyle(mStyle);
         return frame;
-    }
-
-    /** The room the Assistant's card and the Display's window hold for the status row. */
-    private int mStatusRowPx;
-
-    /**
-     * Holds {@code px} at the top of the Assistant's card and the Display's window for the status
-     * row (PaneRowPolicy.pageRoomPx, the room the Terminal's top pane holds; 0 when the strip
-     * stands), now and for either page built later, and stands the Assistant's card where the
-     * Terminal's top pane stands while it does. Each compares first: a layout only on a change.
-     */
-    public void setStatusRowPx(int px) {
-        int room = Math.max(0, px);
-        mStatusRowPx = room;
-        mWall.setStatusRowPx(room);
-        // A frame lent to a tiling window holds no status row.
-        if (mDisplayWindow != null && mDisplayWindow.getParent() == mWall) mDisplayWindow.setStatusRowPx(room);
-        View assistant = mAssistant.view();
-        if (assistant instanceof com.termux.app.terminal.PaneContentFrame)
-            ((com.termux.app.terminal.PaneContentFrame) assistant).setStatusRowPx(room);
-    }
-
-    /**
-     * The frame the status row lies in on the wall's own pages: the Assistant's card, the
-     * Display's window; null for any other kind and while the page has no view.
-     */
-    @Nullable
-    public com.termux.app.terminal.PaneContentFrame statusRowFrame(@NonNull PageKind page) {
-        if (page == PageKind.DISPLAY) return mDisplayWindow;
-        View assistant = mAssistant.view();
-        if (page == PageKind.ASSISTANT && assistant instanceof com.termux.app.terminal.PaneContentFrame)
-            return (com.termux.app.terminal.PaneContentFrame) assistant;
-        return null;
     }
 
     @Nullable
@@ -1144,7 +1103,6 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         if (frame.getParent() == mWall) {
             mWall.setPageView(PageKind.DISPLAY, null);
             mWall.removeView(frame);
-            frame.setStatusRowPx(0);
         }
         // The wall parks a page it is not showing (GONE when the row has no Display cell, as
         // on the tiling desktop; INVISIBLE and slid a width out when it is off screen). Its

@@ -31,7 +31,7 @@ public final class HomeDropTargets {
     static final int GLYPH_GAP_DP = 8;
     static final int GLYPH_DP = 18;
     /** How far below the system bar the band reaches when there is no status chrome along the top. */
-    static final int FALLBACK_BAND_DP = 56;
+    static final int BAND_DP = 56;
 
     /** A rectangle on screen; Android's own would need a device to be tested. */
     public static final class Box {
@@ -95,13 +95,13 @@ public final class HomeDropTargets {
     }
 
     /**
-     * The band when there is no status chrome along the top to put the targets in: the system
-     * bar's inset and {@link #FALLBACK_BAND_DP} under it, across the window.
+     * The band the targets stand in: the system bar's inset and {@link #BAND_DP} under it, across
+     * the window.
      */
     @NonNull
-    public static Box fallbackBand(int windowLeft, int windowTop, int windowWidth, int insetTopPx,
+    public static Box topBand(int windowLeft, int windowTop, int windowWidth, int insetTopPx,
                                    float density) {
-        int bottom = windowTop + Math.max(0, insetTopPx) + Math.round(FALLBACK_BAND_DP * density);
+        int bottom = windowTop + Math.max(0, insetTopPx) + Math.round(BAND_DP * density);
         return new Box(windowLeft, windowTop, windowLeft + windowWidth, bottom);
     }
 

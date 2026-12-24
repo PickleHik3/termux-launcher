@@ -2,9 +2,6 @@ package com.termux.app.place;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -20,7 +17,6 @@ import androidx.annotation.NonNull;
 
 import com.termux.R;
 import com.termux.app.chrome.ChromeRenderer;
-import com.termux.app.chrome.Dress;
 import com.termux.app.chrome.DressResolver;
 import com.termux.app.chrome.TestChromeRenderers;
 import com.termux.app.dock.DockGeometry;
@@ -116,10 +112,8 @@ public class CrossingControllerTest {
 
     // ---- The adapter, recorded ----
 
-    private static final class Moves implements Crossing.Stack, Crossing.Bar, Crossing.Cover,
-            Crossing.Keyboard {
+    private static final class Moves implements Crossing.Stack, Crossing.Cover, Crossing.Keyboard {
         float dockPx = Float.NaN, keyboardPx = Float.NaN, sinkPx = Float.NaN;
-        float statusAlpha = Float.NaN, barX = Float.NaN, slide = Float.NaN;
         int coverPx = -1;
         int folds, covers;
         final List<PageKind> preRolls = new ArrayList<>();
@@ -132,11 +126,6 @@ public class CrossingControllerTest {
             writes++;
         }
         @Override public void sink(float px) { sinkPx = px; writes++; }
-        @Override public void alpha(float status) {
-            statusAlpha = status;
-            writes++;
-        }
-        @Override public void rideX(float px) { barX = px; writes++; }
         @Override public void cover(int px) { coverPx = px; covers++; writes++; }
         @Override public void preRoll(@NonNull PageKind target) {
             preRolls.add(target);
@@ -349,7 +338,7 @@ public class CrossingControllerTest {
         wall = wallCtl.wall();
 
         moves = new Moves();
-        crossing = new Crossing(moves, moves, moves, moves);
+        crossing = new Crossing(moves, moves, moves);
         host = new FakeHost();
         // The stack the travel reads its height from: 200 px of rows over a 20 px margin.
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
@@ -422,22 +411,19 @@ public class CrossingControllerTest {
         assertTrue("the crossing began", crossing.crossing());
         assertEquals(to, crossing.seam().other());
         assertEquals(1, host.count("flushLandingRestyle"));
-        assertEquals(1, host.count("beginTopBandFade"));
         assertTrue("the two halves' docks differ", restRowsPx(CrossingTest.restOf(from))
             != restRowsPx(CrossingTest.restOf(to)));
 
-        // A few frames: the stack's sink and the status alpha only go one way.
+        // A few frames: the stack's sink only goes one way.
         float lastTranslation = moves.dockPx;
         for (float f = 0.1f; f <= 0.91f; f += 0.1f) {
             drag(sign * f * WIDTH);
             assertTrue(crossing.crossing());
-            assertEquals(1, host.count("beginTopBandFade"));
+            assertEquals(1, host.count("flushLandingRestyle"));
             // The stack is only ever taken down or faded out on the way, never back up.
             assertTrue("stack translation grows or holds at " + f + ": " + lastTranslation
                 + " -> " + moves.dockPx, moves.dockPx >= lastTranslation - 0.001f);
             lastTranslation = moves.dockPx;
-            assertTrue("status alpha " + moves.statusAlpha,
-                moves.statusAlpha >= 0f && moves.statusAlpha <= 1f);
         }
         drag(sign * WIDTH);
 
@@ -450,7 +436,6 @@ public class CrossingControllerTest {
         assertFalse(crossing.crossing());
         assertTrue("nothing of the crossing is held", crossing.idle());
         assertEquals(0f, moves.dockPx, 0f);
-        assertEquals(1f, moves.statusAlpha, 0f);
 
         // The rest frame after it writes nothing.
         int effects = host.effects.size();
@@ -512,7 +497,6 @@ public class CrossingControllerTest {
         drag(-500f);
         drag(-300f);
         drag(-100f);
-        assertEquals(1, host.count("beginTopBandFade"));
         assertEquals(1, host.count("flushLandingRestyle"));
         // Back at the start, the finger still down: the row stands the committed rest.
         drag(0f);
@@ -547,30 +531,25 @@ public class CrossingControllerTest {
         int layouts = host.count("syncPlaceLayout");
         int restyles = host.count("restyleDockSurface");
         int preRollKeyboard = host.count("preRollTravelKeyboard");
-        int begins = host.count("beginTopBandFade")
-            + host.count("beginTravelHold") + host.count("flushLandingRestyle");
+        int begins = host.count("beginTravelHold") + host.count("flushLandingRestyle");
         int geometry = host.count("geometryRequestNow");
         int writes = moves.writes;
-        float dock = moves.dockPx, sink = moves.sinkPx, status = moves.statusAlpha,
-            slide = moves.slide;
+        float dock = moves.dockPx, sink = moves.sinkPx;
 
         controller.syncChromeTravel(offset);
 
         assertEquals(layouts, host.count("syncPlaceLayout"));
         assertEquals(restyles, host.count("restyleDockSurface"));
         assertEquals(preRollKeyboard, host.count("preRollTravelKeyboard"));
-        assertEquals(begins, host.count("beginTopBandFade")
-            + host.count("beginTravelHold") + host.count("flushLandingRestyle"));
+        assertEquals(begins, host.count("beginTravelHold") + host.count("flushLandingRestyle"));
         assertEquals("no geometry pass requested again", geometry,
             host.count("geometryRequestNow"));
         assertTrue(moves.preRolls.isEmpty());
         // Observed: the repeat is not skipped. The crossing's answers are written again, to the
-        // same values: the stack's translation, sink, slide and the alphas. Nothing is laid out and nothing is begun.
+        // same values: the stack's translation and sink. Nothing is laid out and nothing is begun.
         assertTrue("the adapter is written again, to the same values", moves.writes > writes);
         assertEquals(dock, moves.dockPx, 0f);
         assertEquals(sink, moves.sinkPx, 0f);
-        assertEquals(status, moves.statusAlpha, 0f);
-        assertEquals(slide, moves.slide, 0f);
     }
 
     // ---- 4. Home to Home ----

@@ -110,15 +110,6 @@ public final class PaneWallPolicy {
     }
 
     /**
-     * Whether the window bar's chips (the session's windows, the add button, the stats) show on
-     * {@code page}'s bar: on every place, the Assistant page's included. A chip there is a way
-     * out to a window, and a tap travels the wall to it.
-     */
-    public static boolean showsWindowChips(@Nullable PageKind page) {
-        return true;
-    }
-
-    /**
      * Whether a sideways swipe on the page's own content pages the wall: a terminal window's text
      * where the terminal gives the swipe away ({@code terminalGivesAway}), and the Assistant page
      * anywhere its view does not keep it for a sideways scroller ({@code assistantGivesAway}),
@@ -189,21 +180,6 @@ public final class PaneWallPolicy {
     static int assistantCardInsetPx(int terminalMarginPx, int terminalFrameAirPx, float density) {
         return pageInsetPx(PageKind.TERMINAL, terminalMarginPx, terminalFrameAirPx)
             + WidgetGridMetrics.cellGutterPx(density);
-    }
-
-    /**
-     * How far {@code page}'s frame stands in from the wall's top: {@link #pageInsetPx(PageKind,
-     * int, int, boolean, float)} for its ends, except that while the status row stands in the
-     * pages' frames ({@code statusRowStands}) the Assistant's card stands a widget cell's gutter
-     * below the Terminal's top pane, where Home 1's widget cards start, so a slide between Home 1
-     * and the AI page moves the cards' top line nowhere. Its sides and bottom keep their own inset.
-     */
-    public static int pageTopFrameInsetPx(@Nullable PageKind page, int terminalMarginPx,
-                                          int terminalFrameAirPx, float density,
-                                          boolean statusRowStands) {
-        if (page == PageKind.ASSISTANT && statusRowStands)
-            return assistantCardInsetPx(terminalMarginPx, terminalFrameAirPx, density);
-        return pageInsetPx(page, terminalMarginPx, terminalFrameAirPx, false, density);
     }
 
     /**

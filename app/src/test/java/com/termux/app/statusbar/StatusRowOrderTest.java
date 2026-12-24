@@ -30,7 +30,7 @@ public class StatusRowOrderTest {
             MOUSE};
         assertArrayEquals(shipped, StatusRowOrder.parse(null));
         assertArrayEquals(shipped, StatusRowOrder.parse(""));
-        assertArrayEquals(shipped, StatusRowOrder.defaults());
+        assertArrayEquals(shipped, StatusRowOrder.parse(""));
     }
 
     @Test public void aStoredOrderReadsBackAndRoundTrips() {
@@ -61,14 +61,12 @@ public class StatusRowOrderTest {
         for (StatusRowItem item : StatusRowItem.values()) {
             assertTrue(item.key, keys.add(item.key));
             assertFalse(item.key.contains(","));
-            assertTrue(item.key, ids.add(item.widgetId));
-            assertTrue(item.key, ids.add(item.dotId));
             assertEquals(item, StatusRowItem.forKey(item.key));
         }
     }
 
     @Test public void moveTakesAnItemOutAndPutsItBackAtItsNewPlace() {
-        StatusRowItem[] shipped = StatusRowOrder.defaults();
+        StatusRowItem[] shipped = StatusRowOrder.parse(null);
         assertArrayEquals(
             new StatusRowItem[] {GPU, RAM, CPU, BATTERY, WEATHER, TEXT_SIZE, NOTIFICATIONS, AI,
                 MOUSE},
@@ -83,30 +81,4 @@ public class StatusRowOrderTest {
         assertArrayEquals(StatusRowItem.values(), shipped);
     }
 
-    /**
-     * Over every on/off combination of the nine items: one dot between two shown neighbours,
-     * none before the first shown item and none after the last.
-     */
-    @Test public void everyCombinationHasOneDotBetweenNeighboursAndNoneDangling() {
-        int n = StatusRowItem.values().length;
-        boolean[] shown = new boolean[n];
-        boolean[] dots = new boolean[n];
-        for (int mask = 0; mask < (1 << n); mask++) {
-            int items = 0;
-            for (int i = 0; i < n; i++) {
-                shown[i] = (mask & (1 << i)) != 0;
-                if (shown[i]) items++;
-            }
-            StatusRowOrder.dots(shown, dots);
-            int first = -1;
-            int count = 0;
-            for (int i = 0; i < n; i++) {
-                if (dots[i]) count++;
-                if (dots[i]) assertTrue("mask " + mask, shown[i]);
-                if (shown[i] && first < 0) first = i;
-            }
-            assertEquals("mask " + mask, Math.max(0, items - 1), count);
-            if (first >= 0) assertFalse("mask " + mask, dots[first]);
-        }
-    }
 }

@@ -14,7 +14,7 @@ import java.util.Objects;
  * Dock rows: the one adapter between the activity and the dock's accessory views (ADR 0011). Handed
  * the chrome spec and the applied DockLayout, it writes which of the views show (the stack, the
  * dock's glass host and its sheet, the shelf under it, the pinned apps' pager and their page band,
- * the A–Z row and its effect layers, the bands under the keyboard, the status bar)
+ * the A–Z row and its effect layers, the bands under the keyboard)
  * and how tall the rows are, and it answers whether an Element's row is on screen and which design
  * dresses the rows shown. The keyboard's column has no presence of its own to write: it holds the
  * keyboard, whose own view is the keyboard's to show, and the bands under it, and it lays out at no
@@ -48,7 +48,7 @@ public final class DockRows {
 
     /** The dock's accessory views, as this adapter writes them. */
     public interface Views {
-        /** The whole accessory stack: the dock, the keyboard, a status bar along the bottom. */
+        /** The whole accessory stack: the dock and the keyboard. */
         void setStackShown(boolean shown);
         /** The dock's glass host, behind its rows. */
         void setSurfaceShown(boolean shown);
@@ -64,8 +64,6 @@ public final class DockRows {
         void setAzLayersShown(boolean shown);
         /** The stack under the keyboard; answers whether it moved. */
         boolean setUnderKeyboardShown(boolean shown);
-        /** The status bar, wherever it stands; answers whether it moved. */
-        boolean setStatusBarShown(boolean shown);
         /** The height of {@link Element#APPS}' pager or {@link Element#AZ}'s row; whether it moved. */
         boolean setRowHeight(@NonNull Element row, int px);
         /** The pinned apps' page band's height; whether it moved. */
@@ -106,22 +104,19 @@ public final class DockRows {
         public final boolean apps;
         public final boolean az;
         public final boolean underKeyboard;
-        /** A status bar standing along the bottom, in the stack beside the dock's rows. */
-        public final boolean statusOnStack;
         @NonNull public final PageBand pageBand;
         /** The design the shown rows are dressed in; null before a layout was applied. */
         @Nullable public final DockSurfaceSpec surface;
 
         Shown(boolean stack, boolean surfaceHost, boolean dockGlass, boolean apps, boolean az,
-              boolean underKeyboard, boolean statusOnStack,
-              @NonNull PageBand pageBand, @Nullable DockSurfaceSpec surface) {
+              boolean underKeyboard, @NonNull PageBand pageBand,
+              @Nullable DockSurfaceSpec surface) {
             this.stack = stack;
             this.surfaceHost = surfaceHost;
             this.dockGlass = dockGlass;
             this.apps = apps;
             this.az = az;
             this.underKeyboard = underKeyboard;
-            this.statusOnStack = statusOnStack;
             this.pageBand = pageBand;
             this.surface = surface;
         }
@@ -130,14 +125,14 @@ public final class DockRows {
         @NonNull
         Shown withUnderKeyboard(boolean shown) {
             return new Shown(stack, surfaceHost, dockGlass, apps, az, shown,
-                statusOnStack, pageBand, surface);
+                pageBand, surface);
         }
 
         /** This dressed in {@code design}. */
         @NonNull
         Shown withSurface(@Nullable DockSurfaceSpec design) {
             return new Shown(stack, surfaceHost, dockGlass, apps, az, underKeyboard,
-                statusOnStack, pageBand, design);
+                pageBand, design);
         }
 
         /**
@@ -148,7 +143,6 @@ public final class DockRows {
             switch (element) {
                 case APPS: return apps;
                 case AZ: return az;
-                case STATUS: return statusOnStack;
                 default: return false;
             }
         }
@@ -160,15 +154,14 @@ public final class DockRows {
             Shown that = (Shown) other;
             return stack == that.stack && surfaceHost == that.surfaceHost
                 && dockGlass == that.dockGlass && apps == that.apps && az == that.az
-                && underKeyboard == that.underKeyboard
-                && statusOnStack == that.statusOnStack && pageBand == that.pageBand
+                && underKeyboard == that.underKeyboard && pageBand == that.pageBand
                 && Objects.equals(surface, that.surface);
         }
 
         @Override
         public int hashCode() {
             return Objects.hash(stack, surfaceHost, dockGlass, apps, az, underKeyboard,
-                statusOnStack, pageBand, surface);
+                pageBand, surface);
         }
     }
 
@@ -177,7 +170,6 @@ public final class DockRows {
     @NonNull private Shown mShown;
     @Nullable private DockLayout mLayout;
     private boolean mShelfShown;
-    private boolean mStatusBarShown;
     private boolean mKeyboardLaidOut;
     /** The side in front, and whose lane each of APPS and AZ is (null: the stack's). */
     @NonNull private com.termux.app.page.Side mFrontSide = com.termux.app.page.Side.TERMINAL;
@@ -187,7 +179,7 @@ public final class DockRows {
 
     public DockRows(@NonNull Views views) {
         mViews = views;
-        mShown = new Shown(false, false, false, false, false, false, false,
+        mShown = new Shown(false, false, false, false, false, false,
             PageBand.GONE, null);
     }
 
@@ -196,24 +188,22 @@ public final class DockRows {
     }
 
     /**
-     * What shows for {@code chrome}: the dock's rows while it has any, the stack while the dock,
-     * the keyboard or a status bar along the bottom stands in it.
+     * What shows for {@code chrome}: the dock's rows while it has any, the stack while the dock
+     * or the keyboard stands in it.
      */
     @NonNull
-    public static Shown presence(@NonNull ChromeSpec chrome, boolean bottomStatusBar,
-                                 boolean underKeyboard,
+    public static Shown presence(@NonNull ChromeSpec chrome, boolean underKeyboard,
                                  boolean ticksAreTheDocks, @Nullable DockSurfaceSpec surface) {
         boolean dock = chrome.toolbarShown;
         boolean apps = dock && chrome.appsRowEnabled;
         PageBand band = !apps ? PageBand.GONE : ticksAreTheDocks ? PageBand.TICKS : PageBand.HELD;
         return new Shown(
-            stackShown(dock, chrome.keyboardShown, bottomStatusBar),
+            stackShown(dock, chrome.keyboardShown),
             dock,
             dock,
             apps,
             dock && chrome.azRowEnabled,
             underKeyboard,
-            bottomStatusBar,
             band,
             surface);
     }
@@ -233,40 +223,23 @@ public final class DockRows {
         return ticksAreTheDocks ? PageBand.TICKS : PageBand.HELD;
     }
 
-    /**
-     * Whether the accessory stack is on screen. Since the whole bottom edge stands in it, a status
-     * bar the place put along the bottom keeps it up on its own — the dock's rows can all be
-     * hidden or standing on other edges and the bar still has to be drawn.
-     */
-    public static boolean stackShown(boolean dockShown, boolean keyboardShown,
-                                     boolean bottomStatusBar) {
-        return dockShown || keyboardShown || bottomStatusBar;
+    /** Whether the accessory stack is on screen. */
+    public static boolean stackShown(boolean dockShown, boolean keyboardShown) {
+        return dockShown || keyboardShown;
     }
 
     /**
-     * One chrome pass: the views shown as {@code chrome} says, written every pass (some are
-     * shared — the letters' slot with the keybind strip, the band with the row's ticks — and the
-     * pass has always put them back), and the subscribers told first when anything changed. A
-     * status bar is on the stack while it is shown ({@link #setStatusBarShown}) and stands along
-     * the bottom ({@code statusBarOnBottomEdge}).
-     */
-    public void apply(@NonNull ChromeSpec chrome, boolean statusBarOnBottomEdge) {
-        apply(chrome, statusBarOnBottomEdge, null);
-    }
-
-    /**
-     * {@link #apply(ChromeSpec, boolean)} with the rows that stand for either side:
+     * {@link #apply(ChromeSpec)} with the rows that stand for either side:
      * {@code union}'s rows show whichever side is in front, so a row of the other side's lane is
      * laid out and dressed at rest. Null shows the front layout's rows alone.
      */
-    public void apply(@NonNull ChromeSpec chrome, boolean statusBarOnBottomEdge,
-                      @Nullable Union union) {
+    public void apply(@NonNull ChromeSpec chrome, @Nullable Union union) {
         boolean ticksAreTheDocks = mViews.pageTicksAreTheDocks();
-        Shown shown = presence(chrome, mStatusBarShown && statusBarOnBottomEdge,
-            mShown.underKeyboard, ticksAreTheDocks, surfaceOf(mLayout));
+        Shown shown = presence(chrome, mShown.underKeyboard, ticksAreTheDocks,
+            surfaceOf(mLayout));
         announce(shown);
         // The in-app keyboard stays laid out while down: the container it stands in stays
-        // laid out with it, though no row or status bar keeps the stack "shown" for readers.
+        // laid out with it, though no row keeps the stack "shown" for readers.
         mViews.setStackShown(shown.stack || mKeyboardLaidOut);
         mViews.setDockGlassShown(shown.dockGlass);
         mViews.setSurfaceShown(shown.surfaceHost);
@@ -327,17 +300,6 @@ public final class DockRows {
     public void setShelfShown(boolean shown) {
         mShelfShown = shown;
         mViews.setShelfShown(shown);
-    }
-
-    /**
-     * Whether the status bar is shown, wherever it stands. Along the bottom it is a band of the
-     * stack, so the next chrome pass ({@link #apply}) counts it there.
-     *
-     * @return whether it moved
-     */
-    public boolean setStatusBarShown(boolean shown) {
-        mStatusBarShown = shown;
-        return mViews.setStatusBarShown(shown);
     }
 
     /** Whether {@code element}'s row is on screen in the dock's stack. */
@@ -403,11 +365,6 @@ public final class DockRows {
     /** Whether the shelf under the dock's glass is up. */
     public boolean shelfShown() {
         return mShelfShown;
-    }
-
-    /** Whether the status bar is shown, wherever it stands. */
-    public boolean statusBarShown() {
-        return mStatusBarShown;
     }
 
     /**

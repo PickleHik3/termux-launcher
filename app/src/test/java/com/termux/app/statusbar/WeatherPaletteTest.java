@@ -87,38 +87,6 @@ public class WeatherPaletteTest {
     }
 
     @Test
-    public void temperatureEndsAreTheColdAndWarmSeedsAtTheSurfacesTone() {
-        double low = -5d, high = 30d;
-        int cold = WeatherPalette.temperature(low, low, high, PRIMARY, LIGHT_INK);
-        int warm = WeatherPalette.temperature(high, low, high, PRIMARY, LIGHT_INK);
-        assertEquals(74d, tone(cold), 1d);
-        assertEquals(74d, tone(warm), 1d);
-        assertNotEquals(cold, warm);
-        // The cold end is bluer than the warm end: its hue is nearer 260 than 50 would be.
-        assertTrue(hueGap(Hct.fromInt(cold).getHue(), 260d) < hueGap(Hct.fromInt(warm).getHue(), 260d));
-        int coldLight = WeatherPalette.temperature(low, low, high, PRIMARY, DARK_INK);
-        assertEquals(52d, tone(coldLight), 1d);
-    }
-
-    @Test
-    public void temperatureBetweenTheEndsHasAnInBetweenTone() {
-        int mid = WeatherPalette.temperature(12.5d, -5d, 30d, PRIMARY, LIGHT_INK);
-        assertEquals(74d, tone(mid), 1d);
-        int cold = WeatherPalette.temperature(-5d, -5d, 30d, PRIMARY, LIGHT_INK);
-        int warm = WeatherPalette.temperature(30d, -5d, 30d, PRIMARY, LIGHT_INK);
-        assertNotEquals(cold, mid);
-        assertNotEquals(warm, mid);
-    }
-
-    @Test
-    public void aFlatWeekAndOutOfRangeReadingsStayOnTheScale() {
-        int cold = WeatherPalette.temperature(5d, 5d, 5d, PRIMARY, LIGHT_INK);
-        assertEquals(cold, WeatherPalette.temperature(5d, 5d, 30d, PRIMARY, LIGHT_INK));
-        assertEquals(WeatherPalette.temperature(30d, 5d, 30d, PRIMARY, LIGHT_INK),
-            WeatherPalette.temperature(99d, 5d, 30d, PRIMARY, LIGHT_INK));
-    }
-
-    @Test
     public void equalPalettesAreEqual() {
         assertEquals(full(LIGHT_INK), full(LIGHT_INK));
         assertNotEquals(full(LIGHT_INK), full(DARK_INK));

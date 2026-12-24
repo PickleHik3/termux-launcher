@@ -49,16 +49,6 @@ public class LinuxWindowPageViewTouchTest {
         }
     }
 
-    @Test
-    public void theAppsSlotStartsAtTheStatusRowsRoomWithNoBandAboveIt() {
-        LinuxWindowPageView view = new LinuxWindowPageView(
-            ApplicationProvider.getApplicationContext(), quietHost());
-        assertEquals(0, ((android.widget.FrameLayout.LayoutParams) view.slot().getLayoutParams()).topMargin);
-        view.setTopInsetPx(40);
-        assertEquals(40, ((android.widget.FrameLayout.LayoutParams) view.slot().getLayoutParams()).topMargin);
-        assertEquals(760, view.slotHeightFor(800));
-    }
-
     /**
      * Under the Trmx desktop a tile's frame rounds the tile and carries the title bar: the bare
      * page inside meets the bar with a straight edge, whatever shape a pane dresser hands it.

@@ -39,7 +39,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.termux.R;
 import com.termux.app.chrome.surface.PhysicalSurface;
 import com.termux.app.chrome.surface.PhysicalSurfaceViews;
-import com.termux.app.statusbar.SystemStatsCardView;
+import com.termux.app.statusbar.KernelProcessName;
 import com.termux.app.statusbar.TopPaneFeed;
 import com.termux.app.statusbar.TopPaneMediaState;
 import com.termux.app.statusbar.WeatherIconDrawable;
@@ -1076,7 +1076,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             Name name;
             String app = row.kernel ? null : appLabel(row.name);
             if (row.kernel) {
-                name = new Name(SystemStatsCardView.friendlyKernelName(row.name), false);
+                name = new Name(KernelProcessName.friendly(row.name), false);
             } else if (app != null) {
                 name = new Name(app, true);
             } else {

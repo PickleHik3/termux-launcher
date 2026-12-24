@@ -1,6 +1,5 @@
 package com.termux.app.place;
 
-import android.graphics.drawable.Drawable;
 import android.os.Trace;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,7 +9,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.chrome.ChromeRenderer;
-import com.termux.app.chrome.MotionLog;
 import com.termux.app.terminal.GeometryScheduler;
 
 /**
@@ -45,9 +43,6 @@ public final class CrossingController {
 
         /** The chrome's renderer; null where the activity has none. */
         @Nullable com.termux.app.chrome.ChromeRenderer chrome();
-
-        /** The terminal window bar, dressed and laid again. */
-        void refreshTerminalWindowBar();
 
         // ---- wall and pages --------------------------------------------------------
 
@@ -285,30 +280,6 @@ public final class CrossingController {
         /** The place the slab's Dock design travelled to. */
         void setDockDesignTravelledTo(@Nullable com.termux.app.page.PageKind place);
 
-        // ---- status bar ------------------------------------------------------------
-
-        /** What the bottom status band takes of the stack at rest, px. */
-        int bottomStatusBandAtRestPx(boolean floating);
-
-        /** What the bottom status band takes of the stack now, px. */
-        int bottomStatusBandPx();
-
-        /** The status bar's travel for this frame; whether it rides. */
-        boolean syncStatusTravel(@NonNull com.termux.app.place.PlaceChromeTravel.Frame frame, @NonNull com.termux.app.place.SeamCrossing.Answers seam);
-
-        /** The status bar's Margin ease for this frame. */
-        void syncStatusMarginEase(@NonNull com.termux.app.place.SeamCrossing.Answers seam);
-
-        /** The top band begun fading between the ends. */
-        void beginTopBandFade(@NonNull com.termux.app.wall.PageRef here, @NonNull com.termux.app.wall.PageRef there);
-
-        /**
-         * The top stack's crossing begins between the two ends, or reads its ends again for a
-         * frame that reaches another page of the other half; each with the layout it arranges.
-         */
-        void beginTopStack(@NonNull com.termux.app.wall.PageRef here, @NonNull com.termux.app.wall.PageRef there,
-                           @NonNull PlaceLayout hereLayout, @NonNull PlaceLayout thereLayout);
-
         /** A band only one half's dock carries following its page across the seam. */
         void syncSeamBandShare(@NonNull com.termux.app.place.SeamCrossing.Answers seam);
 
@@ -460,21 +431,6 @@ public final class CrossingController {
         // A keyboard up on both places crosses from one material to the other with the wall.
         Trace.beginSection("Travel.material");
         mHost.syncKeyboardMaterialTravel(frame);
-        Trace.endSection();
-        // The status bar travels with the Terminal's page wherever the frame reaches Home while
-        // the pages slide; it fades in place where it cannot ride (a bar on a side or the bottom
-        // edge, or pages that turn).
-        Trace.beginSection("Travel.status");
-        boolean barRides = mHost.syncStatusTravel(frame, seam);
-        // A bar that stands still eases from one page's Margin to the other's with the wall.
-        mHost.syncStatusMarginEase(seam);
-        // Under a transition that turns the pages, a bar one end wears apart fades in place.
-        float statusFade = seam.statusFade();
-        float statusAlpha = barRides ? 1f : !Float.isNaN(statusFade) ? statusFade
-            : frame.statusReveal;
-        // The status strip's content fades as the places' rests say.
-        if (statusAlpha != 1f) mHost.setChromeTravelMoved(true);
-        mCrossing.fade(statusAlpha);
         Trace.endSection();
     }
 
@@ -732,7 +688,6 @@ public final class CrossingController {
         mCrossing.begin(here, there,
             com.termux.app.place.SeamCrossing.Stage.of(mHost.isSplitPanesEnabled(), pagesSlide),
             hereRest, thereRest, mHost.arrangementRevision());
-        mHost.beginTopStack(herePage, therePage, hereLayout, thereLayout);
         return true;
     }
 
@@ -740,8 +695,7 @@ public final class CrossingController {
      * One frame of a crossing between two Home pages, the wall's travel pass (doSyncChromeTravel)
      * without what only the wall's slide has: no keyboard or content pre-roll, no terminal
      * displacement, no material blend, no band ease (both ends dress the dock alike).
-     * The dock's rows morph and rise or sink by the crossing's answers, and the bar rides with the
-     * page that wears it or fades by the way toward it (SeamCrossing.Answers#statusFade).
+     * The dock's rows morph and rise or sink by the crossing's answers.
      */
     private void syncHomePagesFrame(@NonNull com.termux.app.place.PlaceChromeTravel.Frame frame) {
         Trace.beginSection("Home.pagesTravel");
@@ -757,11 +711,6 @@ public final class CrossingController {
                 travelDockRowsPx(keyboardPx));
             if (translation != 0f || wasMoved) mHost.setChromeTravelMoved(true);
             if (mCrossing.holdsContent()) mCrossing.coverAt(translation);
-            boolean barRides = mHost.syncStatusTravel(frame, seam);
-            float fade = seam.statusFade();
-            float statusAlpha = barRides ? 1f : !Float.isNaN(fade) ? fade : frame.statusReveal;
-            if (statusAlpha != 1f) mHost.setChromeTravelMoved(true);
-            mCrossing.fade(statusAlpha);
         } finally {
             Trace.endSection();
         }
@@ -877,9 +826,6 @@ public final class CrossingController {
             com.termux.app.place.SeamCrossing.Stage.of(mHost.isSplitPanesEnabled(), pagesSlide),
             hereRest, thereRest, mHost.arrangementRevision());
         Trace.endSection();
-        Trace.beginSection("Seam.topStack");
-        mHost.beginTopStack(herePage, therePage, committed, otherLayout);
-        Trace.endSection();
         if (!begins) return;
         Trace.beginSection("Seam.blends");
         // What differs by page and not by look crosses with the wall (syncEndBlend).
@@ -887,7 +833,6 @@ public final class CrossingController {
         mHost.endLegendBlend();
         mHost.legibilityCrossingBegan();
         if (mCrossing.seam().endsBlend()) mHost.beginLegendBlend(herePage, therePage);
-        mHost.beginTopBandFade(herePage, therePage);
         Trace.endSection();
         // From here to the landing the chrome travels over the wallpaper: its bands keep the
         // even-out they stand on, so the ground moving under them asks for no whole apply each
@@ -898,14 +843,6 @@ public final class CrossingController {
         if (otherHome && rests != null) {
             Trace.beginSection("Seam.homeGrid");
             applyArrivingHomeGridReserve(rests, therePage, thereRest, otherArrangement);
-            Trace.endSection();
-        }
-        // From Home, the bar takes off Home's dress for the Terminal's while it is still hidden,
-        // before any pass lays it out over Home.
-        if (mCrossing.seam().barTakesTerminalDressFirst()) {
-            Trace.beginSection("Seam.terminalBar");
-            mHost.refreshTerminalWindowBar();
-            mHost.chrome().requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
             Trace.endSection();
         }
     }
@@ -925,18 +862,12 @@ public final class CrossingController {
         com.termux.app.place.StackLayout.RestInput in =
             new com.termux.app.place.StackLayout.RestInput(rests, homePage);
         in.toolbarShown = home.dockShown();
-        in.statusBand = mHost::bottomStatusBandAtRestPx;
         in.imeLiftPx = mHost.imeLiftPx();
         in.homeKeyboardAlwaysOn = mHost.homeKeyboardAlwaysOn();
         in.keyboardShown = mHost.inAppKeyboard() != null && mHost.inAppKeyboard().isEnabled()
             && mHost.wantsKeyboardOnEnter(com.termux.app.page.PageKind.HOME);
         ((com.termux.app.launcher.widget.WidgetPaneView) widgetPane).setDockReservePx(
-            com.termux.app.place.StackLayout.restGridDockReservePx(in, homeRest),
-            com.termux.app.place.StackLayout.restGridEdgeGapPx(in, homeRest));
-        // The page bar's pill as Home's rest shows it, whatever keyboard the page leaving had up.
-        ((com.termux.app.launcher.widget.WidgetPaneView) widgetPane).setKeyboardUp(
-            com.termux.app.wall.pageswitch.PageBarBand.homeKeyboardUp(false, false,
-                in.keyboardShown));
+            com.termux.app.place.StackLayout.restGridDockReservePx(in, homeRest));
     }
 
     /**
@@ -1065,7 +996,6 @@ public final class CrossingController {
             mHost.dockSnapshot(mHost.arrangement().layout(), mHost.stackDressPage());
         com.termux.app.place.StackLayout.RestInput in =
             new com.termux.app.place.StackLayout.RestInput(snapshot, side).ownRows();
-        in.statusBand = mHost::bottomStatusBandAtRestPx;
         in.imeLiftPx = mHost.imeLiftPx();
         in.homeKeyboardAlwaysOn = mHost.homeKeyboardAlwaysOn();
         in.keyboardShown = keyboardShown;
@@ -1113,7 +1043,6 @@ public final class CrossingController {
         ViewGroup.LayoutParams params = stack.getLayoutParams();
         int height = params != null && params.height > 0 ? params.height : 0;
         return com.termux.app.place.PlaceChromeTravel.dockRowsLaidOutPx(height,
-            keyboardPx,
-            mHost.bottomStatusBandPx());
+            keyboardPx);
     }
 }

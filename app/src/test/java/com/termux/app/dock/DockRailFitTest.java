@@ -198,7 +198,6 @@ public class DockRailFitTest {
     private static EdgeStackPolicy.Metrics metrics() {
         return EdgeStackPolicy.Metrics.builder()
             .cutout(33, 17)
-            .status(88, 120)
             .apps(210, 174)
             .az(57, 147)
             .build();

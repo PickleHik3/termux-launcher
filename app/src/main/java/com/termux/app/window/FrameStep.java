@@ -44,13 +44,6 @@ public enum FrameStep {
     STACK,
 
     /**
-     * The top stack's writer: the status bar host's ride, the strip behind the system bar, the
-     * window chips' slide and the top band's blend, written from {@code TopStackScene}. Its owned
-     * properties are on the guards.
-     */
-    TOP_STACK,
-
-    /**
      * The Home exit's tick (ADR 0034): the group's alpha and scale, written once a frame by
      * {@code HomeExit} while it runs, asking for the next frame itself until it ends.
      */

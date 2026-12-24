@@ -32,7 +32,7 @@ public final class CommitDockDress {
     /**
      * Everything a dock dress reads that a commit can move between the place pass and the design
      * step: the page and the rows it dresses, the design, Search field and Drawer tile, the store's
-     * revision, the status bar's fold and edge, the keyboard, and how many half re-dresses ran.
+     * revision, the keyboard, and how many half re-dresses ran.
      */
     public static final class Inputs {
         @Nullable final Object page;
@@ -41,22 +41,17 @@ public final class CommitDockDress {
         final boolean searchField;
         final boolean drawerTile;
         final int revision;
-        final boolean statusCompact;
-        @Nullable final Object statusEdge;
         final boolean keyboardUp;
         final int halfRedresses;
 
         public Inputs(@Nullable Object page, @Nullable Object rowsPage, @Nullable Object design,
-                      boolean searchField, boolean drawerTile, int revision, boolean statusCompact,
-                      @Nullable Object statusEdge, boolean keyboardUp, int halfRedresses) {
+                      boolean searchField, boolean drawerTile, int revision, boolean keyboardUp, int halfRedresses) {
             this.page = page;
             this.rowsPage = rowsPage;
             this.design = design;
             this.searchField = searchField;
             this.drawerTile = drawerTile;
             this.revision = revision;
-            this.statusCompact = statusCompact;
-            this.statusEdge = statusEdge;
             this.keyboardUp = keyboardUp;
             this.halfRedresses = halfRedresses;
         }
@@ -67,17 +62,16 @@ public final class CommitDockDress {
             if (!(o instanceof Inputs)) return false;
             Inputs other = (Inputs) o;
             return searchField == other.searchField && drawerTile == other.drawerTile
-                && revision == other.revision && statusCompact == other.statusCompact
+                && revision == other.revision
                 && keyboardUp == other.keyboardUp && halfRedresses == other.halfRedresses
                 && Objects.equals(page, other.page) && Objects.equals(rowsPage, other.rowsPage)
-                && Objects.equals(design, other.design)
-                && Objects.equals(statusEdge, other.statusEdge);
+                && Objects.equals(design, other.design);
         }
 
         @Override
         public int hashCode() {
             return Objects.hash(page, rowsPage, design, searchField, drawerTile, revision,
-                statusCompact, statusEdge, keyboardUp, halfRedresses);
+                keyboardUp, halfRedresses);
         }
     }
 

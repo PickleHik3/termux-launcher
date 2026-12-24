@@ -17,7 +17,6 @@ import android.os.Build;
 import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import com.termux.R;
@@ -168,20 +167,6 @@ public class AzStandaloneStripEmptyPinnedTest {
     }
 
     /**
-     * The other arrangement that stands the index alone, in case the reviewed profile's stored
-     * slots are not what its miniature drew: the pinned apps put away rather than railed.
-     */
-    @Test
-    public void aFingerOnALetterWithTheAppsPutAwayShowsTheMatches() {
-        AppShelf shelf = standaloneIndex(0, appsHiddenLettersBottom());
-        AzScrubRowView letters = wireTheScrub();
-
-        touchLetter(letters, FIRST_LETTER);
-
-        assertMatchesAreOnScreen(shelf, FIRST_LETTER);
-    }
-
-    /**
      * What a screenshot taken after the gesture sees, which is the difference between the two
      * paths rather than a defect in either.
      *
@@ -263,6 +248,10 @@ public class AzStandaloneStripEmptyPinnedTest {
         PlaceLayout layout = arrangement;
         PlaceLayoutStore store = ReflectionHelpers.callInstanceMethod(screen, "placeLayoutStore");
         assertNotNull(store);
+        ReflectionHelpers.setField(screen, "mLastWallPage", PageKind.HOME);
+        assertNull("the letters stand along Home's bottom edge",
+            com.termux.app.controlbar.dock.DockLayoutStore.shared(screen)
+                .placeAz(com.termux.app.controlbar.dock.AzEdgeMigration.BOTTOM));
         for (PageKind place : PageKind.values())
             for (PlaceOrientation orientation : PlaceOrientation.values())
                 for (Element element : Element.values())

@@ -45,42 +45,13 @@ public class ChromeInkProbeTest {
                 return BRIGHT;
             }
         });
-        // The bar's frost is up: with the gate on its glass still shows the page's ground.
-        ink.noteBandFrame(GlassBackdropCache.Band.STATUS_BAR, true);
+        // The Dock's frost is up: with the gate on its glass still shows the page's ground.
+        ink.noteBandFrame(GlassBackdropCache.Band.DOCK, true);
     }
 
     private OnGlass.Resolution onGlass() {
-        return ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, new Rect(BAR), DARK, PALE,
+        return ink.onGlass(GlassBackdropCache.Band.DOCK, new Rect(BAR), DARK, PALE,
             OnGlass.TARGET_BODY_TEXT);
-    }
-
-    @Test
-    public void theProbeFromHomeIsWhatTheTerminalMeasures() {
-        if (!GlassGround.ON) return;
-        OnGlass.Resolution home = onGlass();
-        OnGlass.Resolution probed = ink.probeOnGlass(GlassBackdropCache.Band.STATUS_BAR,
-            new Rect(BAR), DARK, PALE, OnGlass.TARGET_BODY_TEXT, TERMINAL_DIM);
-        assertNotEquals(home.surface, probed.surface);
-
-        surfaces.dim = TERMINAL_DIM;
-        ink.invalidate();
-        OnGlass.Resolution landed = onGlass();
-        assertEquals(landed.surface, probed.surface);
-        assertEquals(landed.ink, probed.ink);
-        assertEquals(landed.veil, probed.veil);
-    }
-
-    @Test
-    public void theProbeRecordsNothing() {
-        OnGlass.Resolution before = onGlass();
-        ChromeInk.Polarity polarity = ink.polarity();
-        ink.probeOnGlass(GlassBackdropCache.Band.STATUS_BAR, new Rect(BAR), DARK, PALE,
-            OnGlass.TARGET_BODY_TEXT, TERMINAL_DIM);
-        assertEquals(polarity, ink.polarity());
-        OnGlass.Resolution after = onGlass();
-        assertEquals(before.surface, after.surface);
-        assertEquals(before.ink, after.ink);
-        assertEquals(before.veil, after.veil);
     }
 
     private static final Rect KEYS = new Rect(0, 1500, 1080, 2300);
@@ -118,17 +89,17 @@ public class ChromeInkProbeTest {
     }
 
     @Test
-    public void theBarsInkReadsItsChromeGroundOnlyWhileTheBarIsAHole() {
+    public void theDocksInkReadsItsChromeGroundOnlyWhileTheDockIsAHole() {
         if (!GlassGround.ON) return;
         surfaces.dim = TERMINAL_DIM;
-        surfaces.barGround = 0;
+        surfaces.chromeGround = 0;
         ink.invalidate();
         OnGlass.Resolution whole = onGlass();
-        surfaces.barHole = true;
+        surfaces.dockHole = true;
         ink.invalidate();
         OnGlass.Resolution hole = onGlass();
-        assertNotEquals("the bar's ground is read", whole.surface, hole.surface);
-        surfaces.barHole = false;
+        assertNotEquals("the chrome's ground is read", whole.surface, hole.surface);
+        surfaces.dockHole = false;
         ink.invalidate();
         assertEquals("its frost down: the whole tint again", whole.surface, onGlass().surface);
     }

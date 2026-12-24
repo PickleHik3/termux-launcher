@@ -149,8 +149,8 @@ public final class AppDrawerGestureArbiter {
 
     /**
      * Latches {@link Claim#DRAWER_DRAG} for a stream another surface held first and has now given
-     * up — a badged icon's quick reply, once the finger has travelled past its own short window
-     * ({@code NotificationSwipePolicy.handsOff}). Honours the one-way latch, so it cannot take a
+     * up — a pull off a badged icon, once the finger has gone far enough
+     * ({@code NotificationSwipePolicy.handsOffAlongPull}). Honours the one-way latch, so it cannot take a
      * stream a child already owns.
      */
     @NonNull

@@ -38,20 +38,6 @@
     </plurals>
     <string name="service_notification_working">Keeping your programs running</string>
     <string name="service_notification_wake_lock">(wake lock held)</string>
-    <plurals name="stats_card_cores">
-        <item quantity="one">%1$d core</item>
-        <item quantity="other">%1$d cores</item>
-    </plurals>
-    <string name="stats_card_load">load %1$s</string>
-    <string name="stats_card_stale">stale</string>
-    <string name="stats_card_memory">Memory</string>
-    <string name="stats_card_processes">Processes</string>
-    <string name="stats_card_used">USED</string>
-    <string name="stats_card_available">AVAILABLE</string>
-    <string name="stats_card_cache">CACHE</string>
-    <string name="stats_card_swap">SWAP</string>
-    <string name="stats_card_swap_off">off</string>
-    <string name="stats_card_unavailable">unavailable</string>
     <string name="video_import_too_large">That file is over 150 MB.</string>
     <string name="video_import_no_folder">Could not make the video folder.</string>
     <string name="video_import_not_opened">Could not open that file.</string>
@@ -72,7 +58,6 @@
     <string name="weather_condition_thunderstorm">Thunderstorm</string>
     <string name="weather_condition_thunderstorm_hail">Thunderstorm with hail</string>
     <string name="weather_condition_unknown" translatable="false">—</string>
-    <string name="weather_condition_night">%1$s night</string>
     <string name="extra_key_label_copy">Copy</string>
     <string name="extra_key_label_paste">Paste</string>
     <string name="extra_key_label_cut">Cut</string>
@@ -103,7 +88,6 @@
     <string name="leader_not_a_key">\"%1$s\" is not a key a leader can use.</string>
     <string name="termux_ai_status_kept_warm">Kept warm for %1$s</string>
     <string name="termux_ai_status_unloads_in">Unloads in %1$s</string>
-    <string name="clock_face_a11y">%1$s, %2$s, %3$s clock</string>
     <string name="trmx_free_assistant_note_groq">Fast, with a few hundred requests a day.</string>
     <string name="trmx_free_assistant_note_openrouter">About 50 requests a day for free.</string>
     <string name="trmx_free_assistant_note_nvidia">Strong models. Signing up needs a phone number it accepts.</string>
@@ -124,10 +108,4 @@
     <string name="video_variant_none">No video is stored.</string>
     <string name="video_variant_no_original">The original video is gone.</string>
     <string name="video_variant_failed">Could not prepare the %1$d fps version.</string>
-    <!-- A window's tab as TalkBack reads it: "vim in projects", "window 3". Then the process list's column. -->
-    <string name="window_tab_spoken">%1$s in %2$s</string>
-    <string name="window_tab_spoken_editing">%1$s editing %2$s</string>
-    <string name="window_tab_spoken_terminal">terminal</string>
-    <string name="window_tab_spoken_number">window %1$d</string>
-    <string name="stats_card_app">APP</string>
 </resources>

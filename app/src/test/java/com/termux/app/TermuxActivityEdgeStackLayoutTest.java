@@ -8,23 +8,13 @@ import android.view.ViewParent;
 import android.widget.LinearLayout;
 
 import com.termux.R;
-import com.termux.app.dock.DockLayoutPolicy;
-import com.termux.app.launcher.model.AppRef;
-import com.termux.app.launcher.model.PinnedAppItem;
-import com.termux.app.launcher.model.PinnedItem;
 import com.termux.app.place.EdgeStackView;
-import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
-import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.app.place.Element;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.PlaceLayout.Edge;
 import com.termux.app.place.Slot;
 
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-
-import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
@@ -33,7 +23,6 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.annotation.Config;
-import org.robolectric.util.ReflectionHelpers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -232,12 +221,8 @@ public class TermuxActivityEdgeStackLayoutTest {
         com.termux.app.chrome.ChromeShapeOutlineProvider outline =
             (com.termux.app.chrome.ChromeShapeOutlineProvider) glass.getOutlineProvider();
 
-        int glassHeightPx = activity.offDockPlankGlassHeightPx();
-        assertTrue("both bands are on the sheet", glassHeightPx > 0);
         float density = activity.getResources().getDisplayMetrics().density;
         if (activity.arrangement().floating()) {
-            assertEquals("Floating: the plank is a card at Corners, clamped to the whole plank",
-                activity.resolveDockCapsuleCornerRadiusPx(glassHeightPx), outline.radiusPx(), 0.01f);
             assertTrue("rounder than a half-capsule of one bar",
                 outline.radiusPx() > activity.resolveDockCapsuleCornerRadiusPx(
                     Math.round(density * 19f)));
@@ -271,7 +256,7 @@ public class TermuxActivityEdgeStackLayoutTest {
     @Test
     public void theDefaultArrangementNeverBuildsAPlank() {
         // Everything along the bottom is the dock's own, so the plank stays away and the top stack
-        // holds nothing but the status bar — the shipped screen, untouched.
+        // is empty.
         TermuxActivity activity = inflate();
         PlaceLayout layout = layoutWith(Element.APPS, Edge.BOTTOM);
         activity.applyEdgeStacks(layout);
@@ -282,7 +267,8 @@ public class TermuxActivityEdgeStackLayoutTest {
         assertEquals("nothing was ever put on it", 0,
             ((ViewGroup) activity.findViewById(R.id.place_off_dock_plank_bars)).getChildCount());
         EdgeStackView top = activity.findViewById(R.id.place_edge_stack_top);
-        assertSame(activity.findViewById(R.id.terminal_window_bar_host), top.getChildAt(0));
+        for (int i = 0; i < top.getChildCount(); i++)
+            assertEquals("nothing shows along the top", View.GONE, top.getChildAt(i).getVisibility());
         assertEquals("and the dock keeps its own two rows", 2,
             ((EdgeStackView) activity.findViewById(R.id.accessory_row_stack)).getChildCount());
     }

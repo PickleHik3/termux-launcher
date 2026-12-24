@@ -24,7 +24,7 @@ import java.util.EnumMap;
  *   <li><b>Frosts</b> ({@link FrostRect}, {@link FrostRadius}) share a <em>single</em> dirty flag —
  *       they are all cut from the same shared pre-blurred wallpaper frame, so whatever invalidates
  *       one invalidates all — while keeping a rect per surface and a radius per tuning group (the
- *       top pane's status band and window bar follow one radius, the palette and the drawer plane
+ *       palette and the drawer plane
  *       each follow their own; the sheet plane rides the palette's radius with a rect of its own;
  *       the plank off the dock and the alphabets capsule share the dock's, as one group).</li>
  * </ul>
@@ -53,9 +53,6 @@ public final class SurfaceDirtyLedger {
 
     /** Wallpaper-frost crop targets. */
     public enum FrostRect {
-        TOP_PANE_STATUS,
-        TOP_PANE_WINDOW_BAR,
-        TOP_PANE_WINDOW_BAR_SIDE,
         COMMAND_PALETTE,
         TERMINAL_SHEET,
         APP_DRAWER,
@@ -67,7 +64,6 @@ public final class SurfaceDirtyLedger {
 
     /** Radius groups for the frost crops: surfaces tuned by the same slider share an entry. */
     public enum FrostRadius {
-        TOP_PANE,
         COMMAND_PALETTE,
         APP_DRAWER,
         OFF_DOCK
@@ -83,7 +79,6 @@ public final class SurfaceDirtyLedger {
     @NonNull private final EnumMap<Backdrop, BackdropEntry> mBackdrops = new EnumMap<>(Backdrop.class);
     @NonNull private final EnumMap<FrostRect, Rect> mFrostRects = new EnumMap<>(FrostRect.class);
     @NonNull private final EnumMap<FrostRadius, Integer> mFrostRadii = new EnumMap<>(FrostRadius.class);
-    private boolean mFrostDirty = true;
     private long mDirtyGeneration;
 
     public SurfaceDirtyLedger() {
@@ -167,17 +162,9 @@ public final class SurfaceDirtyLedger {
 
     // ------------------------------------------------------------------- frosts
 
-    public boolean isFrostDirty() {
-        return mFrostDirty;
-    }
-
+    /** The frosts' frames went stale: counted, so a running render pass books its successor. */
     public void markFrostDirty() {
-        mFrostDirty = true;
         mDirtyGeneration++;
-    }
-
-    public void clearFrostDirty() {
-        mFrostDirty = false;
     }
 
     public boolean matchesFrostRect(@NonNull FrostRect key, @NonNull Rect rect) {

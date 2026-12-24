@@ -2,7 +2,6 @@ package com.termux.app.place;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.StackMaterial.RegionLook;
@@ -77,10 +76,6 @@ public class RestCardsCrossingTest {
      * whose glass host is shared between Home and the Terminal.
      */
     static final Set<String> KNOWN_FAILURES = new TreeSet<>(Arrays.asList(
-        // the Terminal's stack is taller than Home's (bottom status band, rows), so the container's top moves. Fixtures: status bar at the bottom. e.g. status bar at the bottom (GLASS_TRAY) up=false/false [0.0,1493.0 - 1080.0,2412.0] -> [0.0,1419.0 - 1080.0,2412.0]
-        "(b) CONTAINER TOP DOCKED GLASS_TRAY HOME->TERMINAL",
-        // the Terminal's stack is taller than Home's (bottom status band, rows), so the container's top moves. Fixtures: status bar at the bottom. e.g. status bar at the bottom (GLASS_TRAY) up=false/false [0.0,1419.0 - 1080.0,2412.0] -> [0.0,1493.0 - 1080.0,2412.0]
-        "(b) CONTAINER TOP DOCKED GLASS_TRAY TERMINAL->HOME",
         // the Terminal's stack and Home's differ in height, so the container's top moves. Fixtures: floating keyboard, pong. e.g. pong (GLASS_TRAY) up=false/false [0.0,1479.0 - 1080.0,2396.0] -> [0.0,1468.0 - 1080.0,2396.0]
         "(b) CONTAINER TOP FLOATING GLASS_TRAY HOME->TERMINAL",
         // the Terminal's stack and Home's differ in height, so the container's top moves. Fixtures: floating keyboard, pong. e.g. pong (GLASS_TRAY) up=false/false [0.0,1468.0 - 1080.0,2396.0] -> [0.0,1479.0 - 1080.0,2396.0]
@@ -654,18 +649,6 @@ public class RestCardsCrossingTest {
                         found.add("(path) HOME HOME MOVES " + StackLanes.ROWS[i] + tail, at);
                 }
             }
-            // Step 5: the status bar's verb is symmetric and STAYs only at one rect.
-            Card barA = a.card(CardId.STATUS);
-            Card barB = b.card(CardId.STATUS);
-            boolean samePlace = barA != null && barB != null && barA.box.top == barB.box.top
-                && barA.box.bottom == barB.box.bottom && barA.box.left == barB.box.left
-                && barA.box.right == barB.box.right;
-            CrossingPath.Verb bar = CrossingPath.status(barA != null, barB != null, samePlace,
-                true);
-            if (bar != CrossingPath.status(barB != null, barA != null, samePlace, true))
-                found.add("(path) STATUS ASYMMETRIC" + tail, at);
-            if (bar == CrossingPath.Verb.STAY && !samePlace)
-                found.add("(path) STATUS STAY MOVED" + tail, at);
             for (StackEnd end : new StackEnd[] {from, to}) {
                 StackScene.Motion rest = new StackScene.Motion();
                 StackScene.rest(end, 0f, rest, frame);

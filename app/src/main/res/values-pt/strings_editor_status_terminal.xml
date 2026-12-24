@@ -34,7 +34,6 @@
     <string name="editor_st_row_order">Ordem da barra de status</string>
     <string name="editor_reorder_up">Mover para cima</string>
     <string name="editor_reorder_down">Mover para baixo</string>
-    <string name="editor_st_notifications_indicator_description">Notificações pendentes</string>
     <string name="editor_st_trail_off">Desligado</string>
     <string name="editor_st_trail_default">Padrão</string>
     <string name="editor_st_trail_motion">Movimento</string>

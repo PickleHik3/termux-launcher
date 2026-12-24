@@ -2435,8 +2435,7 @@ public final class PaneWallLayout extends ViewGroup
         float slide = withSlide ? page.getTranslationX() : 0f;
         mBorderZone.page(page.getLeft() + slide, page.getTop(), page.getRight() + slide,
                 page.getBottom())
-            // The air above stops at the status bar's edge, not under the bar the canvas
-            // reaches up behind (PageTopInsets).
+            // The air above stops at the foot of the row along Home's top.
             .gaps(page.getLeft(), page.getTop() - pageTopInsetPx(page),
                 getWidth() - page.getRight(), getHeight() - page.getBottom())
             .minBand(BorderDrag.MIN_BAND_DP * density)
@@ -4193,30 +4192,6 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /**
-     * {@code child}'s frame margin at the top (PaneWallPolicy.pageTopFrameInsetPx): the Assistant's
-     * card stands at the Terminal's top while the status row stands in the pages' frames.
-     */
-    private int frameTopMarginPx(@NonNull View child, int marginPx) {
-        return PaneWallPolicy.pageTopFrameInsetPx(pageKindOf(child), marginPx, mTerminalFrameAirPx,
-            getResources().getDisplayMetrics().density, mStatusRowPx > 0);
-    }
-
-    /** The room the pages' frames hold for the status row at their top; 0 when the strip stands. */
-    private int mStatusRowPx;
-
-    /**
-     * The room the pages' frames hold for the status row (PaneRowPolicy.pageRoomPx): while there
-     * is any, the Assistant's card stands at the Terminal's top ({@link #frameTopMarginPx}).
-     * Compares first: a layout only on a change.
-     */
-    public void setStatusRowPx(int px) {
-        int room = Math.max(0, px);
-        if (room == mStatusRowPx) return;
-        mStatusRowPx = room;
-        requestLayout();
-    }
-
-    /**
      * What {@code child} stands as for its frame and its top: the pane host the terminal page
      * wherever it is parked, and anything else the page it is registered as (the display's frame
      * the Display page, which stands at the opening).
@@ -4228,27 +4203,8 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /**
-     * How far a Terminal page starts below the wall's top (PageTopInsets.terminalTopInsetPx):
-     * the status bar's band while the canvas reaches up under the bar, so the terminal and the
-     * display window keep their place on screen whichever way the canvas stands; a Home page
-     * starts at {@link #mHomeTopInsetPx}. 0 while the canvas stands below the bar.
-     */
-    private int mTerminalTopInsetPx;
-
-    /** See {@link #mTerminalTopInsetPx}. */
-    public void setTerminalTopInsetPx(int px) {
-        int inset = Math.max(0, px);
-        if (inset == mTerminalTopInsetPx) return;
-        mTerminalTopInsetPx = inset;
-        requestLayout();
-    }
-
-    /**
-     * How far a Home page starts below the wall's top (PageTopInsets.homeTopInsetPx): the band of
-     * the bar Home wears along the top while the canvas reaches up under it, so Home starts below
-     * its bar as a window's page does (#90), and its top border, where the status swipe starts,
-     * is at the bar's foot. 0 for a Home without a bar along the top, and while the canvas stands
-     * below the bar.
+     * How far a page of Home starts below the wall's top: the band of the row that stands along
+     * Home's top ({@code ControlBarPlacement.homeTopInsetPx}); 0 while none does.
      */
     private int mHomeTopInsetPx;
 
@@ -4257,19 +4213,6 @@ public final class PaneWallLayout extends ViewGroup
         int inset = Math.max(0, px);
         if (inset == mHomeTopInsetPx) return;
         mHomeTopInsetPx = inset;
-        requestLayout();
-    }
-
-    /**
-     * Whether the AI page starts where Home 1 does ({@link #mHomeTopInsetPx}): under Trmx, where
-     * it is a page of Home under the same top row. Off, it starts at the Terminal's inset.
-     */
-    private boolean mAiPageFollowsHomeTop;
-
-    /** See {@link #mAiPageFollowsHomeTop}. Compares first: a layout only on a change. */
-    public void setAiPageFollowsHomeTop(boolean follows) {
-        if (follows == mAiPageFollowsHomeTop) return;
-        mAiPageFollowsHomeTop = follows;
         requestLayout();
     }
 
@@ -4353,10 +4296,13 @@ public final class PaneWallLayout extends ViewGroup
         return getPaddingTop() + pageTopInsetPx(page);
     }
 
-    /** Where {@code child} starts below the wall's top, beyond its frame (PageTopInsets). */
+    /**
+     * Where {@code child} starts below the wall's top, beyond its frame: a page of Home, the AI
+     * page among them, below the row that stands along Home's top.
+     */
     private int pageTopInsetPx(@NonNull View child) {
-        return PageTopInset.pageTopInsetPx(pageKindOf(child), mTerminalTopInsetPx,
-            mHomeTopInsetPx, mAiPageFollowsHomeTop);
+        PageKind page = pageKindOf(child);
+        return page == PageKind.HOME || page == PageKind.ASSISTANT ? mHomeTopInsetPx : 0;
     }
 
     /** The page {@code child} is registered as, or null for a view that is no page. */
@@ -4384,7 +4330,7 @@ public final class PaneWallLayout extends ViewGroup
                 - frameMarginPx(child, margins.rightMargin, true)), MeasureSpec.EXACTLY);
             int childHeight = MeasureSpec.makeMeasureSpec(Math.max(0, height - getPaddingTop()
                 - getPaddingBottom() - pageTopInsetPx(child) - pageBottomInsetPx(child)
-                - frameTopMarginPx(child, margins.topMargin)
+                - frameMarginPx(child, margins.topMargin, false)
                 - frameMarginPx(child, margins.bottomMargin, false)), MeasureSpec.EXACTLY);
             child.measure(childWidth, childHeight);
         }
@@ -4404,7 +4350,7 @@ public final class PaneWallLayout extends ViewGroup
             if (!isLaidOutNow(child)) continue;
             int left = getPaddingLeft() + mPagesLeftInsetPx + frameMarginPx(child, margins.leftMargin, true);
             int top = getPaddingTop() + pageTopInsetPx(child)
-                + frameTopMarginPx(child, margins.topMargin);
+                + frameMarginPx(child, margins.topMargin, false);
             int right = Math.max(left, r - l - getPaddingRight() - mPagesRightInsetPx
                 - frameMarginPx(child, margins.rightMargin, true));
             int bottom = Math.max(top, b - t - getPaddingBottom() - pageBottomInsetPx(child)

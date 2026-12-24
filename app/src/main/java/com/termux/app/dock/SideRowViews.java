@@ -38,8 +38,6 @@ public final class SideRowViews {
             case AZ:
                 return part == Part.ROW ? R.id.apps_bar_az_row
                     : part == Part.BOTTOM_HOST ? R.id.apps_bar_az_host : R.id.place_az_bar_host;
-            case WINDOW_CHIPS:
-                return part == Part.ROW ? R.id.terminal_window_bar : 0;
             default:
                 return 0;
         }

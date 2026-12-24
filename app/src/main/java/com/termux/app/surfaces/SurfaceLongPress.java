@@ -38,7 +38,6 @@ import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.Element;
 import com.termux.app.place.PlaceLayoutStore;
 import com.termux.app.place.PlaceOrientation;
-import com.termux.app.statusbar.PinnedNotificationsView;
 import com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame;
 import com.termux.app.surfaces.SurfaceLongPressRoute.Answer;
 import com.termux.app.surfaces.SurfaceLongPressRoute.Box;
@@ -107,15 +106,6 @@ public final class SurfaceLongPress {
         /** The in-app keyboard as the popup meets it; null where there is none. */
         @Nullable Keyboard keyboard();
 
-        /** Whether the status bar can be folded and unfolded where it stands now. */
-        boolean statusBarFoldable();
-
-        /** Whether the status bar shows its compact form. */
-        boolean statusBarCompact();
-
-        /** The status bar folds to its compact form, or unfolds, as the status swipe does. */
-        void setStatusBarCompact(boolean compact);
-
         /**
          * How far below the stack container's top its rows start: the lane slack, laid out for the
          * other side's taller rows and empty on this one. A hold there is on the page, not the dock.
@@ -149,7 +139,6 @@ public final class SurfaceLongPress {
 
     /** The surfaces each target is made of, in the route's priority order. */
     private static final int[] KEYBOARD_IDS = {R.id.inapp_keyboard_container};
-    private static final int[] STATUS_IDS = {R.id.terminal_window_bar_host};
     // The rows, found through the side that owns them (SideRowViews).
     private static final int[] AZ_IDS = {
         SideRowViews.id(Element.AZ, SideRowViews.Part.EDGE_HOST),
@@ -290,7 +279,6 @@ public final class SurfaceLongPress {
         mZoneViews.clear();
         List<Zone> zones = new ArrayList<>(8);
         addZones(zones, Target.KEYBOARD, null, KEYBOARD_IDS);
-        addZones(zones, Target.STATUS, null, STATUS_IDS);
         addZones(zones, Target.DOCK, Element.AZ, AZ_IDS);
         addZones(zones, Target.DOCK, Element.APPS, APPS_IDS);
         addZones(zones, Target.DOCK, null, DOCK_FRAME_IDS);
@@ -346,11 +334,6 @@ public final class SurfaceLongPress {
                 // margins round the rows are the frame, so a hold there opens the popup.
                 if (onKeyCore((juloo.keyboard2.Keyboard2View) view, box, x, y))
                     out.add(box);
-            } else if (view instanceof com.termux.app.statusbar.MarksLineView) {
-                // A press on a mark starts the line's tap or slide, never the bar's popup; the
-                // line's bare stretch beyond the marks is still the bar's.
-                if (((com.termux.app.statusbar.MarksLineView) view).holdsMarkAt(x - box.left,
-                    y - box.top)) out.add(box);
             } else if (ownsLongPress(view)) {
                 out.add(box);
             }
@@ -376,9 +359,7 @@ public final class SurfaceLongPress {
     }
 
     public static boolean ownsLongPress(@NonNull View view) {
-        return view.isLongClickable()
-            || view instanceof AzScrubRowView
-            || view instanceof PinnedNotificationsView;
+        return view.isLongClickable() || view instanceof AzScrubRowView;
     }
 
     // ------------------------------------------------------------------------ the card
@@ -404,7 +385,6 @@ public final class SurfaceLongPress {
                 hide(target, bar);
             }));
         if (target.offersForm()) second.add(AppMenuCard.Item.custom(formChoice(context)));
-        if (target == Target.STATUS && mHost.statusBarFoldable()) second.add(foldItem(context));
         groups.add(second);
 
         if (mMenu == null) mMenu = new AnchoredMenu(root, menuTheme(context));
@@ -416,28 +396,6 @@ public final class SurfaceLongPress {
         outline(zone.box);
         mMenu.showAppMenu(card, anchorRect, this::removeOutline,
             context.getString(R.string.surface_popup_a11y_pane, title));
-    }
-
-    /** Expand when the status bar is compact, Compact when it is expanded. */
-    @NonNull
-    private AppMenuCard.Item foldItem(@NonNull Context context) {
-        final boolean compact = mHost.statusBarCompact();
-        return new AppMenuCard.Item(foldLabel(context, compact),
-            compact ? R.drawable.ic_ms_status_bar_expand : R.drawable.ic_ms_status_bar_compact,
-            () -> foldTo(mHost, compact, this::dismiss));
-    }
-
-    /** The fold item's words: Expand on a compact bar, Compact on an expanded one. */
-    @NonNull
-    static String foldLabel(@NonNull Context context, boolean compact) {
-        return context.getString(compact
-            ? R.string.surface_popup_status_expand : R.string.surface_popup_status_compact);
-    }
-
-    /** The fold item's action: the menu goes away and the bar lands in the other form. */
-    static void foldTo(@NonNull Host host, boolean wasCompact, @NonNull Runnable dismiss) {
-        dismiss.run();
-        host.setStatusBarCompact(!wasCompact);
     }
 
     /** The card's caption: what was pressed, by the name its card or its bar goes by. */
@@ -581,7 +539,6 @@ public final class SurfaceLongPress {
     private static AnchoredMenuTheme menuTheme(@NonNull Context context) {
         int ink = M3.onSurface(context);
         return new AnchoredMenuTheme() {
-            @Override public int textColor() { return ink; }
             @Override public int opacityPercent() { return 100; }
             @Override public boolean blurEnabled() { return false; }
             @Override public int blurRadiusDp() { return 0; }

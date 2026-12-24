@@ -1002,12 +1002,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     // ---- chips ------------------------------------------------------------------------------
 
-    /** The Linux windows' chips: the windows in a row, then the minimised; the row orders the first. */
-    @NonNull
-    public List<Chip> chips() {
-        return chips;
-    }
-
     /** The × on a Linux window's chip asks its app to close, as the rim tab's Close does. */
     public void closeChip(long id) {
         askClose(id);
@@ -1229,7 +1223,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (sized && w.followsSlot()) placeFixed(w);
         if (appChanged) {
             if (!w.appId.isEmpty()) pasteShortcuts.withShift(w.appId);
-            icons.appChanged(id);
             rebuildChips();
         }
     }
@@ -1264,22 +1257,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     public Bitmap windowIcon(long id, @NonNull LinuxWindowIcons.Form form) {
         Win w = windows.get(id);
         return w == null ? null : icons.iconOf(id, w.appId, form, host.iconLookup());
-    }
-
-    /**
-     * The page mark key of Linux window {@code id}: it names the window and changes whenever its
-     * icon does ({@link LinuxWindowIcons#key}); null for a window that is gone or has no icon to
-     * show. {@code ResolverPageMarkIcons} answers it through {@link #windowIcon}.
-     */
-    @Nullable
-    public String iconKey(long id) {
-        Win w = windows.get(id);
-        return w == null || w.layer || w.appId.isEmpty() && !icons.has(id) ? null : icons.key(id);
-    }
-
-    /** Raised whenever any window's icon changes, for a refresh that compares before it runs. */
-    public int iconVersion() {
-        return icons.version();
     }
 
     private void windowDestroyed(long id) {
@@ -1692,7 +1669,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         FrameLayout slot = page.slot();
         boolean laidOut = slot.getWidth() > 0 && slot.getHeight() > 0;
         int width = laidOut ? slot.getWidth() : pageWidth;
-        int height = laidOut ? slot.getHeight() : page.slotHeightFor(pageHeight);
+        int height = laidOut ? slot.getHeight() : pageHeight;
         if (width <= 0 || height <= 0) return;
         float scale = LinuxDisplayScale.windowScale(null, context.getResources().getDisplayMetrics().density, width);
         if (width == sentPageWidth && height == sentPageHeight && scale == sentPageScale) return;

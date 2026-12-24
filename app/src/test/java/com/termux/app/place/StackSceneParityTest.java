@@ -55,7 +55,7 @@ public class StackSceneParityTest {
         Laid laid = new Laid();
         StackGeometry g = laid.g;
         int kb = keyboardUp ? f.keyboardLaidOutPx() : 0;
-        int rows = PlaceChromeTravel.dockRowsLaidOutPx(r.stackHeightPx, kb, r.statusBandPx);
+        int rows = PlaceChromeTravel.dockRowsLaidOutPx(r.stackHeightPx, kb);
         laid.keyboardPx = kb;
         laid.rowsPx = rows;
         laid.dockPx = PlaceChromeTravel.dockLaidOutPx(rows, r.bottomMarginPx);
@@ -182,7 +182,7 @@ public class StackSceneParityTest {
     }
 
     /** Crossing#stack's stack, recorded. */
-    private static final class Moves implements Crossing.Stack, Crossing.Bar, Crossing.Cover,
+    private static final class Moves implements Crossing.Stack, Crossing.Cover,
             Crossing.Keyboard {
         float dockPx, keyboardPx, sinkPx;
         @Override public void translate(float dock, float keyboard) {
@@ -190,8 +190,6 @@ public class StackSceneParityTest {
             keyboardPx = keyboard;
         }
         @Override public void sink(float px) { sinkPx = px; }
-        @Override public void alpha(float status) {}
-        @Override public void rideX(float px) {}
         @Override public void cover(int px) {}
         @Override public void preRoll(@NonNull PageKind target) {}
     }
@@ -200,7 +198,7 @@ public class StackSceneParityTest {
 
     @Test public void theTravelIsCrossingStacks() {
         Moves moves = new Moves();
-        Crossing crossing = new Crossing(moves, moves, moves, moves);
+        Crossing crossing = new Crossing(moves, moves, moves);
         SeamCrossing.Answers seam = new SeamCrossing.Answers();
         StackScene.Motion motion = new StackScene.Motion();
         for (boolean floating : BOOLS) for (boolean kbUp : BOOLS) for (boolean sink : BOOLS) {

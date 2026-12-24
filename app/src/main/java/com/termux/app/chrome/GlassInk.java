@@ -112,8 +112,7 @@ public final class GlassInk {
     public static int legibleOn(@ColorInt int surface, @ColorInt int seed, boolean paleSide,
                                 double target, int alpha) {
         int base = OnGlass.opaque(surface);
-        // The walk itself is OnGlass.tonedToward, which is where this one and the window chips'
-        // ended up after both phases wrote it independently. What stayed here is the answer to
+        // The walk itself is OnGlass.tonedToward, shared with the bands' own ink. What stays here is the answer to
         // "nothing on that side works": for a rope or a tick the side was a preference and the
         // contrast is not, so it falls back to the undirected ink rather than to an extreme.
         int directed = OnGlass.tonedToward(base, seed, paleSide, target);

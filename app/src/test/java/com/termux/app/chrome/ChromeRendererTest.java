@@ -241,15 +241,13 @@ public class ChromeRendererTest {
     }
 
     @Test
-    public void droppingTheBlurCacheAlsoInvalidatesEveryFrostCutFromIt() {
+    public void droppingTheBlurCacheTellsItsOwner() {
         chrome.blurCache().obtain(0, wallpaperFrame);
-        chrome.ledger().clearFrostDirty();
         int clearsBefore = surfaces.cacheClearedCallbacks;
 
         chrome.requestSync(ChromeRenderer.SCOPE_WALLPAPER_BLUR_CACHE);
 
         assertEquals(0, chrome.blurCache().residentRadiiCount());
-        assertTrue(chrome.ledger().isFrostDirty());
         assertEquals(clearsBefore + 1, surfaces.cacheClearedCallbacks);
     }
 
@@ -504,19 +502,19 @@ public class ChromeRendererTest {
     }
 
     /**
-     * A cold start asked for the top-pane frost nine times before its first frame. The first runs
+     * A cold start asked for the frost nine times before its first frame. The first runs
      * at once (it asks for the blur frames), the rest fold into one pass in that frame's pre-draw.
      */
     @Test
-    public void topPaneFrostBeforeTheFirstFrameFoldsIntoOnePassAtItsPreDraw() {
+    public void aFrostBeforeTheFirstFrameFoldsIntoOnePassAtItsPreDraw() {
         View root = new View(RuntimeEnvironment.getApplication());
         chrome = rendererOnWindow(root);
 
-        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
         assertEquals("the first pass runs at once", 1, surfaces.terminalGlassFrostUpdates);
-        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
-        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST | ChromeRenderer.SCOPE_BACKDROPS);
-        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
+        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST | ChromeRenderer.SCOPE_BACKDROPS);
+        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
         assertEquals("the rest wait for the first frame", 1, surfaces.terminalGlassFrostUpdates);
         assertTrue(chrome.isFrostHeldForFirstFrame());
 
@@ -526,7 +524,7 @@ public class ChromeRendererTest {
         assertFalse(chrome.isFrostHeldForFirstFrame());
 
         // After the first frame every pass runs when it is asked for, as before.
-        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
         assertEquals(3, surfaces.terminalGlassFrostUpdates);
         assertFalse(chrome.isFrostHeldForFirstFrame());
     }
@@ -536,8 +534,8 @@ public class ChromeRendererTest {
     public void theFirstFramesCommitRunsBeforeTheHeldFrost() {
         View root = new View(RuntimeEnvironment.getApplication());
         chrome = rendererOnWindow(root);
-        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
-        chrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME | ChromeRenderer.SCOPE_TOP_PANE_FROST);
+        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
+        chrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME | ChromeRenderer.SCOPE_TERMINAL_FROST);
         assertTrue(chrome.isCommitPending());
 
         drawFirstFrame(root);
@@ -555,8 +553,8 @@ public class ChromeRendererTest {
     public void destroyingBeforeTheFirstFrameRunsNothingHeld() {
         View root = new View(RuntimeEnvironment.getApplication());
         chrome = rendererOnWindow(root);
-        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
-        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
+        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
 
         chrome.onDestroy();
         root.getViewTreeObserver().dispatchOnPreDraw();
@@ -616,14 +614,14 @@ public class ChromeRendererTest {
     }
 
     /**
-     * A top-pane frost asked for while the frame's commit is booked goes with that commit: cut
+     * A frost asked for while the frame's commit is booked goes with that commit: cut
      * once, after its apply, instead of now and again once the apply has moved the bands.
      */
     @Test
     public void aFrostAskedWhileACommitIsBookedRunsOnceAfterItsApply() {
         chrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
-        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
+        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
         assertEquals("nothing is cut before the commit", 0, surfaces.terminalGlassFrostUpdates);
 
         mainLooper().idle();
@@ -631,7 +629,7 @@ public class ChromeRendererTest {
         assertEquals(1, surfaces.applied.size());
         assertEquals("one cut, with the commit", 1, surfaces.terminalGlassFrostUpdates);
         // With nothing booked, a frost runs when it is asked for, as before.
-        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
         assertEquals(2, surfaces.terminalGlassFrostUpdates);
     }
 
@@ -639,11 +637,11 @@ public class ChromeRendererTest {
     @Test
     public void aFrostTheCommitsApplyCutsIsNotCutAgain() {
         surfaces.chrome = chrome;
-        surfaces.applyRequestsScopes = ChromeRenderer.SCOPE_TOP_PANE_FROST;
+        surfaces.applyRequestsScopes = ChromeRenderer.SCOPE_TERMINAL_FROST;
         surfaces.applyRequestsRemaining = 1;
 
         chrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME
-            | ChromeRenderer.SCOPE_TOP_PANE_FROST);
+            | ChromeRenderer.SCOPE_TERMINAL_FROST);
         mainLooper().idle();
 
         assertEquals(1, surfaces.applied.size());
@@ -654,7 +652,7 @@ public class ChromeRendererTest {
     @Test
     public void cancellingTheCommitDropsTheFrostItOwed() {
         chrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
         chrome.cancelPendingWork();
         mainLooper().idle();
 

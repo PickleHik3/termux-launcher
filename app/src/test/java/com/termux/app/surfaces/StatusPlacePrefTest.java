@@ -54,7 +54,7 @@ public class StatusPlacePrefTest {
     public void aFreshInstallOpensOnTheThinRow() {
         assertTrue(preferences.isFreshInstall());
         preferences.migrateLookGrid(java.util.Collections.singletonList(0), true);
-        assertTrue(StatusPlace.fromValue(preferences.getStatusPlace()).inPane());
+        assertEquals(StatusPlace.PANE, StatusPlace.fromValue(preferences.getStatusPlace()));
         assertEquals("pane", store.getString(TERMUX_APP.KEY_STATUS_PLACE, null));
     }
 
@@ -67,6 +67,6 @@ public class StatusPlacePrefTest {
             .remove(TERMUX_APP.KEY_SHIPPED_SURFACE_DEFAULTS_ADOPTED).commit();
         // The reset ran: the look steps run as on a new install.
         preferences.migrateLookGrid(java.util.Collections.singletonList(0), true);
-        assertTrue(StatusPlace.fromValue(preferences.getStatusPlace()).inPane());
+        assertEquals(StatusPlace.PANE, StatusPlace.fromValue(preferences.getStatusPlace()));
     }
 }

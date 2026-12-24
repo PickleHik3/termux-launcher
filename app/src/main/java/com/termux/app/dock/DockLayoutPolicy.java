@@ -5,8 +5,6 @@ import androidx.annotation.NonNull;
 import com.termux.app.launcher.drawer.AppDrawerGestureArbiter;
 import com.termux.app.launcher.paging.PageTickStrip;
 import com.termux.app.place.Element;
-import com.termux.app.place.PlaceLayout;
-import com.termux.app.statusbar.StatusBarEdgeGeometry;
 import com.termux.app.terminal.AccessoryStackLayoutPolicy;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
@@ -617,12 +615,6 @@ public final class DockLayoutPolicy {
                 && overflows(out.slotIconPx, out.appsRowUsableWidthPx, in.slotCount, density);
         }
 
-        // The bar's own geometry owns this number in one place, for every edge and both styles;
-        // the dock only asks what a compact row costs, because the lift it gives a bottom bar is
-        // that row's height. Two copies of 30/32 drifted the moment either was tuned.
-        out.compactStatusBarHeightPx = StatusBarEdgeGeometry.thicknessPx(
-            PlaceLayout.Edge.TOP, capsule, true, density);
-
         return out.build();
     }
 
@@ -1167,32 +1159,6 @@ public final class DockLayoutPolicy {
         return Math.min(safeDensity * TermuxAppSharedPreferences.resolveAutoCornerRadiusDp(
             TermuxAppSharedPreferences.SurfaceSlot.DOCK, true),
             surfaceHeightPx / 2f);
-    }
-
-    /**
-     * The inset that keeps the status bar's bottom row clear of its own rounded corners.
-     *
-     * <p>That row — sessions chip on the left, status widgets on the right — is bottom-gravity and
-     * therefore sits in the surface's bottom corners. Whatever radius rounds those corners eats
-     * into it, so the inset has to follow the radius rather than be a fixed number: half the radius
-     * is the arc's worst-case encroachment over the row's height.</p>
-     *
-     * <p>The two styles start from different places because their radii do. Docked is square at
-     * rest, so its 3dp baseline is the whole story and every bit of radius the user dials in is new
-     * encroachment. Floating is a card already rounded at rest — {@code baselineRadiusPx}, the auto
-     * radius — and its 8dp baseline was measured against exactly that, so only radius beyond the
-     * default is encroachment the baseline does not already answer. A stock Floating surface
-     * therefore keeps the inset it has always had, and a raised radius stops clipping the chips.</p>
-     *
-     * @param radiusPx          the radius actually rounding the row's corners
-     * @param baselineRadiusPx  the radius the fixed baseline was measured against; 0 for Docked
-     */
-    public static int statusBarContentEdgeInsetPx(boolean capsule, float radiusPx,
-                                                  float baselineRadiusPx, float density) {
-        float safeDensity = density > 0f ? density : 1f;
-        float basePx = safeDensity * (capsule ? 8f : 3f);
-        float encroachmentPx = Math.max(0f, radiusPx - Math.max(0f, baselineRadiusPx)) * 0.5f;
-        return Math.round(basePx + encroachmentPx);
     }
 
     /**

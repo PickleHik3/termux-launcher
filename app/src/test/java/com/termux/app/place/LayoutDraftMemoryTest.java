@@ -68,15 +68,6 @@ public class LayoutDraftMemoryTest {
     }
 
     @Test
-    public void theStatusBarsRestIsWrittenPastTheDraft() {
-        boolean compact = !places.isStatusCompact(PORTRAIT);
-        places.setStatusCompact(PORTRAIT, compact);
-        assertFalse(documents.isDraftDirty());
-        documents.discardDraft();
-        assertEquals(compact, places.isStatusCompact(PORTRAIT));
-    }
-
-    @Test
     public void theArrangementWaitsForDone() {
         places.setKeyboardForm(PORTRAIT, PlaceLayout.KeyboardForm.FLOATING);
         assertEquals(PlaceLayout.KeyboardForm.FLOATING, places.keyboardForm(PORTRAIT));

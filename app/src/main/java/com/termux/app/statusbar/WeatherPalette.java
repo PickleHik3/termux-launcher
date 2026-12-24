@@ -5,7 +5,6 @@ import androidx.annotation.NonNull;
 
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.color.utilities.Hct;
-import com.termux.app.theme.SchemeTone;
 
 import java.util.Arrays;
 
@@ -39,10 +38,6 @@ public final class WeatherPalette {
     static final double RAIN_TONE_DARK = 72d, RAIN_TONE_LIGHT = 45d;
     static final double SNOW_TONE_DARK = 86d, SNOW_TONE_LIGHT = 58d;
     static final double ICE_TONE_DARK = 80d, ICE_TONE_LIGHT = 52d;
-
-    private static final int TEMPERATURE_COLD = 0xFF3D8BEA;
-    private static final int TEMPERATURE_WARM = 0xFFF08A24;
-    static final double TEMPERATURE_TONE_DARK = 74d, TEMPERATURE_TONE_LIGHT = 52d;
 
     @NonNull private final int[] mColors = new int[WeatherIcons.ROLE_COUNT];
 
@@ -83,36 +78,8 @@ public final class WeatherPalette {
         return palette;
     }
 
-    /** A palette that draws every role in {@code color}, for a single-layer icon. */
-    @NonNull
-    public static WeatherPalette solid(@ColorInt int color) {
-        WeatherPalette palette = new WeatherPalette();
-        Arrays.fill(palette.mColors, color);
-        return palette;
-    }
-
     /** The colour of {@code role} ({@link WeatherIcons#NEUTRAL} and the like). */
     @ColorInt public int color(int role) { return mColors[role]; }
-
-    /**
-     * The colour of a temperature on the week's scale: the cold seed at {@code low} to the warm
-     * seed at {@code high}, each harmonized toward {@code primary} and set to one tone for the
-     * surface's side. Hue goes the short way round, chroma is linear. A week of one temperature
-     * (or an unordered pair) is the cold end.
-     */
-    @ColorInt
-    public static int temperature(double t, double weekLow, double weekHigh,
-                                  @ColorInt int primary, @ColorInt int ink) {
-        double tone = onDarkSurface(ink) ? TEMPERATURE_TONE_DARK : TEMPERATURE_TONE_LIGHT;
-        double span = weekHigh - weekLow;
-        double at = span > 0d ? Math.max(0d, Math.min(1d, (t - weekLow) / span)) : 0d;
-        Hct cold = Hct.fromInt(MaterialColors.harmonize(TEMPERATURE_COLD, primary));
-        Hct warm = Hct.fromInt(MaterialColors.harmonize(TEMPERATURE_WARM, primary));
-        double turn = ((warm.getHue() - cold.getHue() + 540d) % 360d) - 180d;
-        double hue = (cold.getHue() + turn * at + 360d) % 360d;
-        double chroma = cold.getChroma() + (warm.getChroma() - cold.getChroma()) * at;
-        return Hct.from(hue, chroma, tone).toInt();
-    }
 
     /**
      * The relative luminance of HCT tone {@link WeatherIconDrawable#INK_SIDE_TONE}: tone is L*, so

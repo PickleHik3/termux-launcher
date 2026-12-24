@@ -61,22 +61,4 @@ public class SeamFadeTest {
             0.01f);
     }
 
-    @Test
-    public void aSurfaceOnOneEndOnlyFadesInOrOut() {
-        assertEquals(0f, SeamFade.presence(false, true, 0f), EPS);
-        assertEquals(0.3f, SeamFade.presence(false, true, 0.3f), EPS);
-        assertEquals(1f, SeamFade.presence(false, true, 1f), EPS);
-        assertEquals(1f, SeamFade.presence(true, false, 0f), EPS);
-        assertEquals(0.7f, SeamFade.presence(true, false, 0.3f), EPS);
-        assertEquals(0f, SeamFade.presence(true, false, 1f), EPS);
-    }
-
-    @Test
-    public void aSurfaceOnBothEndsStaysWholeAndOnNeitherStaysGone() {
-        for (float s = 0f; s <= 1f; s += 0.125f) {
-            assertEquals(1f, SeamFade.presence(true, true, s), EPS);
-            assertEquals(0f, SeamFade.presence(false, false, s), EPS);
-        }
-        assertEquals(1f, SeamFade.presence(false, true, 3f), EPS);
-    }
 }

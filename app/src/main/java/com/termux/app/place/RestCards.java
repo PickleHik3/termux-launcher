@@ -9,7 +9,6 @@ import com.termux.app.dock.DockGeometry;
 import com.termux.app.dock.DockHostBounds;
 import com.termux.app.dock.DockLayout;
 import com.termux.app.dock.DockPlacement;
-import com.termux.app.dock.DockSurfaceSpec;
 import com.termux.app.dock.UnderKeyboardBand;
 import com.termux.app.page.Side;
 import com.termux.app.place.ChromeShape.Box;
@@ -50,8 +49,8 @@ import java.util.List;
  * <ul>
  *   <li>The apps band's top: the rows stand on the keyboard column's top, each band at its
  *       {@link DockLayout} height (apps: its bar, Search field and page ticks).</li>
- *   <li>The Docked shape model's thicknesses: the bands' heights above, the status bar's
- *       the top status bar's thickness (a plain input on {@link Rest}), the keyboard's laid-out height.</li>
+ *   <li>The Docked shape model's thicknesses: the bands' heights above, the keyboard's laid-out
+ *       height.</li>
  *   <li>The lane slack: read from the two layouts' rests, plus the Terminal's rest flush padding
  *       over the pass's ({@link Rest#restFlushPaddingPx}, {@code StackLanes#flushSlackPx}).</li>
  * </ul>
@@ -84,7 +83,7 @@ import java.util.List;
  */
 public final class RestCards {
 
-    public enum CardId { STATUS, DOCK, UNDER, KEYBOARD, FOOT,
+    public enum CardId { DOCK, UNDER, KEYBOARD, FOOT,
         /** The A–Z bar standing alone off the dock, on its own edge host and glass sheet (#307). */
         AZ }
 
@@ -104,7 +103,7 @@ public final class RestCards {
          * Otherwise it is the front rest's.
          */
         KEYBOARD_COLUMN(Side.HOME),
-        UNDER(null), STATUS_BAR(null), FLOATING_KEYBOARD(null),
+        UNDER(null), FLOATING_KEYBOARD(null),
         /**
          * The Terminal's card while it stands apart from Home's under Docked (SideCards, #304): a
          * second back host beside the glass host, laid out with the Docked dock formula (the
@@ -169,13 +168,8 @@ public final class RestCards {
         final int screenHeightPx;
         final float density;
         final int measuredKeyboardPx;
-        /** The top status bar's thickness, Docked and Floating, as the status bar's geometry sizes it. */
-        final int statusThicknessDockedPx;
-        final int statusThicknessFloatingPx;
         /** The keyboard wears the dock's glass material, so Docked it is one surface with it. */
         public boolean keyboardGlassShared = true;
-        /** A bottom status bar is a band of the dock's plank, not a bar with a sheet of its own. */
-        public boolean statusOnDockPlank = false;
         /** The navigation band the content keeps clear at the screen's bottom (BottomInsets#keptPx). */
         public int keptBandPx = 0;
         /** The Terminal's flush padding at its own rest, as the activity last noted it. */
@@ -210,20 +204,13 @@ public final class RestCards {
          *                           frame lays out
          */
         public Rest(@NonNull StackLayout.Input pass, @NonNull PageRef page, int screenWidthPx,
-                    int screenHeightPx, float density, int measuredKeyboardPx, int statusThicknessDockedPx,
-                    int statusThicknessFloatingPx) {
+                    int screenHeightPx, float density, int measuredKeyboardPx) {
             this.pass = pass;
             this.page = page;
             this.screenWidthPx = screenWidthPx;
             this.screenHeightPx = screenHeightPx;
             this.density = density;
             this.measuredKeyboardPx = measuredKeyboardPx;
-            this.statusThicknessDockedPx = statusThicknessDockedPx;
-            this.statusThicknessFloatingPx = statusThicknessFloatingPx;
-        }
-
-        int statusThicknessPx(boolean floating) {
-            return floating ? statusThicknessFloatingPx : statusThicknessDockedPx;
         }
     }
 
@@ -586,7 +573,7 @@ public final class RestCards {
         homeCards.mLaidOut[column] = up.mLaidOut[column];
         homeCards.mLaidOut[under] = up.mLaidOut[under];
         for (Card card : homeCards.mCards) {
-            if (adopted.contains(card) || card.id == CardId.STATUS
+            if (adopted.contains(card)
                 || homeCards.mCovered.contains(card)) continue;
             boolean drawnOver = card.id == CardId.DOCK;
             for (Card over : adopted) drawnOver |= overlaps(card.box, over.box);
@@ -771,7 +758,7 @@ public final class RestCards {
         return Collections.unmodifiableList(mCovered);
     }
 
-    /** The cards in a stable order: STATUS, DOCK, a foot it wears, UNDER, KEYBOARD, its foot. */
+    /** The cards in a stable order: DOCK, a foot it wears, UNDER, KEYBOARD, its foot. */
     @NonNull
     public List<Card> cards() {
         return Collections.unmodifiableList(mCards);
@@ -930,7 +917,7 @@ public final class RestCards {
         // the container's bottom while it is one surface with the Docked keyboard or owns the foot.
         final int sideMargin = DockHostBounds.sideMarginPx(floats, dock.horizontalInsetPx);
         final float hostTop = containerTop + DockHostBounds.topInsetPx(
-            rest.statusOnDockPlank ? 0 : r.statusBandPx, dock.slabTopInsetPx, slack);
+            dock.slabTopInsetPx, slack);
         final boolean unified = !r.bandsUnderKeyboard
             && ChromePolicy.shouldUseUnifiedDefaultKeyboardGlassSurface(pass.toolbarShown, up,
                 floating, rest.keyboardGlassShared, liftsRows);
@@ -959,12 +946,10 @@ public final class RestCards {
         }
 
         final LayoutStyle style = floating ? LayoutStyle.FLOATING : LayoutStyle.DOCKED;
-        final boolean statusOnTop = EdgeStackPolicy.stack(layout, Edge.TOP)
-            .contains(Element.STATUS);
         final boolean keyboardCard = containerLaidOut && up && keyboardLaid > 0
             && form != KeyboardForm.FLOATING && !unified;
         final boolean azAlone = mAz == AzPlacement.EDGE;
-        final boolean wantsShape = statusOnTop || azAlone || hostLaidOut && !floats
+        final boolean wantsShape = azAlone || hostLaidOut && !floats
             || keyboardCard && !floating;
         final ChromeShape shape = wantsShape ? shapeOf(rest, r, dock, half, layout, style,
             cornersPx) : null;
@@ -972,8 +957,6 @@ public final class RestCards {
         // moved by the container's share and cut at the container's laid-out bottom.
         final float footTop = h - kept;
 
-        // STATUS: the bar along the top edge.
-        if (statusOnTop) addStatus(rest, shape, floating, w, h, density);
         // AZ: the A–Z bar off the dock, a card of its own on its edge host (#307).
         // Under Home's keyboard cover the A–Z bar keeps its keyboard-down length: the keyboard is
         // an overlay there and changes no other element's rest (HomeKeyboardCover).
@@ -1034,7 +1017,7 @@ public final class RestCards {
                 if (card.id == CardId.FOOT && card.view == StackView.KEYBOARD_COLUMN)
                     footOfKeyboard = card;
             for (Card card : mCards) {
-                if (card.id == CardId.KEYBOARD || card.id == CardId.STATUS || card == footOfKeyboard)
+                if (card.id == CardId.KEYBOARD || card == footOfKeyboard)
                     continue;
                 if (card.id == CardId.DOCK
                     || overlaps(card.box, keyboardDrawn.box)
@@ -1071,7 +1054,6 @@ public final class RestCards {
         in.toolbarShown = up.toolbarShown;
         in.keyboardShown = false;
         in.keyboardHeightPx = 0;
-        in.statusBandPx = up.statusBandPx;
         in.imeLiftPx = up.imeLiftPx;
         in.ceilingBeforeMarginPx = up.ceilingBeforeMarginPx;
         in.keyboardOverlays = up.keyboardOverlays;
@@ -1083,10 +1065,8 @@ public final class RestCards {
         in.flushAllowed = up.flushAllowed;
         in.flush = up.flush;
         Rest down = new Rest(in, rest.page, rest.screenWidthPx, rest.screenHeightPx, rest.density,
-            rest.measuredKeyboardPx, rest.statusThicknessDockedPx,
-            rest.statusThicknessFloatingPx);
+            rest.measuredKeyboardPx);
         down.keyboardGlassShared = rest.keyboardGlassShared;
-        down.statusOnDockPlank = rest.statusOnDockPlank;
         down.keptBandPx = rest.keptBandPx;
         down.restFlushPaddingPx = rest.restFlushPaddingPx;
         down.keyboardChinPx = rest.keyboardChinPx;
@@ -1140,20 +1120,6 @@ public final class RestCards {
 
     // ---- Cards -----------------------------------------------------------------------------
 
-    private void addStatus(@NonNull Rest rest, @Nullable ChromeShape shape, boolean floating,
-                           int w, int h, float density) {
-        ChromeShape.Piece piece = shape == null ? null : shape.piece(PieceId.STATUS);
-        if (piece == null) return;
-        // A top row spans the width and takes its thickness off the screen's top.
-        Box box = new Box(0, 0, Math.max(0, w),
-            Math.min(Math.max(0, h), Math.max(0, rest.statusThicknessPx(floating))));
-        mLaidOut[StackView.STATUS_BAR.ordinal()] = box;
-        mCards.add(new Card(CardId.STATUS, StackView.STATUS_BAR, box, piece.corners,
-            piece.kind(Edge.TOP), piece.kind(Edge.BOTTOM), piece.kind(Edge.LEFT),
-            piece.kind(Edge.RIGHT), Collections.singletonList(PieceId.STATUS))
-            .withRuns(piece.runs()));
-    }
-
     /**
      * The A–Z bar standing alone on the top or a side: the shape model's piece, on its own edge
      * host. The edge stacks stand in the content column, which no crossing moves.
@@ -1200,7 +1166,7 @@ public final class RestCards {
         float below = 0f;
         for (Element e : rows) {
             int i = CrossingPath.rowOf(e);
-            int height = rowBandPx(e, dock, pass);
+            int height = bandPx(e, dock, pass);
             if (i >= 0 && height > 0) mRows.set(i, band, -(below + height), height);
             below += height;
         }
@@ -1301,7 +1267,7 @@ public final class RestCards {
                                             boolean unified) {
         List<PieceId> ids = new ArrayList<>(4);
         for (Element e : EdgeStackPolicy.overKeyboard(layout)) {
-            if (e == Element.STATUS && !rest.statusOnDockPlank) continue;
+            if (e == Element.STATUS) continue;
             ids.add(PieceId.of(e));
         }
         if (unified) ids.add(PieceId.KEYBOARD);
@@ -1377,12 +1343,11 @@ public final class RestCards {
                                        float cornersPx, boolean keyboardShown) {
         StackLayout.Input pass = rest.pass;
         boolean floating = style == LayoutStyle.FLOATING;
-        float status = rest.statusThicknessPx(floating);
         float apps = bandPx(Element.APPS, dock, pass);
         float az = PlaceChromePolicy.azRowOnDock(layout) ? bandPx(Element.AZ, dock, pass)
             : Math.max(0, rest.azEdgeThicknessPx);
         float keyboard = keyboardShown ? pass.keyboardHeightPx : 0f;
-        ChromeShapeModel.Thickness thickness = ChromeShapeModel.Thickness.of(status, status,
+        ChromeShapeModel.Thickness thickness = ChromeShapeModel.Thickness.of(0f, 0f,
             apps, apps, az, az, keyboard);
         return ChromeShapeModel.shape(ChromeShapeModel.input(
                 layout.withKeyboardShown(keyboardShown), style, rest.screenWidthPx,
@@ -1404,18 +1369,6 @@ public final class RestCards {
             default:
                 return 0;
         }
-    }
-
-    /**
-     * The height an element takes in its band of the bottom rows, as the stack lays it out: its
-     * row ({@link #bandPx}), and for the status bar along the bottom (on the dock's plank) the
-     * status band the stack lays out for it ({@code StackLayout.Base#dockContentPx}), so a row
-     * standing above it is recorded where it is laid out.
-     */
-    static int rowBandPx(@NonNull Element element, @NonNull DockLayout dock,
-                         @NonNull StackLayout.Input pass) {
-        if (element == Element.STATUS) return Math.max(0, pass.statusBandPx);
-        return bandPx(element, dock, pass);
     }
 
     /**

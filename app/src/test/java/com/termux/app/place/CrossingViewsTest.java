@@ -99,26 +99,21 @@ public class CrossingViewsTest {
                 @Override public boolean keyboardShown() { return false; }
             });
         @NonNull @Override public com.termux.app.StackRenderer stackRenderer() { return renderer; }
-        float dockPx = Float.NaN, keyboardPx = Float.NaN, barX = Float.NaN;
+        float dockPx = Float.NaN, keyboardPx = Float.NaN;
         int coverPx = -1;
         final List<PageKind> preRolls = new ArrayList<>();
 
-        @Nullable @Override public View hotView(int id) { return views.get(id); }
         @Override public void translateStack(float dock, float keyboard) {
             dockPx = dock;
             keyboardPx = keyboard;
         }
-        @Override public void rideStatusX(float px) { barX = px; }
         @Override public void coverWindowInFront(int px) { coverPx = px; }
         @Override public void preRollKeyboard(@NonNull PageKind target) { preRolls.add(target); }
     }
 
-    /** The layers a sink or a fold moves, and the views the alphas fade. */
+    /** The layers a sink moves. */
     private static final int[] LAYERS = {R.id.accessory_surface_host, R.id.apps_bar_az_fx_underlay,
         R.id.accessory_row_stack, R.id.apps_bar_az_fx_overlay, R.id.apps_bar_az_label_overlay};
-    private static final int[] FADED = {R.id.terminal_status_row, R.id.terminal_status_lens,
-        R.id.place_apps_bar_host, R.id.place_az_bar_host,
-        R.id.place_off_dock_plank_host};
 
     private Activity mActivity;
     private final Writes mWrites = new Writes();
@@ -140,7 +135,6 @@ public class CrossingViewsTest {
             layer.layout(0, 0, WIDTH, 300);
             mHost.views.put(id, layer);
         }
-        for (int id : FADED) mHost.views.put(id, new CountedView(mActivity, mWrites));
         CountedFrame stack = new CountedFrame(mActivity, mWrites);
         stack.layout(0, 0, WIDTH, 400);
         stack.setPadding(0, 0, 0, 24);
@@ -153,7 +147,7 @@ public class CrossingViewsTest {
     /** The crossing over the adapter, driven as the activity's travel pass applies a frame. */
     private final class Drive {
         final CrossingViews views = new CrossingViews(mActivity, mHost);
-        final Crossing crossing = new Crossing(views, views, views, views);
+        final Crossing crossing = new Crossing(views, views, views);
         final PageKind committed;
         final SeamCrossing.Endpoint here, there;
         final PlaceChromeTravel.States states;
@@ -166,10 +160,9 @@ public class CrossingViewsTest {
             states = place -> new Rest(place == PageKind.TERMINAL, false, true);
         }
 
-        /** The status bar rides with the page or the stack travels: what a frame puts away from rest. */
+        /** The stack travels: what a frame puts away from rest. */
         boolean somethingMoved() {
-            return (mHost.barX != 0f && !Float.isNaN(mHost.barX))
-                || (mHost.dockPx != 0f && !Float.isNaN(mHost.dockPx));
+            return mHost.dockPx != 0f && !Float.isNaN(mHost.dockPx);
         }
 
         void step(float fraction) {
@@ -186,8 +179,6 @@ public class CrossingViewsTest {
             if (answers.relayout()) crossing.seam().standLayout();
             float translation = crossing.stack(answers, answers.dockReveal(), 300, 200, 150);
             if (crossing.holdsContent()) crossing.coverAt(translation);
-            crossing.rideBar(frame, true, WIDTH);
-            crossing.fade(frame.statusReveal);
         }
     }
 
@@ -198,12 +189,10 @@ public class CrossingViewsTest {
             assertEquals(what + ": a layer's sink", 0f, layer.getTranslationY(), 0f);
             assertNull(what + ": a layer's cut", layer.getClipBounds());
         }
-        for (int id : FADED) assertEquals(what + ": an alpha", 1f, mHost.views.get(id).getAlpha(), 0f);
         assertEquals(what + ": the stack's slide", 0f,
             mHost.views.get(R.id.accessory_stack_container).getTranslationX(), 0f);
         assertEquals(what + ": the stack's translation", 0f, mHost.dockPx, 0f);
         assertEquals(what + ": the keyboard's share", 0f, mHost.keyboardPx, 0f);
-        assertEquals(what + ": the bar's ride", 0f, mHost.barX, 0f);
     }
 
     @Test

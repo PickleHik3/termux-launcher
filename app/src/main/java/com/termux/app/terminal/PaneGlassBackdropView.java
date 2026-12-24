@@ -1168,7 +1168,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         invalidate();
     }
 
-    /** The frame this pane is drawing, so the blur cache never recycles it under a draw. */
+    /** The frame this pane is drawing. */
+    @androidx.annotation.VisibleForTesting
     @Nullable
     public Bitmap heldFrame() {
         return mFrame;

@@ -69,6 +69,9 @@ public final class AzEngine {
         /** A double tap on the letters locks the screen, by the method the user chose. */
         void lockScreenFromAzDoubleTap();
 
+        /** A finger came down on the letters: what stands where their apps are drawn makes way. */
+        default void scrubBegan() {}
+
         /** Whether a scrub let go on an app opens nothing now (edit mode's miniature shows the letters). */
         default boolean launchesHeld() { return false; }
 
@@ -242,6 +245,8 @@ public final class AzEngine {
                     canonicalX, canonicalY, eventTimeMs, geometry);
                 break;
         }
+
+        if (phase == AzScrubRowView.GesturePhase.DOWN) mHost.scrubBegan();
 
         // Whose row the finger is on now, so the letter row ticks only while the letters are what
         // it is choosing; an icon in the row above ticks for itself, per icon.

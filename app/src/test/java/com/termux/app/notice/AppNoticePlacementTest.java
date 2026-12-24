@@ -89,7 +89,7 @@ public class AppNoticePlacementTest {
         FrameLayout anchor = new FrameLayout(activity);
         activity.setContentView(anchor);
         View chrome = new View(activity);
-        chrome.setId(com.termux.R.id.terminal_window_bar_host);
+        chrome.setId(com.termux.shared.R.id.toolbar);
         anchor.addView(chrome, new FrameLayout.LayoutParams(400, 60));
         FrameLayout frame = AppNoticeHostView.buildFrame(activity);
         AppNoticeHostView host = new AppNoticeHostView(activity);
@@ -122,11 +122,10 @@ public class AppNoticePlacementTest {
     }
 
     @Test
-    public void defaultChromeIdsAreTheToolbarsAndTheWindowBarHost() {
+    public void defaultChromeIdsAreTheToolbars() {
         int[] ids = AppNoticePlacement.DEFAULT_CHROME_IDS;
-        assertEquals(3, ids.length);
+        assertEquals(2, ids.length);
         assertEquals(com.termux.shared.R.id.toolbar_container, ids[0]);
         assertEquals(com.termux.shared.R.id.toolbar, ids[1]);
-        assertEquals(com.termux.R.id.terminal_window_bar_host, ids[2]);
     }
 }

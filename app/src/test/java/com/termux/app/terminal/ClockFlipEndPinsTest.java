@@ -17,7 +17,6 @@ import android.util.DisplayMetrics;
 import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
 
-import com.termux.app.statusbar.TopPaneClockForm;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 import org.junit.Before;
@@ -104,7 +103,7 @@ public class ClockFlipEndPinsTest {
         // In the bar the face is scaled: the pins' painted size is the clips' size times it.
         ClockFaceRenderer renderer = barRenderer(DARK);
         int width = Math.round(340f * DENSITY), height = Math.round(65f * DENSITY);
-        renderer.setFitBudget(width, 49f * DENSITY, false);
+        renderer.setFitBudget(width, 49f * DENSITY);
         float scale = renderer.fittedScale(width, 49f * DENSITY);
         RectF left = new RectF(), right = new RectF();
         assertTrue(renderer.flipEndPinsPx(width, height, 0, left, right));
@@ -114,12 +113,9 @@ public class ClockFlipEndPinsTest {
         assertTrue(left.width() > 0f);
     }
 
-    @Test public void onlyTheFullFlipHasPins() {
+    @Test public void onlyTheFlipFaceHasPins() {
         ClockFaceRenderer renderer = barRenderer(DARK);
         RectF left = new RectF(), right = new RectF();
-        renderer.setForm(TopPaneClockForm.COMPACT);
-        assertFalse(renderer.flipEndPinsPx(900, 170, 0, left, right));
-        renderer.setForm(TopPaneClockForm.FULL);
         renderer.setStyle(TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LCD);
         assertFalse(renderer.flipEndPinsPx(900, 170, 0, left, right));
     }
@@ -133,7 +129,7 @@ public class ClockFlipEndPinsTest {
                 renderer.setUseAmPm(amPm);
                 renderer.updateTime(WALL, 1_000L);
                 int width = Math.round(340f * DENSITY), height = Math.round(65f * DENSITY);
-                renderer.setFitBudget(width, 49f * DENSITY, false);
+                renderer.setFitBudget(width, 49f * DENSITY);
                 checkEndPins(renderer, width, height, "bar " + (palette == DARK ? "dark" : "light")
                     + (amPm ? " 12h" : " 24h"));
             }
@@ -144,7 +140,6 @@ public class ClockFlipEndPinsTest {
         ClockFaceRenderer renderer = new ClockFaceRenderer(mContext.getResources());
         renderer.setPalette(palette);
         renderer.setStyle(TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_FLIP);
-        renderer.setForm(TopPaneClockForm.FULL);
         renderer.setLazyMode(true);
         renderer.updateTime(WALL, 1_000L);
         return renderer;

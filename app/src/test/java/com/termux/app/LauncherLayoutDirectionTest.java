@@ -61,7 +61,6 @@ public class LauncherLayoutDirectionTest {
 
         assertEquals(View.LAYOUT_DIRECTION_LTR, root.getLayoutDirection());
         assertLtr(activity, R.id.terminal_pane_wall);
-        assertLtr(activity, R.id.terminal_status_row);
         assertLtr(activity, R.id.accessory_row_stack);
         assertLtr(activity, R.id.apps_bar_viewpager);
         assertLtr(activity, R.id.inapp_keyboard_container);

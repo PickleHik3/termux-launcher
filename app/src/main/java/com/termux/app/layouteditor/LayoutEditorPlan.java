@@ -545,8 +545,7 @@ public final class LayoutEditorPlan {
     }
 
     /**
-     * Whether the status bar's own slot has landed on a side edge, where it never rests expanded
-     * ({@code StatusBarGesturePolicy.expansionAllowed}). The editor shows a line about it and
+     * Whether the status bar's own slot has landed on a side edge. The editor shows a line about it and
      * nothing else — a side status bar is allowed, it is only worth knowing about.
      */
     public boolean warnsSideStatusBar() {

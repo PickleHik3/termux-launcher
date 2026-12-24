@@ -73,7 +73,7 @@ public class SideRowsTest {
 
     @Test public void theStatusBarIsNeverASidesRow() {
         PlaceLayout home = LayoutFixtures.HOME;
-        PlaceLayout window = LayoutFixtures.STATUS_BOTTOM.window;
+        PlaceLayout window = LayoutFixtures.PONG.window;
         assertSame(SideRows.Carrier.STACK, SideRows.carrier(Element.STATUS, H, home, WS, window));
     }
 

@@ -20,7 +20,6 @@ import org.robolectric.annotation.Config;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -58,7 +57,6 @@ public class HalfLookTest {
         HalfLook terminal = HalfLook.read(preferences, TermuxAppSharedPreferences.terminalPageId());
 
         assertTrue(home.stackEquals(terminal));
-        assertTrue(home.statusEquals(terminal));
         assertEquals(SeamDress.StackDress.of(SHAPE, 1f, 1f, 0, home),
             SeamDress.StackDress.of(SHAPE, 1f, 1f, 0, terminal));
     }
@@ -86,18 +84,16 @@ public class HalfLookTest {
         PageKind window = PageKind.TERMINAL;
         // At rest, every surface wears its committed half's look.
         for (SeamDress.Surface surface : SeamDress.Surface.values()) {
-            assertEquals(PageKind.HOME, SeamDress.lookPage(surface, home, home, false));
-            assertEquals(PageKind.TERMINAL, SeamDress.lookPage(surface, window, window, false));
+            assertEquals(PageKind.HOME, SeamDress.lookPage(surface, home, home));
+            assertEquals(PageKind.TERMINAL, SeamDress.lookPage(surface, window, window));
         }
-        // Mid-slide from Home: the stack wears the half whose rows it stands, the status bar the
-        // Terminal's, the frame the committed half's.
+        // Mid-slide from Home: the stack wears the half whose rows it stands, the frame the
+        // committed half's.
         assertEquals(PageKind.TERMINAL,
-            SeamDress.lookPage(SeamDress.Surface.STACK, home, window, true));
+            SeamDress.lookPage(SeamDress.Surface.STACK, home, window));
         assertEquals(PageKind.HOME,
-            SeamDress.lookPage(SeamDress.Surface.STACK, home, home, true));
-        assertEquals(PageKind.TERMINAL,
-            SeamDress.lookPage(SeamDress.Surface.STATUS, home, home, true));
+            SeamDress.lookPage(SeamDress.Surface.STACK, home, home));
         assertEquals(PageKind.HOME,
-            SeamDress.lookPage(SeamDress.Surface.FRAME, home, window, true));
+            SeamDress.lookPage(SeamDress.Surface.FRAME, home, window));
     }
 }

@@ -73,7 +73,7 @@ public class StackSceneShapeTest {
                          @NonNull Apart apart, boolean worn) {
         StackLayout.Result r = f.settle(page, keyboardUp, floating);
         int kb = keyboardUp ? f.keyboardLaidOutPx() : 0;
-        int rows = PlaceChromeTravel.dockRowsLaidOutPx(r.stackHeightPx, kb, r.statusBandPx);
+        int rows = PlaceChromeTravel.dockRowsLaidOutPx(r.stackHeightPx, kb);
         float dockScale = worn ? apart.dockScale : 1f;
         float keyboardScale = worn ? apart.keyboardScale : 1f;
         StackEnd end = new StackEnd(page);
