@@ -396,6 +396,10 @@ public class WidgetAddReplaceUndoTest {
          * lets go of steps that cancel out: Home before the others is not told then.
          */
         final java.util.Map<Object, java.util.List<String[]>> before = new java.util.IdentityHashMap<>();
+        /** The page each removal took, as Home told it: the step puts it back whole. */
+        final java.util.Map<Object, String[]> took = new java.util.IdentityHashMap<>();
+        /** The steps that are Reverts. */
+        final java.util.Set<Object> reverts = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         java.util.List<String[]> opened;
         /** Home opened with nothing on it: an added page takes the blank one's place, and its step is spent. */
         boolean bare;
@@ -457,8 +461,40 @@ public class WidgetAddReplaceUndoTest {
             tell("Undo");
             java.util.List<Object> steps = steps();
             assertTrue(told.toString(), f.journal.undo());
-            java.util.List<String[]> was = before.get(steps.get(steps.size() - 1));
+            Object undone = steps.get(steps.size() - 1);
+            // What was binned while a Revert had its page back comes again with that page's own step.
+            if (reverts.contains(undone)) {
+                for (Object step : steps()) {
+                    String[] page = took.get(step);
+                    if (page == null) continue;
+                    gone.removeAll(widgets(page));
+                    spent.remove(page[0]);
+                    lost.remove(page[0]);
+                }
+            }
+            java.util.List<String[]> was = before.get(undone);
             if (was != null) same(was);
+        }
+
+        /** The rebuilt window's journal has entries of its own, in the same order. */
+        void rebuild() throws Exception {
+            java.util.List<Object> steps = steps();
+            f.rebuild();
+            java.util.List<Object> now = steps();
+            assertEquals(told.toString(), steps.size(), now.size());
+            for (int i = 0; i < now.size(); i++) {
+                if (before.containsKey(steps.get(i))) before.put(now.get(i), before.get(steps.get(i)));
+                if (took.containsKey(steps.get(i))) took.put(now.get(i), took.get(steps.get(i)));
+                if (reverts.contains(steps.get(i))) reverts.add(now.get(i));
+            }
+        }
+
+        static java.util.List<Integer> widgets(String[] page) {
+            java.util.List<Integer> ids = new java.util.ArrayList<>();
+            for (String widget : page[1].substring(1, page[1].length() - 1).split(", ")) {
+                if (!widget.isEmpty()) ids.add(Integer.parseInt(widget.split("@")[0]));
+            }
+            return ids;
         }
 
         /** The journal's entries, the oldest first. */
@@ -473,7 +509,11 @@ public class WidgetAddReplaceUndoTest {
         void reverted(java.util.List<Object> steps, java.util.List<String[]> was) throws Exception {
             java.util.List<Object> now = steps();
             if (!now.containsAll(steps)) before.clear();
-            if (!now.isEmpty() && !steps.contains(now.get(now.size() - 1))) before.put(now.get(now.size() - 1), was);
+            for (Object step : now) {
+                if (steps.contains(step)) continue;
+                reverts.add(step);
+                if (step == now.get(now.size() - 1)) before.put(step, was);
+            }
         }
 
         void change() throws Exception {
@@ -482,6 +522,7 @@ public class WidgetAddReplaceUndoTest {
             int pages = ids.size();
             int at = random.nextInt(pages);
             boolean widgetsMoved = false;
+            String[] taken = null;
             switch (random.nextInt(11)) {
                 case 0:
                     tell("add page N" + named);
@@ -490,6 +531,7 @@ public class WidgetAddReplaceUndoTest {
                 case 1:
                     if (pages < 2) return;
                     tell("remove page " + at);
+                    taken = was.get(at);
                     f.removePage(at);
                     break;
                 case 2: {
@@ -551,7 +593,7 @@ public class WidgetAddReplaceUndoTest {
                 default:
                     if (f.journal.changes() == 0) return;
                     tell("rebuild");
-                    f.rebuild();
+                    rebuild();
                     same(was);
                     return;
             }
@@ -561,6 +603,7 @@ public class WidgetAddReplaceUndoTest {
             told.append(" -> ").append(text(home()));
             java.util.List<Object> steps = steps();
             before.put(steps.get(steps.size() - 1), was);
+            if (taken != null) took.put(steps.get(steps.size() - 1), taken);
             // Drawing trims a page left blank.
             java.util.List<Integer> drawn = f.repository.pageIds();
             f.renderAndLayout();
