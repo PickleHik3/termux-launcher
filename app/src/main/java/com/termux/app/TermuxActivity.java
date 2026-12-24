@@ -30616,12 +30616,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mLinuxWindows.setInFront(false);
     }
 
-    /** A Linux window came or went without paging: the wall and the drawer follow. */
-    private void onLinuxRowChanged() {
-        syncLinuxFront();
-        rebuildDrawerSessions();
-    }
-
     /**
      * Asks before closing a window that is still working, on a card a layer above the rest
      * ({@link com.termux.app.launcher.popup.ConfirmCard}): it stands over {@code over}, the window
@@ -30924,7 +30918,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void refreshTrmxMarks() {
         if (mTilingDesktop == null) return;
         if (mShellWatch != null) mShellWatch.onScreenChanged();
-        if (mScene != null) mScene.onFocusedWindow(mTilingDesktop.frontPaneId());
+        if (mScene != null) {
+            long front = mTilingDesktop.frontFocusedPaneId();
+            mScene.onFocusedWindow(front == com.termux.app.tiling.TilingStack.NO_PANE ? null : front);
+        }
         mTilingDesktop.refreshMarks();
     }
 

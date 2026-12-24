@@ -799,13 +799,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return paneShell(id);
     }
 
-    /** The pane in focus on the Workspace in front, by id; null on Home and in an empty Workspace. */
-    @Nullable
-    public Long frontPaneId() {
-        long id = isWorkspaceInFront() ? mStack.focusedPaneId() : TilingStack.NO_PANE;
-        return id == TilingStack.NO_PANE ? null : id;
-    }
-
     /**
      * The kind of the pane in front, or null on Home and in an empty Workspace: the control bar
      * shows a kind's own tools from it.
