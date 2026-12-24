@@ -1171,29 +1171,97 @@ public class TilingDesktopTest {
         assertTrue(when + ": " + bottom + " in " + box, bottom <= box + 1f && bottom > box - 3 * line);
     }
 
-    /** A pane that grows under a bent screen has its glass bent over the box it is shown at, not the smaller one. */
-    @Test public void aGrowingPanesGlassIsBentOverTheBoxShown() {
+    /** The glass as a pane wears it: where it is bent, and how far outside the pane its edge stands. */
+    private static final class ToldGlass extends android.graphics.drawable.ColorDrawable
+            implements com.termux.app.chrome.ScreenCurve.Curved, com.termux.app.chrome.GlassEdge.Edged {
+        final float[] bent = new float[4];
+        float edgeOut = com.termux.app.chrome.GlassEdge.AS_DRESSED;
+
+        @Override public void setScreenCurve(float bend, float left, float top, float right, float bottom) {
+            bent[0] = left;
+            bent[1] = top;
+            bent[2] = right;
+            bent[3] = bottom;
+        }
+
+        @Override public void setEdgeOut(float share) {
+            edgeOut = share;
+        }
+    }
+
+    /** Where the pane's terminal picture is, in the frame's own px: what a screen effect bends and covers. */
+    private static float[] pictureOf(TilingDesktopView.PaneFrame frame) {
+        com.termux.app.terminal.PaneContentFrame shell = shellPaneIn(frame);
+        float[] picture = new float[4];
+        shell.retroBend(picture);
+        for (View v = shell; v != frame; v = (View) v.getParent()) {
+            picture[0] += v.getX();
+            picture[1] += v.getY();
+            picture[2] += v.getX();
+            picture[3] += v.getY();
+        }
+        return picture;
+    }
+
+    /**
+     * Under a screen effect a pane's picture, and the glass bent with it, are as large as the pane
+     * from the first frame of a split or a close to the last: neither jumps as it starts or lands.
+     */
+    @Test public void aScreensPictureGrowsAndShrinksWithItsPane() {
+        host.motion = true;
         TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
         desktop.run(TilingInput.Command.DOWN);
         idle();
-        TilingDesktopView.PaneFrame pane = frame(desktop, 1);
-        float[] bent = new float[4];
-        class Glass extends android.graphics.drawable.ColorDrawable implements com.termux.app.chrome.ScreenCurve.Curved {
-            @Override public void setScreenCurve(float bend, float left, float top, float right, float bottom) {
-                bent[0] = left;
-                bent[1] = top;
-                bent[2] = right;
-                bent[3] = bottom;
-            }
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        for (boolean opens : new boolean[] {true, false}) {
+            String way = opens ? "a split" : "a close";
+            float[] before = pictureOf(window);
+            if (opens) desktop.split();
+            else desktop.run(TilingInput.Command.CLOSE);
+            ToldGlass glass = new ToldGlass();
+            window.setBackground(glass);
+            window.curved(0.1f, before);
+            holdAt(desktop, 0f);
+            org.junit.Assert.assertArrayEquals(way + " starts from it", before, pictureOf(window), 1f);
+            holdAt(desktop, 0.5f);
+            float[] half = pictureOf(window);
+            org.junit.Assert.assertArrayEquals(way + ", its glass", half, glass.bent, 1f);
+            holdAt(desktop, 1f);
+            float[] last = pictureOf(window);
+            landSlides();
+            idle();
+            float[] after = pictureOf(window);
+            org.junit.Assert.assertArrayEquals(way + " ends on it", after, last, 1f);
+            assertTrue(way + " is under way: " + before[3] + ", " + half[3] + ", " + after[3],
+                (half[3] - before[3]) * (after[3] - half[3]) > 0f);
         }
-        pane.setBackground(new Glass());
-        float[] picture = {0f, 20f, pane.getWidth(), pane.getHeight()};
-        pane.curved(0.1f, picture);
-        org.junit.Assert.assertArrayEquals(picture, bent, 0f);
-        pane.setDragBox(0f, 0f, pane.getWidth() + 30f, pane.getHeight() + 400f);
-        org.junit.Assert.assertArrayEquals(new float[] {0f, 20f, picture[2] + 30f, picture[3] + 400f}, bent, 0f);
-        pane.clearDragBox();
-        org.junit.Assert.assertArrayEquals(picture, bent, 0f);
+    }
+
+    /** A bare window has no glass edge: as it splits its edge comes in with its box, and goes out again as it closes. */
+    @Test public void aBareWindowsGlassEdgeComesInAsItSplits() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        for (boolean opens : new boolean[] {true, false}) {
+            if (opens) desktop.split();
+            else desktop.run(TilingInput.Command.CLOSE);
+            ToldGlass glass = new ToldGlass();
+            window.setBackground(glass);
+            holdAt(desktop, 0f);
+            float from = opens ? 1f : 0f;
+            assertEquals("as it was", from, window.edgeOut(), 0f);
+            holdAt(desktop, 0.5f);
+            assertTrue("on its way: " + glass.edgeOut, glass.edgeOut > 0f && glass.edgeOut < 1f);
+            holdAt(desktop, 1f);
+            assertEquals("where it lands", 1f - from, glass.edgeOut, 0f);
+            landSlides();
+            idle();
+            assertEquals(1f - from, window.edgeOut(), 0f);
+        }
     }
 
     /** A shell's tab says its folder from before it starts, and keeps it as its pane goes: an ended one has none to ask. */
@@ -2873,7 +2941,7 @@ public class TilingDesktopTest {
         assertEquals("room past every side of a whole frame", -10f, room.left, 0f);
         assertEquals(focused.getWidth() + 10f, room.right, 0f);
 
-        focused.prepareDragBox(0);
+        focused.prepareDragBox(0, true);
         focused.setDragBox(0f, 0f, focused.getWidth() + 40f, focused.getHeight());
         assertEquals("it follows the drag box", focused.getWidth() + 40f, focused.haloWidth(), 0f);
         focused.clearDragBox();
@@ -3189,7 +3257,7 @@ public class TilingDesktopTest {
         com.termux.app.chrome.SharedFrameDrawable glass = (com.termux.app.chrome.SharedFrameDrawable) tile.getBackground();
         float laidOut = PaneLook.cornerPx(base.cornerDp(), tile.getResources().getDisplayMetrics().density, tile.getWidth(), tile.getHeight());
         assertEquals("before the drag", laidOut, glass.refractionRadiusPx(), 0.01f);
-        tile.prepareDragBox(0);
+        tile.prepareDragBox(0, true);
         tile.setDragBox(0f, 0f, 12f, 12f);
         float clamped = PaneLook.cornerPx(base.cornerDp(), tile.getResources().getDisplayMetrics().density, 12, 12);
         assertTrue("the box is small enough to clamp the corner", clamped < laidOut);
@@ -3218,7 +3286,7 @@ public class TilingDesktopTest {
         assertNotNull(focused);
         com.termux.app.chrome.TrmxGlassWear.SwappingGlass glass =
             (com.termux.app.chrome.TrmxGlassWear.SwappingGlass) focused.getBackground();
-        focused.prepareDragBox(0);
+        focused.prepareDragBox(0, true);
         focused.setDragBox(0f, 0f, focused.getWidth(), focused.getHeight() - 20f);
         assertEquals("unlit at the start of the drag: the preview wears the rim", 1f, focused.dragRimCueNow(), 0f);
         glass.show(new LitGlass());

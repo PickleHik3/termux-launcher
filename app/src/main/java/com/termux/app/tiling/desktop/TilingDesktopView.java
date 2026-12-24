@@ -2006,7 +2006,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             frames[i] = frame;
             laidLeft[i] = params.leftMargin;
             laidTop[i] = params.topMargin;
-            frame.prepareDragBox(Math.round(plan.maxGrowth(i)));
+            frame.prepareDragBox(Math.round(plan.maxGrowth(i)), true);
         }
         mGapPlan = plan;
         mGapPage = front;
@@ -4396,6 +4396,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                             return wears;
                         }
 
+                        @Override public void roomIn(@NonNull float[] out) {
+                            frame.roomIn(wears, below, wears && line != null && !line.atBottom,
+                                frame.textTopAs(wears, reachPx, line, clear), out);
+                        }
+
                         @Override public boolean history() {
                             return frame.showsHistory(wears, history, reachPx, clear);
                         }
@@ -5085,9 +5090,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     // A gap drag cuts (or grows) the frame to its drag box (round 3).
                     int width = mDragWidth >= 0f ? Math.round(mDragWidth) : view.getWidth();
                     int height = mDragHeight >= 0f ? Math.round(mDragHeight) : view.getHeight();
-                    float radius = mDragWidth >= 0f
-                        ? PaneLook.cornerPx(mLook.cornerDp(), mDensity, width, height) : radiusPx();
-                    outline.setRoundRect(0, 0, width, height, radius);
+                    outline.setRoundRect(0, 0, width, height, haloCornerPx());
                 }
             });
             setClipToOutline(true);
@@ -5663,6 +5666,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (glass != null) {
                 mGlass = null;
                 bend(glass);
+                if (mEdgeOut >= 0f) com.termux.app.chrome.GlassEdge.apply(glass, mEdgeOut);
                 setBackground(glass);
                 if (!mInFloat) com.termux.app.chrome.UnderLight.watch(glass, mOnLightsChanged);
                 // A new glass is out until lit: it takes the cue as it stands, or the rim stands in.
@@ -5812,9 +5816,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** The corner the halo and a layer's mask follow: the drag box's while a gap drags, else the frame's. */
         float haloCornerPx() {
-            return mDragWidth >= 0f
-                ? PaneLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(mDragWidth), Math.round(mDragHeight))
-                : radiusPx();
+            if (mDragWidth < 0f) return radiusPx();
+            float corner = PaneLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(mDragWidth), Math.round(mDragHeight));
+            // A bare window's corners are square: they round, or square off, as its edge comes or goes.
+            return mEdgeOut < 0f ? corner : corner * (1f - mEdgeOut);
         }
 
         float haloWidth() {
@@ -6093,7 +6098,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         protected void dispatchDraw(Canvas canvas) {
             drawGrownGround(canvas);
             drawUnderDockLine(canvas);
-            if (mContentShifted || topBarOnItsWay()) {
+            if (mContentShifted || topBarOnItsWay() || mShaped != null) {
                 int saved = canvas.save();
                 // A terminal that reaches up under the top row goes on showing there, over the bar that leaves.
                 boolean above = topBarLeaves() && terminalReachesUp();
@@ -6630,9 +6635,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /**
          * Dresses the frame for a drag that is beginning: its ground and rim colours are read here,
-         * once, so {@link #setDragBox} and the draw allocate nothing.
+         * once, so {@link #setDragBox} and the draw allocate nothing. {@code follows}: a terminal's
+         * picture under a screen effect takes the box's size on the way ({@link #shapePicture}).
          */
-        void prepareDragBox(int reachPx) {
+        void prepareDragBox(int reachPx, boolean follows) {
+            mPictureFollows = follows;
             mDragGround.setColor(dragGroundColour());
             mLiveReach = Math.max(0, reachPx);
             // The same rim as the laid-out frame (none where the glass is lit: its light follows
@@ -6719,8 +6726,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             Drawable glass = getBackground();
             if (glass != null) glass.setBounds(0, 0, Math.round(width), Math.round(height));
             // Its program draws the outline the box's corner has, as the outline does.
-            float dragRadius = PaneLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(width), Math.round(height));
+            float dragRadius = haloCornerPx();
             com.termux.app.chrome.GlassCorner.apply(glass, dragRadius);
+            shapePicture();
             if (mCurve != 0f) bend(glass);
             // The rim follows the drag box: the laid-out one would cross the pane.
             mRim.setAlpha(0);
@@ -6739,10 +6747,128 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             out[1] = child == null ? 0f : child.getTranslationY();
         }
 
+        /** Whether a terminal's picture takes the box's size on the way ({@link #prepareDragBox}). */
+        private boolean mPictureFollows;
+        /** What holds the shell whose picture has the box's size now ({@link #shapePicture}), null at rest. */
+        @Nullable private com.termux.app.terminal.PaneContentFrame mShaped;
+        /** The room the picture fills in the box, in this frame's px, and in the shell's own. */
+        @NonNull private final float[] mShapeRect = new float[4];
+        @NonNull private final Rect mShapeBox = new Rect();
+        /** Where that room starts and ends short of the box's top and bottom, px; the paddings at -1. */
+        private float mRoomTopPx = -1f;
+        private float mRoomBottomPx = -1f;
+
+        /** {@link #roomNow} as the frame is laid out. */
+        void roomLaid(@NonNull float[] out) {
+            out[0] = getPaddingTop();
+            out[1] = getPaddingBottom();
+        }
+
+        /** How far short of the frame's top and bottom its terminal's own frame stands, px, into {@code out}. */
+        void roomNow(@NonNull float[] out) {
+            out[0] = mRoomTopPx >= 0f ? mRoomTopPx : getPaddingTop();
+            out[1] = mRoomBottomPx >= 0f ? mRoomBottomPx : getPaddingBottom();
+        }
+
+        /**
+         * {@link #roomNow} in the look given, laid out ({@link #syncTerminalInset}): below its own
+         * top bar, {@code topPx} down, or from the top where none stands or it is a title line there.
+         */
+        private void roomIn(boolean bare, int belowPx, boolean topLine, int topPx, @NonNull float[] out) {
+            boolean bar = hasTabBar();
+            out[0] = bar && !mTabBar.atBottom() && !topLine ? topPx : 0f;
+            out[1] = bar && mTabBar.atBottom() ? Math.round(mTabBar.heightPx()) + (bare ? Math.max(0, belowPx) : 0) : 0f;
+        }
+
+        /** The room moves inside the box, as the bar beside it comes or goes. */
+        void setPictureRoom(float topPx, float bottomPx) {
+            if (mRoomTopPx == topPx && mRoomBottomPx == bottomPx) return;
+            mRoomTopPx = topPx;
+            mRoomBottomPx = bottomPx;
+            shapePicture();
+            if (mCurve != 0f) bend(getBackground());
+        }
+
+        /**
+         * A terminal's picture under a screen effect is as large as the box shows it: its bend, and
+         * the glass's with it, go on from the size it had to the one it lands at, and nothing of the
+         * box is left without it.
+         */
+        private void shapePicture() {
+            com.termux.app.terminal.PaneContentFrame shell = mPictureFollows && mDragWidth >= 0f ? shellFrame() : null;
+            if (mShaped != shell) {
+                if (mShaped != null) mShaped.setShownBox(null);
+                mShaped = shell;
+                clipsContent(shell == null && mLinesOf == null, shell);
+            }
+            if (shell == null) return;
+            float[] r = mShapeRect;
+            r[0] = getPaddingLeft();
+            r[1] = mRoomTopPx >= 0f ? mRoomTopPx : getPaddingTop();
+            r[2] = Math.max(r[0], mDragWidth - getPaddingRight());
+            r[3] = Math.max(r[1], mDragHeight - (mRoomBottomPx >= 0f ? mRoomBottomPx : getPaddingBottom()));
+            float x = 0f;
+            float y = 0f;
+            for (View v = shell; v != this; v = (View) v.getParent()) {
+                x += v.getX();
+                y += v.getY();
+            }
+            mShapeBox.set(Math.round(r[0] - x), Math.round(r[1] - y), Math.round(r[2] - x), Math.round(r[3] - y));
+            shell.setShownBox(mShapeBox);
+        }
+
+        /** What holds this frame's shell, null for a frame without one. */
+        @Nullable
+        private com.termux.app.terminal.PaneContentFrame shellFrame() {
+            View shell = mGround == GROUND_SHELL ? terminal() : null;
+            android.view.ViewParent holder = shell == null ? null : shell.getParent();
+            return holder instanceof com.termux.app.terminal.PaneContentFrame
+                ? (com.termux.app.terminal.PaneContentFrame) holder : null;
+        }
+
+        /** What stood in the way of a shell drawn past its own frame: they clip their children again at the end. */
+        @NonNull private final List<ViewGroup> mUnclipped = new ArrayList<>();
+
+        /** Lets {@code shell} and its terminal draw past their bounds, up to this frame's own clip, or no longer. */
+        private void clipsContent(boolean clips, @Nullable com.termux.app.terminal.PaneContentFrame shell) {
+            if (clips) {
+                for (ViewGroup unclipped : mUnclipped) unclipped.setClipChildren(true);
+                mUnclipped.clear();
+            } else {
+                for (android.view.ViewParent up = shell; up instanceof ViewGroup; up = up.getParent()) {
+                    ViewGroup group = (ViewGroup) up;
+                    if (group.getClipChildren()) {
+                        group.setClipChildren(false);
+                        mUnclipped.add(group);
+                    }
+                    if (group == this) break;
+                }
+            }
+            syncClipToPadding();
+        }
+
+        /** With what it holds off its place, or as large as the box, it is cut at the room of the box shown instead. */
+        private void syncClipToPadding() {
+            setClipToPadding(!mContentShifted && mShaped == null);
+        }
+
+        /** How far the edge stands outside the frame on its way ({@link com.termux.app.chrome.GlassEdge}); as the look has it at rest. */
+        private float mEdgeOut = com.termux.app.chrome.GlassEdge.AS_DRESSED;
+
+        /** Where the edge stands now, 1 for a bare window's, which has none. */
+        float edgeOut() {
+            return mEdgeOut >= 0f ? mEdgeOut : mBare ? 1f : 0f;
+        }
+
+        void setEdgeOut(float share) {
+            if (mEdgeOut == share) return;
+            mEdgeOut = share;
+            com.termux.app.chrome.GlassEdge.apply(getBackground(), share);
+            invalidateOutline();
+        }
+
         /** What holds the shell whose lines above its grid {@link #showLinesAbove} shows, null at rest. */
         @Nullable private com.termux.app.terminal.PaneContentFrame mLinesOf;
-        /** What stood in the way of a drawing past that shell's top: they clip their children again at the end. */
-        @NonNull private final List<ViewGroup> mLinesUnclipped = new ArrayList<>();
 
         /** {@link com.termux.app.terminal.PaneContentFrame#showLinesAbove} for this frame's shell. */
         void showLinesAbove(int reachPx, int shownPx) {
@@ -6750,31 +6876,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (mLinesOf == null) return;
                 mLinesOf.showLinesAbove(0, 0);
                 mLinesOf = null;
-                for (ViewGroup unclipped : mLinesUnclipped) unclipped.setClipChildren(true);
-                mLinesUnclipped.clear();
+                if (mShaped == null) clipsContent(true, null);
                 return;
             }
             if (mLinesOf == null) {
-                View shell = mGround == GROUND_SHELL ? terminal() : null;
-                android.view.ViewParent holder = shell == null ? null : shell.getParent();
-                if (!(holder instanceof com.termux.app.terminal.PaneContentFrame)) return;
-                mLinesOf = (com.termux.app.terminal.PaneContentFrame) holder;
-                for (android.view.ViewParent up = holder; up instanceof ViewGroup; up = up.getParent()) {
-                    ViewGroup group = (ViewGroup) up;
-                    if (group.getClipChildren()) {
-                        group.setClipChildren(false);
-                        mLinesUnclipped.add(group);
-                    }
-                    if (group == this) break;
-                }
+                mLinesOf = shellFrame();
+                if (mLinesOf == null) return;
+                clipsContent(false, mLinesOf);
             }
             mLinesOf.showLinesAbove(reachPx, shownPx);
         }
 
-        /** What the frame holds is back at its place, whole, after {@link #setContentShift} and {@link #showLinesAbove}. */
+        /**
+         * What the frame holds is back at its place, whole, after {@link #setContentShift} and
+         * {@link #showLinesAbove}, and the edge where its look has it.
+         */
         void restContent() {
             setContentShift(0f, 0f);
             showLinesAbove(0, 0);
+            setEdgeOut(com.termux.app.chrome.GlassEdge.AS_DRESSED);
         }
 
         /** Whether {@link #setContentShift} holds what the frame holds off its place. */
@@ -6785,8 +6905,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             boolean shifted = dx != 0f || dy != 0f;
             if (mContentShifted != shifted) {
                 mContentShifted = shifted;
-                // Off its place it is cut at the room of the box shown, not at the one laid out.
-                setClipToPadding(!shifted);
+                syncClipToPadding();
             }
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
@@ -6795,6 +6914,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (child.getTranslationX() != dx) child.setTranslationX(dx);
                 if (child.getTranslationY() != dy) child.setTranslationY(dy);
             }
+            if (mShaped != null) shapePicture();
         }
 
         void clearDragBox() {
@@ -6808,6 +6928,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             mDragWidth = -1f;
             mDragHeight = -1f;
+            mPictureFollows = false;
+            mRoomTopPx = -1f;
+            mRoomBottomPx = -1f;
+            shapePicture();
             applyClip();
             Drawable glass = getBackground();
             if (glass != null) glass.setBounds(0, 0, getWidth(), getHeight());
@@ -7161,22 +7285,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private float mCurve;
         @NonNull private final float[] mCurveRect = new float[4];
 
-        /**
-         * {@code glass} takes the bend over the picture's rect, as much larger as the box shown is:
-         * worked out over the smaller one the glass past it would be bent out of shape.
-         */
+        /** {@code glass} takes the bend over the picture's rect, the box's while it has that size ({@link #shapePicture}). */
         private void bend(@Nullable Drawable glass) {
-            float right = mCurveRect[2];
-            float bottom = mCurveRect[3];
-            mCurveRect[2] += Math.max(0f, shownWidth() - getWidth());
-            mCurveRect[3] += Math.max(0f, shownHeight() - getHeight());
-            com.termux.app.chrome.ScreenCurve.apply(glass, mCurve, mCurveRect);
-            mCurveRect[2] = right;
-            mCurveRect[3] = bottom;
+            com.termux.app.chrome.ScreenCurve.apply(glass, mCurve, mShaped != null ? mShapeRect : mCurveRect);
         }
 
         @Override public void curved(float bend, @NonNull float[] rect) {
             mCurve = bend;
+            if (mShaped != null) {
+                // The glass round a bare window keeps the bend it has until this one lands.
+                bend(getBackground());
+                return;
+            }
             System.arraycopy(rect, 0, mCurveRect, 0, 4);
             bend(getBackground());
             // A bare window's glass runs on round the screen, bent as one with it.

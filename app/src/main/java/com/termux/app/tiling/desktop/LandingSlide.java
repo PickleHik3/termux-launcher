@@ -66,9 +66,13 @@ final class LandingSlide {
      * Per frame: from and to (left, top, width, height), where it is laid out (left, top), how far
      * its text is off its place at the start (x, y) and the end (y at 12, x at 15), how near its
      * title bar is to a title line, from and to (13), and how much shows above its shell's grid of
-     * the lines that scrolled away, from and to (16).
+     * the lines that scrolled away, from and to (16); then how far outside it the glass's edge stands,
+     * from and to (18), and the room its terminal has short of its top and bottom, from (20) and to (22).
      */
     @NonNull private final List<float[]> mRects = new ArrayList<>();
+
+    /** How many numbers {@link #mRects} holds for a frame. */
+    private static final int WAY = 24;
 
     /** The windows the page was given while the slide ran; applied when it ends. */
     @Nullable private List<Windows.Box> mBoxes;
@@ -156,14 +160,16 @@ final class LandingSlide {
             float left = r[0] + (r[4] - r[0]) * mT;
             float top = r[1] + (r[5] - r[1]) * mT;
             float[] shift = new float[2];
+            float[] room = new float[2];
             frame.contentShift(shift);
+            frame.roomNow(room);
             into.put(frame, new float[] {left, top, r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT,
-                shift[0], shift[1], r[16] + (r[17] - r[16]) * mT});
+                shift[0], shift[1], r[16] + (r[17] - r[16]) * mT, frame.edgeOut(), room[0], room[1]});
         }
         for (int i = 0; i < mLeaving.size(); i++) {
             float[] r = mLeavingRects.get(i);
             into.put(mLeaving.get(i), new float[] {r[0] + (r[4] - r[0]) * mT, r[1] + (r[5] - r[1]) * mT,
-                r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT, 0f, 0f, 0f});
+                r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT, 0f, 0f, 0f, 0f, 0f, 0f});
         }
     }
 
@@ -204,6 +210,9 @@ final class LandingSlide {
 
         /** Whether it is a bare window's. */
         boolean bare();
+
+        /** The room its terminal has then short of the frame's top and bottom, into {@code out}. */
+        void roomIn(@NonNull float[] out);
 
         /** Whether it shows the lines that scrolled away above its grid, up to its top. */
         boolean history();
@@ -281,7 +290,7 @@ final class LandingSlide {
             android.widget.FrameLayout.LayoutParams lp =
                 (android.widget.FrameLayout.LayoutParams) frame.getLayoutParams();
             float[] from = mFrom == null ? null : mFrom.get(frame);
-            float[] r = new float[18];
+            float[] r = new float[WAY];
             r[0] = from == null ? lp.leftMargin : from[0];
             r[1] = from == null ? lp.topMargin : from[1];
             r[2] = from == null ? lp.width : from[2];
@@ -435,7 +444,7 @@ final class LandingSlide {
         if (at >= 0) {
             r = mRects.get(at);
         } else {
-            r = new float[18];
+            r = new float[WAY];
             r[0] = params.leftMargin;
             r[1] = params.topMargin;
             r[2] = params.width;
@@ -510,7 +519,7 @@ final class LandingSlide {
             return;
         }
         android.widget.FrameLayout.LayoutParams params = (android.widget.FrameLayout.LayoutParams) lp;
-        float[] r = new float[18];
+        float[] r = new float[WAY];
         // The carried pane starts where it is laid out until start() gives it the pill.
         r[0] = params.leftMargin;
         r[1] = params.topMargin;
@@ -534,6 +543,11 @@ final class LandingSlide {
             r[13] = frame.nearLine();
             r[16] = from[6];
         }
+        r[18] = r[19] = from == null ? frame.edgeOut() : from[7];
+        float[] room = new float[2];
+        frame.roomNow(room);
+        r[20] = r[22] = from == null ? room[0] : from[8];
+        r[21] = r[23] = from == null ? room[1] : from[9];
         if (!carried && Math.abs(r[0] - r[4]) < 0.5f && Math.abs(r[1] - r[5]) < 0.5f && Math.abs(r[2] - r[6]) < 0.5f
             && Math.abs(r[3] - r[7]) < 0.5f) {
             frame.place(target);
@@ -550,10 +564,11 @@ final class LandingSlide {
     }
 
     /** The most {@code frame}'s box grows past its laid-out bounds on the way: how far its glass records. */
-    private static void prepare(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r) {
+    private void prepare(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r) {
         ViewGroup.LayoutParams lp = frame.getLayoutParams();
         float reach = Math.max(Math.max(r[2], r[6]) - lp.width, Math.max(r[3], r[7]) - lp.height);
-        frame.prepareDragBox(Math.round(Math.max(0f, reach)));
+        // A ride moves each picture as it is, worked out once (rideStep).
+        frame.prepareDragBox(Math.round(Math.max(0f, reach)), !mRide);
     }
 
     /** {@code frame} is taken over by something that moves it itself (a keyboard cover): it stands at its end at once. */
@@ -658,6 +673,12 @@ final class LandingSlide {
         // Where a bare window shows them they go on up to its top; elsewhere the grid is the first.
         boolean history = look == null ? frame.historyBand() : look.history();
         r[17] = end[2] <= 0f ? 0f : history ? end[1] + end[2] : end[2];
+        r[19] = (look == null ? frame.bare() : look.bare()) ? 1f : 0f;
+        float[] room = new float[2];
+        if (look != null) look.roomIn(room);
+        else frame.roomLaid(room);
+        r[22] = room[0];
+        r[23] = room[1];
     }
 
     /** Ends the slide where it is going: every frame laid out at its new place, the windows and handles back. */
@@ -748,6 +769,8 @@ final class LandingSlide {
 
     private void step(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float t) {
         mT = t;
+        // The edge first: the box's corner rounds with it.
+        if (r[18] != r[19]) frame.setEdgeOut(r[18] + (r[19] - r[18]) * t);
         box(frame, r, t);
         // The text goes with its frame, and what it keeps clear of there (a title bar, the top row
         // a bare pane reaches under, round corners) changes on the way: it lands where the layout
@@ -755,6 +778,7 @@ final class LandingSlide {
         if (mSplit && frame != mCarriedFrame) {
             frame.setContentShift(Math.round(r[10] + (r[15] - r[10]) * t), Math.round(r[11] + (r[12] - r[11]) * t));
             frame.setNearLine(r[13] + (r[14] - r[13]) * t);
+            frame.setPictureRoom(Math.round(r[20] + (r[22] - r[20]) * t), Math.round(r[21] + (r[23] - r[21]) * t));
             frame.showLinesAbove(Math.round(Math.max(r[16], r[17])), Math.round(r[16] + (r[17] - r[16]) * t));
         }
     }

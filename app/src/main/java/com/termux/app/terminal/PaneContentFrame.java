@@ -99,6 +99,14 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         new RetroEffectBinder.Shape() {
             @Override
             public float card(@NonNull View view, @NonNull float[] rect) {
+                if (mBoxed) {
+                    rect[0] = 0f;
+                    rect[1] = 0f;
+                    rect[2] = mShownBox.width();
+                    rect[3] = rect[4] = mShownBox.height();
+                    return mClipToShape
+                        ? PaneShape.radiusForBounds(mRequestedRadiusPx, mShownBox.width(), mShownBox.height()) : 0f;
+                }
                 int height = visibleHeight();
                 rect[0] = 0f;
                 rect[1] = 0f;
@@ -108,6 +116,12 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
                 // off at the rising chrome instead of squeezing it.
                 rect[4] = view.getHeight();
                 return cardRadiusPx(height);
+            }
+
+            @Override
+            public boolean shownBox(@NonNull float[] box) {
+                if (mBoxed) copyTo(mShownBox, box);
+                return mBoxed;
             }
 
             @Override
@@ -271,19 +285,45 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      * The pane grows with this frame laid out as it was: the terminal's lines that scrolled away
      * are drawn once for {@code reachPx} above its grid and show for {@code shownPx} of it, as far
      * as the frame carried the rows down. 0, 0 ends it. Whoever holds this frame must let it draw
-     * past its top. A terminal effect is worked out over this frame alone and cuts what is past it:
-     * under one the lines come as the pane lands.
+     * past its top. A terminal effect cuts what is past its picture, so under one they show only
+     * while that is as large as the pane shown ({@link #setShownBox}).
      */
     public void showLinesAbove(int reachPx, int shownPx) {
         if (!(mContent instanceof TerminalView)) return;
         TerminalView terminal = (TerminalView) mContent;
-        boolean shown = reachPx > 0 && mPicture == null;
+        boolean shown = reachPx > 0 && (mPicture == null || mBoxed);
         terminal.setLinesAbove(shown ? reachPx : 0);
         if (shown) mLinesClip.set(0, terminal.gridTopPx() - shownPx, terminal.getWidth(), terminal.getHeight());
         terminal.setClipBounds(shown ? mLinesClip : null);
         if (mLinesShown == shown) return;
         mLinesShown = shown;
         invalidate();
+    }
+
+    /** The box the pane is shown in while {@link #mBoxed}, in this frame's own px. */
+    @NonNull private final Rect mShownBox = new Rect();
+    private boolean mBoxed;
+
+    /**
+     * The pane is shown at another size than this frame is laid out at, {@code box} in this frame's
+     * own px: a screen effect's picture is worked out over that box, bend and all, so it changes
+     * with the pane rather than when the pane lands. Null as it lands. Whoever holds this frame must
+     * let it draw past its bounds.
+     */
+    public void setShownBox(@Nullable Rect box) {
+        if (box == null ? !mBoxed : mBoxed && box.equals(mShownBox)) return;
+        mBoxed = box != null;
+        if (box != null) mShownBox.set(box);
+        // Who follows the bend hears it again for this frame's own rect.
+        else mToldBend = -1f;
+        if (mPicture != null) invalidate();
+    }
+
+    private static void copyTo(@NonNull Rect from, @NonNull float[] to) {
+        to[0] = from.left;
+        to[1] = from.top;
+        to[2] = from.right;
+        to[3] = from.bottom;
     }
 
     /** The end of {@link #carryTo}: back at its place. */
@@ -304,9 +344,14 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
     /**
      * The bend the pane's picture is drawn with ({@link ScreenBend}), 0 while it is flat, and the
      * rect it is worked out over, {@code left, top, right, bottom} in this frame's own px: the
-     * card as laid out. What is drawn over the pane follows the picture by it.
+     * card as laid out, or the box the pane is shown in ({@link #setShownBox}). What is drawn over
+     * the pane follows the picture by it.
      */
     public float retroBend(@NonNull float[] rect) {
+        if (mBoxed) {
+            copyTo(mShownBox, rect);
+            return mRetroEffect.bend();
+        }
         rect[0] = 0f;
         rect[1] = 0f;
         rect[2] = getWidth();
@@ -690,8 +735,11 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             super.draw(canvas);
             return;
         }
-        picture.setPosition(0, 0, getWidth(), getHeight());
+        // The picture is as large as the pane shown: its effect is cut to it.
+        if (mBoxed) picture.setPosition(mShownBox);
+        else picture.setPosition(0, 0, getWidth(), getHeight());
         android.graphics.RecordingCanvas into = picture.beginRecording();
+        if (mBoxed) into.translate(-mShownBox.left, -mShownBox.top);
         try {
             super.draw(into);
         } finally {
