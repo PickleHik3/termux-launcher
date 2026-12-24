@@ -444,6 +444,83 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertFalse("a terminal beside it has the keys", displayInFront());
     }
 
+    /** Back over the display with Mouse mode on: the touchpad is no keyboard to put away. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void backIsNotSpentOnTheTouchpadOverTheDisplay() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.setMouseMode(true);
+        com.termux.app.x11.DisplayFrameContentPolicy frame =
+            ReflectionHelpers.getField(mActivity, "mFrameContent");
+        assertEquals(com.termux.app.x11.DisplayFrameContentPolicy.Content.PAD, frame.content());
+        assertTrue("the pad stands in the keyboard", mController.isVisible());
+        assertFalse(backClosesKeyboard());
+
+        ReflectionHelpers.callInstanceMethod(ReflectionHelpers.getField(mActivity, "mTouchpad"),
+            "applyDisplayFrameKeyboard", ReflectionHelpers.ClassParameter.from(boolean.class, true));
+        assertTrue("keys in front of it go first", backClosesKeyboard());
+        assertEquals(com.termux.app.x11.DisplayFrameContentPolicy.Content.PAD, frame.content());
+    }
+
+    /** A display stopped in Mouse mode takes the touchpad along, and the keyboard raised for it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTouchpadGoesWithTheDisplayThatStopped() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        com.termux.app.x11.X11DisplayHostController running = runningDisplay();
+        mActivity.setMouseMode(true);
+        com.termux.app.x11.DisplayTouchpadSeat seat = ReflectionHelpers.getField(mActivity, "mTouchpadSeat");
+        assertNotNull(seat.touchpad());
+        ReflectionHelpers.setField(running, "running", false);
+        ReflectionHelpers.callInstanceMethod(mActivity, "tearDownEmbeddedDisplayWindow",
+            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+        assertNull(seat.touchpad());
+        assertFalse("the keyboard is on its way down", mController.isHeadingUp());
+    }
+
+    /** Back over a full-screen display gives the window its room back before the app hears it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void backOverAFullScreenDisplayLeavesFullScreen() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        desktop.openDisplay();
+        runningDisplay();
+        com.termux.app.controlbar.ControlBar bar = ReflectionHelpers.getField(mActivity, "mControlBar");
+        assertTrue(desktop.setFrontFullScreen(true));
+        assertTrue(bar.isFullScreen());
+        for (int action : new int[] {android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP}) {
+            boolean taken = ReflectionHelpers.callInstanceMethod(mActivity, "consumeDisplayWindowKey",
+                ReflectionHelpers.ClassParameter.from(android.view.KeyEvent.class,
+                    new android.view.KeyEvent(action, android.view.KeyEvent.KEYCODE_BACK)));
+            assertTrue(taken);
+        }
+        assertFalse(bar.isFullScreen());
+    }
+
+    private boolean backClosesKeyboard() {
+        return ReflectionHelpers.callInstanceMethod(mActivity, "closeKeyboardForBack");
+    }
+
+    @androidx.annotation.Nullable private com.termux.app.x11.X11DisplayHostController mFakeDisplay;
+
+    @org.junit.After
+    public void letTheFakeDisplayGo() {
+        if (mFakeDisplay != null) mFakeDisplay.destroy();
+    }
+
+    /** A display server up, as far as the launcher can tell. */
+    private com.termux.app.x11.X11DisplayHostController runningDisplay() {
+        com.termux.app.x11.X11DisplayHostController controller =
+            new com.termux.app.x11.X11DisplayHostController(mActivity, new com.termux.x11.LorieHost.Callbacks() { });
+        ReflectionHelpers.setField(controller, "running", true);
+        com.termux.app.x11.DisplayServer server = ReflectionHelpers.getField(mActivity, "mDisplayServer");
+        server.setController(controller);
+        assertTrue(server.isRunning());
+        mFakeDisplay = controller;
+        return controller;
+    }
+
     private boolean displayInFront() {
         return ReflectionHelpers.callInstanceMethod(mActivity, "isDisplayWindowInFront");
     }

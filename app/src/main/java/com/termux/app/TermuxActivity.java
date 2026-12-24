@@ -24821,6 +24821,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop != null) mTilingDesktop.onContentChanged();
         syncDisplayEnvironment();
         mDisplayKeys.syncDisplayKeyboardRoute();
+        // Mouse mode's touchpad goes with the display, and the keyboard raised for it.
+        mTouchpad.syncDisplayTouchpad();
+        mTouchpad.lowerDisplayFrameKeyboard();
         mDisplayUpOnRow = false;
         onWallPlacesChanged();
         // The window on its left took its place in front without the wall moving: the place
@@ -24874,6 +24877,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return true;
         }
         if (keyCode != KeyEvent.KEYCODE_BACK) return false;
+        // Navigation mode and full screen come before the window in Back's order (back-order.md).
+        if (mTilingDesktop != null && mTilingDesktop.isNavigating()) {
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) mTilingDesktop.leaveNavigation();
+            return true;
+        }
+        if (mControlBar != null && mControlBar.isFullScreen()) {
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) mControlBar.leaveFullScreen();
+            return true;
+        }
         return mDisplayPages.consumeBack(event);
     }
 
@@ -25073,7 +25085,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean onHome = homeInFrontNow();
         // A keyboard the drawer is already sliding out is going: the next press is the drawer's.
         com.termux.app.launcher.drawer.AppDrawerController drawer = drawerHoldingKeyboard();
-        boolean keyboardUp = committedKeyboardVisible() && (drawer == null || !drawer.isKeyboardGoingDown());
+        // Mouse mode's touchpad stands in the keyboard's frame, and is no keyboard to put down.
+        boolean touchpad = mTouchpad.isDisplayTouchpadFrame() && !mFrameContent.isKeyboardContent();
+        boolean keyboardUp = committedKeyboardVisible() && !touchpad
+            && (drawer == null || !drawer.isKeyboardGoingDown());
         if (!com.termux.app.chrome.TrmxBackPolicy.keyboardTakesBack(
                 keyboardUp, onHome, isHomeKeyboardAlwaysOn())) return false;
         hideKeyboardByHand();
