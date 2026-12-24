@@ -4878,10 +4878,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float x = mStrip.getLeft() + mStrip.getTranslationX();
             float share = 0f;
             for (PaneFrame frame : mFrames.values()) {
-                if (!frame.inLine() || frame.getWidth() <= 0) continue;
-                float left = Math.max(0f, x + frame.getLeft());
-                float right = Math.min(width, x + frame.getRight());
-                if (right > left) share += (right - left) / Math.min(width, frame.getWidth());
+                if (!frame.inLine()) continue;
+                // One that just came (another tab, a pane dropped here) is not laid out yet: it
+                // counts where it is placed, or the line goes away and comes back.
+                LayoutParams placed = (LayoutParams) frame.getLayoutParams();
+                boolean laid = frame.getWidth() > 0;
+                float at = x + (laid ? frame.getLeft() : placed.leftMargin);
+                float wide = laid ? frame.getWidth() : placed.width;
+                float left = Math.max(0f, at);
+                float right = Math.min(width, at + wide);
+                if (right > left) share += (right - left) / Math.min(width, wide);
             }
             return Math.min(1f, share);
         }

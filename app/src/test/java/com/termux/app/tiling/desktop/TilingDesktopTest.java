@@ -1086,6 +1086,36 @@ public class TilingDesktopTest {
         assertEquals(0f, window.barDownPx(), 0f);
     }
 
+    /** Another tab of a bare window comes to the front, or its front one closes: the title line stays all the while. */
+    @Test public void theTitleLineStaysAsABareWindowChangesTabs() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        idle();
+        long second = desktop.frontFocusedPaneId();
+        assertTrue(desktop.joinTab(second, 1));
+        idle();
+        List<Float> shares = new ArrayList<>();
+        desktop.setTitleLineSink((windows, atBottom, atOnce) -> {
+            if (windows.isEmpty()) shares.add(-1f);
+        });
+        desktop.setTitleLineShare(shares::add);
+        idle();
+        assertEquals("whole at rest", 1f, shares.get(shares.size() - 1), 0f);
+        shares.clear();
+
+        desktop.onTabPressed(1);
+        idle();
+        assertTrue("the other tab in front", frame(desktop, 1).inLine());
+        desktop.run(TilingInput.Command.CLOSE);
+        idle();
+        assertTrue("alone now", frame(desktop, second).inLine());
+        for (float share : shares) assertEquals("whole all the while: " + shares, 1f, share, 0f);
+    }
+
     /** Split again while the last pane still goes back to its line: its title goes on from where it stands. */
     @Test public void aTitleTurnedBackGoesOnFromWhereItStands() {
         host.motion = true;
