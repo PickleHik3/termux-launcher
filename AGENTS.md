@@ -132,5 +132,6 @@ Raise these if you think they are wrong; don't silently undo them.
   all when it also passed its check on an emulator. Merge it (the script pushes too) and say so
   afterwards. Ask first only when a finding or a failed check is still open.
 - Conventional-commit subjects, one concern per commit. A commit that changes what users of a
-  released build see ends with a `Notes:` trailer (its release-notes line).
+  released build see ends with a `Notes:` trailer (its release-notes line). One that makes an
+  unreleased commit's line untrue ends with `Notes-drop: <that commit>`.
 - Open a PR or cut a release only when the developer asks. Releases: [releasing.md](docs/agents/releasing.md).

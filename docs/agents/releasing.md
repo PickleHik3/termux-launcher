@@ -250,7 +250,11 @@ The technical record is `git log`. Write notes from the commit range (`git log v
 A commit that changes what a user of a released build meets ends with a `Notes:` trailer, its line in
 the notes voice. Start from them, then read the range for what carries none:
 
-    git log --no-merges --format='%(trailers:key=Notes,valueonly)' v<previous>..<base> | sed '/^$/d'
+    scripts/release-notes-lines.sh v<previous> <base>
+
+A line that is wrong, or whose change was taken out again before any release, is struck by the commit
+that finds it so: it ends with `Notes-drop: <commit that carries the line>`, and the script leaves
+that line out. The right line, if there is one, is that commit's own `Notes:`.
 
 **Highlights.** Every release's notes, stable and pre-release, open with `## Highlights`: at most
 five short lines on what users will notice, in plain words ("Resizable app icons in the app bar"),
