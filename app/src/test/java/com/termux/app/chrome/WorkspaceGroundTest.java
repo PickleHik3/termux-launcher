@@ -370,6 +370,26 @@ public class WorkspaceGroundTest {
     }
 
     /**
+     * Emulator, 12-24: a title line drawn in to a few px under the top bar was a little card of its
+     * own in the tint, square ends beyond the round corner the two make together.
+     */
+    @Test
+    public void aLineUnderABarIsTheEndOfOneCardWithIt() {
+        Attached screen = new Attached();
+        SpanView line = new SpanView(screen, -1, -1);
+        line.mTop = -40;
+        screen.add(line, 10, 60, 80, 30);
+        line.setClipBounds(new Rect(0, 0, 80, 4));
+        screen.strip.setChromeCard(line, 20f, true);
+        screen.strip.setStackPosition(1f, false);
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        float[] at = screen.at(line);
+        assertEquals("what shows of it is a hole", 0, alphaAt(drawn, (int) at[0] + 40, (int) at[1] + 1));
+        assertEquals("the tint fills the card's round corner", 0xCC, alphaAt(drawn, (int) at[0] + 4, (int) at[1] + 1));
+    }
+
+    /**
      * Emulator, 12-22, phone sideways: the keyboard rising from under the screen is cut where
      * Android's navigation begins, and a pale slab of the box it stands in showed below the cut.
      */

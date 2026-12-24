@@ -17,11 +17,14 @@ import org.junit.Test;
  */
 public class GhosttySessionEndTest {
 
+    /** Whether the app keeps a pane on screen once its process has ended. */
+    private boolean mStays = true;
     /** What the sessions asked of the app, by method name. */
     private final Set<String> mAsked = new HashSet<>();
     private final TerminalSessionClient mClient = (TerminalSessionClient) Proxy.newProxyInstance(
         TerminalSessionClient.class.getClassLoader(), new Class<?>[]{TerminalSessionClient.class},
         (proxy, method, args) -> {
+            if (method.getName().equals("showsExitLine")) return mStays;
             mAsked.add(method.getName());
             return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
         });
@@ -78,6 +81,17 @@ public class GhosttySessionEndTest {
         session.release();
         assertEquals("nothing left waiting", 0, mIdleSteps);
         assertFalse(session.getEmulator().isGhosttyCoreActive());
+    }
+
+    /** Emulator, 12-24: closing a window flashed "press Enter" for the frame before it went. */
+    @Test
+    public void aPaneThatGoesWithItsProcessIsNotWrittenTo() {
+        if (!hostLibrary()) return;
+        mStays = false;
+        TerminalSession session = session(2);
+        end(session, 129);
+        assertEquals("line 0\nline 1", session.getEmulator().getContent().transcriptText(false, false).trim());
+        session.release();
     }
 
     /** Killed while a program was sending a title, a picture or a sixel: the line is not taken for more of it. */

@@ -4,12 +4,9 @@
 ]>
 <resources>
     <string name="widget_add">Widget hinzufügen</string>
-    <string name="home_actions_title">Trmx Launcher</string>
-    <string name="home_actions_close">Schließen</string>
-    <string name="home_actions_terminal">Terminal</string>
+    <string name="action_sheet_close">Schließen</string>
+    <string name="page_name_terminal">Terminal</string>
     <string name="terminal_actions_title">Terminal</string>
-    <string name="home_actions_add_widget">Widget hinzufügen</string>
-    <string name="home_actions_add_app">App hinzufügen</string>
     <string name="home_add_to_home">Zu Home hinzufügen</string>
     <string name="home_app_added">Zur Home-Seite %1$d hinzugefügt</string>
     <string name="home_pin_title">Zu Home hinzufügen</string>
@@ -36,14 +33,8 @@
     <string name="home_multi_pick_moved">%1$d Elemente verschoben</string>
     <string name="home_folder_default_name">Ordner</string>
     <string name="home_folder_remove_app">Aus dem Ordner entfernen</string>
-    <string name="home_actions_add_page">Seite hinzufügen</string>
-    <string name="home_actions_edit_pages">Übersicht</string>
-    <string name="home_actions_remove_page">Seite entfernen</string>
-    <string name="home_actions_wallpaper">Hintergrundbild</string>
-    <string name="home_actions_appearance">Darstellung</string>
-    <string name="home_actions_launcher_settings">Launcher-Einstellungen</string>
-    <string name="home_actions_set_default_home">Als Standard-Start-App festlegen</string>
-    <string name="home_actions_help">Hilfe</string>
+    <string name="overview_add_home_page">Seite hinzufügen</string>
+    <string name="terminal_actions_wallpaper">Hintergrundbild</string>
     <string name="widget_unsupported">Widgets werden auf diesem Gerät nicht unterstützt</string>
     <string name="widget_remove_failed">Widget konnte nicht entfernt werden</string>
     <string name="widget_add_busy">Füge zuerst das aktuelle Widget fertig hinzu</string>

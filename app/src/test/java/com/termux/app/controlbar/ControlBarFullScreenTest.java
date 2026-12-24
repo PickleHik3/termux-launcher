@@ -744,7 +744,7 @@ public class ControlBarFullScreenTest {
         bar.setTitleLineHeightPx(40);
         View decor = activity.getWindow().getDecorView();
         bar.onFrontChanged();
-        bar.followTitleLine(0f);
+        bar.followTitleLine(0f, false);
         lay(decor);
         decor.getViewTreeObserver().dispatchOnGlobalLayout();
         TitleLineView line = find(decor, TitleLineView.class);
@@ -757,19 +757,19 @@ public class ControlBarFullScreenTest {
         };
         for (boolean atOnce : new boolean[] {true, false}) {
             bar.setTitleLine(java.util.Collections.singletonList(title), false, atOnce);
-            bar.followTitleLine(1f);
+            bar.followTitleLine(1f, false);
             assertEquals("shown", View.VISIBLE, line.getVisibility());
             assertEquals("at once " + atOnce, atOnce ? 1f : 0f, line.getAlpha(), 0f);
             bar.setTitleLine(java.util.Collections.<TitleLine.Content>emptyList(), false, true);
-            bar.followTitleLine(0f);
+            bar.followTitleLine(0f, false);
             assertFalse("gone at once", line.getVisibility() == View.VISIBLE);
         }
         // Told so while it shows already, it changes nothing: the next move away fades as ever.
         for (int i = 0; i < 2; i++) {
             bar.setTitleLine(java.util.Collections.singletonList(title), false, true);
-            bar.followTitleLine(1f);
+            bar.followTitleLine(1f, false);
         }
-        bar.followTitleLine(0f);
+        bar.followTitleLine(0f, false);
         assertEquals("fades out", View.VISIBLE, line.getVisibility());
     }
 

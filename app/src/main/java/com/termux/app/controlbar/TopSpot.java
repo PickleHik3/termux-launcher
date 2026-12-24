@@ -55,9 +55,24 @@ final class TopSpot {
     private boolean mLineBelowLeft;
     private boolean mLineBelowRight;
 
+    /** How much of that line shows, px: shorter than the corner, the corner's rim is part the spot's again. */
+    private int mLineBelowPx = Integer.MAX_VALUE;
+
     void setLineBelow(boolean left, boolean right) {
         mLineBelowLeft = left;
         mLineBelowRight = right;
+    }
+
+    void setLineBelowPx(int px) {
+        mLineBelowPx = px;
+        cutToLine();
+    }
+
+    /** The spot's glass goes on past its bottom as far as the line under all of it, or past the corner. */
+    private void cutToLine() {
+        Drawable worn = mView.getBackground();
+        if (!mLineBelowLeft || !mLineBelowRight || !(worn instanceof FlushGlass)) return;
+        ((FlushGlass) worn).cut(0, Math.max(0, Math.round((float) mCornerPx.getAsDouble()) + 1 - mLineBelowPx));
     }
 
     /** Takes the camera's gap across the spot, its own x (equal for none): the view lays its cells round it. */
@@ -159,6 +174,7 @@ final class TopSpot {
                     mLineBelowRight && !whole ? extra : 0, whole ? extra : 0);
         }
         mView.setBackground(worn);
+        cutToLine();
         mWornFromPx = cards ? (mCardBefore ? 0 : mCardGapToPx) : -1;
         mWornToPx = cards ? (mCardBefore ? mCardGapFromPx : width) : -1;
         boolean far = cards && mCardBefore && mCardAfter;
