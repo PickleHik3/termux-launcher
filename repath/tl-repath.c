@@ -1,0 +1,255 @@
+// Prototype: moves stock Termux packages to another application id of the same length.
+//
+//   tl-repath --tree DIR     rewrite every regular file under DIR in place
+//   tl-repath --tar          rewrite a tar stream, stdin to stdout
+//   dpkg-deb ...             (this binary under that name) the stock dpkg-deb, with what it hands
+//                            dpkg rewritten; every apt, pkg and dpkg -i install goes through it
+//
+// The names must be equally long: a string inside a compiled file cannot grow.
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <ftw.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <zlib.h>
+
+#define OLD "com.termux"
+#ifndef NEW
+#error "build with -DNEW=\"<application id>\""
+#endif
+_Static_assert(sizeof(OLD) == sizeof(NEW), "the application id must be as long as com.termux");
+#define N (sizeof(OLD) - 1)
+#define REAL "/data/data/" NEW "/files/usr/bin/dpkg-deb.distrib"
+#define OVERLAP 64
+#define CHUNK (1 << 20)
+#define WHOLE_MAX (64u << 20)
+
+static void die(const char *what) { fprintf(stderr, "tl-repath: %s: %s\n", what, strerror(errno)); exit(2); }
+static void *xmalloc(size_t n) { void *p = malloc(n ? n : 1); if (!p) die("memory"); return p; }
+
+static int word(int c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; }
+
+// The names the app builds from its application id; every other com.termux.x is a class name.
+static const char *const DERIVED[] = { ".service_", ".permission.", ".execute.", ".RUN_COMMAND", ".app.reload_",
+    ".app.failsafe_session", ".app.request_storage_permissions", ".app.notify_app_crash", ".app.restart", ".app.OPENED",
+    ".files", ".documents", ".api", ".styling", ".boot", 0 };
+
+static int starts(const unsigned char *p, size_t left, const char *s) {
+    size_t n = strlen(s);
+    return left >= n && !memcmp(p, s, n);
+}
+
+static int rewrite(unsigned char *b, size_t n, int text) {
+    static const char dir[] = "data/data/", apps[] = "/files/apps/";
+    int hits = 0;
+    for (size_t i = 0; i + N <= n; i++) {
+        unsigned char *p = memmem(b + i, n - i, OLD, N);
+        if (!p) break;
+        i = p - b;
+        size_t after = n - i - N;
+        int next = after ? p[N] : 0, prev = i ? p[-1] : 0, hit = 0;
+        if (i >= sizeof(dir) - 1 && !memcmp(p - (sizeof(dir) - 1), dir, sizeof(dir) - 1)) hit = !word(next);
+        else if (i >= sizeof(apps) - 1 && !memcmp(p - (sizeof(apps) - 1), apps, sizeof(apps) - 1)) hit = 1;
+        else if (text && !word(prev) && prev != '.' && prev != '/') {
+            if (next == '/') hit = 1;
+            else if (next != '.') hit = !word(next) && next != '-';
+            else for (int k = 0; DERIVED[k] && !hit; k++) hit = starts(p + N, after, DERIVED[k]);
+        }
+        if (hit) { memcpy(p, NEW, N); hits++; }
+        i += N - 1;
+    }
+    return hits;
+}
+
+static int is_text(const unsigned char *b, size_t n) { return !memchr(b, 0, n < 4096 ? n : 4096); }
+static int is_gz(const unsigned char *b, size_t n) { return n > 18 && b[0] == 0x1f && b[1] == 0x8b && b[2] == 8; }
+
+// Rewrites inside a gzip file; returns the new bytes, or null when nothing in it changes.
+static unsigned char *regzip(const unsigned char *in, size_t n, size_t *out_n) {
+    size_t cap = n * 6 + 65536, len = 0;
+    unsigned char *raw = xmalloc(cap), *out = 0;
+    z_stream z = {0};
+    if (inflateInit2(&z, 31) != Z_OK) { free(raw); return 0; }
+    z.next_in = (unsigned char *) in; z.avail_in = n;
+    int r;
+    do {
+        if (len == cap) { cap *= 2; if (cap > (512u << 20) || !(raw = realloc(raw, cap))) die("gzip too large"); }
+        z.next_out = raw + len; z.avail_out = cap - len;
+        r = inflate(&z, Z_NO_FLUSH);
+        len = cap - z.avail_out;
+    } while (r == Z_OK);
+    size_t rest = z.avail_in;
+    inflateEnd(&z);
+    if (r == Z_STREAM_END && !rest && rewrite(raw, len, is_text(raw, len))) {
+        z_stream d = {0};
+        if (deflateInit2(&d, 6, Z_DEFLATED, 31, 8, Z_DEFAULT_STRATEGY) != Z_OK) die("deflate");
+        size_t max = deflateBound(&d, len);
+        out = xmalloc(max);
+        d.next_in = raw; d.avail_in = len; d.next_out = out; d.avail_out = max;
+        if (deflate(&d, Z_FINISH) != Z_STREAM_END) die("deflate");
+        *out_n = d.total_out;
+        deflateEnd(&d);
+    }
+    free(raw);
+    return out;
+}
+
+static int read_full(int fd, unsigned char *b, size_t n) {
+    size_t got = 0;
+    while (got < n) {
+        ssize_t r = read(fd, b + got, n - got);
+        if (r < 0 && errno == EINTR) continue;
+        if (r < 0) die("read");
+        if (!r) break;
+        got += r;
+    }
+    return got == n ? 1 : got ? -1 : 0;
+}
+static void need(int fd, unsigned char *b, size_t n) { if (n && read_full(fd, b, n) != 1) { errno = EPIPE; die("tar ended early"); } }
+static void put(int fd, const unsigned char *b, size_t n) {
+    while (n) {
+        ssize_t w = write(fd, b, n);
+        if (w < 0 && errno == EINTR) continue;
+        if (w < 0) die("write");
+        b += w; n -= w;
+    }
+}
+
+static int tree_file(const char *path, const struct stat *st, int type, struct FTW *f) {
+    (void) f;
+    if (type != FTW_F || !S_ISREG(st->st_mode) || !st->st_size) return 0;
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) die(path);
+    size_t n = st->st_size, out_n = n;
+    unsigned char *b = xmalloc(n), *out = 0;
+    need(fd, b, n);
+    close(fd);
+    if (is_gz(b, n)) out = regzip(b, n, &out_n);
+    else if (rewrite(b, n, is_text(b, n))) out = b;
+    if (out) {
+        if (!(st->st_mode & S_IWUSR)) chmod(path, st->st_mode | S_IWUSR);
+        fd = open(path, O_WRONLY | O_TRUNC | O_CLOEXEC);
+        if (fd < 0) die(path);
+        put(fd, out, out_n);
+        if (close(fd)) die(path);
+        if (!(st->st_mode & S_IWUSR)) chmod(path, st->st_mode);
+    }
+    if (out != b) free(out);
+    free(b);
+    return 0;
+}
+static int tree(const char *dir) { if (nftw(dir, tree_file, 32, FTW_PHYS)) die(dir); return 0; }
+
+static uint64_t tar_num(const unsigned char *p, int n) {
+    uint64_t v = 0;
+    if (p[0] & 0x80) { v = p[0] & 0x7f; for (int i = 1; i < n; i++) v = v << 8 | p[i]; return v; }
+    for (int i = 0; i < n && p[i]; i++) if (p[i] >= '0' && p[i] <= '7') v = v * 8 + (p[i] - '0');
+    return v;
+}
+static void seal(unsigned char *h) {
+    unsigned sum = 0;
+    memset(h + 148, ' ', 8);
+    for (int i = 0; i < 512; i++) sum += h[i];
+    snprintf((char *) h + 148, 8, "%06o", sum);
+    h[155] = ' ';
+}
+static void pad(int out, uint64_t size) { static const unsigned char z[512]; if (size % 512) put(out, z, 512 - size % 512); }
+
+static int tar(int in, int out) {
+    unsigned char h[512], skip[512];
+    int r;
+    while ((r = read_full(in, h, 512)) == 1) {
+        if (!h[0] && !h[156] && !h[124]) { put(out, h, 512); continue; }
+        uint64_t size = tar_num(h + 124, 12), fill = (512 - size % 512) % 512;
+        int type = h[156], plain = type == '0' || !type || type == '7', meta = type == 'L' || type == 'K' || type == 'x' || type == 'g';
+        if (type == '1' || type == '2' || type == '5') size = fill = 0;
+        int changed = rewrite(h, 100, 1) + rewrite(h + 157, 100, 1) + (memcmp(h + 257, "ustar\0", 6) ? 0 : rewrite(h + 345, 155, 1));
+        if (size <= WHOLE_MAX) {
+            unsigned char *b = xmalloc(size), *o = b;
+            size_t on = size;
+            need(in, b, size);
+            need(in, skip, fill);
+            if (plain && is_gz(b, size)) {
+                unsigned char *g = regzip(b, size, &on);
+                if (g) { o = g; snprintf((char *) h + 124, 12, "%011llo", (unsigned long long) on); changed = 1; } else on = size;
+            } else if (plain || meta) rewrite(b, size, meta || is_text(b, size));
+            if (changed) seal(h);
+            put(out, h, 512); put(out, o, on); pad(out, on);
+            if (o != b) free(o);
+            free(b);
+        } else {
+            // Too large to hold: a window that keeps back enough for a path across its end.
+            if (changed) seal(h);
+            put(out, h, 512);
+            unsigned char *b = xmalloc(CHUNK + OVERLAP);
+            size_t held = 0;
+            for (uint64_t left = size; left;) {
+                size_t take = left < CHUNK ? left : CHUNK;
+                need(in, b + held, take);
+                left -= take; held += take;
+                rewrite(b, held, 0);
+                size_t emit = left ? held - OVERLAP : held;
+                put(out, b, emit);
+                memmove(b, b + emit, held -= emit);
+            }
+            free(b);
+            need(in, skip, fill);
+            pad(out, size);
+        }
+    }
+    if (r < 0) { errno = EPIPE; die("tar ended early"); }
+    return 0;
+}
+
+static int finish(pid_t pid) {
+    int st;
+    while (waitpid(pid, &st, 0) < 0) if (errno != EINTR) die("wait");
+    return WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+}
+
+static int dpkg_deb(int argc, char **argv) {
+    argv[0] = "dpkg-deb";
+    if (argc == 4 && (!strcmp(argv[1], "--control") || !strcmp(argv[1], "-e"))) {
+        pid_t pid = fork();
+        if (pid < 0) die("fork");
+        if (!pid) { execv(REAL, argv); die(REAL); }
+        int code = finish(pid);
+        if (code) return code;
+        tree(argv[3]);
+        // They describe the files as shipped. dpkg writes its own list when a package has none.
+        char sums[4096];
+        snprintf(sums, sizeof(sums), "%s/md5sums", argv[3]);
+        if (unlink(sums) && errno != ENOENT) die(sums);
+        return 0;
+    }
+    if (argc == 3 && !strcmp(argv[1], "--fsys-tarfile")) {
+        int p[2];
+        if (pipe(p)) die("pipe");
+        pid_t pid = fork();
+        if (pid < 0) die("fork");
+        if (!pid) { dup2(p[1], 1); close(p[0]); close(p[1]); execv(REAL, argv); die(REAL); }
+        close(p[1]);
+        tar(p[0], 1);
+        close(p[0]);
+        return finish(pid);
+    }
+    execv(REAL, argv);
+    die(REAL);
+    return 2;
+}
+
+int main(int argc, char **argv) {
+    const char *name = strrchr(argv[0], '/');
+    name = name ? name + 1 : argv[0];
+    if (!strcmp(name, "dpkg-deb")) return dpkg_deb(argc, argv);
+    if (argc == 3 && !strcmp(argv[1], "--tree")) return tree(argv[2]);
+    if (argc == 2 && !strcmp(argv[1], "--tar")) return tar(0, 1);
+    fprintf(stderr, "usage: tl-repath --tree DIR | --tar\n");
+    return 2;
+}

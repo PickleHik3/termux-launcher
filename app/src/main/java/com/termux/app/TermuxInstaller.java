@@ -33,19 +33,13 @@ import com.termux.shared.android.SELinuxUtils;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment;
-import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.URL;
-import java.security.DigestInputStream;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -79,11 +73,9 @@ final class TermuxInstaller {
 
     private static final String LOG_TAG = "TermuxInstaller";
 
-    // VAJ bootstrap is downloaded on first run (not embedded in the APK). Keep the URL and hash in
-    // sync with the accepted bootstrap in the VAJ workspace (CURRENT_STATE.md).
-    private static final String BOOTSTRAP_ARCH = "aarch64";
-    private static final String BOOTSTRAP_SHA256 = "88985cead42037536291fc2575dc04e22e4bceb1b4f1c6601e3c008ed09dc204";
-    private static final String BOOTSTRAP_URL = "https://github.com/PickleHik3/vaj-bootstrap-artifacts/releases/download/bootstrap-aarch64-88985cead420/bootstrap-aarch64.zip";
+    /** The application id every stock Termux package is built for; ours is exactly as long. */
+    private static final String STOCK_PACKAGE = "com.termux";
+    private static final String REPATH_DIR = "libexec/tl-repath";
 
     private static final String BOOTSTRAP_SECOND_STAGE_OLD_PATH = "etc/termux/bootstrap/termux-bootstrap-second-stage.sh";
     private static final String BOOTSTRAP_SECOND_STAGE_NEW_PATH = "etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh";
@@ -202,7 +194,7 @@ final class TermuxInstaller {
                     Logger.logInfo(LOG_TAG, "Extracting bootstrap zip to prefix staging directory \"" + TERMUX_STAGING_PREFIX_DIR_PATH + "\".");
                     final byte[] buffer = new byte[8096];
                     final List<Pair<String, String>> symlinks = new ArrayList<>(50);
-                    try (InputStream bootstrapInput = openBootstrapInputStream(activity);
+                    try (InputStream bootstrapInput = openBootstrapInputStream();
                          ZipInputStream zipInput = new ZipInputStream(bootstrapInput)) {
                         ZipEntry zipEntry;
                         while ((zipEntry = zipInput.getNextEntry()) != null) {
@@ -213,7 +205,7 @@ final class TermuxInstaller {
                                     String[] parts = line.split("←");
                                     if (parts.length != 2)
                                         throw new RuntimeException("Malformed symlink line: " + line);
-                                    String oldPath = parts[0];
+                                    String oldPath = parts[0].replace("data/data/" + STOCK_PACKAGE + "/", "data/data/" + activity.getPackageName() + "/");
                                     String newPath = TERMUX_STAGING_PREFIX_DIR_PATH + "/" + parts[1];
                                     symlinks.add(Pair.create(oldPath, newPath));
                                     error = ensureDirectoryExists(new File(newPath).getParentFile());
@@ -249,6 +241,10 @@ final class TermuxInstaller {
                     }
                     if (symlinks.isEmpty())
                         throw new RuntimeException("No SYMLINKS.txt encountered");
+                    long movedAt = android.os.SystemClock.elapsedRealtime();
+                    moveToThisPackage(activity);
+                    Logger.logInfo(LOG_TAG, "Moved the stock bootstrap to " + activity.getPackageName() + " in "
+                        + (android.os.SystemClock.elapsedRealtime() - movedAt) + " ms");
                     for (Pair<String, String> symlink : symlinks) {
                         Os.symlink(symlink.first, symlink.second);
                     }
@@ -290,6 +286,10 @@ final class TermuxInstaller {
                             return;
                         }
                     }
+
+                    // The bootstrap's checksum lists describe the files as shipped, before they were rewritten.
+                    runCommand(TERMUX_PREFIX_DIR_PATH + "/bin/bash", "-c", "export PATH=" + TERMUX_PREFIX_DIR_PATH + "/bin; cd \"$PATH/../var/lib/dpkg/info\" || exit 1; "
+                        + "for f in *.md5sums; do cut -c35- \"$f\" | (cd / && xargs -r -d '\\n' md5sum) > \"$f.new\" && mv \"$f.new\" \"$f\" || exit 1; done");
 
                     Logger.logInfo(LOG_TAG, "Bootstrap packages installed successfully.");
                     // Recreate env file since termux prefix was wiped earlier
@@ -523,80 +523,52 @@ final class TermuxInstaller {
         return FileUtils.createDirectoryFile(directory.getAbsolutePath());
     }
 
+    /** The stock Termux bootstrap; {@link #moveToThisPackage} makes it fit this application id. */
+    private static InputStream openBootstrapInputStream() throws IOException {
+        return new URL("https://github.com/termux/termux-packages/releases/latest/download/bootstrap-"
+            + determineTermuxArchName() + ".zip").openStream();
+    }
+
     /**
-     * The VAJ bootstrap is not embedded in the APK. It is downloaded on first run from the VAJ
-     * bootstrap-artifacts release and verified against the accepted SHA-256 before extraction, so a
-     * corrupted or tampered download can never reach the prefix.
+     * Rewrites the stock package's paths in the extracted bootstrap, and puts the same rewriting in
+     * front of dpkg-deb, so that every later install and upgrade goes through it too. The diversion
+     * keeps an upgrade of dpkg from writing its own dpkg-deb back over ours.
      */
-    private static InputStream openBootstrapInputStream(Activity activity) throws IOException {
-        String archName = determineTermuxArchName();
-        if (!BOOTSTRAP_ARCH.equals(archName)) {
-            throw new RuntimeException("Unsupported architecture for VAJ bootstrap: " + archName);
-        }
+    private static void moveToThisPackage(Activity activity) throws Exception {
+        File dir = new File(TERMUX_STAGING_PREFIX_DIR_PATH, REPATH_DIR);
+        if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException("mkdir " + dir);
+        File tool = new File(dir, "tl-repath");
+        copyAsset(activity, "repath/" + Build.SUPPORTED_ABIS[0] + "/tl-repath", tool);
+        runCommand(tool.getPath(), "--tree", TERMUX_STAGING_PREFIX_DIR_PATH);
 
-        File cacheFile = new File(activity.getCacheDir(), "bootstrap-" + BOOTSTRAP_ARCH + ".zip");
-        if (!cacheFile.exists() || !verifyBootstrapChecksum(cacheFile, BOOTSTRAP_SHA256)) {
-            if (cacheFile.exists() && !cacheFile.delete()) {
-                throw new IOException("Failed to delete stale bootstrap cache file: " + cacheFile);
-            }
-            Logger.logInfo(LOG_TAG, "Downloading VAJ bootstrap for " + archName + " from " + BOOTSTRAP_URL);
-            MessageDigest digest;
-            try {
-                digest = MessageDigest.getInstance("SHA-256");
-            } catch (NoSuchAlgorithmException e) {
-                throw new IOException("SHA-256 algorithm unavailable", e);
-            }
-            // URL.openStream() follows the GitHub release -> CDN redirect by default.
-            try (InputStream in = new URL(BOOTSTRAP_URL).openStream();
-                 DigestInputStream digestInput = new DigestInputStream(in, digest);
-                 OutputStream out = new BufferedOutputStream(new FileOutputStream(cacheFile))) {
-                byte[] buffer = new byte[8192];
-                int read;
-                while ((read = digestInput.read(buffer)) != -1) {
-                    out.write(buffer, 0, read);
-                }
-            } catch (IOException e) {
-                cacheFile.delete();
-                throw e;
-            }
-            String checksum = toHex(digest.digest());
-            if (!checksum.equals(BOOTSTRAP_SHA256)) {
-                cacheFile.delete();
-                throw new IOException("VAJ bootstrap checksum mismatch: expected " + BOOTSTRAP_SHA256 + ", actual " + checksum);
-            }
-            Logger.logInfo(LOG_TAG, "VAJ bootstrap downloaded and verified: " + checksum);
-        } else {
-            Logger.logInfo(LOG_TAG, "Reusing cached VAJ bootstrap for " + archName);
-        }
-
-        InputStream bootstrapStream = new FileInputStream(cacheFile);
-        // Unlink the on-disk copy now: the open descriptor keeps the ~180 MB readable through
-        // extraction, and the space is reclaimed as soon as the caller closes the stream.
-        cacheFile.delete();
-        return bootstrapStream;
-    }
-
-    private static boolean verifyBootstrapChecksum(File file, String expectedChecksum) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            try (InputStream input = new FileInputStream(file);
-                 DigestInputStream digestInput = new DigestInputStream(input, digest)) {
-                byte[] buffer = new byte[8192];
-                while (digestInput.read(buffer) != -1) { /* consume */ }
-            }
-            return toHex(digest.digest()).equals(expectedChecksum);
-        } catch (IOException | NoSuchAlgorithmException e) {
-            return false;
+        File dpkgDeb = new File(TERMUX_STAGING_PREFIX_DIR_PATH, "bin/dpkg-deb");
+        if (!dpkgDeb.renameTo(new File(dpkgDeb.getPath() + ".distrib"))) throw new IOException("divert dpkg-deb");
+        copyAsset(activity, "repath/" + Build.SUPPORTED_ABIS[0] + "/tl-repath", dpkgDeb);
+        String diverted = TERMUX_PREFIX_DIR_PATH + "/bin/dpkg-deb";
+        try (FileOutputStream out = new FileOutputStream(new File(TERMUX_STAGING_PREFIX_DIR_PATH, "var/lib/dpkg/diversions"), true)) {
+            out.write((diverted + "\n" + diverted + ".distrib\n:\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
     }
 
-    private static String toHex(byte[] bytes) {
-        StringBuilder sb = new StringBuilder(bytes.length * 2);
-        for (byte b : bytes) {
-            sb.append(Character.forDigit((b >> 4) & 0xF, 16));
-            sb.append(Character.forDigit(b & 0xF, 16));
+    private static void copyAsset(Activity activity, String asset, File target) throws Exception {
+        try (InputStream in = activity.getAssets().open(asset); FileOutputStream out = new FileOutputStream(target)) {
+            byte[] buffer = new byte[65536];
+            int read;
+            while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
         }
-        return sb.toString();
+        //noinspection OctalInteger
+        Os.chmod(target.getAbsolutePath(), 0700);
+    }
+
+    private static void runCommand(String... command) throws Exception {
+        java.lang.Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        StringBuilder output = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+            String line;
+            while ((line = reader.readLine()) != null) output.append(line).append('\n');
+        }
+        int code = process.waitFor();
+        if (code != 0) throw new IOException(command[0] + " exited " + code + "\n" + output);
     }
 
     private static String determineTermuxArchName() {
