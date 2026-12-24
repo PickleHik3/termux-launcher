@@ -110,7 +110,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
          */
         @NonNull default PageHost pageHost() { return PageHost.NONE; }
         /**
-         * The activity window keeps the screen on ({@code on}) while a Linux window in front holds
+         * The activity window keeps the screen on ({@code on}) while a Linux window on screen holds
          * an idle inhibitor (a video playing), and lets it sleep again.
          */
         default void keepScreenOn(boolean on) {}
@@ -411,7 +411,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     @Nullable private LinuxTouchModes touchModes;
     @Nullable private android.content.SharedPreferences.OnSharedPreferenceChangeListener touchModesListener;
     private final LinuxClipboardBridge clipboard;
-    /** The screen stays on while a window that holds an idle inhibitor is in front. */
+    /** The screen stays on while a window that holds an idle inhibitor is on it. */
     private final LinuxIdleInhibit idle;
     /** The fastest refresh while a window's frames flow. */
     private final LinuxRefreshVote refresh;
@@ -1071,13 +1071,16 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     }
 
     /**
-     * The screen stays on while a window with an idle inhibitor is shown in front. Asked wherever
-     * what is in front may change (every chip rebuild), so a window leaving the front, closing or
-     * being minimised lets go; nothing is touched unless the answer changed.
+     * The screen stays on while a window with an idle inhibitor draws. Asked wherever that may
+     * change (a tile shown or hidden, every chip rebuild), so a window leaving the screen, closing
+     * or being minimised lets go; nothing is touched unless the answer changed.
      */
     private void syncIdle() {
         if (!idle.any() && !idle.isOn()) return;
-        idle.update(this::inFrontNow);
+        idle.update(id -> {
+            Win w = windows.get(id);
+            return w != null && drawsNow(w);
+        });
     }
 
     /** Window {@code id} is on the page in front: bound or in a pane, or a dialog over one. */
@@ -2173,6 +2176,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             if (!w.inFloat || w.floatShown == shown || windows.get(w.id) != w) return;
             w.floatShown = shown;
             setVisible(w, shown);
+            syncIdle();
         }
         @NonNull @Override public TerminalKeyEventHandler.KeyValueInterceptor keys() { return keys; }
         @Override public int currentScaleStep() { return scaleStepOf(w); }
