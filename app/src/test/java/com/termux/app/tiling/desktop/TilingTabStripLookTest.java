@@ -776,6 +776,16 @@ public class TilingTabStripLookTest {
         assertEquals(0x33FFFFFF, TilingTabStrip.restingGlass(false, 0xFF3366CC, 0xFFFFFFFF));
     }
 
+    /** Emulator, 12-24: a light theme's title line on a dark card: only the pill's lit top edge showed. */
+    @Test public void aThemeColourLostOnTheCardGivesWayToItsInk() {
+        assertEquals("a dark accent on a dark card", 0x4DFFFFFF,
+            TilingTabStrip.restingGlass(true, 0xFF006A6A, 0xFFFFFFFF));
+        assertEquals("the same one on a light card", 0x4D006A6A,
+            TilingTabStrip.restingGlass(true, 0xFF006A6A, 0xFF101418));
+        assertEquals("a pale accent on a light card", 0x4D101418,
+            TilingTabStrip.restingGlass(true, 0xFF80D5D4, 0xFF101418));
+    }
+
     @Test public void theShownTabFollowsFocusAndAWornRowsInk() {
         TilingTabStrip strip = laidOut(600);
         strip.set(tabs("one", "two"), 1, false);

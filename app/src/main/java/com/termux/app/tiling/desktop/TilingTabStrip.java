@@ -192,10 +192,28 @@ final class TilingTabStrip {
     static final int DIM_PILL_GLASS_ALPHA = 0x33;
 
     /**
+     * On a dark ground a colour darker than this doesn't show (a light theme's own is at 0.11), nor on
+     * a light one a colour lighter than {@link #TOO_LIGHT} (a dark theme's is at 0.57).
+     */
+    private static final double TOO_DARK = 0.14;
+    private static final double TOO_LIGHT = 0.45;
+
+    /**
+     * Whether {@code colour} shows on the ground {@code ink} is read on: a line on glass much darker
+     * or lighter than the theme takes the glass's ink, and the theme's colours may be lost there.
+     */
+    static boolean showsUnder(int ink, int colour) {
+        double of = ColorUtils.calculateLuminance(ColorUtils.setAlphaComponent(colour, 0xFF));
+        return ColorUtils.calculateLuminance(ColorUtils.setAlphaComponent(ink, 0xFF)) > TOO_DARK
+            ? of > TOO_DARK : of < TOO_LIGHT;
+    }
+
+    /**
      * The resting pill's glass, which the shown tab wears too: the accent on the focused pane, the
-     * bar's ink (light or dark for a worn row) on the others.
+     * bar's ink (light or dark for a worn row) on the others, and where the accent would not show.
      */
     static int restingGlass(boolean focused, int accent, int ink) {
+        if (focused && !showsUnder(ink, accent)) return ColorUtils.setAlphaComponent(ink, PILL_GLASS_ALPHA);
         return focused ? ColorUtils.setAlphaComponent(accent, PILL_GLASS_ALPHA)
             : ColorUtils.setAlphaComponent(ink, DIM_PILL_GLASS_ALPHA);
     }
@@ -1193,7 +1211,7 @@ final class TilingTabStrip {
         TitleBar.Box p = mPill;
         boolean lit = pillLit();
         int fill = lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF)
-            : mHue != NO_HUE ? ColorUtils.setAlphaComponent(mHue, mFocused ? HUE_ALPHA : DIM_HUE_ALPHA)
+            : mHue != NO_HUE && showsUnder(mInk, mHue) ? ColorUtils.setAlphaComponent(mHue, mFocused ? HUE_ALPHA : DIM_HUE_ALPHA)
             : restingGlass(mFocused, mAccent, mInk);
         PanePill.draw(canvas, p.left, p.top, p.right, p.bottom, fill, lit, mPillSpec, mDensity, mFill);
     }
