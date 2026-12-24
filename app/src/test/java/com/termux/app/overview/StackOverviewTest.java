@@ -456,6 +456,34 @@ public class StackOverviewTest {
             scrollAfterAKeyAndAShrink(android.view.KeyEvent.KEYCODE_UNKNOWN) > 0);
     }
 
+    /** Sideways the room is shorter than a place's row: the list went on to the place after the one in front. */
+    @Test public void aRoomShorterThanARowShowsTheOneInFrontFromItsTop() {
+        for (int n = 3; n <= 9; n++) mStack.openIn(Place.workspace(n), PaneSpec.shell("/home"), false);
+        mStack.goTo(Place.workspace(6));
+        int[] at = new int[2];
+        mBar.getLocationInWindow(at);
+        int barTop = mBarRestTop = at[1];
+        mController.open();
+        idle();
+        List<View> found = new ArrayList<>();
+        collect(mSheets, v -> v instanceof android.widget.ScrollView, found);
+        View rows = found.get(0);
+        View front = text("6");
+        View row = front;
+        while (((View) row.getParent()).getHeight() < rows.getHeight() && row.getParent().getParent() != rows) {
+            row = (View) row.getParent();
+        }
+        mBarRestTop = barTop - Math.max(0, rows.getHeight() - row.getHeight() * 2 / 3);
+        mStackOverview.barMoved();
+        idle();
+
+        assertTrue("shorter than a row", rows.getHeight() > 0 && rows.getHeight() < row.getHeight());
+        row.getLocationInWindow(at);
+        int top = at[1];
+        rows.getLocationInWindow(at);
+        assertEquals(at[1], top);
+    }
+
     private int scrollAfterAKeyAndAShrink(int keyCode) {
         for (int n = 3; n <= 9; n++) mStack.openIn(Place.workspace(n), PaneSpec.shell("/home"), false);
         mStack.goTo(Place.workspace(6));

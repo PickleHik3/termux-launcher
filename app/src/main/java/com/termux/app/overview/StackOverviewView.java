@@ -674,7 +674,8 @@ final class StackOverviewView extends FrameLayout {
         View block = lineOf(mRows.get(index).block);
         // Home's row is pinned in sight: nothing to scroll to.
         if (block.getParent() != mColumn) return;
-        int y = block.getBottom() + mColumn.getPaddingBottom() - mScroll.getHeight();
+        // Its top where the room is shorter than the row (sideways), never past it.
+        int y = Math.min(block.getTop(), block.getBottom() + mColumn.getPaddingBottom() - mScroll.getHeight());
         int[] tops = new int[mRows.size()];
         for (int i = 0; i < tops.length; i++) {
             View other = lineOf(mRows.get(i).block);
