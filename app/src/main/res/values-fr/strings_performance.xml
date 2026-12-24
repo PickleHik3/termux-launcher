@@ -11,9 +11,6 @@
     <string name="settings_performance_live_blur_title">Flou en direct</string>
     <string name="settings_performance_live_blur_on">Le verre floute tout ce qui est derrière, et les fonds Vidéo et Shader s’animent. Consomme plus de batterie et de mémoire.</string>
     <string name="settings_performance_live_blur_off">Le verre ne floute que le fond d’écran. Les fonds Vidéo et Shader restent fixes.</string>
-    <string name="settings_performance_live_windows_title">Fenêtres en direct pendant le balayage</string>
-    <string name="settings_performance_live_windows_on">Les fenêtres voisines montrent leur sortie en direct pendant le balayage.</string>
-    <string name="settings_performance_live_windows_off">Les fenêtres voisines montrent une image fixe pendant le balayage.</string>
     <string name="settings_performance_parallax_on">Le fond d’écran défile avec vos pages.</string>
     <string name="settings_performance_parallax_off">Le fond d’écran reste fixe. Balayages plus fluides.</string>
     <string name="settings_performance_cursor_trail_title">Traînée du curseur</string>

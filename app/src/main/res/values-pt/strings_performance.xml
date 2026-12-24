@@ -11,9 +11,6 @@
     <string name="settings_performance_live_blur_title">Desfoque ao vivo</string>
     <string name="settings_performance_live_blur_on">O vidro desfoca o que estiver atrás, e papéis de parede de vídeo e shader se movem. Gasta mais bateria e memória.</string>
     <string name="settings_performance_live_blur_off">O vidro desfoca só o papel de parede. Os de vídeo e shader ficam parados.</string>
-    <string name="settings_performance_live_windows_title">Janelas ao vivo ao deslizar</string>
-    <string name="settings_performance_live_windows_on">As janelas vizinhas mostram a saída ao vivo enquanto você desliza.</string>
-    <string name="settings_performance_live_windows_off">As janelas vizinhas mostram uma imagem parada enquanto você desliza.</string>
     <string name="settings_performance_parallax_on">O papel de parede desliza com as páginas.</string>
     <string name="settings_performance_parallax_off">O papel de parede fica parado. Deslizes mais suaves.</string>
     <string name="settings_performance_cursor_trail_title">Rastro do cursor</string>

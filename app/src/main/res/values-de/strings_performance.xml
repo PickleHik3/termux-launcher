@@ -11,9 +11,6 @@
     <string name="settings_performance_live_blur_title">Live-Unschärfe</string>
     <string name="settings_performance_live_blur_on">Glas zeichnet alles dahinter unscharf, und Video- und Shader-Hintergründe laufen. Braucht mehr Akku und Speicher.</string>
     <string name="settings_performance_live_blur_off">Glas zeichnet nur das Hintergrundbild unscharf. Video- und Shader-Hintergründe stehen still.</string>
-    <string name="settings_performance_live_windows_title">Live-Fenster beim Wischen</string>
-    <string name="settings_performance_live_windows_on">Fenster neben dem vorderen zeigen beim Wischen ihre laufende Ausgabe.</string>
-    <string name="settings_performance_live_windows_off">Fenster neben dem vorderen zeigen beim Wischen ein Standbild.</string>
     <string name="settings_performance_parallax_on">Das Hintergrundbild gleitet mit deinen Seiten.</string>
     <string name="settings_performance_parallax_off">Das Hintergrundbild bleibt stehen. Wischen ist flüssiger.</string>
     <string name="settings_performance_cursor_trail_title">Cursorspur</string>

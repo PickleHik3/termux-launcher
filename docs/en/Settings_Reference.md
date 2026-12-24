@@ -67,7 +67,6 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Idle glitch rate | `motion.idle_tear_rate` | rare, sometimes, often | rare | How often the idle animations glitch the terminal. |
 | Cursor trail | `motion.cursor_trail` | false, true | true | Draws a trail behind the terminal's cursor as it moves. |
 | Wallpaper parallax | `motion.wallpaper_parallax` | false, true | true | Moves the wallpaper a little as pages and windows slide. |
-| Live windows while swiping | `motion.live_windows` | false, true | true | Shows the live output of the windows beside the one in front while you swipe between them. |
 | Reduce idle activity | `battery.reduce_idle` | false, true | false | Lets the launcher do less in the background while you are not using it. |
 | Glass refraction | `glass.refraction` | false, true | true | Makes glass surfaces bend and shine the way real glass does. |
 | Terminal effect | `terminal.effect` | none, crt, crt_green, crt_amber, crt_material, tft, starfield | none | Gives the terminal an old monitor look, stars in its glass, or none. |

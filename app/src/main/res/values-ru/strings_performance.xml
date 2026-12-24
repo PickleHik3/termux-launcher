@@ -11,9 +11,6 @@
     <string name="settings_performance_live_blur_title">Живое размытие</string>
     <string name="settings_performance_live_blur_on">Стекло размывает всё, что позади, а видео- и шейдерные обои движутся. Расходует больше заряда и памяти.</string>
     <string name="settings_performance_live_blur_off">Стекло размывает только обои. Видео- и шейдерные обои неподвижны.</string>
-    <string name="settings_performance_live_windows_title">Живые окна при свайпе</string>
-    <string name="settings_performance_live_windows_on">При свайпе соседние окна показывают вывод вживую.</string>
-    <string name="settings_performance_live_windows_off">При свайпе соседние окна показывают неподвижный снимок.</string>
     <string name="settings_performance_parallax_on">Обои сдвигаются вместе со страницами.</string>
     <string name="settings_performance_parallax_off">Обои неподвижны. Свайпы плавнее.</string>
     <string name="settings_performance_cursor_trail_title">След курсора</string>

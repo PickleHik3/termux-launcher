@@ -16,9 +16,6 @@
     <string name="settings_performance_live_blur_title">Live blur</string>
     <string name="settings_performance_live_blur_on">Glass blurs whatever is behind it, and Video and Shader wallpapers play. Uses more battery and memory.</string>
     <string name="settings_performance_live_blur_off">Glass blurs only the wallpaper. Video and Shader wallpapers stay still.</string>
-    <string name="settings_performance_live_windows_title">Live windows while swiping</string>
-    <string name="settings_performance_live_windows_on">Windows beside the one in front show live output as you swipe.</string>
-    <string name="settings_performance_live_windows_off">Windows beside the one in front show a still picture as you swipe.</string>
     <string name="settings_performance_parallax_on">The wallpaper slides with your pages.</string>
     <string name="settings_performance_parallax_off">The wallpaper stays put. Smoother swipes.</string>
     <string name="settings_performance_cursor_trail_title">Cursor trail</string>

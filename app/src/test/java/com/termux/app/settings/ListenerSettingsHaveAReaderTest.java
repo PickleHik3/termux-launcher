@@ -2,6 +2,7 @@ package com.termux.app.settings;
 
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.fragments.settings.trmx.TrmxSettingsTree;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.registry.SettingRefresh;
@@ -14,11 +15,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * A setting that declares {@link SettingRefresh#LISTENER} promises that something already
+ * No setting may outlive what it controls. Each row of Settings is read by the launcher itself, so
+ * removing the last reader of one turns this red until its row goes too.
+ *
+ * <p>A setting that declares {@link SettingRefresh#LISTENER} also promises that something already
  * listens: the applier adds no refresh for it. The check is a source scan: the stored key must
  * appear in a launcher or preferences source outside the registry and the Settings rows, the
  * reader that picks the value up.
@@ -27,6 +37,106 @@ public class ListenerSettingsHaveAReaderTest {
 
     @Test
     public void everyListenerSettingsKeyIsReadByTheLauncher() throws IOException {
+        List<String> texts = new ArrayList<>();
+        for (Path source : sources()) texts.add(read(source));
+        List<String> problems = new ArrayList<>();
+        for (SettingDeclaration declaration : SettingDeclarations.ALL) {
+            if (declaration.refresh != SettingRefresh.LISTENER) continue;
+            boolean read = false;
+            for (String text : texts) read |= text.contains("\"" + declaration.key + "\"");
+            if (!read) problems.add(declaration.id + " declares LISTENER but nothing reads "
+                + declaration.key);
+        }
+        assertTrue(String.join("\n", problems), problems.isEmpty());
+    }
+
+    /**
+     * Every launcher preference with a row in Settings is read outside Settings: by its key, its
+     * constant, its declaration, or an accessor of the preferences that reads it. A constant or an
+     * accessor nothing calls does not count. (Live windows while swiping kept its row, its constant
+     * and its accessor for ten days after the code that read it was deleted.)
+     */
+    @Test
+    public void everySettingWithARowIsReadOutsideSettings() throws IOException {
+        String constants = "";
+        String accessors = "";
+        StringBuilder launcher = new StringBuilder();
+        for (Path source : sources()) {
+            String path = source.toString();
+            String text = read(source);
+            if (path.endsWith("/TermuxPreferenceConstants.java")) constants = text;
+            else if (path.endsWith("/TermuxAppSharedPreferences.java")) accessors = text;
+            else if (!path.contains("/upgrade/")) launcher.append(text).append('\n');
+        }
+        Set<String> words = words(launcher);
+        Map<String, Set<String>> namesOfKey = new HashMap<>();
+        Matcher constant = Pattern.compile("String (KEY_\\w+)\\s*=\\s*\"([^\"]+)\"").matcher(constants);
+        while (constant.find())
+            namesOfKey.computeIfAbsent(constant.group(2), key -> new HashSet<>()).add(constant.group(1));
+        Map<String, Set<String>> wordsOfAccessor = new HashMap<>();
+        Matcher accessor = Pattern.compile("\n    (?:public|private|static)[^;{=]*? (\\w+)\\([^;{]*\\{(.*?)\n    \\}",
+            Pattern.DOTALL).matcher(accessors);
+        while (accessor.find()) {
+            if (!accessor.group(1).startsWith("set")) wordsOfAccessor
+                .computeIfAbsent(accessor.group(1), name -> new HashSet<>()).addAll(words(accessor.group(2)));
+        }
+
+        Map<String, String> declarationNames = new HashMap<>();
+        for (java.lang.reflect.Field field : SettingDeclarations.class.getFields()) {
+            try {
+                Object value = field.get(null);
+                if (value instanceof SettingDeclaration)
+                    declarationNames.put(((SettingDeclaration) value).id, field.getName());
+            } catch (IllegalAccessException e) {
+                throw new AssertionError(e);
+            }
+        }
+
+        Set<String> shown = new HashSet<>(TrmxSettingsTree.settingIds());
+        List<String> problems = new ArrayList<>();
+        int checked = 0;
+        for (SettingDeclaration declaration : SettingDeclarations.ALL) {
+            if (!shown.contains(declaration.id)
+                || declaration.store != SettingDeclaration.Store.APP_PREFERENCES) continue;
+            checked++;
+            Set<String> reads = new HashSet<>(namesOfKey.getOrDefault(declaration.key, new HashSet<>()));
+            // An accessor may read through another one.
+            boolean grew = true;
+            while (grew) {
+                grew = false;
+                for (Map.Entry<String, Set<String>> each : wordsOfAccessor.entrySet()) {
+                    if (reads.contains(each.getKey())) continue;
+                    for (String word : each.getValue()) {
+                        if (!reads.contains(word)) continue;
+                        reads.add(each.getKey());
+                        grew = true;
+                        break;
+                    }
+                }
+            }
+            boolean read = launcher.indexOf("\"" + declaration.key + "\"") >= 0
+                || words.contains(declarationNames.get(declaration.id));
+            for (String word : reads) read |= words.contains(word);
+            if (!read) problems.add(declaration.id + " has a row in Settings, but nothing outside Settings reads "
+                + declaration.key);
+        }
+        assertTrue("no rows checked", checked > 0);
+        assertTrue(String.join("\n", problems), problems.isEmpty());
+    }
+
+    private static Set<String> words(CharSequence text) {
+        Set<String> words = new HashSet<>();
+        Matcher word = Pattern.compile("\\w+").matcher(text);
+        while (word.find()) words.add(word.group());
+        return words;
+    }
+
+    private static String read(Path source) throws IOException {
+        return new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
+    }
+
+    /** The launcher's and the preferences' sources, without the registry and the Settings rows. */
+    private static List<Path> sources() throws IOException {
         List<Path> sources = new ArrayList<>();
         for (String root : new String[] {"src/main/java", "app/src/main/java",
                 "../termux-shared/src/main/java", "termux-shared/src/main/java"}) {
@@ -39,17 +149,6 @@ public class ListenerSettingsHaveAReaderTest {
             }
         }
         assertTrue("no sources found from " + Paths.get("").toAbsolutePath(), !sources.isEmpty());
-        List<String> texts = new ArrayList<>();
-        for (Path source : sources) texts.add(new String(Files.readAllBytes(source),
-            StandardCharsets.UTF_8));
-        List<String> problems = new ArrayList<>();
-        for (SettingDeclaration declaration : SettingDeclarations.ALL) {
-            if (declaration.refresh != SettingRefresh.LISTENER) continue;
-            boolean read = false;
-            for (String text : texts) read |= text.contains("\"" + declaration.key + "\"");
-            if (!read) problems.add(declaration.id + " declares LISTENER but nothing reads "
-                + declaration.key);
-        }
-        assertTrue(String.join("\n", problems), problems.isEmpty());
+        return sources;
     }
 }

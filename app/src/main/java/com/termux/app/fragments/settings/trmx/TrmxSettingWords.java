@@ -119,8 +119,6 @@ final class TrmxSettingWords {
             R.string.setting_glass_refraction_line);
         put(LiveBlurSettingAdapter.ID, R.string.settings_performance_live_blur_title,
             R.string.setting_live_blur_line);
-        put(SettingDeclarations.LIVE_WINDOWS.id, R.string.settings_performance_live_windows_title,
-            R.string.setting_live_windows_line);
         put(SettingDeclarations.ANIMATION_SPEED.id, R.string.settings_animation_speed_title,
             R.string.setting_animation_speed_line);
     }

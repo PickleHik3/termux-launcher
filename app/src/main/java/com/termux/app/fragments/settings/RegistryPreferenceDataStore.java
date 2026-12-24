@@ -53,7 +53,6 @@ public final class RegistryPreferenceDataStore extends PreferenceDataStore {
         rows.put("low_memory_preset", LowMemoryPresetAdapter.ID);
         rows.put("fancier_glass", SettingDeclarations.GLASS_REFRACTION.id);
         rows.put("live_blur", com.termux.app.settings.LiveBlurSettingAdapter.ID);
-        rows.put("live_windows_while_swiping", SettingDeclarations.LIVE_WINDOWS.id);
         rows.put("wallpaper_parallax", SettingDeclarations.WALLPAPER_PARALLAX.id);
         rows.put("terminal_cursor_trail", SettingDeclarations.CURSOR_TRAIL.id);
         rows.put("terminal_retro_effect", SettingDeclarations.TERMINAL_EFFECT.id);

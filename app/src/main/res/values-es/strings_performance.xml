@@ -11,9 +11,6 @@
     <string name="settings_performance_live_blur_title">Desenfoque en vivo</string>
     <string name="settings_performance_live_blur_on">El cristal desenfoca lo que tenga detrás, y los fondos de Vídeo y Shader se mueven. Gasta más batería y memoria.</string>
     <string name="settings_performance_live_blur_off">El cristal solo desenfoca el fondo de pantalla. Los fondos de Vídeo y Shader quedan quietos.</string>
-    <string name="settings_performance_live_windows_title">Ventanas en vivo al deslizar</string>
-    <string name="settings_performance_live_windows_on">Las ventanas contiguas muestran su salida en vivo mientras deslizas.</string>
-    <string name="settings_performance_live_windows_off">Las ventanas contiguas muestran una imagen fija mientras deslizas.</string>
     <string name="settings_performance_parallax_on">El fondo de pantalla se desliza con tus páginas.</string>
     <string name="settings_performance_parallax_off">El fondo de pantalla no se mueve. Deslizar es más fluido.</string>
     <string name="settings_performance_cursor_trail_title">Estela del cursor</string>

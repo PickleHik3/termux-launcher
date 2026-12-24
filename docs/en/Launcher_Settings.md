@@ -101,9 +101,9 @@ assistant**. See [On-device AI](On_Device_AI.md).
 - **Vibration**: **Allow vibration** covers the launcher and its keyboard; **Launcher vibration** is
   the tick as you slide over the Dock and the app index.
 - **Battery & performance**: **Reduce idle activity** and **Low memory preset**; under **Glass**,
-  **Glass refraction** and **Live blur**; under **Motion**, **Live windows while swiping** and
-  **Animation speed**. Each glass and motion switch says what you get when it is on and what you
-  give up when it is off. See [Look and themes](Look_And_Themes.md#glass).
+  **Glass refraction** and **Live blur**; under **Motion**, **Animation speed**. Each glass
+  switch says what you get when it is on and what you give up when it is off. See
+  [Look and themes](Look_And_Themes.md#glass).
 - **This app**: **Backup & restore**, **Permissions & services**, **Diagnostics**, **About & help**
   and **Changed settings**.
 - **Setup progress** shows what is still being set up, and **Run setup again** asks the first

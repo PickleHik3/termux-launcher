@@ -55,6 +55,5 @@
     <string name="setting_low_memory_line">Desactiva los efectos más costosos y usa cristal esmerilado liso para que el launcher gaste menos.</string>
     <string name="setting_glass_refraction_line">Las superficies de cristal curvan la luz y brillan como el cristal de verdad.</string>
     <string name="setting_live_blur_line">Desenfoca lo que se mueve detrás del cristal, no solo el fondo de pantalla, y permite que los fondos de Vídeo y Shader se muevan.</string>
-    <string name="setting_live_windows_line">Muestra en vivo las ventanas contiguas mientras deslizas entre ellas.</string>
     <string name="setting_animation_speed_line">La velocidad de las animaciones del launcher, o si se muestran.</string>
 </resources>

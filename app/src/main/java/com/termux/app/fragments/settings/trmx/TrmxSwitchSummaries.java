@@ -41,9 +41,6 @@ final class TrmxSwitchSummaries {
         BY_ID.put(LiveBlurSettingAdapter.ID, new Pair(
             R.string.settings_performance_live_blur_on,
             R.string.settings_performance_live_blur_off));
-        BY_ID.put(SettingDeclarations.LIVE_WINDOWS.id, new Pair(
-            R.string.settings_performance_live_windows_on,
-            R.string.settings_performance_live_windows_off));
     }
 
     /** {@code id}'s two lines, or null for a switch that shows its description in both states. */

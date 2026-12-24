@@ -70,8 +70,6 @@ public class TrmxBatteryRowsTest {
             R.string.settings_performance_glass_refraction_on, R.string.settings_performance_glass_refraction_off);
         says(screen, LiveBlurSettingAdapter.ID, R.string.settings_performance_glass_header,
             R.string.settings_performance_live_blur_on, R.string.settings_performance_live_blur_off);
-        says(screen, SettingDeclarations.LIVE_WINDOWS.id, R.string.settings_performance_motion_header,
-            R.string.settings_performance_live_windows_on, R.string.settings_performance_live_windows_off);
     }
 
     /** Lost once when Settings was rebuilt, then added back twice: one row, and it opens setup. */

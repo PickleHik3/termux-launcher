@@ -414,7 +414,6 @@ public final class TrmxSettingsTree {
         row(SettingDeclarations.GLASS_REFRACTION.id);
         row(com.termux.app.settings.LiveBlurSettingAdapter.ID);
         heading(R.string.settings_performance_motion_header);
-        row(SettingDeclarations.LIVE_WINDOWS.id);
         row(SettingDeclarations.ANIMATION_SPEED.id, R.array.trmx_settings_animation_speed_labels);
         heading(R.string.trmx_settings_heading_app);
         link(PAGES + "BackupRestorePreferencesFragment", R.string.settings_destination_backup_restore_summary);
