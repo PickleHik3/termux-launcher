@@ -138,4 +138,26 @@ public final class DisplayViewFocus {
         if (searchOpen || !terminalShown) return Route.OVERLAYS;
         return terminalTypes ? Route.TERMINAL : Route.OVERLAYS;
     }
+
+    /**
+     * Whether a key struck with the focus on a view that is not typed into is Android's, to move
+     * that focus: Tab always, an arrow unless it steps through a search's results. Android moves
+     * it only with a key the activity leaves, and an open search leaves none.
+     *
+     * @param arrowsSelect whether a search open beside the focus has results to step through
+     */
+    public static boolean movesFocus(int keyCode, int metaState, boolean arrowsSelect) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_TAB:
+                return (metaState & (KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON
+                    | KeyEvent.META_META_ON)) == 0;
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                return !arrowsSelect;
+            default:
+                return false;
+        }
+    }
 }

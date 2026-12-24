@@ -170,6 +170,18 @@ public class DisplayViewFocusTest {
             five(DisplayViewFocus.Holder.UNTYPED, KeyEvent.KEYCODE_BACK, false, true));
     }
 
+    /** An open search spends every key it is offered, so what moves the focus is never offered. */
+    @Test
+    public void tabAndTheArrowsStillMoveTheFocusBesideAnOpenSearch() {
+        assertTrue(DisplayViewFocus.movesFocus(KeyEvent.KEYCODE_TAB, 0, true));
+        assertTrue(DisplayViewFocus.movesFocus(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON, true));
+        assertFalse("a chord", DisplayViewFocus.movesFocus(KeyEvent.KEYCODE_TAB, KeyEvent.META_CTRL_ON, true));
+        assertTrue(DisplayViewFocus.movesFocus(KeyEvent.KEYCODE_DPAD_DOWN, 0, false));
+        assertFalse("steps through the results",
+            DisplayViewFocus.movesFocus(KeyEvent.KEYCODE_DPAD_DOWN, 0, true));
+        assertFalse(DisplayViewFocus.movesFocus(KeyEvent.KEYCODE_ENTER, 0, false));
+    }
+
     @Test
     public void backKeepsItsOwnRouteEvenWithNobodyHoldingTheKeys() {
         assertSame(DisplayViewFocus.Route.PASS,

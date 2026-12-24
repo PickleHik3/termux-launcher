@@ -21574,7 +21574,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return true;
         }
         // Asked first: the key may move the focus.
-        boolean leavesTyping = focusLeavesTyping();
+        boolean leavesTyping = focusLeavesTyping() && !movesFocus(event);
         boolean took = super.dispatchKeyEvent(event);
         // The Dock or a widget in focus left a typed key: Home's typing takes it.
         if (!took && leavesTyping && event.getKeyCode() != KeyEvent.KEYCODE_BACK)
@@ -21783,7 +21783,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 && (!focus.isShown() || ((TerminalView) focus).mEmulator == null)
             ? com.termux.app.x11.DisplayViewFocus.Holder.TERMINAL_HIDDEN
             : !(focus instanceof com.termux.x11.LorieView)
-            ? (focusLeavesTyping() && !standsInSearch(focus)
+            ? (focusLeavesTyping() && !standsInSearch(focus) && !movesFocus(event)
                 ? com.termux.app.x11.DisplayViewFocus.Holder.UNTYPED
                 : com.termux.app.x11.DisplayViewFocus.Holder.OTHER)
             : isDisplayKeyHolderShowing()
@@ -21806,21 +21806,31 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return offerKeyToOverlays(event);
     }
 
+    /** Whether {@code event} moves the focus on from a view that is not typed into: see the rule. */
+    private boolean movesFocus(@NonNull KeyEvent event) {
+        com.termux.app.launcher.drawer.AppDrawerController drawer =
+            isAppDrawerOpen() ? mSheets.appDrawerControllerIfBuilt() : null;
+        boolean arrowsSelect = !standsInSearch(getCurrentFocus()) && (mSheets.isCommandPaletteOpen()
+            || (drawer != null && drawer.getSearchController().hasQuery()));
+        return com.termux.app.x11.DisplayViewFocus.movesFocus(event.getKeyCode(),
+            event.getMetaState(), arrowsSelect);
+    }
+
     /**
      * Whether the focus is on a view that is not typed into: no terminal, display or text field,
-     * and not under a card that keeps the keys to itself.
+     * and not edit mode's or a card's that keeps the keys to itself.
      */
     private boolean focusLeavesTyping() {
         View focus = getCurrentFocus();
         if (focus == null || focus instanceof TerminalView || focus instanceof com.termux.x11.LorieView
-            || focus.onCheckIsTextEditor()) return false;
+            || focus.onCheckIsTextEditor() || mEditMode.isOpen()) return false;
         com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
         return popups == null || !popups.anyFocusableOpen();
     }
 
     /** Whether {@code focus} is one of the drawer's or the palette's own views, which Enter presses. */
-    private static boolean standsInSearch(@NonNull View focus) {
-        for (android.view.ViewParent at = focus.getParent(); at instanceof View; at = at.getParent()) {
+    private static boolean standsInSearch(@Nullable View focus) {
+        for (android.view.ViewParent at = focus == null ? null : focus.getParent(); at instanceof View; at = at.getParent()) {
             int id = ((View) at).getId();
             if (id == R.id.app_drawer_host || id == R.id.command_palette_host) return true;
         }
