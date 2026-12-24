@@ -442,7 +442,6 @@ public final class WidgetPaneView extends FrameLayout
         ViewParent old = pickerLayer.getParent();
         if (old instanceof ViewGroup) ((ViewGroup) old).removeView(pickerLayer);
         ((ViewGroup) found).addView(pickerLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        picker.setDockReservePx(0);
         alignPickerTop();
     }
 
@@ -622,30 +621,6 @@ public final class WidgetPaneView extends FrameLayout
         super.onLayout(changed, left, top, right, bottom);
         com.termux.app.chrome.WidgetInkSource source = HomeLabelInk.sourceFor(this);
         if (source != null) refreshOwnInks(source);
-    }
-
-    /** The band at the pane's bottom the dock takes at rest; see {@link #setDockReservePx}. */
-    private int dockReservePx;
-
-    /**
-     * The band at the pane's bottom the dock stands over at rest
-     * ({@code KeyboardOverlayPolicy#homeGridDockReservePx}, #104): the grid stands above it, so
-     * its last row is never behind the dock. The grid's rows are cut from what is left. Zero when
-     * no dock rows stand at the bottom.
-     */
-    public void setDockReservePx(int px) {
-        int wanted = Math.max(0, px);
-        if (dockReservePx == wanted) return;
-        dockReservePx = wanted;
-        LayoutParams gridParams = (LayoutParams) grid.getLayoutParams();
-        gridParams.bottomMargin = wanted;
-        grid.setLayoutParams(gridParams);
-        // In the sheets layer the picker stands over the Dock, so it keeps no band for it.
-        if (!pickerInSheets()) picker.setDockReservePx(wanted);
-    }
-
-    public int dockReservePx() {
-        return dockReservePx;
     }
 
     /**

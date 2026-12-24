@@ -37,10 +37,6 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
     @SuppressLint("RtlHardcoded")
     @Override
     public void onTerminalExtraKeyButtonClick(View view, String key, boolean ctrlDown, boolean altDown, boolean shiftDown, boolean fnDown) {
-        // A key that moves the wall needs no readout: the place arriving is the announcement, and
-        // the readout would borrow the alphabet row's slot for the length of the slide.
-        if (key != null && !announcesItself(key))
-            mActivity.showExtraKeyPressReadout(pressReadoutLabel(key, ctrlDown, altDown, shiftDown, fnDown));
         if ("KEYBOARD".equals(key)) {
             if (mTermuxTerminalViewClient != null)
                 mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
@@ -96,41 +92,6 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
 
     /** Extra-keys entries prefixed with this run a registry tool instead of sending keys. */
     public static final String LAUNCHER_TOOL_KEY_PREFIX = "tool:";
-
-    /**
-     * What the A-Z row readout names for a press: latched modifiers spelled out before the key,
-     * and a tool key by its registry title (the glyph on the cap is exactly what the readout is
-     * there to explain) — falling back to the bare tool name for tools with no UI title.
-     */
-    @NonNull
-    private String pressReadoutLabel(@NonNull String key, boolean ctrlDown, boolean altDown,
-                                     boolean shiftDown, boolean fnDown) {
-        if (key.startsWith(LAUNCHER_TOOL_KEY_PREFIX)) {
-            String spec = key.substring(LAUNCHER_TOOL_KEY_PREFIX.length());
-            int colon = spec.indexOf(':');
-            String toolName = colon > 0 ? spec.substring(0, colon) : spec;
-            com.termux.launcherctl.LauncherToolRegistry.ToolMetadata tool =
-                com.termux.launcherctl.LauncherToolRegistry.getInstance().getTool(toolName);
-            return tool != null && tool.titleRes != 0 ? mActivity.getString(tool.titleRes) : toolName;
-        }
-        StringBuilder label = new StringBuilder();
-        if (ctrlDown) label.append("CTRL ");
-        if (altDown) label.append("ALT ");
-        if (shiftDown) label.append("SHIFT ");
-        if (fnDown) label.append("FN ");
-        return label.append(key).toString();
-    }
-
-    /** Tools whose effect is its own readout: the wall's places, mouse mode, which chips itself, and dictation's pill. */
-    private static boolean announcesItself(@NonNull String key) {
-        if (!key.startsWith(LAUNCHER_TOOL_KEY_PREFIX)) return false;
-        String spec = key.substring(LAUNCHER_TOOL_KEY_PREFIX.length());
-        int colon = spec.indexOf(':');
-        String toolName = colon > 0 ? spec.substring(0, colon) : spec;
-        return toolName.startsWith("wall.")
-            || com.termux.launcherctl.LauncherToolRegistry.TOOL_MOUSE_TOGGLE.equals(toolName)
-            || com.termux.launcherctl.LauncherToolRegistry.TOOL_VOICE_DICTATE.equals(toolName);
-    }
 
     /**
      * Runs a registry tool named by an extra key. The spec is

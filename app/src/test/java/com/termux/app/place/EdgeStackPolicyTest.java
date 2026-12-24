@@ -18,235 +18,22 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The edge stacks: what stands on each edge, how much the content gives up for it, and where a
- * lifted bar may land.
- *
- * <p>The equivalence sweep is the point of this file. {@link #contentInsetsMatchTheShippedMaxChain}
- * walks every arrangement the old model could express and compares the policy's answer against a
- * port of the arithmetic {@code TermuxActivity.applyTerminalOverlayInsets} does today, so the
- * replacement is a refactor rather than a redesign. The one place the two are meant to differ is
- * pinned by {@link #aStatusColumnSharingASideNowStacksInsteadOfMerging}.
+ * The edge stacks: what stands on each edge, and where a lifted bar may land.
  */
 public class EdgeStackPolicyTest {
-
-    // The pixel numbers the activity feeds the chain, with the dp figures they come from at this
-    // test's own density. Distinct primes-ish values so a wrong term cannot cancel out.
-    private static final int CUTOUT_LEFT = 33;
-    private static final int CUTOUT_RIGHT = 17;
-    private static final int RAIL_MARGIN = 30;              // DockLayoutPolicy.DOCK_RAIL_EDGE_MARGIN_DP
-    private static final int RAIL_THICKNESS = 174;          // railWidthPx - railEdgeInsetPx
-    private static final int AZ_THICKNESS = 87;             // AzBarHostGeometry.thicknessPx
-    private static final int APPS_ROW_HEIGHT = 210;
-    private static final int AZ_ROW_HEIGHT = 57;
-
-    private static final int AZ_COLUMN = 2 * RAIL_MARGIN + AZ_THICKNESS;
-
-    private static EdgeStackPolicy.Metrics metrics() {
-        return EdgeStackPolicy.Metrics.builder()
-            .cutout(CUTOUT_LEFT, CUTOUT_RIGHT)
-            .apps(APPS_ROW_HEIGHT, RAIL_THICKNESS)
-            .az(AZ_ROW_HEIGHT, AZ_COLUMN)
-            .build();
-    }
 
     private static PlaceLayout layout(Edge status, RowPlacement apps, boolean azShown, Edge azEdge) {
         return new PlaceLayout(status, apps, azShown, azEdge, KeyboardMode.RESIZE,
             KeyboardForm.DOCKED, 4, 5);
     }
 
-    // ------------------------------------------------------------------ the shipped oracle
-
-    /**
-     * What {@code TermuxActivity.applyTerminalOverlayInsets} computed for one side before the edge
-     * stacks replaced it, with the footprints it called out spelled in line. Every one of
-     * them is gone from the activity now, which is why they live here as arithmetic rather than
-     * as calls: this is the oracle the replacement is held to.
-     *
-     * <ul>
-     *   <li>{@code getDockLayout().railWidthPx} — DockLayoutPolicy.java:240-246, the side's cutout
-     *       plus a fixed column.</li>
-     *   <li>{@code azBarColumnFootprintPx} — TermuxActivity.java:6835-6839 over
-     *       the old {@code AzBarHostGeometry.edgeInsetPx}: past the wider of the two above.</li>
-     * </ul>
-     */
-    private static int legacyContentInsetPx(PlaceLayout layout, boolean right) {
-        int cutout = right ? CUTOUT_RIGHT : CUTOUT_LEFT;
-        RowPlacement railSide = right ? RowPlacement.RIGHT : RowPlacement.LEFT;
-        Edge side = right ? Edge.RIGHT : Edge.LEFT;
-
-        boolean railActive = rowOf(layout, com.termux.app.place.Element.APPS) == railSide;
-        int railWidthPx = railActive ? cutout + RAIL_THICKNESS : 0;
-        int inset = railActive ? railWidthPx : cutout;
-
-        boolean azOnSide = (!layout.slot(Element.AZ).hidden) && PlaceChromePolicy.azBarEdge(layout) == side;
-        if (azOnSide) {
-            int azEdgeInset = Math.max(cutout, railWidthPx);
-            inset = Math.max(inset, azEdgeInset + 2 * RAIL_MARGIN + AZ_THICKNESS);
-        }
-        return inset;
-    }
-
-    /** Every arrangement the old model could spell: the four stored enums, crossed. */
-    private static List<PlaceLayout> everyOldArrangement() {
-        List<PlaceLayout> all = new ArrayList<>(128);
-        for (Edge status : Edge.values())
-            for (RowPlacement apps : RowPlacement.values())
-                for (boolean azShown : new boolean[] {true, false})
-                    for (Edge azEdge : Edge.values())
-                        all.add(layout(status, apps, azShown, azEdge));
-        return all;
-    }
-
-    // ------------------------------------------------------------------ equivalence
-
-    @Test
-    public void contentInsetsMatchTheShippedMaxChain() {
-        EdgeStackPolicy.Metrics metrics = metrics();
-        int compared = 0;
-        for (PlaceLayout layout : everyOldArrangement()) {
-            EdgeStackPolicy.Insets insets = EdgeStackPolicy.contentInsets(layout, metrics);
-            for (boolean right : new boolean[] {false, true}) {
-                assertEquals(layout + (right ? " right" : " left"),
-                    legacyContentInsetPx(layout, right), right ? insets.right : insets.left);
-                compared++;
-            }
-            // The sweep is over resolved arrangements, so both orientations read the same way;
-            // what used to differ was the store's portrait clamp, which is gone.
-            assertEquals(layout.toString(), insets,
-                EdgeStackPolicy.contentInsets(layout, metrics));
-        }
-        assertEquals("every arrangement, both sides", 256, compared);
-    }
-
-    @Test
-    public void theShippedDefaultsRenderExactlyAsTheyDidBefore() {
-        // The arrangement a fresh install resolves to on every place (PlaceLayoutStore: status
-        // TOP, the alphabets index on the dock, the pinned apps along the bottom in portrait and on the rail in landscape). No default puts a status column on
-        // a side, so none of them meets the one deliberate difference and every one has to land on
-        // the shipped chain's answer to the pixel.
-        PlaceLayout portrait = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
-        PlaceLayout landscape = layout(Edge.TOP, RowPlacement.LEFT, true, Edge.BOTTOM);
-        for (PlaceLayout shipped : Arrays.asList(portrait, landscape)) {
-            EdgeStackPolicy.Insets insets = EdgeStackPolicy.contentInsets(shipped, metrics());
-            assertEquals(shipped + " left", legacyContentInsetPx(shipped, false), insets.left);
-            assertEquals(shipped + " right", legacyContentInsetPx(shipped, true), insets.right);
-        }
-
-        // In figures, so a wrong term in the metrics fill cannot pass by cancelling out: portrait
-        // gives up nothing but the camera hole, and landscape the rail's own band on top of it.
-        EdgeStackPolicy.Insets portraitInsets = EdgeStackPolicy.contentInsets(portrait, metrics());
-        assertEquals(CUTOUT_LEFT, portraitInsets.left);
-        assertEquals(CUTOUT_RIGHT, portraitInsets.right);
-        assertEquals(CUTOUT_LEFT + RAIL_THICKNESS,
-            EdgeStackPolicy.contentInsets(landscape, metrics()).left);
-        assertEquals(CUTOUT_RIGHT, EdgeStackPolicy.contentInsets(landscape, metrics()).right);
-
-        // And the bottom stack is the dock, in the order the dock has always drawn it.
-        assertEquals(Arrays.asList(Element.AZ, Element.APPS),
-            EdgeStackPolicy.stack(portrait, Edge.BOTTOM));
-        assertEquals(AZ_ROW_HEIGHT + APPS_ROW_HEIGHT, portraitInsets.bottom);
-        assertEquals(0, portraitInsets.top);
-    }
-
-    @Test
-    public void aHiddenElementCostsTheEdgeNothing() {
-        EdgeStackPolicy.Metrics metrics = metrics();
-        PlaceLayout bare = layout(Edge.TOP, RowPlacement.HIDDEN, false, Edge.BOTTOM);
-        EdgeStackPolicy.Insets insets = EdgeStackPolicy.contentInsets(bare, metrics);
-        assertEquals(CUTOUT_LEFT, insets.left);
-        assertEquals(CUTOUT_RIGHT, insets.right);
-        assertEquals(0, insets.top);
-        assertEquals(0, insets.bottom);
-
-        // The same arrangement with the two rows back on the bottom edge, so the bottom is the
-        // sum of the two bands and nothing else moved.
-        PlaceLayout full = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
-        EdgeStackPolicy.Insets stacked = EdgeStackPolicy.contentInsets(full, metrics);
-        assertEquals(AZ_ROW_HEIGHT + APPS_ROW_HEIGHT, stacked.bottom);
-        assertEquals(CUTOUT_LEFT, stacked.left);
-        assertEquals(0, stacked.top);
-    }
-
-    @Test
-    public void anEmptyRailIsToldAsZeroThicknessAndCostsNothing() {
-        // isDockRailShown() also asks whether the rail has any icons. The policy has no view to
-        // ask, so a caller with an empty rail hands it a zero band and the edge reads bare.
-        EdgeStackPolicy.Metrics empty = EdgeStackPolicy.Metrics.builder()
-            .cutout(CUTOUT_LEFT, CUTOUT_RIGHT)
-            .apps(APPS_ROW_HEIGHT, 0)
-            .az(AZ_ROW_HEIGHT, AZ_COLUMN)
-            .build();
-        PlaceLayout rail = layout(Edge.TOP, RowPlacement.LEFT, false, Edge.BOTTOM);
-        assertEquals(CUTOUT_LEFT, EdgeStackPolicy.contentInsets(rail, empty).left);
-    }
-
     // ------------------------------------------------------------------ the stack itself
-
-    /**
-     * The order {@code LayoutCanvasView.computeBlocks} claimed its strips in before it read the
-     * stack: outermost first, the status bar before anything else, a top A&#8211;Z band right
-     * under it, then the side columns rail-first, then the bottom stack. The miniature loops over
-     * {@link EdgeStackPolicy#stack} now, so this is the shipped picture rather than a second
-     * ordering, and it is kept as the record of what that picture was.
-     */
-    private static List<Element> miniatureOrder(PlaceLayout layout, Edge edge) {
-        List<Element> claimed = new ArrayList<>(4);
-        boolean azShown = (!layout.slot(Element.AZ).hidden);
-        Edge azEdge = PlaceChromePolicy.azBarEdge(layout);
-        if (layout.slot(Element.STATUS).edge == edge) claimed.add(Element.STATUS);
-        if (azShown && azEdge == Edge.TOP && edge == Edge.TOP) claimed.add(Element.AZ);
-        if (rowOf(layout, com.termux.app.place.Element.APPS).isOnSide() && edgeOf(rowOf(layout, com.termux.app.place.Element.APPS)) == edge) claimed.add(Element.APPS);
-        if (azShown && azEdge.isOnSide() && azEdge == edge) claimed.add(Element.AZ);
-        if (azShown && azEdge == Edge.BOTTOM && edge == Edge.BOTTOM) claimed.add(Element.AZ);
-        if (rowOf(layout, com.termux.app.place.Element.APPS) == RowPlacement.BOTTOM && edge == Edge.BOTTOM)
-            claimed.add(Element.APPS);
-        return claimed;
-    }
-
-    private static Edge edgeOf(RowPlacement placement) {
-        return placement == RowPlacement.LEFT ? Edge.LEFT
-            : placement == RowPlacement.RIGHT ? Edge.RIGHT : Edge.BOTTOM;
-    }
-
-    @Test
-    public void stackReproducesTheMiniaturesStripOrder() {
-        for (PlaceLayout layout : everyOldArrangement()) {
-            for (Edge edge : Edge.values()) {
-                // The miniature used to draw a bottom status bar outermost; the launcher draws it
-                // innermost — StatusBarEdgeArrangement puts a bottom bar last in
-                // terminal_content_column, which stands above the whole dock. The default stack
-                // follows the launcher, the picture follows the stack, and the one arrangement the
-                // old order got wrong is skipped here and pinned by
-                // aBottomStatusBarIsTheInnermostBandOfTheBottomStack.
-                if (edge == Edge.BOTTOM && layout.slot(Element.STATUS).edge == Edge.BOTTOM) continue;
-                assertEquals(layout + " " + edge, miniatureOrder(layout, edge),
-                    EdgeStackPolicy.stack(layout, edge));
-            }
-        }
-    }
 
     @Test
     public void aBottomStatusBarIsTheInnermostBandOfTheBottomStack() {
         PlaceLayout bottom = layout(Edge.BOTTOM, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         assertEquals(Arrays.asList(Element.AZ, Element.APPS, Element.STATUS),
             EdgeStackPolicy.stack(bottom, Edge.BOTTOM));
-    }
-
-    @Test
-    public void aReorderedSlotMovesTheBandAndLeavesTheInsetAlone() {
-        PlaceLayout stacked = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
-        assertEquals(Arrays.asList(Element.AZ, Element.APPS),
-            EdgeStackPolicy.stack(stacked, Edge.BOTTOM));
-
-        // A drop writes every band on the edge its new index, the way the editor will.
-        PlaceLayout appsOutermost = stacked
-            .withSlot(Element.APPS, Slot.on(Edge.BOTTOM, 0))
-            .withSlot(Element.AZ, Slot.on(Edge.BOTTOM, 1));
-        assertEquals(Arrays.asList(Element.APPS, Element.AZ),
-            EdgeStackPolicy.stack(appsOutermost, Edge.BOTTOM));
-        assertEquals("a re-order costs the edge exactly what it did before",
-            EdgeStackPolicy.contentInsets(stacked, metrics()),
-            EdgeStackPolicy.contentInsets(appsOutermost, metrics()));
     }
 
     @Test
@@ -268,13 +55,11 @@ public class EdgeStackPolicyTest {
         PlaceLayout apart = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.LEFT);
         assertEquals(Edge.LEFT, apart.slot(Element.AZ).edge);
         assertEquals(Edge.LEFT, EdgeStackPolicy.edgeOf(apart, Element.AZ));
-        assertFalse(PlaceChromePolicy.azRidesAppsRow(apart));
         assertEquals(Arrays.asList(Element.AZ), EdgeStackPolicy.stack(apart, Edge.LEFT));
         assertEquals(Arrays.asList(Element.APPS), EdgeStackPolicy.stack(apart, Edge.BOTTOM));
 
         // Standing on the row's own edge it rides it, and is the band under it as it always was.
         PlaceLayout riding = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
-        assertTrue(PlaceChromePolicy.azRidesAppsRow(riding));
         assertEquals(Arrays.asList(Element.AZ, Element.APPS),
             EdgeStackPolicy.stack(riding, Edge.BOTTOM));
     }
@@ -319,7 +104,7 @@ public class EdgeStackPolicyTest {
     }
 
     @Test
-    public void aHiddenStatusBarIsOffItsEdgeAndCostsNothing() {
+    public void aHiddenStatusBarIsOffItsEdge() {
         PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         PlaceLayout away = EdgeStackPolicy.withAway(layout, Element.STATUS);
         assertTrue(away.slot(Element.STATUS).hidden);
@@ -327,10 +112,6 @@ public class EdgeStackPolicyTest {
         assertTrue("the top is bare", EdgeStackPolicy.stack(away, Edge.TOP).isEmpty());
         assertEquals("the bottom is untouched", EdgeStackPolicy.stack(layout, Edge.BOTTOM),
             EdgeStackPolicy.stack(away, Edge.BOTTOM));
-        EdgeStackPolicy.Metrics metrics = EdgeStackPolicy.Metrics.builder()
-            .apps(60, 50).az(20, 18).build();
-        assertEquals("nothing is given up along the top", 0,
-            EdgeStackPolicy.contentInsets(away, metrics).top);
         // It keeps the edge and the position it comes back to.
         assertEquals(Edge.TOP, away.slot(Element.STATUS).edge);
         assertEquals(layout.slot(Element.STATUS).order, away.slot(Element.STATUS).order);
@@ -388,9 +169,6 @@ public class EdgeStackPolicyTest {
         // Every band on the edge carries its new number, since a stack is read by comparing them.
         assertEquals(0, dropped.slot(Element.APPS).order);
         assertEquals(1, dropped.slot(Element.AZ).order);
-        assertEquals("the edge costs exactly what it did before",
-            EdgeStackPolicy.contentInsets(stacked, metrics()),
-            EdgeStackPolicy.contentInsets(dropped, metrics()));
     }
 
     @Test
@@ -446,13 +224,10 @@ public class EdgeStackPolicyTest {
     @Test
     public void aRowDroppedOnAnotherEdgeLeavesTheIndexWhereItWas() {
         PlaceLayout riding = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
-        assertTrue(PlaceChromePolicy.azRidesAppsRow(riding));
 
         PlaceLayout rowOnTop = EdgeStackPolicy.withDrop(riding, Element.APPS, Edge.TOP, 1);
         assertEquals(Edge.TOP, rowOnTop.slot(Element.APPS).edge);
         assertEquals("the index did not follow", Edge.BOTTOM, rowOnTop.slot(Element.AZ).edge);
-        assertFalse(PlaceChromePolicy.azRidesAppsRow(rowOnTop));
-        assertTrue(PlaceChromePolicy.azIndexStandsAlone(rowOnTop));
         assertEquals(Arrays.asList(Element.STATUS, Element.APPS),
             EdgeStackPolicy.stack(rowOnTop, Edge.TOP));
         assertEquals(Arrays.asList(Element.AZ),
@@ -460,43 +235,11 @@ public class EdgeStackPolicyTest {
 
         // Dropped onto the row's edge the index rides it again.
         PlaceLayout rejoined = EdgeStackPolicy.withDrop(rowOnTop, Element.AZ, Edge.TOP, 1);
-        assertTrue(PlaceChromePolicy.azRidesAppsRow(rejoined));
         assertEquals(Arrays.asList(Element.STATUS, Element.AZ, Element.APPS),
             EdgeStackPolicy.stack(rejoined, Edge.TOP));
     }
 
-    @Test
-    public void thicknessReadsTheBandForTheEdgeItIsAskedAbout() {
-        EdgeStackPolicy.Metrics metrics = metrics();
-        assertEquals(APPS_ROW_HEIGHT,
-            EdgeStackPolicy.thicknessPx(Element.APPS, Edge.BOTTOM, metrics));
-        assertEquals(RAIL_THICKNESS,
-            EdgeStackPolicy.thicknessPx(Element.APPS, Edge.LEFT, metrics));
-        assertEquals(AZ_ROW_HEIGHT, EdgeStackPolicy.thicknessPx(Element.AZ, Edge.BOTTOM, metrics));
-        assertEquals(AZ_COLUMN, EdgeStackPolicy.thicknessPx(Element.AZ, Edge.LEFT, metrics));
-    }
-
     // ---------------------------------------------------------------- the seams
-
-    @Test
-    public void separators_sitBetweenAdjacentBandsAndNeverAtAnEnd() {
-        List<Element> three = Arrays.asList(
-            Element.STATUS, Element.AZ, Element.APPS);
-        List<EdgeStackPolicy.Separator> seams = EdgeStackPolicy.separatorsFor(three);
-        assertEquals(2, seams.size());
-        assertEquals(new EdgeStackPolicy.Separator(Element.STATUS, Element.AZ), seams.get(0));
-        assertEquals(new EdgeStackPolicy.Separator(Element.AZ, Element.APPS), seams.get(1));
-
-        // One band, and the empty stack: a separator separates two things, and at a stack's outer
-        // edge there is nothing on the other side of the line.
-        assertTrue(EdgeStackPolicy.separatorsFor(
-            Arrays.asList(Element.AZ)).isEmpty());
-        assertTrue(EdgeStackPolicy.separatorsFor(new ArrayList<Element>()).isEmpty());
-
-        // The plank: the row and the index riding it, one seam between them.
-        assertEquals(1, EdgeStackPolicy.separatorsFor(
-            Arrays.asList(Element.APPS, Element.AZ)).size());
-    }
 
     // ------------------------------------------------------------------ under the keyboard
 
@@ -523,10 +266,6 @@ public class EdgeStackPolicyTest {
             EdgeStackPolicy.stack(layout, Edge.BOTTOM));
         assertEquals(Arrays.asList(Element.APPS), EdgeStackPolicy.underKeyboard(layout));
         assertEquals(Arrays.asList(Element.AZ), EdgeStackPolicy.overKeyboard(layout));
-        // The edge still costs the content every band on it: the keyboard's own room is apart.
-        EdgeStackPolicy.Metrics metrics = metrics();
-        assertEquals(APPS_ROW_HEIGHT + AZ_ROW_HEIGHT,
-            EdgeStackPolicy.contentInsets(layout, metrics).bottom);
     }
 
     @Test
@@ -606,23 +345,6 @@ public class EdgeStackPolicyTest {
             Edge.LEFT, 0);
         assertTrue(EdgeStackPolicy.underKeyboard(moved).isEmpty());
         assertFalse(moved.slot(Element.AZ).underKeyboard);
-    }
-
-    /**
-     * One element's slot as the terse row placement the old model spelled. Only the tests speak
-     * it now: the model itself keeps the slot, so a bar on the top edge is a top edge rather than
-     * being folded into the bottom, and this helper says so by refusing to name one.
-     */
-    private static PlaceLayout.RowPlacement rowOf(PlaceLayout layout,
-                                                  com.termux.app.place.Element element) {
-        com.termux.app.place.Slot slot = layout.slot(element);
-        if (slot.hidden) return PlaceLayout.RowPlacement.HIDDEN;
-        switch (slot.edge) {
-            case LEFT: return PlaceLayout.RowPlacement.LEFT;
-            case RIGHT: return PlaceLayout.RowPlacement.RIGHT;
-            case BOTTOM: return PlaceLayout.RowPlacement.BOTTOM;
-            default: throw new AssertionError("no row placement for " + slot);
-        }
     }
 
     // ------------------------------------------------------------------ the dock overlaying Home

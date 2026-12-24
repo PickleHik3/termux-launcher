@@ -173,7 +173,6 @@ public class LiveBackdropBudgetTest {
         LivePicture first = backdrop.attach(surface, 40f);
         assertSame(first, backdrop.attach(surface, 60f));
         assertEquals(1, backdrop.size());
-        assertTrue(backdrop.shows(first.drawable()));
     }
 
     @Test
@@ -189,7 +188,6 @@ public class LiveBackdropBudgetTest {
         backdrop.attach(b, 40f);
         backdrop.detach(a);
         assertEquals(1, backdrop.size());
-        assertFalse(backdrop.shows(pa.drawable()));
         assertFalse(pa.holdsLayer());
         backdrop.releaseAll();
         assertEquals(0, backdrop.size());

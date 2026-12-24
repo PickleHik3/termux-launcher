@@ -8,7 +8,7 @@ import androidx.annotation.Nullable;
  *
  * <p>A keyboard coming up used to be a run of passes: the show's own, one posted after the
  * keyboard's layout, one for the pane host's new size, one for every pane whose grid then
- * reflowed — each building a {@code ChromeSpec} and a {@code DockLayout} and booking a layout of
+ * reflowed — each building a {@code ChromeSpec} and booking a layout of
  * its own, with the panes' grid resized after whichever pass happened to pair a pause with a
  * resume. This module is the one place those triggers meet. Callers say <em>why</em> geometry may
  * have moved ({@link Reason}) and when the panes may hear about it ({@link ResizePolicy}); it
@@ -20,8 +20,7 @@ import androidx.annotation.Nullable;
  *   callers whose next traversal must already see the new geometry (a keyboard shows on it),
  *   unless a {@linkplain #beginBatch batch} is open: then the batch's end
  *   runs the one pass.</li>
- *   <li><b>Echoes.</b> A pass changes layout, and layout calls back ({@link Reason#LAYOUT}, and
- *   {@link Reason#METRICS} once the grid it paused reflows). The pass is a function of the state
+ *   <li><b>Echoes.</b> A pass changes layout, and layout calls back ({@link Reason#LAYOUT}). The pass is a function of the state
  *   its trigger changed and of a few layout facts, which the host digests
  *   ({@link Host#layoutInputsKey}); an echo whose facts are the ones the last pass saw would
  *   compute that pass's answer again, so it runs nothing.</li>
@@ -45,8 +44,6 @@ public final class GeometryScheduler {
         INSETS,
         /** A watched view changed size: usually the layout a pass itself booked. */
         LAYOUT,
-        /** The terminal's rows or font changed: usually the reflow a pass itself released. */
-        METRICS,
         /** The wall is sliding between places and gives the content room ahead of settle. */
         PLACE_TRAVEL,
         /** The wall, or a keyboard swipe, came to rest. */
@@ -64,7 +61,7 @@ public final class GeometryScheduler {
 
         /** A request that is usually the layout of an earlier pass coming back. */
         public boolean isEcho() {
-            return this == LAYOUT || this == METRICS;
+            return this == LAYOUT;
         }
     }
 
@@ -94,7 +91,7 @@ public final class GeometryScheduler {
 
         void removeCallbacks(@NonNull Runnable runnable);
 
-        /** One chrome geometry pass: one spec, one dock layout, one set of layout writes. */
+        /** One chrome geometry pass: one spec, one set of layout writes. */
         void runPass(@NonNull Reason reason);
 
         /** Pauses every pane's grid sizing; sizes arriving meanwhile are kept as pending. */
@@ -110,8 +107,7 @@ public final class GeometryScheduler {
 
         /**
          * A digest of every layout fact the pass reads — the content root's size as the pass's
-         * own margin will leave it, the terminal's top, the font's line metrics, how many panes
-         * share the host. Equal digests mean the pass would compute the same answer.
+         * own margin will leave it, how many panes share the host. Equal digests mean the pass would compute the same answer.
          */
         long layoutInputsKey();
 

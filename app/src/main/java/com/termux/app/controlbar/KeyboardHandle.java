@@ -238,8 +238,8 @@ public final class KeyboardHandle {
      * under the keyboard's drawn bottom ({@code keyboardBottomAbovePx}), where the keyboard draws
      * no glass of its own. With no keyboard drawn ({@code keyboardTopAbovePx} not above its bottom,
      * or negative for none) the whole foot ({@code peekBottomPx}). A keyboard that wears the band
-     * under the pill as its own foot reveals it from the inset line down as it rises
-     * ({@code BottomInsets#keyboardTravelHiddenPx}): the card's foot yields to it row by row and
+     * under the pill as its own foot reveals it from the inset line down as it rises:
+     * the card's foot yields to it row by row and
      * is gone once the keyboard reaches the edge, so no row carries the glass twice and none under
      * the pill is left bare. A keyboard that never reaches the edge (a capsule) leaves the foot
      * whole until it stands up at rest. 0 while the card does not ride ({@code rides}).

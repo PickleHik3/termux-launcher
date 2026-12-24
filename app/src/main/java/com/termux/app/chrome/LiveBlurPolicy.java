@@ -2,7 +2,7 @@ package com.termux.app.chrome;
 
 /**
  * When a glass surface shows the live picture of what is drawn beneath it ({@link LivePicture})
- * instead of the stored wallpaper frame ({@link StoredPicture}).
+ * instead of the stored wallpaper frame.
  *
  * <p>Live feeds the Glass refraction program, so it needs Glass refraction to be on and working
  * (Android 13, a wallpaper set from inside the launcher). It also needs the launcher to be the one

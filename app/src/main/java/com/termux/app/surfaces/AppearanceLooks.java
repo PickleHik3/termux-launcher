@@ -150,26 +150,6 @@ public final class AppearanceLooks {
             DockLayoutPolicy.clampToUsefulScale(floating, scale), d), d), range[0], range[1]);
     }
 
-    /**
-     * The dock height scale an Icon size value (dp) writes: the one that draws that icon. A
-     * shipped preset that reads as this value is preferred, so the slider brought back to the
-     * default's reading stores the default rather than a scale a pixel away from it.
-     */
-    public static float dockScaleForIconSize(boolean floating, boolean alone, int iconDp,
-                                             float density) {
-        float d = safeDensity(density);
-        int[] range = iconSizeRangeDp(floating, alone, d);
-        int dp = clamp(iconDp, range[0], range[1]);
-        for (int i = 0; i < DockLayoutPolicy.sizePresetCount(); i++) {
-            float preset = DockLayoutPolicy.sizePreset(i);
-            if (preset >= DockLayoutPolicy.minUsefulScale()
-                && preset <= DockLayoutPolicy.maxUsefulScale(floating)
-                && iconSizeValueFor(floating, alone, preset, d) == dp)
-                return preset;
-        }
-        return DockLayoutPolicy.scaleForIconPx(floating, alone, Math.round(dp * d), d);
-    }
-
     private static int iconDp(int px, float density) {
         return Math.round(px / density);
     }

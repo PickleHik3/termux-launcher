@@ -1737,29 +1737,6 @@ public final class ChromeInk {
     }
 
     /**
-     * {@link #bandEvenOutMatrix} as {@code band} would measure it under {@code screenRect} standing
-     * on {@code pageGround}, another page's ground: the even-out the dock wears at the page a
-     * crossing is arriving on, worked out as the crossing begins. Measures past a hold
-     * ({@link #holdEvenOut}) and past the crossing's freeze, which is already on by then (a read
-     * blocked by it answered null, and the dock blended toward the frost alone: pong r4), and
-     * keeps nothing: the band's own matrix, side and inks are untouched. Null as
-     * {@link #bandEvenOutMatrix} is.
-     */
-    @Nullable
-    public android.graphics.ColorMatrix bandEvenOutMatrixOver(
-            @NonNull GlassBackdropCache.Band band, @NonNull Rect screenRect,
-            @ColorInt int pageGround) {
-        EvenOutPolicy policy = mBandEvenOutPolicies.get(band);
-        if (policy == null) return null;
-        readMode();
-        toRootSpace(screenRect, mTmpEvenOutRect);
-        BandGlass glass = glassFor(band);
-        int dim = dimHidden(glass) ? Color.TRANSPARENT : pageGround;
-        int tint = OnGlass.withAlpha(baseOf(glass), ChromePolicy.dockGlassBaseAlpha(glass.opacity));
-        return mapEvenOut(mBandEvenOut.get(band), policy, mTmpEvenOutRect, dim, tint, true);
-    }
-
-    /**
      * A token that moves when {@code band}'s own even-out matrix does, and never for another
      * band's: what a surface that bakes this band's matrix into its glass keys its build on.
      * {@link #evenOutGeneration} moves for every band, so a landing where only the dock was
@@ -1771,7 +1748,7 @@ public final class ChromeInk {
     }
 
     /**
-     * {@code band} stands on {@link #bandEvenOutMatrixOver}'s answer from here: the even-out its
+     * {@code band} stands on this answer from here: the even-out its
      * glass wears at the page a crossing arrives on, worked out past the crossing's freeze over
      * {@code pageGround} where the band is laid out, and kept as the band's own matrix. It is kept
      * against the ground under the band now, so the reads until the landing (the travel's hold
@@ -1808,23 +1785,6 @@ public final class ChromeInk {
         memo.tint = tint;
         memo.matrix = matrix;
         if (moved) memo.changes++;
-    }
-
-    /** Whether {@code band} has an even-out to draw through ({@link #setBandEvenOutPolicy}). */
-    public boolean hasBandEvenOut(@NonNull GlassBackdropCache.Band band) {
-        return mBandEvenOutPolicies.containsKey(band);
-    }
-
-    /**
-     * {@code band}'s matrix as last measured, measuring nothing: a Glass drag's tick keeps it
-     * until the release's pass re-measures. Null while the band has no even-out.
-     */
-    @Nullable
-    public android.graphics.ColorMatrix lastBandEvenOutMatrix(
-            @NonNull GlassBackdropCache.Band band) {
-        if (!mBandEvenOutPolicies.containsKey(band)) return null;
-        BandEvenOut memo = mBandEvenOut.get(band);
-        return memo == null ? null : memo.matrix;
     }
 
     @Nullable

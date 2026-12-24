@@ -58,7 +58,12 @@ public class PlaceChromeTravelTest {
 
     /** Where the chrome is when the wall is {@code fraction} of the way: the look's curve. */
     private static float chrome(float fraction) {
-        return StackScene.materialShare(fraction);
+        return SeamFade.share(fraction);
+    }
+
+    /** How far down the frame draws the keyboard, the Dock standing on it. */
+    private static float drop(Frame frame) {
+        return KeyboardScene.keyboardTranslationPx(frame.keyboardReveal, KEYBOARD);
     }
 
     @Test
@@ -70,7 +75,7 @@ public class PlaceChromeTravelTest {
         assertEquals(1f, terminal.statusReveal, EPSILON);
         assertSame(PageKind.TERMINAL, terminal.from);
         assertSame(PageKind.TERMINAL, terminal.toward);
-        assertEquals(0f, PlaceChromeTravel.stackTranslationPx(terminal, KEYBOARD, DOCK), EPSILON);
+        assertEquals(0f, drop(terminal), EPSILON);
 
         Frame home = at(PageKind.HOME, 0f, s);
         assertEquals(0f, home.keyboardReveal, EPSILON);
@@ -90,10 +95,10 @@ public class PlaceChromeTravelTest {
             assertTrue("the keyboard only ever rises on the way in",
                 frame.keyboardReveal >= previous);
             previous = frame.keyboardReveal;
-            // Laid out at its full height below the screen, the keyboard is revealed by sliding
-            // the whole stack up: the dock sits on the keys the whole way.
+            // Laid out at its full height, the keyboard is revealed by sliding it up from below
+            // the screen, the Dock on its keys the whole way.
             assertEquals(KEYBOARD * (1f - chrome(step / 10f)),
-                PlaceChromeTravel.stackTranslationPx(frame, KEYBOARD, DOCK), EPSILON);
+                drop(frame), EPSILON);
         }
     }
 
@@ -106,11 +111,9 @@ public class PlaceChromeTravelTest {
         assertSame(PageKind.TERMINAL, quarter.toward);
         assertEquals(chrome(0.75f), quarter.keyboardReveal, EPSILON);
         assertEquals(KEYBOARD * (1f - chrome(0.75f)),
-            PlaceChromeTravel.stackTranslationPx(quarter, KEYBOARD, DOCK), EPSILON);
+            drop(quarter), EPSILON);
         Frame arrived = at(PageKind.HOME, 0f, s);
-        // The keys are all the way below the screen and the dock is where Home keeps it; settle
-        // then takes the keyboard out of the layout and the translation back to 0 together.
-        assertEquals(KEYBOARD, PlaceChromeTravel.stackTranslationPx(arrived, KEYBOARD, DOCK),
+        assertEquals(KEYBOARD, drop(arrived),
             EPSILON);
     }
 
@@ -123,8 +126,8 @@ public class PlaceChromeTravelTest {
         Frame after = at(PageKind.HOME, WIDTH * 0.25f - WIDTH, s);
         assertEquals(before.keyboardReveal, after.keyboardReveal, EPSILON);
         assertEquals(before.dockReveal, after.dockReveal, EPSILON);
-        assertEquals(PlaceChromeTravel.stackTranslationPx(before, KEYBOARD, DOCK),
-            PlaceChromeTravel.stackTranslationPx(after, KEYBOARD, DOCK), EPSILON);
+        assertEquals(drop(before),
+            drop(after), EPSILON);
     }
 
     @Test
@@ -137,7 +140,7 @@ public class PlaceChromeTravelTest {
             assertTrue(last.keyboardReveal <= 1f && last.keyboardReveal >= 0f);
         }
         assertEquals(1f, last.keyboardReveal, EPSILON);
-        assertEquals(0f, PlaceChromeTravel.stackTranslationPx(last, KEYBOARD, DOCK), EPSILON);
+        assertEquals(0f, drop(last), EPSILON);
     }
 
     @Test
@@ -158,19 +161,6 @@ public class PlaceChromeTravelTest {
         // Crossing rest is continuous: an offset either side of zero is the terminal's own state.
         assertEquals(1f, at(PageKind.TERMINAL, 0.01f, s).keyboardReveal, 1e-3f);
         assertEquals(1f, at(PageKind.TERMINAL, -0.01f, s).keyboardReveal, 1e-3f);
-    }
-
-    @Test
-    public void aMinimalPlaceSlidesTheWholeStackOffTheScreen() {
-        PlaceChromeTravel.States s = states(true, true);
-        Frame half = at(PageKind.TERMINAL, -WIDTH * 0.5f, s);
-        assertEquals((KEYBOARD + DOCK) * 0.5f,
-            PlaceChromeTravel.stackTranslationPx(half, KEYBOARD, DOCK), EPSILON);
-        Frame arrived = at(PageKind.DISPLAY, 0f, s);
-        assertEquals(0f, arrived.dockReveal, EPSILON);
-        assertEquals(0f, arrived.statusReveal, EPSILON);
-        assertEquals(KEYBOARD + DOCK,
-            PlaceChromeTravel.stackTranslationPx(arrived, KEYBOARD, DOCK), EPSILON);
     }
 
     @Test
@@ -199,7 +189,7 @@ public class PlaceChromeTravelTest {
         float last = Float.NaN;
         for (int px = 0; px <= 400; px += 4) {
             Frame f = at(PageKind.DISPLAY, px, s);
-            float t = StackScene.keyboardTranslationPx(f.keyboardReveal, 340);
+            float t = KeyboardScene.keyboardTranslationPx(f.keyboardReveal, 340);
             assertTrue(t >= 0f && t <= 340f);
             if (!Float.isNaN(last)) assertTrue("a step at " + px, Math.abs(t - last) < 12f);
             last = t;
@@ -211,7 +201,7 @@ public class PlaceChromeTravelTest {
         PlaceChromeTravel.States s = states(false, false);
         for (float offset : new float[] {-900f, -500f, -1f, 1f, 500f, 900f}) {
             Frame frame = at(PageKind.TERMINAL, offset, s);
-            assertEquals(0f, PlaceChromeTravel.stackTranslationPx(frame, 0, DOCK), EPSILON);
+            assertEquals(0f, KeyboardScene.keyboardTranslationPx(frame.keyboardReveal, 0), EPSILON);
             assertEquals(1f, frame.statusReveal, EPSILON);
         }
     }
@@ -267,7 +257,7 @@ public class PlaceChromeTravelTest {
         // over the room is what the pane is clipped by, so the pane's edge rides the keyboard's.
         PlaceChromeTravel.States s = states(true, false);
         Frame quarter = at(PageKind.HOME, -WIDTH * 0.25f, s);
-        float translation = PlaceChromeTravel.stackTranslationPx(quarter, KEYBOARD, DOCK);
+        float translation = drop(quarter);
         assertEquals(KEYBOARD - translation, PlaceChromeTravel.coveredRoomPx(overlap, translation),
             1f);
         // A stack slid further than the room reaches, or no room at all, covers nothing.
@@ -442,32 +432,6 @@ public class PlaceChromeTravelTest {
                 states);
             assertEquals(f + " status back", home.statusReveal(), back.statusReveal, 0f);
             assertEquals(f + " keyboard back", home.keyboardReveal(), back.keyboardReveal, 0f);
-        }
-    }
-
-    /**
-     * Motion audit pair 8: the overlap a slide holds the content with
-     * ({@link PlaceChromeTravel#heldOverlapPx}) is the one Stack layout lays out under the hold,
-     * and it leaves the content exactly the room it was committed with, on every layout fixture:
-     * the Terminal committed with its keyboard down while the stack grows by the keyboard.
-     */
-    @Test
-    public void theHeldOverlapKeepsTheCommittedRoomOnEveryLayout() {
-        for (LayoutFixtures.Fixture f : LayoutFixtures.ALL) {
-            for (boolean dockFloating : new boolean[] {false, true}) {
-                String what = f + (dockFloating ? ", Floating" : ", Docked");
-                int held = f.settle(com.termux.app.wall.PageRef.TERMINAL, false, dockFloating)
-                    .contentReservationPx;
-                StackLayout.Input in = f.pass(com.termux.app.wall.PageRef.TERMINAL, true,
-                    dockFloating);
-                in.travelHoldsContent = true;
-                in.heldReservationPx = held;
-                StackLayout.Result r = StackLayout.layout(in,
-                    new com.termux.app.dock.DockGeometry());
-                assertEquals(what, PlaceChromeTravel.heldOverlapPx(r.stackHeightPx,
-                    r.bottomMarginPx, held), r.contentOverlapPx);
-                assertEquals(what, held, r.contentReservationPx);
-            }
         }
     }
 }

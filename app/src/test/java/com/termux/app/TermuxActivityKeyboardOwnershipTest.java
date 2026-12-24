@@ -79,7 +79,7 @@ public class TermuxActivityKeyboardOwnershipTest {
         ReflectionHelpers.setField(mActivity, "mTerminalView", terminalView);
         ReflectionHelpers.setField(mActivity, "mTermuxTerminalSessionActivityClient", sessionClient);
         ReflectionHelpers.setField(mActivity, "mTermuxTerminalViewClient", viewClient);
-        ReflectionHelpers.setField(mActivity, "mAccessoryStackReady", true);
+        ReflectionHelpers.setField(mActivity, "mKeyboardHostReady", true);
         ViewGroup root = mActivity.findViewById(R.id.activity_termux_root_view);
         root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));

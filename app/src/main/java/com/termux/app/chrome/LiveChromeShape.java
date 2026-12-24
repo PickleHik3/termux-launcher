@@ -327,11 +327,6 @@ public final class LiveChromeShape {
         return Math.min(inset, TERMINAL_VERTICAL_GAP_DP * density);
     }
 
-    /** The refraction seams of the same views: every edge that is not a rim. */
-    public static int seamEdges(@NonNull ChromeShape shape, @NonNull List<PieceId> ids) {
-        return ChromeEdgeRule.ALL & ~rimEdges(shape, ids);
-    }
-
     private static boolean isOuter(@NonNull Piece piece, @NonNull Piece than, @NonNull Edge edge) {
         switch (edge) {
             case TOP: return piece.box.top < than.box.top;

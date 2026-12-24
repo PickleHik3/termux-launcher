@@ -21,7 +21,7 @@ import java.util.List;
  *   <li><b>The dock's rows.</b> A half with no dock rows lets the other half's slide down out of
  *       the screen, or rise in, over the whole of the chrome's way ({@link DockPlan#SLIDE_OUT},
  *       {@link DockPlan#SLIDE_IN}). Two halves that both stand rows stand both sides' rows at
- *       once, each in its side's lane ({@link StackLanes}), and nothing is laid out or exchanged
+ *       once, each in its side's lane, and nothing is laid out or exchanged
  *       on the way: a crossing never lays the stack out again.</li>
  *   <li><b>The status bar.</b> Where both halves wear it alike it stands still (one bar across
  *       the wall, #90). Where Home's layout places or shapes it otherwise, the Terminal's bar

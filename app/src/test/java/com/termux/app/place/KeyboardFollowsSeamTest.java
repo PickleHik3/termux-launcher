@@ -84,8 +84,8 @@ public class KeyboardFollowsSeamTest {
             assertEquals(what, window.dockReveal(), end.dockReveal, 0f);
             assertEquals(what, window.statusReveal(), end.statusReveal, 0f);
             // And the curve itself is exactly 0 and 1 at the ends.
-            assertEquals(what, 0f, StackScene.materialShare(0f), 0f);
-            assertEquals(what, 1f, StackScene.materialShare(1f), 0f);
+            assertEquals(what, 0f, SeamFade.share(0f), 0f);
+            assertEquals(what, 1f, SeamFade.share(1f), 0f);
         }
     }
 
@@ -97,7 +97,7 @@ public class KeyboardFollowsSeamTest {
             Rest window = s.restOf(PageKind.TERMINAL);
             for (float f : INTERIOR) {
                 Frame frame = between(PageKind.HOME, PageKind.TERMINAL, f, s);
-                float curve = StackScene.materialShare(f);
+                float curve = SeamFade.share(f);
                 String what = mFixture + " home=" + homeUp + " window=" + windowUp + " f=" + f;
                 assertEquals(what, lerp(home.keyboardReveal(), window.keyboardReveal(), curve),
                     frame.keyboardReveal, EPSILON);
@@ -136,15 +136,12 @@ public class KeyboardFollowsSeamTest {
                 PageKind leaving = arriving == PageKind.HOME ? PageKind.TERMINAL
                     : PageKind.HOME;
                 Frame frame = between(leaving, arriving, 1f, s);
-                // The stack is laid out for the arriving rest at the landing.
-                int keyboardPx = rest.keyboardReveal() > 0f ? mFixture.keyboardLaidOutPx() : 0;
-                StackScene.Motion motion = new StackScene.Motion();
-                StackScene.travel(false, frame.keyboardReveal, frame.dockReveal,
-                    keyboardPx, 200, 120, motion);
+                int keyboardPx = mFixture.keyboardLaidOutPx();
                 String what = mFixture + " home=" + homeUp + " window=" + windowUp + " into "
                     + arriving;
-                assertEquals(what, 0f, motion.dockTravelPx, 0f);
-                assertEquals(what, 0f, motion.keyboardSharePx, 0f);
+                assertEquals(what, KeyboardScene.keyboardTranslationPx(rest.keyboardReveal(),
+                    keyboardPx), KeyboardScene.keyboardTranslationPx(frame.keyboardReveal,
+                    keyboardPx), 0f);
             }
         }
     }

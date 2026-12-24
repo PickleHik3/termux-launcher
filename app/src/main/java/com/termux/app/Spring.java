@@ -3,9 +3,8 @@ package com.termux.app;
 /**
  * A single critically-damped spring channel integrated with a clamped, substepped timestep.
  *
- * <p>Extracted from {@link DockPlankController} so every spring-driven surface in the app —
- * the dock plank, the command palette sprout — shares one integrator, one settle epsilon, and
- * one reduce-motion rule (when the animator duration scale is 0 the channel snaps to target).
+ * <p>Every spring-driven surface in the app (a pressed pane, the command palette's sprout) shares
+ * this one integrator, one settle epsilon, and one reduce-motion rule (when the animator duration scale is 0 the channel snaps to target).
  *
  * <p>The frame delta is integrated in substeps of at most {@link #MAX_STEP} rather than in one
  * jump. Semi-implicit Euler on this system is only stable while

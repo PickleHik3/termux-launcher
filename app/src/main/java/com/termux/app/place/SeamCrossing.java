@@ -200,23 +200,9 @@ public final class SeamCrossing {
             return endShare;
         }
 
-        /** How much of the dock rows the stack stands shows: the seam's reveal, else the frame's. */
-        public float dockReveal() {
-            return dockReveal;
-        }
-
         /** How much of the keyboard shows: the frame's, between the two rests on the seam's curve. */
         public float keyboardReveal() {
             return keyboardReveal;
-        }
-
-        /**
-         * Whether the dock's rows sink into the keyboard's top edge instead of leaving with the
-         * stack's translation, which carries the keyboard too, for a keyboard laid out
-         * {@code keyboardPx} tall in the stack.
-         */
-        public boolean rowsSink(int keyboardPx) {
-            return rowsSink && keyboardPx > 0;
         }
 
         /** Whether the seam stands another arrangement on this frame: the layout pass runs. */
@@ -232,11 +218,6 @@ public final class SeamCrossing {
         /** Whether that dress changes the shape too (Style, Corners, Margin), not the sizes alone. */
         public boolean restyleShape() {
             return restyleShape;
-        }
-
-        /** Whether a band only one half's dock carries moved: the dock is laid out again. */
-        public boolean bandsMoved() {
-            return bandsMoved;
         }
 
         /** Whether the seam moved anything on this frame that the settle has to put back. */
@@ -350,7 +331,7 @@ public final class SeamCrossing {
         /** Whether the arrangement stands the other half's dock rows, and its bar. */
         boolean dockShown, statusShown;
         /** The page whose half the stack wears; null while it wears the committed page's. */
-        @Nullable PageKind stackDressPage;
+        @Nullable PageKind keyboardDressPage;
         /** The stack changed halves while they dress it differently: the next pass dresses it. */
         boolean restylePending;
         /** The page the bar is dressed for while it rides; null otherwise. */
@@ -366,7 +347,7 @@ public final class SeamCrossing {
             Run kept = new Run();
             kept.committed = committed;
             kept.other = other;
-            kept.stackDressPage = stackDressPage;
+            kept.keyboardDressPage = keyboardDressPage;
             kept.dressDiffers = dressDiffers;
             kept.shapeDiffers = shapeDiffers;
             kept.landed = true;
@@ -410,13 +391,13 @@ public final class SeamCrossing {
         // apart only insets it, and the bar eases from one inset to the other with the wall
         // (Answers#barMarginShare), so the landing's re-dress finds it already drawn there;
         // riding for it took the bar off a crossing toward Home, with nothing to bring Home's in.
-        // The verb is the crossing rule's (CrossingPath#status): STAY, or NONE for a bar neither
-        // half wears, stands still; RIDE (another edge, slot or outline, or one half only) rides.
         Slot hereBar = here.slot(Element.STATUS);
         Slot thereBar = there.slot(Element.STATUS);
-        mRun.barStill = CrossingPath.status(!hereBar.hidden, !thereBar.hidden,
-            hereBar.equals(thereBar), committed.stack.shape.sameOutline(other.stack.shape))
-            != CrossingPath.Verb.RIDE;
+        // A bar neither half wears stands still too; another edge, slot or outline, or one half
+        // only, rides.
+        mRun.barStill = hereBar.hidden && thereBar.hidden
+            || !hereBar.hidden && !thereBar.hidden && hereBar.equals(thereBar)
+                && committed.stack.shape.sameOutline(other.stack.shape);
         // A still bar between two Margins eases from one to the other with the wall's offset.
         mRun.committedMarginDp = committed.stack.shape.marginDp;
         mRun.otherMarginDp = other.stack.shape.marginDp;
@@ -511,8 +492,8 @@ public final class SeamCrossing {
         // Which half's dress the stack wears, noting a change for this frame's pass.
         PageKind stackPage = SeamDress.stackPage(committed, other, mRun.plan, dressProgress);
         PageKind dressPage = stackPage == committed ? null : stackPage;
-        if (dressPage != mRun.stackDressPage) {
-            mRun.stackDressPage = dressPage;
+        if (dressPage != mRun.keyboardDressPage) {
+            mRun.keyboardDressPage = dressPage;
             if (mRun.dressDiffers) mRun.restylePending = true;
         }
         boolean crosses = SeamTravel.crosses(committed, other);
@@ -622,7 +603,7 @@ public final class SeamCrossing {
     /**
      * The same, for a wall that landed on {@code landed}'s half: landed where the stack stood the
      * other half's rows, the keyboard the dock's foot answered to is held past the landing
-     * ({@link #footKeyboardUp}) until the live keyboard comes to agree with it.
+     * until the live keyboard comes to agree with it.
      */
     @NonNull
     public Landing land(@Nullable PageKind landed) {
@@ -639,7 +620,7 @@ public final class SeamCrossing {
         landing.bandsMoved = !Float.isNaN(mRun.bandProgress);
         landing.laidOut = mRun.layout != null;
         landing.barTravelled = mRun.barPage != null;
-        landing.dressedFor = mRun.stackDressPage;
+        landing.dressedFor = mRun.keyboardDressPage;
         landing.dressDiffered = mRun.dressDiffers;
         landing.shapeDiffered = mRun.shapeDiffers;
         mRun = mRun.landed();
@@ -652,37 +633,6 @@ public final class SeamCrossing {
     }
 
     // ---- What the chrome reads of a crossing between frames ----
-
-    /**
-     * The in-app keyboard the dock's foot under the gesture pill answers to on this frame
-     * ({@code DockPlacement#footExists}), given the keyboard as it is now ({@code liveKeyboardUp}):
-     * the keyboard of the half whose rows the stack stands, as that half rests, from the frame
-     * the stack stands them; the live one otherwise. Only a slide in stands the other half's
-     * rows on the way, so only there does the foot follow the arriving half's keyboard before the
-     * landing; elsewhere the live keyboard answers, and the keyboard rises or sinks on the seam's
-     * curve ({@link Answers#keyboardReveal}).
-     */
-    public boolean footKeyboardUp(boolean liveKeyboardUp) {
-        Run run = mRun;
-        if (run.other != null && !run.landed && rowsHoldFoot(run)) return run.otherKeyboardUp;
-        // Landed where the other half's rows stood: the settle's first passes run before the
-        // live keyboard has caught up with the landed page (the Terminal's still reads up for a
-        // pass on Home), so the travelled answer holds until it agrees, for a few passes at most.
-        Boolean held = mLandedFootKeyboard;
-        if (held == null) return liveKeyboardUp;
-        if (held == liveKeyboardUp || ++mLandedFootReads > LANDED_FOOT_READS) {
-            mLandedFootKeyboard = null;
-            return liveKeyboardUp;
-        }
-        return held;
-    }
-
-    /**
-     * The most geometry passes after a landing the travelled foot keyboard holds against a live
-     * keyboard that has not come round to it: the fail-safe, so a keyboard whose change never
-     * lands cannot keep a foot under it.
-     */
-    static final int LANDED_FOOT_READS = 4;
 
     /** The keyboard the foot held through the landing, until the live one agrees; null none. */
     @Nullable private Boolean mLandedFootKeyboard;
@@ -723,61 +673,22 @@ public final class SeamCrossing {
      * ({@link SeamDress#stackPage}); null while it wears the committed page's, always at rest.
      */
     @Nullable
-    public PageKind stackDressPage() {
-        return mRun.stackDressPage;
+    public PageKind keyboardDressPage() {
+        return mRun.keyboardDressPage;
     }
 
     /**
      * Whether the stack wears a dress apart from the frame's, which stays {@code committed}'s:
      * mid-slide, once it stands the rows of a half that shapes it differently.
      */
-    public boolean stackDressedApart(@NonNull PageKind committed) {
-        return mRun.shapeDiffers && mRun.stackDressPage != null
-            && SeamTravel.crosses(mRun.stackDressPage, committed);
-    }
-
-    /** Whether a crossing holds the halves' Search fields (so the frames read no store). */
-    public boolean holdsDock() {
-        return mRun.holdsDock;
+    public boolean keyboardDressedApart(@NonNull PageKind committed) {
+        return mRun.shapeDiffers && mRun.keyboardDressPage != null
+            && SeamTravel.crosses(mRun.keyboardDressPage, committed);
     }
 
     /** The committed half's Search field as the crossing read it, while a crossing holds it. */
     public boolean committedSearchField() {
         return mRun.committedSearchField;
-    }
-
-    /**
-     * The Search field the stack carries on this frame: the half's whose dress the stack wears
-     * ({@link #stackDressPage}). It changes halves only on a slide in's first frame, where none
-     * of the stack shows, so the dock a slide brings in rises looking as it rests.
-     */
-    public boolean stackSearchField() {
-        return stackWearsOther() ? mRun.otherSearchField : mRun.committedSearchField;
-    }
-
-    /**
-     * Whether the stack wears another Search field than the committed half's on this frame:
-     * dressed for the other half whose dock differs.
-     */
-    public boolean stackSearchFieldApart() {
-        return stackWearsOther() && mRun.otherSearchField != mRun.committedSearchField;
-    }
-
-    /** Whether the stack is dressed for the other half on this frame, mid-slide. */
-    private boolean stackWearsOther() {
-        return mRun.dressDiffers && mRun.holdsDock && mRun.committed != null
-            && mRun.stackDressPage != null && SeamTravel.crosses(mRun.stackDressPage,
-                mRun.committed);
-    }
-
-    /**
-     * How much of the Search field the dock carries, from {@code here} on the committed half
-     * toward the other half's as the slide eases the bands; {@code here} while nothing eases.
-     */
-    public float searchFieldShare(float here) {
-        if (Float.isNaN(mRun.bandProgress) || !mRun.holdsDock) return here;
-        float there = mRun.otherSearchField ? 1f : 0f;
-        return here + (there - here) * mRun.bandProgress;
     }
 
     private static float clamp01(float value) {

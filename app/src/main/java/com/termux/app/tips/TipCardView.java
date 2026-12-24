@@ -195,7 +195,8 @@ public final class TipCardView extends FrameLayout {
             bar.getLocationInWindow(bl);
             host.getLocationInWindow(hl);
             int left = bl[0] - hl[0];
-            int top = bl[1] - hl[1];
+            // Where the bar comes to rest: it rides there by its translation as a keyboard moves.
+            int top = bl[1] - hl[1] - Math.round(bar.getTranslationY());
             int right = left + bar.getWidth();
             gravity = Gravity.BOTTOM | Gravity.START;
             // The rail is read from the bar as it stands: taller than wide.

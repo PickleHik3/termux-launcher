@@ -9,7 +9,6 @@ import static org.junit.Assert.assertTrue;
 import androidx.annotation.NonNull;
 
 import com.termux.app.dock.DockStyle;
-import com.termux.app.dock.DockSurfaceSpec;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.Element;
 import com.termux.app.place.LayoutVariant;

@@ -157,10 +157,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
          */
         void endInAppKeyboardForEditor();
         boolean isFloatingDock();
-        /** The pinned-apps row shares its container with nothing; Height reads its icon off it. */
-        boolean isAppsRowAlone();
-        /** The dock now shows {@code count} app buttons: its row is rebuilt for them, live. */
-        void applyDockButtonCount(int count);
+
         /** The window's top status inset, as last delivered to the activity. */
         int statusBarInsetTop();
         int themeColor(int attr, int fallbackRes);
@@ -4235,7 +4232,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         if (written == prefs.getAppLauncherButtonCount())
             return;
         prefs.setAppLauncherButtonCount(written);
-        mHost.applyDockButtonCount(written);
         requestGeometryPreview();
     }
 
@@ -4679,11 +4675,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     Element element = bar.element();
                     if (element == null)
                         return false;
-                    ids = new int[] {
-                        com.termux.app.dock.SideRowViews.id(element,
-                            com.termux.app.dock.SideRowViews.Part.BOTTOM_HOST),
-                        com.termux.app.dock.SideRowViews.id(element,
-                            com.termux.app.dock.SideRowViews.Part.EDGE_HOST)};
+                    ids = element == Element.AZ
+                        ? new int[] {R.id.place_az_bar_host} : new int[0];
                     break;
                 }
             }
@@ -4812,10 +4805,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         }
     }
 
-    /** Where a finger on a group went down: the dock's card opens on the bar under it. */
-    private float mDownRawX;
-    private float mDownRawY;
-
     /**
      * Every group takes its touches, so nothing under the frame receives them while the editor is
      * up. A tap raises the group's card; nothing slides between pages (ADR 0015 §6). Where a
@@ -4833,8 +4822,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 if (card != null) {
                     EditorDoor.EDITOR_OUTLINE.log(card);
                     barPlaces().select(barDrag().touchedBar());
-                    if (card == EditorCard.DOCK)
-                        mPendingBarCard = smallBarOf(dockBarAt(mDownRawX, mDownRawY));
                     openCard(card, true);
                 } else {
                     barPlaces().clear();
@@ -4850,8 +4837,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         view.getParent().requestDisallowInterceptTouchEvent(true);
-                        mDownRawX = event.getRawX();
-                        mDownRawY = event.getRawY();
                         return true;
                     case MotionEvent.ACTION_MOVE:
                         return true;
@@ -4940,8 +4925,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case KEYBOARD:
                 return mHost.isInAppKeyboardShown()
                     ? mHost.findView(R.id.inapp_keyboard_view_host) : null;
-            case DOCK:
-                return mHost.findView(R.id.accessory_surface_host);
             default:
                 return null;
         }
@@ -5337,7 +5320,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         long signature = root == null ? -1 : root.getWidth();
         signature = mix(signature, root == null ? -1 : root.getHeight());
         signature = mix(signature, content == null ? -1 : content.getHeight());
-        signature = mix(signature, rectSignature(mHost.findView(R.id.accessory_surface_host)));
         signature = mix(signature, rectSignature(mHost.isInAppKeyboardShown()
             ? mHost.findView(R.id.inapp_keyboard_view_host) : null));
         int[] frame = mHost.terminalFrameRectInRoot();
@@ -6249,27 +6231,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         mSubcardParent = mCard;
         mSubcardRow = Row.AZ_SHOW;
         showSubcard(true);
-    }
-
-    /** The bar a tap at a raw screen point landed on: the A–Z strip, or neither. */
-    @Nullable
-    private Element dockBarAt(float rawX, float rawY) {
-        if (dockViewHit(R.id.apps_bar_az_row, rawX, rawY)
-            || dockViewHit(R.id.place_az_bar_host, rawX, rawY))
-            return Element.AZ;
-        return null;
-    }
-
-    private boolean dockViewHit(int id, float rawX, float rawY) {
-        View view = mHost.findView(id);
-        if (view == null || !view.isShown() || view.getWidth() <= 0 || view.getHeight() <= 0)
-            return false;
-        android.graphics.Rect rect = new android.graphics.Rect();
-        if (!view.getGlobalVisibleRect(rect))
-            return false;
-        int[] window = new int[2];
-        view.getRootView().getLocationOnScreen(window);
-        return rect.contains(Math.round(rawX) - window[0], Math.round(rawY) - window[1]);
     }
 
     /** Where the A–Z strip's and the dock's new switches are stored, beside the app's own. */

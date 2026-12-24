@@ -464,15 +464,13 @@ public final class PaneWallLayout extends ViewGroup
     private float mFold;
     /** Reused for the wall's place in its window, so a press allocates nothing. */
     private final int[] mWindowLocation = new int[2];
-    /** Scratch for {@link #dockTopInWall}: the dock's place in the window. */
+    /** Scratch for {@link #keyboardTopInWall}: the dock's place in the window. */
     private final int[] mDockLocation = new int[2];
     /** A Home page's grabber at rest and the box its swipe starts in ({@link #loadHomeGrabber}). */
     private final float[] mHomePill = new float[4];
     private final float[] mHomeHit = new float[4];
     /** The dock's top the Home grabber was last drawn over, so a dock that moves redraws it. */
     private float mDrawnDockTop = Float.NaN;
-    /** Whether the dock's page dashes stood in for Home's grabber when it was last drawn. */
-    private boolean mDrawnHomeDashes;
     /** Whether the last draw painted Home's grabber ({@link #watchGrabbersShown}). */
     private boolean mDrawnGrabberShown;
     /** Whether the last draw painted the top border's grabber ({@link #watchGrabbersShown}). */
@@ -2451,11 +2449,8 @@ public final class PaneWallLayout extends ViewGroup
         // and the dock's top (SeamSwipe). Only for a press: the drawn borders never need it. A
         // Home page has no border.
         if (withSlide && mCurrent != PageKind.HOME) {
-            float dockTop = dockGlassTopInWall();
-            boolean dockBelow = !Float.isNaN(dockTop) && dockTop >= page.getBottom();
-            float airBottom = dockBelow ? Math.min(getHeight(), dockTop) : getHeight();
-            mBorderZone.seam(dockBelow ? dockTop : Float.NaN,
-                SeamSwipe.paneReachPx(airBottom - page.getBottom(), density),
+            mBorderZone.seam(Float.NaN,
+                SeamSwipe.paneReachPx(getHeight() - page.getBottom(), density),
                 SeamSwipe.dockReachPx(density));
         } else {
             mBorderZone.clearSeam();
@@ -2486,52 +2481,22 @@ public final class PaneWallLayout extends ViewGroup
             ? root.getWidth() - mWindowLocation[0] - getWidth() : 0f;
         float density = getResources().getDisplayMetrics().density;
         BorderDrag.homeGrabber(getWidth(), leftInset, Math.max(0f, rightInset), page.getBottom(),
-            dockTopInWall(), density, mHomePill, mHomeHit);
+            keyboardTopInWall(), density, mHomePill, mHomeHit);
         return true;
     }
 
     /**
-     * The top of the dock as it stands on screen, in the wall's coordinates: the dock's glass, or
-     * the whole stack below the content where that is not drawn — up with the keyboard too, since
-     * the dock rides on it. NaN where there is no dock on screen.
+     * The top of the docked keyboard's container on screen, in the wall's coordinates; NaN where
+     * there is none on screen.
      */
-    private float dockTopInWall() {
+    private float keyboardTopInWall() {
         View root = getRootView();
         if (root == null || root == this) return Float.NaN;
-        View dock = root.findViewById(com.termux.R.id.accessory_surface_host);
-        if (!isOnScreen(dock)) dock = root.findViewById(com.termux.R.id.accessory_stack_container);
-        if (!isOnScreen(dock)) return Float.NaN;
-        dock.getLocationInWindow(mDockLocation);
+        View keyboard = root.findViewById(com.termux.R.id.docked_keyboard_host);
+        if (!isOnScreen(keyboard)) return Float.NaN;
+        keyboard.getLocationInWindow(mDockLocation);
         getLocationInWindow(mWindowLocation);
         return mDockLocation[1] - mWindowLocation[1];
-    }
-
-    /**
-     * The top of the dock's glass on screen, in the wall's coordinates; NaN where the glass is not
-     * shown. Unlike {@link #dockTopInWall} it never falls back to the whole stack, whose top may
-     * be the keyboard's: the seam band reaches into the dock's top and nothing else's.
-     */
-    private float dockGlassTopInWall() {
-        View root = getRootView();
-        if (root == null || root == this) return Float.NaN;
-        View dock = root.findViewById(com.termux.R.id.accessory_surface_host);
-        if (!isOnScreen(dock)) return Float.NaN;
-        dock.getLocationInWindow(mDockLocation);
-        getLocationInWindow(mWindowLocation);
-        return mDockLocation[1] - mWindowLocation[1];
-    }
-
-    /**
-     * Whether the dock's page dashes are on screen: the dock has more than one page, so its
-     * dashes float just over the slab where Home's grabber would stand, and they are the cue.
-     */
-    private boolean homeDockShowsPageDashes() {
-        View root = getRootView();
-        if (root == null || root == this) return false;
-        View dashes = root.findViewById(com.termux.R.id.apps_bar_indicator_band);
-        return dashes instanceof com.termux.app.launcher.paging.PageTickStripView
-            && isOnScreen(dashes)
-            && ((com.termux.app.launcher.paging.PageTickStripView) dashes).getPageCount() > 1;
     }
 
     private static boolean isOnScreen(@Nullable View view) {
@@ -2556,11 +2521,9 @@ public final class PaneWallLayout extends ViewGroup
         if (!isGrabberShown()) return;
         View home = mPageViews.get(PageKind.HOME);
         if (home == null || home.getVisibility() != VISIBLE) return;
-        float top = dockTopInWall();
-        boolean dashes = homeDockShowsPageDashes();
-        if (Float.compare(top, mDrawnDockTop) == 0 && dashes == mDrawnHomeDashes) return;
+        float top = keyboardTopInWall();
+        if (Float.compare(top, mDrawnDockTop) == 0) return;
         mDrawnDockTop = top;
-        mDrawnHomeDashes = dashes;
         invalidate();
     }
 
@@ -3300,13 +3263,8 @@ public final class PaneWallLayout extends ViewGroup
             float pivotY = page.getTop() + page.getTranslationY() + page.getPivotY();
             if (bottom && place == PageKind.HOME && loadHomeGrabber(page)) {
                 // Home's stands over the dock, centred on the screen, and slides with its page.
-                // Where the dock has pages its dashes stand there and are the cue themselves
-                // (one cue, never two stacked); the swipe that starts by it is unchanged.
-                mDrawnHomeDashes = homeDockShowsPageDashes();
-                if (!mDrawnHomeDashes) {
-                    mGrabber.drawHome(canvas, mHomePill[0], mHomePill[1], mHomePill[2],
-                        mHomePill[3], page.getTranslationX(), bottomLanded);
-                }
+                mGrabber.drawHome(canvas, mHomePill[0], mHomePill[1], mHomePill[2],
+                    mHomePill[3], page.getTranslationX(), bottomLanded);
             } else if (bottom) {
                 float bottomY = pivotY + (page.getHeight() - page.getPivotY()) * page.getScaleY();
                 mGrabber.draw(canvas, centreX, bottomY, page.getScaleY(), bottomLanded);

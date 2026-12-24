@@ -81,23 +81,8 @@ public class KeybindHintPresenterTest {
     }
 
     /** An A-Z row that claims its slot without a window behind it. */
-    private static final class FakeAzRow extends View {
-        boolean shown = true;
-
-        FakeAzRow(Context context) {
-            super(context);
-        }
-
-        @Override
-        public boolean isShown() {
-            return shown;
-        }
-    }
-
     private static final class FakeSurface implements KeybindHintPresenter.Surface {
         final Context context = ApplicationProvider.getApplicationContext();
-        HorizontalScrollView dockRow;
-        FakeAzRow azRow;
         boolean reducedMotion = true;
         boolean splitPanes = true;
         boolean showKeyHints = true;
@@ -114,13 +99,6 @@ public class KeybindHintPresenterTest {
         @Override
         public Context context() {
             return context;
-        }
-
-        @Override
-        public View findView(int viewId) {
-            if (viewId == R.id.keybind_hint_dock_row) return dockRow;
-            if (viewId == R.id.apps_bar_az_row) return azRow;
-            return null;
         }
 
         @Override
@@ -206,11 +184,6 @@ public class KeybindHintPresenterTest {
     @Before
     public void setUp() {
         mSurface = new FakeSurface();
-        mSurface.dockRow = new HorizontalScrollView(mSurface.context);
-        mSurface.dockRow.setVisibility(View.GONE);
-        mSurface.azRow = new FakeAzRow(mSurface.context);
-        // A laid-out row: canUseDockRow asks for a slot with height, not just visibility.
-        mSurface.azRow.layout(0, 0, 320, 24);
         mScheduler = new FakeScheduler();
         mHints = new FakeHints()
             .bind("ctrl+alt+", "v", "pane.split_vertical", "c", "window.new",
@@ -219,11 +192,6 @@ public class KeybindHintPresenterTest {
             .bind("ctrl+", "f", "pane.focus_next");
         mPresenter = new KeybindHintPresenter(mSurface, mScheduler, mHints,
             (toolName, bindingLabel) -> bindingLabel != null ? bindingLabel : toolName);
-    }
-
-    /** The A-Z row's slot, which now belongs to the extra-key readout alone. */
-    private boolean dockRowUp() {
-        return mSurface.dockRow.getVisibility() == View.VISIBLE;
     }
 
     /** The hints, wherever they are: one panel on the terminal, in both sizes. */
@@ -251,9 +219,9 @@ public class KeybindHintPresenterTest {
         hold();
 
         assertTrue(hintsUp());
-        assertFalse("the alphabet row is not the hints' surface any more", dockRowUp());
-        assertEquals(View.VISIBLE, mSurface.azRow.getVisibility());
         assertFalse("the compact hints are the corner card, not the wide table", mSurface.cardWide);
+        // The compact hints track the hold alone; only the sticky table watches for an outside tap.
+        assertNull(mSurface.cardOutsideTap);
         assertTrue(mPresenter.isVisible());
         // The strip names all five of this table's binds, so all five light — plus the ? that
         // opens the rest of the keymap.
@@ -320,19 +288,6 @@ public class KeybindHintPresenterTest {
         // A title, at least one row of binds, and the row that opens the whole keymap.
         assertTrue("the entries must be free to wrap onto more than one line",
             card.getChildCount() >= 3);
-    }
-
-    @Test
-    public void theHintsLandTheSameWayWithNoAzRowAtAll() {
-        mSurface.azRow = null;
-
-        hold();
-
-        assertEquals(1, mSurface.cardShows);
-        assertTrue(mSurface.cardContent instanceof LinearLayout);
-        // The compact hints track the hold alone; only the sticky table watches for an outside tap.
-        assertNull(mSurface.cardOutsideTap);
-        assertTrue(mPresenter.isVisible());
     }
 
     @Test
@@ -588,44 +543,6 @@ public class KeybindHintPresenterTest {
 
         assertEquals(shows + 1, mSurface.cardShows);
         assertTrue(mSurface.cardWide);
-    }
-
-    // ------------------------------------------------------------------ the readout that shares the slot
-
-    @Test
-    public void anExtraKeyReadoutTakesTheSlotAndGivesItBack() {
-        mPresenter.showExtraKeyPressReadout("Ctrl+C");
-
-        assertTrue(dockRowUp());
-        assertEquals(Long.valueOf(KeybindHintPresenter.EXTRA_KEY_READOUT_HOLD_MS),
-            mScheduler.delayOfOnlyPending());
-
-        mScheduler.advance(KeybindHintPresenter.EXTRA_KEY_READOUT_HOLD_MS);
-
-        assertFalse(dockRowUp());
-    }
-
-    @Test
-    public void theLeadersStripOutranksTheReadoutAndKillsItsPendingHide() {
-        mPresenter.showExtraKeyPressReadout("Ctrl+C");
-
-        hold();
-
-        // The hints take the terminal, and the readout gives the row back rather than sitting
-        // under them with a hide still armed.
-        assertTrue(hintsUp());
-        assertFalse(dockRowUp());
-        assertFalse(mScheduler.hasPending());
-    }
-
-    @Test
-    public void theReadoutStaysQuietWhileTheStripAnswersAQuestion() {
-        hold();
-
-        mPresenter.showExtraKeyPressReadout("Ctrl+C");
-
-        assertFalse("the hints are answering a question the user is still asking", dockRowUp());
-        assertFalse(mScheduler.hasPending());
     }
 
     @Test

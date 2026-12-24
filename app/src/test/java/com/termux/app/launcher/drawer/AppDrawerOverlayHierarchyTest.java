@@ -30,18 +30,18 @@ import java.nio.file.Paths;
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class AppDrawerOverlayHierarchyTest {
 
-    @Test public void drawerHostRemainsASiblingOutsideTheAccessoryStack() {
+    @Test public void drawerHostRemainsASiblingOutsideTheKeyboardsContainer() {
         TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
         activity.setContentView(R.layout.activity_termux);
         View host = activity.findViewById(R.id.app_drawer_host);
-        View accessory = activity.findViewById(R.id.accessory_stack_container);
+        View keyboard = activity.findViewById(R.id.docked_keyboard_host);
         View contentRoot = activity.findViewById(R.id.activity_termux_root_relative_layout);
-        // The drawer stands in the sheets layer, a sibling of the body that holds the accessory stack.
+        // The drawer stands in the sheets layer, a sibling of the body that holds the keyboard.
         assertSame(activity.findViewById(R.id.window_layer_sheets), host.getParent());
         assertSame(((View) host.getParent()).getParent(), contentRoot.getParent());
-        assertTrue(isDescendant(accessory, contentRoot));
-        assertFalse(isDescendant(host, accessory));
-        assertFalse(isDescendant(accessory, host));
+        assertTrue(isDescendant(keyboard, contentRoot));
+        assertFalse(isDescendant(host, keyboard));
+        assertFalse(isDescendant(keyboard, host));
     }
 
     @Test public void pagerDotsAndCategoriesAreCreatedOnlyInsideThePlanesContentHost() {
@@ -74,8 +74,7 @@ public class AppDrawerOverlayHierarchyTest {
                 "app/src/main/java/com/termux/app/launcher/drawer/" + file);
             String source = new String(Files.readAllBytes(sourcePath), StandardCharsets.UTF_8);
             assertFalse(file, source.contains("updateSize("));
-            assertFalse(file, source.contains("computeCombinedHeight("));
-            assertFalse(file, source.contains("setTerminalToolbarHeight("));
+            assertFalse(file, source.contains("applyKeyboardGeometry("));
             assertFalse(file, source.contains("androidx.dynamicanimation"));
             assertFalse(file, source.contains("new Choreographer"));
             assertFalse(file, source.contains("EditText"));
@@ -96,8 +95,7 @@ public class AppDrawerOverlayHierarchyTest {
             String source = new String(Files.readAllBytes(sourcePath),
                 StandardCharsets.UTF_8);
             assertFalse(file, source.contains("updateSize("));
-            assertFalse(file, source.contains("computeCombinedHeight("));
-            assertFalse(file, source.contains("setTerminalToolbarHeight("));
+            assertFalse(file, source.contains("applyKeyboardGeometry("));
         }
     }
 

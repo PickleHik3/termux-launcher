@@ -98,7 +98,7 @@ public class PlaceKeyboardTest {
         assertTrue(PlaceKeyboard.homePageKeyboardToRemember(true, true));
         assertFalse(PlaceKeyboard.homePageKeyboardToRemember(true, false));
         assertFalse(PlaceKeyboard.homePageKeyboardToRemember(false, true));
-        assertEquals(StackEnd.PAGE_KEYBOARD_UP, PlaceKeyboard.pageKeyboard(true));
-        assertEquals(StackEnd.PAGE_KEYBOARD_DOWN, PlaceKeyboard.pageKeyboard(false));
+        assertEquals(PlaceKeyboard.PAGE_UP, PlaceKeyboard.pageKeyboard(true));
+        assertEquals(PlaceKeyboard.PAGE_DOWN, PlaceKeyboard.pageKeyboard(false));
     }
 }

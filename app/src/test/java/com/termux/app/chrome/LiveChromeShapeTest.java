@@ -168,8 +168,6 @@ public class LiveChromeShapeTest {
             LiveChromeShape.rimEdges(shape, java.util.Arrays.asList(PieceId.APPS, PieceId.AZ)));
         assertEquals("a joined keyboard under the rows has none", ChromeEdgeRule.NONE,
             LiveChromeShape.rimEdges(shape, Collections.singletonList(PieceId.KEYBOARD)));
-        assertEquals(ChromeEdgeRule.ALL & ~ChromeEdgeRule.edgeBit(Edge.BOTTOM),
-            LiveChromeShape.seamEdges(shape, Collections.singletonList(PieceId.STATUS)));
         assertTrue(shape.opening().ownsRim);
         assertTrue(shape.panes().get(0).drawsRim);
     }
@@ -180,8 +178,6 @@ public class LiveChromeShapeTest {
         for (Piece piece : shape.pieces())
             assertEquals(piece.id.toString(), ChromeEdgeRule.NONE,
                 LiveChromeShape.rimEdges(shape, Collections.singletonList(piece.id)));
-        assertEquals(ChromeEdgeRule.ALL,
-            LiveChromeShape.seamEdges(shape, Collections.singletonList(PieceId.STATUS)));
     }
 
     @Test
@@ -307,8 +303,6 @@ public class LiveChromeShapeTest {
         assertFalse("the screen's bottom corners are the screen's to round", cut[2] || cut[3]);
         assertEquals("the dock's top faces the insert and wears the rim",
             ChromeEdgeRule.edgeBit(Edge.TOP), LiveChromeShape.rimEdges(shape, sheet));
-        assertEquals(ChromeEdgeRule.ALL & ~ChromeEdgeRule.edgeBit(Edge.TOP),
-            LiveChromeShape.seamEdges(shape, sheet));
     }
 
     @Test
@@ -323,8 +317,6 @@ public class LiveChromeShapeTest {
         Piece inner = outer == status ? apps : status;
         assertEquals("the outer bar's every edge is a join or the screen", ChromeEdgeRule.NONE,
             LiveChromeShape.rimEdges(shape, Collections.singletonList(outer.id)));
-        assertEquals(ChromeEdgeRule.ALL,
-            LiveChromeShape.seamEdges(shape, Collections.singletonList(outer.id)));
         assertEquals("the inner bar faces the insert", ChromeEdgeRule.edgeBit(Edge.BOTTOM),
             LiveChromeShape.rimEdges(shape, Collections.singletonList(inner.id)));
     }

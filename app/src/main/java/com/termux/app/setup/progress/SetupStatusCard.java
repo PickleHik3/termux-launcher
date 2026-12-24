@@ -187,7 +187,8 @@ public final class SetupStatusCard extends FrameLayout {
         if (home) {
             bar.getLocationInWindow(mAt);
             int barLeft = mAt[0] - hostLeft;
-            int barTop = mAt[1] - hostTop;
+            // Where the bar comes to rest: it rides there by its translation as a keyboard moves.
+            int barTop = mAt[1] - hostTop - Math.round(bar.getTranslationY());
             boolean rail = bar.getHeight() > bar.getWidth();
             height = Math.max(dp(HOME_HEIGHT_DP), mText.getLineHeight() + gap);
             width = Math.min(full, host.getWidth() - 2 * gap);

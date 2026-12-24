@@ -85,6 +85,29 @@ public class AzScrubRowViewTest {
         assertEquals(-120f, view.getTranslationY(), 0f);
     }
 
+    /** The letters drew over the floating keyboard's keys, at rest and for good after a scrub. */
+    @Test
+    public void theLettersStayUnderWhatTheirHostStandsOverThem() {
+        AzScrubRowView view = layoutRow(48, 0);
+        view.setScrubCallback(new AzScrubRowView.ScrubCallback() {
+            @Override
+            public void onScrub(char letter, int selectionIndex, float touchX, float touchY, float rawX, float rawY, long eventTimeMs, AzScrubRowView.GesturePhase phase) {}
+
+            @Override
+            public void onCancel() {}
+        });
+        android.widget.FrameLayout host = new android.widget.FrameLayout(RuntimeEnvironment.application);
+        android.view.View over = new android.view.View(RuntimeEnvironment.application);
+        host.addView(view);
+        host.addView(over);
+        assertEquals(over.getZ(), view.getZ(), 0f);
+
+        view.onTouchEvent(MotionEvent.obtain(0, 10, MotionEvent.ACTION_DOWN, 100f, 24f, 0));
+        view.onTouchEvent(MotionEvent.obtain(0, 20, MotionEvent.ACTION_UP, 100f, 24f, 0));
+        assertEquals(over.getZ(), view.getZ(), 0f);
+        assertEquals(1, host.indexOfChild(over));
+    }
+
     @Test
     public void scrubMapping_usesBoundaryHysteresisDuringWaveTrack() {
         AzScrubRowView view = new AzScrubRowView(RuntimeEnvironment.application);

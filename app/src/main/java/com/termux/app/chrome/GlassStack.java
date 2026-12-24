@@ -194,11 +194,6 @@ public final class GlassStack {
                 sliceStart, sliceEnd, foot, stackAlphaPercent, tintColor, band, tintStrengthPercent));
         }
 
-        @NonNull public Spec withSlice(float end, boolean withFoot) {
-            return carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim, look, seams,
-                sliceStart, end, withFoot, stackAlphaPercent, tintColor, band, tintStrengthPercent));
-        }
-
         @NonNull public Spec withStackAlpha(int percent) {
             return carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim, look, seams,
                 sliceStart, sliceEnd, foot, percent, tintColor, band, tintStrengthPercent));

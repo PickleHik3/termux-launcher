@@ -61,14 +61,12 @@ public final class DockedSheet {
      * edge behind the keyboard, its grip band and the peek card, which paint no glass of their own,
      * so the three read as one picture whose top rides with the bar and whose bottom never moves.
      * Needs the bar shown in the sheet ({@link #barJoins}), the keyboard in the stack wearing plain
-     * glass ({@code keyboardOnSheet}: not floating, not frosting a display behind it), no rows drawn
-     * in the stack (they wear glass of their own) and Android 13, which cuts a view to the card's
-     * outline (a path). Both the bar and the keyboard's dressing ask this one question.
+     * glass ({@code keyboardOnSheet}: not floating, not frosting a display behind it) and Android 13,
+     * which cuts a view to the card's outline (a path). Both the bar and the keyboard's dressing ask this one question.
      */
     public static boolean sheetBehindKeyboard(boolean docked, boolean rail, boolean barShown,
-                                              boolean keyboardOnSheet, boolean rowsDrawn,
-                                              int sdkInt) {
-        return barJoins(docked, rail) && barShown && keyboardOnSheet && !rowsDrawn
+                                              boolean keyboardOnSheet, int sdkInt) {
+        return barJoins(docked, rail) && barShown && keyboardOnSheet
             && sdkInt >= PATH_OUTLINE_SDK;
     }
 

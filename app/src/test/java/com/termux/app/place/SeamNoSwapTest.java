@@ -84,7 +84,6 @@ public class SeamNoSwapTest {
             new Pair("apps vs apps and index", rows(Element.APPS),
                 rows(Element.APPS, Element.AZ)),
             new Pair("pong", LayoutFixtures.PONG.home, LayoutFixtures.PONG.window),
-            new Pair("tl16", LayoutFixtures.TL16.home, LayoutFixtures.TL16.window),
         };
     }
 
@@ -174,7 +173,7 @@ public class SeamNoSwapTest {
     // ---- The drive ----
 
     private static final class Sample {
-        float fraction, keyboardReveal, endShare, dockReveal;
+        float fraction, keyboardReveal, endShare;
         boolean relayout, restyle, hasLayout;
     }
 
@@ -204,7 +203,6 @@ public class SeamNoSwapTest {
             Sample s = new Sample();
             s.fraction = fraction;
             s.keyboardReveal = answers.keyboardReveal();
-            s.dockReveal = answers.dockReveal();
             s.endShare = answers.endShare();
             // The frame that begins the crossing is the first the seam answers; every one after
             // it, and that one, must stand the stack as it is.
@@ -292,7 +290,6 @@ public class SeamNoSwapTest {
             Sample end = samples[samples.length - 1];
             assertEquals(what + " keyboard at the end", toKb ? 1f : 0f, end.keyboardReveal,
                 EPSILON);
-            assertEquals(what + " dock at the end", 1f, end.dockReveal, EPSILON);
         });
     }
 }
