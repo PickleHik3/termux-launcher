@@ -284,7 +284,9 @@ public final class HomeAppIconFactory implements WidgetGridView.AppIconFactory,
         watching = true;
         LauncherAppDataProvider.getInstance(context).addIconArtworkListener(this);
         try {
-            launcherApps = context.getSystemService(LauncherApps.class);
+            // The app's own: the system keeps the listener a while after it is unregistered, and
+            // with it the context it was made from.
+            launcherApps = context.getApplicationContext().getSystemService(LauncherApps.class);
             if (launcherApps == null) return;
             packageWatch = new LauncherApps.Callback() {
                 @Override public void onPackageRemoved(String packageName, UserHandle user) {

@@ -9448,6 +9448,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home's icons hold a package callback the system keeps, and its widgets their feeds: left
         // open, every relaunch kept the window before it alive.
         if (mWidgetPaneController != null) mWidgetPaneController.destroy();
+        // The gate reads this activity, so the one kept for it would keep the activity too.
+        TermuxThemeManager.setRecreateGate(this, null);
         super.onDestroy();
         Logger.logDebug(LOG_TAG, "onDestroy");
         if (sLiveActivity != null && sLiveActivity.get() == this) sLiveActivity = null;
@@ -28586,7 +28588,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         try {
             if (mLauncherApps == null) {
-                mLauncherApps = (LauncherApps) getSystemService(Context.LAUNCHER_APPS_SERVICE);
+                // The app's own: the system keeps the listener a while after it is unregistered,
+                // and with it the context it was made from.
+                mLauncherApps = (LauncherApps) getApplicationContext()
+                    .getSystemService(Context.LAUNCHER_APPS_SERVICE);
             }
             if (mLauncherApps == null) {
                 return;

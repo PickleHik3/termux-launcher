@@ -20,8 +20,6 @@ import androidx.annotation.Nullable;
  */
 public final class TerminalBuffer implements TerminalContent {
 
-    private TerminalSessionClient mClient;
-
     /** The emulator's scroll count, shared with its other buffer; null for a buffer on its own. */
     @Nullable
     private ScrollCount mScrolls;
@@ -65,11 +63,6 @@ public final class TerminalBuffer implements TerminalContent {
      *                   the top of the screen.
      */
     public TerminalBuffer(int columns, int totalRows, int screenRows) {
-        this(null, columns, totalRows, screenRows);
-    }
-
-    public TerminalBuffer(TerminalSessionClient client, int columns, int totalRows, int screenRows) {
-        mClient = client;
         mColumns = columns;
         mTotalRows = Math.max(totalRows, screenRows);
         mScreenRows = screenRows;
@@ -78,10 +71,6 @@ public final class TerminalBuffer implements TerminalContent {
         hasBitmaps = false;
         bitmaps = new HashMap<Integer, TerminalBitmap>();
         bitmapLastGC = SystemClock.uptimeMillis();
-    }
-
-    public TerminalSessionClient getClient() {
-        return mClient;
     }
 
     void setScrollCount(@Nullable ScrollCount scrolls, boolean alternate) {
