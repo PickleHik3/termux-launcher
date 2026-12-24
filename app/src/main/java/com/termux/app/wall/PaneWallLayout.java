@@ -783,6 +783,16 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /**
+     * The page the current one slides beside at {@link #offsetPx}: the one a far jump left, else
+     * the next cell on the side the offset opens; {@link #NO_PAGE} past the row's end.
+     */
+    int slideNeighbourId() {
+        int jumpFrom = jumpFromId();
+        // Positive: the pages sit to the right, so what is coming in is on the left.
+        return jumpFrom != NO_PAGE ? jumpFrom : neighbourId(mOffsetPx > 0f ? -1 : 1);
+    }
+
+    /**
      * The index of the cell a far jump left, while its slide is under way, else -1: with
      * {@link #jumpSide} what the slide shows beside the arriving cell.
      */

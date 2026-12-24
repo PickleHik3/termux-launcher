@@ -753,8 +753,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
             at = WallParallax.innerPosition(at, mHome.shiftFraction());
         float offsetPx = mWall.offsetPx();
         if (offsetPx == 0f || width <= 0) return at;
-        // Positive: the pages sit to the right, so what is coming in is on the left.
-        int neighbour = mWall.neighbourId(offsetPx > 0f ? -1 : 1);
+        int neighbour = mWall.slideNeighbourId();
         // Past the row's end nothing comes in, and the picture holds.
         float neighbourAt = neighbour == PaneWallLayout.NO_PAGE ? at : rowStopOfCell(neighbour);
         return WallParallax.slidePosition(at, neighbourAt, offsetPx, width);

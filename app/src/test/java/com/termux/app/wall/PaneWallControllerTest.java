@@ -391,6 +391,19 @@ public class PaneWallControllerTest {
         assertEquals(0f, controller.rowPosition(), ROW_EPS);
     }
 
+    @Test public void aSlideAcrossTheRowStartsWhereTheWallLeftAndEndsWhereItLands() {
+        aiPageAndHomes(3);
+        controller.goToAssistantPage(false);
+        moving();
+        // The home press set to Home page 3: the wall slides one view, the row runs from 0 to 3.
+        host.homePress = 2;
+        controller.goHome(true);
+        assertEquals(PageKind.HOME, controller.currentPage());
+        assertEquals(0f, controller.rowPosition(), 0.05f);
+        idle();
+        assertEquals(3f, controller.rowPosition(), ROW_EPS);
+    }
+
     // ---- Home's pages --------------------------------------------------------------------------
 
     @Test public void aHomePageChangeInsideTheRunAnnouncesItselfAsASettle() {
