@@ -73,12 +73,12 @@ final class SetupState {
     private final boolean mUpdater;
     @NonNull private FlowPicks mPicks = new FlowPicks();
     @NonNull private UseAs mUseAs;
-    @NonNull private DeviceTier.Detected mDetected;
+    @NonNull private DeviceTier.Tier mTier;
 
     SetupState(@NonNull Context context, boolean updater) {
         mContext = context;
         mUpdater = updater;
-        mDetected = DeviceTier.read(context, false);
+        mTier = DeviceTier.read(context, false);
         // Someone new starts in the terminal, Home a step away; everyone else on what they have.
         mUseAs = updater ? UseAsSetting.read(context) : UseAs.TERMINAL_HOME;
         readGpuAsync();
@@ -140,7 +140,7 @@ final class SetupState {
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(mContext);
         if (prefs == null)
             return;
-        boolean weak = mDetected.tier == DeviceTier.Tier.LOW;
+        boolean weak = mTier == DeviceTier.Tier.LOW;
         // Someone who used the app before keeps what they have.
         if (!mUpdater) {
             // The picked Look goes on after this and stays when the preset goes off.
@@ -163,13 +163,13 @@ final class SetupState {
     /** The GPU is named on a worker thread; the flow lasts long enough for it to be in by the end. */
     private void readGpuAsync() {
         Thread thread = new Thread(() -> {
-            DeviceTier.Detected detected;
+            DeviceTier.Tier tier;
             try {
-                detected = DeviceTier.read(mContext, true);
+                tier = DeviceTier.read(mContext, true);
             } catch (RuntimeException e) {
                 return;
             }
-            new Handler(Looper.getMainLooper()).post(() -> mDetected = detected);
+            new Handler(Looper.getMainLooper()).post(() -> mTier = tier);
         }, "setup-device-tier");
         thread.setDaemon(true);
         thread.start();

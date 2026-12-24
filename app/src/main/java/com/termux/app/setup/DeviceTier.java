@@ -50,21 +50,6 @@ final class DeviceTier {
 
     private DeviceTier() {}
 
-    /** What the reader found. */
-    static final class Detected {
-        @NonNull final String model;
-        final long ramBytes;
-        @Nullable final String gpu;
-        @NonNull final Tier tier;
-
-        Detected(@NonNull String model, long ramBytes, @Nullable String gpu, @NonNull Tier tier) {
-            this.model = model;
-            this.ramBytes = ramBytes;
-            this.gpu = gpu;
-            this.tier = tier;
-        }
-    }
-
     /**
      * @param ramBytes the phone's RAM class in bytes, 0 when unknown
      * @param soc      {@code Build.SOC_MODEL}, may be empty
@@ -104,7 +89,7 @@ final class DeviceTier {
      */
     @NonNull
     @WorkerThread
-    static Detected read(@NonNull Context context, boolean withGpu) {
+    static Tier read(@NonNull Context context, boolean withGpu) {
         long total = 0L;
         ActivityManager manager = context.getSystemService(ActivityManager.class);
         if (manager != null) {
@@ -115,7 +100,6 @@ final class DeviceTier {
         String soc = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Build.SOC_MODEL != null
             ? Build.SOC_MODEL : "";
         String gpu = withGpu ? TaiGpuName.get() : null;
-        String model = Build.MODEL == null ? "" : Build.MODEL;
-        return new Detected(model, total, gpu, decide(total, soc, Build.HARDWARE, gpu));
+        return decide(total, soc, Build.HARDWARE, gpu);
     }
 }
