@@ -18,12 +18,15 @@ done
 lines=$(git log --no-merges --format='@%H%n%(trailers:key=Notes,valueonly,unfold)' "$from..$to" |
     awk '/^@[0-9a-f]+$/ { commit = substr($0, 2); next } NF { print commit "\t" $0 }')
 failed=0
+declare -A struck=()
 while read -r named; do
     [ -n "$named" ] || continue
     commit=$(git rev-parse --verify --quiet "$named^{commit}") || commit=none
+    [ -z "${struck[$commit]:-}" ] || continue
     if ! told=$(grep "^$commit"$'\t' <<<"$lines"); then
         echo "Notes-drop: $named has no Notes line in $from..$to" >&2; failed=1; continue
     fi
+    struck[$commit]=1
     cut -f2- <<<"$told" | sed 's/^/left out: /' >&2
     lines=$(grep -v "^$commit"$'\t' <<<"$lines" || true)
 done < <(git log --format='%(trailers:key=Notes-drop,valueonly)' "$from..$to" | sort -u)
