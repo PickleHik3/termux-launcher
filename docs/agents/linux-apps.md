@@ -186,23 +186,31 @@ takes the focus, then, while the keyboard is up, one after a change, once the wi
 more for 0.4 s (XFCE shows a black frame as it resizes), at most one a second and only when it
 differs. With the keyboard down or the window still, nothing is read.
 
-## Set up Linux apps: display and graphics check
+## Which graphics driver Linux apps get (ADR 0072)
 
-The guide's Install step shows Wayland Display (recommended; shown as chosen until a choice is stored,
-stored when a card is tapped or Install runs, `GuiAppsSetupGuide.chosenDisplay`/`chooseDisplay`) and
-X11 Display, and builds the command and `LinuxAppsNeeds.setupJob` for that display, so the add-on is
-installed whenever Wayland is chosen. Done (Termux edition) arms `GuiAppsGraphicsCheck` and goes home:
-on the home screen, once the setup install has finished (and within half an hour of Done), it runs
-`termux-x11-gpu-setup --lent-only` (no installs, no scored test; replaces only the `battery` lines of
-`x11-gpu-results.tsv`; a way whose frames never reach the screen, or whose virgl server an app is
-using, keeps its earlier proof), then `GraphicsCheckPolicy` sets the pick to the best-ranked proven
-way, only while the pick is Automatic, and a notice says so. The Graphics step only says the check
-follows Done; Skip and Back run none. Failures are quiet. The test window draws on the home screen, so
-the benchmark run from Settings (the Graphics page) has the same covered-home blind spot (unfixed).
+Software until a driver has passed the graphics test on that phone. The guide's Install step shows
+Wayland Display (recommended; shown as chosen until a choice is stored, stored when a card is tapped or
+Install runs, `GuiAppsSetupGuide.chosenDisplay`/`chooseDisplay`) and X11 Display, and
+`LinuxAppsNeeds.setupJob` installs only `mesa` for graphics. `termux-x11-gpu-setup` installs what each
+way needs (the add-on too, under Wayland Display), tries it and keeps the winner's packages.
+
+- `GraphicsEvidence` is the rule: results of this phone, what it used before the launcher asked for a
+  test (carried over once, by `GraphicsGuard.atHome`), and what froze it. The script's `pick_winner` is the same
+  rule in awk: change both, `X11GpuBenchmarkContractTest` runs them on the same files.
+- `GraphicsGuard` writes the driver at work to disk (`x11-gpu-in-use` for apps; the script writes
+  `~/.config/termux-launcher/x11-gpu-trying`). A note from an earlier start of the phone with no
+  shutdown in between means it froze: that driver is blocked, the pick goes back to Automatic, a
+  notice and a card on the Graphics page say so. The drawer, Automatic, a per-app pick and the test
+  all pass over a blocked driver until the user says "use anyway".
+- Not covered: a driver a user exports by hand in a shell, and a program started in a pane.
+- The test is offered (`GraphicsTestLeft`) in the guide's Graphics step, on a switch to Wayland
+  Display that lacks no pieces, and in Settings' Finish setting up row.
+- The benchmark's test windows draw on the home screen: covered, they are not measured and that part
+  does not count.
 
 A display change on the Linux apps page (or Trmx's Workspace group) asks, through
 `GuiAppsSetupRow.offerOnSwitch`, to open the guide at the Install step when the new display lacks a
-piece only it uses (`DisplaySwitchPolicy`: Xwayland and the graphics add-on; openbox under X11); the
+piece only it uses (`DisplaySwitchPolicy`: Xwayland, and the graphics add-on where the driver in use draws through it; openbox under X11); the
 row says the same until nothing is missing. Phones that never ran set-up or chose a display get neither.
 
 What a phone that never ran set-up lacks is offered when a Linux app opens (`LinuxAppPiecesOffer`):

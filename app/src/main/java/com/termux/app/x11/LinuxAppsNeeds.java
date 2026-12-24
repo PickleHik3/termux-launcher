@@ -21,10 +21,11 @@ import java.util.List;
  * <ul>
  *   <li>{@link GuiAppsSetup#basePackages}: the keyboard data, the session bus, the display's own
  *       packages, the window manager, the input method, the sound server.
- *   <li>Graphics, Termux edition: Mesa, and Turnip on a phone with an Adreno GPU (Mesa does not
- *       bring it, and without it the graphics pick falls back to software).
- *   <li>tlstore's add-ons, Termux edition: the graphics add-on under Wayland Display and the sound
- *       add-on, each only when the store's copy fits the installed package (otherwise installing
+ *   <li>Graphics, Termux edition: Mesa, which draws in software. A driver for the graphics chip is
+ *       the graphics test's to install, once it has passed on this phone ({@link GraphicsEvidence});
+ *       only what the driver in use lacks counts as missing here.
+ *   <li>tlstore's add-ons, Termux edition: the graphics add-on where the driver in use draws through
+ *       it under Wayland Display, and the sound add-on, each only when the store's copy fits the installed package (otherwise installing
  *       it changes nothing, and offering it again and again helps no one).
  * </ul>
  *
@@ -40,8 +41,8 @@ public final class LinuxAppsNeeds {
         @NonNull final LinuxDisplayBackend display;
         /** The installed packages among {@link #wanted}'s names. */
         @NonNull final Collection<String> installed;
-        /** The phone has an Adreno GPU ({@link X11GpuProbe#KGSL_DEVICE}). */
-        final boolean adreno;
+        /** The driver Linux apps draw with, whether or not its packages are there; null for software. */
+        @Nullable final X11GpuProbe.Profile driver;
         /** The prefix holds a Turnip driver file ({@link X11GpuProbe#hasTurnip}). */
         final boolean turnip;
         @NonNull final MesaWaylandOverlay.State graphicsAddOn;
@@ -52,13 +53,13 @@ public final class LinuxAppsNeeds {
         final boolean soundAddOnFits;
 
         public Facts(@NonNull AppEdition edition, @NonNull LinuxDisplayBackend display,
-                     @NonNull Collection<String> installed, boolean adreno, boolean turnip,
+                     @NonNull Collection<String> installed, @Nullable X11GpuProbe.Profile driver, boolean turnip,
                      @NonNull MesaWaylandOverlay.State graphicsAddOn, boolean graphicsAddOnFits,
                      boolean soundAddOnUsable, boolean soundAddOnFits) {
             this.edition = edition;
             this.display = display;
             this.installed = installed;
-            this.adreno = adreno;
+            this.driver = driver;
             this.turnip = turnip;
             this.graphicsAddOn = graphicsAddOn;
             this.graphicsAddOnFits = graphicsAddOnFits;
@@ -84,23 +85,23 @@ public final class LinuxAppsNeeds {
         }
     }
 
-    /** The graphics packages {@code edition} sets up: Mesa, with Turnip on an Adreno phone. */
+    /** The graphics packages Linux apps need on {@code edition}: Mesa, with Turnip where it is the driver in use. */
     @NonNull
-    static List<String> graphicsPackages(@NonNull AppEdition edition, boolean adreno) {
+    static List<String> graphicsPackages(@NonNull AppEdition edition, @Nullable X11GpuProbe.Profile driver) {
         if (edition != AppEdition.TERMUX) return Collections.emptyList();
         List<String> out = new ArrayList<>();
         out.add("mesa");
-        if (adreno) out.add(X11GpuProbe.TURNIP_PACKAGE);
+        if (driver == X11GpuProbe.Profile.TURNIP_ZINK) out.add(X11GpuProbe.TURNIP_PACKAGE);
         return out;
     }
 
     /** Every package Linux apps need on {@code edition} and {@code display}, in install order. */
     @NonNull
     public static List<String> wanted(@NonNull AppEdition edition, @NonNull LinuxDisplayBackend display,
-                                      boolean adreno) {
+                                      @Nullable X11GpuProbe.Profile driver) {
         if (edition == AppEdition.NIX) return Collections.emptyList();
         List<String> out = new ArrayList<>(GuiAppsSetup.basePackages(edition, display));
-        out.addAll(graphicsPackages(edition, adreno));
+        out.addAll(graphicsPackages(edition, driver));
         return out;
     }
 
@@ -108,7 +109,7 @@ public final class LinuxAppsNeeds {
     @NonNull
     public static Missing missing(@NonNull Facts facts) {
         List<String> packages = new ArrayList<>();
-        for (String name : wanted(facts.edition, facts.display, facts.adreno)) {
+        for (String name : wanted(facts.edition, facts.display, facts.driver)) {
             // Turnip counts by its driver file, as the graphics pick does.
             boolean present = name.equals(X11GpuProbe.TURNIP_PACKAGE)
                 ? facts.turnip || facts.installed.contains(name) : facts.installed.contains(name);
@@ -118,6 +119,7 @@ public final class LinuxAppsNeeds {
         // With Mesa or PulseAudio coming in this same run there is no installed version to fit
         // yet: the add-on is tried, and a miss stops nothing ({@link #command}).
         boolean graphics = termux && facts.display == LinuxDisplayBackend.WAYLAND
+            && X11LinuxAppRunner.usesMesaOverlay(facts.driver)
             && facts.graphicsAddOn != MesaWaylandOverlay.State.USE
             && (facts.graphicsAddOnFits || packages.contains("mesa"));
         boolean sound = termux && !facts.soundAddOnUsable
@@ -158,27 +160,6 @@ public final class LinuxAppsNeeds {
     }
 
     /**
-     * The graphics part "Set up Linux apps" adds to its command on the Termux edition: Mesa and
-     * Turnip on an Adreno phone, then the graphics add-on under Wayland Display (a store that does
-     * not have it for this Mesa yet stops nothing: "Install what's missing" offers it later).
-     * It runs only after a setup that worked, apart from the add-on ({@link #setupJob}).
-     * Empty on other editions.
-     */
-    @NonNull
-    public static String graphicsPackagesStep(@NonNull AppEdition edition, boolean adreno) {
-        List<String> packages = graphicsPackages(edition, adreno);
-        return packages.isEmpty() ? "" : "pkg install " + String.join(" ", packages);
-    }
-
-    /** The graphics add-on step of {@link #setupJob}: empty unless Wayland Display on the Termux edition. */
-    @NonNull
-    public static String graphicsAddOnStep(@NonNull AppEdition edition, @NonNull LinuxDisplayBackend display,
-                                           boolean adreno) {
-        if (graphicsPackages(edition, adreno).isEmpty() || display != LinuxDisplayBackend.WAYLAND) return "";
-        return com.termux.app.install.InstallScript.addOnIfInstalled("mesa", MesaWaylandOverlay.ITEM_ID);
-    }
-
-    /**
      * The version a tlstore catalogue lists {@code item} at (its third column), or null. The
      * refreshed catalogue first, then the shipped one.
      */
@@ -207,27 +188,19 @@ public final class LinuxAppsNeeds {
     }
 
     /**
-     * Set up Linux apps as one install-screen job: {@code setupCommand} (GuiAppsSetup's), then
-     * the graphics for this phone ({@link #graphicsPackagesStep}), which may fail without failing the setup
-     * (the graphics page and the first-launch setup offer it again). It worked when the setup's
-     * marker file is there; {@code password} is kept out of sight.
+     * Set up Linux apps as one install-screen job: {@code setupCommand} (GuiAppsSetup's), then,
+     * after a setup that worked, Mesa, which may fail without failing the setup. No driver for the
+     * graphics chip: none has shown yet that it works on this phone. It worked when the setup's marker
+     * file is there; {@code password} is kept out of sight.
      */
     @NonNull
     public static com.termux.app.install.InstallJob setupJob(@NonNull String setupCommand,
                                                              @Nullable String password,
-                                                             @NonNull AppEdition edition,
-                                                             @NonNull LinuxDisplayBackend display,
-                                                             boolean adreno) {
-        String graphics = graphicsPackagesStep(edition, adreno);
-        String addOn = graphicsAddOnStep(edition, display, adreno);
-        // A setup that failed ends the run as it did: its "Could not install X." stays the last
-        // word, so the packages step does not run after it; only the store add-on (which needs
-        // no package manager, and keeps an installed one then) may.
+                                                             @NonNull AppEdition edition) {
+        List<String> graphics = graphicsPackages(edition, null);
+        // A setup that failed ends the run as it did: its "Could not install X." stays the last word.
         String command = graphics.isEmpty() ? setupCommand
-            : "{ " + setupCommand + "\n}; tl_setup_rc=$?; tl_rc=$tl_setup_rc;"
-                + " if [ \"$tl_rc\" = 0 ]; then { " + graphics + " || tl_rc=1; }; fi;"
-                + (addOn.isEmpty() ? "" : " " + addOn + ";")
-                + " [ \"$tl_setup_rc\" = 0 ]";
+            : "{ " + setupCommand + "\n} && { pkg install " + String.join(" ", graphics) + " || true; }";
         return com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.LINUX_APPS, command)
             .secret(password == null || password.isEmpty() ? null : password)
             .checkedBy(() -> GuiAppsSetup.markerFile().exists());

@@ -15,6 +15,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.x11.GraphicsEvidence;
+import com.termux.app.x11.GraphicsGuard;
 import com.termux.app.x11.X11GpuProbe;
 import com.termux.app.x11.X11GpuProfileStore;
 import com.termux.shared.termux.TermuxConstants;
@@ -50,6 +52,7 @@ public class GraphicsAccelerationFragmentTest {
         context = RuntimeEnvironment.getApplication();
         context.getSharedPreferences(TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
             Context.MODE_PRIVATE).edit().clear().commit();
+        GraphicsGuard.resetSharedForTest();
     }
 
     @After
@@ -140,7 +143,8 @@ public class GraphicsAccelerationFragmentTest {
             + "    --profiles=*) PROFILES=${arg#--profiles=} ;;\n    --on-home) ON_HOME=1 ;;\n"
             + "  out=$(launcherctl x11 gpu --wayland-env \"$1\" \"${2:-}\" 2>/dev/null) || return 1\n")
             .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        assertTrue(GraphicsAccelerationFragment.knowsPageOptions(script));
+        assertFalse("a script that tries a driver without noting it first is outdated too",
+            GraphicsAccelerationFragment.knowsPageOptions(script));
         java.io.File shipped = new java.io.File("src/main/assets/x11/x11-gpu-setup.sh");
         assertTrue("the shipped script is current", GraphicsAccelerationFragment.knowsPageOptions(shipped));
         assertFalse("no script at all", GraphicsAccelerationFragment.knowsPageOptions(new java.io.File(dir, "none")));
@@ -153,8 +157,10 @@ public class GraphicsAccelerationFragmentTest {
         X11GpuProfileStore.Results results = X11GpuProfileStore.Results.parse(
             "software\tok\t15\tllvmpipe\tok\t9\tllvmpipe\t\t\t\n"
             + "virgl\tok\t180\tvirgl\tcrashed\t0\t\t\t\t\n", 1L);
-        String single = GraphicsAccelerationFragment.rowSummary(context, gpu, "virgl", results, false);
-        String windows = GraphicsAccelerationFragment.rowSummary(context, gpu, "virgl", results, true);
+        String single = GraphicsAccelerationFragment.rowSummary(context, gpu, "virgl",
+            new GraphicsEvidence(results, false, null, 0L, Collections.emptySet()));
+        String windows = GraphicsAccelerationFragment.rowSummary(context, gpu, "virgl",
+            new GraphicsEvidence(results, true, null, 0L, Collections.emptySet()));
         assertTrue(single, single.endsWith(context.getString(R.string.settings_x11_gpu_score, 180)));
         assertTrue(windows, windows.endsWith(context.getString(R.string.settings_x11_gpu_outcome_crashed)));
     }
@@ -180,10 +186,30 @@ public class GraphicsAccelerationFragmentTest {
             com.termux.app.x11.X11GpuBenchmarkEstimate.parse("download_bytes=1000\n"));
         assertTrue(partial.contains(context.getString(R.string.settings_x11_gpu_confirm_partial)));
 
-        String windows = GraphicsAccelerationFragment.confirmMessage(context, null, true);
+        String windows = GraphicsAccelerationFragment.confirmMessage(context, null, true, false);
         assertTrue("Windows says test windows will open",
             windows.endsWith(context.getString(R.string.settings_x11_gpu_confirm_windows)));
         assertFalse(working.contains(context.getString(R.string.settings_x11_gpu_confirm_windows)));
+        assertTrue("a run that tries drivers says what can happen", GraphicsAccelerationFragment.confirmMessage(context, null, true, true)
+            .endsWith(context.getString(R.string.settings_x11_gpu_confirm_freeze)));
+    }
+
+    /** What Automatic says about itself: no driver is called tested that was not. */
+    @Test
+    public void automaticSaysOnWhatGroundsItDrawsAsItDoes() {
+        X11GpuProbe.Result gpu = mali("Mali-G78 MP14");
+        X11GpuProfileStore.Results passed = X11GpuProfileStore.Results.parse("software\tok\t15\tx\nvirgl-angle\tok\t90\tx\n", 1L);
+        assertEquals(context.getString(R.string.settings_x11_gpu_auto_summary_untested), line(gpu, null, null));
+        assertEquals(context.getString(R.string.settings_x11_gpu_auto_summary_carried, "Phone's OpenGL, compatible"),
+            line(gpu, null, "virgl-angle"));
+        assertEquals(context.getString(R.string.settings_x11_gpu_auto_summary, "Phone's OpenGL, compatible"), line(gpu, passed, null));
+        assertEquals(context.getString(R.string.settings_x11_gpu_auto_summary_safe, "Software"),
+            line(mali("Mali-G52 MC2"), null, null));
+    }
+
+    private String line(X11GpuProbe.Result gpu, X11GpuProfileStore.Results results, String carried) {
+        return GraphicsAccelerationFragment.automaticLine(context, gpu,
+            new GraphicsEvidence(results, false, carried, 0L, Collections.emptySet()));
     }
 
     @Test

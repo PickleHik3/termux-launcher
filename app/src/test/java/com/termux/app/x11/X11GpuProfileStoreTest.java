@@ -215,12 +215,14 @@ public class X11GpuProfileStoreTest {
         X11GpuProfileStore store = new X11GpuProfileStore(context);
         store.setPick("virgl");
 
-        JSONObject json = gpu.toJson();
-        store.putChoice(json, gpu);
+        X11LinuxAppRunner.GpuChoice used = X11LinuxAppRunner.installedEnv(gpu, "virgl", false, GraphicsEvidenceTest.untested());
+        JSONObject json = gpu.toJson(used);
+        store.putChoice(json, used, Collections.singleton("turnip-zink"));
 
         assertEquals("the probe's own fields stay", "turnip-zink", json.getString("recommended"));
         assertEquals("virgl", json.getString("pick"));
         assertEquals("virgl", json.getString("in_use"));
         assertEquals("GALLIUM_DRIVER=virpipe", json.getJSONArray("in_use_env").getString(0));
+        assertEquals("turnip-zink", json.getJSONArray("froze").getString(0));
     }
 }

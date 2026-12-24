@@ -459,8 +459,9 @@ launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready
 ```
 
 Says which graphics profile fits this phone for Linux apps on the display, and whether its packages
-are installed; `pick` is the profile chosen on the Graphics acceleration page (`auto` follows the
-ranking) and `in_use` / `in_use_env` what an app is started with now. `--env` prints the exports
+are installed; `pick` is the profile chosen on the Graphics acceleration page (`auto` uses the best one
+that passed the benchmark on this phone, software until then), `in_use` / `in_use_env` what an app is
+started with now, and `froze` the profiles that froze this phone. `--env` prints the exports an app gets
 instead, ready to `eval`; `--table` prints the list of profiles the graphics benchmark tries.
 `--wayland-env` prints the exports an app picked to `PROFILE` gets in a Linux window.
 `--lent-ready` prints `ready` when the benchmark can check on this phone that frames reach the

@@ -338,11 +338,11 @@
     <string name="settings_gui_apps_display_wayland_summary">Each app opens in its own window and uses less battery.</string>
     <string name="settings_gui_apps_display_x11">X11 Display</string>
     <string name="settings_gui_apps_display_x11_summary">Apps share one screen, as before.</string>
-    <string name="settings_gui_apps_check_picked">Linux apps will draw with %1$s. %2$s.</string>
-    <string name="settings_gui_apps_check_nothing">Graphics stay on automatic.</string>
     <string name="settings_x11_gpu_bench_unchanged">Graphics stay as they were.</string>
+    <string name="settings_x11_gpu_bench_picked">Linux apps now draw with %1$s.</string>
+    <string name="settings_x11_gpu_bench_software">No driver passed the test, so Linux apps draw in software.</string>
     <string name="settings_x11_gpu_bench_interrupted">The graphics test was interrupted when you left the home screen. Run it again to finish.</string>
-    <string name="settings_gui_apps_check_later">After Done, a short graphics check runs on the home screen. A test window may open for a moment.</string>
+    <string name="settings_x11_gpu_froze_notice">%1$s may have frozen the phone, so Linux apps no longer use it.</string>
     <string name="settings_gui_apps_graphics_headline">Graphics</string>
     <string name="settings_gui_apps_graphics_sentence">Choose how apps draw on this phone. You can skip this and change it any time.</string>
     <string name="settings_gui_apps_graphics_open">Choose graphics</string>
@@ -586,6 +586,16 @@
     <string name="settings_x11_gpu_device_title">This phone\'s graphics</string>
     <string name="settings_x11_gpu_device_reading">Checking what this phone can do…</string>
     <string name="settings_x11_gpu_last_run">Last benchmark %1$s</string>
+    <string name="settings_x11_gpu_not_tested">Not tested yet</string>
+    <string name="settings_x11_gpu_changed">The driver or Android was updated since. Run the benchmark again to check it.</string>
+    <string name="settings_x11_gpu_share">Share result</string>
+    <string name="settings_x11_gpu_froze_title">%1$s may have frozen this phone</string>
+    <string name="settings_x11_gpu_froze_test_body">The phone restarted during the test. Linux apps use this driver only if you choose it again.</string>
+    <string name="settings_x11_gpu_froze_apps_body">The phone restarted while Linux apps were open. They use this driver only if you choose it again.</string>
+    <string name="settings_x11_gpu_froze_pill">May have frozen this phone</string>
+    <string name="settings_x11_gpu_froze_use_title">Use %1$s?</string>
+    <string name="settings_x11_gpu_froze_use_message">It may have frozen this phone before. Save your work first. If the phone freezes again, restart it and Linux apps go back to software.</string>
+    <string name="settings_x11_gpu_froze_use">Use it</string>
     <string name="settings_x11_gpu_hint_title">Apps have frozen phones with this chip</string>
     <string name="settings_x11_gpu_hint_body">On this graphics chip, apps drawing through the phone\'s OpenGL have frozen the whole phone until it was restarted. Software is the safe choice here, and the benchmark tries only that.</string>
     <string name="settings_x11_gpu_hint_pill">Froze phones like this one</string>
@@ -595,7 +605,10 @@
     <string name="settings_x11_gpu_section_advanced">Advanced</string>
     <string name="settings_x11_gpu_section_profiles">Draw Linux apps with</string>
     <string name="settings_x11_gpu_auto_title">Automatic</string>
-    <string name="settings_x11_gpu_auto_summary">The best choice installed on this phone, now %1$s.</string>
+    <string name="settings_x11_gpu_auto_summary">The best choice that passed on this phone, now %1$s.</string>
+    <string name="settings_x11_gpu_auto_summary_untested">Software until the benchmark finds a better choice for this phone.</string>
+    <string name="settings_x11_gpu_auto_summary_carried">What this phone used before, now %1$s. Run the benchmark to check it.</string>
+    <string name="settings_x11_gpu_auto_summary_safe">The safe choice for this phone, now %1$s.</string>
     <string name="settings_x11_gpu_profile_turnip_zink">Adreno driver</string>
     <string name="settings_x11_gpu_profile_turnip_zink_summary">The open driver for Qualcomm graphics. Usually the fastest on these phones.</string>
     <string name="settings_x11_gpu_profile_virgl">Phone\'s OpenGL</string>
@@ -611,6 +624,7 @@
     <string name="settings_x11_gpu_score">Score %1$d</string>
     <string name="settings_x11_gpu_outcome_crashed">Didn\'t finish</string>
     <string name="settings_x11_gpu_outcome_timed_out">Took too long</string>
+    <string name="settings_x11_gpu_outcome_memory">Used too much memory</string>
     <string name="settings_x11_gpu_outcome_not_accelerated">Ran without the graphics chip</string>
     <string name="settings_x11_gpu_driver_too_old">Needs a newer graphics driver than this phone has</string>
     <string name="settings_x11_gpu_outcome_skipped">Not tried on this chip</string>
@@ -693,6 +707,7 @@
     <string name="settings_x11_gpu_confirm_partial">Some sizes could not be worked out.</string>
     <string name="settings_x11_gpu_confirm_note">Updates your installed packages first. Takes about 5 minutes.</string>
     <string name="settings_x11_gpu_confirm_windows">It runs on your home screen: stay there, with the screen on, until it finishes.</string>
+    <string name="settings_x11_gpu_confirm_freeze">A driver that doesn\'t suit this phone can freeze it until you restart it. Save your work first.</string>
     <string name="settings_x11_gpu_confirm_run">Run</string>
     <string name="permission_x11_display_description">Lets the display server started from your shell show its screen in the launcher.</string>
     <string name="termux_wall_tile_widgets">Widgets</string>
@@ -3900,7 +3915,6 @@
     <string name="setup_display_benchmark_run">Run benchmark</string>
     <string name="setup_display_benchmark_skip">Skip, use Auto</string>
     <string name="setup_display_benchmark_done">Done: the best profile is picked automatically.</string>
-    <string name="setup_display_benchmark_failed">Benchmark failed. Software is used.</string>
     <string name="setup_display_done">Done</string>
     <string name="setup_card_ai_name">On-device AI</string>
     <string name="setup_card_ai_description">Pick models and download them.</string>

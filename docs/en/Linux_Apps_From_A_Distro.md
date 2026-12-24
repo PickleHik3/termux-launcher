@@ -40,14 +40,14 @@ PCManFM").
    **Install** opens the **Installing** screen, which shows each step, how much is downloaded and
    a log of what happens. You can leave it while it runs: a notification shows the step and opens
    the screen again, and the step's button reads **See progress** until it ends.
-5. **Graphics.** Optional: choose how apps draw, or **Skip**.
+5. **Graphics.** Optional: run the graphics benchmark to find the smoothest way to draw on this phone, or **Skip**.
 
 For a full Linux, the setup installs it if you have none and makes your account with the username
 and password you typed. The password is used for that run only and never stored, and the
 Installing screen hides it. The username is kept so the launcher knows which account your apps
 belong to, which is what lets a tap on a Linux app open as you. The same run adds the fonts a fresh
-Linux does not ship, adds its graphics support, installs the apps you ticked, and then the graphics
-packages for this phone.
+Linux does not ship, adds its graphics support, and installs the apps you ticked. Drivers for your
+phone's graphics chip come with the graphics benchmark.
 
 The last step of the guide, **Graphics**, opens **Graphics acceleration**: a page where you run
 the graphics benchmark, see how each way of drawing did on this phone, and pick the one Linux apps

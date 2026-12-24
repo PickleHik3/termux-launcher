@@ -262,11 +262,11 @@
     <string name="settings_gui_apps_display_wayland_summary">Cada app se abre en su propia ventana y gasta menos batería.</string>
     <string name="settings_gui_apps_display_x11">X11 Display</string>
     <string name="settings_gui_apps_display_x11_summary">Las apps comparten una pantalla, como antes.</string>
-    <string name="settings_gui_apps_check_picked">Las apps de Linux dibujarán con %1$s. %2$s.</string>
-    <string name="settings_gui_apps_check_nothing">Los gráficos siguen en automático.</string>
     <string name="settings_x11_gpu_bench_unchanged">Los gráficos siguen como estaban.</string>
+    <string name="settings_x11_gpu_bench_picked">Las apps de Linux dibujan ahora con %1$s.</string>
+    <string name="settings_x11_gpu_bench_software">Ningún controlador superó la prueba, así que las apps de Linux dibujan por software.</string>
     <string name="settings_x11_gpu_bench_interrupted">La prueba de gráficos se interrumpió al salir de la pantalla de inicio. Ejecútala de nuevo para terminarla.</string>
-    <string name="settings_gui_apps_check_later">Tras pulsar Listo se hace una breve comprobación de gráficos en la pantalla de inicio. Puede abrirse una ventana de prueba un momento.</string>
+    <string name="settings_x11_gpu_froze_notice">Es posible que %1$s haya congelado el teléfono, así que las apps de Linux ya no lo usan.</string>
     <string name="settings_gui_apps_graphics_headline">Gráficos</string>
     <string name="settings_gui_apps_graphics_sentence">Elige cómo dibujan las apps en este teléfono. Puedes saltarte este paso y cambiarlo cuando quieras.</string>
     <string name="settings_gui_apps_graphics_open">Elegir gráficos</string>
@@ -474,6 +474,16 @@
     <string name="settings_x11_gpu_device_title">Los gráficos de este teléfono</string>
     <string name="settings_x11_gpu_device_reading">Comprobando qué puede hacer este teléfono…</string>
     <string name="settings_x11_gpu_last_run">Última prueba %1$s</string>
+    <string name="settings_x11_gpu_not_tested">Aún sin probar</string>
+    <string name="settings_x11_gpu_changed">El controlador o Android se ha actualizado desde entonces. Repite la prueba para comprobarlo.</string>
+    <string name="settings_x11_gpu_share">Compartir resultado</string>
+    <string name="settings_x11_gpu_froze_title">Es posible que %1$s haya congelado este teléfono</string>
+    <string name="settings_x11_gpu_froze_test_body">El teléfono se reinició durante la prueba. Las apps de Linux solo usan este controlador si lo eliges de nuevo.</string>
+    <string name="settings_x11_gpu_froze_apps_body">El teléfono se reinició con apps de Linux abiertas. Solo usan este controlador si lo eliges de nuevo.</string>
+    <string name="settings_x11_gpu_froze_pill">Pudo congelar este teléfono</string>
+    <string name="settings_x11_gpu_froze_use_title">¿Usar %1$s?</string>
+    <string name="settings_x11_gpu_froze_use_message">Es posible que ya haya congelado este teléfono. Guarda antes tu trabajo. Si se congela otra vez, reinícialo y las apps de Linux volverán al software.</string>
+    <string name="settings_x11_gpu_froze_use">Usar</string>
     <string name="settings_x11_gpu_hint_title">Algunas apps han congelado teléfonos con este chip</string>
     <string name="settings_x11_gpu_hint_body">Con este chip gráfico, las apps que dibujan con el OpenGL del teléfono han congelado el teléfono entero hasta reiniciarlo. Software es la opción segura aquí, y la prueba solo usa esa.</string>
     <string name="settings_x11_gpu_hint_pill">Congeló teléfonos como este</string>
@@ -483,7 +493,10 @@
     <string name="settings_x11_gpu_section_advanced">Avanzado</string>
     <string name="settings_x11_gpu_section_profiles">Dibujar las apps de Linux con</string>
     <string name="settings_x11_gpu_auto_title">Automático</string>
-    <string name="settings_x11_gpu_auto_summary">La mejor opción instalada en este teléfono, ahora %1$s.</string>
+    <string name="settings_x11_gpu_auto_summary">La mejor opción que superó la prueba en este teléfono, ahora %1$s.</string>
+    <string name="settings_x11_gpu_auto_summary_untested">Software hasta que la prueba encuentre una opción mejor para este teléfono.</string>
+    <string name="settings_x11_gpu_auto_summary_carried">Lo que este teléfono ya usaba, ahora %1$s. Haz la prueba para comprobarlo.</string>
+    <string name="settings_x11_gpu_auto_summary_safe">La opción segura para este teléfono, ahora %1$s.</string>
     <string name="settings_x11_gpu_profile_turnip_zink">Controlador Adreno</string>
     <string name="settings_x11_gpu_profile_turnip_zink_summary">El controlador abierto para gráficos Qualcomm. Suele ser el más rápido en estos teléfonos.</string>
     <string name="settings_x11_gpu_profile_virgl">OpenGL del teléfono</string>
@@ -499,6 +512,7 @@
     <string name="settings_x11_gpu_score">Puntuación %1$d</string>
     <string name="settings_x11_gpu_outcome_crashed">No terminó</string>
     <string name="settings_x11_gpu_outcome_timed_out">Tardó demasiado</string>
+    <string name="settings_x11_gpu_outcome_memory">Usó demasiada memoria</string>
     <string name="settings_x11_gpu_outcome_not_accelerated">Se ejecutó sin el chip gráfico</string>
     <string name="settings_x11_gpu_driver_too_old">Necesita un controlador gráfico más nuevo que el de este teléfono</string>
     <string name="settings_x11_gpu_outcome_skipped">No se probó en este chip</string>
@@ -578,6 +592,7 @@
     <string name="settings_x11_gpu_confirm_partial">No se pudieron calcular algunos tamaños.</string>
     <string name="settings_x11_gpu_confirm_note">Primero actualiza los paquetes instalados. Tarda unos 5 minutos.</string>
     <string name="settings_x11_gpu_confirm_windows">Se ejecuta en tu pantalla de inicio: quédate ahí, con la pantalla encendida, hasta que termine.</string>
+    <string name="settings_x11_gpu_confirm_freeze">Un controlador que no sea adecuado para este teléfono puede congelarlo hasta que lo reinicies. Guarda antes tu trabajo.</string>
     <string name="settings_x11_gpu_confirm_run">Empezar</string>
     <string name="permission_x11_display_description">Permite que el servidor de pantalla iniciado desde tu shell muestre su imagen en el launcher.</string>
     <string name="termux_wall_display_stop_title">¿Detener la pantalla?</string>
@@ -3240,7 +3255,6 @@
     <string name="setup_display_benchmark_run">Hacer la prueba</string>
     <string name="setup_display_benchmark_skip">Omitir, usar Auto</string>
     <string name="setup_display_benchmark_done">Listo: el mejor perfil se elige automáticamente.</string>
-    <string name="setup_display_benchmark_failed">La prueba falló. Se usa software.</string>
     <string name="setup_display_done">Listo</string>
     <string name="setup_card_ai_name">IA en el dispositivo</string>
     <string name="setup_card_ai_description">Elige modelos y descárgalos.</string>

@@ -290,6 +290,7 @@ public final class X11LinuxAppRunner {
     @NonNull private final X11ElectronSandboxStore sandboxStore;
     @NonNull private final X11AppSettingsStore appSettings;
     @NonNull private final X11GpuProfileStore profileStore;
+    @NonNull private final GraphicsGuard guard;
     @Nullable private LinuxAppCatalog.LinuxApp pending;
     /** The desktop holding the display, from the moment its script starts until it exits. */
     @Nullable private LinuxAppCatalog.LinuxApp runningSession;
@@ -351,6 +352,7 @@ public final class X11LinuxAppRunner {
         this.sandboxStore = new X11ElectronSandboxStore(this.context);
         this.appSettings = new X11AppSettingsStore(this.context);
         this.profileStore = new X11GpuProfileStore(this.context);
+        this.guard = GraphicsGuard.get(this.context);
     }
 
     /**
@@ -563,11 +565,12 @@ public final class X11LinuxAppRunner {
                 });
             } else if (decision.action == DisplayStartWith.Action.START_COMMAND) {
                 LinuxAppCatalog.LinuxApp command = DisplayStartWith.commandApp(choice.command);
-                GpuChoice gpu = installedEnv(X11GpuProbe.probe(context), profileStore.pick(), false);
+                GpuChoice gpu = guard.inUse(X11GpuProbe.probe(context));
+                GraphicsGuard.Use use = guard.begin(gpu.profile);
                 String script = gpuServerBlock(gpu.server)
                     + script(command, X11DisplayHostController.displayName(),
                         X11AppLaunchEnv.forDisplay(LinuxDisplayBackend.X11, gpu.env));
-                handler.post(() -> runStartCommand(script));
+                handler.post(() -> runStartCommand(script, use));
             }
         });
     }
@@ -576,18 +579,21 @@ public final class X11LinuxAppRunner {
      * Runs the Start with command once. A command that fails within {@link #QUICK_FAIL_MS} is
      * reported; nothing is retried, since the user's command is not D7's Electron crash.
      */
-    private void runStartCommand(@NonNull String script) {
+    private void runStartCommand(@NonNull String script, @Nullable GraphicsGuard.Use use) {
         com.termux.app.sound.LauncherSound.get(context).onNeed();
         long started = android.os.SystemClock.elapsedRealtime();
         Logger.logInfo(LOG_TAG, "Running the display's start command");
         boolean ran = runScript(script, exitCode -> {
             Logger.logInfo(LOG_TAG, "The display's start command exited with " + exitCode);
+            if (use != null) use.ended();
             boolean quick = android.os.SystemClock.elapsedRealtime() - started < QUICK_FAIL_MS;
             if (exitCode != 0 && quick) {
                 notice(context.getString(com.termux.R.string.termux_x11_start_with_failed));
             }
         });
-        if (!ran) notice(context.getString(com.termux.R.string.termux_x11_start_with_failed));
+        if (ran) return;
+        if (use != null) use.ended();
+        notice(context.getString(com.termux.R.string.termux_x11_start_with_failed));
     }
 
     /**
@@ -715,6 +721,7 @@ public final class X11LinuxAppRunner {
             String display = X11DisplayHostController.displayName();
             // The app's own graphics and scale (a desktop has no scale; its graphics are its own pick or the display's).
             GpuChoice gpu = appGraphics(app);
+            GraphicsGuard.Use use = guard.begin(gpu.profile);
             // This launch is X11 Display's (runUnderWayland answered no): kept off Wayland.
             List<String> env = X11AppLaunchEnv.forDisplay(LinuxDisplayBackend.X11, appEnv(app, gpu));
             // Reading the setting and looking for the binary are both file work, so they happen
@@ -745,7 +752,7 @@ public final class X11LinuxAppRunner {
                 if (gpu.fellBack) {
                     notice(context.getString(com.termux.R.string.termux_x11_gpu_pick_missing));
                 }
-                runAndWatch(app, script, noSandbox, display, env, restart);
+                runAndWatch(app, script, noSandbox, display, env, restart, null, null, null, use);
             });
         });
     }
@@ -757,8 +764,9 @@ public final class X11LinuxAppRunner {
     /** The graphics {@code app} is launched with. Worker thread: the probe may build a GL context. */
     @NonNull
     private GpuChoice appGraphics(@NonNull LinuxAppCatalog.LinuxApp app) {
-        return appChoice(X11GpuProbe.probe(context), app, profileStore.pick(),
-            appSettings.gpuProfile(app.id), profileStore.drawsInSoftware(app.id));
+        X11GpuProbe.Result gpu = X11GpuProbe.probe(context);
+        return appChoice(gpu, app, profileStore.pick(), appSettings.gpuProfile(app.id),
+            profileStore.drawsInSoftware(app.id), guard.evidence(gpu));
     }
 
     /**
@@ -769,14 +777,14 @@ public final class X11LinuxAppRunner {
     @NonNull
     static GpuChoice appChoice(@NonNull X11GpuProbe.Result probe, @NonNull LinuxAppCatalog.LinuxApp app,
                                @NonNull String displayPick, @Nullable String ownProfile,
-                               boolean userSoftware) {
+                               boolean userSoftware, @NonNull GraphicsEvidence evidence) {
         boolean container = inContainer(app);
         String pick = X11AppLaunchEnv.gpuPick(app.session, container, displayPick, ownProfile);
         boolean software = X11AppLaunchEnv.drawsInSoftware(app.session, container, userSoftware);
-        GpuChoice choice = installedEnv(probe, pick, software);
+        GpuChoice choice = installedEnv(probe, pick, software, evidence);
         if (!software && !app.session && !X11AppSettings.isGpuProfile(ownProfile)
                 && X11VirglBrokenApps.drawsInSoftware(app.desktopFile, choice.profile)) {
-            return installedEnv(probe, pick, true);
+            return installedEnv(probe, pick, true, evidence);
         }
         return choice;
     }
@@ -908,6 +916,7 @@ public final class X11LinuxAppRunner {
                 return;
             }
             GpuChoice gpu = appGraphics(app);
+            GraphicsGuard.Use use = guard.begin(gpu.profile);
             com.termux.app.wayland.MesaWaylandOverlay.Answer mesa = usesMesaOverlay(gpu.profile)
                 ? com.termux.app.wayland.MesaWaylandOverlay.check() : null;
             List<String> env = waylandAppEnv(waylandDisplay, xDisplay, gpu.profile,
@@ -924,7 +933,7 @@ public final class X11LinuxAppRunner {
                 }
                 runAndWatch(launched, script, noSandbox, display, env, null,
                     pid -> WaylandAppRunner.shared(context).processStarted(app.id, pid), null,
-                    com.termux.app.wayland.LinuxAppTag.app(app.id));
+                    com.termux.app.wayland.LinuxAppTag.app(app.id), use);
             });
         });
     }
@@ -1049,6 +1058,7 @@ public final class X11LinuxAppRunner {
                 return;
             }
             GpuChoice gpu = appGraphics(app);
+            GraphicsGuard.Use use = guard.begin(gpu.profile);
             // The desktop draws at the whole factor at or above its app's Scale (the rail's stop)
             // or the default for the screen's shorter side, and its window shows it scaled down
             // to the stop (WaylandDesktopServer.hostScale).
@@ -1069,6 +1079,7 @@ public final class X11LinuxAppRunner {
                 if (runningSession != null) {
                     Logger.logInfo(LOG_TAG, "Not running " + app.id + ": " + runningSession.id
                         + " is already running");
+                    if (use != null) use.ended();
                     return;
                 }
                 Logger.logInfo(LOG_TAG, "Running " + app.id + " under Wayland Display as a desktop on "
@@ -1081,7 +1092,7 @@ public final class X11LinuxAppRunner {
                 X11AppSettingsStore.sScaleListener = scaleListener;
                 runAndWatch(app, script, false, display, env, null,
                     pid -> WaylandAppRunner.shared(context).processStarted(app.id, pid), null,
-                    com.termux.app.wayland.LinuxAppTag.desktop(number, app.id));
+                    com.termux.app.wayland.LinuxAppTag.desktop(number, app.id), use);
             });
         });
     }
@@ -1135,12 +1146,14 @@ public final class X11LinuxAppRunner {
             @Override
             public void survivorRunning(long token, @NonNull String tag, int pid) {
                 survivorTokens.add(token);
+                guard.survivor(token, true);
                 X11LinuxAppRunner.this.survivorRunning(token, tag);
             }
 
             @Override
             public void survivorExited(long token, @NonNull String tag, int exitCode) {
                 survivorTokens.remove(token);
+                guard.survivor(token, false);
                 if (survivingDesktopToken == null || survivingDesktopToken != token) return;
                 LinuxAppCatalog.LinuxApp app = survivingDesktop;
                 survivingDesktopToken = null;
@@ -1229,7 +1242,7 @@ public final class X11LinuxAppRunner {
             new java.util.HashSet<>(MESA_NOTICED);
         LinuxAppPiecesOffer.onOpen(context, app, display, configuredWindowManager(), facts ->
             xwaylandTells && WaylandAppRunner.xwaylandBinary() == null
-                || graphicsTells && facts.adreno && !graphicsTold.contains(facts.graphicsAddOn)
+                || graphicsTells && facts.driver == X11GpuProbe.Profile.TURNIP_ZINK && !graphicsTold.contains(facts.graphicsAddOn)
                     && facts.graphicsAddOn != com.termux.app.wayland.MesaWaylandOverlay.State.USE
                     && appGraphics(app).profile == X11GpuProbe.Profile.TURNIP_ZINK);
     }
@@ -1428,7 +1441,17 @@ public final class X11LinuxAppRunner {
                       @Nullable String windowManagerRestart,
                       @Nullable java.util.function.IntConsumer onPid,
                       @Nullable ProotDistro.LoginExtras login, @Nullable String hostTag) {
-        new Watch(app, display, env, windowManagerRestart, onPid, login, hostTag).start(script, noSandbox);
+        runAndWatch(app, script, noSandbox, display, env, windowManagerRestart, onPid, login, hostTag, null);
+    }
+
+    /** As above; {@code use} is the graphics driver the app draws with, let go when the app has ended. */
+    private void runAndWatch(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String script, boolean noSandbox,
+                      @NonNull String display, @NonNull List<String> env,
+                      @Nullable String windowManagerRestart,
+                      @Nullable java.util.function.IntConsumer onPid,
+                      @Nullable ProotDistro.LoginExtras login, @Nullable String hostTag,
+                      @Nullable GraphicsGuard.Use use) {
+        new Watch(app, display, env, windowManagerRestart, onPid, login, hostTag, use).start(script, noSandbox);
         if (app.session && windowManagerRestart != null) {
             handler.postDelayed(() -> windowManagerSafetyNet(app, windowManagerRestart),
                 WM_SAFETY_NET_MS);
@@ -1471,6 +1494,8 @@ public final class X11LinuxAppRunner {
         @Nullable private final ProotDistro.LoginExtras login;
         /** Runs the app in the Linux windows host under this tag; null runs it as a task. */
         @Nullable private final String hostTag;
+        /** The graphics driver the app draws with; null for software, and once a retry has it. */
+        @Nullable private GraphicsGuard.Use use;
         private final Runnable timeout = () -> resolve(false);
         private boolean noSandbox;
         private boolean decided;
@@ -1478,7 +1503,9 @@ public final class X11LinuxAppRunner {
         Watch(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String display,
               @NonNull List<String> env, @Nullable String windowManagerRestart,
               @Nullable java.util.function.IntConsumer onPid,
-              @Nullable ProotDistro.LoginExtras login, @Nullable String hostTag) {
+              @Nullable ProotDistro.LoginExtras login, @Nullable String hostTag,
+              @Nullable GraphicsGuard.Use use) {
+            this.use = use;
             this.login = login;
             this.onPid = onPid;
             this.app = app;
@@ -1491,32 +1518,8 @@ public final class X11LinuxAppRunner {
         void start(@NonNull String script, boolean noSandbox) {
             this.noSandbox = noSandbox;
             ScriptExitListener onExit = exitCode -> {
-                if (exitCode == com.termux.app.wayland.WaylandAppRunner.EXIT_HOST_GONE) {
-                    // The host went, and the app with it: nothing about the app to learn or retry.
-                    Logger.logInfo(LOG_TAG, app.id + " ended with the Linux windows host");
-                    if (app.session) onSessionExited(app, exitCode, windowManagerRestart);
-                    decided = true;
-                    handler.removeCallbacks(timeout);
-                    return;
-                }
-                // Said for every app, at info so a release build's logcat has it: 128 + n is the
-                // app ended by signal n (143 SIGTERM, 137 SIGKILL), anything else is its own exit.
-                if (!app.session) Logger.logInfo(LOG_TAG, app.id + " exited with " + exitCode);
-                // A desktop's exit is news whenever it comes, not only inside the window: it is
-                // what says the display is free again and the window manager can come back.
-                if (app.session) onSessionExited(app, exitCode, windowManagerRestart);
-                // A desktop under Wayland Display whose own X server did not come up: said
-                // whenever it comes, since the wait for the server outlasts the quick-fail window.
-                if (app.session && exitCode == WaylandDesktopServer.EXIT_NO_SCREEN) {
-                    noScreen();
-                    return;
-                }
-                // 127 is the shell's "command not found": a flag cannot fix that, so no retry.
-                if (!app.session && exitCode == COMMAND_NOT_FOUND) {
-                    commandMissing();
-                    return;
-                }
-                resolve(isQuickFailure(exitCode));
+                exited(exitCode);
+                endUse();
             };
             boolean started = hostTag != null && runInHost(script, onExit);
             if (!started) started = runScript(script, onExit, onPid);
@@ -1530,7 +1533,42 @@ public final class X11LinuxAppRunner {
             // never simply do nothing: this is the one path that used to end in silence.
             decided = true;
             Logger.logWarn(LOG_TAG, "No shell to run " + app.id + " in; nothing was started");
+            endUse();
             notice(failureNotice(app));
+        }
+
+        private void endUse() {
+            if (use != null) use.ended();
+            use = null;
+        }
+
+        private void exited(int exitCode) {
+            if (exitCode == com.termux.app.wayland.WaylandAppRunner.EXIT_HOST_GONE) {
+                // The host went, and the app with it: nothing about the app to learn or retry.
+                Logger.logInfo(LOG_TAG, app.id + " ended with the Linux windows host");
+                if (app.session) onSessionExited(app, exitCode, windowManagerRestart);
+                decided = true;
+                handler.removeCallbacks(timeout);
+                return;
+            }
+            // Said for every app, at info so a release build's logcat has it: 128 + n is the
+            // app ended by signal n (143 SIGTERM, 137 SIGKILL), anything else is its own exit.
+            if (!app.session) Logger.logInfo(LOG_TAG, app.id + " exited with " + exitCode);
+            // A desktop's exit is news whenever it comes, not only inside the window: it is
+            // what says the display is free again and the window manager can come back.
+            if (app.session) onSessionExited(app, exitCode, windowManagerRestart);
+            // A desktop under Wayland Display whose own X server did not come up: said
+            // whenever it comes, since the wait for the server outlasts the quick-fail window.
+            if (app.session && exitCode == WaylandDesktopServer.EXIT_NO_SCREEN) {
+                noScreen();
+                return;
+            }
+            // 127 is the shell's "command not found": a flag cannot fix that, so no retry.
+            if (!app.session && exitCode == COMMAND_NOT_FOUND) {
+                commandMissing();
+                return;
+            }
+            resolve(isQuickFailure(exitCode));
         }
 
         /**
@@ -1608,7 +1646,9 @@ public final class X11LinuxAppRunner {
                 return;
             }
             Logger.logInfo(LOG_TAG, "Retrying " + app.id + " on the display with --no-sandbox");
-            new Watch(app, display, env, null, onPid, login, hostTag)
+            GraphicsGuard.Use same = use;
+            use = null;
+            new Watch(app, display, env, null, onPid, login, hostTag, same)
                 .start(script(app, display, env, true, null, login), true);
         }
     }
@@ -1688,12 +1728,6 @@ public final class X11LinuxAppRunner {
         return "^([^ ]*/)?" + program.replace(".", "[.]") + "( |$)";
     }
 
-    /** {@link #installedEnv(X11GpuProbe.Result, String, boolean)} on {@link X11GpuProfileStore#AUTO}. */
-    @NonNull
-    static List<String> installedEnv(@NonNull X11GpuProbe.Result gpu) {
-        return installedEnv(gpu, X11GpuProfileStore.AUTO, false).env;
-    }
-
     /**
      * The graphics a launch gets (#162), in this order:
      * <ul>
@@ -1702,34 +1736,31 @@ public final class X11LinuxAppRunner {
      *       {@code env -u GALLIUM_DRIVER} wrapper did by hand.</li>
      *   <li>a picked profile: its exports when it is installed; software otherwise, and
      *       {@link GpuChoice#fellBack} says so, so the user is told.</li>
-     *   <li>{@link X11GpuProfileStore#AUTO}: the probe's ranking, the best installed profile. Software
-     *       reached in the ranking exports nothing, so a phone with no driver installed (or an
-     *       emulator) runs exactly as Mesa would by itself; on a known-freeze GPU software is
-     *       ranked first and exported, so an installed virgl driver is not used there.</li>
+     *   <li>a picked profile that froze this phone since: software, until the user picks it again.</li>
+     *   <li>{@link X11GpuProfileStore#AUTO}: what this phone has shown works
+     *       ({@link GraphicsEvidence#automatic}), else software. Software is exported here, and kept
+     *       off a Vulkan driver in the prefix: left to itself Mesa draws with whatever it finds.</li>
      * </ul>
      * Pure, so the composition is tested.
      */
     @NonNull
     public static GpuChoice installedEnv(@NonNull X11GpuProbe.Result gpu, @NonNull String pick,
-                                         boolean appInSoftware) {
+                                         boolean appInSoftware, @NonNull GraphicsEvidence evidence) {
         X11GpuProbe.Recommendation software = gpu.software();
         if (appInSoftware) return new GpuChoice(software.env, X11GpuProbe.Profile.SOFTWARE, false);
         X11GpuProbe.Profile picked = X11GpuProbe.Profile.of(pick);
-        if (picked != null) {
+        if (picked != null && !evidence.froze.contains(picked.id)) {
             X11GpuProbe.Recommendation r = gpu.find(picked);
             if (r != null && (r.installed || picked == X11GpuProbe.Profile.SOFTWARE)) {
                 return new GpuChoice(r);
             }
             return new GpuChoice(software.env, X11GpuProbe.Profile.SOFTWARE, true);
         }
-        for (X11GpuProbe.Recommendation r : gpu.ranked) {
-            if (!r.installed && r.profile != X11GpuProbe.Profile.SOFTWARE) continue;
-            if (r.profile != X11GpuProbe.Profile.SOFTWARE || gpu.knownFreeze) {
-                return new GpuChoice(r);
-            }
-            return new GpuChoice(java.util.Collections.emptyList(), r.profile, false);
-        }
-        return new GpuChoice(java.util.Collections.emptyList(), null, false);
+        X11GpuProbe.Recommendation automatic = picked == null ? evidence.automatic(gpu) : software;
+        if (automatic.profile != X11GpuProbe.Profile.SOFTWARE || gpu.noVulkanDriver == null) return new GpuChoice(automatic);
+        List<String> env = new java.util.ArrayList<>(automatic.env);
+        env.add(gpu.noVulkanDriver);
+        return new GpuChoice(env, X11GpuProbe.Profile.SOFTWARE, false);
     }
 
     /** Whether {@code env} routes OpenGL through the virgl server ({@code GALLIUM_DRIVER=virpipe}). */

@@ -7,7 +7,6 @@ import com.termux.app.install.InstallScript;
 import com.termux.app.install.PrefixPackageManager;
 import com.termux.app.AppEdition;
 import com.termux.app.wayland.MesaWaylandOverlay;
-import com.termux.app.x11.X11GpuProbe;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -15,8 +14,7 @@ import java.util.regex.Pattern;
 /**
  * Graphics for Linux apps on first setup (Trmx decisions, round 3, and the review rulings of
  * 2026-11-28): right after the bootstrap this install laid down, Termux's
- * {@code mesa} package (with Turnip, {@link X11GpuProbe#TURNIP_PACKAGE}, on a phone with an Adreno
- * GPU: {@code mesa} does not pull it in, and without it the graphics pick falls back to software)
+ * {@code mesa} package (no driver for the phone's graphics chip: those come with the graphics test)
  * and tlstore's {@code mesa-wayland-egl} add-on are installed so that they work together
  * ({@link MesaWaylandOverlay}'s rule), in the background and never in the launcher's way.
  * It is a first-setup step only: an existing install (an app update) is never armed, and once the
@@ -38,13 +36,6 @@ public final class MesaFirstSetup {
 
     /** How long apt waits for another holder of the package lock (the wizard's, the user's pkg). */
     static final int LOCK_WAIT_SECONDS = InstallScript.LOCK_WAIT_SECONDS;
-
-    /**
-     * Sets {@code $turnip} to Turnip's package on a phone with an Adreno GPU, else to nothing, so an
-     * unquoted {@code $turnip} adds it to an install or leaves the install as it was.
-     */
-    static final String TURNIP_LINE = "turnip=; if [ -e " + X11GpuProbe.KGSL_DEVICE + " ]; then turnip="
-        + X11GpuProbe.TURNIP_PACKAGE + "; fi\n";
 
     /** The add-on tlstore installs once Mesa is in. */
     static final String ADD_ON = MesaWaylandOverlay.ITEM_ID;
@@ -114,12 +105,11 @@ public final class MesaFirstSetup {
     /**
      * The install, run by the install screen's runner (the install script's package route): it
      * first repairs a dpkg an earlier try left half-done, then on apt adds {@code x11-repo}
-     * (Termux's main repository carries {@code mesa} and Turnip; the step stays for older prefixes),
+     * (Termux's main repository carries {@code mesa}; the step stays for older prefixes),
      * updates and upgrades and installs, every apt step waiting up to {@link #LOCK_WAIT_SECONDS}
      * for the lock; on pacman (told apart by {@link PrefixPackageManager#SHELL_PACMAN_TEST}) it
-     * upgrades and installs, the runner's {@code pacman} waiting for the lock, Turnip along with
-     * Mesa where the phone has an Adreno GPU ({@link #TURNIP_LINE}). Then tlstore installs the
-     * add-on. It calls {@code command pkg}: the runner's own {@code pkg} takes a new package's
+     * upgrades and installs, the runner's {@code pacman} waiting for the lock. Then tlstore
+     * installs the add-on. It calls {@code command pkg}: the runner's own {@code pkg} takes a new package's
      * config files as shipped, and this keeps the user's.
      */
     @NonNull
@@ -130,13 +120,12 @@ public final class MesaFirstSetup {
             + " && command pkg update"
             + " && " + InstallScript.carryOnIfFails("command pkg upgrade -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES)
             + " && " + InstallScript.sayWhichIfFails("command pkg install -y " + lock + " "
-                + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip", "mesa${turnip:+ $turnip}");
+                + InstallScript.KEEP_CONFIG_FILES + " mesa", "mesa");
         String pacman = InstallScript.carryOnIfFails("pacman -Syu --noconfirm")
-            + " && " + InstallScript.sayWhichIfFails("pacman -S --noconfirm --needed mesa $turnip", "mesa${turnip:+ $turnip}");
+            + " && " + InstallScript.sayWhichIfFails("pacman -S --noconfirm --needed mesa", "mesa");
         // The add-on comes from the store, which does not need the package manager: it is tried
         // whatever the package steps did, and the run still fails when they did.
-        return TURNIP_LINE
-            + "tl_rc=0; if " + PrefixPackageManager.SHELL_PACMAN_TEST + "; then " + pacman
+        return "tl_rc=0; if " + PrefixPackageManager.SHELL_PACMAN_TEST + "; then " + pacman
             + "; else " + apt + "; fi || tl_rc=1\n"
             + "if " + InstallScript.installedTest("mesa") + " && " + InstallScript.addOnMayInstallTest(ADD_ON)
                 + "; then tlstore install " + ADD_ON + " || tl_rc=1; fi\n"

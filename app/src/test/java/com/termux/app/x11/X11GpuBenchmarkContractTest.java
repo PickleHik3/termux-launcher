@@ -41,7 +41,7 @@ public class X11GpuBenchmarkContractTest {
         script = new String(Files.readAllBytes(asset.toPath()), StandardCharsets.UTF_8);
         Matcher m = Pattern.compile("(?ms)^write_results\\(\\) \\{\\n.*?^\\}\\n").matcher(script);
         assertTrue("the script has write_results", m.find());
-        writeResults = m.group();
+        writeResults = m.group() + "way_versions() { echo \"$1-package=1\"; }\n";
     }
 
     /** Runs {@code body} after the script's own preamble: the arrays declared, the table eval'd. */
@@ -334,32 +334,54 @@ public class X11GpuBenchmarkContractTest {
     @Test
     public void theTableSaysWhereLinuxAppsOpen() throws Exception {
         X11GpuProbe.Result gpu = adreno();
-        assertTrue(gpu.toTable(true).contains("\nROUTE=windows\n"));
+        assertTrue(gpu.toTable(true, null).contains("\nROUTE=windows\n"));
         assertTrue(gpu.toTable().contains("\nROUTE=single-screen\n"));
         assertTrue("the script tests in a window only for Windows",
             function("windowed_pass").contains("[ \"$ROUTE\" = windows ] || return 0"));
     }
 
-    /**
-     * The winner rule: the fastest off-screen way at least twice software, unless it failed in a
-     * window when Linux apps open in Windows; with no window data the off-screen rule alone.
-     */
+    /** The way the script keeps, and the one the launcher's Automatic takes, from the same results file. */
+    private String winner(boolean windows, String... rows) throws Exception {
+        String results = "software\tok\t15\tllvmpipe\tok\t9\tllvmpipe\tok\t11\tllvmpipe\n" + String.join("\n", rows) + "\n";
+        X11GpuProbe.Inputs in = new X11GpuProbe.Inputs();
+        in.kgsl = true;
+        in.vulkanVendor = "adreno";
+        in.mesaDri = true;
+        in.virglServer = true;
+        in.icdFiles = Arrays.asList("freedreno_icd.aarch64.json", "wrapper_icd.aarch64.json");
+        String launcher = new GraphicsEvidence(X11GpuProfileStore.Results.parse(results, 1L), windows, null, 0L,
+            java.util.Collections.emptySet()).automatic(X11GpuProbe.evaluate(in)).profile.id;
+        String script = run("declare -A SCORES\nROUTE=" + (windows ? "windows" : "single-screen") + "\n"
+            + "RESULTS_FILE=$1/results.tsv\nprintf '%s' '" + results + "' > \"$RESULTS_FILE\"\n"
+            + function("pick_winner") + "pick_winner; echo \"$WINNER\"\n").trim();
+        assertEquals("the script and the launcher choose alike", launcher, script);
+        return script;
+    }
+
+    /** Steady frames at the screen's rate first, then speed; never a way that did not pass where apps open. */
     @Test
-    public void aWayThatFailsInAWindowCannotWin() throws Exception {
-        String prelude = "declare -A SCORES STATUSES ROUTE_FAIL\n"
-            + "AVAILABLE=(turnip-zink virgl vulkan-wrapper)\n"
-            + "BASE=15\n"
-            + "STATUSES[turnip-zink]=ok; SCORES[turnip-zink]=192\n"
-            + "STATUSES[virgl]=ok; SCORES[virgl]=180\n"
-            + "STATUSES[vulkan-wrapper]=crashed; SCORES[vulkan-wrapper]=0\n"
-            + function("pick_winner") + function("window_fails");
-        assertEquals("turnip-zink 192\n", run(prelude + "pick_winner; echo \"$WINNER $WINNER_SCORE\"\n"));
-        assertEquals("virgl 180\n", run(prelude
-            + "ROUTE_FAIL[turnip-zink]=$(window_fails crashed 0 9 '' 0 11)\n"
-            + "pick_winner; echo \"$WINNER $WINNER_SCORE\"\n"));
-        assertEquals("software 15\n", run(prelude
-            + "ROUTE_FAIL[turnip-zink]=1; ROUTE_FAIL[virgl]=1\n"
-            + "pick_winner; echo \"$WINNER $WINNER_SCORE\"\n"));
+    public void theScriptAndAutomaticChooseTheSameWay() throws Exception {
+        String at120 = "phone\tacme/one/one:14/AB\t120\t1";
+        assertEquals("both keep up: the launcher's order, not the higher score", "turnip-zink",
+            winner(false, "turnip-zink\tok\t130\tz", "virgl\tok\t400\tv", at120));
+        assertEquals("only one keeps up", "virgl",
+            winner(false, "turnip-zink\tok\t100\tz", "virgl\tok\t125\tv", at120));
+        assertEquals("none keeps up: the fastest", "virgl",
+            winner(false, "turnip-zink\tok\t60\tz", "virgl\tok\t90\tv", at120));
+        assertEquals("in windows the score there counts", "virgl", winner(true,
+            "turnip-zink\tok\t300\tz\tok\t70\tz\tok\t90\tz", "virgl\tok\t200\tv\tok\t125\tv\tok\t90\tv", at120));
+        assertEquals("in step with the screen comes first", "virgl", winner(true,
+            "turnip-zink\tok\t300\tz\tok\t160\tz\tok\t90\tz", "virgl\tok\t200\tv\tok\t80\tv\tok\t90\tv", at120, "battery\tvirgl\tproven"));
+        assertEquals("failing in a window rules it out", "virgl", winner(true,
+            "turnip-zink\tok\t300\tz\tcrashed\t0\t\t\t0\t", "virgl\tok\t200\tv\tok\t80\tv\tok\t90\tv", at120, "battery\tturnip-zink\tproven"));
+        assertEquals("nor an X11 window's timeout", "software", winner(true,
+            "turnip-zink\tok\t300\tz\tok\t160\tz\ttimed-out\t0\t", at120));
+        assertEquals("not twice software", "software", winner(false, "turnip-zink\tok\t29\tz", "virgl\ttoo-much-memory\t0\t", at120));
+        assertEquals("a file with no refresh rate: the fastest", "virgl", winner(false, "turnip-zink\tok\t130\tz", "virgl\tok\t400\tv"));
+    }
+
+    @Test
+    public void aWayThatFailsInAWindowIsNotCheckedForBattery() throws Exception {
         // window_fails: native and, where compared, X11 must each finish at twice software.
         assertEquals("0\n0\n1\n1\n1\n1\n", run(function("window_fails")
             + "window_fails ok 160 9 ok 400 11\n"
@@ -368,6 +390,58 @@ public class X11GpuBenchmarkContractTest {
             + "window_fails 'not accelerated' 30 9 ok 400 11\n"
             + "window_fails ok 160 9 'timed out' 0 11\n"
             + "window_fails ok 160 9 ok 21 11\n"));
+    }
+
+    // ---- a way that freezes the phone, or fills its memory ----
+
+    /** The script's {@code run_test} on {@code program}, with what the phone's table adds. */
+    private String runTest(String way, String program, String after) throws Exception {
+        String table = adreno().toTable(false, new X11GpuProbe.TestPhone(41, "acme/one/one:14/AB", 120,
+            java.util.Collections.singleton("virgl"), X11GpuProbe.Profile.SOFTWARE, ""));
+        return run("declare -A PKGS ENV HELPER WHY SKIP\n" + table
+            + "TMPDIR=$1; OUT_DIR=$1/conf; TRY_NOTE=$OUT_DIR/x11-gpu-trying; LOG=$1/log; TEST_TIMEOUT=20; VIRGL_PID=; CLIENT_OUT=; MEM_ALL=0\n"
+            + "TEST_CMD=\"" + program + "\"\nstop_virgl() { :; }\n"
+            + function("try_begins") + function("try_ended") + function("read_free") + function("too_much_memory")
+            + function("client_ends") + function("stop_client_program") + function("drop_client_output")
+            + function("classify") + function("run_test")
+            + "run_test " + way + " A=b -\necho \"$STATUS\"\n" + after);
+    }
+
+    @Test
+    public void theWayBeingTriedIsOnDiskForTheLauncherWhileItRuns() throws Exception {
+        String output = runTest("turnip-zink", "cat $1/conf/x11-gpu-trying", "cat \"$LOG\" | grep acme\n"
+            + "[ -e \"$TRY_NOTE\" ] || echo gone\n");
+        String[] lines = output.split("\n");
+        GraphicsTryNote note = GraphicsTryNote.parse(lines[1]);
+        assertNotNull(output, note);
+        assertEquals(java.util.Collections.singleton("turnip-zink"), note.profiles);
+        assertEquals(GraphicsTryNote.Meaning.FROZE, note.meaning(42, 0, "acme/one/one:14/AB", false));
+        assertEquals("gone", lines[2]);
+        assertTrue("software is the safe way: nothing to note",
+            runTest("software", "ls $1", "").startsWith("crashed\n"));
+    }
+
+    @Test
+    public void aWayThatFrozeThePhoneIsNotTriedAgain() throws Exception {
+        String table = adreno().toTable(false, new X11GpuProbe.TestPhone(41, "x", 120,
+            java.util.Collections.singleton("virgl"), null, ""));
+        assertEquals("it froze this phone|\n", run("declare -A PKGS ENV HELPER WHY SKIP\n" + table
+            + "echo \"${SKIP[virgl]:-}|${SKIP[turnip-zink]:-}\"\n"));
+    }
+
+    @Test
+    public void aTestThatTakesTheMemoryIsStopped() throws Exception {
+        String output = run(function("too_much_memory")
+            + "t() { too_much_memory $1 $2 8000000 && echo stop || echo go; }\n"
+            + "t 3000000 3900000\nt 2800000 3900000\nt 390000 700000\nt 390000 600000\nt 100 0\n");
+        assertEquals("go\nstop\nstop\ngo\ngo\n", output);
+        String stopped = run("TMPDIR=$1; MEM_START=1; MEM_ALL=1; CLIENT_OUT=$1/out\n"
+            + "read_free() { MEM_FREE=0; }\ntoo_much_memory() { return 0; }\n"
+            + function("client_ends") + function("stop_client_program") + function("drop_client_output") + function("classify")
+            + "timeout 30 sleep 30 > \"$CLIENT_OUT\" & CLIENT_PID=$!\npid=$CLIENT_PID\n"
+            + "client_ends; classify virgl \"$CLIENT_RC\" \"$CLIENT_TEXT\"; echo \"$STATUS\"\n"
+            + "kill -0 $pid 2>/dev/null || echo ended\n");
+        assertEquals("too much memory\nended\n", stopped);
     }
 
     /** The windowed columns write_results adds read back through the store's parser. */
@@ -390,6 +464,7 @@ public class X11GpuBenchmarkContractTest {
             + "cat \"$RESULTS_FILE\"\n");
         X11GpuProfileStore.Results results = X11GpuProfileStore.Results.parse(output, 1L);
         assertNotNull(output, results);
+        assertEquals("the versions tested are kept with them", "turnip-zink-package=1", results.versions("turnip-zink"));
         X11GpuProfileStore.Score turnip = results.get("turnip-zink");
         assertEquals(192, turnip.score);
         assertEquals(160, turnip.window.score);

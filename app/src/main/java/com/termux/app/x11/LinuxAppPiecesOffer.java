@@ -92,7 +92,7 @@ final class LinuxAppPiecesOffer {
             file -> new File(prefix, file).exists());
 
         boolean distro = app.container.kind == ProotDistro.Container.Kind.DISTRO;
-        List<String> used = used(LinuxAppsNeeds.wanted(facts.edition, display, facts.adreno), display,
+        List<String> used = used(LinuxAppsNeeds.wanted(facts.edition, display, facts.driver), display,
             app.session, distro, windowManager,
             LauncherSound.get(context).status() != LauncherSound.Status.OFF);
         for (String name : own) if (!used.contains(name)) used.add(name);
@@ -147,7 +147,7 @@ final class LinuxAppPiecesOffer {
             || !windowManager.trim().startsWith(GuiAppsSetup.WINDOW_MANAGER_PACKAGE)) {
             used.remove(GuiAppsSetup.WINDOW_MANAGER_PACKAGE);
         }
-        if (distro) used.removeAll(LinuxAppsNeeds.graphicsPackages(AppEdition.TERMUX, true));
+        if (distro) used.removeAll(LinuxAppsNeeds.graphicsPackages(AppEdition.TERMUX, X11GpuProbe.Profile.TURNIP_ZINK));
         if (!sound) used.remove(GuiAppsSetup.AUDIO_PACKAGE);
         return used;
     }
