@@ -123,7 +123,6 @@ public final class LauncherCategoryReviewStore {
         for (Move move : accepted) if (list.fromSlug(move.toSlug) != null) standing.add(move);
         apply(LauncherCategoryFile.defaultFile(), standing);
         clear();
-        LauncherAppDataProvider.getInstance(context).invalidate();
     }
 
     /**
@@ -133,7 +132,6 @@ public final class LauncherCategoryReviewStore {
     @WorkerThread
     public void file(@NonNull List<Move> accepted) throws IOException {
         apply(LauncherCategoryFile.defaultFile(), accepted);
-        LauncherAppDataProvider.getInstance(context).invalidate();
     }
 
     static void apply(@NonNull File file, @NonNull List<Move> accepted) throws IOException {

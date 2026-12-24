@@ -17,6 +17,7 @@ import android.os.Build;
 
 import com.termux.app.launcher.model.LauncherAppEntry;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -46,6 +47,10 @@ public class LauncherAppDataProviderPackageChangeTest {
         context = RuntimeEnvironment.getApplication();
         packages = shadowOf(context.getPackageManager());
         LauncherAppDataProvider.resetForTest();
+    }
+
+    @After public void tearDown() {
+        LauncherCategoryListStore.resetForTests();
     }
 
     @Test public void anAppInstalledAfterTheLoadIsListedOnceThePackageChangeIsRefreshed() {
@@ -93,6 +98,20 @@ public class LauncherAppDataProviderPackageChangeTest {
 
         assertNull("sanity: it left the list", onlyEntryFor(gone, provider.getAllApps()));
         assertEquals(1, told[0]);
+    }
+
+    /** Pins read the list as it is: one emptied by a category change drew a Dock without them. */
+    @Test public void aCategoryChangeKeepsTheListForThePins() throws Exception {
+        String held = "com.example.held";
+        installLauncherApp(held, held + ".Main");
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        LauncherAppEntry pinned = onlyEntryFor(held, provider.getAllAppsBlocking());
+
+        new LauncherCategoryEdits(context, new LauncherCategoryListStore(context),
+            new LauncherCategoryOrderStore(context), new LauncherCategoryOverrideStore(context))
+            .delete("games", provider.getAllApps());
+
+        assertNotNull(provider.findByRef(pinned.appRef));
     }
 
     /** Artwork picked for the old Display size has too few pixels, though the store's cap did not rise. */

@@ -26,6 +26,7 @@ APP_CONTRACTS=(
     com.termux.app.place.layout.LayoutSourceRulesTest
     com.termux.app.chrome.OverlayExitStatedTest
     com.termux.app.chrome.TrmxBackOrderSourceTest
+    com.termux.app.TermuxActivityOnlyShrinksTest
     com.termux.app.look.OneLookSourceTest
     com.termux.app.activities.SettingsDoorSourceTest
     com.termux.app.wall.WallDisplaySeamSourceTest

@@ -99,7 +99,8 @@ the phone: it plays a gesture scenario (`scripts/perf-scenarios/pong.txt` by def
 and back, scroll the terminal) through `adb input` and reads `gfxinfo`. The jank figure is the
 missed-deadline count; the percentiles overlap in the pipeline, so compare them between runs, not
 against 11.1 ms. A scenario's coordinates match one layout: re-measure them from a screenshot when
-the layout or device changes, and add a scenario file for any gesture a change touches.
+the layout or device changes, and add a scenario file for any gesture a change touches. Put `lands`
+after each slide in it: a swipe that moved nothing still gives numbers, and `lands` fails the run.
 
 #### Heavy mix round
 

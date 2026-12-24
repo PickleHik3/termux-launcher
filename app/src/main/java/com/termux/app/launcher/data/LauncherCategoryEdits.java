@@ -86,7 +86,6 @@ public final class LauncherCategoryEdits {
         if (stored.remove(slug)) order.write(stored);
         overrides.clearCategory(slug);
         dropSection(LauncherCategoryFile.defaultFile(), slug, before);
-        LauncherAppDataProvider.getInstance(context).invalidate();
         return were;
     }
 
@@ -110,7 +109,6 @@ public final class LauncherCategoryEdits {
         }
         List<String> stored = order.read();
         if (!stored.isEmpty() && stored.retainAll(applied.list.slugs())) order.write(stored);
-        LauncherAppDataProvider.getInstance(context).invalidate();
     }
 
     /** Moves the lines of every section naming {@code from} into the section for {@code to}. */

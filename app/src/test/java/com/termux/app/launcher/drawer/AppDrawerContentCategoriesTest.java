@@ -62,7 +62,7 @@ public class AppDrawerContentCategoriesTest {
     }
 
     /**
-     * A finished category sort invalidates the catalogue (pong, 2026-11-11): the drawer opened
+     * The catalogue can be empty for a moment (pong, 2026-11-11): the drawer opened
      * while it reloads keeps the icons it had instead of flashing "Nothing here yet".
      */
     @Test public void aReloadingCatalogueKeepsTheIconsAndNeverShowsTheEmptyState() {
