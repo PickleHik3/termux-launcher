@@ -4,6 +4,7 @@
     <string name="home_hold_menu_description">Меню главного экрана</string>
     <string name="home_hold_menu_edit">Изменить</string>
     <string name="home_hold_menu_add_widget">Виджеты</string>
+    <string name="home_hold_menu_unlock">Открепить</string>
     <string name="home_hold_menu_float_terminal">Плавающий терминал</string>
     <string name="home_hold_menu_wallpaper">Обои</string>
     <string name="home_hold_menu_settings">Настройки</string>

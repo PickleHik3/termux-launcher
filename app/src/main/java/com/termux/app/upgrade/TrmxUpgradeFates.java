@@ -196,6 +196,7 @@ public final class TrmxUpgradeFates {
         // Settings by place (round 3): the AI page is Trmx's own; monochrome icons and the
         // keyboard choice carry, as their keys always did.
         m.put(SettingDeclarations.HOME_AI_PAGE.id, Fate.CARRY);
+        m.put(SettingDeclarations.HOME_LOCK_LAYOUT.id, Fate.CARRY);
         m.put(SettingDeclarations.HOME_MONOCHROME_ICONS.id, Fate.CARRY);
         m.put(com.termux.app.settings.InputMethodAdapter.ID, Fate.CARRY);
         // Rows that retire in Trmx (#453's list).

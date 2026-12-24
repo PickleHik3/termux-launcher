@@ -571,6 +571,16 @@ public final class SettingDeclarations {
         .saidAs("where is the assistant", "add the AI page", "I want to chat with the assistant",
             "remove the assistant page").notOffered();
 
+    /** Home's icons, widgets and pages stay as they are placed until this is off again. */
+    @NonNull
+    public static final SettingDeclaration HOME_LOCK_LAYOUT = SettingDeclaration.bool(
+        "home.lock_layout", SettingDeclaration.Store.APP_PREFERENCES,
+        "app_launcher_home_layout_locked", false, SettingRefresh.RESTYLE).described(
+        "Lock Home layout",
+        "Stops icons and widgets from being moved by accident. Taps still open them.")
+        .saidAs("unlock Home", "I can't move the icons on Home", "Home is locked",
+            "stop my icons from moving by accident");
+
     // ---- Home's icons and labels (Settings › Home; the Home card holds Labels too) ----
 
     /** Whether Home's icons and folders carry their names (the Home card's Labels). */
@@ -1052,7 +1062,7 @@ public final class SettingDeclarations {
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
             TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_RAIL_SIZE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_STATUS_PLACE, DOCK_HINTS, DOCK_NAMES, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
-            HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
+            HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_LOCK_LAYOUT, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_FRAME_SINGLE_PANE, WINDOWS_FRAME_SINGLE_DISPLAY, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
             WORKSPACES_PLACE,
             DOCK_CLOCK_FACE,

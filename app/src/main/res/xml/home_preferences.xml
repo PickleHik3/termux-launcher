@@ -77,7 +77,7 @@
             app:persistent="false"
             app:title="@string/settings_home_edit_pages_title"
             app:summary="@string/settings_home_edit_pages_summary" />
-        <!-- The Home sheet's Lock and Unlock write the same key. -->
+        <!-- Settings › Home's Lock Home layout and the Home menu's Unlock Home write the same key. -->
         <SwitchPreferenceCompat
             app:key="app_launcher_home_layout_locked"
             app:title="@string/settings_home_layout_locked_title"

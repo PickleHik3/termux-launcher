@@ -783,25 +783,33 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * Settings › Home › Lock Home layout, and the Home sheet's Lock and Unlock. Locking while the
-     * widgets are being edited closes the edit as its tick would.
+     * Settings › Home › Lock Home layout. Locking while the widgets are being edited closes the
+     * edit as its tick would; told again that it is locked, nothing changes (every restyle says so).
      */
     public void setLayoutLocked(boolean locked) {
+        boolean locking = locked && !layoutLocked;
         layoutLocked = locked;
-        if (locked && pane.widgetEditActive()) commitEditSession();
+        if (locking && pane.widgetEditActive()) commitEditSession();
     }
 
     public boolean isLayoutLocked() {
         return layoutLocked;
     }
 
+    /** Unlocks the layout from Home itself (its menu, a pin's Unlock and add), and saves it so. */
+    public void unlockLayout() {
+        setLayoutLocked(false);
+        com.termux.app.launcher.home.HomeSettings.setLayoutLocked(pane.getContext(), false);
+    }
+
     /**
      * Whether {@code edit} is refused because the layout is locked; a refusal says so on the page,
-     * with the way to unlock.
+     * with the way to unlock: Home's menu, or Settings from edit mode, where a hold opens no menu.
      */
     public boolean refusedWhileLocked(@NonNull HomeLayoutLock.Edit edit) {
         if (HomeLayoutLock.allows(layoutLocked, edit)) return false;
-        pane.showNotice(pane.getContext().getString(R.string.home_layout_locked_refusal));
+        pane.showNotice(pane.getContext().getString(editModeVisit
+            ? R.string.home_layout_locked_refusal_editing : R.string.home_layout_locked_refusal));
         return true;
     }
 
@@ -1288,10 +1296,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
         @Override public boolean layoutLocked() { return layoutLocked; }
 
-        @Override public void unlockLayout() {
-            setLayoutLocked(false);
-            com.termux.app.launcher.home.HomeSettings.setLayoutLocked(pane.getContext(), false);
-        }
+        @Override public void unlockLayout() { WidgetPaneController.this.unlockLayout(); }
 
         @Override public void notice(@Nullable String text) {
             if (text != null && !text.isEmpty()) pane.showNotice(text);

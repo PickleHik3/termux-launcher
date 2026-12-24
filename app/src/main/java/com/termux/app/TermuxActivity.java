@@ -1013,6 +1013,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void restyle(boolean recreate) {
+            // Home's own rows (its lock, labels, folders) are read here and as the launcher starts.
+            applyHomeSettings();
             reloadActivityStyling(recreate);
         }
 
@@ -13765,7 +13767,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mHomeHoldMenu = new com.termux.app.launcher.home.HomeHoldMenuView(this,
                 () -> new ControlBarHost().cornerRadiusPx(), this::onHomeHoldMenuRow);
         }
-        mHomeHoldMenu.show(root, rawX, rawY);
+        mHomeHoldMenu.show(root, rawX, rawY,
+            mWidgetPaneController != null && mWidgetPaneController.isLayoutLocked());
     }
 
     /**
@@ -13813,6 +13816,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // the palette's Add widget open it: a picked widget lands on that page.
             @Override public void addWidget() {
                 if (mWidgetPaneController != null) mWidgetPaneController.openPicker();
+            }
+
+            @Override public void unlockLayout() {
+                if (mWidgetPaneController != null) mWidgetPaneController.unlockLayout();
             }
 
             // Edit mode with the wallpaper selected: its card is the picker (one edit mode).

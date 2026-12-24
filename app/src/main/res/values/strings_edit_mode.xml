@@ -6,6 +6,7 @@
     <string name="home_hold_menu_description">Home menu</string>
     <string name="home_hold_menu_edit">Edit</string>
     <string name="home_hold_menu_add_widget">Widgets</string>
+    <string name="home_hold_menu_unlock">Unlock Home</string>
     <string name="home_hold_menu_float_terminal">Float terminal</string>
     <string name="home_hold_menu_wallpaper">Wallpaper</string>
     <string name="home_hold_menu_settings">Settings</string>

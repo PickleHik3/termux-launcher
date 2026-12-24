@@ -367,15 +367,19 @@ public class WidgetEditModeThingsTest {
         Fixture fixture = new Fixture();
         fixture.put(1, new WidgetCellRect(0, 0, 1, 1));
         fixture.renderAndLayout();
+        com.termux.app.launcher.home.HomeSettings.setLayoutLocked(fixture.activity, true);
         fixture.controller.setLayoutLocked(true);
         EditJournal journal = fixture.open();
         fixture.select(1);
-        String locked = fixture.activity.getString(com.termux.R.string.home_layout_locked_refusal);
+        // A hold opens no menu in edit mode, so the notice names Settings there.
+        String locked = fixture.activity.getString(com.termux.R.string.home_layout_locked_refusal_editing);
 
         Thing thing = fixture.provider().find(ThingIds.widget(1));
         Rect from = fixture.screenBounds(new WidgetCellRect(0, 0, 1, 1));
         assertFalse("no move", fixture.provider().beginMove(thing, from.centerX(), from.centerY()));
         assertEquals("the lock says so", locked, fixture.noticeText());
+        fixture.controller.setLayoutLocked(true);
+        assertTrue("told again that it is locked, the widget stays selected", fixture.pane.widgetEditActive());
         assertFalse("no size", fixture.provider().beginSize(
             new ThingProvider.Handle(thing.id, WidgetEditPolicy.Handle.RIGHT.name()), from.right, from.centerY()));
         View head = fixture.provider().card(thing).build(fixture.activity, thing);
@@ -384,6 +388,11 @@ public class WidgetEditModeThingsTest {
         assertNotNull("the widget stays", fixture.repository.get(1));
         assertEquals(new WidgetCellRect(0, 0, 1, 1), fixture.repository.get(1).cell);
         assertEquals(0, journal.size());
+
+        fixture.controller.unlockLayout();
+        assertTrue("unlocked, it moves", fixture.provider().beginMove(thing, from.centerX(), from.centerY()));
+        assertFalse("and stays unlocked at the next start",
+            com.termux.app.launcher.home.HomeSettings.isLayoutLocked(fixture.activity));
     }
 
     @Test public void aHoldOnAWidgetEditsItInPlace() {

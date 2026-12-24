@@ -21,6 +21,7 @@ import com.termux.app.window.WindowLayer;
 import com.termux.app.window.WindowLayers;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -54,6 +55,8 @@ public final class HomeHoldMenuView extends FrameLayout {
     @NonNull private final int[] mInsets;
     private final float mDensity;
     @NonNull private final List<TextView> mRows = new ArrayList<>();
+    /** The rows on the card now; none before the first opening. */
+    @NonNull private List<HomeHoldMenu.Row> mShown = Collections.emptyList();
 
     @SuppressLint("ClickableViewAccessibility")
     public HomeHoldMenuView(@NonNull Context context, @NonNull Style style,
@@ -68,17 +71,6 @@ public final class HomeHoldMenuView extends FrameLayout {
         mCard.setClickable(true);
         mInsets = PhysicalSurfaceViews.dress(mCard, mSpec, style.cornerRadiusPx(),
             px(PhysicalSurface.Menu.PAD_DP));
-        boolean first = true;
-        for (HomeHoldMenu.Row row : HomeHoldMenu.rows()) {
-            if (!first && HomeHoldMenu.startsGroup(row)) {
-                mCard.addView(PhysicalSurfaceViews.divider(context, mSpec));
-            }
-            TextView view = row(context, row);
-            mRows.add(view);
-            mCard.addView(view, PhysicalSurfaceViews.menuRowParams(context,
-                first || HomeHoldMenu.startsGroup(row)));
-            first = false;
-        }
         addView(mCard, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
         setContentDescription(context.getString(R.string.home_hold_menu_description));
@@ -89,6 +81,26 @@ public final class HomeHoldMenuView extends FrameLayout {
             return true;
         });
         setOnClickListener(v -> close());
+    }
+
+    /** Puts {@code rows} on the card; nothing to do when they are the ones on it. */
+    private void fill(@NonNull List<HomeHoldMenu.Row> rows) {
+        if (rows.equals(mShown)) return;
+        mShown = rows;
+        mRows.clear();
+        mCard.removeAllViews();
+        Context context = getContext();
+        boolean first = true;
+        for (HomeHoldMenu.Row row : rows) {
+            if (!first && HomeHoldMenu.startsGroup(row)) {
+                mCard.addView(PhysicalSurfaceViews.divider(context, mSpec));
+            }
+            TextView view = row(context, row);
+            mRows.add(view);
+            mCard.addView(view, PhysicalSurfaceViews.menuRowParams(context,
+                first || HomeHoldMenu.startsGroup(row)));
+            first = false;
+        }
     }
 
     @NonNull
@@ -106,6 +118,7 @@ public final class HomeHoldMenuView extends FrameLayout {
         switch (row) {
             case EDIT: return R.string.home_hold_menu_edit;
             case ADD_WIDGET: return R.string.home_hold_menu_add_widget;
+            case UNLOCK_LAYOUT: return R.string.home_hold_menu_unlock;
             case FLOAT_TERMINAL: return R.string.home_hold_menu_float_terminal;
             case WALLPAPER: return R.string.home_hold_menu_wallpaper;
             default: return R.string.home_hold_menu_settings;
@@ -116,6 +129,7 @@ public final class HomeHoldMenuView extends FrameLayout {
         switch (row) {
             case EDIT: return R.drawable.ic_symbol_palette;
             case ADD_WIDGET: return R.drawable.ic_home_menu_add_widget;
+            case UNLOCK_LAYOUT: return R.drawable.ic_home_menu_unlock;
             case FLOAT_TERMINAL: return R.drawable.ic_home_menu_terminal;
             case WALLPAPER: return R.drawable.ic_home_menu_wallpaper;
             default: return R.drawable.ic_home_menu_settings;
@@ -124,12 +138,14 @@ public final class HomeHoldMenuView extends FrameLayout {
 
     /**
      * Opens the card in the SHEETS layer of {@code root}'s window, its corner at the press
-     * ({@code rawX}, {@code rawY}, screen pixels). False when there is no sheets layer.
+     * ({@code rawX}, {@code rawY}, screen pixels), with the rows for a Home whose layout is
+     * {@code locked} or not. False when there is no sheets layer.
      */
-    public boolean show(@NonNull View root, float rawX, float rawY) {
+    public boolean show(@NonNull View root, float rawX, float rawY, boolean locked) {
         ViewGroup host = getParent() instanceof ViewGroup ? (ViewGroup) getParent()
             : WindowLayers.host(id -> root.getRootView().findViewById(id), WindowLayer.SHEETS);
         if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return false;
+        fill(HomeHoldMenu.rows(locked));
         int[] at = new int[2];
         host.getLocationOnScreen(at);
         // Dressed at each opening: the bar's corners may have changed since the last.

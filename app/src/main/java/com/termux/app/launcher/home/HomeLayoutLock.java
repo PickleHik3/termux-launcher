@@ -5,8 +5,9 @@ import androidx.annotation.NonNull;
 /**
  * Settings › Home › Lock Home layout: while it is on, nothing on a Home page can be moved,
  * resized, added or taken away by hand, so a stray hold can no longer drag an icon off its place.
- * Taps still launch and open folders, and a long press on the free area still opens Home's sheet,
- * whose Lock layout switch then turns it off. Off, the default, is Home as it was.
+ * Taps still launch and open folders, and a hold on the free area still opens Home's menu, whose
+ * Unlock Home row then turns it off ({@link HomeHoldMenu#rows}). Off, the default, is Home as it
+ * was.
  */
 public final class HomeLayoutLock {
 
