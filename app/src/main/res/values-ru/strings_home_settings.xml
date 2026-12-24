@@ -32,7 +32,6 @@
     <string name="settings_home_layout_locked_summary">Защищает значки и виджеты от случайного перемещения. Нажатия по-прежнему открывают их.</string>
     <string name="home_layout_locked_refusal">Главный экран закреплён. Удерживайте пустое место, чтобы открепить.</string>
     <string name="home_layout_locked_refusal_editing">Главный экран закреплён. Открепите его в разделе Настройки › Главный экран.</string>
-    <string name="assistant_page_added">Страница ассистента добавлена</string>
     <string name="tai_chats_category_title">Чаты</string>
     <string name="tai_delete_all_chats_title">Удалить все чаты</string>
     <string name="tai_chats_none">Нет чатов</string>

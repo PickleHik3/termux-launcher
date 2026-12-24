@@ -65,8 +65,8 @@ public final class SettingsEditorDoors {
 
     /**
      * The Intent that opens the Dock editor over the live desktop (ADR 0051). It carries the
-     * keys-editor extra: with the Trmx desktop on, the launcher answers that door with the Dock
-     * editor, as it does every other way into the old extra-keys editor.
+     * keys-editor extra: the launcher answers that door with the Dock editor, as it does every
+     * other way into the old extra-keys editor.
      */
     @NonNull
     public static Intent dockEditorIntent(@NonNull Context context) {

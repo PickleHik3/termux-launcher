@@ -290,11 +290,6 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         return mAssistant.view();
     }
 
-    /** Go to page {@code pageId}'s cell; false when the wall has no such page. */
-    public boolean goToPageId(int pageId, boolean animate) {
-        return goToPage(pageId, animate);
-    }
-
     /** Whether the wall lays the AI page out now. */
     public boolean laysOutAssistant() {
         return assistantCellId() != PaneWallLayout.NO_PAGE;
@@ -323,12 +318,6 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     private int assistantCellId() {
         WallPages pages = mKnownPages;
         return pages != null && aiPageLaidOut() ? TrmxWall.aiPageId(pages) : PaneWallLayout.NO_PAGE;
-    }
-
-    /** The id of the page the wall is on; -1 while the wall's pages are not known. */
-    public int currentPageId() {
-        int id = mWall.currentPageId();
-        return id < 0 ? -1 : id;
     }
 
     /**

@@ -2144,8 +2144,8 @@ public final class AppShelf {
 
         int screenW = getResources().getDisplayMetrics().widthPixels;
         int screenH = getResources().getDisplayMetrics().heightPixels;
-        // Trmx's deck lays its folder out as Home does (DockFolderPopupGrid); v1's row keeps the
-        // folder's own grid, sized from the row's icons, which the deck does not have.
+        // The Dock's deck lays its folder out as Home does (DockFolderPopupGrid); a folder opened
+        // elsewhere keeps its own grid, sized from the row's icons, which the deck does not have.
         float density = getResources().getDisplayMetrics().density;
         com.termux.app.launcher.folder.DockFolderPopupGrid deckGrid = deck == null ? null
             : com.termux.app.launcher.folder.DockFolderPopupGrid.of(

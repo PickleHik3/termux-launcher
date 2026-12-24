@@ -149,7 +149,6 @@ public class WindowSourceRulesTest {
         "app/AzPullTabLayer.java:2",
         // shared chrome or gate: becomes a pipeline step or Hold (ADR 0028 s3)
         "app/AzEngine.java:1",
-        "app/TermuxActivity.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/assistant/AssistantPageController.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
@@ -232,8 +231,6 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalCommandPaletteController.java:2",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/terminal/TerminalHintPanelView.java:1",
-        // elevation for a shadow or lift: classify when its layer moves
         // a recycled pane frame's lift is put back to flat
         "app/terminal/TerminalPaneController.java:1",
         // elevation for a shadow or lift: classify when its layer moves
@@ -247,7 +244,7 @@ public class WindowSourceRulesTest {
     /** Files that reach the decor or the content view while adding views, with the count of sites. */
     static final List<String> DECOR_OR_CONTENT_ADDS = Arrays.asList(
         // decor and content view: moves into the layer hosts
-        "app/TermuxActivity.java:57"
+        "app/TermuxActivity.java:55"
     );
 
     /** Host interfaces over the cap, as path#Name (listed until under the cap, then deleted). */

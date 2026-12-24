@@ -91,7 +91,7 @@ public class PageStillsTest {
         layout.layout(0, 0, WIDTH, HEIGHT);
         wall = controller.wall();
         controller.landOnColdStart(WallRow.START_IN_HOME);
-        assertEquals(1, controller.currentPageId());
+        assertEquals(1, wall.currentPageId());
     }
 
     private static void idle() {
@@ -123,7 +123,7 @@ public class PageStillsTest {
         start();
         assertNull("no picture yet: its card", wall.cardOf(2).picture());
         goRight();
-        assertEquals(2, controller.currentPageId());
+        assertEquals(2, wall.currentPageId());
         assertTrue(wall.isLive(2));
         // Taken once, while the frame still showed Home page 1 (index 0), not the arriving one.
         assertEquals(Collections.singletonList(0), drawnOnHomePage);
@@ -141,7 +141,7 @@ public class PageStillsTest {
         goRight();
         Bitmap first = wall.cardOf(1).picture();
         goLeft();
-        assertEquals(1, controller.currentPageId());
+        assertEquals(1, wall.currentPageId());
         assertTrue(wall.isLive(1));
         // Page 1 is live again: its picture went, and its still shows nothing of it.
         assertTrue(first.isRecycled());

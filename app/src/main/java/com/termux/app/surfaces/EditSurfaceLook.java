@@ -24,7 +24,7 @@ import com.termux.app.material.M3;
  * <li>{@link Role#SHEET}: the bar, cards, Add sheets and lists wear the sheets' glass through the
  * host's {@link Glass} (TermuxActivity's {@code trmxGlass(SHEETS, ...)}, the path Overview uses;
  * the glass registers itself with the glass service for the view it is worn by and lets go when
- * that view detaches). Only when the host gives none (Trmx off, no control bar, no glass service)
+ * that view detaches). Only when the host gives none (no control bar, no glass service)
  * does a sheet wear edit mode's solid sheet fill, outlined in dark themes.</li>
  * <li>{@link Role#RAISED}: size chips, pills and notes wear the Physical surface's fill and rim
  * (flat here: no shadow, so a view's size and padding stay what its layout gave).</li>

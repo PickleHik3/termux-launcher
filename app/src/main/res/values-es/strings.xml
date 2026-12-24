@@ -2129,16 +2129,10 @@
     <string name="palette_category_home">Inicio</string>
     <string name="palette_category_linux_apps">Apps de Linux</string>
     <string name="palette_category_windows">Ventanas</string>
-    <string name="palette_home_open_terminal">Abrir terminal aquí</string>
-    <string name="palette_home_open_terminal_hint">Una terminal flotando sobre esta página</string>
-    <string name="palette_home_go_to_terminal">Ir a Terminal</string>
-    <string name="palette_home_go_to_terminal_hint">Pasa a tus ventanas</string>
     <string name="minimised_pills_description">Ventanas minimizadas. Toca una para recuperarla.</string>
     <string name="minimised_pill_description">Recuperar %1$s</string>
     <string name="minimised_pill_unnamed">ventana minimizada</string>
     <string name="palette_home_add_widget_hint">Pon un widget en esta página</string>
-    <string name="palette_jump_window">Ventana %1$d</string>
-    <string name="palette_jump_window_current">Ventana %1$d · actual</string>
     <string name="palette_window_row">Workspace %1$d</string>
     <string name="palette_window_row_current">Workspace %1$d · delante</string>
     <string name="palette_window_in_workspace">%1$s · Workspace %2$d</string>

@@ -2158,16 +2158,10 @@
     <string name="palette_category_home">Главный экран</string>
     <string name="palette_category_linux_apps">Приложения Linux</string>
     <string name="palette_category_windows">Окна</string>
-    <string name="palette_home_open_terminal">Открыть терминал здесь</string>
-    <string name="palette_home_open_terminal_hint">Терминал поверх этой страницы</string>
-    <string name="palette_home_go_to_terminal">Перейти в терминал</string>
-    <string name="palette_home_go_to_terminal_hint">Перейти к вашим окнам</string>
     <string name="minimised_pills_description">Свёрнутые окна. Нажмите на окно, чтобы вернуть его.</string>
     <string name="minimised_pill_description">Вернуть: %1$s</string>
     <string name="minimised_pill_unnamed">свёрнутое окно</string>
     <string name="palette_home_add_widget_hint">Поставить виджет на эту страницу</string>
-    <string name="palette_jump_window">Окно %1$d</string>
-    <string name="palette_jump_window_current">Окно %1$d · текущее</string>
     <string name="palette_window_row">Workspace %1$d</string>
     <string name="palette_window_row_current">Workspace %1$d · впереди</string>
     <string name="palette_window_in_workspace">%1$s · Workspace %2$d</string>

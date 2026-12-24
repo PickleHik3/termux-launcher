@@ -758,13 +758,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (currentPage != before) pane.slideInFrom(currentPage > before ? 1 : -1);
     }
 
-    /**
-     * How a Home page moves while a swipe turns it, and Animation speed's multiplier on its
-     * settle; the activity pushes both in as it comes to the front.
-     */
-    public void setPageMotion(@NonNull com.termux.app.launcher.home.HomePageTransition effect,
-                              float speedMultiplier) {
-        pane.setPageMotion(effect, speedMultiplier);
+    /** Animation speed's multiplier on a page's settle; the activity pushes it in as it comes to the front. */
+    public void setPageMotion(float speedMultiplier) {
+        pane.setPageMotion(speedMultiplier);
     }
 
     /**
@@ -816,9 +812,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         pane.setSwipeUpAction(action);
     }
 
-    /** Whether the page watches for a double tap and a two-finger swipe (each set to something). */
-    public void setExtraGestures(boolean doubleTap, boolean twoFinger) {
-        pane.setExtraGestures(doubleTap, twoFinger);
+    /** Whether the page watches for a double tap (it is set to something). */
+    public void setDoubleTapWatched(boolean watched) {
+        pane.setDoubleTapWatched(watched);
     }
 
     /** The wall's seam out of the last Home page; see {@link WidgetPaneView.Seam}. */

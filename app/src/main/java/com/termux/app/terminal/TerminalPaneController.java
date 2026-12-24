@@ -156,13 +156,6 @@ public class TerminalPaneController {
         public final long id = NEXT_ID.getAndIncrement();
         Leaf active;
         /**
-         * Retained automatic layout, or null when the window is manually managed. While set, the
-         * layout keeps managing the window: adding or removing a pane recomputes the tree from it.
-         * Any hand-shaping operation clears it, because otherwise the next split would silently
-         * throw that shaping away.
-         */
-        @Nullable String layoutPolicy;
-        /**
          * Panes detached from the tiled tree into freely positioned floats. List order is z-order
          * (last on top). A float always coexists with a non-empty tiled tree: the last tiled pane
          * can never float, and a dying tiled root promotes a float back into the tree.
@@ -592,13 +585,6 @@ public class TerminalPaneController {
         return null;
     }
 
-    /** All shells of {@code w}: tiled leaves first, then floating panes. */
-    public List<TerminalSession> shellsOf(Window w) {
-        List<TerminalSession> out = new ArrayList<>();
-        if (w != null) for (Leaf leaf : allLeavesOf(w)) out.add(leaf.session);
-        return out;
-    }
-
     /** The focused shell of {@code w} (its representative for the drawer). */
     @Nullable public TerminalSession windowActiveSession(@Nullable Window w) {
         return activeSessionOf(w);
@@ -829,12 +815,6 @@ public class TerminalPaneController {
         if (window == null) return false;
         for (Leaf leaf : window.floating) if (leaf.session == session) return true;
         return false;
-    }
-
-    /** A window's retained layout, or null while it is managed by hand. */
-    @Nullable
-    public String layoutPolicyOf(@Nullable Window window) {
-        return window == null ? null : window.layoutPolicy;
     }
 
     /**

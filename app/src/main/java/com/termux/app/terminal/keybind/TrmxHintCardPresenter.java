@@ -1,10 +1,14 @@
 package com.termux.app.terminal.keybind;
 
+import android.content.Context;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.leader.Leader;
+import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.app.terminal.TerminalKeyBindingResolver;
+import com.termux.launcherctl.LauncherToolRegistry;
 
 import java.util.Collections;
 import java.util.EnumSet;
@@ -12,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * When the Trmx key's hint strip is up (ADR 0042; replaces v1's hint strip and ? table under Trmx),
+ * When the Trmx key's hint strip is up (ADR 0042),
  * and which layer it shows: the plain keys, or the shifted ones while a Shift is down.
  * Holding the leader slides it out: the Trmx key held on the launcher keyboard (at once: the
  * keyboard's hold has already waited), the leader held on a hardware keyboard (Ctrl+Alt with the
@@ -49,10 +53,60 @@ public final class TrmxHintCardPresenter implements com.termux.app.leader.SuperK
         boolean isShowing();
     }
 
+    /** Delayed work, so the hold can be driven by a fake clock. */
+    public interface Scheduler {
+        void postDelayed(@NonNull Runnable runnable, long delayMs);
+
+        void remove(@NonNull Runnable runnable);
+    }
+
+    /** What is bound one key past a prefix, i.e. {@link TerminalKeyBindingResolver} in production. */
+    public interface Hints {
+        @NonNull Map<String, TerminalKeyBindingResolver.Hint> hintsForPrefix(@NonNull String prefix);
+
+        /** The leader bindings are typed under, which decides what a held keyboard is asking. */
+        @NonNull
+        default Leader leader() {
+            return Leader.TRMX_KEY;
+        }
+    }
+
+    /** The live resolver under the dispatcher's current action context. */
+    @NonNull
+    public static Hints resolverHints() {
+        return new Hints() {
+            @NonNull
+            @Override
+            public Map<String, TerminalKeyBindingResolver.Hint> hintsForPrefix(
+                    @NonNull String prefix) {
+                return TerminalKeyBindingResolver.getInstance()
+                    .hintsForPrefix(prefix, TerminalActionDispatcher.getInstance().actionContext());
+            }
+
+            @NonNull
+            @Override
+            public Leader leader() {
+                return TerminalKeyBindingResolver.getInstance().leader();
+            }
+        };
+    }
+
+    /** A binding's words: its {@code --label}, else the tool's title, else the tool's id. */
+    @NonNull
+    public static String registryLabel(@NonNull Context context, @NonNull String toolName,
+                                       @Nullable String bindingLabel) {
+        if (bindingLabel != null && !bindingLabel.isEmpty()) return bindingLabel;
+        LauncherToolRegistry.ToolMetadata tool =
+            LauncherToolRegistry.getInstance().getTool(toolName);
+        if (tool != null && tool.titleRes != 0)
+            return context.getString(tool.titleRes);
+        return toolName;
+    }
+
     @NonNull private final Surface mSurface;
-    @NonNull private final KeybindHintPresenter.Scheduler mScheduler;
-    @NonNull private final KeybindHintPresenter.Hints mHints;
-    @NonNull private final KeybindHintModel.Labels mLabels;
+    @NonNull private final Scheduler mScheduler;
+    @NonNull private final Hints mHints;
+    @NonNull private final TrmxHintCard.Labels mLabels;
     private final EnumSet<Source> mHeld = EnumSet.noneOf(Source.class);
     /** A chord ran under this hold: the card stays down until every leader is let go. */
     private boolean mSpent;
@@ -71,9 +125,9 @@ public final class TrmxHintCardPresenter implements com.termux.app.leader.SuperK
     };
 
     public TrmxHintCardPresenter(@NonNull Surface surface,
-                                 @NonNull KeybindHintPresenter.Scheduler scheduler,
-                                 @NonNull KeybindHintPresenter.Hints hints,
-                                 @NonNull KeybindHintModel.Labels labels) {
+                                 @NonNull Scheduler scheduler,
+                                 @NonNull Hints hints,
+                                 @NonNull TrmxHintCard.Labels labels) {
         mSurface = surface;
         mScheduler = scheduler;
         mHints = hints;
@@ -257,8 +311,31 @@ public final class TrmxHintCardPresenter implements com.termux.app.leader.SuperK
             case ONSCREEN: return "Ctrl+Alt";
             default:
                 if (leader.chord == null) return "Ctrl+Alt";
-                return KeybindHintModel.prefixLabel(leader.chord.isPrefix()
+                return prefixLabel(leader.chord.isPrefix()
                     ? leader.chord.spec() + ">" : leader.chord.modifierPrefix());
         }
+    }
+
+    /**
+     * The held chord, spelled for a human: {@code "ctrl+alt+"} is {@code "Ctrl+Alt"}, and a leader
+     * waiting for its second key ({@code "ctrl+space>"}) keeps the {@code ▸} that says so. The
+     * Trmx key's table ({@code "leader+"}) is named after the key: {@code "Trmx"}.
+     */
+    @NonNull
+    private static String prefixLabel(@NonNull String prefix) {
+        boolean leader = prefix.endsWith(">");
+        String body = prefix;
+        if (body.startsWith(TerminalKeyBindingResolver.LEADER_HINT_PREFIX))
+            body = "trmx+" + body.substring(TerminalKeyBindingResolver.LEADER_HINT_PREFIX.length());
+        while (body.endsWith("+") || body.endsWith(">"))
+            body = body.substring(0, body.length() - 1);
+        StringBuilder label = new StringBuilder(body.length() + 2);
+        for (String part : body.split("\\+")) {
+            if (part.isEmpty()) continue;
+            if (label.length() > 0) label.append('+');
+            label.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+        }
+        if (leader) label.append(" \u25b8");
+        return label.toString();
     }
 }

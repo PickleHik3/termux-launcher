@@ -5,15 +5,22 @@ import androidx.annotation.Nullable;
 
 import com.termux.terminal.TerminalSession;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
- * Trmx's panes as the local API's window routes read them (terl-integration-1): under the switch
- * {@code window list}, {@code window focus} and {@code window open}'s answer speak of the stack's
- * panes (the ids {@code window open --print-id} hands out), not v1's row. Plain types only, so the
- * terminal package names nothing of the tiling desktop.
+ * The stack's panes as the local API's window routes read them: {@code window list},
+ * {@code window focus} and {@code window open}'s answer speak of these ids. Plain types only, so
+ * the terminal package names nothing of the tiling desktop.
  */
 public interface TrmxPanes {
+
+    /** No panes: the desktop is not built yet. */
+    TrmxPanes NONE = new TrmxPanes() {
+        @NonNull @Override public List<Pane> panes() { return Collections.emptyList(); }
+        @Override public boolean focus(long id) { return false; }
+        @Override public boolean close(long id) { return false; }
+    };
 
     /** One pane of the stack. */
     final class Pane {
@@ -27,16 +34,19 @@ public interface TrmxPanes {
         @NonNull public final String kind;
         /** It is the focused pane of the place in front. */
         public final boolean current;
+        /** It is a Float; a tile is not. */
+        public final boolean floating;
         /** Its shell, for a terminal whose shell runs; null otherwise. */
         @Nullable public final TerminalSession shell;
 
         public Pane(long id, @NonNull String place, @Nullable String name, @NonNull String kind,
-                      boolean current, @Nullable TerminalSession shell) {
+                      boolean current, boolean floating, @Nullable TerminalSession shell) {
             this.id = id;
             this.place = place;
             this.name = name;
             this.kind = kind;
             this.current = current;
+            this.floating = floating;
             this.shell = shell;
         }
     }

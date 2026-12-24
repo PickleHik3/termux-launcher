@@ -253,7 +253,7 @@ public class TermuxApplication extends Application {
             context.getPackageName())) {
             LauncherCtlApiServer.getInstance().ensureStartedAsync(context);
         }
-        // terl.conf: one watch, and a check for a file changed while Trmx was off.
+        // terl.conf: one watch, and a check for a file changed while the app was not running.
         com.termux.app.settings.TrmxConfWatcher.start(context,
             () -> com.termux.app.terminal.TerminalActionDispatcher.getInstance().redressChrome());
         // Init TermuxShellEnvironment constants and caches after everything has been setup including termux-am-socket server

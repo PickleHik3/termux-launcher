@@ -15,16 +15,16 @@ import com.termux.app.chrome.WallpaperParallax;
 import com.termux.app.look.TrmxGlass;
 
 /**
- * The style a Home float is dressed with under Trmx: {@code base} (the terminal's) with the gate,
+ * The style a Home float is dressed with: {@code base} (the terminal's) with the gate,
  * the stored blur frame, the tint, the grain and the crossfade taken from the Windows surface
  * ({@link HomeFloatGlass}), so a float looks like a Workspace pane on the stored route as the
  * Live route does. Its corners are the windows' Corners; everything else is the base's. Read live, never cached.
  */
 public final class HomeFloatStyle implements PaneSurfaceStyle {
 
-    /** What the activity answers for a float: the Trmx state and the shared frame cache. */
+    /** What the activity answers for a float: the look and the shared frame cache. */
     public interface Source {
-        /** The Windows surface's numbers under Trmx; null with Trmx off (then the base answers). */
+        /** The Windows surface's numbers; null before the look is up (then the base answers). */
         @Nullable TrmxGlass.Worn windows();
         /** The panes' own corner radius in dp (the setting Workspace panes wear); below 0 for none, then the base's. */
         default int cornerDp() { return -1; }
@@ -57,12 +57,15 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
         mSource = source;
     }
 
+    /**
+     * A float always wears a slab while the wall shows the wallpaper (even at Blur 0 the slab
+     * carries the Tint and Opacity); else the terminal's own gate.
+     */
     @Override public boolean isPaneGlassActive() {
-        return HomeFloatGlass.wearsGlass(mBase.isPaneGlassActive(), mSource.windows() != null,
-            mSource.wallpaperMode());
+        return mSource.windows() != null && mSource.wallpaperMode() || mBase.isPaneGlassActive();
     }
 
-    /** Under Trmx off the wallpaper a float wears no glass, so no frame is asked for (or baked and kept). */
+    /** Off the wallpaper a float wears no glass, so no frame is asked for (or baked and kept). */
     @Nullable @Override public Bitmap paneGlassBlurFrame() {
         TrmxGlass.Worn w = mSource.windows();
         if (w == null) return mBase.paneGlassBlurFrame();
@@ -110,7 +113,7 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
             : mSource.veil(r, tintColour(w), w.opacityPercent);
     }
     @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r) { return paneGlassEvenOut(r, new Rect(r)); }
-    /** Under Trmx the matrix solved with the Windows Opacity (by {@link #paneGlassVeil}, asked just before). */
+    /** The matrix solved with the Windows Opacity (by {@link #paneGlassVeil}, asked just before). */
     @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r, @NonNull Object key) {
         return mSource.windows() == null || !mSource.wallpaperMode() ? mBase.paneGlassEvenOut(r, key)
             : mSource.evenOut(r);
@@ -124,7 +127,7 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
     @Override public boolean paneOpeningLine() { return mBase.paneOpeningLine(); }
     @Override public boolean paneGlassRimWanted() { return mBase.paneGlassRimWanted(); }
     @Override public float paneGlassCornerRadiusPx() { return mBase.paneGlassCornerRadiusPx(); }
-    /** Under Trmx a float wears the panes' Corners; Home's and the dock's radius is the base's. */
+    /** A float wears the panes' Corners; Home's and the dock's radius is the base's. */
     @Override public int paneCornerRadiusDp() {
         int windows = mSource.windows() == null ? -1 : mSource.cornerDp();
         return windows >= 0 ? windows : mBase.paneCornerRadiusDp();
@@ -134,7 +137,7 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
     @Override public int wallBehindColor() { return mBase.wallBehindColor(); }
     @Nullable @Override public WallpaperParallax wallpaperParallax() { return mBase.wallpaperParallax(); }
     @Nullable @Override public GlassRefraction.Look paneGlassRefraction() { return mBase.paneGlassRefraction(); }
-    /** Under Trmx the clearer edge frame at the Windows Blur, not the terminal's. */
+    /** The clearer edge frame at the Windows Blur, not the terminal's. */
     @Nullable @Override public Bitmap paneGlassClearFrame() {
         TrmxGlass.Worn w = mSource.windows();
         if (w == null) return mBase.paneGlassClearFrame();

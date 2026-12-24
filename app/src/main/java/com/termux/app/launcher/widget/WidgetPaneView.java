@@ -26,7 +26,6 @@ import androidx.core.view.ViewCompat;
 import com.termux.R;
 import com.termux.app.AnimationSpeed;
 import com.termux.app.launcher.home.HomeGestures;
-import com.termux.app.launcher.home.HomePageTransition;
 import com.termux.app.wall.SettleSpring;
 
 import java.util.List;
@@ -102,12 +101,12 @@ public final class WidgetPaneView extends FrameLayout
         default void onFreeAreaPullDownCancel() { }
         /**
          * Two taps in quick succession on the page's free area; sent only while
-         * {@link #setExtraGestures} watches for it.
+         * {@link #setDoubleTapWatched} watches for it.
          */
         default void onFreeAreaDoubleTap() { }
         /**
-         * Two fingers that set off on the free area swiped up ({@code up}) or down and lifted;
-         * sent only while {@link #setExtraGestures} watches for it.
+         * Two fingers that set off on the free area swiped up ({@code up}) or down and lifted.
+         * Always watched: up is the way down to the Workspaces.
          */
         default void onFreeAreaTwoFingerSwipe(boolean up) { }
         /**
@@ -207,8 +206,6 @@ public final class WidgetPaneView extends FrameLayout
     }
 
     private static final float PAGE_EDGE_RESISTANCE = 0.35f;
-    /** The camera's distance for a turned page, in dp: the one every turned page shares. */
-    private static final float CAMERA_DISTANCE_DP = HomePageTransition.CAMERA_DISTANCE_DP;
 
     private final WidgetGridView grid;
     private final LinearLayout empty;
@@ -222,8 +219,6 @@ public final class WidgetPaneView extends FrameLayout
     private final int doubleTapSlop;
     private Listener listener;
     private boolean reducedMotion;
-    /** How the page moves while a swipe turns it (Settings › Home › Page transition). */
-    @NonNull private HomePageTransition transition = HomePageTransition.DEFAULT;
     /**
      * General › Animation speed's multiplier; 0 is Off, the instant cut. Any other speed stretches
      * the settle's spring as it does the wall's ({@code AnimationSpeed.springTime}).
@@ -231,19 +226,14 @@ public final class WidgetPaneView extends FrameLayout
     private float motionScale = 1f;
     /**
      * Where the page's content stands off its rest, in px, positive to the right: the finger's
-     * drag and the settle move this, and the effect draws it ({@link #applyContentShift}). Kept
-     * apart from the views' own translation, which an effect may not move at all.
+     * drag and the settle move this, and {@link #applyContentShift} draws it.
      */
     private float contentShiftPx;
     @Nullable private ValueAnimator contentSettle;
-    /** The content is drawn through a hardware layer for an effect's motion; see {@link #setContentLayered}. */
-    private boolean contentLayered;
-    @NonNull private final HomePageTransition.Transform contentTransform =
-        new HomePageTransition.Transform();
 
     /**
      * The page beside the one on screen while the content is off its rest: a second grid, bound
-     * once to that page's records, drawn through the same effect one page width to the side
+     * once to that page's records, moving with it one page width to the side
      * (the page the finger is bringing in, or the page that is leaving as the turn settles).
      * Null until a drag first needs it; kept hidden and empty between motions.
      */
@@ -253,8 +243,6 @@ public final class WidgetPaneView extends FrameLayout
     /** The wall revision the neighbour's cells were built for. */
     private long neighbourRevision;
     @Nullable private LauncherWidgetRepository repository;
-    @NonNull private final HomePageTransition.Transform neighbourTransform =
-        new HomePageTransition.Transform();
 
     private int pageCount = 1;
     private int currentPage;
@@ -287,11 +275,10 @@ public final class WidgetPaneView extends FrameLayout
     /** The palette gesture's stream is a swipe down the system shade follows live. */
     private boolean shadePulling;
     /**
-     * Settings › Home › Gestures: whether a double tap and a two-finger swipe on the free area are
-     * watched for. Off (nothing set for them), the page reads taps and second fingers as before.
+     * Settings › Home › Gestures: whether a double tap on the free area is watched for. Off
+     * (nothing set for it), the page reads taps as before.
      */
     private boolean watchDoubleTap;
-    private boolean watchTwoFinger;
     /** Whether the press now down landed on the free area and has not travelled. */
     private boolean freePress;
     /** The last tap's lift on the free area, for a double tap; -1 for none. */
@@ -322,13 +309,10 @@ public final class WidgetPaneView extends FrameLayout
         setFocusable(false);
 
         grid = new WidgetGridView(context); grid.setId(R.id.widget_grid);
-        float cameraDistance = CAMERA_DISTANCE_DP * getResources().getDisplayMetrics().density;
-        grid.setCameraDistance(cameraDistance);
         LayoutParams gridParams = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
         addView(grid, gridParams);
 
         empty = new LinearLayout(context); empty.setOrientation(LinearLayout.VERTICAL);
-        empty.setCameraDistance(cameraDistance);
         empty.setGravity(Gravity.CENTER);
         emptyMessage = new TextView(context); emptyMessage.setId(R.id.widget_empty_message);
         emptyMessage.setText(R.string.widget_unsupported); emptyMessage.setGravity(Gravity.CENTER);
@@ -493,18 +477,13 @@ public final class WidgetPaneView extends FrameLayout
      */
     public <T extends View & PagePinnedLayer> void setPagePinnedLayer(@Nullable T layer) {
         if (pinnedLayer == layer) return;
-        if (pinnedLayer != null) {
-            if (contentLayered) pinnedLayer.setLayerType(LAYER_TYPE_NONE, null);
-            removeView(pinnedLayer);
-        }
+        if (pinnedLayer != null) removeView(pinnedLayer);
         pinnedLayer = layer;
         if (layer == null) return;
         if (layer.getParent() instanceof ViewGroup) ((ViewGroup) layer.getParent()).removeView(layer);
         addView(layer, indexOfChild(empty) + 1,
             new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        layer.setCameraDistance(CAMERA_DISTANCE_DP * getResources().getDisplayMetrics().density);
-        if (contentLayered) layer.setLayerType(LAYER_TYPE_HARDWARE, null);
-        applyTransform(layer);
+        layer.setTranslationX(contentTranslationPx());
         layer.onHomePageShown(currentPage);
     }
 
@@ -534,23 +513,18 @@ public final class WidgetPaneView extends FrameLayout
         swipeUpAction = action;
     }
 
-    /** Whether a double tap and a two-finger swipe on the free area are watched for. */
-    public void setExtraGestures(boolean doubleTap, boolean twoFinger) {
-        watchDoubleTap = doubleTap;
-        watchTwoFinger = twoFinger;
-        if (!doubleTap) lastTapUpMs = -1;
+    /** Whether a double tap on the free area is watched for. */
+    public void setDoubleTapWatched(boolean watched) {
+        watchDoubleTap = watched;
+        if (!watched) lastTapUpMs = -1;
     }
 
     /**
-     * How the page moves while a swipe turns it, and General › Animation speed's multiplier on
-     * the settle (0 for Off). Read when the launcher comes to the front; a motion under way keeps
-     * what it started with.
+     * General › Animation speed's multiplier on a page's settle (0 for Off). Read when the launcher
+     * comes to the front; a motion under way keeps what it started with.
      */
-    public void setPageMotion(@NonNull HomePageTransition effect, float speedMultiplier) {
+    public void setPageMotion(float speedMultiplier) {
         motionScale = Math.max(0f, speedMultiplier);
-        if (transition == effect) return;
-        transition = effect;
-        applyContentShift();
     }
     @NonNull public WidgetGridView grid() { return grid; }
 
@@ -1272,7 +1246,7 @@ public final class WidgetPaneView extends FrameLayout
                 // is still on the free area; a third finger is nobody's.
                 boolean twoOnFree = freePress && event.getPointerCount() == 2
                     && !pagingDragging && !verticalDragging && !editHoldsTouch();
-                twoFingerTracking = watchTwoFinger && twoOnFree;
+                twoFingerTracking = twoOnFree;
                 pinchTracking = twoOnFree;
                 if (pinchTracking) pinchStartSpan = pinchSpan(event);
                 freePress = false;
@@ -1748,38 +1722,33 @@ public final class WidgetPaneView extends FrameLayout
         if (listener != null) listener.onContentShifted();
     }
 
-    /** Draws {@link #contentShiftPx} through the chosen effect onto everything the page shows. */
+    /** Moves everything the page shows to {@link #contentShiftPx}, the page beside it in step. */
     private void applyContentShift() {
         int width = getWidth();
         float position = width <= 0 ? 0f : contentShiftPx / width;
         // A turn is a page with another page that way; a pull against either end only slides.
         boolean turning = position < 0f ? currentPage < pageCount - 1
             : position > 0f && currentPage > 0;
-        // A widget carried across pages in edit mode turns them with the plain slide: its drop
-        // is aimed at the grid, which must not be scaled or turned under it.
-        HomePageTransition effect = widgetEditActive() ? HomePageTransition.SLIDE : transition;
-        effect.transform(position, width, turning, contentTransform);
-        // An effect that scales, fades or turns the page draws it from one layer for the frames
-        // of the motion, so its widgets and floats are not drawn again under each new transform.
-        setContentLayered(effect != HomePageTransition.SLIDE && contentShiftPx != 0f);
-        applyTransform(grid);
-        applyTransform(empty);
-        if (pinnedLayer != null) {
-            pinnedLayer.animate().cancel();
-            applyTransform(pinnedLayer);
-        }
-        syncNeighbour(position, width, effect, turning);
+        float x = contentTranslationPx();
+        grid.setTranslationX(x);
+        empty.setTranslationX(x);
+        if (pinnedLayer != null) pinnedLayer.setTranslationX(x);
+        syncNeighbour(position, width, turning);
+    }
+
+    /** Where the page's views stand off their place, in px; 0 before the pane has a width. */
+    private float contentTranslationPx() {
+        return getWidth() <= 0 ? 0f : contentShiftPx;
     }
 
     /**
      * Keeps the second page layer: while the content is off its rest and a page lies that way,
      * the layer holds that page ({@code currentPage} + 1 for a drag to the left, - 1 to the right)
-     * and is posed by the same effect one page width from the page on screen. It is bound when
+     * and moves one page width from the page on screen. It is bound when
      * the page it should hold changes, never per frame, and dropped once the content is at rest.
      * Not during the edit mode's page flips, which only slide a single page.
      */
-    private void syncNeighbour(float position, int width, @NonNull HomePageTransition effect,
-                               boolean turning) {
+    private void syncNeighbour(float position, int width, boolean turning) {
         int want = turning && repository != null && width > 0 && contentShiftPx != 0f
             && !widgetEditActive() ? currentPage + (position < 0f ? 1 : -1) : -1;
         if (want < 0) {
@@ -1790,35 +1759,12 @@ public final class WidgetPaneView extends FrameLayout
             want, repository == null ? 0L : repository.revision())) {
             bindNeighbour(want);
         } else if (neighbour != null && neighbour.getVisibility() != VISIBLE) {
-            neighbour.setLayerType(contentLayered ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE, null);
             neighbour.setVisibility(VISIBLE);
         }
         WidgetGridView layer = neighbour;
         if (layer == null) return;
         float other = position + (position < 0f ? 1f : -1f);
-        effect.transform(other, width, true, neighbourTransform);
-        applyTransform(layer, neighbourTransform);
-        // Depth sinks the page leaving forward and Stack the one under the stack: the one that
-        // slides goes over it, whichever of the two pages that is.
-        boolean under = effect == HomePageTransition.STACK ? position < 0f
-            : effect == HomePageTransition.DEPTH && position > 0f;
-        placeNeighbour(layer, under);
-    }
-
-    /**
-     * The neighbour layer's place in the child order: just under the page's grid while it is the
-     * page that sinks, just over it otherwise. Only moves it when the answer changed (a swipe that
-     * turns round), and by detaching and attaching, so nothing leaves the window or lays out.
-     */
-    @androidx.annotation.VisibleForTesting
-    void placeNeighbour(@NonNull WidgetGridView layer, boolean under) {
-        int at = indexOfChild(layer);
-        int gridAt = indexOfChild(grid);
-        if (at < 0 || gridAt < 0 || (under ? at < gridAt : at > gridAt)) return;
-        ViewGroup.LayoutParams params = layer.getLayoutParams();
-        detachViewFromParent(layer);
-        attachViewToParent(layer, under ? indexOfChild(grid) : indexOfChild(grid) + 1, params);
-        invalidate();
+        layer.setTranslationX(other * width);
     }
 
     private void bindNeighbour(int page) {
@@ -1827,7 +1773,6 @@ public final class WidgetPaneView extends FrameLayout
         WidgetGridView layer = neighbour;
         if (layer == null) {
             layer = new WidgetGridView(getContext());
-            layer.setCameraDistance(CAMERA_DISTANCE_DP * getResources().getDisplayMetrics().density);
             layer.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             neighbour = layer;
             addView(layer, indexOfChild(grid) + 1, new LayoutParams(
@@ -1839,7 +1784,6 @@ public final class WidgetPaneView extends FrameLayout
         layer.mirrorConfigFrom(grid);
         layer.clear();
         layer.refresh(source.gridDefinition(), source.recordsOnPage(page));
-        layer.setLayerType(contentLayered ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE, null);
         layer.setVisibility(VISIBLE);
         neighbourPage = page;
         neighbourRevision = source.revision();
@@ -1915,42 +1859,10 @@ public final class WidgetPaneView extends FrameLayout
     @androidx.annotation.VisibleForTesting
     int neighbourPage() { return neighbourGrid() == null ? -1 : neighbourPage; }
 
-    /** Whether the page's content draws through a hardware layer: only while an effect moves it. */
-    private void setContentLayered(boolean layered) {
-        if (contentLayered == layered) return;
-        contentLayered = layered;
-        int type = layered ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE;
-        grid.setLayerType(type, null);
-        empty.setLayerType(type, null);
-        if (pinnedLayer != null) pinnedLayer.setLayerType(type, null);
-        if (neighbour != null) neighbour.setLayerType(type, null);
-    }
-
-    private void applyTransform(@NonNull View view) {
-        applyTransform(view, contentTransform);
-    }
-
-    /** A page's scale here is only ever the page transition's ({@link #applyTransform}). */
-    @Override
-    public float glassPoseScale(@NonNull View page) {
-        return page.getScaleX();
-    }
-
-    private void applyTransform(@NonNull View view, @NonNull HomePageTransition.Transform t) {
-        view.setTranslationX(t.translationX);
-        view.setScaleX(t.scale);
-        view.setScaleY(t.scale);
-        view.setAlpha(t.alpha);
-        view.setRotationY(t.rotationY);
-        int width = view.getWidth() > 0 ? view.getWidth() : getWidth();
-        view.setPivotX(t.pivotXFraction * width);
-        view.setPivotY(view.getHeight() / 2f);
-    }
-
     /**
      * How far the page's content stands off its rest, as a fraction of the pane's width,
      * positive to the right: mid-swipe, and while a page slides in or back. 0 at rest. The
-     * wallpaper pans by this whatever effect draws the page.
+     * wallpaper pans by this.
      */
     public float contentShiftFraction() {
         int width = getWidth();

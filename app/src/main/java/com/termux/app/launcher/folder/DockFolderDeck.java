@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Trmx's App deck, as the dock folder popup and menu opened from it reach it: they write their
  * changes through the deck (which reads the pins back at once), and an app dragged out of the popup
- * carries on as a drag on the deck. The v1 dock row opens the same popup without one.
+ * carries on as a drag on the deck. A folder opened elsewhere shows the same popup without one.
  */
 public interface DockFolderDeck {
 

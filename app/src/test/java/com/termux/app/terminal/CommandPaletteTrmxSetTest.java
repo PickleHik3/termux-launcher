@@ -91,29 +91,28 @@ public class CommandPaletteTrmxSetTest {
     }
 
     private static List<CommandPaletteFilter.Entry> found(List<LauncherAppEntry> apps, String query,
-                                                          boolean editLook,
                                                           List<CommandPaletteRanking.Candidate> others,
                                                           Map<String, Double> appUsage,
                                                           Map<String, Double> rowUsage, int limit) {
         return CommandPaletteTrmxSet.rankSearch(RuntimeEnvironment.getApplication(), apps, query,
-            editLook, others, appUsage, rowUsage, NO_MEMORY, NONE_OPEN,
+            others, appUsage, rowUsage, NO_MEMORY, NONE_OPEN,
             Collections.<String, String>emptyMap(), limit, new HashMap<String, LauncherAppEntry>());
     }
 
-    private static List<String> search(List<LauncherAppEntry> apps, String query, boolean editLook,
+    private static List<String> search(List<LauncherAppEntry> apps, String query,
                                        List<CommandPaletteRanking.Candidate> others,
                                        Map<String, Double> appUsage, Map<String, Double> rowUsage,
                                        int limit) {
         List<String> out = new ArrayList<>();
         for (CommandPaletteFilter.Entry entry
-            : found(apps, query, editLook, others, appUsage, rowUsage, limit)) out.add(entry.title);
+            : found(apps, query, others, appUsage, rowUsage, limit)) out.add(entry.title);
         return out;
     }
 
     @Test
     public void aTypedQueryIsOneListOfAppsActionsAndContactsWithNoHeaders() {
         List<LauncherAppEntry> catalogue = Arrays.asList(android("Maps"), linux("Mapper"), terminal());
-        List<CommandPaletteFilter.Entry> rows = found(catalogue, "map", false,
+        List<CommandPaletteFilter.Entry> rows = found(catalogue, "map",
             others("map", action("pane.map", "Map pane"), contact("Mapleton")),
             NO_USAGE, NO_USAGE, NO_LIMIT);
         List<String> titles = new ArrayList<>();
@@ -131,25 +130,25 @@ public class CommandPaletteTrmxSetTest {
         LauncherAppEntry atlasMapper = android("Atlas Mapper");
         LauncherAppEntry geoMaps = android("Geo Maps");
         List<LauncherAppEntry> catalogue = Arrays.asList(atlasMapper, geoMaps, maps);
-        assertEquals("Maps", search(catalogue, "maps", false, new ArrayList<>(), NO_USAGE, NO_USAGE,
+        assertEquals("Maps", search(catalogue, "maps", new ArrayList<>(), NO_USAGE, NO_USAGE,
             NO_LIMIT).get(0));
         // Heavy use of the weaker matches does not lift them above the exact one.
         Map<String, Double> appUsage = new HashMap<>();
         appUsage.put(geoMaps.appRef.stableId(), 50.0);
         appUsage.put(atlasMapper.appRef.stableId(), 90.0);
-        assertEquals("Maps", search(catalogue, "maps", false, new ArrayList<>(), appUsage, NO_USAGE,
+        assertEquals("Maps", search(catalogue, "maps", new ArrayList<>(), appUsage, NO_USAGE,
             NO_LIMIT).get(0));
         // Within one level the more used app leads.
         LauncherAppEntry mapsOne = android("Maps One");
         LauncherAppEntry mapsTwo = android("Maps Two");
         Map<String, Double> used = Collections.singletonMap(mapsTwo.appRef.stableId(), 4.0);
-        assertEquals("Maps Two", search(Arrays.asList(mapsOne, mapsTwo), "maps", false,
+        assertEquals("Maps Two", search(Arrays.asList(mapsOne, mapsTwo), "maps",
             new ArrayList<>(), used, NO_USAGE, NO_LIMIT).get(0));
         // An action's palette runs count the same way against an equal match; row 0 is what
         // Enter runs.
         CommandPaletteFilter.Entry pane = action("pane.maps", "Maps pane");
         List<CommandPaletteFilter.Entry> mixed = found(Collections.singletonList(android("Maps Go")),
-            "maps", false, others("maps", pane), NO_USAGE,
+            "maps", others("maps", pane), NO_USAGE,
             Collections.singletonMap(CommandPaletteActionStats.keyFor(pane), 3.0), NO_LIMIT);
         assertEquals("Maps pane", mixed.get(0).title);
     }
@@ -158,9 +157,9 @@ public class CommandPaletteTrmxSetTest {
     public void theTotalCapHoldsAcrossKindsAndAppearanceLeadsWithinIt() {
         List<LauncherAppEntry> catalogue = Arrays.asList(android("Edit1"), android("Edit2"),
             linux("Edit3"), android("Edit4"));
-        assertEquals(3, search(catalogue, "edit", false,
+        assertEquals(3, search(catalogue, "edit",
             others("edit", action("a.edit", "Edit action")), NO_USAGE, NO_USAGE, 3).size());
-        List<CommandPaletteFilter.Entry> withLook = found(catalogue, "edit", true,
+        List<CommandPaletteFilter.Entry> withLook = found(catalogue, "edit",
             new ArrayList<>(), NO_USAGE, NO_USAGE, 3);
         assertEquals(3, withLook.size());
         assertEquals(CommandPaletteTrmxSet.TOOL_EDIT_LOOK, withLook.get(0).toolName);
@@ -173,7 +172,7 @@ public class CommandPaletteTrmxSetTest {
         LauncherAppEntry itself = new LauncherAppEntry(
             new AppRef(context.getPackageName(), "Launcher"), "Termux:Launcher", null);
         List<String> rows = search(Arrays.asList(itself, terminal(), android("Termius")), "ter",
-            false, new ArrayList<>(), NO_USAGE, NO_USAGE, NO_LIMIT);
+            new ArrayList<>(), NO_USAGE, NO_USAGE, NO_LIMIT);
         assertEquals(new java.util.HashSet<>(Arrays.asList("Terminal", "Termius")), new java.util.HashSet<>(rows));
         assertTrue(CommandPaletteTrmxSet.isLauncherItself(context, itself));
         assertFalse(CommandPaletteTrmxSet.isLauncherItself(context, terminal()));
@@ -182,11 +181,9 @@ public class CommandPaletteTrmxSetTest {
     @Test
     public void nothingMatchingListsNothingAndAppearanceIsOfferedOnlyWhenAsked() {
         List<LauncherAppEntry> catalogue = Arrays.asList(android("Maps"), terminal());
-        assertTrue(search(catalogue, "zzzz", true, new ArrayList<>(), NO_USAGE, NO_USAGE, NO_LIMIT)
+        assertTrue(search(catalogue, "zzzz", new ArrayList<>(), NO_USAGE, NO_USAGE, NO_LIMIT)
             .isEmpty());
-        assertEquals(2, search(Collections.singletonList(android("Editor")), "edit", true,
-            new ArrayList<>(), NO_USAGE, NO_USAGE, NO_LIMIT).size());
-        assertEquals(1, search(Collections.singletonList(android("Editor")), "edit", false,
+        assertEquals(2, search(Collections.singletonList(android("Editor")), "edit",
             new ArrayList<>(), NO_USAGE, NO_USAGE, NO_LIMIT).size());
         assertFalse(CommandPaletteTrmxSet.offersEditLook("e"));
         assertFalse(CommandPaletteTrmxSet.offersEditLook("editor"));
@@ -254,20 +251,6 @@ public class CommandPaletteTrmxSetTest {
         assertTrue(CommandPaletteShape.dismissesInPlace(CommandPaletteTrmxSet.TOOL_ALL_APPS));
     }
 
-    @Test
-    public void offTheDesktopAnAppRowGoesToTheDispatchersLaunch() {
-        Context context = RuntimeEnvironment.getApplication();
-        RecordingHost host = new RecordingHost();
-        host.desktop = false;
-        LauncherAppEntry firefox = linux("Firefox");
-        CommandPaletteTrmxSet.AppLookup apps =
-            id -> firefox.appRef.stableId().equals(id) ? firefox : null;
-
-        assertFalse("v1 launches through app.launch, as before", CommandPaletteTrmxSet.runHostRow(
-            TerminalCommandPalette.appEntry(context, firefox, Collections.emptyMap()), host, apps));
-        assertTrue(host.calls.isEmpty());
-    }
-
     private static CommandPaletteTrmxSet.Row row(CommandPaletteTrmxSet.Section section, LauncherAppEntry entry) {
         return new CommandPaletteTrmxSet.Row(section, entry);
     }
@@ -279,9 +262,6 @@ public class CommandPaletteTrmxSetTest {
 
     private static final class RecordingHost implements CommandPaletteTrmxHost {
         final List<String> calls = new ArrayList<>();
-        boolean desktop = true;
-
-        @Override public boolean desktopOn() { return desktop; }
 
         @Override public void open(@NonNull LauncherAppEntry entry) { calls.add("open " + entry.label); }
 
@@ -320,7 +300,7 @@ public class CommandPaletteTrmxSetTest {
         CommandPaletteFilter.Entry terminalAction = action("pane.terminal", "Terminal settings");
         others.addAll(others("ter", terminalAction));
         List<CommandPaletteFilter.Entry> rows = found(Collections.singletonList(terminal()), "ter",
-            false, others, NO_USAGE, NO_USAGE, 20);
+            others, NO_USAGE, NO_USAGE, 20);
         assertEquals("Terminal", rows.get(0).title);
         assertEquals("Terminal settings", rows.get(1).title);
         int windows = 0;
@@ -344,7 +324,7 @@ public class CommandPaletteTrmxSetTest {
         CommandPaletteFilter.Entry terminalAction = action("pane.terminal", "Terminal settings");
         others.addAll(others("ter", terminalAction));
         List<CommandPaletteFilter.Entry> rows = found(Collections.singletonList(terminal()), "ter",
-            false, others, NO_USAGE, rowUsage, 20);
+            others, NO_USAGE, rowUsage, 20);
         assertEquals("Terminal", rows.get(0).title);
         assertEquals("Terminal settings", rows.get(1).title);
         assertSame("the window in front leads the windows", front, rows.get(2));
@@ -357,7 +337,7 @@ public class CommandPaletteTrmxSetTest {
         CommandPaletteFilter.Entry front = others.get(0).entry;
         others.addAll(others("ter", action("pane.terminal", "Go to Terminal")));
         List<CommandPaletteFilter.Entry> rows = found(Collections.singletonList(terminal()), "ter",
-            false, others, NO_USAGE, NO_USAGE, 20);
+            others, NO_USAGE, NO_USAGE, 20);
         assertEquals("Terminal", rows.get(0).title);
         assertEquals("Go to Terminal", rows.get(1).title);
         assertSame("the window in front leads the windows", front, rows.get(2));
@@ -374,7 +354,7 @@ public class CommandPaletteTrmxSetTest {
         memory.put(CommandPaletteActionStats.keyFor(picked),
             new CommandPaletteQueryMemory.Remembered(5.0, 1000L));
         List<CommandPaletteFilter.Entry> rows = CommandPaletteTrmxSet.rankSearch(
-            RuntimeEnvironment.getApplication(), Collections.singletonList(terminal()), "ter", false,
+            RuntimeEnvironment.getApplication(), Collections.singletonList(terminal()), "ter",
             others, NO_USAGE, NO_USAGE, memory, NONE_OPEN, Collections.<String, String>emptyMap(), 20,
             new HashMap<String, LauncherAppEntry>());
         assertEquals("Terminal", rows.get(0).title);
@@ -382,19 +362,19 @@ public class CommandPaletteTrmxSetTest {
         assertSame("the remembered window leads the windows only", picked, rows.get(2));
         // An exact name behind three partial matches is not cut by the cap.
         List<CommandPaletteFilter.Entry> exact = found(Collections.<LauncherAppEntry>emptyList(),
-            "build box", false, windowRows("build box", 18, "Build box"), NO_USAGE, NO_USAGE, 20);
+            "build box", windowRows("build box", 18, "Build box"), NO_USAGE, NO_USAGE, 20);
         assertEquals("Build box", exact.get(0).title);
     }
 
     @Test
     public void aWorkspaceNumberFindsItsWindowAndANamedWindowItsName() {
         List<CommandPaletteFilter.Entry> byWorkspace = found(Collections.<LauncherAppEntry>emptyList(),
-            "workspace 4", false, windowRows("workspace 4", 18, null), NO_USAGE, NO_USAGE, 20);
+            "workspace 4", windowRows("workspace 4", 18, null), NO_USAGE, NO_USAGE, 20);
         assertFalse(byWorkspace.isEmpty());
         for (CommandPaletteFilter.Entry entry : byWorkspace)
             assertTrue(entry.title.endsWith("Workspace 4"));
         List<CommandPaletteFilter.Entry> byName = found(Collections.<LauncherAppEntry>emptyList(),
-            "build box", false, windowRows("build box", 18, "Build box"), NO_USAGE, NO_USAGE, 20);
+            "build box", windowRows("build box", 18, "Build box"), NO_USAGE, NO_USAGE, 20);
         assertEquals(1, byName.size());
         assertEquals("Build box", byName.get(0).title);
     }
@@ -411,7 +391,7 @@ public class CommandPaletteTrmxSetTest {
             for (String typed : new String[] {"settings", "android set"}) {
                 List<String> titles = new ArrayList<>();
                 for (CommandPaletteFilter.Entry entry : CommandPaletteTrmxSet.rankSearch(context,
-                    Arrays.asList(android("Notes"), settings), typed, false,
+                    Arrays.asList(android("Notes"), settings), typed,
                     CommandPaletteRanking.actionCandidates(Collections.singletonList(
                         action("app.open_settings", "Trmx settings")), typed),
                     NO_USAGE, NO_USAGE, NO_MEMORY, NONE_OPEN, Collections.emptyMap(), NO_LIMIT,
