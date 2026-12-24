@@ -420,10 +420,11 @@ public class ControlBarStackDrawnTest {
         assertEquals(View.VISIBLE, bar.view().getVisibility());
     }
 
-    @Test public void theBarIsUnderTheSheetFromTheFirstPullFrameAndBackAtZero() {
+    /** The sheet fades over a bar still there, on the way in and out (pong, 12-24: it came back in one frame). */
+    @Test public void theBarShowsThroughASheetThatIsNotWholeYet() {
         assertFalse("closed", ControlBar.underSheetAt(0f));
-        assertTrue("first frame", ControlBar.underSheetAt(0.01f));
-        assertTrue("open", ControlBar.underSheetAt(1f));
+        assertFalse("fading", ControlBar.underSheetAt(0.9f));
+        assertTrue("whole", ControlBar.underSheetAt(1f));
     }
 
     @Test public void rowsSlidOffTheStackDrawNothingThere() {

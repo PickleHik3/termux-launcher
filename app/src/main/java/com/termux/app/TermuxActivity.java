@@ -21585,11 +21585,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onDrawerSheetFraction(float fraction, float progress) {
-            // The bar stands under the drawer's sheet while it is on screen. Shown again before
+            // The bar is out of sight under the drawer's whole sheet. Shown again before
             // the keyboard lets go of the sheet, so the keyboard's outline is read with the bar
             // standing on it and comes back square at its top (dockSquaresKeyboardTop).
             if (mControlBar != null) mControlBar.setUnderSheet(
-                com.termux.app.controlbar.ControlBar.underSheetAt(progress));
+                com.termux.app.controlbar.ControlBar.underSheetAt(fraction));
             onKeyboardSheetFraction(fraction, progress);
         }
 

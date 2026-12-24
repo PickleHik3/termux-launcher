@@ -2632,9 +2632,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         showForState();
     }
 
-    /** The bar stands under the drawer's sheet from the pull's first frame until it is closed. */
-    public static boolean underSheetAt(float drawerProgress) {
-        return drawerProgress > 0f;
+    /**
+     * The bar is out of sight under the drawer's sheet once that is whole ({@code sheetShown} 1).
+     * While the sheet fades in, or out, the bar shows through it: taken away for all of the pull
+     * there was no Dock under a sheet still clear, and it came back in one frame at the end.
+     */
+    public static boolean underSheetAt(float sheetShown) {
+        return sheetShown >= 1f;
     }
 
     /** Whether the bar stands under the drawer's sheet now. */

@@ -196,10 +196,39 @@ public class AppDrawerKeyboardLoweringTest {
         assertEquals(1f, keyboard.getAlpha(), 1e-6f);
     }
 
+    /**
+     * Back from the open drawer (pong, 12-24): the sheet stood whole over the dock's place in one
+     * frame and the dock in the next. It fades over a dock already there, over the last third.
+     */
+    @Test public void aTimedCloseFadesTheSheetOverSeveralFrames() {
+        docked();
+        ReflectionHelpers.setField(controller, "mDragging", false);
+        ReflectionHelpers.setField(controller, "mEngaged", true);
+        reveal(0f);
+        Object progress = ReflectionHelpers.getField(controller, "mProgress");
+        ReflectionHelpers.setField(progress, "value", 1f);
+        controller.close(true);
+        int whole = 0;
+        int fading = 0;
+        float last = 1f;
+        for (long ms = 0; ms <= 240 && controller.isEngaged(); ms += 11) {
+            controller.doFrame(1_000_000_000L + ms * 1_000_000L);
+            float shown = host.viewRoot.getAlpha();
+            if (!controller.isEngaged()) break;
+            assertTrue("only ever fainter: " + shown + " after " + last, shown <= last);
+            last = shown;
+            if (shown >= 1f) whole++;
+            else if (shown > 0f) fading++;
+        }
+        assertTrue("whole for most of the way: " + whole, whole > 8);
+        assertTrue("then fading, over some frames: " + fading, fading >= 3);
+        assertEquals("gone before the drawer is taken down", 0f, last, 0f);
+    }
+
     @Test public void policyCurve() {
         assertEquals(0f, AppDrawerKeyboardLowering.loweredFraction(1f), 0f);
         assertEquals(1f, AppDrawerKeyboardLowering.loweredFraction(
-            AppDrawerController.GLASS_FADE_END), 0f);
+            AppDrawerController.CLOSE_FADE_FROM), 0f);
         assertEquals(1f, AppDrawerKeyboardLowering.loweredFraction(0f), 0f);
         assertEquals(650f, AppDrawerKeyboardLowering.offsetPx(1530f, 2180f, 0f), 0f);
         assertEquals(0f, AppDrawerKeyboardLowering.offsetPx(1530f, 2180f, 1f), 0f);
@@ -219,8 +248,9 @@ public class AppDrawerKeyboardLoweringTest {
         for (float p : CLOSE) {
             applyFrame(p);
             float top = dockTop();
-            // Only the lift's small hop may raise it, and only near the top of the close.
-            float allowance = p > 0.5f ? LIFT_PX : 0f;
+            // Only the lift's small hop may raise it: near the top of the close, and by less than a
+            // pixel as it is paid back once the dock is down.
+            float allowance = p > 0.5f ? LIFT_PX : 1f;
             assertTrue("p=" + p + " dock " + top + " after " + previousDockTop,
                 top >= previousDockTop - allowance - 1e-3f);
             previousDockTop = top;
