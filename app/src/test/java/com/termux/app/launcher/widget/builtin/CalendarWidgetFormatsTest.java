@@ -1,5 +1,6 @@
 package com.termux.app.launcher.widget.builtin;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -107,21 +108,24 @@ public class CalendarWidgetFormatsTest {
             Arrays.asList(ended, later, tomorrow), now, KUWAIT));
     }
 
-    @Test public void dayColorsMarkEveryDayAnEventTouchesWithTheFirstColour() {
+    @Test public void everyDayAnEventTouchesIsMarkedWithItsFirstColours() {
         CalendarEvent trip = CalendarEvent.of(1, at(TUESDAY, 18, 0), at(TUESDAY.plusDays(2), 9, 0),
             false, "Trip", "", "", 0xFF00AA00, KUWAIT);
         CalendarEvent plain = CalendarEvent.of(2, at(TUESDAY, 20, 0), at(TUESDAY, 21, 0),
             false, "Dinner", "", "", 0, KUWAIT);
+        CalendarEvent third = CalendarEvent.of(4, at(TUESDAY, 21, 0), at(TUESDAY, 22, 0),
+            false, "Call", "", "", 0xFFAA0000, KUWAIT);
         CalendarEvent endsAtMidnight = CalendarEvent.of(3, at(TUESDAY.plusDays(5), 22, 0),
             at(TUESDAY.plusDays(6), 0, 0), false, "Late", "", "", 0, KUWAIT);
-        Map<LocalDate, Integer> colors = CalendarWidgetFormats.dayColors(
-            Arrays.asList(trip, plain, endsAtMidnight), TUESDAY, TUESDAY.plusDays(14), KUWAIT, 0xFF0000FF);
-        assertEquals(Integer.valueOf(0xFF00AA00), colors.get(TUESDAY));
-        assertEquals(Integer.valueOf(0xFF00AA00), colors.get(TUESDAY.plusDays(1)));
-        assertEquals(Integer.valueOf(0xFF00AA00), colors.get(TUESDAY.plusDays(2)));
-        assertEquals(Integer.valueOf(0xFF0000FF), colors.get(TUESDAY.plusDays(5)));
-        assertFalse(colors.containsKey(TUESDAY.plusDays(6)));
-        assertEquals(4, colors.size());
+        Map<LocalDate, int[]> marks = CalendarWidgetFormats.dayMarks(
+            Arrays.asList(trip, plain, third, endsAtMidnight), TUESDAY, TUESDAY.plusDays(14), KUWAIT,
+            0xFF0000FF, 2);
+        assertArrayEquals(new int[] {0xFF00AA00, 0xFF0000FF}, marks.get(TUESDAY));
+        assertArrayEquals(new int[] {0xFF00AA00}, marks.get(TUESDAY.plusDays(1)));
+        assertArrayEquals(new int[] {0xFF00AA00}, marks.get(TUESDAY.plusDays(2)));
+        assertArrayEquals(new int[] {0xFF0000FF}, marks.get(TUESDAY.plusDays(5)));
+        assertFalse(marks.containsKey(TUESDAY.plusDays(6)));
+        assertEquals(4, marks.size());
     }
 
     // ----- labels ---------------------------------------------------------------------------

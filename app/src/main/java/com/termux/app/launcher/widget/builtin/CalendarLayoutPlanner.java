@@ -14,21 +14,20 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The Calendar's layout plan at every span (spec #101, ticket #114). Events come first: the
- * weekday, the date and a dot per event of today at 1×1; the next event at 2×1; "Today" with
- * three events in time chips at 2×2, or the month grid when the widget is set to it; the next
- * event over the fortnight at 4×1; and the month beside "Next up" at 4×2. A header has its own
- * line, the month title carries the year, and with nothing left today the card says "Nothing else
- * today" and shows tomorrow's first event. Android-free.
+ * The Calendar's layout plan for each of its designs ({@link CalendarDesign}, spec #101, ticket
+ * #114). A design that lists events says "Nothing else today" and shows tomorrow's first once none
+ * is left, and asks for calendar access on its own line. A design too big for its room (a small
+ * grid, a large font) shows fewer weeks, then a simpler design; its text never goes under the
+ * floor. Android-free.
  *
  * <p>The plan's text, glyphs and rules are drawn by {@link WidgetPlanView}. The parts the widget
  * draws itself are FACE parts, laid out under the text: the 1×1 dots ({@code dot.N}), the next
  * event's disc ({@code next.disc}), the time chips ({@code row.N.chip}, {@code tomorrow.chip}),
- * the month grid ({@code month}) and the fortnight strip ({@code strip}); the grids are drawn
- * from the {@link Grid} this planner works out for them. Taps land on the TOUCH parts:
- * {@code next.touch}, {@code row.N.touch}, {@code tomorrow.touch}, {@code allow.touch},
- * {@code step.prev.touch}, {@code step.next.touch} and, once the month was stepped off today's,
- * {@code month.title.touch}.</p>
+ * the days ({@code month}, from a {@link Grid}), the month's dots ({@code dots}, from
+ * {@link Dots}), the week's pills ({@code week}, from {@link Week}), the large date
+ * ({@code number}) and month name ({@code name}), and the day's line and event bars
+ * ({@code line}, {@code row.N.bar}). Taps land on the TOUCH parts: {@code next.touch},
+ * {@code row.N.touch}, {@code tomorrow.touch} and {@code allow.touch}.</p>
  */
 final class CalendarLayoutPlanner {
     private CalendarLayoutPlanner() { }
@@ -37,8 +36,6 @@ final class CalendarLayoutPlanner {
     static final BuiltinWidgetSpan MAX_SPAN = BuiltinWidgetKind.CALENDAR.maxSpan;
 
     static final String GLYPH_CALENDAR = WidgetIcons.CALENDAR;
-    static final String GLYPH_PREV = WidgetIcons.CHEVRON_LEFT;
-    static final String GLYPH_NEXT = WidgetIcons.CHEVRON_RIGHT;
 
     static final String WEEKDAY = "weekday";
     static final String DATE = "date";
@@ -55,12 +52,15 @@ final class CalendarLayoutPlanner {
     static final String ROW = "row.";
     static final String ALLOW = "allow";
     static final String ALLOW_TOUCH = "allow.touch";
+    /** The days of a month or of five weeks. */
     static final String MONTH = "month";
     static final String MONTH_TITLE = "month.title";
-    static final String MONTH_TITLE_TOUCH = "month.title.touch";
-    static final String STEP_PREV = "step.prev";
-    static final String STEP_NEXT = "step.next";
-    static final String STRIP = "strip";
+    static final String DOTS = "dots";
+    static final String WEEK = "week";
+    static final String NUMBER = "number";
+    static final String NAME = "name";
+    static final String FOOTER = "footer";
+    static final String LINE = "line";
     static final String DIVIDER = "divider";
 
     /** At least this much between two day cells of a grid, either way. */
@@ -78,15 +78,43 @@ final class CalendarLayoutPlanner {
     /** The disc the next event's calendar glyph sits on. */
     static final float DISC_DP = 48f;
     static final float DISC_GLYPH_DP = 22f;
-    static final float STEP_GLYPH_DP = 16f;
     /** The events the 2×2 and the 4×2 list at most. */
     static final int ROWS_MAX = 3;
     /** A title is not cut narrower than this to make room for a chip or a disc. */
     private static final float TEXT_MIN_DP = 56f;
-    /** The 4×2's events column is not drawn narrower than this beside the month. */
-    private static final float EVENTS_MIN_DP = 80f;
-    /** The month takes this share of the 4×2's width. */
-    private static final float MONTH_SHARE = 0.58f;
+    /** The day's events are not drawn in a column narrower than this beside the date. */
+    private static final float EVENTS_MIN_DP = 96f;
+    /** The day numbers' weight, and their size before the card grows past its design. */
+    static final Role DAY_ROLE = Role.LABEL;
+    private static final float DAY_SP = 13f;
+    private static final float DAY_STEP_DP = 0.5f;
+    /** A card bigger than its design draws its numbers bigger, up to this much. */
+    private static final float GROW_MAX = 1.4f;
+    /** The month's dots, as radii in shares of the space between two of them. */
+    private static final float DOT_TODAY = 0.6f;
+    private static final float DOT_BUSY = 0.29f;
+    private static final float DOT_FREE = 0.21f;
+    private static final float DOT_PAST = 0.12f;
+    /** Two weeks of dots stand at most this much further apart than two days do. */
+    private static final float DOT_ROW_STRETCH = 1.5f;
+    /** The most a week stands from the next, in shares of a day's column. */
+    private static final float WEEK_STRETCH = 1.75f;
+    /** How wide a figure of the almanac's or the day's date is, in shares of its height. */
+    private static final float FIGURE_WIDTH = 0.74f;
+    /** How far the large date runs past the card's end and foot, in shares of the card. */
+    private static final float BLEED_END = 0.03f;
+    private static final float BLEED_FOOT = 0.08f;
+    /** The date's side of the day, and of the almanac. */
+    private static final float DATE_SHARE = 0.44f;
+    /** The almanac's month name, in shares of its column's height. */
+    private static final float NAME_SHARE = 0.27f;
+    /** The day's line, and an event's bar on it. */
+    static final float LINE_DP = 3f;
+    static final float BAR_DP = 7f;
+    /** A pill's number, as the height of its figures. */
+    private static final float PILL_NUMBER_DP = 17f;
+    /** Figures drawn this tall are text of this size: the floor is kept on the size. */
+    private static final float FIGURE_OF_SIZE = 0.72f;
     /** The widest day number, for the grids' column test; numerals have tabular figures. */
     private static final String WIDEST_DAY = "28";
 
@@ -105,43 +133,54 @@ final class CalendarLayoutPlanner {
         @NonNull final String title;
         /** How far off it is: "in 40 min", "now", "All day". */
         @NonNull final String when;
+        /** From when to when ("15:00–16:00"), or its time where it has no end to say. */
+        @NonNull final String range;
 
-        Event(@NonNull String time, @NonNull String title, @NonNull String when) {
-            this.time = time; this.title = title; this.when = when;
+        Event(@NonNull String time, @NonNull String title, @NonNull String when,
+              @NonNull String range) {
+            this.time = time; this.title = title; this.when = when; this.range = range;
         }
     }
 
-    /** The month the grid shows and its names. */
+    /** Today, as the designs name it. */
+    static final class DateNames {
+        /** "Wed", "Wednesday" and "21". */
+        @NonNull final String weekday;
+        @NonNull final String weekdayLong;
+        @NonNull final String date;
+        /** "October". */
+        @NonNull final String month;
+        /** "Wednesday, week 43". */
+        @NonNull final String footer;
+
+        DateNames(@NonNull String weekday, @NonNull String weekdayLong, @NonNull String date,
+                  @NonNull String month, @NonNull String footer) {
+            this.weekday = weekday; this.weekdayLong = weekdayLong; this.date = date;
+            this.month = month; this.footer = footer;
+        }
+    }
+
+    /** The shape of today's month, and the names of the days of a week. */
     static final class MonthShape {
-        /** "October 2026", and "Oct 2026" for a narrow card: the year is always there. */
-        @NonNull final String title;
-        @NonNull final String shortTitle;
-        /** Empty cells before the first day, the days, and the weeks the month spans. */
-        final int lead, days, rows;
-        /** Today's cell in the grid, or -1 when the month shown is not today's. */
+        /** The weeks the month spans, and today's cell in them. */
+        final int rows;
         final int todayCell;
-        /** Whether the month was stepped off today's: the title then leads back. */
-        final boolean stepped;
         /** The column names, short ("Mon") and narrow ("M"), from the first day of the week. */
         @NonNull final String[] names;
         @NonNull final String[] letters;
 
-        MonthShape(@NonNull String title, @NonNull String shortTitle, int lead, int days, int rows,
-                   int todayCell, boolean stepped, @NonNull String[] names,
-                   @NonNull String[] letters) {
-            this.title = title; this.shortTitle = shortTitle;
-            this.lead = lead; this.days = days; this.rows = rows; this.todayCell = todayCell;
-            this.stepped = stepped; this.names = names; this.letters = letters;
+        MonthShape(int rows, int todayCell, @NonNull String[] names, @NonNull String[] letters) {
+            this.rows = rows; this.todayCell = todayCell; this.names = names;
+            this.letters = letters;
         }
     }
 
     /** What the Calendar has to say now. */
     static final class Content {
+        @NonNull final CalendarDesign design;
         final boolean permitted;
         final boolean loaded;
-        /** "Wed" and "21". */
-        @NonNull final String weekday;
-        @NonNull final String date;
+        @NonNull final DateNames names;
         /** Today's events not yet over, in order, and the one to lead with. */
         @NonNull final List<Event> today;
         final int lead;
@@ -150,22 +189,19 @@ final class CalendarLayoutPlanner {
         final int leadDot;
         /** Tomorrow's first event, shown once today has nothing left. */
         @Nullable final Event tomorrow;
-        /** Whether the 2×2 shows the month instead of today's events. */
-        final boolean monthView;
         @NonNull final MonthShape month;
-        /** The fortnight's narrow weekday letters, 14 from the first day of this week. */
-        @NonNull final String[] stripLetters;
+        /** Whether there is a card to cut a date that runs off it; Bare there is none. */
+        final boolean bleeds;
 
-        Content(boolean permitted, boolean loaded, @NonNull String weekday, @NonNull String date,
-                @NonNull List<Event> today, int lead, int dots, int leadDot,
-                @Nullable Event tomorrow, boolean monthView, @NonNull MonthShape month,
-                @NonNull String[] stripLetters) {
-            this.permitted = permitted; this.loaded = loaded;
-            this.weekday = weekday; this.date = date;
+        Content(@NonNull CalendarDesign design, boolean permitted, boolean loaded,
+                @NonNull DateNames names, @NonNull List<Event> today, int lead, int dots,
+                int leadDot, @Nullable Event tomorrow, @NonNull MonthShape month, boolean bleeds) {
+            this.design = design; this.permitted = permitted; this.loaded = loaded;
+            this.names = names;
             this.today = Collections.unmodifiableList(new ArrayList<>(today));
             this.lead = today.isEmpty() ? -1 : Math.max(0, Math.min(lead, today.size() - 1));
             this.dots = dots; this.leadDot = leadDot; this.tomorrow = tomorrow;
-            this.monthView = monthView; this.month = month; this.stripLetters = stripLetters;
+            this.month = month; this.bleeds = bleeds;
         }
 
         @Nullable Event leadEvent() { return lead < 0 ? null : today.get(lead); }
@@ -174,7 +210,6 @@ final class CalendarLayoutPlanner {
     /** The words the plan shows, from the app's strings. */
     interface Words {
         @NonNull String today();
-        @NonNull String nextUp();
         @NonNull String nothingElseToday();
         @NonNull String tomorrow();
         @NonNull String allowAccess();
@@ -186,12 +221,11 @@ final class CalendarLayoutPlanner {
     // ----- output ---------------------------------------------------------------------------
 
     /**
-     * The geometry of a grid of days (the month, the fortnight), in dp from the grid's own top
-     * left: the column names, and per day cell the digit's box and the event dot under it. Day
-     * cells are at least {@link #CELL_GAP_DP} apart either way.
+     * The geometry of weeks of days, in dp from the grid's own top left: the column names, and per
+     * day cell the number's box and the event marks' under it. Day cells are at least
+     * {@link #CELL_GAP_DP} apart either way.
      */
     static final class Grid {
-        final int columns;
         /** The weeks drawn, and the first of the month's drawn (0 unless they do not all fit). */
         final int rows;
         final int firstRow;
@@ -201,53 +235,79 @@ final class CalendarLayoutPlanner {
         final float letterSizeDp;
         /** Whether the names are the short ones ("Mon") rather than the narrow ("M"). */
         final boolean shortNames;
-        @NonNull final Role digitRole;
         final float digitSizeDp;
+        /** From one week's top to the next one's. */
+        final float pitch;
         /** Per column, the name's box; empty with no names row. */
         @NonNull final List<Box> letters;
-        /** Per drawn cell, row by row: the cell, the digit in it and the dot under the digit. */
+        /** Per drawn cell, row by row: the cell, the number in it, and its first mark's place. */
         @NonNull final List<Box> cells;
         @NonNull final List<Box> digits;
-        @NonNull final List<Box> dots;
+        @NonNull final List<Box> marks;
 
-        Grid(int columns, int rows, int firstRow, float width, float height,
-             @Nullable Role letterRole, float letterSizeDp, boolean shortNames,
-             @NonNull Role digitRole, float digitSizeDp, @NonNull List<Box> letters,
-             @NonNull List<Box> cells, @NonNull List<Box> digits, @NonNull List<Box> dots) {
-            this.columns = columns; this.rows = rows; this.firstRow = firstRow;
+        Grid(int rows, int firstRow, float width, float height, @Nullable Role letterRole,
+             float letterSizeDp, boolean shortNames, float digitSizeDp, float pitch,
+             @NonNull List<Box> letters, @NonNull List<Box> cells, @NonNull List<Box> digits,
+             @NonNull List<Box> marks) {
+            this.rows = rows; this.firstRow = firstRow;
             this.width = width; this.height = height;
             this.letterRole = letterRole; this.letterSizeDp = letterSizeDp;
-            this.shortNames = shortNames;
-            this.digitRole = digitRole; this.digitSizeDp = digitSizeDp;
-            this.letters = letters; this.cells = cells; this.digits = digits; this.dots = dots;
-        }
-
-        /**
-         * The selected day's circle in cell {@code index}: the cell's shorter side less the
-         * cells' own gap, centred, so it never touches the circle of the cell beside it.
-         */
-        @NonNull Box selectedDisc(int index) {
-            Box cell = cells.get(index);
-            float diameter = Math.max(0f, Math.min(cell.width, cell.height) - CELL_GAP_DP);
-            return new Box(cell.left + (cell.width - diameter) / 2f,
-                cell.top + (cell.height - diameter) / 2f, diameter, diameter);
-        }
-
-        /** Column {@code col} from the top of its name to the bottom of its last cell. */
-        @NonNull Box column(int col) {
-            Box cell = cells.get(col);
-            return new Box(cell.left, 0f, cell.width, height);
+            this.shortNames = shortNames; this.digitSizeDp = digitSizeDp; this.pitch = pitch;
+            this.letters = letters; this.cells = cells; this.digits = digits; this.marks = marks;
         }
     }
 
-    /** The plan, and the geometry of the grids it holds (null where it holds none). */
+    /** The geometry of a month of dots, in dp from its own top left. */
+    static final class Dots {
+        final float pitchX, pitchY, top;
+        /** The radii: today, a day with events, a free one, one that is over. */
+        final float today, busy, free, past;
+
+        Dots(float width, float height, int rows) {
+            pitchX = width / 7f;
+            pitchY = Math.min(height / rows, pitchX * DOT_ROW_STRETCH);
+            top = (height - pitchY * rows) / 2f;
+            float space = Math.min(pitchX, pitchY);
+            today = space * DOT_TODAY;
+            busy = space * DOT_BUSY;
+            free = space * DOT_FREE;
+            past = space * DOT_PAST;
+        }
+
+        float x(int cell) { return pitchX * (cell % 7 + 0.5f); }
+        float y(int cell) { return top + pitchY * (cell / 7 + 0.5f); }
+    }
+
+    /** The geometry of a week of pills, in dp from its own top left. */
+    static final class Week {
+        @NonNull final Role nameRole;
+        final boolean shortNames;
+        /** Per day: the pill, and in it the name's line, the number's figures, the first mark. */
+        @NonNull final List<Box> pills = new ArrayList<>();
+        @NonNull final List<Box> names = new ArrayList<>();
+        @NonNull final List<Box> numbers = new ArrayList<>();
+        @NonNull final List<Box> marks = new ArrayList<>();
+
+        Week(@NonNull Role nameRole, boolean shortNames) {
+            this.nameRole = nameRole; this.shortNames = shortNames;
+        }
+    }
+
+    /** The plan, and the geometry of what the widget draws in it (null where it holds none). */
     static final class Result {
         @NonNull final WidgetLayoutPlan plan;
-        @Nullable final Grid month;
-        @Nullable final Grid strip;
+        /** The design drawn: the one asked for, or the simpler one its room was enough for. */
+        @NonNull final CalendarDesign design;
+        @Nullable final Grid grid;
+        @Nullable final Dots dots;
+        @Nullable final Week week;
+        /** Where the large date's figures go, from the card's top left; it may run off the card. */
+        @Nullable final Box number;
 
-        Result(@NonNull WidgetLayoutPlan plan, @Nullable Grid month, @Nullable Grid strip) {
-            this.plan = plan; this.month = month; this.strip = strip;
+        Result(@NonNull WidgetLayoutPlan plan, @NonNull CalendarDesign design, @Nullable Grid grid,
+               @Nullable Dots dots, @Nullable Week week, @Nullable Box number) {
+            this.plan = plan; this.design = design; this.grid = grid; this.dots = dots;
+            this.week = week; this.number = number;
         }
     }
 
@@ -260,85 +320,101 @@ final class CalendarLayoutPlanner {
         Box card = new Box(0f, 0f, widthDp, heightDp);
         float insetDp = WidgetTokens.insetDp(span);
         Box inner = WidgetLayoutPlan.insetBox(widthDp, heightDp, insetDp);
-        Builder b = new Builder(card, insetDp, fontScale, content, words, measure);
-        switch (span) {
-            case ONE_BY_ONE: b.oneByOne(inner); break;
-            case TWO_BY_ONE: b.next(inner); break;
-            case TWO_BY_TWO:
-                if (!content.monthView || !b.month(inner, insetDp)) {
-                    b.reset();
-                    b.events(inner, words.today(), false);
-                }
-                break;
-            case FOUR_BY_ONE: b.fourByOne(inner); break;
-            case FOUR_BY_TWO:
-            default: b.fourByTwo(inner); break;
+        Builder b = new Builder(card, fontScale, grow(span, widthDp, heightDp), content, words,
+            measure);
+        switch (content.design) {
+            case DATE_CELL: b.oneByOne(inner); break;
+            case NEXT: b.next(inner); break;
+            case WEEK: if (!b.week(inner)) b.next(inner); break;
+            case MONTH: b.month(inner); break;
+            case DOTS: b.dots(inner); break;
+            case DATE: b.date(inner); break;
+            case ALMANAC: if (!b.almanac(inner)) b.weeksOrEvents(inner); break;
+            case WEEKS: b.weeksOrEvents(inner); break;
+            case DAY: if (!b.day(inner)) b.events(inner, words.today(), true); break;
+            case EVENTS:
+            default: b.events(inner, words.today(), false); break;
         }
         WidgetLayoutPlan plan = new WidgetLayoutPlan(BuiltinWidgetKind.CALENDAR, span, MAX_SPAN,
             fontScale, card, inner, b.parts);
-        return new Result(plan, b.monthGrid, b.stripGrid);
+        return new Result(plan, b.drawn, b.grid, b.dots, b.week, b.number);
+    }
+
+    /** How much bigger than its design the card is, for what grows with it. */
+    private static float grow(@NonNull BuiltinWidgetSpan span, float widthDp, float heightDp) {
+        return clamp(Math.min(widthDp / span.widthDp, heightDp / span.heightDp), 1f, GROW_MAX);
     }
 
     /**
-     * The grid of {@code columns}×{@code rows} day cells in {@code width}×{@code height}, the
-     * digits at {@code digitRole} and the names at {@code letterRole} (the short names when every
-     * one fits its column, else the narrow; null: no names row); null when it does not fit.
+     * {@code rows} weeks in {@code width}×{@code height}, their numbers as large as fit from
+     * {@code largestDp} down to the text floor; null when not even those do.
      */
-    @Nullable static Grid grid(float width, float height, int columns, int rows, int firstRow,
+    @Nullable static Grid grid(float width, float height, int rows, int firstRow,
                                @Nullable String[] shortNames, @Nullable String[] narrowNames,
-                               @Nullable Role letterRole, @NonNull Role digitRole,
-                               float fontScale, @NonNull Measure measure) {
-        if (columns <= 0 || rows <= 0) return null;
-        float colW = (width - (columns - 1) * CELL_GAP_DP) / columns;
-        if (colW <= 0f) return null;
-        float digitSize = WidgetTokens.sizeDp(digitRole, fontScale);
+                               boolean marks, float largestDp, float fontScale,
+                               @NonNull Measure measure) {
+        float floor = WidgetTokens.TEXT_FLOOR_SP * fontScale;
+        for (float size = Math.max(floor, largestDp); ; size = Math.max(floor, size - DAY_STEP_DP)) {
+            Grid grid = gridAt(width, height, rows, firstRow, shortNames, narrowNames, marks, size,
+                fontScale, measure);
+            if (grid != null || size <= floor) return grid;
+        }
+    }
+
+    /** As {@link #grid}, with the numbers at {@code digitSize}; null when it does not fit. */
+    @Nullable private static Grid gridAt(float width, float height, int rows, int firstRow,
+                                         @Nullable String[] shortNames,
+                                         @Nullable String[] narrowNames, boolean marks,
+                                         float digitSize, float fontScale,
+                                         @NonNull Measure measure) {
+        float colW = (width - 6 * CELL_GAP_DP) / 7f;
+        if (colW <= 0f || rows <= 0) return null;
         float spacing = Math.max(0f, DAY_SPACING_EM * digitSize - CELL_GAP_DP);
-        if (measure.widthDp(WIDEST_DAY, digitRole, true, digitSize) + spacing > colW + EPS) {
+        if (measure.widthDp(WIDEST_DAY, DAY_ROLE, true, digitSize) + spacing > colW + EPS) {
             return null;
         }
+        Role letterRole = null;
         float letterSize = 0f;
         float lettersBlock = 0f;
         boolean useShort = false;
-        if (letterRole != null && (shortNames != null || narrowNames != null)) {
+        if (narrowNames != null) {
+            letterRole = digitSize >= WidgetTokens.sizeDp(Role.LABEL, fontScale) ? Role.LABEL
+                : Role.LABEL_FORCED;
             letterSize = WidgetTokens.sizeDp(letterRole, fontScale);
-            if (shortNames != null && allFit(shortNames, letterRole, letterSize, colW, measure)) {
-                useShort = true;
-            } else if (narrowNames == null
-                || !allFit(narrowNames, letterRole, letterSize, colW, measure)) {
-                return null;
-            }
+            useShort = shortNames != null && allFit(shortNames, letterRole, letterSize, colW, measure);
+            if (!useShort && !allFit(narrowNames, letterRole, letterSize, colW, measure)) return null;
             lettersBlock = WidgetTokens.lineDp(letterSize) + GAP_S;
-        } else {
-            letterRole = null;
         }
         float digitH = WidgetTokens.lineDp(digitSize);
-        float cellH = digitH + DOT_DP;
-        float need = lettersBlock + rows * cellH + (rows - 1) * CELL_GAP_DP;
-        if (need > height + EPS) return null;
-        float rowGap = rows > 1
-            ? Math.min(GAP_L, Math.max(CELL_GAP_DP, (height - lettersBlock - rows * cellH)
-                / (rows - 1)))
-            : 0f;
-        float used = lettersBlock + rows * cellH + (rows - 1) * rowGap;
+        float cellH = digitH + (marks ? DOT_DP : 0f);
+        float slack = height - lettersBlock - rows * cellH;
+        if (slack < (rows - 1) * CELL_GAP_DP - EPS) return null;
+        // The weeks spread over the height, but stay weeks: not so far apart that the eye runs
+        // down a column instead of along a row.
+        float most = Math.max(cellH, (colW + CELL_GAP_DP) * WEEK_STRETCH - cellH);
+        float rowGap = rows > 1 ? Math.max(CELL_GAP_DP, Math.min(most, slack / (rows - 1))) : 0f;
         List<Box> letters = new ArrayList<>();
         List<Box> cells = new ArrayList<>();
         List<Box> digits = new ArrayList<>();
         List<Box> dots = new ArrayList<>();
-        for (int col = 0; col < columns && letterRole != null; col++) {
+        for (int col = 0; col < 7 && letterRole != null; col++) {
             letters.add(new Box(col * (colW + CELL_GAP_DP), 0f, colW,
                 WidgetTokens.lineDp(letterSize)));
         }
         for (int row = 0; row < rows; row++) {
             float top = lettersBlock + row * (cellH + rowGap);
-            for (int col = 0; col < columns; col++) {
+            for (int col = 0; col < 7; col++) {
                 float left = col * (colW + CELL_GAP_DP);
                 cells.add(new Box(left, top, colW, cellH));
                 digits.add(new Box(left, top, colW, digitH));
-                dots.add(new Box(left + colW / 2f - DOT_DP / 2f, top + digitH, DOT_DP, DOT_DP));
+                if (marks) {
+                    dots.add(new Box(left + colW / 2f - DOT_DP / 2f, top + digitH, DOT_DP, DOT_DP));
+                }
             }
         }
-        return new Grid(columns, rows, firstRow, width, used, letterRole, letterSize, useShort,
-            digitRole, digitSize, letters, cells, digits, dots);
+        return new Grid(rows, firstRow, width, lettersBlock + rows * cellH + (rows - 1) * rowGap,
+            letterRole, letterSize, useShort, digitSize, cellH + rowGap, letters, cells, digits,
+            dots);
     }
 
     private static boolean allFit(@NonNull String[] names, @NonNull Role role, float size,
@@ -357,25 +433,24 @@ final class CalendarLayoutPlanner {
 
     private static final class Builder {
         final Box card;
-        final float insetDp;
         final float fontScale;
+        /** How much bigger than its design the card is ({@link CalendarLayoutPlanner#grow}). */
+        final float grow;
         final Content content;
         final Words words;
         final Measure measure;
         final List<Part> parts = new ArrayList<>();
-        @Nullable Grid monthGrid;
-        @Nullable Grid stripGrid;
+        CalendarDesign drawn;
+        @Nullable Grid grid;
+        @Nullable Dots dots;
+        @Nullable Week week;
+        @Nullable Box number;
 
-        Builder(Box card, float insetDp, float fontScale, Content content, Words words,
+        Builder(Box card, float fontScale, float grow, Content content, Words words,
                 Measure measure) {
-            this.card = card; this.insetDp = insetDp; this.fontScale = fontScale;
+            this.card = card; this.fontScale = fontScale; this.grow = grow;
             this.content = content; this.words = words; this.measure = measure;
-        }
-
-        void reset() {
-            parts.clear();
-            monthGrid = null;
-            stripGrid = null;
+            drawn = content.design;
         }
 
         float sp(Role role) { return WidgetTokens.sizeDp(role, fontScale); }
@@ -429,7 +504,7 @@ final class CalendarLayoutPlanner {
                 float hero = Math.min(WidgetTokens.heroMaxDp(),
                     room / WidgetTokens.HERO_LINE_HEIGHT);
                 while (hero > 1f
-                    && measure.widthDp(content.date, Role.HERO, true, hero) > inner.width) {
+                    && measure.widthDp(content.names.date, Role.HERO, true, hero) > inner.width) {
                     hero -= 1f;
                 }
                 boolean last = i == weekdayRoles.length - 1;
@@ -441,13 +516,13 @@ final class CalendarLayoutPlanner {
                 float total = weekdayH + heroH + dotsH;
                 float top = inner.top + Math.max(0f, (inner.height - total) / 2f);
                 if (weekdayRole != null) {
-                    text(WEEKDAY, inner.left, top, inner.width, content.weekday, weekdayRole,
+                    text(WEEKDAY, inner.left, top, inner.width, content.names.weekday, weekdayRole,
                         false, Ink.STRONG);
                     top += weekdayH;
                 }
                 float heroW = Math.min(inner.width,
-                    measure.widthDp(content.date, Role.HERO, true, hero));
-                parts.add(Part.text(DATE, new Box(inner.left, top, heroW, heroH), content.date,
+                    measure.widthDp(content.names.date, Role.HERO, true, hero));
+                parts.add(Part.text(DATE, new Box(inner.left, top, heroW, heroH), content.names.date,
                     Role.HERO, true, hero, Ink.STRONG));
                 top += heroH;
                 if (dotted) {
@@ -462,7 +537,7 @@ final class CalendarLayoutPlanner {
             }
         }
 
-        // ----- the next event (2×1, and the 4×1 without room for the strip) ----------------
+        // ----- the next event ---------------------------------------------------------------
 
         /** The next event beside its disc; with none left today, tomorrow's first. */
         void next(Box inner) {
@@ -546,7 +621,7 @@ final class CalendarLayoutPlanner {
             }
         }
 
-        // ----- events (2×2, and the 4×2's column) --------------------------------------------
+        // ----- events ----------------------------------------------------------------------
 
         /**
          * A header on its own line, then up to three of today's events as 48 dp rows with their
@@ -564,28 +639,7 @@ final class CalendarLayoutPlanner {
                 if (lineTop + lineH(Role.BODY) > area.bottom() + EPS) {
                     lineTop = area.bottom() - lineH(Role.BODY);
                 }
-                // The longest form that fits whole, never cut: the sentence, the short form,
-                // its first word, each at Body then Label; none fitting, the line is left out
-                // and the header's card still opens the request.
-                String shortForm = words.allowShort();
-                int space = shortForm.indexOf(' ');
-                String[] forms = { words.allowAccess(), shortForm,
-                    space > 0 ? shortForm.substring(0, space) : shortForm };
-                Role[] roles = { Role.BODY, Role.LABEL };
-                boolean placed = false;
-                for (Role role : roles) {
-                    for (String form : forms) {
-                        if (width(form, role, false) > area.width + EPS) continue;
-                        text(ALLOW, area.left, lineTop, area.width, form, role, false, Ink.MOON);
-                        placed = true;
-                        break;
-                    }
-                    if (placed) break;
-                }
-                float lineHeight = placed ? parts.get(parts.size() - 1).box.height
-                    : lineH(Role.BODY);
-                parts.add(Part.touch(ALLOW_TOUCH, target(new Box(area.left, lineTop, area.width,
-                    lineHeight))));
+                allow(area.left, lineTop, area.width);
                 return;
             }
             if (!content.loaded) return;
@@ -612,6 +666,28 @@ final class CalendarLayoutPlanner {
                 rowsTop += h;
                 shown++;
             }
+        }
+
+        /**
+         * The line that asks for calendar access, in the longest form that fits whole, never cut:
+         * the sentence, the short form, its first word, each at Body then Label; none fitting, the
+         * line is left out and its target still opens the request.
+         */
+        void allow(float left, float top, float width) {
+            String shortForm = words.allowShort();
+            int space = shortForm.indexOf(' ');
+            String[] forms = { words.allowAccess(), shortForm,
+                space > 0 ? shortForm.substring(0, space) : shortForm };
+            Role shown = null;
+            for (Role role : new Role[] { Role.BODY, Role.LABEL }) {
+                for (String form : forms) {
+                    if (shown != null || width(form, role, false) > width + EPS) continue;
+                    text(ALLOW, left, top, width, form, role, false, Ink.MOON);
+                    shown = role;
+                }
+            }
+            parts.add(Part.touch(ALLOW_TOUCH, target(new Box(left, top, width,
+                lineH(shown == null ? Role.BODY : shown)))));
         }
 
         /**
@@ -646,7 +722,8 @@ final class CalendarLayoutPlanner {
                 y += GAP_M + labelH;
             } else {
                 // Without the label the row's time says the day.
-                tomorrow = new Event(words.tomorrow() + " " + tomorrow.time, tomorrow.title, "");
+                String when = words.tomorrow() + " " + tomorrow.time;
+                tomorrow = new Event(when, tomorrow.title, "", when);
                 one = Collections.singletonList(tomorrow);
                 chip = chipWidth(one, area.width);
                 rowH = rowHeight(tomorrow, chip, withWhen);
@@ -717,173 +794,272 @@ final class CalendarLayoutPlanner {
             parts.add(Part.touch(id + "touch", new Box(left, top, width, h)));
         }
 
-        // ----- the month (2×2 option, the 4×2's left) -----------------------------------------
+        // ----- the month ---------------------------------------------------------------------
+
+        /** The largest of {@code roles} {@code text} fits {@code width} in whole, else the last. */
+        Role roleFor(String text, float width, Role... roles) {
+            for (Role role : roles) if (width(text, role, false) <= width + EPS) return role;
+            return roles[roles.length - 1];
+        }
+
+        /** The largest a day's number is drawn. */
+        float dayDp() { return DAY_SP * fontScale * grow; }
+
+        /** Today's month in the room given, as many of its weeks as fit; null when none does. */
+        @Nullable Grid monthGrid(float width, float height, boolean named) {
+            MonthShape m = content.month;
+            for (int shown = m.rows; shown >= 1; shown--) {
+                Grid fit = CalendarLayoutPlanner.grid(width, height, shown,
+                    firstWeek(m.todayCell, m.rows, shown), null, named ? m.letters : null, named,
+                    dayDp(), fontScale, measure);
+                if (fit != null) return fit;
+            }
+            return null;
+        }
+
+        /** The month's name over its numbers; over its dots where numbers do not fit. */
+        void month(Box area) {
+            String name = content.names.month;
+            Role role = roleFor(name, area.width, Role.TITLE, Role.BODY, Role.LABEL);
+            text(MONTH_TITLE, area.left, area.top, area.width, name, role, false, Ink.STRONG);
+            float top = area.top + lineH(role) + GAP_M;
+            Box room = new Box(area.left, top, area.width, area.bottom() - top);
+            Grid fit = monthGrid(room.width, room.height, false);
+            if (fit == null) {
+                dots(room);
+                return;
+            }
+            grid = fit;
+            parts.add(Part.face(MONTH, new Box(room.left,
+                top + Math.max(0f, room.height - fit.height) / 2f, room.width, fit.height)));
+        }
+
+        /** The month as dots; on a card their middle is the card's. */
+        void dots(Box area) {
+            drawn = CalendarDesign.DOTS;
+            dots = new Dots(area.width, area.height, content.month.rows);
+            parts.add(Part.face(DOTS, area));
+        }
+
+        // ----- the date ----------------------------------------------------------------------
 
         /**
-         * The month's title with the year and its steppers on one line, the grid under it; false,
-         * drawing nothing, when even a week of the grid does not fit at the text floor. The
-         * steppers' targets reach {@code reach} past the area's end, into the inset or the gap.
+         * The weekday and the next event's line over a date that fills the rest of the card. It
+         * runs off the card's end and foot; with no card to cut it, it stands whole.
          */
-        boolean month(Box area, float reach) {
-            MonthShape m = content.month;
-            float stepsW = 2f * TARGET - reach;
-            float titleRoom = Math.max(0f, area.width - stepsW - GAP_S);
-            String[] titles = { m.title, m.shortTitle, m.title, m.shortTitle, m.shortTitle };
-            Role[] roles = { Role.TITLE, Role.TITLE, Role.BODY, Role.BODY, Role.LABEL };
-            int pick = titles.length - 1;
-            for (int i = 0; i < titles.length; i++) {
-                if (width(titles[i], roles[i], false) <= titleRoom + EPS) {
-                    pick = i;
-                    break;
-                }
-            }
-            // Room for the title's own target, which leads back to today's month.
-            if (titleRoom < TARGET) return false;
-            Role titleRole = roles[pick];
-            float headerH = Math.max(lineH(titleRole), STEP_GLYPH_DP);
-            float headerCy = area.top + headerH / 2f;
-            float nextRight = Math.min(card.width, area.right() + reach);
-            Box nextTarget = target(new Box(nextRight - TARGET, headerCy - TARGET / 2f, TARGET,
-                TARGET));
-            Box prevTarget = new Box(nextTarget.left - TARGET, nextTarget.top, TARGET,
-                nextTarget.height);
-            float headerBottom = area.top + headerH;
-
-            Grid grid = null;
-            float gridTop = 0f;
-            for (int shown = m.rows; shown >= 1 && grid == null; shown--) {
-                Role[] digitRoles = shown == m.rows
-                    ? new Role[] { Role.BODY, Role.LABEL, Role.LABEL_FORCED }
-                    : new Role[] { Role.LABEL_FORCED };
-                for (Role digitRole : digitRoles) {
-                    Role letterRole = digitRole == Role.BODY ? Role.LABEL : Role.LABEL_FORCED;
-                    // The steppers' targets end before the first week's days.
-                    float lettersBlock = lineH(letterRole) + GAP_S;
-                    float top = Math.max(headerBottom + GAP_S, prevTarget.bottom() - lettersBlock);
-                    grid = grid(area.width, area.bottom() - top, 7, shown,
-                        firstWeek(m.todayCell, m.rows, shown), m.names, m.letters, letterRole,
-                        digitRole, fontScale, measure);
-                    if (grid != null) {
-                        gridTop = top;
-                        break;
-                    }
-                }
-            }
-            if (grid == null) return false;
-            monthGrid = grid;
-
-            String title = titles[pick];
-            float titleTop = area.top + (headerH - lineH(titleRole)) / 2f;
-            text(MONTH_TITLE, area.left, titleTop, titleRoom, title, titleRole, false, Ink.STRONG);
-            if (m.stepped) {
-                Part titlePart = parts.get(parts.size() - 1);
-                parts.add(Part.touch(MONTH_TITLE_TOUCH, new Box(area.left, prevTarget.top,
-                    Math.min(titleRoom, Math.max(titlePart.box.width, TARGET)), TARGET)));
-            }
-            stepper(STEP_PREV, GLYPH_PREV, prevTarget, headerCy);
-            stepper(STEP_NEXT, GLYPH_NEXT, nextTarget, headerCy);
-            parts.add(Part.face(MONTH, new Box(area.left, gridTop, area.width, grid.height)));
-            return true;
-        }
-
-        void stepper(String id, String glyph, Box target, float cy) {
-            parts.add(Part.glyph(id, new Box(target.centerX() - STEP_GLYPH_DP / 2f,
-                cy - STEP_GLYPH_DP / 2f, STEP_GLYPH_DP, STEP_GLYPH_DP), glyph, Ink.SOFT));
-            parts.add(Part.touch(id + ".touch", target));
-        }
-
-        // ----- 4×1 ---------------------------------------------------------------------------
-
-        /** The next event on a line over the fortnight; just the event where both do not fit. */
-        void fourByOne(Box inner) {
-            Event lead = content.leadEvent();
-            String title;
-            String detail = "";
-            Ink titleInk = Ink.STRONG;
+        void date(Box inner) {
+            String weekday = content.names.weekdayLong;
+            Role role = roleFor(weekday, inner.width, Role.TITLE, Role.BODY, Role.LABEL);
+            text(WEEKDAY, inner.left, inner.top, inner.width, weekday, role, false, Ink.STRONG);
+            float top = inner.top + lineH(role);
             if (!content.permitted) {
-                title = words.allowAccess();
-                titleInk = Ink.MOON;
-            } else if (!content.loaded) {
-                title = "";
-            } else if (lead != null) {
-                title = lead.title;
-                detail = detail(lead);
-            } else {
-                title = words.nothingElseToday();
-                titleInk = Ink.SOFT;
-                if (content.tomorrow != null) detail = tomorrowLine(content.tomorrow);
-            }
-            Role[][] lines = { { Role.TITLE, Role.BODY }, { Role.BODY, Role.LABEL } };
-            Role[] digitRoles = { Role.LABEL, Role.LABEL_FORCED };
-            for (Role[] line : lines) {
-                float lineH = Math.max(lineH(line[0]), lineH(line[1]));
-                for (Role digitRole : digitRoles) {
-                    for (int letters = 1; letters >= 0; letters--) {
-                        float stripRoom = inner.height - lineH - GAP_S;
-                        Grid strip = grid(inner.width, stripRoom, 14, 1, 0, null,
-                            letters == 1 ? content.stripLetters : null,
-                            letters == 1 ? Role.LABEL_FORCED : null, digitRole, fontScale,
-                            measure);
-                        if (strip == null) continue;
-                        float total = lineH + GAP_S + strip.height;
-                        float top = inner.top + Math.max(0f, (inner.height - total) / 2f);
-                        line(inner, top, lineH, line, title, titleInk, detail);
-                        stripGrid = strip;
-                        parts.add(Part.face(STRIP, new Box(inner.left, top + lineH + GAP_S,
-                            inner.width, strip.height)));
-                        if (!content.permitted) {
-                            parts.add(Part.touch(ALLOW_TOUCH, target(new Box(inner.left, top,
-                                inner.width, lineH))));
-                        }
-                        return;
-                    }
+                allow(inner.left, top, inner.width);
+                top += lineH(Role.BODY);
+            } else if (content.loaded) {
+                Event lead = content.leadEvent();
+                String line = lead == null ? words.nothingElseToday()
+                    : words.joined(lead.time, lead.title);
+                text(NEXT_DETAIL, inner.left, top, inner.width, line, Role.LABEL, true, Ink.SOFT);
+                top += lineH(Role.LABEL);
+                if (lead != null) {
+                    parts.add(Part.touch(NEXT_TOUCH, target(new Box(inner.left, inner.top,
+                        inner.width, top - inner.top))));
                 }
             }
-            next(inner);
+            top += GAP_M;
+            Box room = new Box(inner.left, top, inner.width, inner.bottom() - top);
+            number = content.bleeds ? new Box(inner.left, top,
+                card.width * (1f + BLEED_END) - inner.left, card.height * (1f + BLEED_FOOT) - top)
+                : room;
+            parts.add(Part.face(NUMBER, room));
         }
 
-        /** The title at the start of the line and the detail at its end, cut to share it. */
-        void line(Box inner, float top, float lineH, Role[] roles, String title, Ink titleInk,
-                  String detail) {
-            float detailW = detail.isEmpty() ? 0f
-                : Math.min(width(detail, roles[1], true), inner.width * 0.55f);
-            float titleW = Math.max(0f, inner.width - (detailW > 0f ? detailW + GAP_M : 0f));
-            if (!title.isEmpty()) {
-                text(NEXT_TITLE, inner.left, top + (lineH - lineH(roles[0])) / 2f, titleW, title,
-                    roles[0], false, titleInk);
+        // ----- the week ----------------------------------------------------------------------
+
+        /**
+         * This week as seven pills: the day's name over its number over its marks. False, drawing
+         * nothing, when not even the one-letter names and the smallest numbers fit.
+         */
+        boolean week(Box inner) {
+            float column = inner.width / 7f;
+            float pillW = column - GAP_M;
+            float least = WidgetTokens.TEXT_FLOOR_SP * fontScale * FIGURE_OF_SIZE;
+            for (Role role : new Role[] { Role.LABEL, Role.LABEL_FORCED }) {
+                boolean shortNames = allFit(content.month.names, role, sp(role), pillW, measure);
+                if (!shortNames && !allFit(content.month.letters, role, sp(role), pillW, measure)) {
+                    continue;
+                }
+                float name = lineH(role);
+                // Two figures are about as wide as one and a half times their height.
+                float number = Math.min(Math.max(least, PILL_NUMBER_DP * grow), pillW / 1.5f);
+                // The gaps close before the number shrinks.
+                float gap = Math.min(GAP_M, (inner.height - name - number - DOT_DP) / 4f);
+                if (gap < GAP_S) {
+                    gap = GAP_S;
+                    number = Math.min(number, inner.height - name - DOT_DP - 3f * GAP_S);
+                }
+                if (number < least - EPS) continue;
+                float top = (inner.height - name - number - DOT_DP - 1.5f * gap) / 2f;
+                Week fit = new Week(role, shortNames);
+                for (int i = 0; i < 7; i++) {
+                    float left = column * i + (column - pillW) / 2f;
+                    fit.pills.add(new Box(left, 0f, pillW, inner.height));
+                    fit.names.add(new Box(left, top, pillW, name));
+                    fit.numbers.add(new Box(left, top + name + gap / 2f, pillW, number));
+                    fit.marks.add(new Box(left + (pillW - DOT_DP) / 2f,
+                        top + name + gap / 2f + number + gap, DOT_DP, DOT_DP));
+                }
+                week = fit;
+                parts.add(Part.face(WEEK, inner));
+                return true;
             }
-            if (detailW > 0f) {
-                textEnd(NEXT_DETAIL, inner.right(), top + (lineH - lineH(roles[1])) / 2f, detailW,
-                    detail, roles[1], true, Ink.SOFT);
-            }
+            drawn = CalendarDesign.NEXT;
+            return false;
         }
 
         // ----- 4×2 ---------------------------------------------------------------------------
 
-        /** The month on the left, a rule, and "Next up" with today's events on the right. */
-        void fourByTwo(Box inner) {
-            float divider = 1f;
-            float side = GAP_L + divider + GAP_L;
-            float widest = inner.width - side - EVENTS_MIN_DP;
-            float monthW = Math.min(Math.round(inner.width * MONTH_SHARE), widest);
-            // The month at its share, then as wide as the events column allows (a large font's
-            // day numbers need it), before the card falls back to the events alone.
-            float[] widths = widest > monthW ? new float[] {monthW, widest} : new float[] {monthW};
-            for (float width : widths) {
-                if (width <= 0f) continue;
-                Box monthArea = new Box(inner.left, inner.top, width, inner.height);
-                if (month(monthArea, GAP_L - divider)) {
-                    float ruleLeft = monthArea.right() + GAP_L;
-                    parts.add(Part.rule(DIVIDER, new Box(ruleLeft, inner.top, divider,
-                        inner.height)));
-                    float eventsLeft = ruleLeft + divider + GAP_L;
-                    events(new Box(eventsLeft, inner.top, inner.right() - eventsLeft,
-                        inner.height), words.nextUp(), true);
-                    return;
-                }
-                reset();
+        /** Five weeks from this one, fewer where five do not fit; today's events where one does not. */
+        void weeksOrEvents(Box inner) {
+            drawn = CalendarDesign.WEEKS;
+            MonthShape m = content.month;
+            for (int shown = CalendarDays.WEEKS; shown >= 1; shown--) {
+                Grid fit = CalendarLayoutPlanner.grid(inner.width, inner.height, shown, 0, m.names,
+                    m.letters, true, dayDp(), fontScale, measure);
+                if (fit == null) continue;
+                grid = fit;
+                parts.add(Part.face(MONTH, new Box(inner.left,
+                    inner.top + (inner.height - fit.height) / 2f, inner.width, fit.height)));
+                return;
             }
+            drawn = CalendarDesign.EVENTS;
             events(inner, words.today(), true);
+        }
+
+        /**
+         * The date, the month's name and the weekday down the start, a rule, and the month beside
+         * them; false, drawing nothing, when the month's numbers do not fit there.
+         */
+        boolean almanac(Box inner) {
+            float dateW = Math.round(inner.width * DATE_SHARE);
+            float gridLeft = inner.left + dateW + 2f * GAP_L + 1f;
+            Grid fit = monthGrid(inner.right() - gridLeft, inner.height, true);
+            Role role = roleFor(content.names.footer, dateW, Role.BODY, Role.LABEL,
+                Role.LABEL_FORCED);
+            float footer = lineH(role);
+            float name = inner.height * NAME_SHARE;
+            float date = inner.height - footer - GAP_S - name - GAP_M;
+            if (fit == null || date < name) return false;
+            grid = fit;
+            // On a tall card the date is as wide as it can be before it is as tall: the three
+            // lines keep together, in the middle.
+            float tall = Math.min(date, dateW / (content.names.date.length() * FIGURE_WIDTH));
+            float top = inner.top + (date - tall) / 2f;
+            number = new Box(inner.left, top, dateW, tall);
+            parts.add(Part.face(NUMBER, number));
+            top += tall + GAP_M;
+            parts.add(Part.face(NAME, new Box(inner.left, top, dateW, name)));
+            text(FOOTER, inner.left, top + name + GAP_S, dateW, content.names.footer, role,
+                false, Ink.SOFT);
+            parts.add(Part.face(DIVIDER, new Box(inner.left + dateW + GAP_L, inner.top, 1f,
+                inner.height)));
+            parts.add(Part.face(MONTH, new Box(gridLeft, inner.top + (inner.height - fit.height) / 2f,
+                fit.width, fit.height)));
+            return true;
+        }
+
+        /**
+         * The weekday, the date and the month down the start; a line; and along it today's events,
+         * each with a bar in its calendar's colour. False, drawing nothing, when the events' side
+         * is too narrow to read.
+         */
+        boolean day(Box inner) {
+            float head = lineH(Role.TITLE);
+            float date = inner.height - 2f * (head + GAP_M);
+            // Two figures' room whatever the day, so the line stays where it is all month; on a
+            // wide, low card that is less than the date's share, and the events get the rest.
+            float needed = Math.max(2f * FIGURE_WIDTH * date,
+                Math.max(width(content.names.weekdayLong, Role.TITLE, false),
+                    width(content.names.month, Role.TITLE, false)));
+            float dateW = Math.round(Math.min(needed, inner.width * DATE_SHARE - GAP_L));
+            float lineLeft = inner.left + dateW + GAP_L;
+            float textLeft = lineLeft + LINE_DP + GAP_L;
+            float textW = inner.right() - textLeft;
+            if (textW < EVENTS_MIN_DP || date < head) {
+                drawn = CalendarDesign.EVENTS;
+                return false;
+            }
+            text(WEEKDAY, inner.left, inner.top, dateW, content.names.weekdayLong,
+                roleFor(content.names.weekdayLong, dateW, Role.TITLE, Role.BODY, Role.LABEL),
+                false, Ink.STRONG);
+            number = new Box(inner.left, inner.top + head + GAP_M, dateW, date);
+            parts.add(Part.face(NUMBER, number));
+            Role monthRole = roleFor(content.names.month, dateW, Role.TITLE, Role.BODY, Role.LABEL);
+            text(MONTH_TITLE, inner.left, inner.bottom() - lineH(monthRole), dateW,
+                content.names.month, monthRole, false, Ink.SOFT);
+            parts.add(Part.face(LINE, new Box(lineLeft, inner.top, LINE_DP, inner.height)));
+            if (!content.permitted) {
+                allow(textLeft, inner.centerY() - lineH(Role.BODY) / 2f, textW);
+            } else if (content.loaded && content.today.isEmpty()) {
+                dayDone(inner, textLeft, textW);
+            } else if (content.loaded) {
+                dayEvents(inner, lineLeft, textLeft, textW);
+            }
+            return true;
+        }
+
+        /** Up to three of today's events, evenly down the line. */
+        void dayEvents(Box inner, float lineLeft, float textLeft, float textW) {
+            Role titleRole = lineH(Role.TITLE) + lineH(Role.LABEL) <= TARGET ? Role.TITLE : Role.BODY;
+            float shown = lineH(titleRole) + lineH(Role.LABEL);
+            float least = Math.max(TARGET, shown + GAP_S);
+            int count = Math.min(ROWS_MAX, content.today.size());
+            while (count > 1 && (inner.height - shown) / (count - 1) < least) count--;
+            // No further apart than the rows of a full day.
+            float pitch = Math.min((inner.height - shown) / (ROWS_MAX - 1), least * 1.25f);
+            pitch = Math.max(least, pitch);
+            for (int i = 0; i < count; i++) {
+                Event event = content.today.get(i);
+                String id = ROW + i + ".";
+                float cy = inner.centerY() + (i - (count - 1) / 2f) * pitch;
+                float top = cy - shown / 2f;
+                parts.add(Part.face(id + "bar", new Box(lineLeft + (LINE_DP - BAR_DP) / 2f, top,
+                    BAR_DP, shown)));
+                text(id + "title", textLeft, top, textW, event.title, titleRole, false, Ink.STRONG);
+                float second = top + lineH(titleRole);
+                String when = i == content.lead && !event.when.equals(event.time) ? event.when : "";
+                float whenW = when.isEmpty() ? 0f : width(when, Role.LABEL, true) + GAP_M;
+                String time = width(event.range, Role.LABEL, true) + whenW <= textW + EPS
+                    ? event.range : event.time;
+                float timeW = width(time, Role.LABEL, true);
+                if (timeW + whenW > textW + EPS) whenW = 0f;
+                text(id + "when", textLeft, second, textW, time, Role.LABEL, true, Ink.SOFT);
+                if (whenW > 0f) {
+                    textEnd(id + "left", inner.right(), second, whenW, when, Role.LABEL, true,
+                        Ink.MOON);
+                }
+                float reach = card.width - textLeft;
+                parts.add(Part.touch(id + "touch", new Box(textLeft, cy - least / 2f, reach, least)));
+            }
+        }
+
+        /** "Nothing else today", then tomorrow's first event under when it is. */
+        void dayDone(Box inner, float left, float width) {
+            String done = words.nothingElseToday();
+            Role role = roleFor(done, width, Role.TITLE, Role.BODY, Role.LABEL);
+            Event tomorrow = content.tomorrow;
+            float detail = lineH(Role.BODY);
+            float total = lineH(role) + (tomorrow == null ? 0f : GAP_M + 2f * detail);
+            boolean fits = tomorrow != null && total <= inner.height;
+            float top = inner.centerY() - (fits ? total : lineH(role)) / 2f;
+            text(EMPTY, left, top, width, done, role, false, Ink.STRONG);
+            if (!fits) return;
+            top += lineH(role) + GAP_M;
+            text(TOMORROW + "when", left, top, width, words.tomorrow() + " " + tomorrow.time,
+                Role.BODY, true, Ink.SOFT);
+            text(TOMORROW + "title", left, top + detail, width, tomorrow.title, Role.BODY, false,
+                Ink.STRONG);
+            parts.add(Part.touch(TOMORROW + "touch", target(new Box(left, top, width, 2f * detail))));
         }
     }
 

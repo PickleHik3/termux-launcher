@@ -32,19 +32,6 @@ final class CalendarWidgetSupport {
     private CalendarWidgetSupport() { }
 
     /**
-     * The setting that says what the 2×2 shows: today's events, or the month. The old Agenda opens
-     * on the events and the old Calendar month on the month ({@link BuiltinWidgetAliases}).
-     */
-    static final String KEY_VIEW = "view";
-    static final String VIEW_EVENTS = "events";
-    static final String VIEW_MONTH = "month";
-
-    /** Whether {@code config} sets the 2×2 to the month; anything else is the events. */
-    static boolean monthView(@Nullable android.os.Bundle config) {
-        return config != null && VIEW_MONTH.equals(config.getString(KEY_VIEW));
-    }
-
-    /**
      * One moment of the calendar as a widget draws it: the day, the events that touch it, the
      * ones still to come and the one to lead with, and the labels that go beside them.
      */
@@ -89,6 +76,11 @@ final class CalendarWidgetSupport {
 
         @NonNull String relative(@NonNull CalendarEvent event) {
             return CalendarWidgetFormats.relative(event, now, zone, twentyFourHour, locale, words);
+        }
+
+        /** From when to when {@code event} is, for one of today's. */
+        @NonNull String range(@NonNull CalendarEvent event) {
+            return CalendarWidgetFormats.range(event, now, zone, twentyFourHour, locale, words);
         }
 
         /** {@code event}'s start as a clock time, or "All day". */
@@ -232,6 +224,15 @@ final class CalendarWidgetSupport {
     }
 
     // ----- views ----------------------------------------------------------------------------
+
+    /** {@code box} in px, mirrored in a view {@code width} px wide for a right-to-left layout. */
+    static void place(@NonNull android.graphics.RectF out, @NonNull WidgetLayoutPlan.Box box,
+                      float density, boolean rtl, float width) {
+        float left = box.left * density;
+        float right = left + box.width * density;
+        out.set(rtl ? width - right : left, box.top * density, rtl ? width - left : right,
+            (box.top + box.height) * density);
+    }
 
     /** Gives {@code view} the platform's pressed ripple, when the theme has one. */
     static void pressable(@NonNull View view) {

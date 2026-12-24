@@ -44,11 +44,10 @@ import java.util.List;
 
 /**
  * The Calendar (#114): the old Agenda and Calendar month open as it, on the events and on the
- * month, and keep their ids; at every span, font scale and content its plan keeps every part in
- * the inset, apart and at 11 sp or more, with 48 dp targets; the grids keep their day cells 2 dp
- * apart with the dot under the digit; the header has its own line, the month title its year,
- * an empty day says "Nothing else today" and shows tomorrow's first; access is asked for on the
- * card.
+ * month, and keep their ids; the 2×2 and the 4×2 each keep a design of their own; at every span,
+ * font scale and content every design's plan keeps its parts in the inset, apart and at 11 sp or
+ * more, with 48 dp targets, and gives way to a simpler design where it does not fit; with nothing
+ * left today it says so and shows tomorrow's first; access is asked for on the card.
  */
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -66,7 +65,6 @@ public class CalendarWidgetTest {
 
     private static final CalendarLayoutPlanner.Words WORDS = new CalendarLayoutPlanner.Words() {
         @NonNull @Override public String today() { return "Today"; }
-        @NonNull @Override public String nextUp() { return "Next up"; }
         @NonNull @Override public String nothingElseToday() { return "Nothing else today"; }
         @NonNull @Override public String tomorrow() { return "Tomorrow"; }
         @NonNull @Override public String allowAccess() { return "Allow calendar access"; }
@@ -119,27 +117,31 @@ public class CalendarWidgetTest {
                 new WidgetCellRect(0, 0, 2, 2), 0, null);
             View agendaView = widgets.viewFor(agenda);
             assertTrue("an agenda opens as the Calendar", agendaView instanceof CalendarWidgetView);
-            assertFalse("on today's events", ((CalendarWidgetView) agendaView).monthView());
+            assertEquals("on today's events", CalendarDesign.EVENTS,
+                designOf(agendaView, BuiltinWidgetSpan.TWO_BY_TWO));
             assertEquals("the stored id never changes", "agenda", agenda.builtinKind);
 
             LauncherWidgetRecord month = LauncherWidgetRecord.builtin(-2, "calendar.month",
                 new WidgetCellRect(0, 0, 2, 2), 0, null);
             View monthView = widgets.viewFor(month);
             assertTrue(monthView instanceof CalendarWidgetView);
-            assertTrue("on the month", ((CalendarWidgetView) monthView).monthView());
+            assertEquals("on the month", CalendarDesign.MONTH,
+                designOf(monthView, BuiltinWidgetSpan.TWO_BY_TWO));
+            assertEquals("and at 4×2 on the five weeks, as every Calendar", CalendarDesign.WEEKS,
+                designOf(monthView, BuiltinWidgetSpan.FOUR_BY_TWO));
 
             LauncherWidgetRecord placed = LauncherWidgetRecord.builtin(-3, "calendar",
                 new WidgetCellRect(0, 0, 2, 2), 0, null);
-            assertFalse("a new Calendar starts on the events",
-                ((CalendarWidgetView) widgets.viewFor(placed)).monthView());
+            assertEquals("a new Calendar starts on the events", CalendarDesign.EVENTS,
+                designOf(widgets.viewFor(placed), BuiltinWidgetSpan.TWO_BY_TWO));
 
             // What a record stores itself wins over what its old kind implied.
             Bundle own = new Bundle();
-            own.putString(CalendarWidgetSupport.KEY_VIEW, CalendarWidgetSupport.VIEW_EVENTS);
+            own.putString(CalendarDesign.KEY_SQUARE, CalendarDesign.SQUARE_EVENTS);
             Bundle opened = widgets.settingsOf(LauncherWidgetRecord.builtin(-4, "calendar.month",
                 new WidgetCellRect(0, 0, 2, 2), 0, own));
-            assertEquals(CalendarWidgetSupport.VIEW_EVENTS,
-                opened.getString(CalendarWidgetSupport.KEY_VIEW));
+            assertEquals(CalendarDesign.SQUARE_EVENTS,
+                opened.getString(CalendarDesign.KEY_SQUARE));
         } finally {
             widgets.destroy();
             services.destroy();
@@ -161,156 +163,133 @@ public class CalendarWidgetTest {
         assertEquals(BuiltinWidgetKind.CALENDAR, BuiltinWidgetKind.fromId(reloaded.get(-2).builtinKind));
     }
 
+    @Test public void eachSizeKeepsItsOwnDesign() {
+        assertEquals(CalendarDesign.DOTS, CalendarDesign.of(BuiltinWidgetSpan.TWO_BY_TWO,
+            CalendarDesign.SQUARE_DOTS, CalendarDesign.WIDE_DAY));
+        assertEquals(CalendarDesign.DAY, CalendarDesign.of(BuiltinWidgetSpan.FOUR_BY_TWO,
+            CalendarDesign.SQUARE_DOTS, CalendarDesign.WIDE_DAY));
+        // A value from a newer version, or none, opens on the first of each.
+        assertEquals(CalendarDesign.EVENTS,
+            CalendarDesign.of(BuiltinWidgetSpan.TWO_BY_TWO, "later", null));
+        assertEquals(CalendarDesign.WEEKS,
+            CalendarDesign.of(BuiltinWidgetSpan.FOUR_BY_TWO, null, "later"));
+    }
+
     // ----- the layout plan ------------------------------------------------------------------
 
-    @Test public void everySpanFontScaleAndContentFitsItsInset() {
-        for (BuiltinWidgetSpan span : BuiltinWidgetSpan.values()) {
+    @Test public void everyDesignFitsItsInsetAtEverySizeFontScaleAndContent() {
+        for (CalendarDesign design : CalendarDesign.values()) {
+            BuiltinWidgetSpan span = spanOf(design);
             for (float fs : FONT_SCALES) {
                 for (int[] size : sizes(span)) {
-                    for (Content content : contents()) {
-                        String what = span + " " + size[0] + "x" + size[1] + " at " + fs + " "
+                    for (Content content : contents(design)) {
+                        String what = design + " " + size[0] + "x" + size[1] + " at " + fs + " "
                             + describe(content);
-                        Result result = CalendarLayoutPlanner.plan(span, size[0], size[1], fs,
-                            content, WORDS, MEASURE);
-                        check(result, what);
+                        check(CalendarLayoutPlanner.plan(span, size[0], size[1], fs, content, WORDS,
+                            MEASURE), what);
                     }
                 }
             }
         }
     }
 
-    /**
-     * At font 2.0 the 4×2's month (emulator, build 7dbf41b90: "111213…") keeps its day numbers a
-     * word space apart: it widens into the events column's slack rather than packing them.
-     */
-    @Test public void aLargeFontsFourByTwoMonthKeepsItsDaysApart() {
-        Content typical = content(3, true, true, true, false, false, october(false));
-        // The emulator's 4×2 card, in dp.
-        for (int[] size : new int[][] {{390, 311}}) {
-            Result big = CalendarLayoutPlanner.plan(BuiltinWidgetSpan.FOUR_BY_TWO, size[0],
-                size[1], 2f, typical, WORDS, MEASURE);
-            String what = "4×2 " + size[0] + "x" + size[1] + " at 2.0";
-            assertNotNull(what + ": the month", big.month);
-            checkGrid(big.month, big.plan.part(CalendarLayoutPlanner.MONTH), 2f, what);
-            assertTrue(what + ": the events beside it",
-                big.plan.has(CalendarLayoutPlanner.HEADER));
-        }
-    }
-
-    @Test public void eachSpanShowsItsDesign() {
-        Content typical = content(3, true, true, true, false, false, october(false));
-        WidgetLayoutPlan one = plan(BuiltinWidgetSpan.ONE_BY_ONE, typical);
+    @Test public void eachDesignShowsWhatItIsFor() {
+        WidgetLayoutPlan one = plan(typical(CalendarDesign.DATE_CELL));
         assertEquals("Wed", one.part(CalendarLayoutPlanner.WEEKDAY).text);
         assertEquals("21", one.part(CalendarLayoutPlanner.DATE).text);
         assertEquals("a dot per event of today", 3,
             one.partsStartingWith(CalendarLayoutPlanner.DOT).size());
 
-        WidgetLayoutPlan two = plan(BuiltinWidgetSpan.TWO_BY_ONE, typical);
+        WidgetLayoutPlan two = plan(typical(CalendarDesign.NEXT));
         assertEquals("Design review", two.part(CalendarLayoutPlanner.NEXT_TITLE).text);
         assertEquals("15:00 · in 40 min", two.part(CalendarLayoutPlanner.NEXT_DETAIL).text);
-        assertTrue(two.has(CalendarLayoutPlanner.NEXT_DISC));
         assertTrue(two.has(CalendarLayoutPlanner.NEXT_TOUCH));
 
-        WidgetLayoutPlan square = plan(BuiltinWidgetSpan.TWO_BY_TWO, typical);
-        assertEquals("Today", square.part(CalendarLayoutPlanner.HEADER).text);
+        WidgetLayoutPlan events = plan(typical(CalendarDesign.EVENTS));
+        assertEquals("Today", events.part(CalendarLayoutPlanner.HEADER).text);
         for (int i = 0; i < 3; i++) {
-            assertTrue("row " + i, square.has("row." + i + ".title"));
-            assertTrue("row " + i + " chip", square.has("row." + i + ".chip"));
+            assertTrue("row " + i, events.has("row." + i + ".title"));
+            assertTrue("row " + i + " chip", events.has("row." + i + ".chip"));
         }
-        assertEquals("15:00", square.part("row.0.time").text);
-        assertFalse("events first: no month", square.has(CalendarLayoutPlanner.MONTH));
+        assertEquals("15:00", events.part("row.0.time").text);
 
-        Content monthOption = content(3, true, true, true, true, false, october(false));
-        Result squareMonth = CalendarLayoutPlanner.plan(BuiltinWidgetSpan.TWO_BY_TWO, 184, 192,
-            1f, monthOption, WORDS, MEASURE);
-        assertTrue("the month is a 2×2 option", squareMonth.plan.has(CalendarLayoutPlanner.MONTH));
-        assertNotNull(squareMonth.month);
-        assertEquals("the whole month fits", 5, squareMonth.month.rows);
-        assertTrue(squareMonth.plan.has(CalendarLayoutPlanner.STEP_PREV + ".touch"));
-        assertTrue(squareMonth.plan.has(CalendarLayoutPlanner.STEP_NEXT + ".touch"));
+        Result month = result(typical(CalendarDesign.MONTH), 1f);
+        assertEquals("October", month.plan.part(CalendarLayoutPlanner.MONTH_TITLE).text);
+        assertEquals("the whole month", 5, month.grid.rows);
 
-        Result wide = CalendarLayoutPlanner.plan(BuiltinWidgetSpan.FOUR_BY_ONE, 376, 92, 1f,
-            typical, WORDS, MEASURE);
-        assertEquals("Design review", wide.plan.part(CalendarLayoutPlanner.NEXT_TITLE).text);
-        assertNotNull("the fortnight", wide.strip);
-        assertEquals(14, wide.strip.columns);
-        assertNotNull("with its weekday letters", wide.strip.letterRole);
+        WidgetLayoutPlan date = plan(typical(CalendarDesign.DATE));
+        assertEquals("Wednesday", date.part(CalendarLayoutPlanner.WEEKDAY).text);
+        assertEquals("15:00 · Design review", date.part(CalendarLayoutPlanner.NEXT_DETAIL).text);
 
-        Result big = CalendarLayoutPlanner.plan(BuiltinWidgetSpan.FOUR_BY_TWO, 376, 192, 1f,
-            typical, WORDS, MEASURE);
-        assertTrue("the month beside the events", big.plan.has(CalendarLayoutPlanner.MONTH));
-        assertEquals("Next up", big.plan.part(CalendarLayoutPlanner.HEADER).text);
-        assertTrue(big.plan.part(CalendarLayoutPlanner.HEADER).box.left
-            > big.plan.part(CalendarLayoutPlanner.MONTH).box.right());
-        assertEquals("in 40 min", big.plan.part("row.0.when").text);
-        assertNotNull(big.month);
-        assertTrue("short weekday names at 4×2", big.month.shortNames);
-        assertEquals(BuiltinWidgetSpan.FOUR_BY_TWO, big.plan.maxSpan);
-    }
+        Result weeks = result(typical(CalendarDesign.WEEKS), 1f);
+        assertEquals(CalendarDays.WEEKS, weeks.grid.rows);
+        assertTrue("whole weekday names", weeks.grid.shortNames);
 
-    @Test public void theHeaderHasItsOwnLine() {
-        Content typical = content(3, true, true, true, false, false, october(false));
-        for (BuiltinWidgetSpan span : new BuiltinWidgetSpan[] {BuiltinWidgetSpan.TWO_BY_TWO,
-            BuiltinWidgetSpan.FOUR_BY_TWO}) {
-            for (float fs : FONT_SCALES) {
-                WidgetLayoutPlan plan = CalendarLayoutPlanner.plan(span, span.widthDp,
-                    span.heightDp, fs, typical, WORDS, MEASURE).plan;
-                Part header = plan.part(CalendarLayoutPlanner.HEADER);
-                assertNotNull(span + " " + fs, header);
-                for (Part part : plan.parts) {
-                    if (part == header || part.type == WidgetLayoutPlan.Type.TOUCH) continue;
-                    if (part.box.right() <= header.box.left + EPS) continue; // the month's side
-                    boolean beside = part.box.top < header.box.bottom() - EPS
-                        && header.box.top < part.box.bottom() - EPS;
-                    assertFalse(span + " " + fs + ": " + part + " beside the header", beside);
-                }
-            }
+        WidgetLayoutPlan almanac = plan(typical(CalendarDesign.ALMANAC));
+        assertEquals("Wednesday, week 43", almanac.part(CalendarLayoutPlanner.FOOTER).text);
+        assertTrue(almanac.part(CalendarLayoutPlanner.MONTH).box.left
+            > almanac.part(CalendarLayoutPlanner.NUMBER).box.right());
+
+        WidgetLayoutPlan day = plan(typical(CalendarDesign.DAY));
+        for (int i = 0; i < 3; i++) assertTrue("row " + i, day.has("row." + i + ".bar"));
+        assertEquals("15:00–16:00", day.part("row.0.when").text);
+        assertEquals("how soon, on the next one alone", "in 40 min", day.part("row.0.left").text);
+        assertFalse(day.has("row.1.left"));
+
+        for (CalendarDesign design : CalendarDesign.values()) {
+            assertEquals("at its own size no design gives way", design,
+                result(typical(design), 1f).design);
         }
     }
 
-    @Test public void theMonthTitleCarriesTheYear() {
-        for (float fs : FONT_SCALES) {
-            for (BuiltinWidgetSpan span : new BuiltinWidgetSpan[] {BuiltinWidgetSpan.TWO_BY_TWO,
-                BuiltinWidgetSpan.FOUR_BY_TWO}) {
-                WidgetLayoutPlan plan = CalendarLayoutPlanner.plan(span, span.widthDp,
-                    span.heightDp, fs, content(3, true, true, true, true, false, october(false)),
-                    WORDS, MEASURE).plan;
-                Part title = plan.part(CalendarLayoutPlanner.MONTH_TITLE);
-                if (title == null) continue;
-                assertTrue(span + " " + fs + ": " + title, title.text.endsWith("2026"));
-            }
-        }
-        Part title = plan(BuiltinWidgetSpan.FOUR_BY_TWO,
-            content(3, true, true, true, false, false, october(false)))
-            .part(CalendarLayoutPlanner.MONTH_TITLE);
-        assertNotNull(title);
-        assertTrue(title.text.contains("2026"));
+    /** Where the numbers would be too small to read, a simpler design takes over. */
+    @Test public void aDesignThatDoesNotFitGivesWay() {
+        assertEquals("the month's numbers become its dots", CalendarDesign.DOTS,
+            result(typical(CalendarDesign.MONTH), 2f).design);
+        assertEquals("the almanac becomes the weeks", CalendarDesign.WEEKS,
+            result(typical(CalendarDesign.ALMANAC), 2f).design);
+        assertEquals("the pills become the next event", CalendarDesign.NEXT,
+            CalendarLayoutPlanner.plan(BuiltinWidgetSpan.FOUR_BY_ONE, 245f, 56f, 1f,
+                typical(CalendarDesign.WEEK), WORDS, MEASURE).design);
+    }
+
+    /** The big date runs off the card's corner, and with no card to cut it stands whole. */
+    @Test public void theBigDateIsCutOnlyByACard() {
+        Result cut = result(typical(CalendarDesign.DATE), 1f);
+        assertTrue(cut.number.right() > cut.plan.card.right());
+        assertTrue(cut.number.bottom() > cut.plan.card.bottom());
+        Result bare = result(content(CalendarDesign.DATE, 3, true, true, true, false, OCTOBER,
+            false), 1f);
+        assertTrue(bare.plan.inset.contains(bare.number));
     }
 
     @Test public void withNothingLeftTodayItSaysSoAndShowsTomorrow() {
-        Content empty = content(0, true, true, true, false, false, october(false));
-        WidgetLayoutPlan two = plan(BuiltinWidgetSpan.TWO_BY_ONE, empty);
-        assertEquals("Nothing else today", two.part(CalendarLayoutPlanner.NEXT_TITLE).text);
-        assertEquals("Tomorrow 10:00 · Dentist", two.part(CalendarLayoutPlanner.NEXT_DETAIL).text);
+        WidgetLayoutPlan next = plan(empty(CalendarDesign.NEXT, true));
+        assertEquals("Nothing else today", next.part(CalendarLayoutPlanner.NEXT_TITLE).text);
+        assertEquals("Tomorrow 10:00 · Dentist", next.part(CalendarLayoutPlanner.NEXT_DETAIL).text);
 
-        for (BuiltinWidgetSpan span : new BuiltinWidgetSpan[] {BuiltinWidgetSpan.TWO_BY_TWO,
-            BuiltinWidgetSpan.FOUR_BY_TWO}) {
-            WidgetLayoutPlan plan = plan(span, empty);
-            assertEquals(span.toString(), "Nothing else today",
-                plan.part(CalendarLayoutPlanner.EMPTY).text);
-            assertEquals("Tomorrow", plan.part(CalendarLayoutPlanner.TOMORROW_LABEL).text);
-            assertEquals("Dentist", plan.part(CalendarLayoutPlanner.TOMORROW + "title").text);
-            assertTrue(plan.has(CalendarLayoutPlanner.TOMORROW + "touch"));
-        }
-        WidgetLayoutPlan wide = plan(BuiltinWidgetSpan.FOUR_BY_ONE, empty);
-        assertEquals("Nothing else today", wide.part(CalendarLayoutPlanner.NEXT_TITLE).text);
-        assertTrue(wide.part(CalendarLayoutPlanner.NEXT_DETAIL).text.contains("Dentist"));
+        WidgetLayoutPlan events = plan(empty(CalendarDesign.EVENTS, true));
+        assertEquals("Nothing else today", events.part(CalendarLayoutPlanner.EMPTY).text);
+        assertEquals("Tomorrow", events.part(CalendarLayoutPlanner.TOMORROW_LABEL).text);
+        assertEquals("Dentist", events.part(CalendarLayoutPlanner.TOMORROW + "title").text);
+        assertTrue(events.has(CalendarLayoutPlanner.TOMORROW + "touch"));
+
+        WidgetLayoutPlan day = plan(empty(CalendarDesign.DAY, true));
+        assertEquals("Nothing else today", day.part(CalendarLayoutPlanner.EMPTY).text);
+        assertEquals("Tomorrow 10:00", day.part(CalendarLayoutPlanner.TOMORROW + "when").text);
+        assertEquals("Dentist", day.part(CalendarLayoutPlanner.TOMORROW + "title").text);
+        assertTrue(day.has(CalendarLayoutPlanner.TOMORROW + "touch"));
+
+        assertEquals("Nothing else today",
+            plan(empty(CalendarDesign.DATE, true)).part(CalendarLayoutPlanner.NEXT_DETAIL).text);
 
         // With nothing tomorrow either, it just says so.
-        WidgetLayoutPlan bare = plan(BuiltinWidgetSpan.TWO_BY_TWO,
-            content(0, false, true, true, false, false, october(false)));
-        assertEquals("Nothing else today", bare.part(CalendarLayoutPlanner.EMPTY).text);
-        assertFalse(bare.has(CalendarLayoutPlanner.TOMORROW + "title"));
+        for (CalendarDesign design : new CalendarDesign[] {CalendarDesign.EVENTS,
+            CalendarDesign.DAY}) {
+            WidgetLayoutPlan bare = plan(empty(design, false));
+            assertEquals("Nothing else today", bare.part(CalendarLayoutPlanner.EMPTY).text);
+            assertFalse(bare.has(CalendarLayoutPlanner.TOMORROW + "title"));
+        }
     }
 
     @Test public void tomorrowsFirstIsTheFirstToStartTomorrow() {
@@ -326,19 +305,22 @@ public class CalendarWidgetTest {
         assertNull(CalendarWidgetFormats.firstStarting(events, today.plusDays(2), zone));
     }
 
-    /** "Allow ac…" was cut in the Next up column at font 2.0: a form that fits whole, or none. */
+    /** The designs that say something about events, and so ask in words. */
+    private static final CalendarDesign[] ASKING = {CalendarDesign.NEXT, CalendarDesign.EVENTS,
+        CalendarDesign.DATE, CalendarDesign.DAY};
+
+    /** "Allow ac…" was cut in a narrow column at font 2.0: a form that fits whole, or none. */
     @Test public void theAllowLineIsNeverCut() {
-        Content denied = content(0, false, false, false, false, false, october(false));
-        for (BuiltinWidgetSpan span : new BuiltinWidgetSpan[] {BuiltinWidgetSpan.TWO_BY_TWO,
-            BuiltinWidgetSpan.FOUR_BY_ONE, BuiltinWidgetSpan.FOUR_BY_TWO}) {
-            for (float fs : new float[] {1f, 1.3f, 2f}) {
+        for (CalendarDesign design : ASKING) {
+            BuiltinWidgetSpan span = spanOf(design);
+            for (float fs : FONT_SCALES) {
                 for (float width : new float[] {span.widthDp, span.widthDp * 0.8f}) {
                     WidgetLayoutPlan plan = CalendarLayoutPlanner.plan(span, width, span.heightDp,
-                        fs, denied, WORDS, MEASURE).plan;
-                    assertTrue(span + " " + fs, plan.has(CalendarLayoutPlanner.ALLOW_TOUCH));
+                        fs, denied(design), WORDS, MEASURE).plan;
+                    assertTrue(design + " " + fs, plan.has(CalendarLayoutPlanner.ALLOW_TOUCH));
                     WidgetLayoutPlan.Part allow = plan.part(CalendarLayoutPlanner.ALLOW);
                     if (allow == null) continue;
-                    assertTrue(span + " " + fs + " " + allow.text + " is cut to "
+                    assertTrue(design + " " + fs + " " + allow.text + " is cut to "
                         + allow.box.width, MEASURE.widthDp(allow.text, allow.role, false,
                             allow.sizeDp) <= allow.box.width + WidgetLayoutPlan.EPSILON);
                 }
@@ -346,50 +328,23 @@ public class CalendarWidgetTest {
         }
     }
 
-    /** The selected day's circle is the cell less the 2 dp gap, so "21 [22] 23" keep apart. */
-    @Test public void theSelectedDayCircleKeepsClearOfItsNeighbours() {
-        for (float fs : new float[] {1f, 1.3f, 2f}) {
-            CalendarLayoutPlanner.Grid grid = CalendarLayoutPlanner.grid(184f, 150f, 7, 5, 0,
-                NAMES, LETTERS, WidgetTokens.Role.LABEL, WidgetTokens.Role.BODY, fs, MEASURE);
-            if (grid == null) continue;
-            for (int i = 0; i + 1 < grid.cells.size(); i++) {
-                WidgetLayoutPlan.Box a = grid.selectedDisc(i);
-                WidgetLayoutPlan.Box cell = grid.cells.get(i);
-                assertEquals(fs + " diameter", Math.min(cell.width, cell.height)
-                    - CalendarLayoutPlanner.CELL_GAP_DP, a.width, 0.001f);
-                assertEquals("round", a.width, a.height, 0.001f);
-                if (i % 7 == 6) continue;
-                WidgetLayoutPlan.Box b = grid.selectedDisc(i + 1);
-                assertTrue(fs + " circles " + i + " and " + (i + 1) + " touch",
-                    b.left - (a.left + a.width) >= CalendarLayoutPlanner.CELL_GAP_DP - 0.001f);
-            }
-        }
-    }
-
     @Test public void calendarAccessIsAskedForOnTheCard() {
-        Content denied = content(0, false, false, false, false, false, october(false));
-        for (BuiltinWidgetSpan span : new BuiltinWidgetSpan[] {BuiltinWidgetSpan.TWO_BY_ONE,
-            BuiltinWidgetSpan.TWO_BY_TWO, BuiltinWidgetSpan.FOUR_BY_ONE,
-            BuiltinWidgetSpan.FOUR_BY_TWO}) {
-            for (float fs : FONT_SCALES) {
-                WidgetLayoutPlan plan = CalendarLayoutPlanner.plan(span, span.widthDp,
-                    span.heightDp, fs, denied, WORDS, MEASURE).plan;
-                assertTrue(span + " " + fs, plan.has(CalendarLayoutPlanner.ALLOW_TOUCH));
-            }
-        }
-
-        // On the card itself: no access yet, and the card's own target asks for it.
         BuiltinWidgetServices services = new BuiltinWidgetServices(context, host);
         try {
-            CalendarWidgetView view = laidOut(services, BuiltinWidgetSpan.TWO_BY_TWO, 184, 192,
-                null, false);
-            assertNotNull(view.plan());
-            assertTrue(view.plan().has(CalendarLayoutPlanner.ALLOW_TOUCH));
-            View target = find(view, context.getString(com.termux.R.string.bw_calendar_allow_access));
+            CalendarWidgetView events = laidOut(services, CalendarDesign.EVENTS, false);
+            View target = find(events,
+                context.getString(com.termux.R.string.bw_calendar_allow_access));
             assertNotNull("a target for the access line", target);
             permissionAsks = 0;
             assertTrue(target.performClick());
             assertEquals(1, permissionAsks);
+
+            // The dots have no words for it: a tap anywhere on them asks.
+            assertTrue(laidOut(services, CalendarDesign.DOTS, false).performClick());
+            assertEquals(2, permissionAsks);
+            // The plain month shows no events, so it has nothing to ask for.
+            laidOut(services, CalendarDesign.MONTH, false).performClick();
+            assertEquals(2, permissionAsks);
         } finally {
             services.destroy();
         }
@@ -397,26 +352,20 @@ public class CalendarWidgetTest {
 
     // ----- the card -------------------------------------------------------------------------
 
-    @Test public void everySpanLaysOutOnTheCard() {
+    @Test public void everyDesignLaysOutOnTheCard() {
         List<String> clips = new ArrayList<>();
         for (float fs : FONT_SCALES) {
             fontScale(fs);
-            for (BuiltinWidgetSpan span : BuiltinWidgetSpan.values()) {
-                for (String choice : new String[] {CalendarWidgetSupport.VIEW_EVENTS,
-                    CalendarWidgetSupport.VIEW_MONTH}) {
-                    Bundle config = new Bundle();
-                    config.putString(CalendarWidgetSupport.KEY_VIEW, choice);
-                    BuiltinWidgetServices services = new BuiltinWidgetServices(context, host);
-                    CalendarWidgetView view = laidOut(services, span, span.widthDp,
-                        span.heightDp, config, true);
-                    String where = span + "/" + choice + " at " + fs;
-                    assertEquals(where, span, view.span());
-                    WidgetLayoutPlan plan = view.plan();
-                    assertNotNull(where, plan);
-                    assertFalse(where + " draws something", plan.parts.isEmpty());
-                    collectClips(view, where, clips);
-                    services.destroy();
-                }
+            for (CalendarDesign design : CalendarDesign.values()) {
+                BuiltinWidgetServices services = new BuiltinWidgetServices(context, host);
+                CalendarWidgetView view = laidOut(services, design, true);
+                String where = design + " at " + fs;
+                assertEquals(where, design, view.design());
+                WidgetLayoutPlan plan = view.plan();
+                assertNotNull(where, plan);
+                assertFalse(where + " draws something", plan.parts.isEmpty());
+                collectClips(view, where, clips);
+                services.destroy();
             }
         }
         assertTrue("clipped views:\n" + String.join("\n", clips), clips.isEmpty());
@@ -457,22 +406,10 @@ public class CalendarWidgetTest {
                 assertFalse(what + ": " + a + " overlaps " + b, a.box.overlaps(b.box));
             }
         }
-        if (result.month != null) checkGrid(result.month, plan.part(CalendarLayoutPlanner.MONTH),
-            plan.fontScale, what + " month");
-        if (result.strip != null) checkGrid(result.strip, plan.part(CalendarLayoutPlanner.STRIP),
-            plan.fontScale, what + " strip");
-        // The month steppers' targets end before the first week's days.
-        Part month = plan.part(CalendarLayoutPlanner.MONTH);
-        if (month != null && result.month != null) {
-            float firstDays = month.box.top + result.month.cells.get(0).top;
-            for (String id : new String[] {CalendarLayoutPlanner.STEP_PREV + ".touch",
-                CalendarLayoutPlanner.STEP_NEXT + ".touch"}) {
-                Part step = plan.part(id);
-                assertNotNull(what + ": " + id, step);
-                assertTrue(what + ": " + step + " reaches the days at " + firstDays,
-                    step.box.bottom() <= firstDays + EPS);
-            }
-        }
+        if (result.grid != null) checkGrid(result.grid, plan.part(CalendarLayoutPlanner.MONTH),
+            plan.fontScale, what);
+        if (result.dots != null) checkDots(result.dots, plan.part(CalendarLayoutPlanner.DOTS), what);
+        if (result.week != null) checkWeek(result.week, plan.part(CalendarLayoutPlanner.WEEK), what);
     }
 
     /** Whether {@code inner} is drawn on {@code outer}: a chip's time, a disc's glyph. */
@@ -482,6 +419,8 @@ public class CalendarWidgetTest {
             String prefix = outer.id.substring(0, outer.id.length() - "chip".length());
             return inner.id.equals(prefix + "time") && outer.box.contains(inner.box);
         }
+        // An event's bar lies over the day's line.
+        if (outer.id.equals(CalendarLayoutPlanner.LINE)) return inner.id.endsWith(".bar");
         return outer.id.equals(CalendarLayoutPlanner.NEXT_DISC)
             && inner.id.equals(CalendarLayoutPlanner.NEXT_ICON) && outer.box.contains(inner.box);
     }
@@ -501,40 +440,98 @@ public class CalendarWidgetTest {
         for (int i = 0; i < grid.cells.size(); i++) {
             Box cell = grid.cells.get(i);
             Box digit = grid.digits.get(i);
-            Box dot = grid.dots.get(i);
             assertTrue(what + ": cell " + i + " inside", whole.contains(cell));
             assertTrue(what + ": digit " + i + " in its cell", cell.contains(digit));
-            assertTrue(what + ": dot " + i + " in its cell", cell.contains(dot));
-            assertTrue(what + ": dot " + i + " under the digit", dot.top >= digit.bottom() - EPS);
-            assertEquals(what + ": dot " + i + " centred under the digit", digit.centerX(),
-                dot.centerX(), EPS);
-            assertTrue(what + ": \"28\" fits cell " + i, MEASURE.widthDp("28", grid.digitRole,
-                true, grid.digitSizeDp) <= digit.width + EPS);
-            int col = i % grid.columns;
-            if (col + 1 < grid.columns) {
+            if (!grid.marks.isEmpty()) {
+                Box mark = grid.marks.get(i);
+                assertTrue(what + ": mark " + i + " in its cell", cell.contains(mark));
+                assertTrue(what + ": mark " + i + " under the digit",
+                    mark.top >= digit.bottom() - EPS);
+            }
+            assertTrue(what + ": \"28\" fits cell " + i, MEASURE.widthDp("28",
+                CalendarLayoutPlanner.DAY_ROLE, true, grid.digitSizeDp) <= digit.width + EPS);
+            int col = i % 7;
+            if (col + 1 < 7) {
                 float gap = grid.cells.get(i + 1).left - cell.right();
                 assertTrue(what + ": cells " + i + " and " + (i + 1) + " " + gap + " dp apart",
                     gap >= CalendarLayoutPlanner.CELL_GAP_DP - EPS);
                 // Two centred "28"s stand a word space apart, never run together.
-                float digits = MEASURE.widthDp("28", grid.digitRole, true, grid.digitSizeDp);
+                float digits = MEASURE.widthDp("28", CalendarLayoutPlanner.DAY_ROLE, true, grid.digitSizeDp);
                 float apart = gap + cell.width - digits;
                 assertTrue(what + ": day numbers at cell " + i + " " + apart + " dp apart",
                     apart >= CalendarLayoutPlanner.DAY_SPACING_EM * grid.digitSizeDp - EPS);
             }
-            if (i + grid.columns < grid.cells.size()) {
-                float gap = grid.cells.get(i + grid.columns).top - cell.bottom();
+            if (i + 7 < grid.cells.size()) {
+                float gap = grid.cells.get(i + 7).top - cell.bottom();
                 assertTrue(what + ": rows at cell " + i + " " + gap + " dp apart",
                     gap >= CalendarLayoutPlanner.CELL_GAP_DP - EPS);
             }
         }
     }
 
+    /** The dots keep apart, today's from its neighbours too, and inside their box. */
+    private static void checkDots(@NonNull CalendarLayoutPlanner.Dots dots, @Nullable Part face,
+                                  @NonNull String what) {
+        assertNotNull(what + ": the dots' box", face);
+        assertTrue(what + ": today's beside a busy day", dots.today + dots.busy
+            < Math.min(dots.pitchX, dots.pitchY));
+        assertTrue(what + ": past, free, busy, today by size", dots.past < dots.free
+            && dots.free < dots.busy && dots.busy < dots.today);
+        for (int i = 0; i < 5 * 7; i++) {
+            assertTrue(what + ": dot " + i + " inside", dots.x(i) - dots.busy >= -EPS
+                && dots.x(i) + dots.busy <= face.box.width + EPS && dots.y(i) - dots.busy >= -EPS
+                && dots.y(i) + dots.busy <= face.box.height + EPS);
+        }
+    }
+
+    /** A pill holds its name, its number and its marks, one under the other. */
+    private static void checkWeek(@NonNull CalendarLayoutPlanner.Week week, @Nullable Part face,
+                                  @NonNull String what) {
+        assertNotNull(what + ": the week's box", face);
+        Box whole = new Box(0f, 0f, face.box.width, face.box.height);
+        for (int i = 0; i < 7; i++) {
+            Box pill = week.pills.get(i), name = week.names.get(i), number = week.numbers.get(i),
+                mark = week.marks.get(i);
+            assertTrue(what + ": pill " + i + " inside", whole.contains(pill));
+            assertTrue(what + ": pill " + i + " holds its parts", pill.contains(name)
+                && pill.contains(number) && pill.contains(mark));
+            assertTrue(what + ": pill " + i + " in order", name.bottom() <= number.top + EPS
+                && number.bottom() <= mark.top + EPS);
+        }
+    }
+
     // ----- content --------------------------------------------------------------------------
 
-    @NonNull private static WidgetLayoutPlan plan(@NonNull BuiltinWidgetSpan span,
-                                                  @NonNull Content content) {
-        return CalendarLayoutPlanner.plan(span, span.widthDp, span.heightDp, 1f, content, WORDS,
-            MEASURE).plan;
+    @NonNull private static BuiltinWidgetSpan spanOf(@NonNull CalendarDesign design) {
+        switch (design) {
+            case DATE_CELL: return BuiltinWidgetSpan.ONE_BY_ONE;
+            case NEXT: return BuiltinWidgetSpan.TWO_BY_ONE;
+            case WEEK: return BuiltinWidgetSpan.FOUR_BY_ONE;
+            case WEEKS: case ALMANAC: case DAY: return BuiltinWidgetSpan.FOUR_BY_TWO;
+            default: return BuiltinWidgetSpan.TWO_BY_TWO;
+        }
+    }
+
+    @NonNull private static Result result(@NonNull Content content, float fontScale) {
+        BuiltinWidgetSpan span = spanOf(content.design);
+        return CalendarLayoutPlanner.plan(span, span.widthDp, span.heightDp, fontScale, content,
+            WORDS, MEASURE);
+    }
+
+    @NonNull private static WidgetLayoutPlan plan(@NonNull Content content) {
+        return result(content, 1f).plan;
+    }
+
+    @NonNull private static Content typical(@NonNull CalendarDesign design) {
+        return content(design, 3, true, true, true, false, OCTOBER, true);
+    }
+
+    @NonNull private static Content empty(@NonNull CalendarDesign design, boolean tomorrow) {
+        return content(design, 0, tomorrow, true, true, false, OCTOBER, true);
+    }
+
+    @NonNull private static Content denied(@NonNull CalendarDesign design) {
+        return content(design, 0, false, false, false, false, OCTOBER, true);
     }
 
     @NonNull private static int[][] sizes(@NonNull BuiltinWidgetSpan span) {
@@ -548,18 +545,17 @@ public class CalendarWidgetTest {
         };
     }
 
-    @NonNull private static List<Content> contents() {
+    @NonNull private static List<Content> contents(@NonNull CalendarDesign design) {
         List<Content> out = new ArrayList<>();
-        for (MonthShape month : new MonthShape[] {october(false), october(true), august()}) {
-            for (boolean monthView : new boolean[] {false, true}) {
-                out.add(content(3, true, true, true, monthView, false, month));
-                out.add(content(5, true, true, true, monthView, true, month));
-                out.add(content(1, false, true, true, monthView, false, month));
-                out.add(content(0, true, true, true, monthView, false, month));
-                out.add(content(0, true, true, true, monthView, true, month));
-                out.add(content(0, false, true, true, monthView, false, month));
-                out.add(content(0, false, true, false, monthView, false, month));
-                out.add(content(0, false, false, false, monthView, false, month));
+        for (MonthShape month : new MonthShape[] {OCTOBER, AUGUST}) {
+            for (boolean bleeds : new boolean[] {true, false}) {
+                out.add(content(design, 3, true, true, true, false, month, bleeds));
+                out.add(content(design, 5, true, true, true, true, month, bleeds));
+                out.add(content(design, 1, false, true, true, false, month, bleeds));
+                out.add(content(design, 0, true, true, true, true, month, bleeds));
+                out.add(content(design, 0, false, true, true, false, month, bleeds));
+                out.add(content(design, 0, false, true, false, false, month, bleeds));
+                out.add(content(design, 0, false, false, false, false, month, bleeds));
             }
         }
         return out;
@@ -568,43 +564,35 @@ public class CalendarWidgetTest {
     @NonNull private static String describe(@NonNull Content content) {
         return "events=" + content.today.size() + " tomorrow=" + (content.tomorrow != null)
             + " permitted=" + content.permitted + " loaded=" + content.loaded
-            + " month=" + content.monthView + " rows=" + content.month.rows;
+            + " rows=" + content.month.rows + " card=" + content.bleeds;
     }
 
-    @NonNull private static Content content(int events, boolean tomorrow, boolean permitted,
-                                            boolean loaded, boolean monthView, boolean longText,
-                                            @NonNull MonthShape month) {
+    @NonNull private static Content content(@NonNull CalendarDesign design, int events,
+                                            boolean tomorrow, boolean permitted, boolean loaded,
+                                            boolean longText, @NonNull MonthShape month,
+                                            boolean card) {
         String[] titles = {"Design review", "Team sync", "Dinner", "Gym", "Call home"};
         String[] times = {"15:00", "16:30", "18:00", "All day", "21:00"};
+        String[] ranges = {"15:00–16:00", "16:30–17:00", "18:00–20:00", "All day", "21:00–21:30"};
         String[] whens = {"in 40 min", "in 2 h", "in 4 h", "All day", "in 7 h"};
         List<Event> today = new ArrayList<>();
         for (int i = 0; i < events && permitted && loaded; i++) {
-            String title = longText
-                ? titles[i % titles.length] + " with the whole product and design group"
-                : titles[i % titles.length];
-            today.add(new Event(times[i % times.length], title, whens[i % whens.length]));
+            String title = longText ? titles[i] + " with the whole product and design group"
+                : titles[i];
+            today.add(new Event(times[i], title, whens[i], ranges[i]));
         }
         Event next = tomorrow && permitted && loaded && today.isEmpty()
             ? new Event("10:00", longText ? "Dentist appointment on the far side of town"
-                : "Dentist", "")
-            : null;
-        String[] strip = new String[14];
-        for (int i = 0; i < 14; i++) strip[i] = LETTERS[i % 7];
-        int dots = permitted && loaded ? Math.max(events, 0) : 0;
-        return new Content(permitted, loaded, "Wed", "21", today, 0, dots, today.isEmpty() ? -1 : 0,
-            next, monthView, month, strip);
+                : "Dentist", "", "10:00") : null;
+        return new Content(design, permitted, loaded, new CalendarLayoutPlanner.DateNames("Wed",
+            "Wednesday", "21", "October", "Wednesday, week 43"), today, 0, today.size(),
+            today.isEmpty() ? -1 : 0, next, month, card);
     }
 
     /** October 2026 from Monday: five weeks, today the 21st. */
-    @NonNull private static MonthShape october(boolean stepped) {
-        return new MonthShape("October 2026", "Oct 2026", 3, 31, 5, stepped ? -1 : 23, stepped,
-            NAMES, LETTERS);
-    }
-
+    private static final MonthShape OCTOBER = new MonthShape(5, 23, NAMES, LETTERS);
     /** August 2026 from Monday: six weeks, today the 31st. */
-    @NonNull private static MonthShape august() {
-        return new MonthShape("August 2026", "Aug 2026", 5, 31, 6, 35, false, NAMES, LETTERS);
-    }
+    private static final MonthShape AUGUST = new MonthShape(6, 35, NAMES, LETTERS);
 
     @NonNull private static CalendarEvent event(long id, @NonNull java.time.LocalDateTime start,
                                                 @NonNull ZoneId zone, @NonNull String title) {
@@ -614,26 +602,47 @@ public class CalendarWidgetTest {
 
     // ----- views ----------------------------------------------------------------------------
 
+    /** The design a placed Calendar draws once it stands at {@code span}. */
+    @NonNull private static CalendarDesign designOf(@NonNull View view,
+                                                    @NonNull BuiltinWidgetSpan span) {
+        CalendarWidgetView calendar = (CalendarWidgetView) view;
+        layOut(calendar, span);
+        return calendar.design();
+    }
+
+    /** A Calendar set to {@code design}, laid out at its size. */
     @NonNull private CalendarWidgetView laidOut(@NonNull BuiltinWidgetServices services,
-                                                @NonNull BuiltinWidgetSpan span, int widthDp,
-                                                int heightDp, @Nullable Bundle config,
-                                                boolean preview) {
+                                                @NonNull CalendarDesign design, boolean preview) {
+        BuiltinWidgetSpan span = spanOf(design);
+        Bundle config = new Bundle();
+        for (String square : new String[] {CalendarDesign.SQUARE_EVENTS,
+            CalendarDesign.SQUARE_MONTH, CalendarDesign.SQUARE_DOTS, CalendarDesign.SQUARE_DATE}) {
+            for (String wide : new String[] {CalendarDesign.WIDE_WEEKS,
+                CalendarDesign.WIDE_ALMANAC, CalendarDesign.WIDE_DAY}) {
+                if (CalendarDesign.of(span, square, wide) != design) continue;
+                config.putString(CalendarDesign.KEY_SQUARE, square);
+                config.putString(CalendarDesign.KEY_WIDE, wide);
+            }
+        }
         BuiltinWidgetStyle style = BuiltinWidgetStyle.resolve(context,
             BuiltinWidgetStyle.Numerals.SANS, false, null);
         CalendarWidgetView view = new CalendarWidgetView(context, services, style);
         view.setPreview(preview);
-        view.setCells(span.columns, span.rows);
         view.bind(config);
-        int w = (int) Math.ceil(widthDp * DENSITY);
-        int h = (int) Math.ceil(heightDp * DENSITY);
-        view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, w, h);
-        // The plan's views are placed in the layout after the plan is made.
-        view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, w, h);
+        layOut(view, span);
         return view;
+    }
+
+    private static void layOut(@NonNull CalendarWidgetView view, @NonNull BuiltinWidgetSpan span) {
+        view.setCells(span.columns, span.rows);
+        int w = (int) Math.ceil(span.widthDp * DENSITY);
+        int h = (int) Math.ceil(span.heightDp * DENSITY);
+        // The plan's views are placed in the layout after the plan is made.
+        for (int i = 0; i < 2; i++) {
+            view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+            view.layout(0, 0, w, h);
+        }
     }
 
     @Nullable private static View find(@NonNull View root, @NonNull CharSequence description) {

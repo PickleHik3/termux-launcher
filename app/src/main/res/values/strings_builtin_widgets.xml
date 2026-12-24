@@ -20,7 +20,7 @@
     <string name="builtin_widget_notifications_description">See messages and people first, grouped by app.</string>
     <string name="builtin_widget_tasks_description">Keep your open tasks in reach and tick them off.</string>
     <string name="builtin_widget_notes_description">Keep a note on Home and open it to edit.</string>
-    <string name="builtin_widget_calendar_description">See what is next, then the whole month.</string>
+    <string name="builtin_widget_calendar_description">See the day, the week or the month, and what is next.</string>
     <string name="builtin_widget_terminal_description">Keep a terminal on Home and type into it.</string>
 
     <!-- The Glance widget's second line: one item, the one that matters most now. -->

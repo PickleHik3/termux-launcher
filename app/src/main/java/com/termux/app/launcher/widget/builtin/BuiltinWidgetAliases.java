@@ -60,9 +60,9 @@ public final class BuiltinWidgetAliases {
             ClockWidgetSettings.KEY_SECONDS, ClockWidgetSettings.OFF);
         // The Calendar (#114): the agenda opens on today's events, the month on the month.
         alias("agenda", BuiltinWidgetKind.CALENDAR,
-            CalendarWidgetSupport.KEY_VIEW, CalendarWidgetSupport.VIEW_EVENTS);
+            CalendarDesign.KEY_SQUARE, CalendarDesign.SQUARE_EVENTS);
         alias("calendar.month", BuiltinWidgetKind.CALENDAR,
-            CalendarWidgetSupport.KEY_VIEW, CalendarWidgetSupport.VIEW_MONTH);
+            CalendarDesign.KEY_SQUARE, CalendarDesign.SQUARE_MONTH);
     }
 
     /**

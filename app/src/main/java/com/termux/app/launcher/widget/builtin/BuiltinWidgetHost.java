@@ -202,13 +202,30 @@ public final class BuiltinWidgetHost implements WidgetGridView.BuiltinFactory,
      */
     @Nullable private Drawable renderPreview(@NonNull BuiltinWidgetKind kind,
                                              @NonNull BuiltinWidgetSpan span, int extentPx) {
-        float density = context.getResources().getDisplayMetrics().density;
+        try {
+            return picture(BuiltinWidgetFactory.create(context, kind, services, style()), span,
+                initialConfig(kind.id), extentPx);
+        } catch (RuntimeException | OutOfMemoryError exception) {
+            return null;
+        }
+    }
+
+    /**
+     * {@code view}, a widget made for this alone, on its sample data at {@code span}'s designed
+     * size with {@code config}, shrunk to {@code extentPx} on its longer side; null if it cannot
+     * be drawn.
+     */
+    @Nullable static Drawable picture(@NonNull BuiltinWidgetView view,
+                                      @NonNull BuiltinWidgetSpan span, @Nullable Bundle config,
+                                      int extentPx) {
+        android.content.res.Resources resources = view.getResources();
+        float density = resources.getDisplayMetrics().density;
         int width = Math.round(span.widthDp * density);
         int height = Math.round(span.heightDp * density);
         try {
-            BuiltinWidgetView view = BuiltinWidgetFactory.create(context, kind, services, style());
             view.setPreview(true);
-            view.bind(initialConfig(kind.id));
+            view.setCells(span.columns, span.rows);
+            view.bind(config);
             view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
             view.layout(0, 0, width, height);
@@ -219,7 +236,7 @@ public final class BuiltinWidgetHost implements WidgetGridView.BuiltinFactory,
             Canvas canvas = new Canvas(bitmap);
             canvas.scale(scale, scale);
             view.draw(canvas);
-            return new BitmapDrawable(context.getResources(), bitmap);
+            return new BitmapDrawable(resources, bitmap);
         } catch (RuntimeException | OutOfMemoryError exception) {
             return null;
         }

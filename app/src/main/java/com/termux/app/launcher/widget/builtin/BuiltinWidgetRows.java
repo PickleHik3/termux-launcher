@@ -39,8 +39,8 @@ public final class BuiltinWidgetRows {
     private static final String[] KEYS = {BuiltinWidgetGlass.CONFIG_KEY, ClockWidgetSettings.KEY_FACE,
         ClockWidgetSettings.KEY_WEIGHT, ClockWidgetSettings.KEY_SECONDS, ClockWidgetSettings.KEY_SHOW_DATE,
         ClockWidgetSettings.KEY_SHOW_ALARM, ClockWidgetSettings.KEY_24_HOUR, ClockWidgetSettings.KEY_ZONE1,
-        ClockWidgetSettings.KEY_ZONE2, CalendarWidgetSupport.KEY_VIEW, NotesWidgetView.KEY_PATH,
-        NotesWidgetView.KEY_FILES, TerminalWidgetView.KEY_EFFECT};
+        ClockWidgetSettings.KEY_ZONE2, CalendarDesign.KEY_SQUARE, CalendarDesign.KEY_WIDE,
+        NotesWidgetView.KEY_PATH, NotesWidgetView.KEY_FILES, TerminalWidgetView.KEY_EFFECT};
 
     @NonNull private final CardRows mKit;
     @NonNull private final Widget mWidget;
