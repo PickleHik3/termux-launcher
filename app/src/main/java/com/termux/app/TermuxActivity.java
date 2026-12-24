@@ -25524,7 +25524,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar != null) mControlBar.onStats(stats, android.os.SystemClock.uptimeMillis());
     }
 
-    /** Opens Overview, or closes it: its place badge, its Dock button and overview.toggle. */
+    /** Opens Overview, or closes it: overview.toggle (its Dock button, leader+Tab) and the DRAWER key. */
     public void toggleOverview() {
         overview().toggle();
     }

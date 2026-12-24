@@ -73,7 +73,6 @@ public final class WallPages {
 
         Page withName(@Nullable String value) { return new Page(id, kind, value, binding, temporary); }
 
-
         Page permanent() { return new Page(id, kind, name, binding, false); }
 
         @Override public boolean equals(Object o) {
