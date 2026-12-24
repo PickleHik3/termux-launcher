@@ -413,7 +413,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     private final LinuxClipboardBridge clipboard;
     /** The screen stays on while a window that holds an idle inhibitor is on it. */
     private final LinuxIdleInhibit idle;
-    /** The fastest refresh while a window's frames flow. */
+    /** The faster refresh while a window's frames flow. */
     private final LinuxRefreshVote refresh;
     private final int[] dialogFrame = new int[4];
     private final int[] fixedFrame = new int[4];
@@ -752,10 +752,10 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     @NonNull private PasteShortcuts pasteShortcuts = appId -> false;
 
-    /** Who asks the display for its fastest refresh while a window animates ({@link #setRefreshListener}). */
+    /** Who asks the display for its faster refresh while a window animates ({@link #setRefreshListener}). */
     public interface RefreshListener {
         /**
-         * Ask for the display's fastest refresh ({@code on}) while a Linux window animates, and
+         * Ask for the display's faster refresh ({@code on}) while a Linux window animates, and
          * let the system choose again ({@link LinuxRefreshVote}).
          */
         void wantTopRefresh(boolean on);
