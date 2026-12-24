@@ -53,7 +53,6 @@ public final class ChromePolicy {
      * The one gap between the screen's bottom edge and whatever surface stands on it: the dock's
      * rows, the keyboard under them, a status bar along the bottom, or the pane itself when the
      * stack is away. Floating keeps its card's gap ({@code capsuleBottomGapPx}); Docked is flush.
-     * The minimal layout keeps the same gap as the normal one.
      *
      * <p>One number for every bottom-most surface, whichever it is, so the slide between two
      * places never lands on a different margin than it travelled toward: the keyboard used to

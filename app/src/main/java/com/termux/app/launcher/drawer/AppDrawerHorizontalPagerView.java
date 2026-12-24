@@ -159,8 +159,7 @@ public final class AppDrawerHorizontalPagerView extends RecyclerView
         resetGesture();
         mLayoutManager.setHorizontalEnabled(false);
         mLastRawY = ev.getRawY();
-        mArbiter.begin(ev.getRawX(), ev.getRawY(),
-            AppDrawerGestureArbiter.Eligibility.allClear());
+        mArbiter.begin(ev.getRawX(), ev.getRawY());
         mVelocityTracker = VelocityTracker.obtain();
         mVelocityTracker.addMovement(ev);
     }

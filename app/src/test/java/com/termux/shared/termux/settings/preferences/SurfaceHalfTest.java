@@ -97,8 +97,7 @@ public class SurfaceHalfTest {
         preferences.setSurfaceGlobalValue(SurfaceProperty.SIDE_GAP, TermuxAppSharedPreferences.PAGE_WALL, 20);
         assertEquals(20, preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP,
             TermuxAppSharedPreferences.terminalPageId()));
-        assertEquals(20, preferences.getLayoutMarginDp(false));
-        assertEquals(20, preferences.getLayoutMarginDp(true));
+        assertEquals(20, preferences.getGlobalMarginDp());
     }
 
     // ------------------------------------------------------------------ writes that name no half

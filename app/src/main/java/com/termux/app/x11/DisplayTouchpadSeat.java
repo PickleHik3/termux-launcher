@@ -28,7 +28,6 @@ public final class DisplayTouchpadSeat {
         @Nullable X11PaneFrame displayFrame();
         @Nullable TermuxInAppKeyboard inAppKeyboard();
         boolean isInAppKeyboardShown();
-        @NonNull PlaceLayout arrangementLayout();
         @NonNull PlaceLayout.KeyboardForm inAppKeyboardForm();
         @Nullable PlaceLayoutStore placeLayoutStore();
         @NonNull PlaceOrientation currentPlaceOrientation();
@@ -105,15 +104,16 @@ public final class DisplayTouchpadSeat {
      */
     public void syncDisplayTouchpadModeSwitch(
             @NonNull DisplayTouchpadView pad) {
-        PlaceLayout layout = mHost.arrangementLayout();
+        PlaceLayoutStore store = mHost.placeLayoutStore();
         pad.setKeyboardModeSwitch(
             DisplayTouchpadPlacement.offersModeSwitch(mHost.inAppKeyboardForm()),
-            layout.keyboardMode == PlaceLayout.KeyboardMode.OVERLAY);
+            store == null || store.keyboardMode(mHost.currentPlaceOrientation())
+                == PlaceLayout.KeyboardMode.OVERLAY);
     }
 
     /**
      * The pad's keyboard mode button: this orientation's keyboard mode flips between Overlay and
-     * Resize, saved where the Layout editor reads it. The pad stands in the keyboard's frame, so
+     * Resize. The pad stands in the keyboard's frame, so
      * the one geometry pass that follows floats it over the display or gives it the display's
      * room, as it would the keyboard. The display holds its size over that pass and takes the new
      * one after it, so the X screen is resized once; an overlaying keyboard also paints opaque

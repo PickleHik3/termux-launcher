@@ -747,7 +747,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
 
         assertFalse("the Docked pill docks it", keyboardFloating());
         assertEquals(PlaceLayout.KeyboardForm.DOCKED,
-            mActivity.arrangement().layout().keyboardForm);
+            mActivity.pageLayout().keyboardForm);
         assertFalse(menuHost.floating());
     }
 
@@ -964,7 +964,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         PlaceLayoutStore store = ReflectionHelpers.callInstanceMethod(mActivity, "placeLayoutStore");
         PlaceOrientation orientation = ReflectionHelpers.callInstanceMethod(mActivity,
             "currentPlaceOrientation");
-        store.setKeyboardForm(orientation, form);
+        store.setPlaceKeyboardForm(orientation, form);
         FloatingKeyboardController floating = ReflectionHelpers.getField(mActivity,
             "mFloatingKeyboard");
         floating.onKeyboardFormResolved(form);

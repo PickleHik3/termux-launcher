@@ -13,8 +13,8 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
  * <p>The cell arithmetic is {@link WidgetGridMetrics}'s own (same edge, same gap), so a count this
  * allows really does produce cells of that size. The edge is Home's Margin, passed in by every
  * caller: a wider Margin leaves less wall for cells, so the caps fall with it, and a grid chosen
- * larger is held to them by the same clamp a smaller wall gets. Pure and tested: the wheels, the
- * Layout editor and the apply step all ask here.
+ * larger is held to them by the same clamp a smaller wall gets. Pure and tested: the wheels and
+ * the apply step both ask here.
  */
 public final class WidgetGridCaps {
 

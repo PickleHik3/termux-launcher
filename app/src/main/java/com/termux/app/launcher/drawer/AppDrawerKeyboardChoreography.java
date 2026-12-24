@@ -62,7 +62,7 @@ public final class AppDrawerKeyboardChoreography {
     }
 
     /**
-     * @param floating      the Floating Style ({@code ResolvedArrangement#floating})
+     * @param floating      the Floating Style ({@code PlaceLayout#floating})
      * @param progress      0 = Dock, 1 = full drawer
      * @param keyboard      the keyboard's band, captured at the start of the drag
      * @param capturedGapPx the keyboard's top less the Dock's bottom, captured with it

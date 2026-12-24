@@ -15,11 +15,11 @@ public final class RestRoom {
         /** The page the wall is committed to. */
         @NonNull PageKind front();
 
-        /** The arrangement on screen. */
-        @NonNull ResolvedArrangement arrangement();
+        /** How the page on screen is laid out. */
+        @NonNull PlaceLayout layout();
 
-        /** The arrangement {@code page} rests in. */
-        @NonNull ResolvedArrangement restArrangement(@NonNull PageKind page);
+        /** The layout {@code page} rests in. */
+        @NonNull PlaceLayout restLayout(@NonNull PageKind page);
 
         /** The gap under the keyboard's container in this Style. */
         int keyboardEdgeGapPx(boolean floating);
@@ -40,15 +40,15 @@ public final class RestRoom {
 
     /** The room {@code page} leaves with its keyboard up or down. */
     public int px(@NonNull PageKind page, boolean keyboardUp) {
-        ResolvedArrangement own = mHost.restArrangement(page);
+        PlaceLayout own = mHost.restLayout(page);
         KeyboardRoom.RestInput in = new KeyboardRoom.RestInput(
-            mHost.keyboardEdgeGapPx(own.floating()), own.page().kind);
+            mHost.keyboardEdgeGapPx(own.floating), own.home ? PageKind.HOME : PageKind.TERMINAL);
         in.imeLiftPx = mHost.imeLiftPx();
         in.homeKeyboardAlwaysOn = mHost.homeKeyboardAlwaysOn();
         in.keyboardShown = keyboardUp;
         in.keyboardHeightPx = Math.max(0, mHost.keyboardHeightPx());
         in.keyboardOverlays = KeyboardOverlayPolicy.overlays(page,
-            page == mHost.front() ? mHost.arrangement().layout() : own.layout());
+            page == mHost.front() ? mHost.layout() : own);
         return PageRoom.bottomInsetPx(in);
     }
 }

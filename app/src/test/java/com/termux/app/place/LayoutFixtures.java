@@ -3,10 +3,7 @@ package com.termux.app.place;
 import androidx.annotation.NonNull;
 
 import com.termux.app.page.PageKind;
-import com.termux.app.place.PlaceLayout.Edge;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
-import com.termux.app.place.PlaceLayout.KeyboardMode;
-import com.termux.app.place.PlaceLayout.RowPlacement;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,11 +28,11 @@ public final class LayoutFixtures {
     /** Pong's in-app keyboard, as the pass measures it. */
     public static final int KEYBOARD_PX = 670;
 
-    /** Home: its pinned apps alone along the bottom, no status bar of its own. */
-    public static final PlaceLayout HOME = layout(KeyboardMode.RESIZE, KeyboardForm.DOCKED);
+    /** Home, its keyboard along the bottom. */
+    public static final PlaceLayout HOME = layout(true, KeyboardForm.DOCKED);
 
-    private static PlaceLayout layout(@NonNull KeyboardMode mode, @NonNull KeyboardForm form) {
-        return new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM, false, Edge.BOTTOM, mode, form, 4, 5);
+    private static PlaceLayout layout(boolean home, @NonNull KeyboardForm form) {
+        return new PlaceLayout(PlaceOrientation.PORTRAIT, home, false, null, false, form, true);
     }
 
     /** One real layout and the screen it stands on. */
@@ -105,10 +102,10 @@ public final class LayoutFixtures {
     }
 
     public static final Fixture PONG = new Fixture("pong", 1080, 2412,
-        layout(KeyboardMode.RESIZE, KeyboardForm.DOCKED));
+        layout(false, KeyboardForm.DOCKED));
     /** Pong with a floating keyboard. */
     public static final Fixture FLOATING_KEYBOARD = new Fixture("floating keyboard", 1080, 2412,
-        layout(KeyboardMode.RESIZE, KeyboardForm.FLOATING));
+        layout(false, KeyboardForm.FLOATING));
 
     public static final List<Fixture> ALL = Collections.unmodifiableList(Arrays.asList(
         PONG, FLOATING_KEYBOARD));

@@ -9,7 +9,7 @@ import java.util.Locale;
 
 /**
  * What the Settings row "Keyboard over display" shows and stores. The mode is kept per
- * orientation (the touchpad's switch flips one, the Layout editor sets either); the row speaks
+ * orientation (the touchpad's switch flips one); the row speaks
  * for both, so it has one value only while they agree and says so in its summary while they do
  * not. A pick writes the same mode to both.
  */
