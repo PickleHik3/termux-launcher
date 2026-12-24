@@ -161,6 +161,12 @@ public class GraphicsGuardTest {
         start().evidence(phone(true));
         store.setPick(X11GpuProfileStore.AUTO);
         assertEquals("it drew in software", "software", automatic(start()));
+
+        setUp();
+        store.setPick("virgl");
+        start().evidence(phone(false));
+        store.setPick(X11GpuProfileStore.AUTO);
+        assertEquals("the pick was not installed, so it drew in software then too", "software", automatic(start()));
     }
 
     @Test public void anotherPhonesTestSaysNothingHere() {

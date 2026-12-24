@@ -1361,21 +1361,28 @@ way_versions() {
   echo "${out[*]}"
 }
 
+# own_results: the results file is this phone's: its phone line names this one, whatever its Android
+# version. Another one's may have come with a restored home folder, and an older script named none.
+own_results() {
+  [ -f "$RESULTS_FILE" ] && [ -n "$BUILD" ] && awk -F'\t' -v phone="${BUILD%%:*}" '
+    $1 == "phone" { split($2, was, ":"); same = was[1] == phone; exit }
+    END { exit same ? 0 : 1 }' "$RESULTS_FILE"
+}
+
 # write_results -> RESULTS_FILE: software first, then every way in the launcher's order, each
 # "name<TAB>outcome<TAB>score<TAB>renderer", the outcome one word (ok, crashed, timed-out,
 # too-much-memory, not-accelerated, skipped, unavailable). When the test in a window ran, six more columns: the
 # native window's outcome, score and renderer, then the X11 window's, empty where not measured.
 # A launcher that reads only the first four still reads the line.
 write_results() {
-  local c tab=$'\t' cr=$'\r' s r old= line w tail_ was="" windowed=${WINDOWED:-no}
+  local c tab=$'\t' cr=$'\r' s r old= line w tail_ windowed=${WINDOWED:-no}
   local -A OLD_TAIL=()
   mkdir -p "$OUT_DIR"
   # An interrupted run (CARRY) has no window or less-battery result of its own, so what an earlier
   # run recorded stays: each way's window columns, and a battery proof for a way that worked in
   # a window then (or was never run in one: a file the setup's check wrote has only proofs). Only
-  # from a file this phone wrote: another one's may have come with a restored home folder.
-  [ -f "$RESULTS_FILE" ] && was=$(awk -F'\t' '$1 == "phone" { print $2; exit }' "$RESULTS_FILE")
-  if [ "${CARRY:-0}" = 1 ] && [ -n "$was" ] && [ "${was%%:*}" = "${BUILD%%:*}" ]; then
+  # from a file this phone wrote.
+  if [ "${CARRY:-0}" = 1 ] && own_results; then
     while IFS= read -r line; do
       c=${line%%"$tab"*}
       tail_=$(printf '%s\n' "$line" | awk -F'\t' 'NF >= 8 { print $5 "\t" $6 "\t" $7 "\t" $8 "\t" $9 "\t" $10 }')
@@ -1477,7 +1484,8 @@ detail "Baseline first: software rendering."
 run_test software "${ENV[software]}" -
 SCORES[software]=$SCORE; STATUSES[software]=$STATUS; RENDERERS[software]=$RENDERER
 if [ "$STATUS" != ok ]; then
-  write_results
+  # An earlier run that did compare something still holds.
+  own_results && grep -q '^software'$'\t' "$RESULTS_FILE" || write_results
   say "Even software rendering did not finish ($STATUS). The display itself is not working, so no acceleration can be chosen. See $LOG."
   exit 1
 fi

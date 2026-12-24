@@ -163,7 +163,7 @@ public class X11GpuSetupScriptTest {
             + " RENDERERS=([software]=llvmpipe [turnip-zink]=zink [virgl]=virgl)\n"
             + "CANDIDATES=(turnip-zink virgl); LENT_PROVEN=; CARRY=" + carry + "; BUILD=acme/one/one:14/CD; declare -A W_STATUS=() W_SCORE=() W_RENDERER=() X_STATUS=() X_SCORE=() X_RENDERER=(); " + windows + "; GPU_NAME=test; ROUTE=windows\n"
             + "OUT_DIR=" + dir.getAbsolutePath() + "; RESULTS_FILE=" + results.getAbsolutePath() + "\n"
-            + "way_versions() { :; }\n" + s.substring(start, end) + "\nwrite_results\n";
+            + "way_versions() { :; }\n" + function("own_results") + "\n" + s.substring(start, end) + "\nwrite_results\n";
         Files.write(sh.toPath(), body.getBytes(StandardCharsets.UTF_8));
         Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).redirectErrorStream(true).start();
         String said = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);

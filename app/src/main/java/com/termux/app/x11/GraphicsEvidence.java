@@ -162,14 +162,17 @@ public final class GraphicsEvidence {
     }
 
     /**
-     * What Linux apps drew with before the launcher asked for a test: the {@code pick} made by hand,
-     * else what Automatic took then, the best-ranked installed driver; null for software. Read once,
+     * What Linux apps drew with before the launcher asked for a test: the {@code pick} made by hand
+     * where it was installed, else what Automatic took then, the best-ranked installed driver; null for software. Read once,
      * on the first start after the update ({@link GraphicsGuard}).
      */
     @Nullable
     static String usedBefore(@NonNull X11GpuProbe.Result gpu, @NonNull String pick) {
         X11GpuProbe.Profile picked = X11GpuProbe.Profile.of(pick);
-        if (picked != null) return picked == X11GpuProbe.Profile.SOFTWARE ? null : picked.id;
+        if (picked != null) {
+            X11GpuProbe.Recommendation r = gpu.find(picked);
+            return r == null || !r.installed || picked == X11GpuProbe.Profile.SOFTWARE ? null : picked.id;
+        }
         if (gpu.knownFreeze) return null;
         for (X11GpuProbe.Recommendation r : gpu.ranked) {
             if (r.installed && r.profile != X11GpuProbe.Profile.SOFTWARE) return r.profile.id;
