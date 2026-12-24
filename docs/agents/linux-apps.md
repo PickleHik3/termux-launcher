@@ -125,6 +125,11 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
   letting `loriePresentFlip` through for such a buffer moves the copy into the launcher (51 to 1174
   million). What is left is what Wayland Display does (ADR 0059): the server lends buffers through DRI3 and
   Mesa's X11 swapchain draws into them, a change in tlstore's Mesa add-on too.
+- A shm buffer goes back to its app as soon as it is copied, on the same tick and before the frame
+  callback (`Paced::give_back`); the host still reads it for a repaint, and copies the next commit
+  whole after one. Held until the next commit instead, GTK 3 makes a new buffer and copies the old
+  picture into it for every frame: a blinking caret cost six times the processor time on pong. A
+  window with a popup or subsurface keeps its buffer, since each of their frames reads it again.
 - A window on its view is locked whole and drawn where the buffer it got back is behind
   (`wayland-host/src/buffer_age.rs`): the platform's partial lock copies the rest of the frame every
   time (5.4 ms for a caret in a 1038x1798 window on pong, 0.33 ms this way). A phone whose buffers
