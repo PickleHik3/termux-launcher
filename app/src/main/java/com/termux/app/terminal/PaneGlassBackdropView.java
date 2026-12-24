@@ -1577,9 +1577,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     mPreviousFramePaint.setShader(mPreviousFrameShader);
                 }
                 mPreviousFramePaint.setAlpha(255);
-                canvas.drawRect(0f, 0f, width, height, mPreviousFramePaint);
+                mPrograms.drawPrevious(canvas, 0, 0, width, height);
                 mFramePaint.setAlpha(Math.round(255f * progress));
-                canvas.drawRect(0f, 0f, width, height, mFramePaint);
+                mPrograms.draw(canvas, 0, 0, width, height);
                 PANEGLASS_CROSSFADE.tick();
                 // A glide is drawn again as the slide moves (FrameGlide.moved), a fade by the clock.
                 if (!gliding) postInvalidateOnAnimation();
@@ -1591,7 +1591,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     mPrograms.endCrossfade();
                 }
                 mFramePaint.setAlpha(255);
-                canvas.drawRect(0f, 0f, width, height, mFramePaint);
+                mPrograms.draw(canvas, 0, 0, width, height);
             }
         }
         drawDressing(canvas, width, height, live);

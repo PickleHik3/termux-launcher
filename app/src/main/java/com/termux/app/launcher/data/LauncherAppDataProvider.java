@@ -257,8 +257,7 @@ public final class LauncherAppDataProvider {
         String id = com.termux.app.x11.X11Apps.desktopId(ref);
         com.termux.app.x11.LinuxAppCatalog.LinuxApp app = linuxAppsById.get(id);
         if (app == null) {
-            app = com.termux.app.x11.LinuxAppCatalog.find(
-                com.termux.app.x11.LinuxAppCatalog.scan(com.termux.app.x11.LinuxAppCatalog.roots()), id);
+            app = com.termux.app.x11.LinuxAppCatalog.lookUp(com.termux.app.x11.LinuxAppCatalog.roots(), id);
         }
         return linuxAppIcon(app == null ? null : com.termux.app.x11.LinuxAppIcons.find(app));
     }
@@ -502,6 +501,11 @@ public final class LauncherAppDataProvider {
         return instance;
     }
 
+    /**
+     * Empties the list and drops the callbacks waiting for it, telling nobody: until someone loads it
+     * again, whatever reads it (the Dock's pins, the drawer) finds no apps. A change to a loaded list
+     * goes through {@link #refreshAsync}, which serves the old one until the new one is in.
+     */
     public synchronized void invalidate() {
         refreshGeneration++;
         iconPackIdentity = null;

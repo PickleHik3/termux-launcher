@@ -25,6 +25,9 @@ import java.util.WeakHashMap;
  * the blur settle on springs; the blur is a {@code RenderEffect}, so it exists from Android 12 and
  * is simply skipped below. The caller has already handled "remove animations": it does not call
  * here then.</p>
+ *
+ * <p>While it fades the card is held as one layer: see-through, its whole content would be drawn
+ * aside and laid down again on every frame, glass and all.</p>
  */
 public final class GlassMotionPlayer {
 
@@ -44,7 +47,7 @@ public final class GlassMotionPlayer {
         card.setScaleX(motion.enterScaleFrom);
         card.setScaleY(motion.enterScaleFrom);
         if (!motion.springy()) {
-            card.animate().alpha(1f).scaleX(1f).scaleY(1f)
+            card.animate().alpha(1f).scaleX(1f).scaleY(1f).withLayer()
                 .setDuration(motion.enterAlphaMs)
                 .setInterpolator(new PathInterpolator(0.2f, 0.8f, 0.2f, 1f))
                 .withEndAction(onEnd)
@@ -55,8 +58,8 @@ public final class GlassMotionPlayer {
         Runnable settled = () -> {
             if (--pending[0] == 0 && onEnd != null) onEnd.run();
         };
-        card.animate().alpha(1f).setDuration(motion.enterAlphaMs)
-            .setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f))   // fast-out-slow-in
+        card.animate().alpha(1f).withLayer().setDuration(motion.enterAlphaMs)
+            .setInterpolator(motion.sheet ? showing() : new PathInterpolator(0.4f, 0f, 0.2f, 1f))   // fast-out-slow-in
             .withEndAction(settled)
             .start();
         pending[0]++;
@@ -84,15 +87,22 @@ public final class GlassMotionPlayer {
         }
     }
 
+    /** The curve of a fade that shows at once and eases into place. */
+    @NonNull
+    public static android.animation.TimeInterpolator showing() {
+        return new PathInterpolator(0.2f, 0.6f, 0.2f, 1f);
+    }
+
     /** Takes a card out: it fades (and shrinks, for a profile that says so), then {@code onEnd}. */
     public static void exit(@NonNull View card, @NonNull GlassMotion motion,
                             @Nullable Runnable onEnd) {
         cancelSprings(card);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) card.setRenderEffect(null);
         android.view.ViewPropertyAnimator animator = card.animate().alpha(0f)
-            .scaleX(motion.exitScaleTo).scaleY(motion.exitScaleTo)
+            .scaleX(motion.exitScaleTo).scaleY(motion.exitScaleTo).withLayer()
             .setDuration(motion.exitAlphaMs);
-        if (motion.obsidianCurves)
+        if (motion.sheet) animator.setInterpolator(showing());
+        else if (motion.obsidianCurves)
             animator.setInterpolator(new PathInterpolator(0.4f, 0f, 1f, 1f));   // fast-out-linear-in
         animator.withEndAction(onEnd).start();
     }

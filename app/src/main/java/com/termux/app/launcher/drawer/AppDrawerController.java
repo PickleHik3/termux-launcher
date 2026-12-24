@@ -364,6 +364,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     /** Glass handoff: two identical rectangles swapping over the first tenth of the transition. */
     static final float GLASS_FADE_END = 0.10f;
     /**
+     * Where the sheet starts to fade on its timed way out. That curve is at its fastest at the end:
+     * it crosses the last tenth between two frames, and the sheet was there whole and then not.
+     */
+    static final float CLOSE_FADE_FROM = 0.35f;
+    /**
      * The dock's rows leave early — they are the dock's, not the drawer's. One window for all of
      * them, ending where the pinned icons' own staggered wave ends, so no row on the glass is gone
      * before another: a row with a curve of its own reads as peeling off the surface, and with the
@@ -389,6 +394,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private boolean mCloseTimeAnim;
     private long mCloseAnimStartNanos;
     private float mCloseAnimStartValue;
+    /** The progress the sheet is whole from: {@link #GLASS_FADE_END}, or further up on a timed close. */
+    private float mGlassFadeEnd = GLASS_FADE_END;
+    /** The last picture of a close is drawn; the drawer is taken down in the frame after it. */
+    private boolean mTakeDown;
     /**
      * The search keyboard's reveal, {@code k ∈ [0,1]}. A second, independent transition: the drawer
      * is already open and {@code p} pinned at 1 when a keystroke brings the keyboard up
@@ -750,6 +759,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     private void settle(boolean open, float velocityPxPerSec) {
         mOpen = open;
+        mTakeDown = false;
         // Opened again before it shut: what waited for the close is not held back any longer.
         if (open) runAfterClose();
         // Interactivity and the interceptor slot follow the decision, not the animation: a plane
@@ -992,6 +1002,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     private void doFrameInner(long frameTimeNanos) {
         mFrameScheduled = false;
+        // Dropped at once (Home) with a frame still booked: it is already taken down.
+        if (!mEngaged && !mOpen && !mDragging) return;
         float dt = mLastFrameTimeNanos == 0L
             ? Spring.MIN_DT
             : (frameTimeNanos - mLastFrameTimeNanos) / 1_000_000_000f;
@@ -1003,6 +1015,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             if (mCloseAnimStartNanos == 0L) {
                 mCloseAnimStartNanos = frameTimeNanos;
                 mCloseAnimStartValue = Math.max(0f, mProgress.value);
+                // Never further up than where it starts: the sheet is whole there.
+                mGlassFadeEnd = Math.max(mGlassFadeEnd, Math.min(CLOSE_FADE_FROM, mCloseAnimStartValue));
             }
             long durationMs = Math.max(CLOSE_ANIM_MIN_MS,
                 (long) (CLOSE_ANIM_FULL_TRAVEL_MS * mCloseAnimStartValue));
@@ -1025,6 +1039,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // The rope and the scrub highlight, on this loop rather than one of their own — the growing
         // rectangle and the letters inside it are one surface.
         AppDrawerContentView content = mContent;
+        if (!revealMoving) landContentHeight();
         boolean fxMoving = content != null
             && content.advanceDrawerFx(mProgress.value, dt, reducedMotion);
         boolean gateMoving = stepContentGate(dt);
@@ -1039,6 +1054,13 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mProgress.reset(0f);
             mReveal.reset(0f);
             applyFrame(0f);
+            // What follows lays the stack out again and takes several frames' time. The sheet has
+            // faded off a dock that already stands there, so that is drawn first and nobody waits.
+            if (!mTakeDown && !reducedMotion) {
+                mTakeDown = true;
+                kick();
+                return;
+            }
             // Reached only by a settle the finger asked for: a release, a cancelled drag, Back.
             // The lifecycle's own teardown goes through closeImmediate() and says so.
             onClosed(true, false);
@@ -1467,21 +1489,44 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     /**
      * Lays the content out for the space the keyboard leaves it. The plane's rectangle shortens with
-     * the reveal spring frame by frame, but the grid is re-laid once, at the decision: a grid that
-     * kept the full-height layout under a shortened plane would have its last rows under the
+     * the reveal spring frame by frame, but the grid is re-laid once: at the decision when the space
+     * grows, and once the keyboard has arrived when it shrinks ({@link #landContentHeight}). A grid
+     * that kept the full-height layout under a shortened plane would have its last rows under the
      * keyboard, reachable by no amount of scrolling.
      */
     private void applyContentInsets() {
         AppDrawerPlaneView plane = mPlane;
         AppDrawerContentView content = mContent;
         Frame rect = contentRect();
-        if (content != null && rect != null) content.setKeyboardTopPx(keyboardTopInContentPx(rect));
+        if (content != null && rect != null) {
+            mContentWaits = contentWaitsForKeyboard();
+            content.setKeyboardTopPx(keyboardTopInContentPx(rect), mContentWaits);
+        }
         if (plane == null || content == null || rect == null || rect.equals(mContentRect)) return;
         boolean heightOnly = mContentRect != null && mContentRect.left == rect.left
             && mContentRect.right == rect.right && mContentRect.top == rect.top;
         mContentRect = rect;
         plane.setContentInsets(rect);
         applyContentMetrics(content, rect, heightOnly);
+    }
+
+    /**
+     * The keyboard has arrived: the list takes the height it was given at the decision. Until then
+     * the card's own bottom cut it, moving up with the keyboard; laid out short at once, its lower
+     * rows went while the card still stood over all of the screen.
+     */
+    private void landContentHeight() {
+        if (mContentWaits) applyContentInsets();
+    }
+
+    /** The content is taller than the reveal will leave it, until the keyboard has arrived. */
+    private boolean mContentWaits;
+
+    /** Whether the content waits for the keyboard: a list, which only loses rows it shows below. */
+    private boolean contentWaitsForKeyboard() {
+        AppDrawerContentView content = mContent;
+        return content != null && mReveal.value < mReveal.target && !isReducedMotion()
+            && content.presentedType() != AppDrawerViewType.HORIZONTAL;
     }
 
     /**
@@ -1511,6 +1556,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         float top = AppDrawerKeyboardSeparation.dockedCard(mRoundedStyle, mImePinTopPx > 0f)
             ? Math.max(base.top, dockedCardTopPx()) : base.top;
         if (bottom >= base.bottom && top == base.top) return base;
+        if (contentWaitsForKeyboard()) bottom = base.bottom;
         return new Frame(base.left, top, base.right, Math.max(top, Math.min(base.bottom, bottom)));
     }
 
@@ -1674,6 +1720,43 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         content.setVisibility(View.INVISIBLE);
         mWarmed = true;
         return true;
+    }
+
+    /** How long a closed drawer keeps its glass dressed, after a press that may pull or a close. */
+    private static final long GLASS_READY_MS = 4000L;
+
+    private final com.termux.app.window.IdleSteps mReadySteps = new com.termux.app.window.IdleSteps();
+    private final Runnable mDropReadyGlass = () -> {
+        AppDrawerContentView content = mContent;
+        if (content != null) content.keepGlassReady(false);
+    };
+
+    /**
+     * The finger is down where a pull may begin. What the pull would do on its first frame that
+     * does not depend on where it goes, the categories and the glass, is done now, while the finger
+     * has yet to move, a step at a time as the thread stands idle; {@link #prepareContent} finds it
+     * done. A press that turns out to be something else costs that idle time and nothing on screen.
+     */
+    public void readyForPull() {
+        if (mEngaged || mOpen) return;
+        AppDrawerContentView content = mContent;
+        if (content == null) {
+            warmUp();
+            return;
+        }
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(mHost.context());
+        mReadySteps.start(
+            () -> content.readyCategories(provider),
+            () -> {
+                if (mEngaged || mOpen || content != mContent) return;
+                content.keepGlassReady(true);
+                dropReadyGlassLater(content);
+            });
+    }
+
+    private void dropReadyGlassLater(@NonNull View content) {
+        content.removeCallbacks(mDropReadyGlass);
+        content.postDelayed(mDropReadyGlass, GLASS_READY_MS);
     }
 
     /** One retry, when the host has been inflated but not yet laid out. */
@@ -2128,6 +2211,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // right presentation once and nothing writes back the value just read.
         content.restoreSection(storedSection(preferences));
         content.setViewType(mLayoutConfig.viewType);
+        mReadySteps.cancel();
+        content.removeCallbacks(mDropReadyGlass);
         content.setDrawerOpenForGlass(true);
         applyContentMetrics(content, contentRect, false);
         content.bind(LauncherAppDataProvider.getInstance(mHost.context()), mSearch);
@@ -2307,11 +2392,12 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         int budget = shelf == null ? 6 * 1024 * 1024 : shelf.getRenderedIconCacheBudgetBytes();
         // Sized for the keyboard-down card, never for the space the keyboard leaves: the
         // category cards keep their shape and size and scroll inside the shortened card.
-        content.setCategoryMetrics(AppDrawerCategoryGridMetrics.resolve(rect.width(),
+        boolean resized = content.setCategoryMetrics(AppDrawerCategoryGridMetrics.resolve(rect.width(),
             content.horizontalPagerUsableHeight(categoryMetricsHeightPx(rect)), mDensity,
             resolveCategoryTileHeadingHeightPx(), labelHeightPx, mOpenRadiusPx, budget,
             config.categoryColumns, config.iconSizeDp));
-        if (heightOnly) content.rebindCurrentResults();
+        // The same cards in a shorter card: handed in again they were gone for a frame.
+        if (heightOnly && resized) content.rebindCurrentResults();
     }
 
     /**
@@ -2650,7 +2736,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
         // Glass handoff: the host carries the fade so the frost/blur pane and the painted slab
         // cross over as one surface.
-        float handoff = AppDrawerTransitionGeometry.ramp(p, 0f, GLASS_FADE_END);
+        if (p >= mGlassFadeEnd && !mCloseTimeAnim) mGlassFadeEnd = GLASS_FADE_END;
+        float handoff = AppDrawerTransitionGeometry.ramp(p, 0f, mGlassFadeEnd);
         mHostLayout.setAlpha(handoff);
         applyGroupAlpha(mLettersFadeGroup,
             1f - AppDrawerTransitionGeometry.ramp(p, ROW_FADE_START, ROW_FADE_END));
@@ -2887,6 +2974,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // The static slot must not hold this controller (and its activity) past the drawer.
         LauncherCategoryReviewStore.removeListener(mCategoryNoticeListener);
         mHost.onDrawerOpenSettled(false, userDriven);
+        mTakeDown = false;
+        mGlassFadeEnd = GLASS_FADE_END;
         try {
             // First, and before anything that can throw: a full-screen grid left interactive and
             // VISIBLE over the terminal swallows every touch, and does it silently.
@@ -2904,6 +2993,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
                 // the straight rest line and the highlight releases every attached child to 1/1.
                 content.resetDrawerFx();
                 content.setDrawerOpenForGlass(false);
+                dropReadyGlassLater(content);
                 content.setVisibility(View.INVISIBLE);
             } else {
                 // The query lives on the controller and outlives any view: a drawer closed before

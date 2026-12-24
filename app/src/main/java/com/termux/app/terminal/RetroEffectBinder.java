@@ -15,6 +15,7 @@ import androidx.annotation.RequiresApi;
 
 import com.termux.R;
 import com.termux.app.chrome.RetroVeilView;
+import com.termux.app.chrome.UnderGlass;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.Random;
@@ -129,6 +130,8 @@ public final class RetroEffectBinder {
     @Nullable private View mDock;
     /** The pane has moved within {@link #SETTLE_MS}: it wears {@link RetroUniforms#moving}. */
     private boolean mMoving;
+    /** Its owner carries it for as long as a travel lasts ({@link #setTravels}). */
+    private boolean mTravels;
     /** The moving pane's picture is the one drawn for a whole veil, scaled to the share of it. */
     private boolean mCarried;
     @NonNull private final android.graphics.Rect mSight = new android.graphics.Rect();
@@ -136,7 +139,7 @@ public final class RetroEffectBinder {
     /** How long a pane stands still before its lines are laid on their exact rows again. */
     private static final long SETTLE_MS = 80L;
     @NonNull private final Runnable mSettle = () -> {
-        mMoving = false;
+        mMoving = mTravels;
         refresh();
     };
     @NonNull private final PaneScreenEvent.Slot mEvent = new PaneScreenEvent.Slot();
@@ -349,6 +352,22 @@ public final class RetroEffectBinder {
         mView.postDelayed(mAmbientTick, PaneAmbient.TICK_MS);
     }
 
+    /**
+     * The pane's owner moves it, or the edge that cuts it, until this is off: its picture is held as
+     * a moving pane's all that time, through a frame, or a finger, that stands still on the way.
+     */
+    public void setTravels(boolean on) {
+        if (on == mTravels) return;
+        mTravels = on;
+        mView.removeCallbacks(mSettle);
+        if (on) {
+            mMoving = true;
+            refresh();
+        } else {
+            mView.postDelayed(mSettle, SETTLE_MS);
+        }
+    }
+
     /** Off for good: the effect comes off and the view keeps no reference to this binder. */
     public void release() {
         setStyle(PaneRetroStyle.NONE);
@@ -433,6 +452,7 @@ public final class RetroEffectBinder {
             setDown();
             mScratch.moving(1f);
         } else if (mMoving) mScratch.moving(carry(share));
+        else if (UnderGlass.any()) hold();
         else setDown();
         long now = SystemClock.uptimeMillis();
         if (mFlicker > 0f && tube)
@@ -499,6 +519,27 @@ public final class RetroEffectBinder {
         mShape.carry(mView.getGlobalVisibleRect(mSight), mCarryScale);
         return mCarried ? 1f : 0f;
     }
+
+    /**
+     * The pane stands still under a sheet of glass, which draws it again on every frame the sheet
+     * moves: the picture it has is held as a layer, so its program does not run in there each time.
+     */
+    private void hold() {
+        mCarried = false;
+        if (!mShape.carries()) return;
+        java.util.Arrays.fill(mCarryScale, 1f);
+        mShape.carry(mView.getGlobalVisibleRect(mSight), mCarryScale);
+        if (mHeld) return;
+        mHeld = true;
+        UnderGlass.whenClear(mCleared);
+    }
+
+    /** Waits for the last sheet to go ({@link #hold}). */
+    private boolean mHeld;
+    @NonNull private final Runnable mCleared = () -> {
+        mHeld = false;
+        refresh();
+    };
 
     /** The pane stands still: no layer, and its lines on their rows. */
     private void setDown() {
@@ -573,7 +614,7 @@ public final class RetroEffectBinder {
     private void clear() {
         mEvent.clear();
         mView.removeCallbacks(mSettle);
-        mMoving = false;
+        mMoving = mTravels;
         setDown();
         mSeenX = Float.NaN;
         if (!mApplied) return;

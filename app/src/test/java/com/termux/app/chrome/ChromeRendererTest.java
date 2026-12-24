@@ -354,6 +354,24 @@ public class ChromeRendererTest {
         assertFalse(chrome.isRenderSyncPending());
     }
 
+    /** The render's turn can come before the frame's: it leaves the pass to the commit booked for it. */
+    @Test
+    public void aRenderWhoseTurnComesBeforeTheBookedCommitLeavesThePassToIt() {
+        com.termux.app.window.FramePipeline frames = new com.termux.app.window.FramePipeline();
+        chrome = new ChromeRenderer(surfaces, null, frames);
+
+        chrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+        chrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).runOneTask();
+        assertEquals("nothing before the frame", 0, surfaces.applied.size());
+        frames.flush("test");
+        mainLooper().idle();
+
+        assertEquals(1, surfaces.applied.size());
+        assertEquals(1, surfaces.invariantsEnforced);
+        assertFalse(chrome.isRenderSyncPending());
+    }
+
     /** A render asked for after the commit ran still books its pass. */
     @Test
     public void aRenderRequestedAfterACommitStillRuns() {

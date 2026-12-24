@@ -14,7 +14,8 @@ import androidx.annotation.Nullable;
  * thin outline round a tab join's target, and the new edges of the panes that give way. A change
  * of landing place glides every edge in a straight line from where it is drawn to the new place,
  * once ({@link StackMotion#MOVE_MS}, {@link StackMotion#EASE}); with reduced motion the new place
- * fades in instead ({@link StackMotion#FADE_MS}). Nothing runs while the place stays the same.
+ * fades in instead ({@link StackMotion#FADE_MS}). The first of a carry fades in, and the last fades
+ * out where it stands. Nothing runs while the place stays the same.
  *
  * <p>Rectangles are kept in their Workspace page's strip coordinates and placed on the screen at
  * each draw, so a slide of the strip or the stack carries them along. When the place is let go
@@ -44,6 +45,9 @@ final class LandingOverlay {
 
     /** Whether a frame shows: false before the first {@link #show} of a carry and after {@link #clear}. */
     private boolean mShown;
+    /** How much of the frame shows: it comes with the carry, and fades out where it stood ({@link #leave}). */
+    @NonNull private final Fade mSeen;
+    private boolean mLeaving;
     private int mLevel;
     /** The landing frame: where it glides from and to (left, top, right, bottom), strip coordinates. */
     @NonNull private final float[] mFrom = new float[4];
@@ -64,11 +68,13 @@ final class LandingOverlay {
 
     /** The pill flying home after a let-go with nowhere to land, in view coordinates. */
     private boolean mFlying;
+    private boolean mFlyFading;
     @NonNull private final float[] mFlyFrom = new float[4];
     @NonNull private final float[] mFlyTo = new float[4];
 
-    LandingOverlay(@NonNull Host host) {
+    LandingOverlay(@NonNull android.content.Context context, @NonNull Host host) {
         mHost = host;
+        mSeen = new Fade(context, host::invalidate);
     }
 
     /**
@@ -81,8 +87,15 @@ final class LandingOverlay {
               @NonNull float[] givingRects, boolean reduced) {
         boolean glide = mShown && !reduced;
         boolean fade = reduced;
-        // A pill still flying home from the carry before gives way to this one.
+        // What is left of the carry before gives way to this one.
         mFlying = false;
+        mLeaving = false;
+        if (reduced) {
+            mSeen.set(1f);
+        } else if (!mShown) {
+            mSeen.set(0f);
+            mSeen.to(1f);
+        }
         // Where everything stands now, moved onto the new page's strip if the page changed.
         float shiftX = 0f;
         float shiftY = 0f;
@@ -147,9 +160,27 @@ final class LandingOverlay {
         start(fade ? StackMotion.FADE_MS : StackMotion.MOVE_MS, glide || fade);
     }
 
-    /** The carry ended: nothing more is drawn for it. */
+    /** The carry ended: its frame fades out where it is drawn now. */
+    void leave() {
+        if (!mShown) {
+            clear();
+            return;
+        }
+        float t = mFading ? 1f : mT;
+        for (int i = 0; i < 4; i++) mFrom[i] = mTo[i] = lerp(mFrom[i], mTo[i], t);
+        for (int i = 0; i < mGiveTo.length; i++) mGiveFrom[i] = mGiveTo[i] = lerp(mGiveFrom[i], mGiveTo[i], t);
+        stop();
+        mFading = false;
+        mShown = false;
+        mLeaving = true;
+        mSeen.to(0f);
+        mHost.invalidate();
+    }
+
+    /** Nothing more is drawn, at once. */
     void clear() {
         stop();
+        mLeaving = false;
         mFlying = false;
         mShown = false;
         mOutline = false;
@@ -160,17 +191,18 @@ final class LandingOverlay {
 
     /** The pill flies from {@code from} to the pane's own slot {@code to} (view coordinates) and fades as it lands. */
     void flyHome(@NonNull float[] from, @NonNull float[] to, boolean reduced) {
-        clear();
+        if (mShown) leave();
+        else if (!mLeaving) clear();
         System.arraycopy(from, 0, mFlyFrom, 0, 4);
         System.arraycopy(to, 0, mFlyTo, 0, 4);
         mFlying = true;
-        mFading = reduced;
+        mFlyFading = reduced;
         start(reduced ? StackMotion.FADE_MS : StackMotion.MOVE_MS, true);
     }
 
-    /** Whether anything is drawn: a frame of a carry or a pill flying home. */
+    /** Whether anything is drawn: a frame of a carry, one fading out, or a pill flying home. */
     boolean drawing() {
-        return mShown || mFlying;
+        return mShown || mFlying || mLeaving && mSeen.now() > 0f;
     }
 
     private void start(long durationMs, boolean animate) {
@@ -225,15 +257,16 @@ final class LandingOverlay {
      */
     void draw(@NonNull Canvas canvas, int accent, int cornerDp, float density, float stroke) {
         mPaint.setStrokeWidth(stroke);
-        if (mFlying) {
-            drawFlight(canvas, accent, cornerDp, density);
-            return;
-        }
-        if (!mShown || !mHost.stripOrigin(mLevel, mOrigin)) return;
+        if (mShown || mLeaving) drawFrame(canvas, accent, cornerDp, density);
+        if (mFlying) drawFlight(canvas, accent, cornerDp, density);
+    }
+
+    private void drawFrame(@NonNull Canvas canvas, int accent, int cornerDp, float density) {
+        if (mSeen.now() <= 0f || !mHost.stripOrigin(mLevel, mOrigin)) return;
         float ox = mOrigin[0];
         float oy = mOrigin[1];
         float t = mFading ? 1f : mT;
-        float alpha = mFading ? mT : 1f;
+        float alpha = (mFading ? mT : 1f) * mSeen.now();
         mPaint.setStyle(Paint.Style.STROKE);
         mPaint.setColor(withAlpha(accent, Math.round(EDGE_ALPHA * alpha)));
         for (int i = 0; i < mIds.length; i++) {
@@ -259,7 +292,7 @@ final class LandingOverlay {
     }
 
     private void drawFlight(@NonNull Canvas canvas, int accent, int cornerDp, float density) {
-        float t = mFading ? 1f : mT;
+        float t = mFlyFading ? 1f : mT;
         // It lands as the pane comes back: the pill fades out on the way.
         float alpha = 1f - mT;
         float l = lerp(mFlyFrom[0], mFlyTo[0], t);

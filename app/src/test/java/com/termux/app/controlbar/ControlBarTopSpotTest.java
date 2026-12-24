@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -145,7 +146,7 @@ public class ControlBarTopSpotTest {
         });
         spot.show(false);
         assertFalse(spot.wearsGlass());
-        assertNull(bar.getBackground());
+        assertNotSame(glass, bar.getBackground());
         bar.setCornerRadiusPx(6f);
         spot.show(true);
         assertTrue(spot.wearsGlass());
@@ -184,6 +185,48 @@ public class ControlBarTopSpotTest {
         assertFalse(spot.wearsGlass());
         spot.show(false);
         assertEquals(before + 1, letGo[0]);
+    }
+
+    /**
+     * Going Home from a Workspace the top bar was there in one frame and not in the next (pong,
+     * 12-24). It fades, its glass with it, and neither end asks for a layout inside the slide; what
+     * stands under it is told at once.
+     */
+    @Test public void theTopSpotLeavesAndComesByAFade() {
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
+        ControlBarView bar = inLayer(controller, new View(controller.get()));
+        TopSpot spot = bar.topSpot();
+        assertNotNull(spot);
+        final int[] letGo = {0};
+        spot.setGlassSource(new TopSpot.GlassSource() {
+            @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                return new ColorDrawable(0x80FFFFFF);
+            }
+
+            @Override public void letGo(@NonNull View anchor) {
+                letGo[0]++;
+            }
+        });
+        letGo[0] = 0;
+        ShadowLooper.idleMainLooper();
+
+        spot.show(false);
+        assertFalse(bar.standsOnTop());
+        assertEquals("it draws on", View.VISIBLE, bar.getVisibility());
+        assertEquals("from where it stood", 1f, bar.getAlpha(), 0f);
+        assertEquals(0, letGo[0]);
+        assertFalse(bar.isLayoutRequested());
+        ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(View.INVISIBLE, bar.getVisibility());
+        assertEquals(1, letGo[0]);
+
+        spot.show(true);
+        assertTrue(bar.standsOnTop());
+        assertEquals("from nothing", 0f, bar.getAlpha(), 0f);
+        assertFalse(bar.isLayoutRequested());
+        ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(1f, bar.getAlpha(), 0f);
+        assertTrue(spot.wearsGlass());
     }
 
     /** A tap on a reading in the top row runs what a tap on it in the Dock runs. */

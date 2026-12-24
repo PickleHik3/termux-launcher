@@ -383,6 +383,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         default void onOverviewAsked() {
         }
 
+        /** A finger went down where its tap is {@link #onOverviewAsked}: Overview may be made ready. */
+        default void onOverviewPressed() {
+        }
+
         /** A hold on mark {@code index} of a Workspace, whose cell is {@code cell} in the bar: its pane's menu (#425). */
         default void onMarkHeld(int index, @NonNull Rect cell) {
         }
@@ -4966,7 +4970,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(rows == null || rows.home);
         boolean az = mAzBandPx > 0;
         ControlBarMorph.State before = mMorphState;
+        boolean wasHome = mMorphHome;
         mMorphState = state;
+        mMorphHome = place == ControlBarPlacement.Place.HOME;
         mPaletteLeaves = !state.holdsPalette() && ((before != null && before.holdsPalette())
             || (mPaletteLeaves && morphing()));
         mRoomPx = Math.round(ControlBarMorph.roomDp(state, place, az, mStatusInDock,
@@ -4983,15 +4989,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mMorph == null) {
             mMorph = new ControlBarMorph.Run(target);
         } else {
+            boolean moving = placeMoving(now);
             // Home's two rows and its keyboard row are the fold's, which rides the keyboard: the
             // morph lands at once. A morph out of the fold (the palette) starts where it is drawn.
-            boolean fold = foldState(before) && foldState(state);
-            if (!fold && foldState(before) && mMorph.doneAt(now)) {
+            // Coming from a Workspace, whose dock is one row too, is neither.
+            boolean fromFold = wasHome && !moving && foldState(before);
+            boolean fold = fromFold && foldState(state);
+            if (!fold && fromFold && mMorph.doneAt(now)) {
                 mMorph = new ControlBarMorph.Run(ControlBarFold.heightPx(twoRowsRoomPx(),
                     appRowRoomPx(), mFold));
             }
             // The fail-safe: no frames to run on (animators off, not in a window), it lands now.
-            boolean moving = placeMoving(now);
             boolean jump = fold || !isAttachedToWindow() || getHeight() <= 0
                 || !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(getContext())
                 || (moving && mPlaceFade);
@@ -5030,6 +5038,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The state the morph last stood for; null before the first. */
     @Nullable private ControlBarMorph.State mMorphState;
+    /** Whether that was Home's. */
+    private boolean mMorphHome;
     /** The palette was asked shut and the morph out of it may still run: what stands above the room is its. */
     private boolean mPaletteLeaves;
     /** How far Home's top row has folded away: the keyboard's reveal, as the ride last read it. */
@@ -5224,6 +5234,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** What drawContent's pill draws: its own track and thumb, and its lit pip's share of the on-accent ink. */
     private boolean mPillChrome = true;
     private float mPillLitInk = 1f;
+
+    /** Whether that move runs and things travel in it: not with Reduce motion, whose move is a fade. */
+    boolean placeGlides(long now) {
+        return placeMoving(now) && !mPlaceFade && isAttachedToWindow();
+    }
 
     /** Whether the move between Home and a Workspace runs at {@code now}. */
     boolean placeMoving(long now) {
@@ -5443,6 +5458,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Nullable
     TopSpot topSpot() {
         return mTopSpot;
+    }
+
+    /** Whether this is the top bar and it stands there ({@link TopSpot#stands}). */
+    boolean standsOnTop() {
+        return mTopSpot != null && mTopSpot.stands();
     }
 
     @NonNull
@@ -6545,6 +6565,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             stagedEditTap(event);
             return true;
         }
+        // A top bar on its way out only draws: a new touch is for what stands under it.
+        if (mTopSpot != null && mTopSpot.leaving() && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            return false;
+        }
         float top = contentTopPx();
         if (top == 0f) return super.dispatchTouchEvent(event);
         event.offsetLocation(0f, -top);
@@ -6758,6 +6782,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 } else if (!mMarksMore.isEmpty() && mMarksMore.contains(x, y)) {
                     // The "+n" after a Dock item's window marks: the Switcher lists them all.
                     mTouch = TOUCH_MARKS_MORE;
+                    mListener.onOverviewPressed();
                 } else if (!mSwipeNavigates && onMarkRow(x, y)) {
                     // The marks' empty room steps panes sideways only while a swipe on the Dock
                     // does not move: with it on, empty room is the Dock's like any other.
@@ -6812,6 +6837,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     // own, its hold and its tap on the front station are the badge's.
                     mTouch = TOUCH_BADGE;
                     mDownOnBadge = true;
+                    if (mOverviewTap) mListener.onOverviewPressed();
                     if (mReelOn) reelDown(x, y);
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else {

@@ -448,7 +448,13 @@ public final class ChromeRenderer {
         mBlurWorker = blurWorker;
         mFrames = frames;
         frames.bind(FrameStep.CHROME_COMMIT, this::runFrameStep);
-        mRenderSyncRunnable = () -> runRenderSync(mSurfaces.buildChromeSpec());
+        mRenderSyncRunnable = () -> {
+            // The frame's commit is booked and applies the same spec a moment later: the render
+            // stays owed, and that commit runs it. Both ran between a finger's lift and the first
+            // frame of what it opened, 5 ms each (pong, 12-24).
+            if (mCommitPending) return;
+            runRenderSync(mSurfaces.buildChromeSpec());
+        };
         // Every frost crop was cut from a frame that a clear destroys — and so was every wallpaper
         // sample the chrome's ink was measured from, so the two go stale together, always.
         // The byte budget is the phone's tier of it (ADR 0065).

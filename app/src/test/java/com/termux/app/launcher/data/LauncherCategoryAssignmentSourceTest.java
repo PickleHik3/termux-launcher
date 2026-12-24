@@ -2,6 +2,7 @@ package com.termux.app.launcher.data;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
@@ -79,6 +80,17 @@ public class LauncherCategoryAssignmentSourceTest {
 
         assertEquals(AppDrawerCategory.PRODUCTIVITY,
             source.categoryForPackage("com.example.notes"));
+    }
+
+    /** The drawer sorts its apps again on this when it opens: a sort leaves the app list the same. */
+    @Test public void theVersionMovesOnlyWhenTheFileDoes() throws IOException {
+        writeFile("[productivity]\ncom.example.notes\n");
+        LauncherCategoryAssignmentSource source = new LauncherCategoryAssignmentSource(
+            new LauncherCategoryOverrideStore(context), FIXED, categoryFile);
+        int before = source.fileVersion();
+        assertEquals(before, source.fileVersion());
+        writeFile("[finance]\ncom.example.notes\ncom.example.bank\n");
+        assertTrue(source.fileVersion() != before);
     }
 
     @Test public void aSectionTypedIntoTheFileBecomesACategoryAndHoldsItsApps() throws IOException {

@@ -31,7 +31,7 @@ public class KeyboardMoveFoldParityTest {
         KeyboardFold.Arranged rest = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, layout, 1L, 0f, width, down,
             up, gap, density);
         KeyboardFold.Arranged moving = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, layout, 1L, 0f, width, down,
-            KeyboardMove.roomBottomPx(1f, down, up), gap, density);
+            KeyboardMove.roomBottomPx(down, down - up, 0f), gap, density);
         assertNotNull(rest);
         assertNotNull(moving);
         assertTrue(moving.folded());
@@ -53,7 +53,7 @@ public class KeyboardMoveFoldParityTest {
         KeyboardFold.Arranged rest = KeyboardFold.arrange(KeyboardFold.Mode.SHORTEN, layout, 1L, 0f, width, down,
             up, gap, 2f);
         KeyboardFold.Arranged moving = KeyboardFold.arrange(KeyboardFold.Mode.SHORTEN, layout, 1L, 0f, width, down,
-            KeyboardMove.roomBottomPx(1f, down, up), gap, 2f);
+            KeyboardMove.roomBottomPx(down, down - up, 0f), gap, 2f);
         assertNotNull(rest);
         assertNotNull(moving);
         for (KeyboardFold.Arranged a : new KeyboardFold.Arranged[] {rest, moving}) {

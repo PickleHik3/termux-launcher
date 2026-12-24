@@ -224,10 +224,7 @@ public final class InAppKeyboardPaletteFactory {
         if (isNightMode(context)
                 && !com.termux.app.theme.LauncherSchemeTheme.isSchemeChromeActive(context)) {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                int colorResId = context.getResources()
-                    .getIdentifier("system_neutral1_900", "color", "android");
-                if (colorResId != 0)
-                    return ContextCompat.getColor(context, colorResId);
+                return ContextCompat.getColor(context, android.R.color.system_neutral1_900);
             }
             return 0xFF1C1B1F;
         }
