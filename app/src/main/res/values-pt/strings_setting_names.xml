@@ -55,6 +55,5 @@
     <string name="setting_low_memory_line">Desliga os efeitos mais pesados e usa vidro fosco simples para o launcher gastar menos.</string>
     <string name="setting_glass_refraction_line">Faz as superfícies de vidro curvarem a luz e brilharem como vidro de verdade.</string>
     <string name="setting_live_blur_line">Desfoca o que se move atrás das superfícies de vidro, não só o papel de parede, e deixa os papéis de parede de Vídeo e Shader se moverem.</string>
-    <string name="setting_live_windows_line">Mostra ao vivo as janelas ao lado da atual enquanto você desliza entre elas.</string>
     <string name="setting_animation_speed_line">A velocidade das animações do launcher, ou se elas aparecem.</string>
 </resources>

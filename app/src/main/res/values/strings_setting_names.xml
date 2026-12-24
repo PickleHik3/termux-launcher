@@ -57,6 +57,5 @@
     <string name="setting_low_memory_line">Switches off the costliest effects and wears plain frosted glass so the launcher runs on less.</string>
     <string name="setting_glass_refraction_line">Makes glass surfaces bend and shine the way real glass does.</string>
     <string name="setting_live_blur_line">Blurs whatever moves behind glass surfaces, not just the wallpaper, and lets Video and Shader wallpapers play.</string>
-    <string name="setting_live_windows_line">Shows the live output of the windows beside the one in front while you swipe between them.</string>
     <string name="setting_animation_speed_line">How fast the launcher\'s own animations run, or whether they play at all.</string>
 </resources>

@@ -57,13 +57,6 @@
             app:summaryOn="@string/settings_performance_parallax_on"
             app:summaryOff="@string/settings_performance_parallax_off"
             android:defaultValue="true" />
-        <SwitchPreferenceCompat
-            app:key="live_windows_while_swiping"
-            app:icon="@drawable/ic_ms_desktop_windows"
-            app:title="@string/settings_performance_live_windows_title"
-            app:summaryOn="@string/settings_performance_live_windows_on"
-            app:summaryOff="@string/settings_performance_live_windows_off"
-            android:defaultValue="true" />
     </PreferenceCategory>
 
     <PreferenceCategory

@@ -55,6 +55,5 @@
     <string name="setting_low_memory_line">Отключает самые затратные эффекты и оставляет простое матовое стекло, чтобы лаунчеру хватало меньшего.</string>
     <string name="setting_glass_refraction_line">Стеклянные поверхности преломляют свет и блестят, как настоящее стекло.</string>
     <string name="setting_live_blur_line">Размывает всё, что движется за стеклом, а не только обои, и оживляет обои «Видео» и «Шейдер».</string>
-    <string name="setting_live_windows_line">Показывает живой вывод соседних окон, пока вы листаете между ними.</string>
     <string name="setting_animation_speed_line">Скорость анимаций лаунчера или их отключение.</string>
 </resources>

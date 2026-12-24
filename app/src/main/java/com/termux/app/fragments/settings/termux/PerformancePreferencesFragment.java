@@ -8,7 +8,6 @@ import android.os.Looper;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
@@ -16,13 +15,11 @@ import androidx.preference.SwitchPreferenceCompat;
 
 import com.termux.R;
 import com.termux.app.chrome.LiveBlurPolicy;
-import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.termux.PerformanceRowPolicy.Reason;
 import com.termux.app.terminal.PaneRetroEffect;
-import com.termux.app.terminal.PaneRetroStyle;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
@@ -132,10 +129,7 @@ public class PerformancePreferencesFragment extends MaterialPreferenceFragment {
         if (context == null) return;
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context, true);
         if (prefs == null) return;
-        PerformanceRowPolicy.Facts facts = new PerformanceRowPolicy.Facts(Build.VERSION.SDK_INT,
-            prefs.isLazyModeEnabled(), prefs.isLowMemoryPresetEnabled(),
-            WallpaperPictureReader.managedPictureOnScreen(context, prefs),
-            prefs.isFancierGlassEnabled(), prefs.isUseSystemWallpaperEnabled());
+        PerformanceRowPolicy.Facts facts = PerformanceRows.facts(context, prefs);
         showSwitch(KEY_LAZY_MODE, prefs.isLazyModeEnabled(), Reason.NONE,
             R.string.settings_behavior_idle_summary, R.string.settings_behavior_idle_summary);
         showSwitch(KEY_LOW_MEMORY_PRESET, prefs.isLowMemoryPresetEnabled(), Reason.NONE,
@@ -146,7 +140,7 @@ public class PerformancePreferencesFragment extends MaterialPreferenceFragment {
             R.string.settings_performance_glass_refraction_off);
         showSwitch(KEY_LIVE_BLUR, com.termux.app.chrome.LiveBlurSwitch.on(context, prefs),
             PerformanceRowPolicy.liveBlur(facts),
-            R.string.settings_performance_live_blur_on, R.string.settings_performance_live_blur_off);
+            PerformanceRowPolicy.liveBlurOnSummary(facts), R.string.settings_performance_live_blur_off);
         showSwitch(KEY_WALLPAPER_PARALLAX, prefs.isWallpaperParallaxEnabled(),
             PerformanceRowPolicy.wallpaperParallax(facts),
             R.string.settings_performance_parallax_on, R.string.settings_performance_parallax_off);
@@ -161,44 +155,13 @@ public class PerformancePreferencesFragment extends MaterialPreferenceFragment {
             CharSequence entry = effect.getEntry();
             effect.setSummary(reason == Reason.SET_BY_LOW_MEMORY_PRESET && entry != null
                 ? getString(R.string.settings_performance_set_by_preset_value, entry)
-                : summary(reason, R.string.settings_performance_terminal_effect_summary));
+                : PerformanceRows.summary(context, reason, R.string.settings_performance_terminal_effect_summary));
         }
     }
 
-    /**
-     * Shows a switch as stored, with what it gives when on ({@code onSummary}) and what it gives up
-     * when off ({@code offSummary}); a greyed row says why in both states instead. The switch's own
-     * on and off summaries are what a switch row shows, so both are set, never the plain summary.
-     */
     private void showSwitch(@NonNull String key, boolean stored, @NonNull Reason reason,
                             @StringRes int onSummary, @StringRes int offSummary) {
         SwitchPreferenceCompat row = findPreference(key);
-        if (row == null) return;
-        row.setEnabled(reason.enabled());
-        String on = summary(reason, onSummary);
-        String off = summary(reason, offSummary);
-        if (!on.contentEquals(String.valueOf(row.getSummaryOn()))) row.setSummaryOn(on);
-        if (!off.contentEquals(String.valueOf(row.getSummaryOff()))) row.setSummaryOff(off);
-        // A row shown off is not persisted while it is, so the stored choice is left alone; once
-        // persisting again, setting it back writes only the value that is already stored.
-        boolean shown = !reason.shownOff() && stored;
-        // The row only shows what is stored, so showing it must not save it again (a save re-runs
-        // the setting's refresh, which rewrites the rows once more).
-        row.setPersistent(false);
-        if (row.isChecked() != shown) row.setChecked(shown);
-        row.setPersistent(!reason.shownOff());
-    }
-
-    @NonNull
-    private String summary(@NonNull Reason reason, @StringRes int normalSummary) {
-        switch (reason) {
-            case SET_BY_LOW_MEMORY_PRESET: return getString(R.string.settings_performance_set_by_preset);
-            case OFF_WHILE_IDLE_REDUCED: return getString(R.string.settings_performance_off_while_idle);
-            case NEEDS_ANDROID_13: return getString(R.string.settings_performance_needs_android_13);
-            case NEEDS_PICKED_WALLPAPER: return getString(R.string.settings_performance_needs_picked_wallpaper);
-            case NEEDS_GLASS_REFRACTION: return getString(R.string.settings_performance_needs_refraction);
-            case NEEDS_WALLPAPER: return getString(R.string.settings_performance_needs_wallpaper);
-            default: return getString(normalSummary);
-        }
+        if (row != null) PerformanceRows.show(row, stored, reason, onSummary, offSummary);
     }
 }

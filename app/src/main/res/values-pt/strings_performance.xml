@@ -10,10 +10,10 @@
     <string name="settings_performance_glass_refraction_off">O vidro fica fosco, com bordas planas.</string>
     <string name="settings_performance_live_blur_title">Desfoque ao vivo</string>
     <string name="settings_performance_live_blur_on">O vidro desfoca o que estiver atrás, e papéis de parede de vídeo e shader se movem. Gasta mais bateria e memória.</string>
+    <string name="settings_performance_live_blur_on_low_memory">Os papéis de parede de vídeo e shader se movem. O vidro desfoca só o papel de parede enquanto Pouca memória está ligado.</string>
+    <string name="settings_performance_live_blur_on_no_refraction">Os papéis de parede de vídeo e shader se movem. O vidro desfoca só o papel de parede enquanto a Refração do vidro está desligada.</string>
+    <string name="settings_performance_live_blur_on_other_wallpaper">Os papéis de parede de vídeo e shader se movem. Para desfocar o que se move, o vidro precisa de um papel de parede definido no launcher.</string>
     <string name="settings_performance_live_blur_off">O vidro desfoca só o papel de parede. Os de vídeo e shader ficam parados.</string>
-    <string name="settings_performance_live_windows_title">Janelas ao vivo ao deslizar</string>
-    <string name="settings_performance_live_windows_on">As janelas vizinhas mostram a saída ao vivo enquanto você desliza.</string>
-    <string name="settings_performance_live_windows_off">As janelas vizinhas mostram uma imagem parada enquanto você desliza.</string>
     <string name="settings_performance_parallax_on">O papel de parede desliza com as páginas.</string>
     <string name="settings_performance_parallax_off">O papel de parede fica parado. Deslizes mais suaves.</string>
     <string name="settings_performance_cursor_trail_title">Rastro do cursor</string>
@@ -24,7 +24,6 @@
     <string name="settings_performance_set_by_preset_value">Definido por Pouca memória · %1$s</string>
     <string name="settings_performance_off_while_idle">Desligado enquanto Reduzir atividade ociosa está ligado</string>
     <string name="settings_performance_needs_android_13">Precisa do Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Precisa de um papel de parede escolhido em Aparência</string>
-    <string name="settings_performance_needs_refraction">Precisa da Refração do vidro</string>
+    <string name="settings_performance_needs_picked_wallpaper">Precisa de um papel de parede definido no launcher</string>
     <string name="settings_performance_needs_wallpaper">Precisa de um papel de parede</string>
 </resources>

@@ -127,15 +127,6 @@ public final class SettingDeclarations {
         .saidAs("swiping between pages is laggy", "the wallpaper moves when I swipe",
             "my phone feels slow");
 
-    /** Whether windows stay live while a swipe moves them. */
-    @NonNull
-    public static final SettingDeclaration LIVE_WINDOWS = SettingDeclaration.bool(
-        "motion.live_windows", SettingDeclaration.Store.APP_PREFERENCES,
-        "live_windows_while_swiping", true, SettingRefresh.LISTENER).described("Live windows while swiping",
-        "Shows the live output of the windows beside the one in front while you swipe between them.")
-        .saidAs("swiping between pages is laggy", "windows freeze when I swipe",
-            "my phone feels slow");
-
     // ---- Battery and performance ----
 
     /** Lets the launcher do less while nothing is happening. */
@@ -1052,7 +1043,7 @@ public final class SettingDeclarations {
     public static final List<SettingDeclaration> ALL =
         Collections.unmodifiableList(Arrays.asList(THEME_MODE, TERMINAL_CONTRAST,
             ANIMATION_SPEED, PAGE_TRANSITION, IDLE_ANIMATIONS, IDLE_TEAR_RATE, CURSOR_TRAIL,
-            WALLPAPER_PARALLAX, LIVE_WINDOWS, REDUCE_IDLE, GLASS_REFRACTION,
+            WALLPAPER_PARALLAX, REDUCE_IDLE, GLASS_REFRACTION,
             TERMINAL_EFFECT, TERMINAL_EFFECT_STRENGTH, TERMINAL_EFFECT_CURVE, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
             STATUS_MEDIA, STATUS_WEATHER, STATUS_CLOCK_AM_PM, DOCK_STYLE, NOTIFICATION_DOTS,
             NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, OPEN_ONLY_MATCH,

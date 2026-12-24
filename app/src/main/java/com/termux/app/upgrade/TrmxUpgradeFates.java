@@ -112,7 +112,6 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.IDLE_ANIMATIONS.id, Fate.CARRY);
         m.put(SettingDeclarations.IDLE_TEAR_RATE.id, Fate.CARRY);
         m.put(SettingDeclarations.WALLPAPER_PARALLAX.id, Fate.CARRY);
-        m.put(SettingDeclarations.LIVE_WINDOWS.id, Fate.CARRY);
         m.put(SettingDeclarations.REDUCE_IDLE.id, Fate.CARRY);
         m.put(SettingDeclarations.VIBRATION.id, Fate.CARRY);
         m.put(SettingDeclarations.LAUNCHER_VIBRATION.id, Fate.CARRY);

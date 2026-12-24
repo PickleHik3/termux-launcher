@@ -10,7 +10,6 @@ import android.os.Build;
 import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.registry.SettingRefresh;
 import com.termux.shared.termux.settings.registry.SettingStore;
 import com.termux.shared.termux.settings.registry.SettingsApplier;
@@ -57,18 +56,5 @@ public class TerminalIOPreferencesDataStoreLazyModeTest {
         store.putBoolean("lazy_mode", false);
         assertFalse(store.getBoolean("lazy_mode", true));
         assertFalse(TermuxAppSharedPreferences.build(context).isLazyModeEnabled());
-    }
-
-    @Test
-    public void theLiveWindowsSwitchIsNowKeptWhereTheLauncherReadsIt() {
-        // The old store had no case for this row, so the switch never reached the preferences.
-        Context context = RuntimeEnvironment.getApplication();
-        RegistryPreferenceDataStore store = storeOver(context);
-        assertTrue(TermuxAppSharedPreferences.build(context).isLiveWindowsWhileSwipingEnabled());
-
-        store.putBoolean("live_windows_while_swiping", false);
-
-        assertFalse(TermuxAppSharedPreferences.build(context).isLiveWindowsWhileSwipingEnabled());
-        assertTrue(SettingDeclarations.LIVE_WINDOWS.key.equals("live_windows_while_swiping"));
     }
 }

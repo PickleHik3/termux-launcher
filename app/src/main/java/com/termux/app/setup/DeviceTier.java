@@ -9,7 +9,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.termux.ai.TaiLoadBudget;
-import com.termux.app.AnimationSpeed;
 import com.termux.app.fragments.settings.termux.TaiGpuName;
 import com.termux.app.x11.X11GpuProbe;
 
@@ -18,7 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * How capable this phone is, as the setup wizard pre-selects its Power, AI and Panes choices.
+ * How capable this phone is, as the first launch decides what it starts with ({@link SetupState}).
  * {@link #decide} is pure; {@link #read} is the thin Android reader.
  *
  * <p>Thresholds (the spec's "Device detection and tiers"):
@@ -50,60 +49,6 @@ final class DeviceTier {
     private static final Pattern EXYNOS = Pattern.compile("exynos\\s*-?(\\d{3,4})");
 
     private DeviceTier() {}
-
-    /** What the reader found. */
-    static final class Detected {
-        @NonNull final String model;
-        final long ramBytes;
-        @Nullable final String gpu;
-        @NonNull final Tier tier;
-
-        Detected(@NonNull String model, long ramBytes, @Nullable String gpu, @NonNull Tier tier) {
-            this.model = model;
-            this.ramBytes = ramBytes;
-            this.gpu = gpu;
-            this.tier = tier;
-        }
-    }
-
-    /** What a tier pre-selects. Updaters keep their stored values instead. */
-    static final class Defaults {
-        final boolean ai;
-        final boolean fancierGlass;
-        final boolean parallax;
-        final boolean lazy;
-        final boolean lowMemory;
-        @NonNull final String animationSpeed;
-        final boolean autotiling;
-
-        Defaults(boolean ai, boolean fancierGlass, boolean parallax,
-                 boolean lazy, boolean lowMemory, @NonNull String animationSpeed,
-                 boolean autotiling) {
-            this.ai = ai;
-            this.fancierGlass = fancierGlass;
-            this.parallax = parallax;
-            this.lazy = lazy;
-            this.lowMemory = lowMemory;
-            this.animationSpeed = animationSpeed;
-            this.autotiling = autotiling;
-        }
-    }
-
-    @NonNull
-    static Defaults defaults(@NonNull Tier tier) {
-        switch (tier) {
-            case LOW:
-                return new Defaults(false, false, false, true, true,
-                    AnimationSpeed.SLOWER, true);
-            case MID:
-                return new Defaults(true, true, true, false, false,
-                    AnimationSpeed.NORMAL, true);
-            case HIGH:
-            default:
-                return new Defaults(true, true, true, false, false,
-                    AnimationSpeed.NORMAL, true);
-        }
-    }
 
     /**
      * @param ramBytes the phone's RAM class in bytes, 0 when unknown
@@ -144,7 +89,7 @@ final class DeviceTier {
      */
     @NonNull
     @WorkerThread
-    static Detected read(@NonNull Context context, boolean withGpu) {
+    static Tier read(@NonNull Context context, boolean withGpu) {
         long total = 0L;
         ActivityManager manager = context.getSystemService(ActivityManager.class);
         if (manager != null) {
@@ -155,7 +100,6 @@ final class DeviceTier {
         String soc = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Build.SOC_MODEL != null
             ? Build.SOC_MODEL : "";
         String gpu = withGpu ? TaiGpuName.get() : null;
-        String model = Build.MODEL == null ? "" : Build.MODEL;
-        return new Detected(model, total, gpu, decide(total, soc, Build.HARDWARE, gpu));
+        return decide(total, soc, Build.HARDWARE, gpu);
     }
 }

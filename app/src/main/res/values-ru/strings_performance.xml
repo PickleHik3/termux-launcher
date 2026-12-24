@@ -10,10 +10,10 @@
     <string name="settings_performance_glass_refraction_off">Стекло матовое, с плоскими краями.</string>
     <string name="settings_performance_live_blur_title">Живое размытие</string>
     <string name="settings_performance_live_blur_on">Стекло размывает всё, что позади, а видео- и шейдерные обои движутся. Расходует больше заряда и памяти.</string>
+    <string name="settings_performance_live_blur_on_low_memory">Видео- и шейдерные обои движутся. Стекло размывает только обои, пока действует «Мало памяти».</string>
+    <string name="settings_performance_live_blur_on_no_refraction">Видео- и шейдерные обои движутся. Стекло размывает только обои, пока «Преломление стекла» выключено.</string>
+    <string name="settings_performance_live_blur_on_other_wallpaper">Видео- и шейдерные обои движутся. Чтобы стекло размывало движение, нужны обои, заданные в лаунчере.</string>
     <string name="settings_performance_live_blur_off">Стекло размывает только обои. Видео- и шейдерные обои неподвижны.</string>
-    <string name="settings_performance_live_windows_title">Живые окна при свайпе</string>
-    <string name="settings_performance_live_windows_on">При свайпе соседние окна показывают вывод вживую.</string>
-    <string name="settings_performance_live_windows_off">При свайпе соседние окна показывают неподвижный снимок.</string>
     <string name="settings_performance_parallax_on">Обои сдвигаются вместе со страницами.</string>
     <string name="settings_performance_parallax_off">Обои неподвижны. Свайпы плавнее.</string>
     <string name="settings_performance_cursor_trail_title">След курсора</string>
@@ -24,7 +24,6 @@
     <string name="settings_performance_set_by_preset_value">Задано режимом «Мало памяти» · %1$s</string>
     <string name="settings_performance_off_while_idle">Выключено, пока действует «Снижать активность в простое»</string>
     <string name="settings_performance_needs_android_13">Нужен Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Нужны обои, выбранные в разделе «Оформление»</string>
-    <string name="settings_performance_needs_refraction">Нужно «Преломление стекла»</string>
+    <string name="settings_performance_needs_picked_wallpaper">Нужны обои, заданные в лаунчере</string>
     <string name="settings_performance_needs_wallpaper">Нужны обои</string>
 </resources>

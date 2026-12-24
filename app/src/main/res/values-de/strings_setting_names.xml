@@ -55,6 +55,5 @@
     <string name="setting_low_memory_line">Schaltet die aufwendigsten Effekte ab und nutzt schlichtes mattiertes Glas, damit der Launcher mit weniger auskommt.</string>
     <string name="setting_glass_refraction_line">Glasflächen brechen das Licht und glänzen wie echtes Glas.</string>
     <string name="setting_live_blur_line">Zeichnet unscharf, was sich hinter Glasflächen bewegt, nicht nur das Hintergrundbild, und lässt Video- und Shader-Hintergründe laufen.</string>
-    <string name="setting_live_windows_line">Zeigt beim Wischen die laufende Ausgabe der Fenster neben dem vorderen.</string>
     <string name="setting_animation_speed_line">Wie schnell die Animationen des Launchers laufen, oder ob sie überhaupt laufen.</string>
 </resources>

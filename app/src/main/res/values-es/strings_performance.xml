@@ -10,10 +10,10 @@
     <string name="settings_performance_glass_refraction_off">El cristal queda esmerilado, con bordes planos.</string>
     <string name="settings_performance_live_blur_title">Desenfoque en vivo</string>
     <string name="settings_performance_live_blur_on">El cristal desenfoca lo que tenga detrás, y los fondos de Vídeo y Shader se mueven. Gasta más batería y memoria.</string>
+    <string name="settings_performance_live_blur_on_low_memory">Los fondos de Vídeo y Shader se mueven. El cristal solo desenfoca el fondo de pantalla mientras el Modo de poca memoria está activado.</string>
+    <string name="settings_performance_live_blur_on_no_refraction">Los fondos de Vídeo y Shader se mueven. El cristal solo desenfoca el fondo de pantalla mientras la Refracción del cristal está desactivada.</string>
+    <string name="settings_performance_live_blur_on_other_wallpaper">Los fondos de Vídeo y Shader se mueven. Para desenfocar lo que se mueve, el cristal necesita un fondo de pantalla elegido en el launcher.</string>
     <string name="settings_performance_live_blur_off">El cristal solo desenfoca el fondo de pantalla. Los fondos de Vídeo y Shader quedan quietos.</string>
-    <string name="settings_performance_live_windows_title">Ventanas en vivo al deslizar</string>
-    <string name="settings_performance_live_windows_on">Las ventanas contiguas muestran su salida en vivo mientras deslizas.</string>
-    <string name="settings_performance_live_windows_off">Las ventanas contiguas muestran una imagen fija mientras deslizas.</string>
     <string name="settings_performance_parallax_on">El fondo de pantalla se desliza con tus páginas.</string>
     <string name="settings_performance_parallax_off">El fondo de pantalla no se mueve. Deslizar es más fluido.</string>
     <string name="settings_performance_cursor_trail_title">Estela del cursor</string>
@@ -24,7 +24,6 @@
     <string name="settings_performance_set_by_preset_value">Lo decide el Modo de poca memoria · %1$s</string>
     <string name="settings_performance_off_while_idle">Desactivado mientras Reducir la actividad en reposo está activado</string>
     <string name="settings_performance_needs_android_13">Necesita Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Necesita un fondo de pantalla elegido en Apariencia</string>
-    <string name="settings_performance_needs_refraction">Necesita Refracción del cristal</string>
+    <string name="settings_performance_needs_picked_wallpaper">Necesita un fondo de pantalla elegido en el launcher</string>
     <string name="settings_performance_needs_wallpaper">Necesita un fondo de pantalla</string>
 </resources>
