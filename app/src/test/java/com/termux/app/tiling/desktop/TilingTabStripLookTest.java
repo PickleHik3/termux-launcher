@@ -786,6 +786,18 @@ public class TilingTabStripLookTest {
             TilingTabStrip.restingGlass(true, 0xFF80D5D4, 0xFF101418));
     }
 
+    /** A Home Float's pill wears the colour it has above the Dock once minimised, on any glass. */
+    @Test public void aPillWithAColourOfItsOwnKeepsItOnAnyGlass() {
+        for (int hue : new int[] {0xFFCD0000, 0xFFA6E3A1}) {
+            for (int ink : new int[] {0xFFFFFFFF, 0xFF101418}) {
+                for (boolean focused : new boolean[] {true, false})
+                    assertEquals(hue & 0xFFFFFF, TilingTabStrip.restingPill(hue, focused, 0xFF006A6A, ink) & 0xFFFFFF);
+            }
+        }
+        assertEquals("one with none wears the theme's", TilingTabStrip.restingGlass(true, 0xFF3366CC, 0xFFFFFFFF),
+            TilingTabStrip.restingPill(TilingTabStrip.NO_HUE, true, 0xFF3366CC, 0xFFFFFFFF));
+    }
+
     @Test public void theShownTabFollowsFocusAndAWornRowsInk() {
         TilingTabStrip strip = laidOut(600);
         strip.set(tabs("one", "two"), 1, false);

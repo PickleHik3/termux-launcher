@@ -218,6 +218,15 @@ final class TilingTabStrip {
             : ColorUtils.setAlphaComponent(ink, DIM_PILL_GLASS_ALPHA);
     }
 
+    /**
+     * The resting pill's glass: its own colour {@code hue} whatever it stands on, as the pane's pill
+     * above the Dock wears it, else {@link #restingGlass}.
+     */
+    static int restingPill(int hue, boolean focused, int accent, int ink) {
+        return hue == NO_HUE ? restingGlass(focused, accent, ink)
+            : ColorUtils.setAlphaComponent(hue, focused ? HUE_ALPHA : DIM_HUE_ALPHA);
+    }
+
     /** The bar's alpha for a pane glass of {@code panesOpacityPercent}: a step more than the pane's own. */
     static int barAlpha(int panesOpacityPercent) {
         return Math.min(255, PaneLook.glassAlpha(panesOpacityPercent) + BAR_TINT_STEP);
@@ -1210,9 +1219,7 @@ final class TilingTabStrip {
     private void drawPill(@NonNull Canvas canvas) {
         TitleBar.Box p = mPill;
         boolean lit = pillLit();
-        int fill = lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF)
-            : mHue != NO_HUE && showsUnder(mInk, mHue) ? ColorUtils.setAlphaComponent(mHue, mFocused ? HUE_ALPHA : DIM_HUE_ALPHA)
-            : restingGlass(mFocused, mAccent, mInk);
+        int fill = lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF) : restingPill(mHue, mFocused, mAccent, mInk);
         PanePill.draw(canvas, p.left, p.top, p.right, p.bottom, fill, lit, mPillSpec, mDensity, mFill);
     }
 
