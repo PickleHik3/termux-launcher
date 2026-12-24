@@ -14,12 +14,15 @@ import android.widget.FrameLayout;
 import android.widget.RelativeLayout;
 
 import com.termux.R;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.page.PageKind;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.PlaceLayoutStore;
 import com.termux.app.place.PlaceOrientation;
+import com.termux.app.place.layout.IconSize;
+import com.termux.app.place.layout.LayoutStore;
 import com.termux.app.terminal.inappkeyboard.FloatingKeyboardController;
 import com.termux.app.terminal.inappkeyboard.KeyboardGeometryChoreographer;
 import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
@@ -371,6 +374,27 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         // any Widgets -> Terminal move.
         wall.goTo(PageKind.TERMINAL, false);
         assertTrue(mController.isVisible());
+    }
+
+    /** A size written by launcherctl or the Assistant while the launcher is in front. */
+    @Test
+    public void anIconSizeWrittenFromOutsideIsDrawnAtOnce() {
+        prepareActivity(false);
+        AppShelf shelf = new AppShelf(mActivity.findViewById(android.R.id.content));
+        ReflectionHelpers.setField(mActivity, "mAppShelf", shelf);
+        chromePass();
+        LayoutStore.shared(mActivity).updateSizes(IconSize.S::into);
+        ReflectionHelpers.<Runnable>getField(mActivity, "mLayoutsRelayout").run();
+        chromePass();
+
+        assertEquals(Math.round(IconSize.S.dp * mActivity.getResources().getDisplayMetrics().density),
+            (int) ReflectionHelpers.<Integer>getField(shelf, "iconSizePx"));
+    }
+
+    /** The frame's chrome step, which no attached window is here to run. */
+    private void chromePass() {
+        ReflectionHelpers.callInstanceMethod(ReflectionHelpers.<Object>getField(mActivity, "mFrames"),
+            "flush", ReflectionHelpers.ClassParameter.from(String.class, "test"));
     }
 
     /** What the keyboard remembers across a restart, as the activity's store holds it. */

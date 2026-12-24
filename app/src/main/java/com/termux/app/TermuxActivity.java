@@ -9861,6 +9861,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         applyInAppKeyboardSurfaceState(state);
         Trace.endSection();
         azEngine().resetAzOverflowAffordanceState();
+        // The size may be written from outside (launcherctl, the Assistant), and its cap moves with
+        // the Style, the margin and the pinned apps: each of them ends in this pass.
+        syncDrawnIconSize();
         mChrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
     }
 
@@ -12572,8 +12575,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Whether the wallpaper blurs here; the menus' own radius is the Sheets element's.
         mAppShelf.setBlurConfig(wallpaperSampleable(), getEffectiveExtraKeysBlurRadius());
         mAppShelf.setInheritedTintColor(resolveAccessoryGlassBaseColor());
+        syncDrawnIconSize();
+    }
+
+    /** Gives the menus, folders and Home's icons the size they draw at now; nothing while it stands. */
+    private void syncDrawnIconSize() {
         PlaceLayoutStore sizes = placeLayoutStore();
-        if (sizes != null)
+        if (sizes != null && mAppShelf != null)
             mAppShelf.setIconSizePx(Math.round(dpToPx(drawnIconSize(sizes).dp)));
     }
 
