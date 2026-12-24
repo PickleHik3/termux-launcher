@@ -17,6 +17,10 @@
 #                             moves holds it still, which is how a scenario pauses mid-drag
 #   up     [x y]              lift the finger (where it is, unless given)
 #   sleep  seconds
+#   lands                     the gestures since the last "lands" (or the start) must have left the
+#                             launcher at another place: Home and a Workspace, or two Home pages
+#                             whose widgets sit differently. Give the slide time to settle first.
+#                             A miss is counted, and the run fails: its numbers are not a slide's
 #   repeat n                  play the lines up to the matching "end" n times
 #   end
 # '#' starts a comment. Overrides: ROUNDS (plays of the whole scenario, default 3), SETTLE
@@ -85,6 +89,44 @@ emit() {
   fi
 }
 
+# What "lands" compares: the window in front, and the view tree the launcher prints of itself. One
+# snapshot is read on the host after the run, so both ways of playing record the same thing.
+SNAPSHOT="echo @place; dumpsys window | grep mCurrentFocus; dumpsys activity $ACTIVITY | grep -E '^ +[^ ]+[{].*[}]'"
+PLACES=""
+snapshot() {
+  if [ "$ON_DEVICE" = 1 ]; then DEVICE_SCRIPT+="$SNAPSHOT;"$'\n'; else PLACES+="$(sh_ "$SNAPSHOT")"$'\n'; fi
+}
+# Reads snapshots on stdin; prints "<landed> <checked>"; exits 1 with the reason when a place cannot be read.
+landings() {
+  python3 -I -c '
+import re, sys
+def place(text):
+    front = " ".join(re.findall(r"mCurrentFocus=(.*)", text))
+    if "com.termux.app.TermuxActivity" not in front:
+        sys.exit("at a \"lands\" the launcher was not in front: " + (front or "no answer"))
+    out, grid = [], None
+    for line in text.split("\n"):
+        m = re.match(r"( +)\S+\{\S+ (\S)\S* \S+ (-?\d+,-?\d+--?\d+,-?\d+)(.*)", line)
+        if not m:
+            continue
+        depth, shown, spot, rest = len(m[1]), m[2], m[3], m[4]
+        # Home hides behind a Workspace; the widgets differ between Home pages. Not where the
+        # Dock sits: the keyboard moves it with no slide at all.
+        if grid is not None and depth <= grid:
+            grid = None
+        if re.search(r"app:id/terminal_content_column\b", rest):
+            out.append(shown)
+        elif grid is not None and depth == grid + 2:
+            out.append((shown, spot))
+        if re.search(r"app:id/widget_grid\b", rest):
+            grid = depth
+    return out
+seen = [place(t) for t in sys.stdin.read().split("@place")[1:]]
+if not all(seen):
+    sys.exit("the launcher printed no Home page to tell places by")
+print(sum(a != b for a, b in zip(seen, seen[1:])), len(seen) - 1)'
+}
+
 play() {
   local from=$1 to=$2 i=$1 cmd a b c d e depth j n
   while [ "$i" -lt "$to" ]; do
@@ -111,6 +153,7 @@ play() {
       up) emit input motionevent UP "$(px "${a:-$FX}")" "$(py "${b:-$FY}")" >/dev/null ;;
       tap) emit input tap "$(px "$a")" "$(py "$b")" ;;
       sleep) emit sleep "$a" ;;
+      lands) snapshot ;;
       repeat)
         depth=1 j=$((i + 1))
         while [ "$j" -lt "$to" ] && [ "$depth" -gt 0 ]; do
@@ -139,12 +182,19 @@ version="$(awk -F= '/versionName=/ { print $2; exit }' <<<"$version")"
 
 sh_ am start -n "$ACTIVITY" >/dev/null 2>&1
 sleep "$SETTLE"
+checks=0
+for line in "${LINES[@]}"; do [ "${line%% *}" = lands ] && checks=1; done
+[ "$checks" = 0 ] || snapshot
 sh_ dumpsys gfxinfo "$PKG" reset >/dev/null
 start=$(date +%s)
 for ((r = 0; r < ROUNDS; r++)); do play 0 "${#LINES[@]}"; done
-[ "$ON_DEVICE" = 1 ] && sh_ "$DEVICE_SCRIPT" >/dev/null
+[ "$ON_DEVICE" = 1 ] && PLACES="$(sh_ "$DEVICE_SCRIPT")"
 elapsed=$(($(date +%s) - start))
 out="$(sh_ dumpsys gfxinfo "$PKG")"
+
+if [ "$checks" = 1 ]; then
+  landed="$(landings <<<"$PLACES")" || die "landing check failed (above)"
+fi
 
 total="$(field 'Total frames rendered')"
 janky="$(field 'Janky frames')"
@@ -161,6 +211,7 @@ echo "- Date: $(date -u +%Y-%m-%dT%H:%MZ)"
 echo "- Device: $model (Android $release), ${W}x$H"
 echo "- Version: $version"
 echo "- Scenario: $(basename "$SCENARIO") x $ROUNDS ($elapsed s)"
+[ "$checks" = 0 ] || echo "- Slides that landed: ${landed% *} of ${landed#* }"
 echo
 echo "| Metric | Value |"
 echo "|---|---|"
@@ -175,3 +226,6 @@ echo "| Missed vsync / slow UI thread / slow draw | ${missed:-?} / ${slow_ui:-?}
 echo
 echo "Compare runs of the same scenario and rounds on the same device only; emulator and Waydroid"
 echo "gfxinfo reports nearly every frame janky."
+if [ "$checks" = 1 ] && [ "${landed% *}" != "${landed#* }" ]; then
+  die "$((${landed#* } - ${landed% *})) of ${landed#* } slides did not happen: these numbers are not a slide's"
+fi
