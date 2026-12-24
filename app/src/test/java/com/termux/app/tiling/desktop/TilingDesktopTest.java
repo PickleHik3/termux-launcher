@@ -3073,6 +3073,77 @@ public class TilingDesktopTest {
         assertArrayEquals("into its place", place, shownBox(pane), 1f);
     }
 
+    /** With the keyboard up a lone window leaves for the place it has, until the Dock takes its room: its last lines were gone meanwhile. */
+    @Test public void aLoneWindowComesBackFromFullScreenOverTheKeyboard() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        landSlides();
+        desktop.setKeyboardUp(() -> true);
+        desktop.onRoomChanged();
+        idle();
+        View view = desktop.view();
+        int height = view.getHeight();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        float[] place = shownBox(pane);
+        assertTrue(desktop.setFrontFullScreen(true));
+        keepTall(view, height + 200);
+        landSlides();
+        idle();
+        float[] full = shownBox(pane);
+        assertEquals(height + 200, full[3], 1f);
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        holdAt(desktop, 0f);
+        keepTall(view, height);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from the whole screen", full, shownBox(pane), 1f);
+        assertEquals("shown down to the Dock on its way up", height + 200, ((TilingDesktopView) view).cutBelowPx(1), 1f);
+        holdAt(desktop, 1f);
+        assertArrayEquals("into its place", place, shownBox(pane), 1f);
+        landSlides();
+        idle();
+        assertArrayEquals("laid out there", place, shownBox(pane), 1f);
+        assertEquals("cut at the Dock again", height, ((TilingDesktopView) view).cutBelowPx(1), 1f);
+    }
+
+    /** Picked in the palette, whose keyboard goes as it runs: the others were gone, and the pane hopped, in one frame. */
+    @Test public void fullScreenAsTheKeyboardStartsDownSlidesFromWhereThePaneStands() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        keyboardUp(desktop, up);
+        TilingDesktopView.PaneFrame pane = frame(desktop, 2);
+        float[] place = shownBox(pane);
+
+        desktop.beginKeyboardMove(false, 800, 0);
+        // The keyboard's clock says its first step at once, before anything is drawn.
+        desktop.keyboardMoveFrame(50f);
+        assertTrue(desktop.setFrontFullScreen(true));
+        assertEquals(1, slides(desktop).size());
+        assertTrue(slides(desktop).get(0).full());
+        assertEquals("the other goes with it", 1, slides(desktop).get(0).leaving().size());
+        holdAt(desktop, 0f);
+        desktop.keyboardMoveFrame(0f);
+        keepTall(desktop.view(), 2000);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from its place", place, shownBox(pane), 1f);
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("not cut on the Dock's way down", 2000f, ((TilingDesktopView) desktop.view()).cutBelowPx(1), 1f);
+
+        up[0] = false;
+        desktop.endKeyboardMove(false);
+        landSlides();
+        idle();
+        assertFalse(pane.hasDragBox());
+        assertEquals(2000f, shownBox(pane)[3], 1f);
+    }
+
     /** A Dock at the side: the whole room moves on the screen, so nothing slides in it. */
     @Test public void besideARailFullScreenIsThereAtOnce() {
         host.motion = true;

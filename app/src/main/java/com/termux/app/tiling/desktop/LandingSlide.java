@@ -158,6 +158,7 @@ final class LandingSlide {
         mEdgeScaleFrom = page.edgeScaleY();
         mEdgeScaleY = mEdgeScaleFrom;
         this.page = page;
+        mArmedAtDrawing = page.getDrawingTime();
         mCarried = carried;
         mHost = host;
         mSplit = split;
@@ -562,6 +563,20 @@ final class LandingSlide {
         return mRide;
     }
 
+    /** The page's last drawing as this slide was armed. */
+    private final long mArmedAtDrawing;
+
+    /** Full screen takes the frames over ({@link #undrawnRide}): each stands, its text too, where the ride found it. */
+    void handOver() {
+        turnBack();
+        for (com.termux.view.TerminalView text : mTexts) if (text != null) text.dropTravelDisplacement();
+    }
+
+    /** Whether nothing was drawn since the keyboard began to carry the frames: they still show where they stood. */
+    boolean undrawnRide() {
+        return mRide && !mEnded && page.getDrawingTime() == mArmedAtDrawing;
+    }
+
     /** The keyboard has gone {@code share} (0 to 1) of its way: every frame stands as far along its own. */
     void rideTo(float share) {
         if (mEnded || share == mT) return;
@@ -770,8 +785,9 @@ final class LandingSlide {
         frame.roomNow(room);
         r[20] = r[22] = from == null ? room[0] : from[8];
         r[21] = r[23] = from == null ? room[1] : from[9];
-        if (!carried && !opens && Math.abs(r[0] - r[4]) < 0.5f && Math.abs(r[1] - r[5]) < 0.5f && Math.abs(r[2] - r[6]) < 0.5f
-            && Math.abs(r[3] - r[7]) < 0.5f) {
+        // Full screen's room may be known only behind this render (aimAgain): its pane waits for it.
+        if (!carried && !opens && !mFull && Math.abs(r[0] - r[4]) < 0.5f && Math.abs(r[1] - r[5]) < 0.5f
+            && Math.abs(r[2] - r[6]) < 0.5f && Math.abs(r[3] - r[7]) < 0.5f) {
             frame.place(target);
             if (from != null) frame.restContent();
             frame.landBar();
@@ -965,6 +981,9 @@ final class LandingSlide {
         for (int i = 0; i < mFrames.size(); i++) {
             TilingDesktopView.PaneFrame frame = mFrames.get(i);
             ScrollingLayoutPolicy.Placement target = mTargets.get(i);
+            // The keyboard may still hold the shells as this lands.
+            com.termux.view.TerminalView text = mRide || target == null ? null : frame.terminal();
+            if (text != null) text.landHeldGrid();
             if (target != null) frame.place(target);
             else frame.clearDragBox();
             showSolid(frame, mRects.get(i), 1f);

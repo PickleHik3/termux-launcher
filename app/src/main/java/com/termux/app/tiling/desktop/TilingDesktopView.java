@@ -3872,7 +3872,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (page == null || page.mFullScreen && !full || !page.isShown()) return;
         Map<PaneFrame, float[]> from = null;
         List<PaneFrame> leaving = new ArrayList<>();
-        if (!mSlides.isEmpty()) {
+        // Picked in the palette, whose keyboard goes as it runs: full screen takes the panes further than the keyboard.
+        LandingSlide ride = full && mSlides.size() == 1 && mSlides.get(0).undrawnRide() ? mSlides.get(0) : null;
+        if (ride != null) {
+            if (ride.page != page) return;
+        } else if (!mSlides.isEmpty()) {
             // A split slide on this page turned back mid-way (the switch flipped again): the next
             // goes on from where its frames stand. Any other slide running keeps this one off.
             for (LandingSlide slide : mSlides) {
@@ -3896,7 +3900,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         for (PaneFrame frame : leaving) next.leave(frame);
         if (full) next.turnsFull();
         mSlides.add(next);
+        if (ride == null) return;
+        // Every pane laid out where it stood, for the next slide to take from there; that one runs already
+        // for whoever waits for the last to end.
+        ride.handOver();
+        mOffFloor = page;
+        invalidate();
     }
+
+    /** The page the keyboard's move does not cut: its pane goes full screen under it. Until the keyboard lands. */
+    @Nullable private Page mOffFloor;
 
     /** Whether panes slide to new places now: a split's, a close's or a drop's motion, not the keyboard's. */
     boolean panesSliding() {
@@ -3949,7 +3962,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         for (Page page : mPages.values()) {
             LandingSlide slide = slideOn(page);
             // Back from full screen this view gives the Dock its room at once, and the pane is still on its way.
-            boolean rides = slide != null && (slide.rides() || slide.keepsHeight());
+            page.mComesBack = slide != null && slide.keepsHeight();
+            boolean rides = page.mComesBack || slide != null && slide.rides();
             page.setRiding(rides);
             riding |= rides;
         }
@@ -4120,6 +4134,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * this view's coordinates: a clip, drawn only. NaN (the move landed) takes it back to the rest's floor.
      */
     void setKeyboardMoveTop(float topPx) {
+        if (Float.isNaN(topPx)) mOffFloor = null;
         if (Float.compare(topPx, mKeyboardMoveTopPx) == 0) return;
         mKeyboardMoveTopPx = topPx;
         invalidate();
@@ -4130,7 +4145,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         Page page = pageAt(level);
         float end = page.mViewportClip.bottom + ((LayoutParams) page.mViewport.getLayoutParams()).topMargin;
         if (getClipChildren()) end = Math.min(end, getHeight());
-        return Float.isNaN(mKeyboardMoveTopPx) ? end : Math.min(end, mKeyboardMoveTopPx);
+        float floor = floorPx(page, getHeight());
+        return Float.isNaN(floor) ? end : Math.min(end, floor);
     }
 
     /**
@@ -4147,9 +4163,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         clipAtFloor(canvas, child, getHeight());
     }
 
+    /** The floor {@code child} draws above, NaN for none. */
+    private float floorPx(@NonNull View child, float reachPx) {
+        if (child == mOffFloor || child instanceof Page && ((Page) child).mComesBack) return Float.NaN;
+        return SlideFloor.bottomPx(mKeyboardTakesRoom, child == mPinnedHost ? Float.NaN : mKeyboardMoveTopPx,
+            getHeight(), mInsetBottom, reachPx);
+    }
+
     private void clipAtFloor(@NonNull Canvas canvas, @NonNull View child, float reachPx) {
-        float floor = SlideFloor.bottomPx(mKeyboardTakesRoom,
-            child == mPinnedHost ? Float.NaN : mKeyboardMoveTopPx, getHeight(), mInsetBottom, reachPx);
+        float floor = floorPx(child, reachPx);
         if (Float.isNaN(floor)) return;
         // Only the bottom is the floor: a page sliding out through the top or the sides is not cut.
         int w = getWidth();
@@ -4383,6 +4405,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull private final Rect mViewportClip = new Rect(0, 0, -1, -1);
         /** Where the viewport's drawing ends at rest, in its coordinates. */
         private int mViewportEnd;
+        /** Its pane comes back from full screen, to the Dock on its way up: past the floor the keyboard has put. */
+        private boolean mComesBack;
         /** The panes ride the keyboard: on their way up they still reach below the room they go to. */
         private boolean mRiding;
 
