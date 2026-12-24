@@ -123,10 +123,6 @@ final class ScrollRenderCache {
             if (mNode != null) canvas.drawRenderNode(mNode);
         }
 
-        boolean exists() {
-            return mNode != null;
-        }
-
         /**
          * Free the recording. Only safe once no display list draws it any more: the view calls this
          * from a draw that did not use it, or once it is detached.

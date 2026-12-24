@@ -1103,12 +1103,6 @@ public final class TerminalBuffer implements TerminalContent {
             this.demoted = KittyTextSizing.isDemoted(record);
         }
 
-        /** Whether a cell is inside this block. */
-        public boolean contains(int externalRow, int cellColumn) {
-            return externalRow >= row && externalRow < row + rows
-                && cellColumn >= column && cellColumn < column + columns;
-        }
-
         @Override
         public String toString() {
             return "TextBlock[row=" + row + ", column=" + column + ", rows=" + rows

@@ -1437,12 +1437,6 @@ public final class TerminalView extends View {
         updateSize();
     }
 
-    /** See {@link TerminalRenderer#setRowCacheBypassed}: for a frozen copy of this view. */
-    public void setRowCacheBypassed(boolean bypassed) {
-        mRowCacheBypassed = bypassed;
-        if (mRenderer != null) mRenderer.setRowCacheBypassed(bypassed);
-    }
-
     private int mUrlUnderlineColor;
 
     /** See {@link TerminalRenderer#setUrlUnderlineColor}; survives a renderer rebuild. */
@@ -1465,10 +1459,6 @@ public final class TerminalView extends View {
         mContrastBackdrop = color;
         if (mRenderer != null) mRenderer.setContrastBackdrop(color);
         invalidate();
-    }
-
-    public int getContrastBackdrop() {
-        return mContrastBackdrop;
     }
 
     private double mContrastFloor = ContrastFloor.TEXT;
@@ -1828,20 +1818,6 @@ public final class TerminalView extends View {
             requestLayout();
     }
 
-    /**
-     * The cursor cell's centre in this view's own pixels, written to {@code out[0..1]}. False
-     * before an emulator and a renderer exist. Allocation-free; a reaction that starts at the cursor
-     * (the wallpaper scene's spark) reads it.
-     */
-    public boolean getCursorCenter(float[] out) {
-        if (mEmulator == null || mRenderer == null) return false;
-        int row = mEmulator.getCursorRow() - mTopRow;
-        out[0] = getHorizontalContentOffset() + (mEmulator.getCursorCol() + 0.5f) * mRenderer.mFontWidth;
-        out[1] = getVerticalContentOffset() - mScrollOffsetPixels + mRenderer.mFontLineSpacingAndAscent
-            + (row + 0.5f) * mRenderer.mFontLineSpacing;
-        return true;
-    }
-
     private int getColumnForX(float x) {
         return (int) (textAreaOffsetX(x) / mRenderer.mFontWidth);
     }
@@ -1958,12 +1934,6 @@ public final class TerminalView extends View {
         mRequestedPointerShape = shape;
         setPointerIcon(shape == null ? null : PointerIcon.getSystemIcon(getContext(),
             pointerIconType(shape)));
-    }
-
-    /** The pointer a running program last asked for, or null for the usual one. */
-    @Nullable
-    public String getRequestedPointerShape() {
-        return mRequestedPointerShape;
     }
 
     /**
@@ -4028,11 +3998,6 @@ public final class TerminalView extends View {
         return predictResizeDisplacementPx(mTravelAnchorHeightPx, mTravelAnchorHeightPx + futureHeightDeltaPx);
     }
 
-    /** How far down from its laid-out place the grid is drawn right now; 0 outside a travel. */
-    public float getTravelDisplacementPx() {
-        return mTravelActive ? mTravelDisplacementPx : 0f;
-    }
-
     /**
      * Whether the settle's resize can be drawn ahead of it: on the normal screen the rows land
      * where {@link TerminalEmulator#predictRowsOnlyResizeShift} says. The alternate screen's
@@ -4461,11 +4426,6 @@ public final class TerminalView extends View {
         return textTopInsetPx <= 0 ? -drawOffset : firstRowTopPx;
     }
 
-    /** The text's top inset now; see {@link #setTextTopInsetPx}. */
-    public int getTextTopInsetPx() {
-        return mTextTopInsetPx;
-    }
-
     /**
      * Keeps the grid {@code px} above this view's bottom edge (see {@link #mTextBottomInsetPx}):
      * fewer rows, the grid centred in what is left, so the prompt never stands in that room. A
@@ -4478,11 +4438,6 @@ public final class TerminalView extends View {
         retireScrollCache();
         updateSize(false, "text-inset");
         invalidate();
-    }
-
-    /** The text's bottom inset now; see {@link #setTextBottomInsetPx}. */
-    public int getTextBottomInsetPx() {
-        return mTextBottomInsetPx;
     }
 
     /** The height the grid is sized and centred in, of a view {@code heightPx} tall: above the bottom inset. */
@@ -4861,10 +4816,6 @@ public final class TerminalView extends View {
         mCursorTrailEnabled = enabled;
         if (mCursorTrailListener != null)
             mCursorTrailListener.onCursorTrailEnabledChanged(this, enabled);
-    }
-
-    public boolean isCursorTrailEnabled() {
-        return mCursorTrailEnabled;
     }
 
     /**
@@ -5324,15 +5275,6 @@ public final class TerminalView extends View {
         return Math.round((cy - mTopRow) * mRenderer.mFontLineSpacing + getVerticalContentOffset());
     }
 
-    /**
-     * The columns this view's present size holds, whatever the session is sized to now: during a
-     * held resize, the columns the resize will give it. 0 before a font is set.
-     */
-    public int getColumnsForViewSize() {
-        if (mRenderer == null) return 0;
-        return Math.max(4, (int) (getWidth() / mRenderer.mFontWidth));
-    }
-
     /** As {@link #getColumnsForViewSize}, for rows. */
     public int getRowsForViewSize() {
         if (mRenderer == null) return 0;
@@ -5454,11 +5396,6 @@ public final class TerminalView extends View {
         }
         mFindOverlay = overlay;
         invalidate();
-    }
-
-    @Nullable
-    public TerminalFindOverlay getFindOverlay() {
-        return mFindOverlay;
     }
 
     /**
