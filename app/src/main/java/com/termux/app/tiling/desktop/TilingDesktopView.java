@@ -3865,7 +3865,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * pane; {@link TilingStack#NO_PANE} for none) opening beside the pane it was split off. Not with
      * reduced motion, nor while a drop slides.
      */
-    void armSplitSlide(int level, long opened) {
+    void armSplitSlide(int level, long opened, @Nullable Map<Long, ScrollingLayoutPolicy.Placement> covered) {
         if (!panesSlide()) return;
         Page page = mPages.get(level);
         if (page == null || page.mFullScreen || !page.isShown()) return;
@@ -3891,6 +3891,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
         }
         LandingSlide next = new LandingSlide(page, opened, mSlideHost, true, from);
+        if (covered != null) next.uncovers(covered);
         for (PaneFrame frame : leaving) next.leave(frame);
         mSlides.add(next);
     }

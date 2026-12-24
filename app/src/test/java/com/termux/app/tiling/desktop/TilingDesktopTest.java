@@ -1024,6 +1024,107 @@ public class TilingDesktopTest {
         }
     }
 
+    /** The focus goes to a pane a maximised one hid, away from the room's edge: it was there all along, so it is pushed in too. */
+    @Test public void aHiddenPaneThatTakesTheFocusIsNotOpenedOverTheMaximisedOne() {
+        host.motion = true;
+        TilingDesktop desktop = threeRows();
+        desktop.run(TilingInput.Command.MAXIMISE);
+        landSlides();
+        idle();
+        desktop.focusPane(2);
+        assertNoneOver(desktop, 3);
+    }
+
+    /** The focus moves before the slide has landed: the pane on its way out turns back from where it stands. */
+    @Test public void aPaneOnItsWayOutThatTakesTheFocusTurnsBack() {
+        host.motion = true;
+        TilingDesktop desktop = threeRows();
+        TilingDesktopView.PaneFrame second = frame(desktop, 2);
+        desktop.run(TilingInput.Command.MAXIMISE);
+        holdAt(desktop, 0.5f);
+        float height = second.shownHeight();
+        assertTrue("half out", height > 1f && height < second.getHeight() - 1f);
+        desktop.focusPane(2);
+        assertSame(second, frame(desktop, 2));
+        assertEquals("as it was", height, second.shownHeight(), 1f);
+    }
+
+    /** The panes a maximised one hid come in as it closes, and as another of them takes its place. */
+    @Test public void aMaximisedPaneThatClosesLetsTheOthersIn() {
+        host.motion = true;
+        TilingDesktop desktop = threeRows();
+        desktop.run(TilingInput.Command.MAXIMISE);
+        landSlides();
+        idle();
+        desktop.run(TilingInput.Command.CLOSE);
+        assertNoneOver(desktop, 3);
+        landSlides();
+        idle();
+        assertEquals("the closed one has gone", 2, shownFrames(desktop).size());
+    }
+
+    @Test public void aMaximisedPanePushesAnotherOneOut() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        idle();
+        desktop.focusPane(2);
+        desktop.run(TilingInput.Command.MAXIMISE);
+        landSlides();
+        desktop.focusPane(1);
+        landSlides();
+        desktop.run(TilingInput.Command.MAXIMISE);
+        landSlides();
+        idle();
+        assertEquals("1 alone", 1, shownFrames(desktop).size());
+        desktop.focusPane(2);
+        assertNoneOver(desktop, 2);
+        landSlides();
+        idle();
+        assertEquals("2 alone", Arrays.asList(frame(desktop, 2)), shownFrames(desktop));
+    }
+
+    /** Three panes in one column, the last with the focus. */
+    @NonNull private TilingDesktop threeRows() {
+        TilingDesktop desktop = twoRows();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        landSlides();
+        idle();
+        assertTrue("2 stands between", bounds(frame(desktop, 2))[1] > 0
+            && bounds(frame(desktop, 3))[1] > bounds(frame(desktop, 2))[1]);
+        return desktop;
+    }
+
+    /** The frames on the page in front, those on their way out too. */
+    @NonNull private static List<TilingDesktopView.PaneFrame> shownFrames(TilingDesktop desktop) {
+        android.view.ViewGroup strip = pageOf(frame(desktop, desktop.frontFocusedPaneId())).mStrip;
+        List<TilingDesktopView.PaneFrame> frames = new ArrayList<>();
+        for (int i = 0; i < strip.getChildCount(); i++) {
+            if (strip.getChildAt(i) instanceof TilingDesktopView.PaneFrame) {
+                frames.add((TilingDesktopView.PaneFrame) strip.getChildAt(i));
+            }
+        }
+        return frames;
+    }
+
+    /** One slide moves {@code count} frames, and all along it none is over another. */
+    private static void assertNoneOver(TilingDesktop desktop, int count) {
+        assertEquals("one motion", 1, slides(desktop).size());
+        for (float share : new float[] {0f, 0.2f, 0.5f, 0.8f, 1f}) {
+            holdAt(desktop, share);
+            idle();
+            List<TilingDesktopView.PaneFrame> frames = shownFrames(desktop);
+            assertEquals(count, frames.size());
+            for (TilingDesktopView.PaneFrame a : frames) for (TilingDesktopView.PaneFrame b : frames) {
+                if (a == b) continue;
+                float wide = Math.min(a.getX() + a.shownWidth(), b.getX() + b.shownWidth()) - Math.max(a.getX(), b.getX());
+                float high = Math.min(a.getY() + a.shownHeight(), b.getY() + b.shownHeight()) - Math.max(a.getY(), b.getY());
+                assertTrue(share + ": " + a.mPaneId + " over " + b.mPaneId + " by " + wide + " x " + high,
+                    wide <= 1f || high <= 1f);
+            }
+        }
+    }
+
     /** Two closed one after the other: what is left of the first goes on closing beside the second. */
     @Test public void aClosingPaneGoesOnAsAnotherCloses() {
         host.motion = true;

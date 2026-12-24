@@ -305,6 +305,47 @@ final class LandingSlide {
         return line;
     }
 
+    /** {@code line}, on an edge of {@code of} ({@link #openingFrom}), on the same edge of {@code place}, as long as that is. */
+    @NonNull
+    static float[] sameEdge(@NonNull float[] line, @NonNull float[] of, @NonNull float[] place) {
+        boolean flat = line[1] == line[3];
+        if (flat == (line[0] == line[2])) return line;
+        int low = flat ? 1 : 0;
+        float[] out = place.clone();
+        out[low] = out[low + 2] = line[low] == of[low] ? place[low] : place[low + 2];
+        return out;
+    }
+
+    /** Where the panes stood in the row behind the maximised one that goes in this render; null when none does. */
+    @Nullable private Map<Long, ScrollingLayoutPolicy.Placement> mCovered;
+
+    /**
+     * The maximised pane goes, and the panes it hid stand in its room: it closes, and they come in,
+     * each on the side it has in {@code row}, the row behind it.
+     */
+    void uncovers(@NonNull Map<Long, ScrollingLayoutPolicy.Placement> row) {
+        mCovered = row;
+    }
+
+    @Nullable
+    private float[] covered(@NonNull TilingDesktopView.PaneFrame frame) {
+        ScrollingLayoutPolicy.Placement p = mCovered == null ? null : mCovered.get(frame.mPaneId);
+        return p == null ? null : new float[] {p.left, p.top, p.right, p.bottom};
+    }
+
+    /** Where {@code frame}, laid out at {@code place}, opens as the maximised pane that hid it goes; null when none did. */
+    @Nullable
+    private float[] uncoveredFrom(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] place) {
+        float[] own = covered(frame);
+        for (int i = 0; i < mLeaving.size() && own != null; i++) {
+            float[] gone = covered(mLeaving.get(i));
+            float[] r = mLeavingRects.get(i);
+            float[] room = {r[0], r[1], r[0] + r[2], r[1] + r[3]};
+            if (gone != null) return pushedTo(sameEdge(openingFrom(own, gone), own, place), place, room);
+        }
+        return null;
+    }
+
     /**
      * The frames of the panes this split's render took from the window, and the way of each, as
      * {@link #mRects}: they stay for the slide, closing as a split opens ({@link #openingFrom}).
@@ -363,15 +404,26 @@ final class LandingSlide {
             r[25] = r[26] = from == null || from[10] == 0f ? solidFrom(r[2], r[3]) : from[10];
             r[8] = lp.leftMargin;
             r[9] = lp.topMargin;
-            int taker = mostOver(r[0], r[1], r[0] + r[2], r[1] + r[3], 4, -1);
+            float[] place = {r[0], r[1], r[0] + r[2], r[1] + r[3]};
+            // A maximised pane closes where its own place in the row was.
+            float[] own = covered(frame);
+            if (own == null) own = place;
+            int taker = mostOver(own[0], own[1], own[2], own[3], 4, -1);
             if (taker < 0) {
                 mLeaving.remove(i);
                 page.letGo(frame);
                 continue;
             }
-            float[] place = {r[0], r[1], r[0] + r[2], r[1] + r[3]};
-            float[] to = openingFrom(place, start(taker));
-            if (several) pushedTo(to, place, target(taker));
+            float[] other = own == place ? null : covered(mFrames.get(taker));
+            float[] end = target(taker);
+            float[] to;
+            if (other == null) {
+                to = openingFrom(place, start(taker));
+                if (several) pushedTo(to, place, end);
+            } else {
+                to = sameEdge(openingFrom(own, other), own, new float[] {Math.min(own[0], end[0]),
+                    Math.min(own[1], end[1]), Math.max(own[2], end[2]), Math.max(own[3], end[3])});
+            }
             r[4] = to[0];
             r[5] = to[1];
             r[6] = to[2] - to[0];
@@ -723,7 +775,7 @@ final class LandingSlide {
 
     /**
      * Every pane a split shows anew opens from the edge away from the one whose room it stands in
-     * ({@link #openingFrom}); one that stands in none's is at its place.
+     * ({@link #openingFrom}), or where the maximised one that hid it goes; one that stands in none's is at its place.
      */
     private void open() {
         for (int i = mOpening.size() - 1; i >= 0; i--) {
@@ -731,13 +783,14 @@ final class LandingSlide {
             int at = mFrames.indexOf(frame);
             float[] place = target(at);
             int stood = mostOver(place[0], place[1], place[2], place[3], 0, at);
-            boolean asked = frame == mCarriedFrame;
-            if (stood < 0 && !asked) {
+            float[] from;
+            if (stood >= 0) from = pushedTo(openingFrom(place, target(stood)), place, start(stood));
+            else if (frame == mCarriedFrame) from = openingFrom(place, place);
+            else from = uncoveredFrom(frame, place);
+            if (from == null) {
                 release(frame);
                 continue;
             }
-            float[] from = openingFrom(place, target(stood < 0 ? at : stood));
-            if (!asked) pushedTo(from, place, start(stood));
             float[] r = mRects.get(at);
             r[0] = from[0];
             r[1] = from[1];
@@ -756,10 +809,10 @@ final class LandingSlide {
      */
     private void aimText(int at) {
         TilingDesktopView.PaneFrame frame = mFrames.get(at);
-        // A split's opened pane is laid out as it will stand.
-        if (mRide || mOpening.contains(frame)) return;
-        float[] r = mRects.get(at);
         EndLook look = mBareAtEnd.get(frame);
+        // A split's opened pane is laid out as it will stand, but for a look it takes as it lands.
+        if (mRide || look == null && mOpening.contains(frame)) return;
+        float[] r = mRects.get(at);
         if (look != null) {
             r[13] = frame.nearLine();
             r[14] = look.bare() ? 1f : 0f;

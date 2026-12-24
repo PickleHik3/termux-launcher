@@ -4709,13 +4709,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             }
             Set<Long> panesNow = new HashSet<>();
             for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
-            PageShown now = new PageShown(panesNow, bareNow, state.first, maxed, viewport);
+            PageShown now = new PageShown(panesNow, bareNow, state.first, layout, maxed, viewport);
             PageShown before = mPageShown.put(number, now);
             if (number == current && fullScreen == null && !leftFullScreen && Float.isNaN(slid)
                 && !mView.isResizingGap() && !mGapLetGo && before != null
                 && now.movesFrom(before, mBareFrontPage == current)) {
                 boolean split = now.front.size() > 1 && !bareNow.contains(state.focused);
-                mView.armSplitSlide(number, splitOpened(split, before.panes, state.focused));
+                mView.armSplitSlide(number, splitOpened(split, before.row.keySet(), state.focused),
+                    now.uncovers(before) ? before.row : null);
             }
             page.setViewport(fullScreen != null, anyBare);
             page.setPanes(shown, fullScreen != null ? 0f : scroll,
