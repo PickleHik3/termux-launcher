@@ -833,6 +833,20 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertEquals(0.6f, preferences.getInAppKeyboardHeightScale(), 0.0001f);
     }
 
+    @Test
+    public void backWhileTheHeightIsAdjustedPutsTheOldHeightBackAndKeepsTheKeyboard() {
+        createActivityHostedController(null);
+        float before = mController.getHeightScale();
+        mController.beginHeightAdjustment();
+        mController.previewHeightScale(1.4f);
+
+        assertTrue(backClosesKeyboard());
+
+        assertFalse(mController.isHeightAdjusting());
+        assertEquals(before, mController.getHeightScale(), 0.0001f);
+        assertTrue(mController.isVisible());
+    }
+
     private void createActivityHostedController(Bundle state) {
         prepareActivity(true);
         hostKeyboard(state);

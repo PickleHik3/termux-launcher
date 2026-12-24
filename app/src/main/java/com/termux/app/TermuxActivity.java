@@ -22688,6 +22688,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean touchpad = mTouchpad.isDisplayTouchpadFrame() && !mFrameContent.isKeyboardContent();
         boolean keyboardUp = committedKeyboardVisible() && !touchpad
             && (drawer == null || !drawer.isKeyboardGoingDown());
+        // Its height being set holds the keyboard up: Back is that panel's Cancel.
+        if (keyboardUp && mInAppKeyboard != null && mInAppKeyboard.isHeightAdjusting()) {
+            mInAppKeyboard.cancelHeightAdjustment();
+            return true;
+        }
         if (!com.termux.app.chrome.TrmxBackPolicy.keyboardTakesBack(
                 keyboardUp, onHome, isHomeKeyboardAlwaysOn())) return false;
         hideKeyboardByHand();
