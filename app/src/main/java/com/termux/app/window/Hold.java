@@ -168,16 +168,6 @@ public final class Hold {
         return true;
     }
 
-    /** Ends the hold by its time backstop when that has passed; true while it is still open. */
-    public boolean pollBackstop() {
-        if (mReason != null) return false;
-        if (heldMs() >= mBackstopMs) {
-            releaseByBackstop();
-            return false;
-        }
-        return true;
-    }
-
     /** Has {@code handler} end the hold by its backstop even when no frame comes to ask. */
     public void armBackstop(@NonNull Handler handler) {
         if (mReason != null) return;

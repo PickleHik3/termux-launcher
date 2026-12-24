@@ -99,33 +99,6 @@
     <string name="settings_layout_miniature_apps">Pinned apps</string>
     <string name="settings_layout_miniature_alphabets">A–Z index</string>
     <string name="settings_layout_miniature_keys">Extra keys</string>
-    <string name="editor_bar_status">Status bar</string>
-    <string name="editor_bar_apps">Apps</string>
-    <string name="editor_bar_az">A–Z</string>
-    <string name="editor_bar_keyboard">Keyboard</string>
-    <string name="editor_bar_page_bar">Page bar</string>
-    <string name="editor_grip_readout">%1$d%%</string>
-    <string name="editor_grip_readout_rows">%1$d%% · %2$d rows</string>
-    <string name="editor_grip_description">Keyboard height, %1$d percent. Drag to change.</string>
-    <string name="editor_grip_description_rows">Keyboard height, %1$d percent, %2$d terminal rows. Drag to change.</string>
-    <string name="editor_place_move_here">Move %1$s here</string>
-    <string name="editor_place_pane">Put it inside the pane</string>
-    <string name="editor_place_hide">Hide</string>
-    <string name="editor_place_hide_bar">Hide %1$s</string>
-    <string name="editor_place_bring_back">Bring %1$s back</string>
-    <string name="editor_hint_reach_every_page">Changes apply on every page.</string>
-    <string name="editor_hint_reach_home_pages">Changes apply on the Home pages.</string>
-    <string name="editor_hint_reach_workspace_pages">Changes apply on the Workspace pages.</string>
-    <string name="editor_hint_reach_minimal_layout">Changes apply on the Minimal layout.</string>
-    <string name="editor_hint_rest">Tap a bar for its settings. Drag it to move, or drop it here to hide.</string>
-    <string name="editor_hint_rest_hidden">Tap a bar for its settings. Drag it to move, or drop it here to hide. Drag one back to show it.</string>
-    <string name="editor_hint_selected_movable">Drag it or tap a place to move it.</string>
-    <string name="editor_hint_selected_hide_only">Drop it here to hide.</string>
-    <string name="editor_hint_selected_hidden">Hidden. Tap its place to bring it back.</string>
-    <string name="editor_hint_drag_refused">It can\'t go here.</string>
-    <string name="editor_hint_drag_place">Let go to place %1$s here.</string>
-    <string name="editor_hint_drag_pane">Let go to put %1$s inside the pane.</string>
-    <string name="editor_hint_drag_hide">Let go to hide %1$s.</string>
     <string name="az_pull_tab_description">A–Z index. Slide along it to find and open apps.</string>
     <!-- The one Settings row and corner button for wallpaper, Look, Layout and the icon pack. -->
     <string name="settings_destination_terminal">Terminal</string>
@@ -177,9 +150,6 @@
     <string name="settings_terminal_body_swipe_summary">Swipe sideways across the text to move between windows and Home.</string>
     <string name="settings_clock_status_header">Clock and status</string>
     <string name="settings_clock_alignment_title">Clock alignment</string>
-    <string name="settings_clock_alignment_left">Left</string>
-    <string name="settings_clock_alignment_center">Center</string>
-    <string name="settings_clock_alignment_right">Right</string>
     <string name="settings_use_12_hour_title">12-hour time</string>
     <string name="settings_cpu_usage_title">CPU usage</string>
     <string name="settings_gpu_usage_title">GPU</string>
@@ -1129,14 +1099,10 @@
     <string name="application_name">&TERMUX_APP_NAME;</string>
     <string name="shared_user_label">&TERMUX_APP_NAME; user</string>
 
-
-
     <!-- Termux RUN_COMMAND permission -->
     <string name="permission_run_command_label">Run commands in &TERMUX_APP_NAME; environment</string>
     <string name="permission_run_command_description">execute arbitrary commands within &TERMUX_APP_NAME;
         environment and access files</string>
-
-
 
     <!-- Termux Bootstrap Packages Installation -->
     <string name="bootstrap_installer_body">Installing bootstrap packages…</string>
@@ -1169,8 +1135,6 @@
         \nBootstrap binaries compiled for &TERMUX_APP_NAME; have hardcoded $PREFIX path and cannot be installed
         under any path other than:\n%1$s.</string>
 
-
-
     <!-- Terminal Sidebar and Shortcuts -->
     <string name="action_new_session">New session</string>
     <string name="action_new_session_failsafe">Failsafe</string>
@@ -1192,10 +1156,7 @@
 
     <string name="action_toggle_soft_keyboard">Keyboard</string>
 
-
-
     <!-- Terminal Extra Keys -->
-
 
     <!-- Terminal Popup -->
     <string name="action_select_url">Select URL</string>
@@ -1390,15 +1351,10 @@
     <string name="msg_generating_report">Generating report</string>
     <string name="msg_add_termux_debug_info">Add &TERMUX_APP_NAME; debug info to report?</string>
 
-
-
-
     <!-- Termux Notifications -->
     <string name="notification_action_exit">Exit</string>
     <string name="notification_action_wake_lock">Acquire wakelock</string>
     <string name="notification_action_wake_unlock">Release wakelock</string>
-
-
 
     <!-- TermuxService -->
     <string name="error_display_over_other_apps_permission_not_granted_to_start_terminal">&TERMUX_APP_NAME; requires
@@ -1409,15 +1365,11 @@
     <string name="error_termux_service_unsupported_execution_command_shell_create_mode">Unsupported execution command shell create mode to TermuxService: `%1$s`</string>
     <string name="error_termux_service_execution_command_shell_name_unset">Shell name not set but `%1$s` shell create mode passed</string>
 
-
-
     <!-- Termux RunCommandService -->
     <string name="error_run_command_service_invalid_intent_action">Invalid intent action to RunCommandService: `%1$s`</string>
     <string name="error_run_command_service_invalid_execution_command_runner">Invalid execution command runner to RunCommandService: `%1$s`</string>
     <string name="error_run_command_service_mandatory_extra_missing">Mandatory extra missing to RunCommandService: \"%1$s\"</string>
     <string name="error_run_command_service_api_help">Visit %1$s for more info on RUN_COMMAND Intent usage.</string>
-
-
 
     <!-- Termux File Receiver -->
     <string name="title_file_received">Save file in ~/downloads/</string>
@@ -1434,13 +1386,9 @@
     <string name="wallpaper_framing_see_home">See the home screen</string>
     <string name="wallpaper_framing_back_to_framing">Back to framing</string>
 
-
-
     <!-- Miscellaneous -->
     <string name="error_termux_service_start_failed_general">Failed to start TermuxService. Check logcat for exception message.</string>
     <string name="error_termux_service_start_failed_bg">Failed to start TermuxService while app is in background due to android background restrictions.</string>
-
-
 
     <!-- Termux Settings -->
     <string name="title_activity_termux_settings">Settings</string>
@@ -1486,16 +1434,6 @@
     <string name="essential_rules_remove">Remove</string>
     <string name="essential_rules_clears_pill">Clears</string>
 
-
-
-
-
-
-
-
-
-
-
     <string name="termux_app_launcher_empty_pinned_hint">Long-press here to pin your apps</string>
 
         <!-- Debugging Preferences -->
@@ -1525,7 +1463,6 @@
                 <string name="termux_crash_report_notifications_enabled_on">Shows notifications for crash reports.</string>
                 <string name="termux_privileged_backend_smoke_test_title">Test privileged backend</string>
                 <string name="termux_privileged_backend_smoke_test_summary">Logs backend state/reason/type and runs a minimal privileged command test.</string>
-
 
         <!-- Terminal IO Preferences -->
 
@@ -1739,7 +1676,6 @@
 
                 <!-- Hardware keyboard behavior -->
 
-
         <!-- Terminal View Preferences -->
 
             <!-- View Category -->
@@ -1748,9 +1684,7 @@
 
                 <!-- Terminal View Activity Remove Task -->
 
-
         <!-- Termux Style Preferences -->
-
 
         <string name="termux_theme_mode_system">System</string>
         <string name="termux_theme_mode_light">Light</string>
@@ -2612,27 +2546,15 @@
         <!-- Legacy defaults retained so localized resources with older keys still merge on CI. -->
         <string name="action_style_terminal">Style</string>
 
-
-
     <!-- Termux:API App Preferences -->
-
-
 
     <!-- Termux:Float App Preferences -->
 
-
-
     <!-- Termux:Tasker App Preferences -->
-
-
 
     <!-- Termux:GUI App Preferences -->
 
-
-
     <!-- Termux:Widget App Preferences -->
-
-
 
     <!-- About Preference -->
     <string name="about_preference_summary">Version, build, project source</string>
@@ -3735,14 +3657,6 @@
     <string name="pane_corner_tab_move_description">Move pane</string>
     <string name="pane_corner_tab_maximise_description">Maximise pane</string>
 
-    <!-- A float's titlebar: its buttons, read by TalkBack. -->
-    <string name="titlebar_minimise_description">Minimise</string>
-    <string name="titlebar_maximise_description">Maximise</string>
-    <string name="titlebar_restore_description">Restore size</string>
-    <string name="titlebar_close_description">Close</string>
-    <!-- The titlebar's drag handle, read by TalkBack, and the menu a long press on it opens. -->
-    <string name="titlebar_handle_description">Move window</string>
-    <string name="titlebar_handle_menu_action">Window menu</string>
     <string name="titlebar_menu_dock">Dock</string>
 
     <!-- Always on (the Home keyboard): the notice when the grid gives the keyboard its rows. Keep
@@ -3862,12 +3776,9 @@
     <string name="setup_section_power">Power</string>
     <string name="setup_panes_title">Panes</string>
     <string name="setup_panes_description">Several terminals on one page.</string>
-    <string name="setup_panes_multiplexer">Multiplexer</string>
     <string name="setup_panes_status">Status strip shown</string>
     <string name="setup_panes_status_help">The strip above the panes with the clock and status.</string>
-    <string name="setup_panes_autotiling">Auto tiling</string>
     <string name="setup_panes_autotiling_help">New panes tile automatically.</string>
-    <string name="setup_panes_grows">Enlarge focused pane</string>
     <string name="setup_panes_grows_help">The focused pane takes more room.</string>
     <string name="setup_desktop_title">Linux desktop apps?</string>
     <string name="setup_desktop_description">Yes adds a setup card for the environment and the graphics profile.</string>

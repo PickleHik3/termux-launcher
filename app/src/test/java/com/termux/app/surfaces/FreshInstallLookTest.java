@@ -76,9 +76,7 @@ public class FreshInstallLookTest {
                 preferences.isSurfaceInheriting(slot, SurfaceProperty.TINT));
         assertEquals(Integer.valueOf(GlassControlsMigration.FORMAT),
             store.getAll().get(TERMUX_APP.KEY_SURFACE_GLASS_CONTROLS_FORMAT));
-        // What the editor's Look row reads on Home and on the Terminal.
         for (PageKind half : new PageKind[]{PageKind.HOME, PageKind.TERMINAL}) {
-            assertTrue(half + " wears Clear", SurfacePresets.wornOn(preferences, clearFor(), half));
             assertTrue(half + " matches Clear", SurfacePresets.matches(preferences, clearFor(), half));
         }
     }
@@ -105,7 +103,6 @@ public class FreshInstallLookTest {
         java.util.Map<String, Object> afterSecond = new java.util.HashMap<>(store.getAll());
         assertEquals(Boolean.TRUE, afterSecond.remove("look_grid_migrated"));
         assertEquals("every stored value, the LookGrid cells included", afterFirst, afterSecond);
-        assertEquals(60, GlassEdgeControls.depthFor(preferences.getFancierGlassBendDp()));
         assertTrue(SurfacePresets.matches(preferences, clear()));
     }
 
@@ -136,18 +133,6 @@ public class FreshInstallLookTest {
         assertTrue(store.contains("look.depth"));
         assertTrue(store.contains("look.shine"));
         assertTrue(SurfacePresets.matches(preferences, clear()));
-    }
-
-    @Test
-    public void aFirstRunsDepthReadsTheRealisticPosition() {
-        launch();
-
-        int depth = GlassEdgeControls.depthFor(preferences.getFancierGlassBendDp());
-        assertEquals("the realistic slab's own position", 60, depth);
-        assertEquals(GlassEdgeControls.depthFor(stored(TERMUX_APP.KEY_FANCIER_GLASS_BEND)), depth);
-        assertEquals(preferences.getFancierGlassBendDp(), GlassEdgeControls.bendForDepth(depth));
-        // Down the slider the slab thins to nothing.
-        assertEquals(0, GlassEdgeControls.bendForDepth(0));
     }
 
     @Test

@@ -64,20 +64,6 @@ public class PlaceKeyboardTest {
             PlaceKeyboard.keyboardRows(400, 1000, 1));
     }
 
-    /**
-     * Device check 3, finding 1: the Keyboard chip brought out in the Layout editor on Home turns
-     * always on on while the editor's own keyboard is up, so the arrangement pass leaves it; the
-     * editor's end must not then take it down, or Home stays without it until a cold launch.
-     */
-    @Test
-    public void theEditorsEndLeavesTheKeyboardUpOnHomeOnlyWhileAlwaysOnIsOn() {
-        assertTrue(PlaceKeyboard.editorEndKeepsKeyboard(HOME, true));
-        assertFalse(PlaceKeyboard.editorEndKeepsKeyboard(HOME, false));
-        assertFalse(PlaceKeyboard.editorEndKeepsKeyboard(WINDOW, true));
-        assertFalse(PlaceKeyboard.editorEndKeepsKeyboard(WINDOW, false));
-        assertFalse(PlaceKeyboard.editorEndKeepsKeyboard(PageKind.DISPLAY, true));
-    }
-
     @Test
     public void tapOnHomeTerminalWidgetReclaimsOnlyFromStaleExternalInput() {
         assertTrue(PlaceKeyboard.tapReclaimsFromExternalInput(true, true));

@@ -375,19 +375,15 @@ public class LiveChromeShapeTest {
     }
 
     /**
-     * Inner gap is one number: what the editor shows for a stored value, what the panes are laid
-     * out with (the dividers' thickness, {@link LiveChromeShape#paneGapDp}) and what the shape
-     * model stands split panes apart by, under both Styles.
+     * Inner gap is one number: what the panes are laid out with (the dividers' thickness,
+     * {@link LiveChromeShape#paneGapDp}) and what the shape model stands split panes apart by,
+     * under both Styles.
      */
     @Test
-    public void theEditorTheDividersAndTheShapeAgreeOnInnerGap() {
-        assertEquals(com.termux.app.surfaces.AppearanceLooks.Control.SPLIT_GAP.max,
-            Math.round(LiveChromeShape.PANE_GAP_CAP_DP));
+    public void theDividersAndTheShapeAgreeOnInnerGap() {
         for (LayoutStyle style : STYLES) {
             for (int stored : new int[] {-1, 0, 2, 10, 24, 30}) {
-                int shown = com.termux.app.surfaces.AppearanceLooks.Control.SPLIT_GAP.clamp(stored);
                 int laidOut = LiveChromeShape.paneGapDp(stored);
-                assertEquals("stored " + stored, shown, laidOut);
                 ChromeShape shape = LiveChromeShape.of(bottomStack(), style, 400, 800, THICKNESS,
                     CORNERS, MARGIN, SCREEN, DENSITY, 2, ChromeShapeModel.SplitAxis.SIDE_BY_SIDE,
                     0f, null, true, laidOut * DENSITY);

@@ -93,8 +93,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         /** Asks for POST_NOTIFICATIONS; the host calls {@link #onNotificationPermissionResult}. */
         void requestNotificationPermission();
 
-        /** The Appearance editor is open, or coming back after a relaunch: the card sheet waits for the next start. */
-        boolean isAppearanceEditorOpen();
+        /** The wallpaper picker is open, or coming back after a relaunch: the card sheet waits for the next start. */
+        boolean isWallpaperPickerOpen();
 
         /** The activity, for a step's permission request or system page. */
         @NonNull android.app.Activity activity();
@@ -343,7 +343,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         show(false);
         // The activity was rebuilt under the picker, which comes back by itself: the flow waits again.
         if (resumed && FlowResume.isPicking()) {
-            if (mHost.isAppearanceEditorOpen()) stepAside();
+            if (mHost.isWallpaperPickerOpen()) stepAside();
             else {
                 FlowResume.picking(false);
                 settlePickerTrip();
@@ -973,7 +973,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         mCardsOfferPending = false;
         if (mOpen)
             return true;
-        if (mHost.isAppearanceEditorOpen())
+        if (mHost.isWallpaperPickerOpen())
             return false;
         if (!isCardSheetDue())
             return false;
@@ -982,7 +982,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
     }
 
     /**
-     * The Appearance editor is opening: a card sheet that is up steps aside for this start. No
+     * Edit mode is opening: a card sheet that is up steps aside for this start. No
      * card is marked dismissed; it was already marked seen when it opened, so it does not return by itself. The
      * wizard's own sheet is left alone.
      */

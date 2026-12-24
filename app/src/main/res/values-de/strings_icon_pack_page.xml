@@ -1,8 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="icon_pack_page_title">Symbolpaket</string>
-    <string name="icon_pack_page_default_system">Standard</string>
-    <string name="icon_pack_page_default_global">System</string>
-    <string name="icon_pack_page_pinned_only">Nur Symbole angehefteter Apps</string>
-    <string name="icon_pack_page_tile_selected">%1$s, ausgewählt</string>
 </resources>

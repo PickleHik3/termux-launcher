@@ -24,7 +24,7 @@ import java.util.Set;
 
 /**
  * The "Low memory preset" switch of Settings › System: the preferences that keep a weak
- * phone smooth, written through the same setters the Appearance editor and the other Settings
+ * phone smooth, written through the same setters edit mode and the other Settings
  * pages use. Nothing here changes a default; turning it off puts back what it replaced.
  */
 public final class LowMemoryPreset {

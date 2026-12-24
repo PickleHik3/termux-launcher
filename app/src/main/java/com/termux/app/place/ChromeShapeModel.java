@@ -565,23 +565,6 @@ public final class ChromeShapeModel {
         return new ChromeShape(pieces, cards, opening, panes, dividers);
     }
 
-    /**
-     * The shape {@code element} would have if dropped at {@code edge} at stack position
-     * {@code index}, with everything it displaces reflowed around it: what a lifted copy takes on
-     * while it hovers that target, and the dashed placeholder draws. {@code index} counts from the
-     * screen edge inwards as {@link EdgeStackPolicy#withDrop} does, within the side of the
-     * keyboard it lands on. Never null: a dropped element is shown.
-     */
-    @NonNull
-    public static Piece shapeIfDropped(@NonNull Input in, @NonNull Element element,
-                                       @NonNull Edge edge, int index, boolean underKeyboard) {
-        ChromeShape dropped = shape(in.withLayout(
-            EdgeStackPolicy.withDrop(in.layout, element, edge, index, underKeyboard)));
-        Piece piece = dropped.piece(PieceId.of(element));
-        if (piece == null) throw new IllegalStateException("a dropped element is shown: " + element);
-        return piece;
-    }
-
     // ---------------------------------------------------------------- bands and cards
 
     @NonNull

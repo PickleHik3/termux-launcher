@@ -166,34 +166,6 @@ public final class DockLayoutPolicy {
         return Math.round(Math.max(0f, density) * MIN_DOCK_ICON_DP);
     }
 
-    /** One rail icon's size, the same on every side and independent of the dock's size preset. */
-    public static int railIconSizePx(float density) {
-        return Math.round(Math.max(0f, density) * DOCK_RAIL_ICON_SIZE_DP);
-    }
-
-    /** The air above and below one rail icon. */
-    public static int railIconSpacingPx(float density) {
-        return Math.round(Math.max(0f, density) * DOCK_RAIL_ICON_SPACING_DP);
-    }
-
-    /**
-     * How much of the rail's axis one icon takes: itself and its air either side. The vertical
-     * form of the pinned-apps row gives each of its slots exactly this.
-     */
-    public static int railSlotLengthPx(float density) {
-        return railIconSizePx(density) + 2 * railIconSpacingPx(density);
-    }
-
-    /**
-     * The deepest a row lying down is ever drawn: two rail slots. Every preset's band, the tuning
-     * drag's extra height included, sits well inside it. It is a backstop rather than a limit, for
-     * the frames where nothing has told the row its band yet and the only figure it has is the
-     * host it was lent to, which can be a whole content column rather than a row.
-     */
-    public static int maxRowBandPx(float density) {
-        return 2 * railSlotLengthPx(density);
-    }
-
     /**
      * The pinned icon a stored dock size draws, lying down, with no tuning drag on top. The dock's
      * band is this icon and its air, so it is the one figure the size control moves. A lone row's icon is the larger of the two at

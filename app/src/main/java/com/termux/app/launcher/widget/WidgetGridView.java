@@ -453,13 +453,13 @@ public final class WidgetGridView extends ViewGroup {
     }
 
     /**
-     * A session that may have resized the cells several times has ended (the Appearance editor's
-     * Done, Undo or Discard): every widget whose cell changed size since the last resync is told
-     * its size again once the grid rests, even where the ledger says the provider has it. The
-     * cells can pass through several sizes in a session (each Margin tick, a Style's new chrome,
-     * the Undo back), a provider renders each asynchronously, and the widget must end on the size
-     * it is shown at, not on whichever render landed last (2026-10-18: a Clock drawn for the
-     * Margin before an Undo, kept until a restart). Widgets that did not move are not woken.
+     * A session that may have resized the cells several times has ended (edit mode closed): every
+     * widget whose cell changed size since the last resync is told its size again once the grid
+     * rests, even where the ledger says the provider has it. The cells can pass through several
+     * sizes in a session (each Margin tick, a Style's new chrome, the Undo back), a provider
+     * renders each asynchronously, and the widget must end on the size it is shown at, not on
+     * whichever render landed last (2026-10-18: a Clock drawn for the Margin before an Undo, kept
+     * until a restart). Widgets that did not move are not woken.
      */
     public void resyncSizes() {
         retellSize.addAll(resizedSinceResync);

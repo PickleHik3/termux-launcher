@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="wallpaper_picker_title">Darstellung</string>
     <string name="wallpaper_picker_slot_lock">Sperrbildschirm</string>
     <string name="wallpaper_picker_slot_home">Startbildschirm</string>
     <string name="wallpaper_picker_back">Zurück</string>

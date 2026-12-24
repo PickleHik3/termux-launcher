@@ -45,8 +45,6 @@ public class WindowSourceRulesTest {
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> launcher",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
-        "chrome <-> layouteditor",
-        // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> place",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> surfaces",
@@ -99,9 +97,10 @@ public class WindowSourceRulesTest {
 
     /** Longer cycles that no pair explains. */
     static final List<String> LONGER_CYCLES = Arrays.asList(
-        // the old bar editor (layouteditor) reads the settings miniature's drag policy, and the
-        // settings search opens Edit mode; goes with the old bar editor
-        "editmode -> surfaces -> layouteditor -> fragments -> editmode"
+        // the Dock's editor is part of Edit mode, whose look the surface popup shares; the popup
+        // knows the floating keyboard's frame, the leader key's setting is in terminal, and
+        // Settings draws the Dock's layout
+        "controlbar -> editmode -> surfaces -> terminal -> settings -> controlbar"
     );
 
     /** Files outside the activity's package that name TermuxActivity. */
@@ -173,7 +172,6 @@ public class WindowSourceRulesTest {
         "app/setup/SetupWizardController.java:1",
         // the slider preview's per-frame coalescer: it must apply before the frame's layout, which
         // only a table step ahead of CHROME_COMMIT could do (ADR 0028 s1 pins that order)
-        "app/surfaces/SurfaceEditorController.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/terminal/CommandPaletteView.java:2",
         // own frame tick or fling step: moves into the pipeline table or the helper
@@ -234,10 +232,6 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/setup/SetupCardSheet.java:1",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/surfaces/EditorBar.java:3",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/surfaces/EditorCardSheet.java:1",
-        // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalCommandPaletteController.java:2",
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalHintPanelView.java:1",
@@ -268,8 +262,6 @@ public class WindowSourceRulesTest {
         "app/launcher/drawer/AppDrawerController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/launcher/widget/WidgetPaneController.java#Host:1",
-        // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/surfaces/SurfaceEditorController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/terminal/TerminalCommandPaletteController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules

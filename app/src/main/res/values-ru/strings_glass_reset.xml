@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="editor_layout_cancel">Отмена</string>
-    <string name="editor_reset_everything">Сбросить всё</string>
-    <string name="editor_reset_everything_title">Сбросить всё?</string>
-    <string name="editor_reset_everything_line">Стекло и цвета вернутся к стандартным, с набором «Чистый». Расположение, обои, значки и раскладки клавиатуры останутся.</string>
-    <string name="editor_reset_everything_confirm">Сбросить</string>
     <string name="glass_reset_nudge_title">Параметры стекла</string>
     <string name="glass_reset_nudge_line">Рекомендуем сбросить параметры стекла, чтобы безопасно перейти на новую версию. Выберите ниже.</string>
     <string name="glass_reset_nudge_decline">Отказаться</string>

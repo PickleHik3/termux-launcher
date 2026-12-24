@@ -45,7 +45,7 @@ public class SystemImeRideTest {
     public void aRequestWhoseImeNeverComesBacksOffToNone() {
         Hold hold = mRide.request(() -> now);
         now += SystemImeRide.BACKSTOP_MS;
-        assertFalse(hold.pollBackstop());
+        assertFalse(hold.onFrame());
         assertEquals(Hold.BACKSTOP, hold.releaseReason());
         assertEquals(SystemImeRide.NONE, mRide.state());
         assertFalse(mRide.owns());

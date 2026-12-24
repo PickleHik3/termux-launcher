@@ -8,7 +8,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 /**
- * The Look's own glass: the Global values the Looks menu and the Appearance editor's shared layer
+ * The Look's own glass: the Global values the Looks menu and edit mode's shared layer
  * set, which every surface inherits until it is detached. What Home's widgets wear, so a
  * detached terminal, keyboard, status bar or dock never reaches them.
  *

@@ -181,7 +181,7 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
         }
     }
 
-    /** The terminal's text size in dp, the same stored size the Appearance editor sets. */
+    /** The terminal's text size in dp, the same stored size edit mode sets. */
     private void configureSizeRow(@NonNull Context context) {
         TerminalSizePreference size = findPreference(KEY_SIZE);
         TermuxAppSharedPreferences app = TermuxAppSharedPreferences.build(context);

@@ -12,7 +12,6 @@ import com.termux.app.page.Page;
 import com.termux.app.page.PageHost;
 import com.termux.app.page.PageKind;
 import com.termux.app.page.Rest;
-import com.termux.app.terminal.PaneBorderStyle;
 import com.termux.app.terminal.PaneContentFrame;
 import com.termux.app.terminal.PaneGlass;
 import com.termux.app.terminal.PaneGlassBackdropView;
@@ -178,7 +177,7 @@ public class AssistantPageView extends PaneContentFrame
             look == null ? null : look.widgetPolarity());
         AssistantUi.Palette dressed = AssistantInk.onSide(themePalette, dark);
         setPaneShape(radiusPx, true);
-        if (slab) rim.apply(this, true, radiusPx, PaneBorderStyle.lone(), look);
+        if (slab) rim.apply(this, true, radiusPx, look);
         else rim.clear(this);
         measureInk(look, slab, dark, radiusPx, dressed);
         if (!AssistantInk.same(palette, dressed)) {
@@ -444,7 +443,6 @@ public class AssistantPageView extends PaneContentFrame
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        rim.cancel();
         skin.unwatchSystem();
         // Detached: the frame is put down and the slab gives its entry back; the next attach
         // dresses it again.

@@ -683,25 +683,14 @@
 
 </com.termux.app.terminal.TermuxActivityRootView>
 
-    <!-- Layer 4, EDITOR: the Appearance editor's card sheet, bar and picker, and the setup sheet.
-         Beside the shell, not in it: the editor scales the shell. -->
+    <!-- Layer 4, EDITOR: the first launch's wallpaper picker, edit mode's bars and the setup sheet.
+         Beside the shell, not in it: edit mode scales the shell. -->
     <FrameLayout
         android:id="@+id/window_layer_editor"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipChildren="false"
-        android:clipToPadding="false">
-
-        <!-- The card sheet, the bar and their hints, whose elevations cast their shadows inside
-             this host: the picker's host is added after it in the layer, so it stands over them
-             by child order, not Z. -->
-        <FrameLayout
-            android:id="@+id/editor_panel_host"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipChildren="false"
-            android:clipToPadding="false" />
-    </FrameLayout>
+        android:clipToPadding="false" />
 
     <!-- Layer 5, NOTICES: notices, the reset cards, the help overlay and the transient popups. -->
     <FrameLayout

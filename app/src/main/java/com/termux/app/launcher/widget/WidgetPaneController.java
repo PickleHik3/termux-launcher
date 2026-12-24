@@ -683,12 +683,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * The Appearance editor's session ended. The cells may have passed through several sizes in
-     * it (a Margin's ticks, a Style's chrome, an Undo back) while Home's settled Margin ends where
-     * it began, so no rim change is left to deliver them: each widget whose cell moved is told
-     * its size again once the wall rests here ({@link WidgetGridView#resyncSizes}).
+     * Edit mode closed. The cells may have passed through several sizes in it (a Margin's ticks, a
+     * Style's chrome, an Undo back) while Home's settled Margin ends where it began, so no rim
+     * change is left to deliver them: each widget whose cell moved is told its size again once
+     * the wall rests here ({@link WidgetGridView#resyncSizes}).
      */
-    public void onEditorSessionEnded() {
+    public void onEditModeLeft() {
         pane.grid().resyncSizes();
     }
 
@@ -5424,33 +5424,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     private int dp(int value) {
         return Math.round(value * pane.getResources().getDisplayMetrics().density);
-    }
-
-    /**
-     * The Home card's "Glass widgets" switch moved: every built-in widget's own On or Off is shown
-     * following it, in the Appearance editor's draft
-     * ({@link LauncherWidgetRepository#draftGlassFollowsPage}), and the page draws again.
-     */
-    public void draftBuiltinGlassFollowsPage() {
-        if (widgets.repository().draftGlassFollowsPage())
-            render();
-    }
-
-    /** Whether the editor's glass draft shows a widget other than the store holds it. */
-    public boolean isBuiltinGlassDraftDirty() {
-        return widgets.repository().isGlassDraftDirty();
-    }
-
-    /** The editor's Done: the glass draft is written, once. */
-    public void commitBuiltinGlassDraft() {
-        if (widgets.repository().commitGlassDraft())
-            render();
-    }
-
-    /** The editor's Discard or Undo: the glass draft goes and the widgets show the store again. */
-    public void discardBuiltinGlassDraft() {
-        if (widgets.repository().discardGlassDraft())
-            render();
     }
 
     private void render() {

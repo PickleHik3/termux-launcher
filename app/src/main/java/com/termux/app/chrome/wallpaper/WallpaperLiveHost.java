@@ -15,7 +15,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -49,7 +48,6 @@ import com.termux.app.chrome.scene.VideoVariants;
 import com.termux.app.chrome.scene.ShaderLook;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.shared.logger.Logger;
-import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.io.ByteArrayOutputStream;
@@ -877,15 +875,6 @@ public final class WallpaperLiveHost {
     public int gridScrollX() {
         if (mList == null) return 0;
         return mPage == Page.EDITOR ? mListScrollX : mList.scrollX();
-    }
-
-    /**
-     * The side a relaunch carried: Video or Shader ({@code live}; the stored kind, Shader when
-     * none) with the list scrolled to {@code gridScrollY} once laid out, or Photo. Where they are
-     * not offered, nothing.
-     */
-    public void restoreSide(boolean live, int gridScrollY) {
-        restoreSide(live, 0, gridScrollY);
     }
 
     /** {@link #restoreSide(boolean, int)} with the shader row's own offset, from its leading edge. */

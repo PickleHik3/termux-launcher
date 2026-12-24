@@ -41,7 +41,7 @@ public final class SettingsTree {
         DOCK_DRAWER(R.string.settings_section_dock_drawer, "dock_drawer"),
         TERMINAL(R.string.settings_destination_terminal, "terminal"),
         LINUX_APPS(R.string.settings_terminal_sub_linux_apps_title, "linux_apps"),
-        /** A door, not a page: the root's row opens the Appearance editor. */
+        /** A door, not a page: the root's row opens edit mode. */
         APPEARANCE(R.string.settings_section_look, "look"),
         KEYBOARD(R.string.settings_destination_keyboard_input, "keyboard_input"),
         NOTIFICATIONS(R.string.settings_destination_notifications, "notifications"),
@@ -74,7 +74,7 @@ public final class SettingsTree {
          */
         public final boolean editor;
         /**
-         * Not shown as a page: a door into the Appearance editor over the live launcher. Its XML
+         * Not shown as a page: a door into edit mode over the live launcher. Its XML
          * lists the rows the editor holds, so search still finds them; a hit opens the editor.
          */
         public final boolean door;
@@ -103,7 +103,7 @@ public final class SettingsTree {
         SCREENS.put(className, new Screen(className, null, titleRes, xmlRes, section, false, false));
     }
 
-    /** A section whose root row opens the Appearance editor; {@code xmlRes} is for search only. */
+    /** A section whose root row opens edit mode; {@code xmlRes} is for search only. */
     private static void door(Section section, String className, int titleRes, int xmlRes) {
         SCREENS.put(className, new Screen(className, null, titleRes, xmlRes, section, false, true));
     }
@@ -330,7 +330,7 @@ public final class SettingsTree {
             "keyboard_voice_silence_timeout_ms"));
 
     /**
-     * The Settings rows whose home is an Appearance editor card now (one home per setting). A link
+     * The Settings rows whose home is an edit mode card now (one home per setting). A link
      * to one of them lands on the Appearance door, whose hit opens the editor. The Performance page
      * keeps its copies of some of them, so a link that names it is left alone.
      */

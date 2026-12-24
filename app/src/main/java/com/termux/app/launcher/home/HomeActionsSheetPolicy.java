@@ -40,7 +40,7 @@ public final class HomeActionsSheetPolicy {
          */
         LOCK_LAYOUT(Group.PAGE),
         WALLPAPER(Group.LAUNCHER),
-        /** The Appearance editor, on Home's card. */
+        /** Edit mode, on Home's card. */
         APPEARANCE(Group.LAUNCHER),
         LAUNCHER_SETTINGS(Group.LAUNCHER),
         /** The phone's home-app chooser; offered only while another app is the home screen. */
@@ -122,7 +122,7 @@ public final class HomeActionsSheetPolicy {
     }
 
     /**
-     * Whether {@code item} opens the Appearance editor over the whole screen (the Wallpaper door
+     * Whether {@code item} opens edit mode over the whole screen (the Wallpaper door
      * and the Appearance door): its sheet tells it only once the card has slid away.
      */
     public static boolean opensEditor(@NonNull Item item) {
@@ -136,14 +136,5 @@ public final class HomeActionsSheetPolicy {
      */
     public static boolean runsOnceHidden(boolean waits, boolean settledHidden) {
         return waits && !settledHidden;
-    }
-
-    /**
-     * Whether tapping {@code item} starts loading the wallpaper picker while the sheet slides
-     * away: the Wallpaper door, so the editor's entry follows the slide without a wait. What the
-     * door does not take is let go once the sheet has gone.
-     */
-    public static boolean preparesWallpaper(@NonNull Item item) {
-        return item == Item.WALLPAPER;
     }
 }

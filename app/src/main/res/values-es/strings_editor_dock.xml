@@ -1,25 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="editor_dock_row_options">Mostrar/ocultar</string>
-    <string name="editor_dock_appearance">Apariencia</string>
     <string name="editor_dock_bar_az">A–Z</string>
-    <string name="editor_dock_icon_pack">Paquete de iconos</string>
-    <string name="editor_dock_icon_pack_global">Igual que Inicio</string>
-    <string name="editor_dock_apps_in_dock">Apps en el Dock</string>
-    <string name="editor_dock_apps_fit_hint">Caben como máximo %1$d con el tamaño %2$s.</string>
-    <string name="editor_dock_icon_pack_row">Paquete de iconos del Dock</string>
-    <string name="editor_link_icon_pack_summary">Paquetes para las apps de Inicio</string>
-    <string name="editor_dock_az_glass">Fondo de cristal</string>
-    <string name="editor_dock_az_show">Mostrar</string>
-    <string name="editor_dock_az_shown">Visible</string>
-    <string name="editor_dock_az_faint">Tenue</string>
-    <string name="editor_dock_az_pull_tab">Pestaña</string>
-    <string name="editor_dock_option_search_field">Barra de búsqueda</string>
-    <string name="editor_dock_option_drawer_icon">Icono del cajón</string>
-    <string name="editor_dock_option_command_palette">Paleta de comandos</string>
-    <string name="editor_dock_option_float_terminal">Nueva terminal flotante</string>
-    <string name="editor_dock_option_notification_dots">Puntos de notificación</string>
-    <string name="editor_dock_option_quick_reply">Respuesta rápida</string>
-    <string name="editor_dock_option_quick_reply_hint">Desliza hacia arriba en un icono con punto para responder</string>
-    <string name="editor_dock_option_monochrome">Iconos monocromos</string>
 </resources>

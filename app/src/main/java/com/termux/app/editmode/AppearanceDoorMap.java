@@ -6,14 +6,14 @@ import androidx.annotation.Nullable;
 import com.termux.app.surfaces.EditorCard;
 
 /**
- * Where a door that opens the Appearance editor leads while the Trmx desktop is on: edit mode, on
- * the card that holds what the Appearance card held. Anything without a counterpart opens Global.
+ * The edit mode card each door into the looks opens ({@link EditorCard} is what a door names).
+ * Anything without a card of its own opens Global.
  */
 public final class AppearanceDoorMap {
 
     private AppearanceDoorMap() { }
 
-    /** The edit-mode card for the Appearance editor's {@code card} (null for a door with none). */
+    /** The card for the object {@code card} names (null for a door that names none). */
     @NonNull
     public static EditModeController.Card cardFor(@Nullable EditorCard card) {
         if (card == null) return EditModeController.Card.GLOBAL;

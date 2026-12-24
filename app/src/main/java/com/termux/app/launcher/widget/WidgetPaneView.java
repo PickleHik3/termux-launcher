@@ -195,7 +195,7 @@ public final class WidgetPaneView extends FrameLayout
         boolean drawerUp();
         /** The command palette is open. */
         boolean paletteUp();
-        /** An editor is open over Home: edit mode, or the Appearance editor and its sheets. */
+        /** An editor is open over Home: edit mode. */
         boolean editorUp();
         /** Overview is open. */
         boolean overviewUp();

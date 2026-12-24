@@ -106,10 +106,9 @@ public class PlaceLayoutKeyboardFormTest {
             .preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DESKTOP, on).commit();
     }
 
-    /** The Keyboard card's own path: a plan entered on the page edit mode was opened over. */
-    private static com.termux.app.layouteditor.LayoutEditorPlan card(PlaceLayoutStore store,
-                                                                      PageKind opened) {
-        return com.termux.app.layouteditor.LayoutEditorPlan.enter(store, opened, P);
+    /** The Keyboard card's own path: the arrangement of the page edit mode was opened over. */
+    private static PageArrangement card(PlaceLayoutStore store, PageKind opened) {
+        return new PageArrangement(store, opened, P);
     }
 
     /** Every page resolves {@code form}, the card reads it, and the keyboard room agrees. */
@@ -135,8 +134,7 @@ public class PlaceLayoutKeyboardFormTest {
         setTrmx(true);
         PlaceLayoutStore store = store();
         for (PageKind opened : PAGES) {
-            assertEquals(com.termux.app.layouteditor.LayoutEditorPlan.Drop.LIVE,
-                card(store, opened).setKeyboardForm(KeyboardForm.FLOATING));
+            card(store, opened).setKeyboardForm(KeyboardForm.FLOATING);
             assertEveryPageWears("Floating from " + opened, store, KeyboardForm.FLOATING);
             card(store, opened).setKeyboardForm(KeyboardForm.DOCKED);
             assertEveryPageWears("Docked from " + opened, store, KeyboardForm.DOCKED);
@@ -174,32 +172,13 @@ public class PlaceLayoutKeyboardFormTest {
 
     /** A Split stored before Trmx reads as Docked on the card, and Docked is then no change. */
     @Test
-    public void underTrmxAStoredSplitReadsAsDockedThroughThePlan() {
+    public void underTrmxAStoredSplitReadsAsDockedOnTheCard() {
         PlaceLayoutStore store = store();
         store.setPlaceKeyboardForm(P, KeyboardForm.SPLIT);
-        com.termux.app.layouteditor.LayoutEditorPlan plan = card(store, PageKind.HOME);
-        assertEquals(KeyboardForm.DOCKED, plan.keyboardForm());
-        assertEquals(com.termux.app.layouteditor.LayoutEditorPlan.Drop.NONE,
-            plan.setKeyboardForm(KeyboardForm.DOCKED));
+        PageArrangement card = card(store, PageKind.HOME);
+        assertEquals(KeyboardForm.DOCKED, card.keyboardForm());
+        card.setKeyboardForm(KeyboardForm.DOCKED);
         assertEquals(KeyboardForm.SPLIT, store.placeKeyboardForm(P));
-    }
-
-    /**
-     * The Appearance editor's Discard, after the card was used from a Workspace: the form went
-     * into the draft with the rest, so it counts as unsaved and Discard puts it back.
-     */
-    @Test
-    public void underTrmxDiscardFromAWorkspacePutsTheFormBack() {
-        setTrmx(true);
-        PlaceLayoutStore store = store();
-        com.termux.app.place.layout.LayoutStore documents = store.layouts();
-        documents.beginDraft();
-        com.termux.app.layouteditor.LayoutEditorPlan plan = card(store, PageKind.TERMINAL);
-        plan.setKeyboardForm(KeyboardForm.FLOATING);
-        assertEveryPageWears("drafted", store, KeyboardForm.FLOATING);
-        org.junit.Assert.assertTrue("unsaved", plan.isDirty());
-        documents.discardDraft();
-        assertEveryPageWears("discarded", store, KeyboardForm.DOCKED);
     }
 
     /** Edit mode's Revert, after the card was used from a Workspace, writes the form back. */
@@ -207,7 +186,7 @@ public class PlaceLayoutKeyboardFormTest {
     public void underTrmxEditModeRevertFromAWorkspacePutsTheFormBack() {
         setTrmx(true);
         PlaceLayoutStore store = store();
-        // The card's form as the launcher keys it: through a plan on the page in front.
+        // The card's form as the launcher keys it: through the page in front.
         com.termux.app.editmode.EditSession.Keyed keyed =
             new com.termux.app.editmode.EditSession.Keyed() {
                 @Override public Object get(String key) {

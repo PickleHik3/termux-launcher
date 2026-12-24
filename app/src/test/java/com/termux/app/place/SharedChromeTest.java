@@ -149,11 +149,9 @@ public class SharedChromeTest {
     public void aWriteFromAnyKindIsEveryKindsValue() {
         PlaceLayoutStore store = store();
         PlaceLayoutStore terminal = store.forVariant(LayoutVariant.NORMAL);
-        terminal.setSearchField(true);
         terminal.setStatusBarEdge(PlaceOrientation.PORTRAIT, Edge.BOTTOM);
 
         PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
-        assertTrue(home.searchField());
         assertEquals(Edge.BOTTOM, home.statusBarEdge(PlaceOrientation.PORTRAIT));
         assertEquals(Edge.BOTTOM, home.slot(PlaceOrientation.PORTRAIT, Element.STATUS).edge);
         assertEquals("the Terminal document holds no copy", null,

@@ -31,7 +31,7 @@ public final class GlassPose {
      * A layout whose children are pages a transition poses (the wall, Home's widget pane): it
      * answers the scale the transition gives a child page, without any scale it holds for another
      * reason (the wall's sink under a hold). Only these scales are a slab's pose; a view held
-     * small at rest, such as the Appearance editor's preview, keeps the glass's rest look.
+     * small at rest, such as edit mode's preview, keeps the glass's rest look.
      */
     public interface Pages {
         /** The scale the page transition gives {@code page}, a child of this layout; 1 unposed. */

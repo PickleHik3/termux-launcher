@@ -51,18 +51,9 @@ public final class TerminalActionsSheet {
             return this == SET_WALLPAPER ? EditorDoor.TERMINAL_SHEET_WALLPAPER : null;
         }
 
-        /** Whether the row opens the Appearance editor, which waits for the sheet to slide away. */
+        /** Whether the row opens edit mode, which waits for the sheet to slide away. */
         public boolean opensEditor() {
             return this == APPEARANCE || this == SET_WALLPAPER;
-        }
-
-        /**
-         * Whether tapping the row starts loading the wallpaper picker while the sheet slides
-         * away ({@link HomeActionsSheetPolicy#preparesWallpaper}).
-         */
-        public boolean preparesWallpaper() {
-            EditorDoor door = door();
-            return door != null && door.opensWallpaperPicker();
         }
     }
 

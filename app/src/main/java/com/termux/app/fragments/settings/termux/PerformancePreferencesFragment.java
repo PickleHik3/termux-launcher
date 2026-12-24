@@ -39,7 +39,7 @@ public class PerformancePreferencesFragment extends MaterialPreferenceFragment {
     private static final String KEY_GLASS_REFRACTION = "fancier_glass";
     private static final String KEY_LIVE_BLUR = "live_blur";
     private static final String KEY_WALLPAPER_PARALLAX = "wallpaper_parallax";
-    /** The trail's on/off, which the preset and the Appearance editor write; not Terminal's style list. */
+    /** The trail's on/off, which the preset and edit mode write; not Terminal's style list. */
     private static final String KEY_CURSOR_TRAIL = "terminal_cursor_trail";
     private static final String KEY_TERMINAL_EFFECT = "terminal_retro_effect";
     private static final String KEY_SCREEN_EVENTS = "terminal_screen_events";

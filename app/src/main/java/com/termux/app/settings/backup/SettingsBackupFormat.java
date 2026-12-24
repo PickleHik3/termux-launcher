@@ -137,7 +137,8 @@ public final class SettingsBackupFormat {
         "app_launcher_category_review_v1",
         "app_launcher_category_asked_v1",
         "app_launcher_category_suggest_offered_v1",
-        // Caches and transient state (SettingsActivity, AppearanceReturnState).
+        // Caches and transient state (SettingsActivity; appearance_return_state_v1 is where the
+        // old Appearance editor was left, which an upgraded phone may still hold).
         "settings_back_stack_state_v1",
         "appearance_return_state_v1",
         TERMUX_APP.KEY_WALL_LAST_PAGE,

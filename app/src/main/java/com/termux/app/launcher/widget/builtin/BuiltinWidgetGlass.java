@@ -3,13 +3,6 @@ package com.termux.app.launcher.widget.builtin;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import android.os.Bundle;
-
-import com.termux.app.launcher.widget.LauncherWidgetRecord;
-
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -37,33 +30,6 @@ public final class BuiltinWidgetGlass {
     public static final String BARE = "bare";
 
     private BuiltinWidgetGlass() {}
-
-    /**
-     * The built-in widgets among {@code records} whose own Glass choice is On or Off, each put
-     * back to following the page (the choice left out, as Page is stored), so the Home card's
-     * "Glass widgets" switch shows on every widget. Bare stays: it is a look of its own, not a
-     * glass setting. What each widget held lands in {@code cleared}, by its id.
-     *
-     * @return the records to write, changed
-     */
-    @NonNull
-    public static List<LauncherWidgetRecord> followPage(
-            @NonNull Collection<LauncherWidgetRecord> records,
-            @NonNull Map<Integer, String> cleared) {
-        List<LauncherWidgetRecord> out = new ArrayList<>();
-        for (LauncherWidgetRecord record : records) {
-            if (!record.isBuiltin())
-                continue;
-            Bundle config = record.sizeOptions();
-            String choice = config.getString(CONFIG_KEY);
-            if (!ON.equals(choice) && !OFF.equals(choice))
-                continue;
-            config.remove(CONFIG_KEY);
-            cleared.put(record.appWidgetId, choice);
-            out.add(record.withSizeOptions(config));
-        }
-        return out;
-    }
 
     /** Whether the stored choice is Bare. */
     public static boolean choseBare(@Nullable String stored) { return BARE.equals(stored); }

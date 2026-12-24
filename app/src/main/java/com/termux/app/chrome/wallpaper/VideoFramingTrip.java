@@ -58,11 +58,11 @@ public final class VideoFramingTrip {
 
     /**
      * Whether a restored activity opens the picker for an answer that waits: one waits, no
-     * Appearance editor is handed on to build it, and no picker is up.
+     * first launch's picker is handed on to take it, and no picker is up.
      */
-    public static boolean reopenOnRestore(boolean answerWaiting, boolean appearanceHandoverPending,
+    public static boolean reopenOnRestore(boolean answerWaiting, boolean pickerHandoverPending,
                                           boolean pickerUp) {
-        return answerWaiting && !appearanceHandoverPending && !pickerUp;
+        return answerWaiting && !pickerHandoverPending && !pickerUp;
     }
 
     /** The step for {@code video} was launched, from edit mode's Wallpaper card or not. */

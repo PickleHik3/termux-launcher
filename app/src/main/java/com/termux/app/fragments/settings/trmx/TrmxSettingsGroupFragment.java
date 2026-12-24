@@ -121,7 +121,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         } else {
             return;
         }
-        com.termux.shared.settings.preferences.PreferenceDraft.listen(store, mPrefListener);
+        store.registerOnSharedPreferenceChangeListener(mPrefListener);
     }
 
     @Override
@@ -132,7 +132,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
             : com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
         android.content.SharedPreferences store = prefs == null ? null : prefs.getSharedPreferences();
         if (store != null && mPrefListener != null) {
-            com.termux.shared.settings.preferences.PreferenceDraft.unlisten(store, mPrefListener);
+            store.unregisterOnSharedPreferenceChangeListener(mPrefListener);
         }
         mPrefListener = null;
         super.onStop();
