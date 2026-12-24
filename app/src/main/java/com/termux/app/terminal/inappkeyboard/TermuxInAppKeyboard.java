@@ -1807,7 +1807,7 @@ public final class TermuxInAppKeyboard {
             KeyboardLog.log("field-begin", "by=" + MotionLog.callers(3) + " keepInPlace=" + keepKeyboardInPlace
                 + " shown=" + mVisible);
         }
-        mHost.onExternalTextInputStarted();
+        mHost.onExternalTextInput(true);
         resetInputPipeline();
         if (!keepKeyboardInPlace) {
             setContainerVisible(false);
@@ -1841,7 +1841,7 @@ public final class TermuxInAppKeyboard {
         if (MotionLog.enabled) {
             KeyboardLog.log("field-end", "by=" + MotionLog.callers(3) + " shown=" + mVisible);
         }
-        mHost.onExternalTextInputEnded();
+        mHost.onExternalTextInput(false);
         if (mVisible)
             showInternal();
         suppressSystemIme();

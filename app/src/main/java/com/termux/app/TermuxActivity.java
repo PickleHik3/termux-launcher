@@ -16027,13 +16027,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override
-        public void onExternalTextInputStarted() {
-            onSystemImeRequested();
-        }
-
-        @Override
-        public void onExternalTextInputEnded() {
-            resetInheritedImeLayoutState();
+        public void onExternalTextInput(boolean active) {
+            if (active) onSystemImeRequested();
+            else resetInheritedImeLayoutState();
         }
 
         @Override
