@@ -636,8 +636,9 @@ impl Toplevel {
         self.parts.iter().find(|p| p.surface == *surface).map(|p| (p.buffer.clone(), p.draw))
     }
 
+    /// Whether `buffer` must not go back to its client yet.
     fn holds(&self, buffer: &WlBuffer) -> bool {
-        self.paced.current() == Some(buffer)
+        (self.paced.current() == Some(buffer) && !self.paced.given_back())
             || self.parts.iter().any(|p| p.buffer == *buffer)
             || self.in_flight.holds(buffer)
             || self.part_flight.iter().any(|(_, q)| q.holds(buffer))
@@ -2014,8 +2015,14 @@ impl State {
                 // posted, the window keeps the previous frame and the settle posts the change.
                 // Its release and the frame callbacks below still go out on this tick.
                 if self.toplevels[i].paced.first_read(hash) {
-                    self.copy(i, &buffer, true);
+                    let taken = self.copy(i, &buffer, true);
                     copied = true;
+                    // A shm buffer goes back now, before the frame callbacks (`Paced::give_back`).
+                    // Under a popup or subsurface it stays: each of their frames reads it again.
+                    let t = &mut self.toplevels[i];
+                    if taken && t.parts.is_empty() && !source::may_settle(&buffer) && t.paced.give_back() {
+                        releases.push(buffer);
+                    }
                 }
             } else if let Some(buffer) = self.toplevels[i].paced.settle_due(shown, now) {
                 // The dmabuf copy may have run before the client's GPU finished (no fence on
@@ -2150,10 +2157,12 @@ impl State {
 
     /// Copies `buffer` into toplevel `i`'s window and reports a new shown size. A window whose
     /// post fails (its consumer is gone) is dropped, as if detached, so nothing is drawn into it
-    /// again until the launcher hands a new Surface.
-    fn copy(&mut self, i: usize, buffer: &WlBuffer, fresh: bool) {
-        if !buffer.is_alive() {
-            return;
+    /// again until the launcher hands a new Surface. True when the window shows the buffer's
+    /// pixels now.
+    fn copy(&mut self, i: usize, buffer: &WlBuffer, fresh: bool) -> bool {
+        // One destroyed after it went back is still the window's picture.
+        if !buffer.is_alive() && !self.toplevels[i].paced.given_back() {
+            return false;
         }
         let frames_before = self.toplevels[i].stats.frames;
         // A settle re-copy re-reads a buffer whose pixels changed without a commit: all of it.
@@ -2176,8 +2185,9 @@ impl State {
             // its feedback waiting with it.
             self.toplevels[i].paced.retry(damage);
             self.schedule();
-            return;
+            return false;
         }
+        let taken = matches!(posted, Ok(Posted::Shown(_) | Posted::Unchanged));
         if matches!(posted, Ok(Posted::Nowhere)) && (fresh || damage.is_none()) {
             // Its damage was shown nowhere: the next frame copies the whole buffer.
             self.toplevels[i].paced.damage_lost();
@@ -2224,7 +2234,7 @@ impl State {
         // A frame of an older configure is not reported: the launcher would lay the view out for
         // a size the client is about to leave.
         if !t.caught_up() {
-            return;
+            return taken;
         }
         let scale = if t.shell.is_x11() { 1.0 } else { t.scale };
         let size = reported_size(t.content, scale, t.view_size);
@@ -2234,6 +2244,7 @@ impl State {
             let id = t.id;
             self.events.window_changed(id, &title, &app_id, size.0, size.1);
         }
+        taken
     }
 
     /// The bytes the windows' own layers hold together.

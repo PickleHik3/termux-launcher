@@ -145,7 +145,7 @@ its own settings:
 | `MESA_GL_VERSION_OVERRIDE`, `MESA_GLES_VERSION_OVERRIDE`, `MESA_NO_ERROR` | The OpenGL versions the virgl profile reports, and fewer checks. |
 | `MESA_VK_WSI_DEBUG` | `sw` with Turnip under the Wayland display (as for shells, above); `blit` with the wrapper on Mali. |
 | `MESA_VK_WSI_PRESENT_MODE` | `mailbox` with the wrapper on Mali. |
-| `LD_LIBRARY_PATH` | The Mesa add-on's library first, when it matches the installed Mesa. |
+| `LD_LIBRARY_PATH` | The Mesa add-on's libraries first, when the add-on is in use. An add-on from before 26.3.3 is used only with the same Mesa version. |
 
 Start an app from a terminal with `TL_NO_HOST_BUFFERS=1` in front of its command to keep it
 drawing into its own buffers instead of the ones the launcher lends it. That costs the app a copy on every frame; it is for finding out

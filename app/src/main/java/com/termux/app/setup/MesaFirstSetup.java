@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  * 2026-11-28): right after the bootstrap this install laid down, Termux's
  * {@code mesa} package (with Turnip, {@link X11GpuProbe#TURNIP_PACKAGE}, on a phone with an Adreno
  * GPU: {@code mesa} does not pull it in, and without it the graphics pick falls back to software)
- * and tlstore's {@code mesa-wayland-egl} add-on are installed at matching versions
+ * and tlstore's {@code mesa-wayland-egl} add-on are installed so that they work together
  * ({@link MesaWaylandOverlay}'s rule), in the background and never in the launcher's way.
  * It is a first-setup step only: an existing install (an app update) is never armed, and once the
  * step is done or given up it never runs again, so a {@code mesa} the user removes stays removed.
@@ -55,7 +55,7 @@ public final class MesaFirstSetup {
         NOT_ARMED,
         /** Armed by a fresh bootstrap, not done yet. */
         PENDING,
-        /** Final: both installed at matching versions. */
+        /** Final: both installed, and the add-on in use. */
         DONE,
         /** Final: {@link #MAX_TRIES} tries failed. */
         GAVE_UP
@@ -69,7 +69,7 @@ public final class MesaFirstSetup {
         DONE,
         /** Not yet: no prefix, no network, the package manager busy, or a failed try resting. */
         WAIT,
-        /** Install (or bring the add-on up to the installed Mesa). */
+        /** Install (or update an add-on that does not fit the installed Mesa). */
         INSTALL
     }
 

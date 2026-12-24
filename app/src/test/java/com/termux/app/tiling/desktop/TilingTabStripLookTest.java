@@ -48,6 +48,56 @@ public class TilingTabStripLookTest {
         assertFalse(strip.pinMarkReady());
     }
 
+    /** A pane that grows or narrows on the screen before it is laid out has its bar to its edge, the pill there. */
+    @Test public void theBarRunsToTheEdgeAPaneIsShownAt() {
+        TilingTabStrip strip = laidOut(600);
+        strip.setLook(0f, 100, 0xFF202020);
+        strip.set(tabs("vim"), 1, false);
+        strip.prepare();
+        TitleBar.Box pill = strip.pillBox();
+        int y = Math.round(pill.centerY());
+        int pillAt = Math.round((pill.left + pill.right) / 2f);
+        android.graphics.Bitmap rest = drawn(strip, 0f);
+        int pillColour = rest.getPixel(pillAt, y);
+        int barColour = rest.getPixel(pillAt - 100, y);
+        assertFalse("the pill stands out", pillColour == barColour);
+
+        android.graphics.Bitmap wide = drawn(strip, 200f);
+        assertEquals("the pill at the new edge", pillColour, wide.getPixel(pillAt + 200, y));
+        assertEquals("the bar where it stood", barColour, wide.getPixel(pillAt, y));
+        assertEquals("and past it", barColour, wide.getPixel(Math.round(pill.right) + 200 + 4, y));
+        assertEquals("narrower", pillColour, drawn(strip, -200f).getPixel(pillAt - 200, y));
+    }
+
+    /** A group's tabs share the width a pane gains or loses on the screen, as they will once it is laid out. */
+    @Test public void aGroupsTabsShareTheWidthAPaneIsShownAt() {
+        int y = 4;
+        for (int grown : new int[] {200, -200}) {
+            TilingTabStrip strip = laidOut(600);
+            strip.setLook(0f, 100, 0xFF202020);
+            strip.set(tabs("vim", "top"), 2, false);
+            strip.prepare();
+            TilingTabStrip after = laidOut(600 + grown);
+            after.setLook(0f, 100, 0xFF202020);
+            after.set(tabs("vim", "top"), 2, false);
+            after.prepare();
+            android.graphics.Bitmap shown = drawn(strip, grown);
+            android.graphics.Bitmap laid = drawn(after, 0f);
+            for (int x = 2; x < 598 + grown; x += 2) {
+                assertEquals("at " + x + " of " + (600 + grown), laid.getPixel(x, y), shown.getPixel(x, y));
+            }
+        }
+    }
+
+    private static android.graphics.Bitmap drawn(@NonNull TilingTabStrip strip, float grownPx) {
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(900, 200,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(out);
+        strip.draw(canvas, grownPx);
+        assertTrue("what is drawn after it stands where it should", canvas.getMatrix().isIdentity());
+        return out;
+    }
+
     @Test public void drawAndHitTestsOnlyReadTheLayoutPreparedWhenInputsChange() {
         TilingTabStrip strip = laidOut(600);
         strip.set(tabs("one", "two", "three"), 2, false);

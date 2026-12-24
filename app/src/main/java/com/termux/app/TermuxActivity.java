@@ -5603,6 +5603,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             fadeBareGround(strip, nowBare != null);
             return;
         }
+        if (!turned && ground != null && mBareFade != null) {
+            // Another ground of the window in front as the fade runs: it goes on, and lands on this one.
+            dressBareGlass(strip);
+            if (strip.chromeSeesWindow()) strip.setChromeSeesWindow(true, ground.ground);
+            return;
+        }
         endBareFade();
         wearBareGroundOn(strip);
         syncGroundInk();
@@ -5640,7 +5646,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The window's frame grows or shrinks meanwhile: the holes follow it frame by frame.
         armWorkspaceGround();
         android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        fade.setDuration(com.termux.app.tiling.desktop.StackMotion.MOVE_MS);
+        fade.setDuration(com.termux.app.tiling.desktop.StackMotion.moveMs(this));
         fade.addUpdateListener(a -> {
             float t = (float) a.getAnimatedValue();
             strip.setStackGround(com.termux.app.chrome.GroundBands.lerp(from, to, t));
@@ -26074,12 +26080,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return false;
     }
 
-    /** Home floats came, went, were minimised or restored: what stands around them follows. */
-    private void onHomeFloatsChangedInActivity() {
-        refreshSurfaces();
-        scheduleArrangementAutosave();
-    }
-
     /** What the Terminal widgets' coordinator reads and does through the activity. */
     private final class TerminalWidgetHost
             implements com.termux.app.launcher.widget.builtin.TerminalWidgetCoordinator.Host {
@@ -27173,8 +27173,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public boolean busy() {
                     // A sheet of the bar (quick reply, a window's menu, a card) holds it too, and
                     // so do the letters: a held one's app is named where the card stands.
+                    // A page on its way in too: a hint comes to Home once Home stands.
                     return isLayerOpen() || bar.isSheetOpen() || bar.isQuickReplyOpen()
-                        || azEngine().gestureActive();
+                        || azEngine().gestureActive()
+                        || mTilingDesktop != null && mTilingDesktop.pagesAreMoving();
                 }
                 @Override public boolean canSlide() {
                     return !bar.form().isRail() && bar.markCount() > 1;
