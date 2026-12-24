@@ -82,6 +82,23 @@ public class MotdScriptTest {
         assertEquals("", run(43));
     }
 
+    /** The link is for the edition with its own name, and fits like every other line there. */
+    @Test public void termuxGuidesLinkOnlyWhereAsTermuxIs() throws Exception {
+        assertFalse(run(43).contains("Following a Termux guide?"));
+        File asTermux = new File(bin, "as-termux");
+        Files.write(asTermux.toPath(), "#!/bin/sh\n".getBytes(StandardCharsets.UTF_8));
+        assertTrue(asTermux.setExecutable(true));
+        for (String language : new String[] {"en", "pt", "fr", "ru", "es", "de"}) {
+            install(language);
+            for (int columns : new int[] {SIDE_BY_SIDE_FROM, 43}) {
+                List<String> rows = lines(run(columns));
+                String last = rows.get(rows.size() - 1);
+                assertTrue(language + ": " + last, last.contains("Termux"));
+                assertTrue(language + " fits: [" + last + "]", width(last) <= columns);
+            }
+        }
+    }
+
     @Test public void localTerminalChoosesArtworkAndKeepsTextLinks() throws Exception {
         Assume.assumeTrue(new File("/usr/bin/script").canExecute()
             && System.getProperty("os.name").equals("Linux"));

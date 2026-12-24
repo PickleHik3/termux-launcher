@@ -25,7 +25,8 @@ final class MotdScript {
         String labels = assignment("tools", context.getString(R.string.motd_tools))
             + assignment("editors", context.getString(R.string.motd_editors))
             + assignment("guide", context.getString(R.string.motd_guide))
-            + assignment("support", context.getString(R.string.motd_support));
+            + assignment("support", context.getString(R.string.motd_support))
+            + assignment("termux_guides", context.getString(R.string.motd_termux_guides));
         String script = template.replace(": # @dark@", header(asset(context, "motd/dark.png")))
             .replace(": # @light@", header(asset(context, "motd/light.png")))
             .replace("# @labels@", labels);

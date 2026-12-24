@@ -5,4 +5,5 @@
     <string name="motd_editors">Chercher un éditeur</string>
     <string name="motd_guide">Guide</string>
     <string name="motd_support">Aide Trmx</string>
+    <string name="motd_termux_guides">Vous suivez un guide Termux ?</string>
 </resources>
