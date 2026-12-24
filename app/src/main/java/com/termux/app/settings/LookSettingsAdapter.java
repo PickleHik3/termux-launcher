@@ -151,7 +151,10 @@ public final class LookSettingsAdapter implements SettingAdapter {
             return declaration.described("Terminal background " + what, background);
         }
         if (target.element == null) return declaration.described("Global " + what, how);
-        String surface = "status".equals(target.element) ? "Status bar" : capitalize(target.element);
+        // The launcher draws no status bar of its own; the ids stay for a terl.conf that names them.
+        if ("status".equals(target.element)) return declaration.described("Status bar " + what,
+            "The old status bar's " + what + ". Nothing on screen wears it.").notOffered();
+        String surface = capitalize(target.element);
         return declaration.described(surface + " " + what,
             "The " + surface.toLowerCase(Locale.ROOT) + "'s own " + what
                 + "; until you set one it follows the Global look.");

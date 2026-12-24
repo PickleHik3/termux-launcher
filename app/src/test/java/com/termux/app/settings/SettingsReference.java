@@ -30,7 +30,7 @@ final class SettingsReference {
     static final String PAGE = "Settings_Reference.md";
 
     private static final String[] SECTIONS = {"Colours and text", "Motion and battery",
-        "Status bar, dock and Home", "Keys", "Terminals, keyboard and Linux apps", "Look",
+        "Dock and Home", "Keys", "Terminals, keyboard and Linux apps", "Look",
         "Layout sizes"};
 
     private SettingsReference() {}
@@ -141,9 +141,9 @@ final class SettingsReference {
         if (id.equals("terminal.core") || id.equals("terminal.scrollback")
             || id.equals("terminal.bell") || id.startsWith("keyboard.") || id.startsWith("linux.")
             || id.startsWith("cutout.")) return "Terminals, keyboard and Linux apps";
-        if (DockLayoutSettingsAdapter.claims(id)) return "Status bar, dock and Home";
+        if (DockLayoutSettingsAdapter.claims(id)) return "Dock and Home";
         if (id.startsWith("status.") || id.startsWith("dock.") || id.startsWith("notifications.")
-            || id.startsWith("home.") || id.startsWith("drawer.")) return "Status bar, dock and Home";
+            || id.startsWith("home.") || id.startsWith("drawer.")) return "Dock and Home";
         return "Colours and text";
     }
 

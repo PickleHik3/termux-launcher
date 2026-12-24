@@ -67,7 +67,7 @@ public final class SettingDeclarations {
         .saidAs("animations are too slow", "animations are too fast", "my phone feels slow",
             "turn the animations off", "the motion makes me dizzy");
 
-    /** How a page turns on Home, between Home and the Terminal, and from window to window. */
+    /** How a page turns on Home: Slide is the one way left (#513). */
     @NonNull
     public static final SettingDeclaration PAGE_TRANSITION = SettingDeclaration.choice(
         "motion.page_transition", SettingDeclaration.Store.APP_PREFERENCES,
@@ -75,7 +75,7 @@ public final class SettingDeclarations {
         Arrays.asList("slide"),
         Arrays.asList("slide"), "slide", false,
         SettingRefresh.LISTENER).described("Page transition",
-        "How a page turns when you swipe between Home pages, the Terminal and windows.")
+        "How Home's pages turn. Slide is the only way left; an older choice is read as Slide.")
         .saidAs("swiping between pages looks odd", "change the page animation",
             "pages slide too much", "swiping between pages is laggy");
 
@@ -244,39 +244,45 @@ public final class SettingDeclarations {
         .saidAs("my battery drains too fast", "my phone feels slow").notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
-    // ---- Status bar chips ----
+    // ---- The old status bar's switches ----
+    // The launcher draws no status bar of its own; its readings are Dock items. The ids stay, so a
+    // terl.conf that names one still applies, and the Assistant offers none of them.
 
     @NonNull
     public static final SettingDeclaration STATUS_BATTERY = SettingDeclaration.bool(
         "status.battery", SettingDeclaration.Store.APP_PREFERENCES, "status_widget_battery", false,
         SettingRefresh.RESTYLE).described("Battery in the status bar",
-        "Shows the battery level in the status bar.")
+        "The old status bar's battery. It never shows: Battery is a Dock item, placed in the Dock editor.")
         .saidAs("show the battery", "I can't see my battery level", "show the battery percentage")
+        .notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
     @NonNull
     public static final SettingDeclaration STATUS_MEDIA = SettingDeclaration.bool(
         "status.media", SettingDeclaration.Store.APP_PREFERENCES, "status_widget_media", true,
         SettingRefresh.RESTYLE).described("Media in the status bar",
-        "Shows what is playing in the status bar.")
+        "The old status bar's song. It never shows: Now playing is a Dock item, placed in the Dock editor.")
         .saidAs("show what's playing", "I can't see the song", "hide the music from the status bar")
+        .notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
     @NonNull
     public static final SettingDeclaration STATUS_WEATHER = SettingDeclaration.bool(
         "status.weather", SettingDeclaration.Store.APP_PREFERENCES, "status_widget_weather", true,
         SettingRefresh.RESTYLE).described("Weather in the status bar",
-        "Shows the weather in the status bar.")
+        "The old status bar's weather. It never shows: Weather is a Dock item, placed in the Dock editor.")
         .saidAs("I want to see the weather up top", "show the weather", "hide the weather")
+        .notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
     @NonNull
     public static final SettingDeclaration STATUS_CLOCK_AM_PM = SettingDeclaration.bool(
         "status.clock_am_pm", SettingDeclaration.Store.APP_PREFERENCES, "top_pane_clock_am_pm",
-        true, SettingRefresh.RESTYLE).described("AM and PM on the clock",
-        "Shows AM or PM beside the status bar clock.")
+        true, SettingRefresh.RESTYLE).described("AM and PM on a new clock",
+        "Whether a Clock you add to Home starts on 12 hours. Each Clock has its own setting after that.")
         .saidAs("the clock should show am/pm", "I can't tell morning from evening",
             "remove am/pm from the clock")
+        .notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
     // ---- Dock, Home and notifications ----
