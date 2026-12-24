@@ -98,7 +98,6 @@ public class MiniatureShellTest {
             @Override public void warmIconPack(@NonNull String pack) { }
             @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
             @Nullable @Override public EditSession.Home home() { return null; }
-            @Override public void onWallpaperTap(@Nullable Runnable tap) { }
             @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
             @Override public void onLeft() { }
             @Nullable @Override public BottomInsetFrameLayout shell() { return shell; }
@@ -340,12 +339,12 @@ public class MiniatureShellTest {
 
     @Test public void emptyAreasSelectTheirOwnSurface() {
         openAndLayOut();
-        controller.tapEmpty(false);
+        controller.tapSurface(ThingIds.WALLPAPER);
         assertEquals(ThingIds.WALLPAPER, controller.selectedThing());
-        controller.tapEmpty(true);
+        controller.tapSurface(ThingIds.HOME);
         assertEquals(ThingIds.HOME, controller.selectedThing());
         controller.select(ThingIds.GLOBAL);
-        controller.tapEmpty(false);
+        controller.tapSurface(ThingIds.WALLPAPER);
         assertEquals("one tap, whatever was selected", ThingIds.WALLPAPER, controller.selectedThing());
         controller.leave();
     }

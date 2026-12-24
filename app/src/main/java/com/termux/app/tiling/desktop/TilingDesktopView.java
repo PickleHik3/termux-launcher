@@ -54,7 +54,6 @@ import com.termux.app.tiling.RowSwipePolicy;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingLivePolicy;
-import com.termux.app.tiling.WallpaperTap;
 import com.termux.app.tiling.PaneKind;
 import com.termux.app.tiling.PaneMarkLook;
 import com.termux.app.tiling.PaneMarkPainter;
@@ -412,11 +411,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** The gap the last quick tap landed on, for its double tap; null for none. */
     @Nullable private String mLastTapGap;
     private int mGroundColor = Color.BLACK;
-    /** Called on a tap on empty wallpaper while edit mode listens; null at rest. */
-    @Nullable private Runnable mWallpaperTap;
-    @NonNull private final WallpaperTap mTap;
-    /** Called on a tap on any pane while edit mode listens (#451); null at rest. */
-    @Nullable private Runnable mPaneTap;
     /** The pinned Floats' layer: over every page, moving only as the Workspaces leave for Home. */
     @NonNull private final FrameLayout mPinnedHost;
     @NonNull private final FloatLayer mPinned;
@@ -479,8 +473,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     public TilingDesktopView(@NonNull Context context, @NonNull Listener listener, boolean hasHome) {
         super(context);
-        mTap = new WallpaperTap(ViewConfiguration.get(context).getScaledTouchSlop(),
-            ViewConfiguration.getTapTimeout());
         mListener = listener;
         mHasHome = hasHome;
         mDensity = getResources().getDisplayMetrics().density;
@@ -1572,27 +1564,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return rects[at + 2] > rects[at] && rects[at + 3] > rects[at + 1];
     }
 
-    /**
-     * Listens for a tap on any pane (a tile, a Float or Home's Float, of any kind): while it
-     * listens a pane's body takes the tap for it and acts on nothing, so the pane under the
-     * finger neither types nor scrolls. The desktop's gestures outside a body (the border hold, the
-     * gap drag, a swipe) go on as ever; null stops.
-     */
-    public void setPaneTap(@Nullable Runnable tap) {
-        // A title bar's finger moving the screen now would lift as a tap's, and its drag never end.
-        if (tap != null && mTouchDown && (mPlaceDragging || mRowDragPage != null)) cancelChildren(null);
-        mPaneTap = tap;
-    }
-
-    /**
-     * Listens for a tap on the empty wallpaper: the air round the panes or the ground between
-     * them, never a pane or a gap. It only watches; every gesture of the desktop goes on as ever.
-     */
-    public void setWallpaperTap(@Nullable Runnable tap) {
-        mWallpaperTap = tap;
-        mTap.cancel();
-    }
-
     // ---- Workspace Trackpad mode (Trmx spec C, ADR 0046) -----------------------------------------
 
     /** The mode's cursor and hands, made when the mode first goes on. */
@@ -1821,11 +1792,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         @Override
-        public boolean panesTakeTaps() {
-            return mPaneTap != null;
-        }
-
-        @Override
         public void longPressAt(float x, float y) {
             if (mNavigating || mMotion != null || floatAt(x, y)) return;
             TilingInput.Zone zone = zoneAt(x, y);
@@ -1921,36 +1887,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
     }
 
-    private void watchForWallpaperTap(@NonNull MotionEvent ev) {
-        switch (ev.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                if (mZone.kind == TilingInput.Zone.Kind.OUTER
-                    || mZone.kind == TilingInput.Zone.Kind.CONTENT) {
-                    mTap.down(ev.getX(), ev.getY(), ev.getEventTime());
-                } else {
-                    mTap.cancel();
-                }
-                break;
-            case MotionEvent.ACTION_MOVE:
-                mTap.move(ev.getX(), ev.getY());
-                break;
-            case MotionEvent.ACTION_UP:
-                if (mTap.up(ev.getX(), ev.getY(), ev.getEventTime())) {
-                    Runnable tap = mWallpaperTap;
-                    if (tap != null) post(tap);
-                }
-                break;
-            default:
-                mTap.cancel();
-                break;
-        }
-    }
-
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
         if (mNavigating) return onNavigationTouch(ev);
-        if (mWallpaperTap != null) watchForWallpaperTap(ev);
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_MOVE:
                 if (mZone.resizes() && !mStepped) {
@@ -4957,8 +4897,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             com.termux.app.chrome.TrmxPaneGlass.Edgeless, com.termux.app.controlbar.TitleLine.Content {
         final long mPaneId;
         private final boolean mInFloat;
-        @NonNull private final WallpaperTap mBodyTap = new WallpaperTap(mTouchSlop,
-            ViewConfiguration.getLongPressTimeout());
         /**
          * The focus cue: the light beneath this pane's glass ({@link FocusRim#underLight}), in
          * {@link #mUnderColour}, handed to the glass at a cue change or a re-dress, never drawn here.
@@ -6567,22 +6505,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         public boolean onInterceptTouchEvent(MotionEvent ev) {
             // Every new gesture starts with no row swipe, whichever early return it takes below.
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) mSwipe = SWIPE_IDLE;
-            // Edit mode presses nothing: focus would move the tile under the finger before the tap is read.
-            if (!mInFloat && mPaneTap == null && ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            if (!mInFloat && ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 mListener.onPanePressed(mPaneId, ev.getDownTime());
             }
-            if (mPaneTap != null && ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                // Edit mode: the body is the card's door, not the pane's own.
-                mBodyTap.down(ev.getX(), ev.getY(), ev.getEventTime());
-                return true;
-            }
-            if (mPaneTap == null && ev.getActionMasked() == MotionEvent.ACTION_DOWN && hasTabBar()
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && hasTabBar()
                 && mTabBar.takesTouch(ev.getX(), ev.getY())) {
                 // A touch on the pill or the tab bar is theirs: a tap, a slide, a drag or a hold.
                 mTabTouch = true;
                 return true;
             }
-            return !mInFloat && mPaneTap == null && watchSwipe(ev);
+            return !mInFloat && watchSwipe(ev);
         }
 
         // ---- the row swipe (spec terl-tiling-rework decision 5) ----
@@ -6738,29 +6670,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Override
         public boolean onTouchEvent(MotionEvent ev) {
             if (onSwipeTouch(ev)) return true;
-            if (mTabTouch && mPaneTap == null && mTabBar != null) {
+            if (mTabTouch && mTabBar != null) {
                 int action = ev.getActionMasked();
                 if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mTabTouch = false;
                 return mTabBar.onTouch(ev);
             }
-            if (mPaneTap == null) return super.onTouchEvent(ev);
-            switch (ev.getActionMasked()) {
-                case MotionEvent.ACTION_MOVE:
-                    mBodyTap.move(ev.getX(), ev.getY());
-                    break;
-                case MotionEvent.ACTION_UP:
-                    if (mBodyTap.up(ev.getX(), ev.getY(), ev.getEventTime())) {
-                        Runnable tap = mPaneTap;
-                        if (tap != null) post(tap);
-                    }
-                    break;
-                case MotionEvent.ACTION_DOWN:
-                    break;
-                default:
-                    mBodyTap.cancel();
-                    break;
-            }
-            return true;
+            return super.onTouchEvent(ev);
         }
 
         @NonNull @Override public FrameLayout paneFrame() {
@@ -6994,10 +6909,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 return true;
             }
         }
-
-        /** Edit mode: a tap anywhere on the Float, strip and edges included, opens the card. */
-        @NonNull private final WallpaperTap mEditTap = new WallpaperTap(mTouchSlop,
-            ViewConfiguration.getLongPressTimeout());
 
         private static final int DRAG_NONE = 0;
         private static final int DRAG_MOVE = 1;
@@ -7337,14 +7248,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         @Override
         public boolean onInterceptTouchEvent(MotionEvent ev) {
-            if (mPaneTap != null) {
-                // Edit mode: the strip, edges and corner open the card too; nothing moves or sizes.
-                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                    mEditTap.down(ev.getX(), ev.getY(), ev.getEventTime());
-                    getParent().requestDisallowInterceptTouchEvent(true);
-                }
-                return true;
-            }
             if (ev.getActionMasked() != MotionEvent.ACTION_DOWN) return mDrag != DRAG_NONE;
             mListener.onPanePressed(mPaneId, ev.getDownTime());
             mDrag = dragAt(ev.getX(), ev.getY());
@@ -7398,25 +7301,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @SuppressLint("ClickableViewAccessibility")
         @Override
         public boolean onTouchEvent(MotionEvent ev) {
-            if (mPaneTap != null) {
-                switch (ev.getActionMasked()) {
-                    case MotionEvent.ACTION_MOVE:
-                        mEditTap.move(ev.getX(), ev.getY());
-                        break;
-                    case MotionEvent.ACTION_UP:
-                        if (mEditTap.up(ev.getX(), ev.getY(), ev.getEventTime())) {
-                            Runnable tap = mPaneTap;
-                            if (tap != null) post(tap);
-                        }
-                        break;
-                    case MotionEvent.ACTION_DOWN:
-                        break;
-                    default:
-                        mEditTap.cancel();
-                        break;
-                }
-                return true;
-            }
             // A press on the body that no content took is still the Float's: nothing under it sees it.
             if (mDrag == DRAG_NONE) return true;
             switch (ev.getActionMasked()) {

@@ -158,9 +158,6 @@ public final class EditSession {
         /** Moves the letters (bare, no glass) and has Home follow at once. */
         void setAzEdge(@NonNull String edge);
 
-        /** Calls {@code tap} when a finger taps empty Home (not a drag, not an icon or widget); null stops. */
-        void onEmptyTap(@Nullable Runnable tap);
-
         /** Switches Use Trmx as back to Home screen; Home comes back at once. */
         void change();
     }

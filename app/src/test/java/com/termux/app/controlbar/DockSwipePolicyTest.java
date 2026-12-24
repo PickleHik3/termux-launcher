@@ -15,7 +15,7 @@ public class DockSwipePolicyTest {
     private static final Dir[] FOUR = {Dir.UP, Dir.DOWN, Dir.LEFT, Dir.RIGHT};
 
     private static Answer on(Start start, boolean ownUp, boolean paged, Dir way) {
-        return DockSwipePolicy.decide(true, false, start, ownUp, paged, DockSwipePolicy.sideways(way), way);
+        return DockSwipePolicy.decide(true, start, ownUp, paged, DockSwipePolicy.sideways(way), way);
     }
 
     @Test
@@ -23,17 +23,7 @@ public class DockSwipePolicyTest {
         for (Start start : Start.values()) {
             for (Dir way : FOUR) {
                 assertEquals(start + " " + way, Answer.TODAY,
-                    DockSwipePolicy.decide(false, false, start, true, false, false, way));
-            }
-        }
-    }
-
-    @Test
-    public void editModeNeverNavigates() {
-        for (Start start : Start.values()) {
-            for (Dir way : FOUR) {
-                assertEquals(start + " " + way, Answer.TODAY,
-                    DockSwipePolicy.decide(true, true, start, false, false, false, way));
+                    DockSwipePolicy.decide(false, start, true, false, false, way));
             }
         }
     }
@@ -55,8 +45,8 @@ public class DockSwipePolicyTest {
 
     @Test
     public void theMarksKeepTheSwipeAlongThemAndLetTheOneAcrossMove() {
-        assertEquals(Answer.TODAY, DockSwipePolicy.decide(true, false, Start.MARKS, false, false, true, Dir.LEFT));
-        assertEquals(Answer.NAVIGATE, DockSwipePolicy.decide(true, false, Start.MARKS, false, false, false, Dir.UP));
+        assertEquals(Answer.TODAY, DockSwipePolicy.decide(true, Start.MARKS, false, false, true, Dir.LEFT));
+        assertEquals(Answer.NAVIGATE, DockSwipePolicy.decide(true, Start.MARKS, false, false, false, Dir.UP));
     }
 
     @Test

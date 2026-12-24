@@ -94,7 +94,6 @@ public class MiniatureLandscapeSheetTest {
             @Override public void warmIconPack(@NonNull String pack) { }
             @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
             @Nullable @Override public EditSession.Home home() { return null; }
-            @Override public void onWallpaperTap(@Nullable Runnable tap) { }
             @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
             @Override public void onLeft() { }
             @Nullable @Override public BottomInsetFrameLayout shell() { return shell; }

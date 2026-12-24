@@ -119,13 +119,6 @@ public final class EditModeController {
         EditSession.Home home();
 
         /**
-         * Calls {@code tap} when a finger taps empty Workspaces' air (not a drag, not a pane); null
-         * stops. A tap on empty Home is {@link EditSession.Home#onEmptyTap}.
-         * The desktop's own gestures are never held up by it.
-         */
-        void onWallpaperTap(@Nullable Runnable tap);
-
-        /**
          * What the launcher measures behind the keyboard now (the ink and the faces it stands on),
          * or null when nothing is measured. Cheap: arithmetic on the sample it already holds.
          */
@@ -158,12 +151,6 @@ public final class EditModeController {
 
         /** Puts a bar {@link #raiseBar} brought up back out of sight. */
         void lowerBar();
-
-        /**
-         * Calls {@code tap} when a finger taps the bar (the bar answers nothing else while edit
-         * mode is open); null stops.
-         */
-        void onBarTap(@Nullable Runnable tap);
 
         /** Calls {@code moved} after each write of the bar's translation; null stops. */
         default void onBarDrawnMoved(@Nullable Runnable moved) {
@@ -202,12 +189,6 @@ public final class EditModeController {
         /** The pane gap, rim colour, unfocused dim and the terminals' text look, or null when they cannot change here. */
         @Nullable
         EditSession.Keyed panes();
-
-        /**
-         * Calls {@code tap} when a finger taps any pane (its body acts on nothing meanwhile);
-         * null stops.
-         */
-        void onPaneTap(@Nullable Runnable tap);
 
         /** The font families already installed, as {id, name} pairs; none when there are none. */
         @NonNull
@@ -1248,12 +1229,7 @@ public final class EditModeController {
             mStrip.syncLook();
         }
         mHost.looks().removeListener(mLookListener);
-        mHost.onWallpaperTap(null);
-        EditSession.Home home = mHost.home();
-        if (home != null) home.onEmptyTap(null);
-        if (mHost instanceof BarHost) ((BarHost) mHost).onBarTap(null);
         if (mHost instanceof BarHost) ((BarHost) mHost).onBarDrawnMoved(null);
-        if (mHost instanceof PanesHost) ((PanesHost) mHost).onPaneTap(null);
         FrameLayout overlay = mOverlay;
         if (overlay != null) overlay.removeCallbacks(mOutlinesAgain);
         mOutlinesPosted = false;
@@ -1636,21 +1612,8 @@ public final class EditModeController {
         ViewCompat.requestApplyInsets(overlay);
         look().syncAll();
         mHost.looks().addListener(mLookListener);
-        // Taps the desktop itself reports, for a host with no miniature (on one, miniatureTapped
-        // hears them all): empty space selects its surface, the Dock and a pane select their things.
-        mHost.onWallpaperTap(() -> tapSurface(ThingIds.WALLPAPER));
-        EditSession.Home home = mHost.home();
-        if (home != null) home.onEmptyTap(() -> tapSurface(ThingIds.HOME));
-        // A tap on the bar selects the Dock; the bar answers nothing else meanwhile.
-        if (mHost instanceof BarHost && barSettings() != null) {
-            ((BarHost) mHost).onBarTap(() -> tapSurface(ThingIds.DOCK));
-        }
         // The outlines follow the bar wherever its translation is written (a ride, the lift).
         if (mHost instanceof BarHost) ((BarHost) mHost).onBarDrawnMoved(this::postOutlines);
-        // A tap on any pane selects the Workspace; a pane's body acts on nothing meanwhile.
-        if (mHost instanceof PanesHost && paneSettings() != null) {
-            ((PanesHost) mHost).onPaneTap(() -> tapSurface(ThingIds.WORKSPACE));
-        }
         mJournal.joining(() -> {
             for (ThingProvider provider : mThings.providers()) {
                 provider.attach(mJournal);
@@ -3258,16 +3221,11 @@ public final class EditModeController {
     }
 
     /** A tap on a surface selects it, in one tap whatever was selected. */
-    private void tapSurface(@NonNull String thing) {
+    @androidx.annotation.VisibleForTesting
+    void tapSurface(@NonNull String thing) {
         if (!isOpen()) return;
         if (mListShown) hideList();
         selectThing(thing, false, false);
-    }
-
-    /** The host's empty-space taps, for a test: bare Home ({@code home}) or bare wallpaper. */
-    @androidx.annotation.VisibleForTesting
-    void tapEmpty(boolean home) {
-        tapSurface(home ? ThingIds.HOME : ThingIds.WALLPAPER);
     }
 
     /**

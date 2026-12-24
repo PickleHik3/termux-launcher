@@ -658,6 +658,21 @@ public class ControlBarGridBlocksTest {
         assertEquals(Collections.singletonList("app 0"), heard);
     }
 
+    /** An icon dragged on edit mode's miniature passes over the Dock and is not dropped into it. */
+    @Test public void theDeckTakesNoIconWhileItIsEdited() {
+        activity.setContentView(view, new android.view.ViewGroup.LayoutParams(WIDTH, 200));
+        pins(3);
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(row(DockRow.Show.ALWAYS, blk(DockBlock.PINNED_APPS, 0, 5), key("esc", 5)));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(1, 0));
+        assertTrue(view.deckTakes());
+
+        view.setEditing(true);
+        assertFalse(view.deckTakes());
+        view.setEditing(false);
+        assertTrue(view.deckTakes());
+    }
+
     @Test public void narrowDeckRejectsDropsOverAdjacentCells() {
         activity.setContentView(view, new android.view.ViewGroup.LayoutParams(WIDTH, 200));
         pins(3);

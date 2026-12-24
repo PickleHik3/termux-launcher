@@ -122,16 +122,13 @@ public class EditSliderSettleTest {
         @Override public void warmIconPack(@NonNull String pack) { }
         @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
         @Nullable @Override public EditSession.Home home() { return null; }
-        @Override public void onWallpaperTap(@Nullable Runnable tap) { }
         @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
         @Override public void onLeft() { }
         @Nullable @Override public EditSession.Bar bar() { return null; }
         @Nullable @Override public View barView() { return null; }
         @Override public boolean raiseBar() { return false; }
         @Override public void lowerBar() { }
-        @Override public void onBarTap(@Nullable Runnable tap) { }
         @Nullable @Override public EditSession.Keyed panes() { return panes; }
-        @Override public void onPaneTap(@Nullable Runnable tap) { }
         @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
         @Override public void openFonts() { }
         @Nullable @Override public Bitmap wallpaperFrame() { return frame; }

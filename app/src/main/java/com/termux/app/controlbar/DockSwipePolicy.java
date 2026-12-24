@@ -91,7 +91,6 @@ public final class DockSwipePolicy {
      * What a swipe going {@code way} does.
      *
      * @param on         the setting
-     * @param editing    edit mode is open
      * @param start      where the finger went down
      * @param ownSwipeUp what it went down on has a swipe-up of its own now: an app's quick reply, a
      *                   key's secondary action, Search's A-Z rail
@@ -99,9 +98,9 @@ public final class DockSwipePolicy {
      * @param alongMarks {@code way} runs along the window marks' strip
      */
     @NonNull
-    static Answer decide(boolean on, boolean editing, @NonNull Start start, boolean ownSwipeUp,
+    static Answer decide(boolean on, @NonNull Start start, boolean ownSwipeUp,
                          boolean pagedRow, boolean alongMarks, @NonNull JoystickSteps.Dir way) {
-        if (!on || editing || way == JoystickSteps.Dir.NONE || start == Start.OWN_TOUCH) return Answer.TODAY;
+        if (!on || way == JoystickSteps.Dir.NONE || start == Start.OWN_TOUCH) return Answer.TODAY;
         if (start == Start.MARKS && alongMarks) return Answer.TODAY;
         if (way == JoystickSteps.Dir.UP && ownSwipeUp) return Answer.KEY_SWIPE;
         return pagedRow && sideways(way) ? Answer.TODAY : Answer.NAVIGATE;

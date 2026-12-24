@@ -13872,6 +13872,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (held) endFindAtOnce();
             // A Linux window promoted to its own surface would not scale with the miniature.
             if (mLinuxWindows != null) mLinuxWindows.holdInViews(held);
+            // An icon dragged on the miniature is not dropped on the Dock.
+            if (mControlBar != null) mControlBar.setEditing(held);
             // Every blur level the person tries while choosing a Look stays until they leave.
             if (mChrome != null) mChrome.blurCache().holdLevels("edit-mode", held);
             // Edit mode stands in its own layer, which the cursor's count does not watch: counted
@@ -14041,14 +14043,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mPreferences == null ? null : mEditModePanes;
         }
 
-        @Override public void onPaneTap(@Nullable Runnable tap) {
-            com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
-            if (desktop != null && desktop.view() instanceof
-                    com.termux.app.tiling.desktop.TilingDesktopView) {
-                ((com.termux.app.tiling.desktop.TilingDesktopView) desktop.view()).setPaneTap(tap);
-            }
-        }
-
         @NonNull @Override public java.util.List<String[]> installedFonts() {
             java.util.List<String[]> out = new java.util.ArrayList<>();
             try {
@@ -14097,10 +14091,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void lowerBar() {
             if (mControlBar != null) mControlBar.lower();
-        }
-
-        @Override public void onBarTap(@Nullable Runnable tap) {
-            if (mControlBar != null) mControlBar.setEditTap(tap);
         }
 
         // Home's A–Z letters as they stand (a column on the left or right keeps the cards clear).
@@ -14162,15 +14152,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable @Override public com.termux.app.editmode.EditSession.Home home() {
             return mPreferences == null ? null : mEditModeHome;
-        }
-
-        @Override public void onWallpaperTap(@Nullable Runnable tap) {
-            com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
-            if (desktop != null && desktop.view() instanceof
-                    com.termux.app.tiling.desktop.TilingDesktopView) {
-                ((com.termux.app.tiling.desktop.TilingDesktopView) desktop.view())
-                    .setWallpaperTap(tap);
-            }
         }
 
         @Nullable @Override public com.termux.app.editmode.LegibilityMeter.Reading legibility() {
@@ -14978,10 +14959,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     Logger.logWarn(LOG_TAG, "The A-Z strip could not move: " + refused);
                     return;
                 }
-            }
-
-            @Override public void onEmptyTap(@Nullable Runnable tap) {
-                if (mWidgetPaneController != null) mWidgetPaneController.setEmptyTap(tap);
             }
 
             @Override public void change() {

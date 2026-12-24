@@ -178,9 +178,6 @@ public abstract class SweepBase {
         public final TrmxLookStore looks = new StoredTrmxLookStore(new MemoryLookStore());
         /** The place in front: 0 is Home, a Workspace's number from 1. */
         public int front;
-        @Nullable Runnable paneTap;
-        @Nullable Runnable barTap;
-        @Nullable Runnable wallpaperTap;
         Bitmap frame = Bitmap.createBitmap(90, 180, Bitmap.Config.ARGB_8888);
         public final List<String> opened = new ArrayList<>();
         final Map<String, Object> keyedOthers = new HashMap<>();
@@ -324,7 +321,6 @@ public abstract class SweepBase {
                 @Override public void setNumerals(@NonNull String face) { numerals = face; }
                 @NonNull @Override public String azEdge() { return azEdge; }
                 @Override public void setAzEdge(@NonNull String edge) { azEdge = edge; }
-                @Override public void onEmptyTap(@Nullable Runnable tap) { }
                 @Override public void change() { }
             };
             bar = new EditSession.Bar() {
@@ -376,7 +372,6 @@ public abstract class SweepBase {
         @Override public void warmIconPack(@NonNull String pack) { }
         @Nullable @Override public EditSession.Wallpaper wallpaper() { return wallpaper; }
         @Nullable @Override public EditSession.Home home() { return home; }
-        @Override public void onWallpaperTap(@Nullable Runnable tap) { wallpaperTap = tap; }
         @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
         @Override public void onLeft() { }
         // BarHost
@@ -384,10 +379,8 @@ public abstract class SweepBase {
         @Nullable @Override public View barView() { return null; }
         @Override public boolean raiseBar() { return false; }
         @Override public void lowerBar() { }
-        @Override public void onBarTap(@Nullable Runnable tap) { barTap = tap; }
         // PanesHost
         @Nullable @Override public EditSession.Keyed panes() { return keyed; }
-        @Override public void onPaneTap(@Nullable Runnable tap) { paneTap = tap; }
         @NonNull @Override public List<String[]> installedFonts() {
             List<String[]> fonts = new ArrayList<>();
             fonts.add(new String[] {"jetbrains", "JetBrains Mono"});

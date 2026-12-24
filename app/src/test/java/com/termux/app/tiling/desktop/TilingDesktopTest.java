@@ -7651,31 +7651,6 @@ public class TilingDesktopTest {
         assertEquals(View.INVISIBLE, view.getVisibility());
     }
 
-    /** Panes that turn to taps (edit mode) under a title bar's swipe end it: the Dock can move the screen again. */
-    @Test public void aTitleBarsSwipeEndsWhenThePanesTurnToTaps() {
-        TilingDesktop desktop = start();
-        desktop.setTitleBarSwipes(true);
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_WINDOW);
-        idle();
-        TilingDesktopView.PaneFrame frame = frame(desktop, desktop.stack().focusedPaneId());
-        TitleBar.Box pill = frame.mTabBar.pillBox();
-        int[] at = inRoot(frame);
-        float x = at[0] + pill.centerX();
-        float y = at[1] + pill.centerY();
-        long now = SystemClock.uptimeMillis();
-        touch(MotionEvent.ACTION_DOWN, now, now, x, y);
-        touch(MotionEvent.ACTION_MOVE, now, now + 16, x, y + 120f);
-        assertFalse("the title bar's finger has the screen", desktop.screenDrag().begin(false, 1));
-
-        view(desktop).setPaneTap(() -> { });
-        touch(MotionEvent.ACTION_UP, now, now + 60, x, y + 120f);
-        idle();
-
-        assertTrue(desktop.screenDrag().begin(false, 1));
-        desktop.screenDrag().cancel();
-    }
-
     /** Sideways is the next window, never a pane beside the one in front. */
     @Test public void aSidewaysDragGoesToTheNextWindow() {
         TilingDesktop desktop = start();
