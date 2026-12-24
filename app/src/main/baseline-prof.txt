@@ -1,0 +1,5 @@
+# What Android compiles as the app is installed (app/build.gradle, EmbedArtProfile): all of our own
+# code, so nothing here goes stale. Classes are left out on purpose: naming them would also build an
+# image of them that every start keeps in memory.
+HSPLcom/termux/**->**(**)**
+HSPLjuloo/keyboard2/**->**(**)**

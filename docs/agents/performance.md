@@ -76,6 +76,13 @@ measuring on pong; AGENTS.md's rule on touching a real phone applies.
    `TermuxActivity.hotView`, never by walking the tree. Get ready on the press only what cannot be seen and
    costs nothing to drop (Overview's cards, the drawer's list). The keyboard's move was tried and taken out
    (2026-12-24): its first frame folds panes and swaps the Dock's rows, and that swap cancels the very press.
+10. **The first use after an update is a run of its own.** Android runs an updated app uncompiled until it
+   optimises its apps, overnight on the charger. Android 14 and later compile a release build as it is
+   installed, from the profile it carries (`app/src/main/baseline-prof.txt`, `EmbedArtProfile` in
+   `app/build.gradle`): `dumpsys package <pkg> | grep status=` says `speed-profile`, or `verify` for
+   nothing compiled. A staging or debug build is never compiled, not even by `cmd package compile`, so its
+   times compare only with another such build's. Measure a release build as it was installed, and again
+   after `cmd package compile -m speed -f <pkg>`.
 
 ## Baselines on pong
 
@@ -96,6 +103,7 @@ measuring on pong; AGENTS.md's rule on touching a real phone applies.
 | Glass panels, guard scenarios (`gfxbench-palette.steps`, `gfxbench-drawer.steps`, 3 cycles, keyboard up) | palette 10.3% janky before the Snapshot kind, 5.9% after; terminal sheet 8.3% to 5.4%; drawer 12.4% to 6.4% | `scripts/perf-scenarios/gfxbench.sh`, `+dev.05dbf9eac` and `+dev.3b931802d`, 2026-11-03; `project-docs/active/live-glass-2026-11-03.md` | `scripts/perf-scenarios/gfxbench.sh pong scripts/perf-scenarios/gfxbench-palette.steps 3`; a `trav` spike during motion is a capture |
 | Sliding between places | median 15–16 ms; worst page-change frame 47 ms | `707920f71`, `c6223ec76` | perfetto, `Wall.*` trace sections |
 | GPU work per frame, millions of cycles (90 Hz, release, mean of a gesture) | Overview opening 3.4–4.0 (11.9 before 2026-12-24), closing 4.7–5.2 (8.7); moving between Workspaces 2.5–2.7 (3.6); drawer opening 1.8–2.4 (2.8); keyboard up 2.7–3.3 (4.7) and down 3.3 (5.3) | release builds compiled `-m speed`, a warm run after a warm-up, 2026-12-24 | rule 7; compare runs of one session only |
+| First use of everything after an update (moving, splitting, Overview, drawer, palette; release) | 128 dropped frames, none over 50 ms, the longest 44 ms (191, 10 and 139 ms before the app carried a profile) | installed the ordinary way, 90 Hz, 2026-12-24 | rule 10; perfetto, one gesture round straight after the install |
 | Pre-roll and settle frames | 30–77 ms now. Target: none above 16.7 ms | `project-docs/active/fancier-glass/SPEC.md` | perfetto |
 | Cold start | 1.33–1.54 s from force-stop to first frame, relaunched as home (about 2 s of main thread in an older trace) | `scripts/perf-baseline.sh start`, 1.1.0-pre.1, 2026-10-12 | logcat `Displayed` after `am force-stop`, three runs |
 | Release APK, universal | about 100 MB | same | file size |
