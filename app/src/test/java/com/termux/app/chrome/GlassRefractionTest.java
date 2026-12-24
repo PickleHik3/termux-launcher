@@ -170,8 +170,7 @@ public class GlassRefractionTest {
             "uFrameScale", "uFrameOffset", "uLocalX", "uLocalY", "uLocalW", "uRectMin", "uRectMax",
             "uRadius", "uDepth", "uDisp", "uDensity",
             "uSharpEdge", "uFaceClarity", "uTouchActive", "uTouch", "uTouchRadius",
-            "uTouchLens", "uPose", "uPoseLight", "uPoseHalf", "uGlint", "uSoftRim", "uShelf",
-            "uBead", "uBeadXA", "uBeadXB", "uBeadXC", "uBeadCap", "uConcave", "uShine", "uEnvHold",
+            "uTouchLens", "uPose", "uPoseLight", "uPoseHalf", "uGlint", "uConcave", "uShine", "uEnvHold",
         };
         for (String name : written) {
             assertTrue(name + " is declared",
@@ -247,7 +246,7 @@ public class GlassRefractionTest {
         }
         // The program skips every lens term on the face and samples exactly fragCoord there.
         String agsl = GlassRefraction.AGSL;
-        assertTrue(agsl.contains("    if (inside < reach && uDepth > 0.0) {\n"));
+        assertTrue(agsl.contains("    if (inside < w && uDepth > 0.0) {\n"));
         assertTrue(agsl.contains("    float shiftG = 0.0;\n"));
         assertTrue(agsl.contains("float2 sampleCoord = fragCoord - nb * shiftG;"));
     }
@@ -274,18 +273,18 @@ public class GlassRefractionTest {
         // middle line, at the outline, and the profile only shortens that inward.
         GlassSlab slab = GlassSlab.DEFAULT;
         float half = 30f;
-        float w = GlassRefraction.lensZonePx(slab, half, DENSITY, 1f, 0f, 0f, 0f);
-        float t = GlassRefraction.lensThicknessPx(slab, 60f * DENSITY, half, DENSITY, 1f, 0f);
+        float w = GlassRefraction.lensZonePx(slab, half, DENSITY, 1f);
+        float t = GlassRefraction.lensThicknessPx(slab, 60f * DENSITY, half, DENSITY, 1f);
         for (int i = 0; i <= 60; i++) {
             float inside = i * 0.5f;
             float shift = slab.shiftPx(inside, w, t);
             assertTrue("at " + inside + ": " + shift, shift <= half + 1e-3f);
         }
         assertTrue(GlassRefraction.AGSL.contains(
-            "        float slabT = min(uDepth * sizeK * sizeShare * thick, hs * kSlabHold);\n"));
+            "        float slabT = min(uDepth * sizeK * sizeShare, hs * kSlabHold);\n"));
         // A large surface is not held.
         assertEquals(60f * DENSITY, GlassRefraction.lensThicknessPx(slab, 60f * DENSITY,
-            1000f * DENSITY, DENSITY, 1f, 0f), 1e-3f);
+            1000f * DENSITY, DENSITY, 1f), 1e-3f);
     }
 
     @Test
@@ -398,13 +397,8 @@ public class GlassRefractionTest {
                     + radius + 2f * DENSITY - 1e-3f);
             }
         }
-        // The rim's reach is the line's or the shelf lip's, at every density, and never short of
-        // the tilted face's ease.
+        // The rim's reach is the line's at every density, and never short of the tilted face's ease.
         for (float density : new float[] {0.4f, 1f, DENSITY, 4f}) {
-            assertEquals(Math.max(Math.max(GlassRefraction.Look.rimWidthPx(density),
-                    GlassRim.DEFAULT.reachPx(density)),
-                    GlassRefraction.shelfLipReachDp(GlassRim.DEFAULT) * density),
-                GlassRefraction.Look.rimReachPx(density), 1e-4f);
             assertTrue(GlassRefraction.Look.rimReachPx(density) >= GlassRim.DEFAULT.reachPx(density));
             assertTrue(GlassRefraction.Look.rimReachPx(density)
                 >= GlassRefraction.Look.rimWidthPx(density));
@@ -413,21 +407,20 @@ public class GlassRefractionTest {
 
     @Test
     public void theShippedLooksSeamsClearTheWholeLensZone() {
-        // Every look's seam sits past the largest lens zone any surface takes (a whole shelf's),
-        // the corner and a little to spare; the Depth no longer moves it, as nothing bends past
-        // the zone.
+        // Every look's seam sits past the lens zone with a third of it to spare, the corner and two
+        // dp more; the Depth no longer moves it, as nothing bends past the zone.
         GlassSlab slab = GlassSlab.DEFAULT;
         GlassRefraction.Look[] shipped = {GlassRefraction.Look.DEFAULT,
             new GlassRefraction.Look(27, 18, 10), new GlassRefraction.Look(24, 16, 10),
             new GlassRefraction.Look(21, 14, 10)};
         for (GlassRefraction.Look look : shipped) {
-            float zone = slab.lensPx(DENSITY) * (1f + GlassRefraction.SHELF_THICKEN);
+            float zone = slab.lensPx(DENSITY) * 1.35f;
             assertEquals(look.toString(), zone + 40f + 2f * DENSITY,
                 GlassRefraction.seamReachPx(look, DENSITY, 40f), 1e-3f);
         }
         // Clear's size lens grows the zone, and the seam with it.
         GlassRefraction.Look clear = new GlassRefraction.Look(27, 18, 10).withFaceTerms(100, 100, 100);
-        assertEquals(slab.lensPx(DENSITY) * GlassRefraction.Look.SIZE_MAX * (1f + GlassRefraction.SHELF_THICKEN)
+        assertEquals(slab.lensPx(DENSITY) * GlassRefraction.Look.SIZE_MAX * 1.35f
             + 2f * DENSITY, GlassRefraction.seamReachPx(clear, DENSITY, 0f), 1e-3f);
     }
 
@@ -482,7 +475,7 @@ public class GlassRefractionTest {
             (color & 0xff) / 255f};
     }
 
-    // ------------------------------------------------------------ the dock surface's glass
+    // ------------------------------------------------------------ the fold at the edge
 
     /** How far in from the outline the default slab's mirrored fold may reach, dp. */
     private static final float FOLD_REACH_DP = 3f;
@@ -491,62 +484,22 @@ public class GlassRefractionTest {
     public void theSlabFoldsThePictureOnlyInItsOuterThreeDpAtTheDefaultDepth() {
         // The sample's depth is inside + shift. A thick slab's edge stands up and mirrors what is
         // just inside it across its outermost px. With the deep lens the developer picked on pong
-        // (2026-11-23: 32 dp, index 1.7) that fold reaches about 2 dp at rest and 2.6 dp under the
-        // whole shelf at the default Depth, past the rim line: accepted as part of that look. It
-        // stays inside the outer 3 dp on the narrow zone and the dock's soft band alike; from
+        // (2026-11-23: 32 dp, index 1.7) that fold reaches about 2 dp at the default Depth,
+        // past the rim line: accepted as part of that look. It stays inside the outer 3 dp; from
         // there in, walking in by a px never walks the sample back. A deeper Depth widens it.
         GlassSlab slab = GlassSlab.DEFAULT;
-        float softPx = GlassRefraction.SOFT_RIM_DP * DENSITY;
         float half = 200f * DENSITY;
         float foldReach = FOLD_REACH_DP * DENSITY;
-        for (float soft : new float[] {0f, softPx}) {
-            for (float lower : new float[] {0f, 0.5f, 1f}) {
-                float w = GlassRefraction.lensZonePx(slab, half, DENSITY, 1f, soft, 0f, lower);
-                for (int depthDp : new int[] {0, 9}) {
-                    float t = GlassRefraction.lensThicknessPx(slab, depthDp * DENSITY, half, DENSITY, 1f, lower);
-                    float previous = -1f;
-                    for (float in = foldReach; in < 2f * w; in += 0.25f) {
-                        float depth = in + slab.shiftPx(in, w, t);
-                        assertTrue(depthDp + "dp soft " + soft + " lower " + lower + " at " + in,
-                            depth > previous);
-                        previous = depth;
-                    }
-                }
+        float w = GlassRefraction.lensZonePx(slab, half, DENSITY, 1f);
+        for (int depthDp : new int[] {0, 9}) {
+            float t = GlassRefraction.lensThicknessPx(slab, depthDp * DENSITY, half, DENSITY, 1f);
+            float previous = -1f;
+            for (float in = foldReach; in < 2f * w; in += 0.25f) {
+                float depth = in + slab.shiftPx(in, w, t);
+                assertTrue(depthDp + "dp at " + in, depth > previous);
+                previous = depth;
             }
         }
-    }
-
-    @Test
-    public void theSoftBandNeverNarrowsTheZoneAndTheShelfThickensTheLowerEdge() {
-        GlassSlab slab = GlassSlab.DEFAULT;
-        float softPx = GlassRefraction.SOFT_RIM_DP * DENSITY;
-        float half = 200f * DENSITY;
-        float depth = 9f * DENSITY;
-        float w = GlassRefraction.lensZonePx(slab, half, DENSITY, 1f, softPx, 0f, 0f);
-        float t = GlassRefraction.lensThicknessPx(slab, depth, half, DENSITY, 1f, 0f);
-        // The lens (32 dp) is now wider than the soft band (24 dp): the zone is the lens's.
-        assertEquals(slab.lensPx(DENSITY), w, 1e-3f);
-        assertTrue(w >= softPx);
-        assertTrue(slab.shiftPx(softPx * 0.5f, w, t) > 0f);
-        assertEquals(0f, slab.shiftPx(w, w, t), 0f);
-        // The lower edge is the thicker one under the shelf.
-        float wl = GlassRefraction.lensZonePx(slab, half, DENSITY, 1f, softPx, 0f, 1f);
-        float tl = GlassRefraction.lensThicknessPx(slab, depth, half, DENSITY, 1f, 1f);
-        assertTrue(slab.shiftPx(w * 0.6f, wl, tl) > slab.shiftPx(w * 0.6f, w, t));
-    }
-
-    @Test
-    public void theLipLightsOnlyTheLowerEdge() {
-        assertEquals(0f, GlassRefraction.shelfLipK(-1f, 0f, DENSITY, 1f), 0f);
-        assertEquals(0f, GlassRefraction.shelfLipK(0f, 0f, DENSITY, 1f), 0f);
-        assertEquals(0f, GlassRefraction.shelfLipK(1f, 0f, DENSITY, 0f), 0f);
-        float lip = GlassRefraction.shelfLipK(1f, 0f, DENSITY, 1f);
-        assertEquals(GlassRefraction.SHELF_LIP, lip, 1e-6f);
-        assertTrue(GlassRefraction.shelfLipK(1f, 3f * DENSITY, DENSITY, 1f) < lip * 0.5f);
-        // Nothing past its reach is worth an 8-bit step of the rim's white.
-        float reach = GlassRefraction.shelfLipReachDp(GlassRim.DEFAULT) * DENSITY;
-        assertTrue(GlassRefraction.shelfLipK(1f, reach, DENSITY, 1f) * GlassRim.DEFAULT.spec
-            <= 1f / 255f + 1e-5f);
     }
 
     @Test
@@ -798,28 +751,14 @@ public class GlassRefractionTest {
         // The tone comes after the picture is chosen and before the light.
         int mix = agsl.indexOf("col = mix(col, sharp.eval(f), half(clarityK));");
         int tone = agsl.indexOf("if (dimK > 0.0) {");
-        int light = agsl.indexOf("if ((inside < lineReach || shelfW > 0.0 || slope > 0.0 || turned) && col.a > 0.0) {");
+        int light = agsl.indexOf("if ((inside < lineReach || slope > 0.0 || turned) && col.a > 0.0) {");
         assertTrue(mix > 0 && tone > mix && light > tone);
         assertEquals(GlassRefraction.Look.DIM_MAX + "",
             agsl.split("const float kDimMax = ")[1].split(";")[0]);
         assertEquals(GlassRefraction.Look.SIZE_MAX + "",
             agsl.split("const float kSizeMax = ")[1].split(";")[0]);
-        // No raw uDepth or uSoftRim in the lens's arithmetic: it takes the scaled ones.
+        // No raw uDepth in the lens's arithmetic: it takes the scaled ones.
         assertTrue(agsl.contains("uDepth * sizeK"));
-        assertTrue(agsl.contains("float sSoft = uSoftRim * sizeK;"));
-    }
-
-    @Test
-    public void theDockSurfaceTermsAreGatedSoEveryOtherSurfaceIsUnchanged() {
-        String agsl = GlassRefraction.AGSL;
-        assertTrue(agsl.contains("    if (uSoftRim > 0.0) {\n"));
-        assertTrue(agsl.contains("    if (uShelf > 0.0 && n.y > 0.0 && inside < kShelfLipReachDp * uDensity) {\n"));
-        // The slab's own zone is the first word; the soft band widens it only behind its gate.
-        int zone = agsl.indexOf("    float w = lensMax * sizeShare * sizeK;\n");
-        int soft = agsl.indexOf("if (uSoftRim > 0.0) {");
-        assertTrue(zone > 0 && soft > zone);
-        assertTrue(agsl.contains(
-            "        w = beads ? min(max(sSoft, w), kBeadBandShare * cr) : max(w, sSoft);\n"));
     }
 
     @Test
@@ -837,7 +776,6 @@ public class GlassRefractionTest {
         assertConst("kRimDarkAll", rim.darkAll);
         assertConst("kRimMinLinePx", GlassRim.MIN_LINE_PX);
         assertConst("kRimMinSoftPx", GlassRim.MIN_SOFT_PX);
-        assertConst("kShelfLipReachDp", GlassRefraction.shelfLipReachDp(rim));
         assertConst("kKeyExp", GlassRefraction.Look.KEY_EXPONENT);
         assertConst("kTouchRim", GlassRefraction.TOUCH_RIM);
         assertTrue(agsl.contains("const float2 kKeyLight = float2("
@@ -846,13 +784,13 @@ public class GlassRefractionTest {
         assertEquals("the key light is a unit vector", 1f, length, 1e-3f);
         assertTrue("up and to the left", GlassRefraction.KEY_LIGHT_X < 0f && GlassRefraction.KEY_LIGHT_Y < 0f);
         // One rim block, its profile GlassRim.weight's, lit in linear light with no gain.
-        String gate = "    if ((inside < lineReach || shelfW > 0.0 || slope > 0.0 || turned) && col.a > 0.0) {\n";
+        String gate = "    if ((inside < lineReach || slope > 0.0 || turned) && col.a > 0.0) {\n";
         assertTrue(agsl.contains(gate));
         assertEquals(agsl.indexOf(gate), agsl.lastIndexOf(gate));
         assertTrue(agsl.contains("lineW = min(1.0 - smoothstep(lineCore, lineCore + lineSoft, inside)\n"
             + "                + kRimHalo * exp(-max(inside - lineCore, 0.0) / lineHalo), 1.0);"));
         assertTrue(agsl.contains(
-            "float white = (kRimBase + kRimSpec * lobe + kTouchRim * touchG) * lineW + kRimSpec * shelfW;"));
+            "float white = (kRimBase + kRimSpec * lobe + kTouchRim * touchG) * lineW;"));
         assertTrue(agsl.contains(
             "float keep = 1.0 - kRimDark * (kRimDarkAll + (1.0 - kRimDarkAll) * away) * lineW;"));
         assertTrue(agsl.contains("float3 lin = float3(toLinearSrgb(half3(float3(col.rgb) / ca)));"));

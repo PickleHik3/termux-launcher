@@ -1,11 +1,4 @@
 ## default / PICTURE
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -31,10 +24,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -44,13 +35,6 @@ input content bound 1
 input sharp bound 1
 
 ## default / PICTURE_CLEAR
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -76,10 +60,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 1.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -89,13 +71,6 @@ input content bound 1
 input sharp bound 2
 
 ## default / EFFECT_BACKDROP
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -121,10 +96,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -132,13 +105,6 @@ uTouchRadius = 1.00000
 uUnder = 0.00000 0.00000 0.00000 0.00000
 
 ## default / EFFECT_OWN
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -164,10 +130,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -175,13 +139,6 @@ uTouchRadius = 1.00000
 uUnder = 0.00000 0.00000 0.00000 0.00000
 
 ## default / PICTURE_TOUCHED_TURNED
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -207,10 +164,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.500000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 16.5000
 uTouch = 120.000 60.0000
 uTouchActive = 0.800000
 uTouchLens = 0.100000
@@ -220,13 +175,6 @@ input content bound 1
 input sharp bound 1
 
 ## concave / PICTURE
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 1.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -252,10 +200,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -265,13 +211,6 @@ input content bound 1
 input sharp bound 1
 
 ## concave / PICTURE_CLEAR
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 1.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -297,10 +236,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 1.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -310,13 +247,6 @@ input content bound 1
 input sharp bound 2
 
 ## concave / EFFECT_BACKDROP
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 1.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -342,10 +272,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -353,13 +281,6 @@ uTouchRadius = 1.00000
 uUnder = 0.00000 0.00000 0.00000 0.00000
 
 ## concave / EFFECT_OWN
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 1.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -385,10 +306,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -396,13 +315,6 @@ uTouchRadius = 1.00000
 uUnder = 0.00000 0.00000 0.00000 0.00000
 
 ## concave / PICTURE_TOUCHED_TURNED
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 1.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -428,10 +340,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.500000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 16.5000
 uTouch = 120.000 60.0000
 uTouchActive = 0.800000
 uTouchLens = 0.100000
@@ -441,13 +351,6 @@ input content bound 1
 input sharp bound 1
 
 ## edge 40 / PICTURE
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -473,10 +376,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -486,13 +387,6 @@ input content bound 1
 input sharp bound 1
 
 ## edge 40 / PICTURE_CLEAR
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -518,10 +412,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 1.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -531,13 +423,6 @@ input content bound 1
 input sharp bound 2
 
 ## edge 40 / EFFECT_BACKDROP
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -563,10 +448,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -574,13 +457,6 @@ uTouchRadius = 1.00000
 uUnder = 0.00000 0.00000 0.00000 0.00000
 
 ## edge 40 / EFFECT_OWN
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -606,10 +482,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -617,13 +491,6 @@ uTouchRadius = 1.00000
 uUnder = 0.00000 0.00000 0.00000 0.00000
 
 ## edge 40 / PICTURE_TOUCHED_TURNED
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -649,10 +516,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.500000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 16.5000
 uTouch = 120.000 60.0000
 uTouchActive = 0.800000
 uTouchLens = 0.100000
@@ -662,13 +527,6 @@ input content bound 1
 input sharp bound 1
 
 ## clear face / PICTURE
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -694,10 +552,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.300000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -707,13 +563,6 @@ input content bound 1
 input sharp bound 1
 
 ## clear face / PICTURE_CLEAR
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -739,10 +588,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 1.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.300000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -752,13 +599,6 @@ input content bound 1
 input sharp bound 2
 
 ## clear face / EFFECT_BACKDROP
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -784,10 +624,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.300000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -795,13 +633,6 @@ uTouchRadius = 1.00000
 uUnder = 0.00000 0.00000 0.00000 0.00000
 
 ## clear face / EFFECT_OWN
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -827,10 +658,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.300000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -838,13 +667,6 @@ uTouchRadius = 1.00000
 uUnder = 0.00000 0.00000 0.00000 0.00000
 
 ## clear face / PICTURE_TOUCHED_TURNED
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -870,10 +692,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.500000
 uShine = 1.00000
 uSizeLens = 0.300000
-uSoftRim = 16.5000
 uTouch = 120.000 60.0000
 uTouchActive = 0.800000
 uTouchLens = 0.100000
@@ -883,13 +703,6 @@ input content bound 1
 input sharp bound 1
 
 ## shine 150 / PICTURE
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -915,10 +728,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 2.50000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -928,13 +739,6 @@ input content bound 1
 input sharp bound 1
 
 ## shine 150 / PICTURE_CLEAR
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -960,10 +764,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 1.00000
-uShelf = 0.00000
 uShine = 2.50000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -973,13 +775,6 @@ input content bound 1
 input sharp bound 2
 
 ## shine 150 / EFFECT_BACKDROP
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -1005,10 +800,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 2.50000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -1016,13 +809,6 @@ uTouchRadius = 1.00000
 uUnder = 0.00000 0.00000 0.00000 0.00000
 
 ## shine 150 / EFFECT_OWN
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -1048,10 +834,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 2.50000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -1059,13 +843,6 @@ uTouchRadius = 1.00000
 uUnder = 0.00000 0.00000 0.00000 0.00000
 
 ## shine 150 / PICTURE_TOUCHED_TURNED
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -1091,10 +868,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.500000
 uShine = 2.50000
 uSizeLens = 0.00000
-uSoftRim = 16.5000
 uTouch = 120.000 60.0000
 uTouchActive = 0.800000
 uTouchLens = 0.100000
@@ -1104,13 +879,6 @@ input content bound 1
 input sharp bound 1
 
 ## coloured / PICTURE
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourB = -0.000953436 -0.00320050 1.11968
 uColourG = -0.0233556 1.04160 -0.00789486
 uColourOn = 1.00000
@@ -1139,10 +907,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -1152,13 +918,6 @@ input content bound 1
 input sharp bound 1
 
 ## coloured / PICTURE_CLEAR
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourB = -0.000953436 -0.00320050 1.11968
 uColourG = -0.0233556 1.04160 -0.00789486
 uColourOn = 1.00000
@@ -1187,10 +946,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 1.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -1200,13 +957,6 @@ input content bound 1
 input sharp bound 2
 
 ## coloured / EFFECT_BACKDROP
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourB = -0.000953436 -0.00320050 1.11968
 uColourG = -0.0233556 1.04160 -0.00789486
 uColourOn = 1.00000
@@ -1235,10 +985,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -1246,13 +994,6 @@ uTouchRadius = 1.00000
 uUnder = 0.00000 0.00000 0.00000 0.00000
 
 ## coloured / EFFECT_OWN
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourOn = 0.00000
 uConcave = 0.00000 33.0000
 uCurve = 0.00000 0.00000
@@ -1278,10 +1019,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.00000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 0.00000
 uTouch = 0.00000 0.00000
 uTouchActive = 0.00000
 uTouchLens = 0.100000
@@ -1289,13 +1028,6 @@ uTouchRadius = 1.00000
 uUnder = 0.00000 0.00000 0.00000 0.00000
 
 ## coloured / PICTURE_TOUCHED_TURNED
-uAzBead = 0.00000 0.00000 0.00000 0.00000
-uAzLift = 0.00000 0.00000 0.00000 0.00000
-uBead = 0.00000 0.00000 0.00000 0.00000
-uBeadCap = 0.00000 0.00000 0.00000 0.00000
-uBeadXA = 0.00000 0.00000 0.00000 0.00000
-uBeadXB = 0.00000 0.00000 0.00000 0.00000
-uBeadXC = 0.00000 0.00000 0.00000 0.00000
 uColourB = -0.000953436 -0.00320050 1.11968
 uColourG = -0.0233556 1.04160 -0.00789486
 uColourOn = 1.00000
@@ -1324,10 +1056,8 @@ uRadius = 24.0000
 uRectMax = 310.000 140.000
 uRectMin = 10.0000 20.0000
 uSharpEdge = 0.00000
-uShelf = 0.500000
 uShine = 1.00000
 uSizeLens = 0.00000
-uSoftRim = 16.5000
 uTouch = 120.000 60.0000
 uTouchActive = 0.800000
 uTouchLens = 0.100000

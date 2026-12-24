@@ -115,7 +115,7 @@ public class GlassProgramGoldenTest {
         EFFECT_BACKDROP,
         /** A RenderEffect over a view's own icons and text. */
         EFFECT_OWN,
-        /** A picture under a finger, turned, with the dock's shelf and a light beneath. */
+        /** A picture under a finger, turned, with a light beneath. */
         PICTURE_TOUCHED_TURNED
     }
 
@@ -152,7 +152,6 @@ public class GlassProgramGoldenTest {
         if (way == Way.PICTURE_TOUCHED_TURNED) {
             program.setTouch(120f, 60f, 90f, 0.8f);
             program.setPose(0.12f, -0.05f, 1.02f);
-            program.setDockSurface(6f, 0.5f);
             program.setUnderLight(0.2f, 0.3f, 0.9f, 0.4f);
         }
         return record.toString();
