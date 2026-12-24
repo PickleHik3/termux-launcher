@@ -145,8 +145,8 @@ public final class WallpaperBackdropView extends View {
      * it, but its geometry has not, so the worst it shows is the previous picture for a frame or
      * two instead of the misaligned system one. It stays too when only the cut's margins changed (the
      * room it keeps to pan, which goes with Android's animations): it still covers this screen, and
-     * behind it there may be nothing but black. On a screen it does not cover (a rotation, a resize)
-     * the backdrop goes away until the new frame lands.</p>
+     * behind it there may be nothing but black. On a screen it does not cover (a rotation, a window
+     * that grew) the backdrop goes away until the new frame lands.</p>
      *
      * <p>{@code crossfade} asks for the swap from whatever is up now to {@code frame} to fade over
      * {@link FrameCrossfade#DURATION_MS} instead of landing on the next draw — the caller already
@@ -297,7 +297,9 @@ public final class WallpaperBackdropView extends View {
 
     /** Places the widget's box over {@link #mDest}; on a new frame, rect or place, never per draw. */
     private void rebuildBehindBox() {
+        // Its place is worked out for the cut on its way; on the one that stands in it stays where it was.
         BehindScene scene = mBehind;
+        if (mStandsIn && scene != null && !mBehindBox.isEmpty()) return;
         if (scene == null || mDest.isEmpty() || scene.frameWidth <= 0 || scene.frameHeight <= 0) {
             mBehindBox.setEmpty();
         } else {
@@ -761,7 +763,8 @@ public final class WallpaperBackdropView extends View {
     private void drawLayers(@NonNull Canvas canvas, @NonNull Bitmap frame) {
         LayeredPhotoPictures layers = subjectDrawn(frame) ? mLayers : null;
         int save = canvas.save();
-        canvas.translate(-mBackgroundX, mBackgroundY);
+        // A frame that stands in pans no further than it reaches (onDraw).
+        if (!mStandsIn) canvas.translate(-mBackgroundX, mBackgroundY);
         drawFrame(canvas, frame, 255);
         if (layers != null && !mPatchRect.isEmpty()) {
             mFramePaint.setFilterBitmap(true);

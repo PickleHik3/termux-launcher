@@ -86,10 +86,12 @@ public class WallpaperBackdropViewTest {
             assertSame(up, backdrop.heldFrame());
             for (float offset : new float[] {-10f, 0f, 10f}) {
                 parallax.setOffsetPx(offset);
+                parallax.setOffsetYPx(offset + 10f);
                 Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
                 backdrop.draw(new android.graphics.Canvas(drawn));
                 assertEquals("left, " + offset, Color.GREEN, drawn.getPixel(0, 100));
                 assertEquals("right, " + offset, Color.GREEN, drawn.getPixel(99, 100));
+                assertEquals("bottom, " + offset, Color.GREEN, drawn.getPixel(50, 199));
             }
             Bitmap next = frame(change[1]);
             backdrop.showFrame(next, change[1], 0);

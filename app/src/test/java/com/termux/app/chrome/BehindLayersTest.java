@@ -178,6 +178,19 @@ public class BehindLayersTest {
         assertEquals(120f, view.centerX(), 1e-3f);
     }
 
+    /** The wallpaper cut with other margins: the widget stands on the old cut as it did, however early its new place comes. */
+    @Test
+    public void theWidgetKeepsItsPlaceWhileTheOldCutStandsIn() {
+        showWidget();
+        RectF stood = new RectF(backdrop.behindBox());
+        Rect narrow = new Rect(0, 0, 240, 400);
+        backdrop.showFrame(null, narrow, 0x80000000);
+        backdrop.setBehind(new BehindScene(WIDGET, HOME, narrow.width(), narrow.height()), white());
+        assertEquals(stood, backdrop.behindBox());
+        backdrop.showFrame(Bitmap.createBitmap(240, 400, Bitmap.Config.ARGB_8888), narrow, 0x80000000);
+        assertEquals("nor does it move as the new one lands", stood, backdrop.behindBox());
+    }
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     public void inTheComposedFrameTheSubjectHidesTheWidget() {
