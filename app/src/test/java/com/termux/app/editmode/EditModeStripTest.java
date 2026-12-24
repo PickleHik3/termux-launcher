@@ -210,7 +210,7 @@ public class EditModeStripTest {
      * The Keyboard card's Keyboard style is a row with a chevron, as every way to another page is,
      * and all of it takes the tap (2026-12-23).
      */
-    @Test public void theKeyboardCardsStyleRowOpensThePageAndTheExtraKeysSwitchIsGone() {
+    @Test public void theKeyboardCardsStyleRowOpensThePage() {
         controller.open(Card.KEYBOARD);
         idle();
         TextView appearance = find(layer, label(com.termux.R.string.edit_mode_tab_appearance));
@@ -220,9 +220,6 @@ public class EditModeStripTest {
         View style = described(layer, label(com.termux.R.string.edit_mode_keyboard_style));
         assertTrue("the whole row is the action", style.isClickable() && style.getWidth() > layer.getWidth() * 3 / 4);
         assertNull("no text action", chip("Open"));
-        // The strip's switch and its pencil are gone: its keys are Dock buttons now.
-        assertNull(described(layer, label(com.termux.R.string.edit_mode_extra_keys)));
-        assertNull(described(layer, label(com.termux.R.string.edit_mode_edit_keys)));
 
         style.performClick();
         assertEquals(java.util.Arrays.asList("style"), opened);

@@ -24,22 +24,6 @@
     </issue>
 
     <issue
-        id="DuplicateIds"
-        message="Duplicate id `@+id/editor_shell_row_label`, already defined earlier in this layout"
-        errorLine1="                android:id=&quot;@+id/editor_shell_row_label&quot;"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/surface_editor_pill.xml"
-            line="126"
-            column="17"/>
-        <location
-            file="src/main/res/layout/surface_editor_pill.xml"
-            line="76"
-            column="17"
-            message="Duplicate id `@+id/editor_shell_row_label` originally defined here"/>
-    </issue>
-
-    <issue
         id="TextViewEdits"
         message="Attribute `android:cursorVisible` should not be used with `&lt;Button>`: intended for editable text widgets"
         errorLine1="                android:cursorVisible=&quot;false&quot;"
@@ -222,28 +206,6 @@
 
     <issue
         id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="                + &quot; @&quot; + String.format(&quot;%.2f&quot;, labelRatio)"
-        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusBarInk.java"
-            line="209"
-            column="26"/>
-    </issue>
-
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="                + &quot; @&quot; + String.format(&quot;%.2f&quot;, strokeRatio) + &quot;}&quot;;"
-        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusBarInk.java"
-            line="211"
-            column="26"/>
-    </issue>
-
-    <issue
-        id="DefaultLocale"
         message="Implicitly using the default locale is a common source of bugs: Use `toLowerCase(Locale)` instead. For strings meant to be internal use `Locale.ROOT`, otherwise `Locale.getDefault()`."
         errorLine1="            String prefix = new String(buffer, 0, read, StandardCharsets.UTF_8).trim().toLowerCase();"
         errorLine2="                                                                                       ~~~~~~~~~~~">
@@ -365,50 +327,6 @@
 
     <issue
         id="InlinedApi"
-        message="Field requires API level 30 (current min is 26): `android.view.HapticFeedbackConstants#GESTURE_START`"
-        errorLine1="        if (mWallDragActive) performHapticFeedback(HapticFeedbackConstants.GESTURE_START);"
-        errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusBarSwipeLayout.java"
-            line="352"
-            column="52"/>
-    </issue>
-
-    <issue
-        id="InlinedApi"
-        message="Field requires API level 35 (current min is 34): `android.view.View#DRAG_FLAG_GLOBAL_SAME_APPLICATION`"
-        errorLine1="        if (Build.VERSION.SDK_INT >= 34) return View.DRAG_FLAG_GLOBAL_SAME_APPLICATION;"
-        errorLine2="                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="6645"
-            column="49"/>
-    </issue>
-
-    <issue
-        id="InlinedApi"
-        message="Field requires API level 30 (current min is 26): `android.view.HapticFeedbackConstants#GESTURE_END`"
-        errorLine1="                ? android.view.HapticFeedbackConstants.GESTURE_END"
-        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="6815"
-            column="19"/>
-    </issue>
-
-    <issue
-        id="InlinedApi"
-        message="Field requires API level 34 (current min is 26): `android.view.HapticFeedbackConstants#SEGMENT_TICK`"
-        errorLine1="            ? android.view.HapticFeedbackConstants.SEGMENT_TICK"
-        errorLine2="              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="6819"
-            column="15"/>
-    </issue>
-
-    <issue
-        id="InlinedApi"
         message="Field requires API level 33 (current min is 28): `android.content.Context#RECEIVER_NOT_EXPORTED`"
         errorLine1="            registerReceiver(mTermuxActivityBroadcastReceiver, intentFilter, Context.RECEIVER_NOT_EXPORTED);"
         errorLine2="                                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
@@ -518,17 +436,6 @@
     </issue>
 
     <issue
-        id="InternalInsetResource"
-        message="Using internal inset dimension resource `status_bar_height` is not supported"
-        errorLine1="        int resourceId = getResources().getIdentifier(&quot;status_bar_height&quot;, &quot;dimen&quot;, &quot;android&quot;);"
-        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="4470"
-            column="26"/>
-    </issue>
-
-    <issue
         id="NewApi"
         message="`android:enforceNavigationBarContrast` requires API level 29 (current min is 26)"
         errorLine1="        &lt;item name=&quot;android:enforceNavigationBarContrast&quot;>false&lt;/item>"
@@ -629,17 +536,6 @@
 
     <issue
         id="UnspecifiedRegisterReceiverFlag"
-        message="`presenceReceiver` is missing `RECEIVER_EXPORTED` or `RECEIVER_NOT_EXPORTED` flag for unprotected broadcasts registered for com.termux.ai.action.RUNTIME_PRESENCE"
-        errorLine1="            context.registerReceiver(presenceReceiver, filter);"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/AiIndicatorController.java"
-            line="92"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnspecifiedRegisterReceiverFlag"
         message="`mTermuxActivityBroadcastReceiver` is missing `RECEIVER_EXPORTED` or `RECEIVER_NOT_EXPORTED` flag for unprotected broadcasts registered for com.termux.app.notify_app_crash, com.termux.app.reload_style, com.termux.app.reload_app_drawer, com.termux.app.request_storage_permissions"
         errorLine1="            registerReceiver(mTermuxActivityBroadcastReceiver, intentFilter);"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
@@ -680,17 +576,6 @@
             file="src/main/java/com/termux/app/help/HelpOverlayView.java"
             line="697"
             column="29"/>
-    </issue>
-
-    <issue
-        id="AppCompatCustomView"
-        message="This custom view should extend `androidx.appcompat.widget.AppCompatTextView` instead"
-        errorLine1="            TextView hint = new TextView(getContext()) {"
-        errorLine2="                                ~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="3070"
-            column="33"/>
     </issue>
 
     <issue
@@ -1629,50 +1514,6 @@
     </issue>
 
     <issue
-        id="VisibleForTests"
-        message="This method should only be accessed from tests or within private scope"
-        errorLine1="        mGlassGeneration = mChromeInk.backdrops().generation();"
-        errorLine2="                                      ~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusBarWindowColumn.java"
-            line="158"
-            column="39"/>
-    </issue>
-
-    <issue
-        id="VisibleForTests"
-        message="This method should only be accessed from tests or within private scope"
-        errorLine1="        if (mChromeInk.backdrops().generation() == mGlassGeneration"
-        errorLine2="                       ~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusBarWindowColumn.java"
-            line="184"
-            column="24"/>
-    </issue>
-
-    <issue
-        id="VisibleForTests"
-        message="This method should only be accessed from tests or within private scope"
-        errorLine1="        mGlassGeneration = mChromeInk.backdrops().generation();"
-        errorLine2="                                      ~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/terminal/TerminalWindowBar.java"
-            line="1614"
-            column="39"/>
-    </issue>
-
-    <issue
-        id="VisibleForTests"
-        message="This method should only be accessed from tests or within private scope"
-        errorLine1="        if (mChromeInk.backdrops().generation() == mGlassGeneration"
-        errorLine2="                       ~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/terminal/TerminalWindowBar.java"
-            line="1640"
-            column="24"/>
-    </issue>
-
-    <issue
         id="PermissionImpliesUnsupportedHardware"
         message="Permission exists without corresponding hardware `&lt;uses-feature android:name=&quot;android.hardware.microphone&quot; required=&quot;false&quot;>` tag"
         errorLine1="    &lt;uses-permission android:name=&quot;android.permission.RECORD_AUDIO&quot; />"
@@ -2225,17 +2066,6 @@
     <issue
         id="DiscouragedApi"
         message="Use of this function is discouraged because resource reflection makes it harder to perform build optimizations and compile-time verification of code. It is much more efficient to retrieve resources by identifier (e.g. `R.foo.bar`) than by name (e.g. `getIdentifier(&quot;bar&quot;, &quot;foo&quot;, null)`)."
-        errorLine1="        int resourceId = getResources().getIdentifier(&quot;status_bar_height&quot;, &quot;dimen&quot;, &quot;android&quot;);"
-        errorLine2="                                        ~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="4470"
-            column="41"/>
-    </issue>
-
-    <issue
-        id="DiscouragedApi"
-        message="Use of this function is discouraged because resource reflection makes it harder to perform build optimizations and compile-time verification of code. It is much more efficient to retrieve resources by identifier (e.g. `R.foo.bar`) than by name (e.g. `getIdentifier(&quot;bar&quot;, &quot;foo&quot;, null)`)."
         errorLine1="            int colorResId = getResources().getIdentifier(&quot;system_neutral1_900&quot;, &quot;color&quot;, &quot;android&quot;);"
         errorLine2="                                            ~~~~~~~~~~~~~">
         <location
@@ -2286,72 +2116,6 @@
             file="src/main/java/com/termux/app/fragments/settings/termux/TaiModelPreference.java"
             line="157"
             column="17"/>
-    </issue>
-
-    <issue
-        id="UseCompatTextViewDrawableXml"
-        message="Use `app:drawableEndCompat` instead of `android:drawableEnd`"
-        errorLine1="            android:drawableEnd=&quot;@drawable/ic_arrow_drop_down_16&quot;"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/preference_tai_catalog_controls.xml"
-            line="23"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UseCompatTextViewDrawableXml"
-        message="Use `app:drawableTint` instead of `android:drawableTint`"
-        errorLine1="            android:drawableTint=&quot;?attr/termuxColorOnSurfaceVariant&quot;"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/preference_tai_catalog_controls.xml"
-            line="25"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UseCompatTextViewDrawableXml"
-        message="Use `app:drawableEndCompat` instead of `android:drawableEnd`"
-        errorLine1="            android:drawableEnd=&quot;@drawable/ic_arrow_drop_down_16&quot;"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/preference_tai_catalog_controls.xml"
-            line="45"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UseCompatTextViewDrawableXml"
-        message="Use `app:drawableTint` instead of `android:drawableTint`"
-        errorLine1="            android:drawableTint=&quot;?attr/termuxColorOnSurfaceVariant&quot;"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/preference_tai_catalog_controls.xml"
-            line="47"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UseCompatTextViewDrawableXml"
-        message="Use `app:drawableEndCompat` instead of `android:drawableEnd`"
-        errorLine1="        android:drawableEnd=&quot;@drawable/ic_arrow_drop_down_16&quot;"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/preference_tai_catalog_controls.xml"
-            line="64"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="UseCompatTextViewDrawableXml"
-        message="Use `app:drawableTint` instead of `android:drawableTint`"
-        errorLine1="        android:drawableTint=&quot;?attr/termuxColorOnSurfaceVariant&quot;"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/preference_tai_catalog_controls.xml"
-            line="65"
-            column="9"/>
     </issue>
 
     <issue
@@ -2594,149 +2358,6 @@
             file="src/main/java/com/termux/app/launcher/drawer/AppDrawerDragOverlayView.java"
             line="112"
             column="20"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="            mPaint.setShader(new RadialGradient(mOriginX, mOriginY, outer, mWaveColors, mWaveStops,"
-        errorLine2="                             ^">
-        <location
-            file="src/main/java/com/termux/app/DockLaunchRippleView.java"
-            line="243"
-            column="30"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="                mGlowPaint.setShader(new android.graphics.RadialGradient(mark.centerX, mark.centerY,"
-        errorLine2="                                     ^">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusBarLensView.java"
-            line="349"
-            column="38"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="                    new int[] {ColorUtils.setAlphaComponent(accent, Math.round(64 * mark.glow)),"
-        errorLine2="                    ^">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusBarLensView.java"
-            line="351"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="                    new float[] {0.45f, 0.7f, 1f}, Shader.TileMode.CLAMP));"
-        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusBarLensView.java"
-            line="354"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="                    ? new LinearGradient(0f, outer, 0f, inner, outerColor, Color.WHITE,"
-        errorLine2="                      ^">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusBarLensView.java"
-            line="399"
-            column="23"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="                    : new LinearGradient(outer, 0f, inner, 0f, outerColor, Color.WHITE,"
-        errorLine2="                      ^">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusBarLensView.java"
-            line="401"
-            column="23"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="                mGlowPaint.setShader(new RadialGradient(cx, cy, radius,"
-        errorLine2="                                     ^">
-        <location
-            file="src/main/java/com/termux/app/statusbar/WeatherCardView.java"
-            line="295"
-            column="38"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="                    new int[] {ColorUtils.setAlphaComponent(mTertiary, GLOW_ALPHA),"
-        errorLine2="                    ^">
-        <location
-            file="src/main/java/com/termux/app/statusbar/WeatherCardView.java"
-            line="296"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="                    new float[] {0f, 1f}, Shader.TileMode.CLAMP));"
-        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/WeatherCardView.java"
-            line="298"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="        mTrackPaint.setShader(new LinearGradient(0, 0, width, 0,"
-        errorLine2="                              ^">
-        <location
-            file="src/main/java/com/termux/app/statusbar/WeatherDaylightTrackView.java"
-            line="78"
-            column="31"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="            new int[] {mEdgeColor, mMiddleColor, mEdgeColor},"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/WeatherDaylightTrackView.java"
-            line="79"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="            new float[] {0f, 0.45f, 1f}, Shader.TileMode.CLAMP));"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/WeatherDaylightTrackView.java"
-            line="80"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="DrawAllocation"
-        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
-        errorLine1="        mFillPaint.setShader(new LinearGradient(left, 0f, right, 0f,"
-        errorLine2="                             ^">
-        <location
-            file="src/main/java/com/termux/app/statusbar/WeatherRangeBarView.java"
-            line="72"
-            column="30"/>
     </issue>
 
     <issue
@@ -3402,138 +3023,6 @@
     <issue
         id="ObsoleteSdkInt"
         message="Unnecessary; `SDK_INT` is always >= 26"
-        errorLine1="        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP"
-        errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusCardHost.java"
-            line="415"
-            column="16"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is never &lt; 26"
-        errorLine1="        if (componentName == null || Build.VERSION.SDK_INT &lt; Build.VERSION_CODES.LOLLIPOP) {"
-        errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="3900"
-            column="38"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 26"
-        errorLine1="        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="3965"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 26"
-        errorLine1="        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="4166"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 26"
-        errorLine1="        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="4445"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is never &lt; 26"
-        errorLine1="        if (Build.VERSION.SDK_INT &lt; Build.VERSION_CODES.N_MR1) return new ArrayList&lt;>();"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="5398"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is never &lt; 26"
-        errorLine1="        if (Build.VERSION.SDK_INT &lt; Build.VERSION_CODES.N_MR1) return;"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="5452"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is never &lt; 26"
-        errorLine1="        if (Build.VERSION.SDK_INT &lt; Build.VERSION_CODES.N_MR1) return;"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="5467"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 26"
-        errorLine1="        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="6296"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 26"
-        errorLine1="        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="6322"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 26"
-        errorLine1="        if (source != null &amp;&amp; Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) source.cancelDragAndDrop();"
-        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="6375"
-            column="31"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 26"
-        errorLine1="        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="7492"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 26"
         errorLine1="            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -3616,28 +3105,6 @@
         <location
             file="src/main/java/com/termux/app/terminal/TerminalHintPanelView.java"
             line="49"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 26"
-        errorLine1="        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) setElevation(0f);"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/terminal/TerminalModeHintCard.java"
-            line="80"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 26"
-        errorLine1="        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) mTitle.setLetterSpacing(0.1f);"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/terminal/TerminalModeHintCard.java"
-            line="87"
             column="13"/>
     </issue>
 
@@ -3859,28 +3326,6 @@
 
     <issue
         id="StaticFieldLeak"
-        message="Do not place Android context classes in static fields (static reference to `DebuggingPreferencesDataStore` which has field `mContext` pointing to `Context`); this is a memory leak"
-        errorLine1="    private static DebuggingPreferencesDataStore mInstance;"
-        errorLine2="            ~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/fragments/settings/termux_api/DebuggingPreferencesFragment.java"
-            line="51"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="StaticFieldLeak"
-        message="Do not place Android context classes in static fields (static reference to `DebuggingPreferencesDataStore` which has field `mContext` pointing to `Context`); this is a memory leak"
-        errorLine1="    private static DebuggingPreferencesDataStore mInstance;"
-        errorLine2="            ~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/fragments/settings/termux/DebuggingPreferencesFragment.java"
-            line="119"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="StaticFieldLeak"
         message="Do not place Android context classes in static fields; this is a memory leak"
         errorLine1="    @Nullable private static Context sPreferencesContext;"
         errorLine2="                      ~~~~~~">
@@ -3903,17 +3348,6 @@
 
     <issue
         id="StaticFieldLeak"
-        message="Do not place Android context classes in static fields (static reference to `TerminalIOPreferencesDataStore` which has field `mContext` pointing to `Context`); this is a memory leak"
-        errorLine1="    private static TerminalIOPreferencesDataStore mInstance;"
-        errorLine2="            ~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/fragments/settings/termux/TerminalIOPreferencesFragment.java"
-            line="38"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="StaticFieldLeak"
         message="Do not place Android context classes in static fields (static reference to `TerminalKeyInspector` which has field `mPanel` pointing to `View`); this is a memory leak"
         errorLine1="    private static TerminalKeyInspector sInstance;"
         errorLine2="            ~~~~~~">
@@ -3925,34 +3359,12 @@
 
     <issue
         id="StaticFieldLeak"
-        message="Do not place Android context classes in static fields (static reference to `TerminalViewPreferencesDataStore` which has field `mContext` pointing to `Context`); this is a memory leak"
-        errorLine1="    private static TerminalViewPreferencesDataStore mInstance;"
-        errorLine2="            ~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/fragments/settings/termux/TerminalViewPreferencesFragment.java"
-            line="52"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="StaticFieldLeak"
         message="Do not place Android context classes in static fields (static reference to `TermuxAPIPreferencesDataStore` which has field `mContext` pointing to `Context`); this is a memory leak"
         errorLine1="    private static TermuxAPIPreferencesDataStore mInstance;"
         errorLine2="            ~~~~~~">
         <location
             file="src/main/java/com/termux/app/fragments/settings/TermuxAPIPreferencesFragment.java"
             line="31"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="StaticFieldLeak"
-        message="Do not place Android context classes in static fields (static reference to `TermuxStylePreferencesDataStore` which has field `mContext` pointing to `Context`); this is a memory leak"
-        errorLine1="    private static TermuxStylePreferencesDataStore mInstance;"
-        errorLine2="            ~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/fragments/settings/termux/TermuxStylePreferencesFragment.java"
-            line="515"
             column="13"/>
     </issue>
 
@@ -4008,17 +3420,6 @@
         <location
             file="src/main/res/layout/activity_settings.xml"
             line="6"
-            column="5"/>
-    </issue>
-
-    <issue
-        id="Overdraw"
-        message="Possible overdraw: Root element paints background `?attr/selectableItemBackground` with a theme that also paints a background (inferred theme is `@style/Theme.TermuxApp.DayNight.DarkActionBar`)"
-        errorLine1="    android:background=&quot;?attr/selectableItemBackground&quot;"
-        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/editor_shell_action_row.xml"
-            line="9"
             column="5"/>
     </issue>
 
@@ -4090,89 +3491,12 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.array.app_launcher_dock_style_entries` appears to be unused"
-        errorLine1="    &lt;string-array name=&quot;app_launcher_dock_style_entries&quot;>"
-        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/arrays.xml"
-            line="33"
-            column="19"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.array.app_launcher_dock_style_values` appears to be unused"
-        errorLine1="    &lt;string-array name=&quot;app_launcher_dock_style_values&quot;>"
-        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/arrays.xml"
-            line="37"
-            column="19"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.array.termux_ai_model_entries` appears to be unused"
-        errorLine1="    &lt;string-array name=&quot;termux_ai_model_entries&quot;>"
-        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/arrays.xml"
-            line="67"
-            column="19"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.array.termux_ai_model_values` appears to be unused"
-        errorLine1="    &lt;string-array name=&quot;termux_ai_model_values&quot;>"
-        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/arrays.xml"
-            line="71"
-            column="19"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.array.termux_ai_catalog_backend_filter_entries` appears to be unused"
-        errorLine1="    &lt;string-array name=&quot;termux_ai_catalog_backend_filter_entries&quot;>"
-        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/arrays.xml"
-            line="161"
-            column="19"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.array.termux_ai_catalog_backend_filter_values` appears to be unused"
-        errorLine1="    &lt;string-array name=&quot;termux_ai_catalog_backend_filter_values&quot;>"
-        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/arrays.xml"
-            line="166"
-            column="19"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
         message="The resource `R.color.termux_on_tertiary_container` appears to be unused"
         errorLine1="    &lt;color name=&quot;termux_on_tertiary_container&quot;>#4F378B&lt;/color>"
         errorLine2="           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values/colors.xml"
             line="18"
-            column="12"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.color.termux_on_error_container` appears to be unused"
-        errorLine1="    &lt;color name=&quot;termux_on_error_container&quot;>#410002&lt;/color>"
-        errorLine2="           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/colors.xml"
-            line="36"
             column="12"/>
     </issue>
 
@@ -4211,67 +3535,12 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.color.main_accent` appears to be unused"
-        errorLine1="    &lt;color name=&quot;main_accent&quot;>@color/termux_on_surface&lt;/color>"
-        errorLine2="           ~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/colors.xml"
-            line="55"
-            column="12"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.color.highlight_accent` appears to be unused"
-        errorLine1="    &lt;color name=&quot;highlight_accent&quot;>@color/termux_surface_panel_highest&lt;/color>"
-        errorLine2="           ~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/colors.xml"
-            line="56"
-            column="12"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
         message="The resource `R.color.opposite_accent` appears to be unused"
         errorLine1="    &lt;color name=&quot;opposite_accent&quot;>@color/termux_error&lt;/color>"
         errorLine2="           ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values/colors.xml"
             line="57"
-            column="12"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.color.background_accent` appears to be unused"
-        errorLine1="    &lt;color name=&quot;background_accent&quot;>@color/termux_surface_base&lt;/color>"
-        errorLine2="           ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/colors.xml"
-            line="58"
-            column="12"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.color.hint_accent` appears to be unused"
-        errorLine1="    &lt;color name=&quot;hint_accent&quot;>@color/termux_on_surface_variant&lt;/color>"
-        errorLine2="           ~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/colors.xml"
-            line="59"
-            column="12"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.color.menu_accent` appears to be unused"
-        errorLine1="    &lt;color name=&quot;menu_accent&quot;>@color/termux_on_surface_variant&lt;/color>"
-        errorLine2="           ~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/colors.xml"
-            line="70"
             column="12"/>
     </issue>
 
@@ -4299,39 +3568,6 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.layout.preference_widget_switch_compat` appears to be unused"
-        errorLine1="&lt;com.google.android.material.materialswitch.MaterialSwitch"
-        errorLine2="^">
-        <location
-            file="src/main/res/layout-v31/preference_widget_switch_compat.xml"
-            line="2"
-            column="1"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.termux_x11_stop_display` appears to be unused"
-        errorLine1="    &lt;string name=&quot;termux_x11_stop_display&quot;>Stop display&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="281"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.termux_x11_display_settings` appears to be unused"
-        errorLine1="    &lt;string name=&quot;termux_x11_display_settings&quot;>Display settings&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="282"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
         message="The resource `R.string.settings_gui_apps_starter_editor` appears to be unused"
         errorLine1="    &lt;string name=&quot;settings_gui_apps_starter_editor&quot;>Text editor&lt;/string>"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
@@ -4343,83 +3579,6 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.string.settings_gui_apps_starter_terminal` appears to be unused"
-        errorLine1="    &lt;string name=&quot;settings_gui_apps_starter_terminal&quot;>Terminal&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="297"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.action_toggle_soft_keyboard` appears to be unused"
-        errorLine1="    &lt;string name=&quot;action_toggle_soft_keyboard&quot;>Keyboard&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="652"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.msg_window_position` appears to be unused"
-        errorLine1="    &lt;string name=&quot;msg_window_position&quot;>Window %1$d/%2$d&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="681"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.plurals.msg_pane_count` appears to be unused"
-        errorLine1="    &lt;plurals name=&quot;msg_pane_count&quot;>"
-        errorLine2="             ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="683"
-            column="14"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.termux_keyboard_preferences_title` appears to be unused"
-        errorLine1="                &lt;string name=&quot;termux_keyboard_preferences_title&quot;>Keyboard&lt;/string>"
-        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="907"
-            column="25"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.termux_keyboard_appearance_header` appears to be unused"
-        errorLine1="                &lt;string name=&quot;termux_keyboard_appearance_header&quot;>Appearance&lt;/string>"
-        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="908"
-            column="25"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.termux_surface_editor_all_surfaces` appears to be unused"
-        errorLine1="                &lt;string name=&quot;termux_surface_editor_all_surfaces&quot;>All surfaces&lt;/string>"
-        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="1312"
-            column="25"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
         message="The resource `R.string.termux_layout_editor_orientation` appears to be unused"
         errorLine1="                &lt;string name=&quot;termux_layout_editor_orientation&quot;>Orientation&lt;/string>"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
@@ -4427,17 +3586,6 @@
             file="src/main/res/values/strings.xml"
             line="1392"
             column="25"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.terminal_hints_title` appears to be unused"
-        errorLine1="    &lt;string name=&quot;terminal_hints_title&quot;>Quick select&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="1663"
-            column="13"/>
     </issue>
 
     <issue
@@ -4459,28 +3607,6 @@
         <location
             file="src/main/res/values/strings.xml"
             line="1876"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.help_header` appears to be unused"
-        errorLine1="    &lt;string name=&quot;help_header&quot;>Help · %1$s&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="2044"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.help_overview_guide` appears to be unused"
-        errorLine1="    &lt;string name=&quot;help_overview_guide&quot;>Guide&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="2359"
             column="13"/>
     </issue>
 
@@ -4514,28 +3640,6 @@
         <location
             file="src/main/res/values/styles.xml"
             line="96"
-            column="12"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.style.Theme_TermuxApp_Light_DarkActionBar` appears to be unused"
-        errorLine1="    &lt;style name=&quot;Theme.TermuxApp.Light.DarkActionBar&quot; parent=&quot;Theme.BaseActivity.Light.DarkActionBar&quot;/>"
-        errorLine2="           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/themes.xml"
-            line="8"
-            column="12"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.style.Theme_TermuxApp_Light_NoActionBar` appears to be unused"
-        errorLine1="    &lt;style name=&quot;Theme.TermuxApp.Light.NoActionBar&quot; parent=&quot;Theme.BaseActivity.Light.NoActionBar&quot;/>"
-        errorLine2="           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/themes.xml"
-            line="10"
             column="12"/>
     </issue>
 
@@ -4602,17 +3706,6 @@
         <location
             file="src/main/res/layout/activity_termux.xml"
             line="1180"
-            column="14"/>
-    </issue>
-
-    <issue
-        id="UselessParent"
-        message="This `LinearLayout` layout or its `FrameLayout` parent is possibly unnecessary"
-        errorLine1="            &lt;LinearLayout"
-        errorLine2="             ~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/layout_editor.xml"
-            line="67"
             column="14"/>
     </issue>
 
@@ -4756,17 +3849,6 @@
     </issue>
 
     <issue
-        id="SmallSp"
-        message="Avoid using sizes smaller than `11sp`: `10sp`"
-        errorLine1="    android:textSize=&quot;10sp&quot;"
-        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/preference_widget_pill.xml"
-            line="14"
-            column="5"/>
-    </issue>
-
-    <issue
         id="AlwaysShowAction"
         message="Prefer &quot;`SHOW_AS_ACTION_IF_ROOM`&quot; instead of &quot;`SHOW_AS_ACTION_ALWAYS`&quot;"
         errorLine1="        search.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);"
@@ -4775,17 +3857,6 @@
             file="src/main/java/com/termux/app/help/HelpActivity.java"
             line="160"
             column="41"/>
-    </issue>
-
-    <issue
-        id="Autofill"
-        message="Missing `autofillHints` attribute"
-        errorLine1="    &lt;EditText"
-        errorLine2="     ~~~~~~~~">
-        <location
-            file="src/main/res/layout/preference_tai_catalog_controls.xml"
-            line="70"
-            column="6"/>
     </issue>
 
     <issue
@@ -4840,17 +3911,6 @@
         <location
             file="src/main/java/com/termux/app/help/HelpOverlayView.java"
             line="71"
-            column="20"/>
-    </issue>
-
-    <issue
-        id="ViewConstructor"
-        message="Custom view `NotificationBadgeFrame` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
-        errorLine1="public final class NotificationBadgeFrame extends FrameLayout {"
-        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/launcher/notifications/NotificationBadgeFrame.java"
-            line="22"
             column="20"/>
     </issue>
 
@@ -4988,17 +4048,6 @@
 
     <issue
         id="ClickableViewAccessibility"
-        message="Custom view `FirstRunPermissionsCardView` overrides `onTouchEvent` but not `performClick`"
-        errorLine1="    public boolean onTouchEvent(MotionEvent event) {"
-        errorLine2="                   ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/firstrun/FirstRunPermissionsCardView.java"
-            line="217"
-            column="20"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
         message="Custom view ``FrameLayout`` has `setOnTouchListener` called on it but does not override `performClick`"
         errorLine1="        mHandle.setOnTouchListener((view, event) -> onHandleTouch(event));"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
@@ -5087,17 +4136,6 @@
 
     <issue
         id="ClickableViewAccessibility"
-        message="Custom view `MediaWidgetView` overrides `onTouchEvent` but not `performClick`"
-        errorLine1="    public boolean onTouchEvent(MotionEvent event) {"
-        errorLine2="                   ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/MediaWidgetView.java"
-            line="294"
-            column="20"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
         message="Custom view ``EditText`` has `setOnTouchListener` called on it but does not override `performClick`"
         errorLine1="        reply.setOnTouchListener((view, event) -> {"
         errorLine2="        ^">
@@ -5164,94 +4202,6 @@
 
     <issue
         id="ClickableViewAccessibility"
-        message="Custom view `PinnedNotificationsView` overrides `onTouchEvent` but not `performClick`"
-        errorLine1="    public boolean onTouchEvent(MotionEvent event) {"
-        errorLine2="                   ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/PinnedNotificationsView.java"
-            line="507"
-            column="20"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="Custom view `StatusBarLensView` overrides `onTouchEvent` but not `performClick`"
-        errorLine1="    public boolean onTouchEvent(@NonNull MotionEvent event) {"
-        errorLine2="                   ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusBarLensView.java"
-            line="411"
-            column="20"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="`StatusBarSwipeLayout#onTouchEvent` should call `StatusBarSwipeLayout#performClick` when a click is detected"
-        errorLine1="    public boolean onTouchEvent(MotionEvent event) {"
-        errorLine2="                   ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusBarSwipeLayout.java"
-            line="290"
-            column="20"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="`onTouch` lambda should call `View#performClick` when a click is detected"
-        errorLine1="        popup.setTouchInterceptor((view, event) -> {"
-        errorLine2="                                  ^">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusCardHost.java"
-            line="153"
-            column="35"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="`onTouch` lambda should call `View#performClick` when a click is detected"
-        errorLine1="            popup.setTouchInterceptor((view, event) -> {"
-        errorLine2="                                      ^">
-        <location
-            file="src/main/java/com/termux/app/statusbar/StatusCardHost.java"
-            line="239"
-            column="39"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="Custom view ``ListView`` has `setOnTouchListener` called on it but does not override `performClick`"
-        errorLine1="        listView.setOnTouchListener((v, event) -> {"
-        errorLine2="        ^">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="4060"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="`onTouch` lambda should call `View#performClick` when a click is detected"
-        errorLine1="        listView.setOnTouchListener((v, event) -> {"
-        errorLine2="                                    ^">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="4060"
-            column="37"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="`onTouch` lambda should call `View#performClick` when a click is detected"
-        errorLine1="        pressTarget.setOnTouchListener((v, event) -> {"
-        errorLine2="                                       ^">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="4895"
-            column="40"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
         message="Custom view `SwipeDismissFrame` overrides `onTouchEvent` but not `performClick`"
         errorLine1="    public boolean onTouchEvent(MotionEvent ev) {"
         errorLine2="                   ~~~~~~~~~~~~">
@@ -5292,17 +4242,6 @@
             file="src/main/java/com/termux/app/fragments/settings/termux/TaiPreferencesFragment.java"
             line="1568"
             column="47"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="Custom view `TerminalClockWidget` overrides `onTouchEvent` but not `performClick`"
-        errorLine1="    public boolean onTouchEvent(MotionEvent event) {"
-        errorLine2="                   ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/terminal/TerminalClockWidget.java"
-            line="643"
-            column="20"/>
     </issue>
 
     <issue
@@ -5395,50 +4334,6 @@
 
     <issue
         id="ClickableViewAccessibility"
-        message="Custom view ``EditText`` has `setOnTouchListener` called on it but does not override `performClick`"
-        errorLine1="                editText.setOnTouchListener((view, event) -> {"
-        errorLine2="                ^">
-        <location
-            file="src/main/java/com/termux/app/terminal/io/TerminalToolbarViewPager.java"
-            line="89"
-            column="17"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="`onTouch` lambda should call `View#performClick` when a click is detected"
-        errorLine1="                editText.setOnTouchListener((view, event) -> {"
-        errorLine2="                                            ^">
-        <location
-            file="src/main/java/com/termux/app/terminal/io/TerminalToolbarViewPager.java"
-            line="89"
-            column="45"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="Custom view `TerminalWindowBar` overrides `onTouchEvent` but not `performClick`"
-        errorLine1="    public boolean onTouchEvent(MotionEvent event) {"
-        errorLine2="                   ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/terminal/TerminalWindowBar.java"
-            line="545"
-            column="20"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
-        message="Custom view `TourOverlayView` overrides `onTouchEvent` but not `performClick`"
-        errorLine1="    public boolean onTouchEvent(MotionEvent event) {"
-        errorLine2="                   ~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/tour/TourOverlayView.java"
-            line="592"
-            column="20"/>
-    </issue>
-
-    <issue
-        id="ClickableViewAccessibility"
         message="Custom view `WidgetEditOverlayView` overrides `onTouchEvent` but not `performClick`"
         errorLine1="    @Override public boolean onTouchEvent(@NonNull MotionEvent event) {"
         errorLine2="                             ~~~~~~~~~~~~">
@@ -5515,17 +4410,6 @@
     </issue>
 
     <issue
-        id="ContentDescription"
-        message="Missing `contentDescription` attribute on image"
-        errorLine1="    &lt;ImageView"
-        errorLine2="     ~~~~~~~~~">
-        <location
-            file="src/main/res/layout/editor_shell_header.xml"
-            line="74"
-            column="6"/>
-    </issue>
-
-    <issue
         id="SetTextI18n"
         message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
         errorLine1="            count.setText(&quot;+&quot; + (folder.apps.size() - 3));"
@@ -5569,72 +4453,6 @@
             file="src/main/java/com/termux/app/fragments/settings/termux/StatusBarPreferencesFragment.java"
             line="175"
             column="27"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="String literal in `setText` can not be translated. Use Android resources instead."
-        errorLine1="        cancel.setText(&quot;Cancel&quot;);"
-        errorLine2="                       ~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="4125"
-            column="24"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="String literal in `setText` can not be translated. Use Android resources instead."
-        errorLine1="        save.setText(&quot;Save&quot;);"
-        errorLine2="                     ~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="4130"
-            column="22"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
-        errorLine1="            overflow.setText(&quot;+&quot; + (folder.apps.size() - 3));"
-        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/SuggestionBarView.java"
-            line="4197"
-            column="30"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="String literal in `setText` can not be translated. Use Android resources instead."
-        errorLine1="            ((TextView) mMemMetrics.getChildAt(0)).setText(&quot;unavailable&quot;);"
-        errorLine2="                                                           ~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/SystemStatsCardView.java"
-            line="167"
-            column="60"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
-        errorLine1="        pct.setText(percent + &quot;%&quot;);"
-        errorLine2="                    ~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/SystemStatsCardView.java"
-            line="215"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="String literal in `setText` can not be translated. Use Android resources instead."
-        errorLine1="        app.setText(&quot;APP&quot;);"
-        errorLine2="                    ~~~~~">
-        <location
-            file="src/main/java/com/termux/app/statusbar/SystemStatsCardView.java"
-            line="288"
-            column="21"/>
     </issue>
 
     <issue

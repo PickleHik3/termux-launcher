@@ -2,13 +2,6 @@
 <!-- Settings › Home rows added by the settings restructure's second wave, and what they show on
      Home itself. -->
 <resources>
-    <!-- Page transition (F5) -->
-    <string name="settings_home_page_transition_title">Page transition</string>
-    <string name="settings_home_page_transition_slide">Slide</string>
-    <string name="settings_home_page_transition_depth">Depth</string>
-    <string name="settings_home_page_transition_fade">Fade</string>
-    <string name="settings_home_page_transition_stack">Stack</string>
-
     <!-- Gestures (F6) -->
     <string name="settings_home_gesture_swipe_up">Swipe up</string>
     <string name="settings_home_gesture_swipe_down">Swipe down</string>
@@ -35,16 +28,11 @@
     <!-- Icons and labels (F7) -->
     <string name="settings_home_icon_scale_title">Icon size</string>
     <string name="settings_home_label_size_title">Label size</string>
-    <string name="settings_home_label_size_small">Small</string>
-    <string name="settings_home_label_size_default">Default</string>
-    <string name="settings_home_label_size_large">Large</string>
     <string name="settings_home_label_two_lines_title">Two-line labels</string>
     <string name="settings_home_label_shadow_title">Label shadow</string>
 
     <!-- Page indicator (F8) -->
     <string name="settings_home_page_indicator_title">Page bar</string>
-    <string name="settings_home_page_indicator_glyphs">Glyphs</string>
-    <string name="settings_home_page_indicator_off">Off</string>
 
     <!-- Lock Home layout (F9) -->
     <string name="settings_home_layout_locked_title">Lock Home layout</string>
@@ -82,7 +70,4 @@
 
     <!-- Folders (F11) -->
     <string name="settings_home_folder_density_title">Folder density</string>
-    <string name="settings_home_folder_density_compact">Compact</string>
-    <string name="settings_home_folder_density_default">Default</string>
-    <string name="settings_home_folder_density_comfortable">Comfortable</string>
 </resources>

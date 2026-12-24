@@ -172,20 +172,11 @@
     <string name="settings_icon_appearance_title">Ícones monocromáticos</string>
     <string name="settings_icon_pack_title">Pacote de ícones</string>
     <string name="settings_pinned_icon_pack_title">Pacote de ícones dos apps fixados</string>
-    <string name="settings_extra_keys_preset_previous">Antes da atualização</string>
-    <string name="settings_extra_keys_preset_launcher">Padrão do launcher</string>
-    <string name="settings_extra_keys_preset_classic">Termux clássico</string>
-    <string name="settings_extra_keys_preset_two_rows">Duas linhas</string>
-    <string name="settings_extra_keys_preset_empty">Limpar página</string>
-    <string name="settings_extra_keys_action_macro_title">Macro: %1$s</string>
-    <string name="settings_extra_keys_action_types_title">Digita “%1$s”</string>
     <string name="settings_start_in_title">Iniciar em</string>
     <string name="settings_start_in_home">Início</string>
     <string name="settings_start_in_terminal">Terminal</string>
     <string name="settings_start_in_display">Display</string>
     <string name="settings_start_in_assistant">Assistente</string>
-    <string name="settings_home_palette_gesture_swipe_up">Deslizar para cima</string>
-    <string name="settings_home_palette_gesture_off">Desligado</string>
     <string name="settings_home_widgets_header">Widgets do Início</string>
     <string name="settings_widget_pane_enabled_title">Widgets do Início</string>
     <string name="settings_widget_pane_enabled_summary">Mostrar uma página de widgets ao lado do terminal</string>
@@ -885,11 +876,6 @@
     <string name="app_drawer_category_linux_apps">Apps Linux</string>
     <string name="app_drawer_category_other">Outros</string>
     <string name="app_drawer_category_automatic">Automático (sugerido)</string>
-    <plurals name="app_menu_notifications">
-        <item quantity="one">%d notificação</item>
-        <item quantity="many">%d notificações</item>
-        <item quantity="other">%d notificações</item>
-    </plurals>
     <string name="app_menu_more_shortcuts">Mais atalhos</string>
     <string name="app_menu_widgets">Widgets</string>
     <string name="app_menu_app_info">Informações do app</string>
@@ -983,7 +969,6 @@
     <string name="action_new_session_failsafe">Failsafe</string>
     <string name="title_max_terminals_reached">Limite de terminais atingido</string>
     <string name="msg_max_terminals_reached">Feche alguns antes de criar novos.</string>
-    <string name="title_rename_session">Definir nome da sessão (até 8 caracteres)</string>
     <string name="title_rename_pane">Definir nome do painel</string>
     <string name="action_rename_session_confirm">Definir</string>
     <string name="action_select_url">Selecionar URL</string>
@@ -1150,8 +1135,6 @@
     <string name="notice_reply_not_sent_unknown">Não enviado: o programa não está mais esperando</string>
     <string name="notice_reply_copy">Toque para copiar sua resposta</string>
     <string name="action_open_settings">Configurações</string>
-    <string name="msg_generating_report">Gerando relatório</string>
-    <string name="msg_add_termux_debug_info">Incluir informações de depuração do &TERMUX_APP_NAME; no relatório?</string>
     <string name="notification_action_exit">Sair</string>
     <string name="notification_action_wake_lock">Ativar wakelock</string>
     <string name="notification_action_wake_unlock">Liberar wakelock</string>
@@ -1213,7 +1196,6 @@
     <string name="essential_rules_section_add">Adicionar uma regra</string>
     <string name="essential_rules_remove">Remover</string>
     <string name="essential_rules_clears_pill">Limpa</string>
-    <string name="termux_app_launcher_empty_pinned_hint">Segure aqui para fixar seus apps</string>
     <string name="termux_log_level_title">Nível de registro</string>
     <string name="font_toggle_compact_size_title">Tamanho do texto menor</string>
     <string name="font_toggle_compact_size_summary">Para qual tamanho o botão da barra de status muda</string>
@@ -1237,7 +1219,6 @@
     <string name="termux_top_pane_clock_style_flip">Flip</string>
     <string name="termux_top_pane_clock_style_lcd">LCD</string>
     <string name="termux_top_pane_clock_style_minimal">Mínimo</string>
-    <string name="termux_top_pane_clock_style_minimal_medium">Mínimo, médio</string>
     <string name="termux_top_pane_clock_style_led">Matriz de LED</string>
     <string name="termux_top_pane_clock_style_tape">Fita</string>
     <string name="termux_top_pane_clock_style_slab">Bloco</string>
@@ -1848,12 +1829,7 @@
     <string name="tai_bench_step_stopped">parado</string>
     <string name="tai_bench_step_cache_rebuilt">cache refeito</string>
     <string name="tai_bench_token_limit">parou no limite de %1$d tokens</string>
-    <string name="tai_bench_test_title">Teste %1$d de %2$d: %3$s</string>
-    <string name="tai_bench_test_chat">Chat</string>
-    <string name="tai_bench_test_long_input">Entrada longa</string>
     <string name="tai_bench_test_sanity">Verificação básica</string>
-    <string name="tai_bench_test_loading">Carregando o modelo</string>
-    <string name="tai_bench_test_warmup">Aquecendo</string>
     <string name="tai_bench_live_show">Mostrar</string>
     <string name="tai_bench_live_hide">Ocultar</string>
     <string name="tai_bench_live_idle">Nada está sendo escrito agora.</string>
@@ -1946,7 +1922,6 @@
     <string name="tai_bench_voice_choose_hint">Cada modelo roda na CPU, e na GPU quando este celular a oferece, com três áudios gravados (59 s de fala).</string>
     <string name="tai_bench_voice_empty_installed">Nenhum modelo de fala instalado. Obtenha um na Central de modelos, em Fala.</string>
     <string name="tai_bench_phase_voice">áudios</string>
-    <string name="tai_bench_test_voice">Transcrevendo os áudios</string>
     <string name="tai_bench_voice_result_speed">Velocidade</string>
     <string name="tai_bench_voice_result_wer">Palavras erradas</string>
     <string name="tai_bench_voice_result_ran_on">Rodou em</string>
@@ -2152,9 +2127,6 @@
     <string name="palette_home_open_terminal_hint">Um terminal flutuando sobre esta página</string>
     <string name="palette_home_go_to_terminal">Ir para o Terminal</string>
     <string name="palette_home_go_to_terminal_hint">Deslize até suas janelas</string>
-    <string name="dock_drawer_tile">Todos os apps</string>
-    <string name="dock_command_palette_tile">Paleta de comandos</string>
-    <string name="dock_float_terminal_tile">Novo terminal flutuante</string>
     <string name="minimised_pills_description">Janelas minimizadas. Toque em uma para trazê-la de volta.</string>
     <string name="minimised_pill_description">Trazer %1$s de volta</string>
     <string name="minimised_pill_unnamed">janela minimizada</string>
@@ -2469,8 +2441,6 @@
     <string name="settings_keyboard_voice_polish_summary">Revise as correções locais antes de inserir; precisa de um modelo de limpeza.</string>
     <string name="settings_keyboard_voice_polish_model_title">Modelo de limpeza</string>
     <string name="settings_keyboard_voice_polish_level_title">Nível</string>
-    <string name="settings_keyboard_voice_polish_level_light">Leve: o que você quis dizer, em um parágrafo limpo.</string>
-    <string name="settings_keyboard_voice_polish_level_polished">Refinado: também parágrafos e listas.</string>
     <string name="settings_keyboard_voice_pause_title">Pausa entre frases</string>
     <string name="settings_keyboard_voice_silence_timeout_title">Parar após silêncio</string>
     <string name="settings_keyboard_voice_mic_sensitivity_title">Sensibilidade do microfone</string>
@@ -2697,18 +2667,6 @@
     <string name="help_pad_one">Um dedo move e toca.</string>
     <string name="help_pad_two">Dois dedos rolam, fazem pinça ou clicam com o botão direito.</string>
     <string name="help_pad_three">Três dedos clicam com o botão do meio ou trocam de janela.</string>
-    <string name="help_key_action">Ação</string>
-    <string name="help_key_form">tipo de teclado</string>
-    <string name="help_key_mouse">Mouse</string>
-    <string name="help_key_widgets">Início</string>
-    <string name="help_key_terminal">Terminal</string>
-    <string name="help_key_display">Display</string>
-    <string name="help_key_assistant">Assistente</string>
-    <string name="help_key_split">Dividir</string>
-    <string name="help_key_window">nova janela</string>
-    <string name="help_key_overview">Visão geral</string>
-    <string name="help_key_pane">novo painel</string>
-    <string name="help_key_keyboard">Teclado</string>
     <string name="help_topic_dock_purpose">O Dock é a barra na parte de baixo de cada lugar, com seus apps. Em um Workspace, ele mostra o número do Workspace, as marcas das janelas e os itens de status, ali ou em uma linha superior abaixo da barra de status do Android.</string>
     <string name="help_topic_dock_action">Toque em um botão ou app. Segure um botão para ver o que ele faz.</string>
     <string name="help_topic_dock_reveal">No modo de edição, toque no Dock e em Editar Dock para adicionar ou mover itens.</string>
@@ -3065,7 +3023,6 @@
     <string name="help_explore_back">Voltar à ajuda</string>
     <string name="help_explore_read">Ler tópico</string>
     <string name="help_overview_guide_action">Abrir o guia</string>
-    <string name="help_key_paste">Colar</string>
     <string name="home_always_on_nothing_moved">Teclado sempre visível. Nada mudou de lugar.</string>
     <string name="home_always_on_no_rows">Teclado sempre visível. Sem espaço no Início.</string>
     <plurals name="home_always_on_moved">
@@ -3151,16 +3108,7 @@
         <item quantity="many">%1$d não puderam ser adicionados.</item>
         <item quantity="other">%1$d não puderam ser adicionados.</item>
     </plurals>
-    <string name="setup_home_title">Como você vai usar?</string>
-    <string name="setup_home_description">Você pode mudar isso depois nas Configurações.</string>
-    <string name="setup_home_choice">Tela inicial</string>
-    <string name="setup_home_choice_summary">Apps, widgets e o terminal.</string>
-    <string name="setup_terminal_home_choice">Tela inicial com terminal</string>
-    <string name="setup_terminal_home_choice_summary">Começa no Terminal, com as páginas do Início a um passo.</string>
-    <string name="setup_terminal_choice">Só terminal</string>
-    <string name="setup_terminal_choice_summary">Começa no Terminal. Sem página do Início.</string>
     <string name="setup_continue">Continuar</string>
-    <string name="setup_finish">Concluir</string>
     <string name="setup_skip">Pular</string>
     <string name="setup_back">Voltar</string>
     <string name="setup_rerun_title">Refazer a configuração</string>

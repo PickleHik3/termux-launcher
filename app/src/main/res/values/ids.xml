@@ -33,7 +33,6 @@
     <item name="tai_bench_tabs" type="id" />
     <item name="tai_bench_rank" type="id" />
     <item name="tai_bench_marks" type="id" />
-    <item name="tai_bench_figure" type="id" />
     <item name="tai_bench_verdict" type="id" />
     <item name="tai_bench_action" type="id" />
     <item name="tai_bench_select_all" type="id" />
@@ -56,5 +55,4 @@
     <item name="wallpaper_framing_cancel" type="id" />
     <item name="wallpaper_framing_preview" type="id" />
     <item name="wallpaper_framing_apply" type="id" />
-
 </resources>

@@ -5,12 +5,8 @@
     <string name="use_as_title">Use as</string>
     <string name="use_as_question">How will you use it?</string>
     <string name="use_as_home">Home screen</string>
-    <string name="use_as_home_summary">Your apps, widgets and a terminal, all in one place</string>
     <string name="use_as_terminal_home">Terminal Home screen</string>
-    <string name="use_as_terminal_home_summary">Opens on your terminal, with your apps and widgets a step away.</string>
     <string name="use_as_terminal">Terminal only</string>
-    <string name="use_as_terminal_summary">Terminal is primary focus. Your home launcher unchanged.</string>
-    <string name="use_as_continue">Continue</string>
     <string name="settings_general_launcher_header">Launcher</string>
     <string-array name="use_as_entries" translatable="false">
         <item>@string/use_as_home</item>

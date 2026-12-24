@@ -113,8 +113,6 @@
     <string name="shader_depth_confirm_title">Generate a depth image?</string>
     <string name="shader_depth_confirm_body">This downloads %1$s once. The depth image is generated on your phone from the photo.</string>
     <string name="shader_depth_confirm_download">Download</string>
-    <string name="shader_photo_thumb_description">Photo</string>
-    <string name="shader_depth_thumb_description">Depth image</string>
     <string name="shader_apply">Apply</string>
     <string name="shader_delete">Delete</string>
     <string name="shader_delete_confirm">Delete this shader?</string>
