@@ -1278,6 +1278,16 @@ public final class GlassRefraction {
         return source;
     }
 
+    /** {@link #restAgsl} of the process's program, built once with it. */
+    @Nullable private static volatile String sRestSource;
+
+    @NonNull
+    private static String restSource() {
+        String rest = sRestSource;
+        if (rest == null) sRestSource = rest = restAgsl(source());
+        return rest;
+    }
+
     /** The local matrix's values, row-major as {@link Matrix#getValues} gives them, for none. */
     private static final float[] IDENTITY = {1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f};
 
@@ -1644,9 +1654,9 @@ public final class GlassRefraction {
 
         /** The compiled shader; null for a program that only records what it would write. */
         @Nullable private final RuntimeShader mShader;
-        /** The flat face's own shader ({@link #FACE_AGSL}); null for a recording program. */
+        /** The flat face's own shader ({@link #FACE_AGSL}); null under an effect and for a recording program. */
         @Nullable private final RuntimeShader mFace;
-        /** The program for a slab at rest ({@link #restAgsl}); null for a recording program. */
+        /** The program for a slab at rest ({@link #restAgsl}); null where {@link #mFace} is. */
         @Nullable private final RuntimeShader mRest;
         /** Where every uniform and input is written: the shader, or a test's record. */
         @NonNull private final GlassUniforms mU;
@@ -1696,10 +1706,11 @@ public final class GlassRefraction {
         private float mCurveX, mCurveY;
         private final float[] mCurveBox = {0f, 0f, 1f, 1f};
 
-        private Program(float density, @Nullable Shaders shaders, @NonNull GlassUniforms uniforms) {
-            mShader = shaders == null ? null : shaders.whole;
-            mRest = shaders == null ? null : shaders.rest;
-            mFace = shaders == null ? null : shaders.face;
+        private Program(float density, @Nullable RuntimeShader whole, @Nullable Parts parts,
+                        @NonNull GlassUniforms uniforms) {
+            mShader = whole;
+            mRest = parts == null ? null : parts.rest;
+            mFace = parts == null ? null : parts.face;
             mU = uniforms;
             mDensity = density;
             mU.set("uDensity", density);
@@ -1741,23 +1752,30 @@ public final class GlassRefraction {
          */
         @Nullable
         public static Program create(float density) {
+            return create(density, true);
+        }
+
+        /** @param drawn whether it draws on a canvas, which takes the {@link Parts}; an effect does not */
+        @Nullable
+        private static Program create(float density, boolean drawn) {
             Factory factory = sFactoryForTest;
             if (factory != null) return factory.create(density);
             try {
-                Shaders ready = sReady.poll();
-                if (ready == null) ready = new Shaders();
-                makeReady();
-                return new Program(density, ready, new ShaderUniforms(ready));
+                RuntimeShader whole = sWholes.poll();
+                if (whole == null) whole = new RuntimeShader(source());
+                Parts parts = drawn ? sParts.poll() : null;
+                if (drawn && parts == null) parts = new Parts();
+                prepare();
+                return new Program(density, whole, parts, new ShaderUniforms(whole, parts));
             } catch (Throwable t) {
                 Logger.logStackTraceWithMessage("GlassRefraction", "Glass refraction shader failed; drawing plain", t);
                 return null;
             }
         }
 
-        /** What one program is made of: the whole slab's shader, the one for its rest and its face's. */
-        private static final class Shaders {
-            @NonNull final RuntimeShader whole = new RuntimeShader(source());
-            @NonNull final RuntimeShader rest = new RuntimeShader(restAgsl(source()));
+        /** What a drawn slab takes beside the whole program: the shader for its rest and its face's. */
+        private static final class Parts {
+            @NonNull final RuntimeShader rest = new RuntimeShader(restSource());
             @NonNull final RuntimeShader face = new RuntimeShader(FACE_AGSL);
         }
 
@@ -1766,20 +1784,27 @@ public final class GlassRefraction {
          * compiling took 2 ms of the main thread each (pong, 12-23), one in the first frame of a
          * slide to a Workspace and four in the frame it lands in.
          */
-        private static final java.util.concurrent.ConcurrentLinkedQueue<Shaders> sReady =
+        private static final java.util.concurrent.ConcurrentLinkedQueue<RuntimeShader> sWholes =
+            new java.util.concurrent.ConcurrentLinkedQueue<>();
+        private static final java.util.concurrent.ConcurrentLinkedQueue<Parts> sParts =
             new java.util.concurrent.ConcurrentLinkedQueue<>();
         /** How many wait: what a landing's busiest frame asks for. */
         private static final int READY = 3;
         private static final java.util.concurrent.atomic.AtomicBoolean sMaking =
             new java.util.concurrent.atomic.AtomicBoolean();
 
-        /** Fills {@link #sReady} up again, off the main thread. */
-        private static void makeReady() {
-            if (sReady.size() >= READY || !sMaking.compareAndSet(false, true)) return;
+        /** Fills {@link #sWholes} and {@link #sParts} up, off the main thread. */
+        private static void prepare() {
+            if ((sWholes.size() >= READY && sParts.size() >= READY) || !sMaking.compareAndSet(false, true)) return;
             Thread worker = new Thread(() -> {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
                 try {
-                    while (sReady.size() < READY) sReady.add(new Shaders());
+                    // The wholes, which every program takes, are looked at again after each part made.
+                    while (true) {
+                        if (sWholes.size() < READY) sWholes.add(new RuntimeShader(source()));
+                        else if (sParts.size() < READY) sParts.add(new Parts());
+                        else break;
+                    }
                 } catch (Throwable t) {
                     // The caller that finds none ready compiles its own, and says what is wrong.
                     Logger.logStackTraceWithMessage("GlassRefraction", "No glass shader made ahead", t);
@@ -1816,7 +1841,7 @@ public final class GlassRefraction {
          */
         @Nullable
         public static Program overContent(float density) {
-            Program program = create(density);
+            Program program = create(density, false);
             if (program == null) return null;
             program.setBackdropContent(true);
             program.setAim(1f, 1f, 0f, 0f);
@@ -1841,7 +1866,7 @@ public final class GlassRefraction {
         @androidx.annotation.VisibleForTesting
         @NonNull
         static Program recording(float density, @NonNull GlassUniforms uniforms) {
-            return new Program(density, null, uniforms);
+            return new Program(density, null, null, uniforms);
         }
 
         /**
@@ -2231,44 +2256,47 @@ public final class GlassRefraction {
         /** The uniforms written to the compiled shader. */
         private static final class ShaderUniforms implements GlassUniforms {
             @NonNull private final RuntimeShader mShader;
-            /** The rest program and the face's, handed what they declare of the same writes. */
-            @NonNull private final RuntimeShader mRest;
-            @NonNull private final RuntimeShader mFace;
+            /** The rest program and the face's, handed what they declare of the same writes; null for an effect's. */
+            @Nullable private final Parts mParts;
 
-            ShaderUniforms(@NonNull Shaders shaders) {
-                mShader = shaders.whole;
-                mRest = shaders.rest;
-                mFace = shaders.face;
+            ShaderUniforms(@NonNull RuntimeShader whole, @Nullable Parts parts) {
+                mShader = whole;
+                mParts = parts;
             }
 
             @Override public void set(@NonNull String name, float a) {
                 mShader.setFloatUniform(name, a);
-                if (!REST.containsKey(name)) mRest.setFloatUniform(name, a);
-                if (FACE_UNIFORMS.contains(name)) mFace.setFloatUniform(name, a);
+                if (mParts == null) return;
+                if (!REST.containsKey(name)) mParts.rest.setFloatUniform(name, a);
+                if (FACE_UNIFORMS.contains(name)) mParts.face.setFloatUniform(name, a);
             }
 
             @Override public void set(@NonNull String name, float a, float b) {
                 mShader.setFloatUniform(name, a, b);
-                if (!REST.containsKey(name)) mRest.setFloatUniform(name, a, b);
-                if (FACE_UNIFORMS.contains(name)) mFace.setFloatUniform(name, a, b);
+                if (mParts == null) return;
+                if (!REST.containsKey(name)) mParts.rest.setFloatUniform(name, a, b);
+                if (FACE_UNIFORMS.contains(name)) mParts.face.setFloatUniform(name, a, b);
             }
 
             @Override public void set(@NonNull String name, float a, float b, float c) {
                 mShader.setFloatUniform(name, a, b, c);
-                if (!REST.containsKey(name)) mRest.setFloatUniform(name, a, b, c);
-                if (FACE_UNIFORMS.contains(name)) mFace.setFloatUniform(name, a, b, c);
+                if (mParts == null) return;
+                if (!REST.containsKey(name)) mParts.rest.setFloatUniform(name, a, b, c);
+                if (FACE_UNIFORMS.contains(name)) mParts.face.setFloatUniform(name, a, b, c);
             }
 
             @Override public void set(@NonNull String name, float a, float b, float c, float d) {
                 mShader.setFloatUniform(name, a, b, c, d);
-                if (!REST.containsKey(name)) mRest.setFloatUniform(name, a, b, c, d);
-                if (FACE_UNIFORMS.contains(name)) mFace.setFloatUniform(name, a, b, c, d);
+                if (mParts == null) return;
+                if (!REST.containsKey(name)) mParts.rest.setFloatUniform(name, a, b, c, d);
+                if (FACE_UNIFORMS.contains(name)) mParts.face.setFloatUniform(name, a, b, c, d);
             }
 
             @Override public void input(@NonNull String name, @NonNull Shader shader) {
                 mShader.setInputShader(name, shader);
-                mRest.setInputShader(name, shader);
-                if (FACE_UNIFORMS.contains(name)) mFace.setInputShader(name, shader);
+                if (mParts == null) return;
+                mParts.rest.setInputShader(name, shader);
+                if (FACE_UNIFORMS.contains(name)) mParts.face.setInputShader(name, shader);
             }
         }
     }
