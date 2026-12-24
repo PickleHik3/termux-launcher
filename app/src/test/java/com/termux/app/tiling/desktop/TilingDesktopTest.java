@@ -1069,7 +1069,7 @@ public class TilingDesktopTest {
             laid.height = height;
             window.setLayoutParams(laid);
             idle();
-            float[] said = new float[2];
+            float[] said = new float[3];
             window.textAt(window.getWidth(), height, said);
             com.termux.view.TerminalView shell = window.terminal();
             // No program runs here, so the shell has no columns to centre yet: the room beside them is added.
@@ -1077,6 +1077,100 @@ public class TilingDesktopTest {
             float beside = (shell.getWidth() - (int) (shell.getWidth() / cell) * cell) / 2f;
             assertEquals(height + " tall", shell.getLeft() + beside, said[0], 1f);
         }
+    }
+
+    /** A shell full of lines keeps its last one in sight as its pane gets shorter or taller, as its resize will. */
+    @Test public void aFullShellsLastLineStaysInItsPaneOnTheWay() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        paneHost.textSizePx = 16;
+        paneHost.configurePaneView(window.terminal());
+        idle();
+        fill(window.terminal());
+        desktop.split();
+        for (float share : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, share);
+            assertLastLineInSight("shorter, " + share, window);
+        }
+        landSlides();
+        idle();
+
+        fill(window.terminal());
+        desktop.run(TilingInput.Command.CLOSE);
+        for (float share : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, share);
+            assertLastLineInSight("taller, " + share, window);
+        }
+        assertTrue("the lines above come with it", window.terminal().linesAbovePx() > 0);
+        landSlides();
+        assertEquals("and end with it", 0, window.terminal().linesAbovePx());
+        org.junit.Assert.assertNull(window.terminal().getClipBounds());
+    }
+
+    /** The lines above a shell that ends bare show over its grid only where a bare window shows them there. */
+    @Test public void theLinesAboveEndWhereABareWindowShowsThem() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        paneHost.textSizePx = 16;
+        paneHost.configurePaneView(window.terminal());
+        for (boolean shown : new boolean[] {false, true}) {
+            desktop.setTopRowShowsHistory(shown);
+            desktop.split();
+            landSlides();
+            idle();
+            fill(window.terminal());
+            desktop.run(TilingInput.Command.CLOSE);
+            holdAt(desktop, 1f);
+            com.termux.view.TerminalView terminal = window.terminal();
+            float from = gridAt(window)[1] - terminal.getVerticalContentOffset() + terminal.getClipBounds().top;
+            landSlides();
+            idle();
+            float top = 0f;
+            for (View v = window; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) top += v.getY();
+            float[] text = new float[3];
+            window.textAt(window.getWidth(), window.getHeight(), text);
+            if (shown) assertTrue("up to the window's top: " + from + " " + top, from <= top + 1f);
+            else assertEquals("none over the grid", top + text[1], from, 1f);
+        }
+    }
+
+    /** Fills the shell's screen as it is laid out, with a hundred lines above it. */
+    private static void fill(com.termux.view.TerminalView terminal) {
+        int columns = (int) (terminal.getWidth() / terminal.mRenderer.getFontWidth());
+        int rows = (terminal.getHeight() - terminal.mRenderer.getFontLineSpacingAndAscent())
+            / terminal.mRenderer.getFontLineSpacing();
+        com.termux.terminal.TerminalEmulator emulator =
+            new com.termux.terminal.TerminalEmulator(new com.termux.terminal.TerminalOutput() {
+                @Override public void write(byte[] data, int offset, int count) { }
+                @Override public void titleChanged(String oldTitle, String newTitle) { }
+                @Override public void onCopyTextToClipboard(String text) { }
+                @Override public void onPasteTextFromClipboard() { }
+                @Override public void onBell() { }
+                @Override public void onColorsChanged() { }
+            }, false, columns, rows, 10, 20, 500, null);
+        byte[] line = "line\r\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        for (int i = 0; i < rows + 100; i++) emulator.append(line, line.length);
+        terminal.mEmulator = emulator;
+    }
+
+    /** The bottom of the screen's last line is in the pane's box, less than three lines off its bottom. */
+    private static void assertLastLineInSight(String when, TilingDesktopView.PaneFrame frame) {
+        com.termux.view.TerminalView terminal = frame.terminal();
+        int line = terminal.mRenderer.getFontLineSpacing();
+        float bottom = gridAt(frame)[1] + terminal.mRenderer.getFontLineSpacingAndAscent()
+            + terminal.mEmulator.mRows * line;
+        float box = 0f;
+        for (View v = frame; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) box += v.getY();
+        box += frame.shownHeight();
+        assertTrue(when + ": " + bottom + " in " + box, bottom <= box + 1f && bottom > box - 3 * line);
     }
 
     /** A pane that grows under a bent screen has its glass bent over the box it is shown at, not the smaller one. */
@@ -1230,6 +1324,29 @@ public class TilingDesktopTest {
         for (int y = below + 1; y < below + 200; y++) {
             assertEquals("row " + (y - below) + " under the title", 0x40,
                 android.graphics.Color.alpha(drawn.getPixel(stays.getWidth() / 2, y)), 1);
+        }
+    }
+
+    /** Under a terminal effect the pane's own tint stays off the terminal's ground, over a title that leaves too. */
+    @Test public void aTerminalsGroundIsNotTintedAgainOverALeavingTitle() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        desktop.split();
+        holdAt(desktop, 0.3f);
+        ((ViewGroup) window).getChildAt(0).setBackground(new android.graphics.drawable.ColorDrawable(0xFFFFFFFF));
+        window.tinted(0xFF808080);
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+            window.getWidth(), window.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        window.draw(new android.graphics.Canvas(drawn));
+        int title = Math.round(window.mTabBar.barBox().top + window.barDownPx());
+        assertTrue("the title is on its way: " + title, title > 10);
+        for (int y = 2; y < title - 2; y++) {
+            assertEquals("row " + y + " over the title", 0xFFFFFFFF, drawn.getPixel(window.getWidth() / 2, y));
         }
     }
 

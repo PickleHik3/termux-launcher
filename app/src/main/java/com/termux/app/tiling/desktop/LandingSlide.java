@@ -64,8 +64,9 @@ final class LandingSlide {
     @NonNull private final List<ScrollingLayoutPolicy.Placement> mTargets = new ArrayList<>();
     /**
      * Per frame: from and to (left, top, width, height), where it is laid out (left, top), how far
-     * its text is off its place at the start (x, y), by how much the text's room above it in the
-     * frame grows by the end, and how near its title bar is to a title line, from and to.
+     * its text is off its place at the start (x, y) and the end (y at 12, x at 15), how near its
+     * title bar is to a title line, from and to (13), and how much shows above its shell's grid of
+     * the lines that scrolled away, from and to (16).
      */
     @NonNull private final List<float[]> mRects = new ArrayList<>();
 
@@ -145,7 +146,8 @@ final class LandingSlide {
 
     /**
      * Each sliding frame's box as it stands now (left, top, width, height, on the page) and its
-     * text's shift (x, y), into {@code into}: what a slide that turns this one back starts from.
+     * text's shift (x, y) and what shows above it, into {@code into}: what a slide that turns this
+     * one back starts from.
      */
     void boxesNow(@NonNull Map<TilingDesktopView.PaneFrame, float[]> into) {
         for (int i = 0; i < mFrames.size(); i++) {
@@ -156,12 +158,12 @@ final class LandingSlide {
             float[] shift = new float[2];
             frame.contentShift(shift);
             into.put(frame, new float[] {left, top, r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT,
-                shift[0], shift[1]});
+                shift[0], shift[1], r[16] + (r[17] - r[16]) * mT});
         }
         for (int i = 0; i < mLeaving.size(); i++) {
             float[] r = mLeavingRects.get(i);
             into.put(mLeaving.get(i), new float[] {r[0] + (r[4] - r[0]) * mT, r[1] + (r[5] - r[1]) * mT,
-                r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT, 0f, 0f});
+                r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT, 0f, 0f, 0f});
         }
     }
 
@@ -202,6 +204,9 @@ final class LandingSlide {
 
         /** Whether it is a bare window's. */
         boolean bare();
+
+        /** Whether it shows the lines that scrolled away above its grid, up to its top. */
+        boolean history();
     }
 
     /**
@@ -276,7 +281,7 @@ final class LandingSlide {
             android.widget.FrameLayout.LayoutParams lp =
                 (android.widget.FrameLayout.LayoutParams) frame.getLayoutParams();
             float[] from = mFrom == null ? null : mFrom.get(frame);
-            float[] r = new float[16];
+            float[] r = new float[18];
             r[0] = from == null ? lp.leftMargin : from[0];
             r[1] = from == null ? lp.topMargin : from[1];
             r[2] = from == null ? lp.width : from[2];
@@ -430,7 +435,7 @@ final class LandingSlide {
         if (at >= 0) {
             r = mRects.get(at);
         } else {
-            r = new float[16];
+            r = new float[18];
             r[0] = params.leftMargin;
             r[1] = params.topMargin;
             r[2] = params.width;
@@ -505,7 +510,7 @@ final class LandingSlide {
             return;
         }
         android.widget.FrameLayout.LayoutParams params = (android.widget.FrameLayout.LayoutParams) lp;
-        float[] r = new float[16];
+        float[] r = new float[18];
         // The carried pane starts where it is laid out until start() gives it the pill.
         r[0] = params.leftMargin;
         r[1] = params.topMargin;
@@ -527,11 +532,12 @@ final class LandingSlide {
             r[10] = from[4];
             r[11] = from[5];
             r[13] = frame.nearLine();
+            r[16] = from[6];
         }
         if (!carried && Math.abs(r[0] - r[4]) < 0.5f && Math.abs(r[1] - r[5]) < 0.5f && Math.abs(r[2] - r[6]) < 0.5f
             && Math.abs(r[3] - r[7]) < 0.5f) {
             frame.place(target);
-            if (from != null) frame.setContentShift(0f, 0f);
+            if (from != null) frame.restContent();
             return;
         }
         mFrames.add(frame);
@@ -563,9 +569,9 @@ final class LandingSlide {
         if (frame == mCarriedFrame) mCarriedFrame = null;
         if (target != null) frame.place(target);
         else frame.clearDragBox();
-        if (mSplit) frame.setContentShift(0f, 0f);
         EndLook look = mBareAtEnd.remove(frame);
         if (look != null) look.wear();
+        if (mSplit) frame.restContent();
     }
 
     /** The page's windows as the render set them; held back so a frame on its way is not cut by its new window. */
@@ -627,7 +633,8 @@ final class LandingSlide {
 
     /**
      * Where frame {@code at}'s text goes in it on the way: to its place there once it is laid out at
-     * its end, in the look it takes then.
+     * its end, in the look it takes then. A shell's rows go where its one resize, at the end, puts
+     * them: the last line stays in a pane that shrinks, and one that grows shows the lines above.
      */
     private void aimText(int at) {
         TilingDesktopView.PaneFrame frame = mFrames.get(at);
@@ -639,15 +646,18 @@ final class LandingSlide {
             r[14] = look.bare() ? 1f : 0f;
         }
         ViewGroup.LayoutParams laid = frame.getLayoutParams();
-        float[] now = new float[2];
-        float[] end = new float[2];
+        float[] now = new float[3];
+        float[] end = new float[3];
         frame.textAt(laid.width, laid.height, now);
         int width = Math.round(r[6]);
         int height = Math.round(r[7]);
         if (look != null) look.textAt(width, height, end);
         else frame.textAt(width, height, end);
         r[15] = end[0] - now[0];
-        r[12] = end[1] - now[1];
+        r[12] = end[1] - now[1] + end[2];
+        // Where a bare window shows them they go on up to its top; elsewhere the grid is the first.
+        boolean history = look == null ? frame.historyBand() : look.history();
+        r[17] = end[2] <= 0f ? 0f : history ? end[1] + end[2] : end[2];
     }
 
     /** Ends the slide where it is going: every frame laid out at its new place, the windows and handles back. */
@@ -667,10 +677,10 @@ final class LandingSlide {
             ScrollingLayoutPolicy.Placement target = mTargets.get(i);
             if (target != null) frame.place(target);
             else frame.clearDragBox();
-            if (mSplit) frame.setContentShift(0f, 0f);
             if (mRide) landText(i, 1f);
             EndLook look = mBareAtEnd.remove(frame);
             if (look != null) look.wear();
+            if (mSplit) frame.restContent();
         }
         letLeavingGo();
         if (mNarrowsAtEnd) page.setViewport(false, false);
@@ -745,6 +755,7 @@ final class LandingSlide {
         if (mSplit && frame != mCarriedFrame) {
             frame.setContentShift(Math.round(r[10] + (r[15] - r[10]) * t), Math.round(r[11] + (r[12] - r[11]) * t));
             frame.setNearLine(r[13] + (r[14] - r[13]) * t);
+            frame.showLinesAbove(Math.round(Math.max(r[16], r[17])), Math.round(r[16] + (r[17] - r[16]) * t));
         }
     }
 }

@@ -3939,7 +3939,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // the next slide boxes again, from where they stood, the frames it moves.
             for (PaneFrame frame : from.keySet()) {
                 frame.clearDragBox();
-                frame.setContentShift(0f, 0f);
+                frame.restContent();
             }
         }
         LandingSlide next = new LandingSlide(page, opened, mSlideHost, true, from);
@@ -4455,6 +4455,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
                         @Override public boolean bare() {
                             return wears;
+                        }
+
+                        @Override public boolean history() {
+                            return frame.showsHistory(wears, history, reachPx, clear);
                         }
                     })) {
                     frame.takeBarAlong(wears ? line : null, clear);
@@ -5223,8 +5227,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mInFloat) return;
             int reach = Math.max(bare ? Math.max(0, reachPx) : 0, clear == null ? 0 : clear.reachPx);
             int below = bare ? Math.max(0, belowPx) : 0;
-            // Lines that scrolled away show under the bars alone, never behind the camera below them.
-            boolean shows = bare && history && (clear == null || clear.reachPx <= reachPx);
+            boolean shows = showsHistory(bare, history, reachPx, clear);
             BareLine spec = bare ? line : null;
             boolean restyle = mBare != bare;
             boolean tookBar = mBarLine != null;
@@ -5248,6 +5251,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 invalidateOutline();
             }
             syncTerminalInset();
+        }
+
+        /** Lines that scrolled away show under a bare window's bars alone, never behind the camera below them. */
+        private boolean showsHistory(boolean bare, boolean history, int reachPx, @Nullable TopClear clear) {
+            return bare && history && (clear == null || clear.reachPx <= reachPx);
         }
 
         @Override public boolean glassWearsNoEdge() {
@@ -5410,7 +5418,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /**
          * Where this pane's text starts in the frame laid out {@code width} by {@code height} in the
          * look it wears, into {@code out} (x, y): a shell's grid, clear of the round corners and
-         * centred in its room; below what stands over it for anything else.
+         * centred in its room; below what stands over it for anything else. Then how far down that
+         * grid the rows on screen go as the shell is sized to it, px (negative for up).
          */
         void textAt(int width, int height, @NonNull float[] out) {
             textAt(width, height, mBare, mBareBelowPx, textTopPx(), out);
@@ -5429,6 +5438,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             out[0] = 0f;
             out[1] = topPx;
+            out[2] = 0f;
         }
 
         /** How much of this pane's top the top row and its own title line cover, px. */
@@ -6725,7 +6735,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mDragWidth >= 0f ? mDragWidth : getWidth();
         }
 
-        private float shownHeight() {
+        float shownHeight() {
             return mDragHeight >= 0f ? mDragHeight : getHeight();
         }
 
@@ -6790,6 +6800,44 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             View child = getChildCount() > 0 ? getChildAt(0) : null;
             out[0] = child == null ? 0f : child.getTranslationX();
             out[1] = child == null ? 0f : child.getTranslationY();
+        }
+
+        /** What holds the shell whose lines above its grid {@link #showLinesAbove} shows, null at rest. */
+        @Nullable private com.termux.app.terminal.PaneContentFrame mLinesOf;
+        /** What stood in the way of a drawing past that shell's top: they clip their children again at the end. */
+        @NonNull private final List<ViewGroup> mLinesUnclipped = new ArrayList<>();
+
+        /** {@link com.termux.app.terminal.PaneContentFrame#showLinesAbove} for this frame's shell. */
+        void showLinesAbove(int reachPx, int shownPx) {
+            if (reachPx <= 0) {
+                if (mLinesOf == null) return;
+                mLinesOf.showLinesAbove(0, 0);
+                mLinesOf = null;
+                for (ViewGroup unclipped : mLinesUnclipped) unclipped.setClipChildren(true);
+                mLinesUnclipped.clear();
+                return;
+            }
+            if (mLinesOf == null) {
+                View shell = mGround == GROUND_SHELL ? terminal() : null;
+                android.view.ViewParent holder = shell == null ? null : shell.getParent();
+                if (!(holder instanceof com.termux.app.terminal.PaneContentFrame)) return;
+                mLinesOf = (com.termux.app.terminal.PaneContentFrame) holder;
+                for (android.view.ViewParent up = holder; up instanceof ViewGroup; up = up.getParent()) {
+                    ViewGroup group = (ViewGroup) up;
+                    if (group.getClipChildren()) {
+                        group.setClipChildren(false);
+                        mLinesUnclipped.add(group);
+                    }
+                    if (group == this) break;
+                }
+            }
+            mLinesOf.showLinesAbove(reachPx, shownPx);
+        }
+
+        /** What the frame holds is back at its place, whole, after {@link #setContentShift} and {@link #showLinesAbove}. */
+        void restContent() {
+            setContentShift(0f, 0f);
+            showLinesAbove(0, 0);
         }
 
         /** Whether {@link #setContentShift} holds what the frame holds off its place. */
@@ -7155,15 +7203,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 paletteForeground);
         }
 
-        /**
-         * The front window's ground lies under the chrome, a bare one's to the screen's edges too:
-         * the desktop hears when it moves.
-         */
         /** Whether {@link #bareGround} is this pane's own: a shell has none before it is dressed. */
         boolean groundWorn() {
             return mGround != GROUND_SHELL || mShellDressed;
         }
 
+        /**
+         * The front window's ground lies under the chrome, a bare one's to the screen's edges too:
+         * the desktop hears when it moves.
+         */
         @Override public void woreGround(int argb) {
             if (mShellDressed && mWornGround == argb) return;
             mShellDressed = true;
@@ -7184,7 +7232,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void drawBarTint(@NonNull Canvas canvas) {
             if (mTint == 0xFFFFFFFF) return;
             int save = canvas.save();
-            if (contentCovers(mCovered)) canvas.clipOutRect(mCovered);
+            if (contentCovers(mCovered)) {
+                canvas.clipOutRect(mCovered);
+                // Over a top bar that leaves, the terminal's own ground lies too.
+                if (topBarLeaves() && terminalReachesUp()) {
+                    canvas.clipOutRect(mCovered.left, 0f, mCovered.right, roomTopPx() - Math.round(mTabBar.heightPx()));
+                }
+            }
             canvas.drawColor(mTint, android.graphics.PorterDuff.Mode.MULTIPLY);
             canvas.restoreToCount(save);
         }

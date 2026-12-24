@@ -263,6 +263,29 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         mCardClipSet = true;
     }
 
+    /** Whether {@link #showLinesAbove} has the terminal draw past its top. */
+    private boolean mLinesShown;
+    @NonNull private final Rect mLinesClip = new Rect();
+
+    /**
+     * The pane grows with this frame laid out as it was: the terminal's lines that scrolled away
+     * are drawn once for {@code reachPx} above its grid and show for {@code shownPx} of it, as far
+     * as the frame carried the rows down. 0, 0 ends it. Whoever holds this frame must let it draw
+     * past its top. A terminal effect is worked out over this frame alone and cuts what is past it:
+     * under one the lines come as the pane lands.
+     */
+    public void showLinesAbove(int reachPx, int shownPx) {
+        if (!(mContent instanceof TerminalView)) return;
+        TerminalView terminal = (TerminalView) mContent;
+        boolean shown = reachPx > 0 && mPicture == null;
+        terminal.setLinesAbove(shown ? reachPx : 0);
+        if (shown) mLinesClip.set(0, terminal.gridTopPx() - shownPx, terminal.getWidth(), terminal.getHeight());
+        terminal.setClipBounds(shown ? mLinesClip : null);
+        if (mLinesShown == shown) return;
+        mLinesShown = shown;
+        invalidate();
+    }
+
     /** The end of {@link #carryTo}: back at its place. */
     public void endCarry() {
         mRetroEffect.setTravels(false);
@@ -938,7 +961,8 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         // A backdrop recording never holds a SurfaceView (the display's): it would move the real surface.
         com.termux.app.glass.BackdropRecording recording = mRecording;
         if (recording != null && recording.skips(child)) return false;
-        if (child != mContent || !drawPaddingFillBand(canvas))
+        // Lines shown above the grid (showLinesAbove) are past the band's shape on purpose.
+        if (child != mContent || !drawPaddingFillBand(canvas) || mLinesShown)
             return super.drawChild(canvas, child, drawingTime);
         int save = canvas.save();
         canvas.clipPath(getBandClipPath());
@@ -1021,16 +1045,20 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
 
     /**
      * Where the terminal's grid starts in this frame once it is laid out {@code width} by
-     * {@code height} with this corner, into {@code out} (x, y); false when it holds no terminal
-     * that can say.
+     * {@code height} with this corner, and how far down the grid its rows go then
+     * ({@link TerminalView#rowsMovePx}), into {@code out} (x, y, rows); false when it holds no
+     * terminal that can say.
      */
     public boolean gridAt(int width, int height, float radiusPx, @NonNull float[] out) {
         if (!(mContent instanceof TerminalView)) return false;
         int[] clear = new int[3];
         clearance(radiusPx, width, height, clear);
-        if (!((TerminalView) mContent).gridAt(width - 2 * clear[0], height - clear[1] - clear[2], out)) return false;
+        TerminalView terminal = (TerminalView) mContent;
+        int high = height - clear[1] - clear[2];
+        if (!terminal.gridAt(width - 2 * clear[0], high, out)) return false;
         out[0] += clear[0];
         out[1] += clear[1];
+        out[2] = terminal.rowsMovePx(high);
         return true;
     }
 
