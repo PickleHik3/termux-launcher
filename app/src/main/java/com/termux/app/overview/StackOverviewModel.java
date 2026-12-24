@@ -454,7 +454,7 @@ public final class StackOverviewModel {
         for (int r = 0; r < rows.size(); r++) {
             if (rows.get(r).isHome()) continue;
             int held = 0;
-            for (Card card : was.cards) if (now.rowOf(card.paneId) == r) held++;
+            for (Card card : was.cards) for (long pane : card.panes) if (now.rowOf(pane) == r) held++;
             if (held > most) {
                 most = held;
                 best = r;

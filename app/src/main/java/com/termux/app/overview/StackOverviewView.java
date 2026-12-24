@@ -1587,9 +1587,9 @@ final class StackOverviewView extends FrameLayout {
     private boolean mLiftable;
 
     /**
-     * A touch on a Home page's card or a Workspace's row that can be moved ({@code place}; null when
-     * it is the only one): held, its menu opens ({@link #holdPlace}), and the finger going on from
-     * there carries it. Before the hold the touch is the tap's and the scrollers'.
+     * A touch on a Home page's card or a Workspace's row ({@code place}; null for a row that takes no
+     * hold): held, its menu opens ({@link #holdPlace}), and the finger going on from there carries
+     * it, unless it is the only one. Before the hold the touch is the tap's and the scrollers'.
      */
     private boolean onPlaceTouch(@NonNull View v, @Nullable Carried place, @NonNull MotionEvent ev) {
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
