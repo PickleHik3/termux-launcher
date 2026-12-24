@@ -73,7 +73,7 @@ public class X11LinuxAppRunnerTest {
      */
     @Test public void aWaylandDesktopRunsItsOwnCommandWithTheSocketAndThePidWrittenDown() {
         String script = X11LinuxAppRunner.waylandDesktopScript(waylandSession("sway", "sway"),
-            "/p/tmp/wayland-0");
+            "/p/tmp/wayland-0", null);
         assertTrue(script.startsWith(RuntimeFolderProfile.prefixLaunchBlock()));
         assertTrue(script.contains("export WAYLAND_DISPLAY='/p/tmp/wayland-0'\n"));
         assertTrue(script.contains("export " + X11LinuxAppRunner.SESSION_MARKER_VAR + "=$$\n"));
@@ -89,7 +89,7 @@ public class X11LinuxAppRunnerTest {
     @Test public void aWlrootsDesktopGetsPixmanAndShmDefaultsTheUserCanOverride() {
         for (String exec : Arrays.asList("sway", "labwc", "/p/bin/sway --unsupported-gpu")) {
             String script = X11LinuxAppRunner.waylandDesktopScript(waylandSession("w", exec),
-                "/p/tmp/wayland-0");
+                "/p/tmp/wayland-0", null);
             assertTrue(exec, script.contains(": \"${WLR_RENDERER:=pixman}\" \"${WLR_ALLOCATOR:=shm}\"\n"
                 + "export WLR_RENDERER WLR_ALLOCATOR\n"));
             assertTrue("after the socket", script.indexOf("WAYLAND_DISPLAY=")
@@ -98,7 +98,7 @@ public class X11LinuxAppRunnerTest {
             assertFalse(script.contains("WLR_BACKENDS"));
         }
         assertFalse(X11LinuxAppRunner.waylandDesktopScript(waylandSession("river", "river"),
-            "/p/tmp/wayland-0").contains("WLR_"));
+            "/p/tmp/wayland-0", null).contains("WLR_"));
         // An X11 launch never gets them.
         assertFalse(X11LinuxAppRunner.sessionScript(session("xfce", "startxfce4", "XFCE"), ":1",
             Collections.emptyList(), null).contains("WLR_"));
@@ -126,7 +126,7 @@ public class X11LinuxAppRunnerTest {
         // A Wayland desktop and an app on the shared apps bus never see the X11 pin.
         assertFalse(X11LinuxAppRunner.waylandDesktopScript(
             new LinuxAppCatalog.LinuxApp(ProotDistro.Container.PREFIX, "sway", "sway", "sway", "", "",
-                "", false, true, "", true), "/p/tmp/wayland-0").contains("dbus-update-activation"));
+                "", false, true, "", true), "/p/tmp/wayland-0", null).contains("dbus-update-activation"));
     }
 
     @Test public void theScriptSetsTheDisplayTheEnvironmentAndRunsTheCommand() {
@@ -333,6 +333,8 @@ public class X11LinuxAppRunnerTest {
             assertTrue(pick, X11LinuxAppRunner.installedEnv(gpu, pick, false, froze).env.contains(gpu.noVulkanDriver));
         }
         assertTrue(X11LinuxAppRunner.installedEnv(gpu, "virgl", true, froze).env.contains(gpu.noVulkanDriver));
+        assertTrue("a sway desktop picks no driver for its apps", X11LinuxAppRunner.waylandDesktopScript(waylandSession("sway", "sway"),
+            "/p/tmp/wayland-0", gpu.noVulkanDriver).contains("export " + gpu.noVulkanDriver + "\n"));
         assertFalse("nothing froze: a choice made by hand is left as it was",
             X11LinuxAppRunner.installedEnv(gpu, "software", false, GraphicsEvidenceTest.untested()).env.contains(gpu.noVulkanDriver));
     }

@@ -1112,8 +1112,8 @@ interrupted() {
   [ $ON_HOME = 1 ] && touch "$HOME_INTERRUPTED_FILE" 2>/dev/null
   return 0
 }
-# windows_skipped: nobody is watching the home screen, so the windows and the less-battery check
-# are not run; the earlier results stay.
+# windows_skipped: nobody is watching the home screen, or no test window can open, so the windows
+# and the less-battery check are not run; the earlier results stay.
 windows_skipped() {
   WINDOWS_SKIPPED=1; CARRY=1; WINDOWED=no; LENT_PROVEN=""; ROUTE_FAIL=()
 }
@@ -1123,17 +1123,17 @@ windowed_pass() {
   [ "$ROUTE" = windows ] || return 0
   if [ ! -S "$WL_SOCKET" ]; then
     detail "Linux apps open in Windows, but the windows are not ready yet; skipping the test in a window."
-    return 0
+    windows_skipped; return 0
   fi
   if ! command -v glmark2-es2-wayland >/dev/null; then
     detail "The test program has no window version here; skipping the test in a window."
-    return 0
+    windows_skipped; return 0
   fi
   command -v glmark2 >/dev/null && X_CLIENT=glmark2
   xnum=$(xwayland_number) || xnum=""
   if ! exports=$(wl_exports software "$xnum"); then
     detail "Could not ask the launcher what apps in Windows get; skipping the test in a window."
-    return 0
+    windows_skipped; return 0
   fi
   wait_home; case $? in
     0) ;;
@@ -1147,8 +1147,8 @@ windowed_pass() {
   if home_left; then interrupted; return 0; fi
   W_STATUS[software]=$STATUS; W_SCORE[software]=$SCORE; W_RENDERER[software]=$RENDERER
   if [ "$STATUS" != ok ]; then
-    WINDOWED=void
-    result "software in a window: $STATUS. Nothing can be compared in a window, so no way can pass."
+    WINDOWED=void; CARRY=1
+    result "software in a window: $STATUS. Nothing can be compared in a window this time."
     return 0
   fi
   WINDOWED=yes; base_w=$SCORE
@@ -1367,13 +1367,15 @@ way_versions() {
 # native window's outcome, score and renderer, then the X11 window's, empty where not measured.
 # A launcher that reads only the first four still reads the line.
 write_results() {
-  local c tab=$'\t' cr=$'\r' s r old= line w tail_
+  local c tab=$'\t' cr=$'\r' s r old= line w tail_ was="" windowed=${WINDOWED:-no}
   local -A OLD_TAIL=()
   mkdir -p "$OUT_DIR"
   # An interrupted run (CARRY) has no window or less-battery result of its own, so what an earlier
   # run recorded stays: each way's window columns, and a battery proof for a way that worked in
-  # a window then (or was never run in one: a file the setup's check wrote has only proofs).
-  if [ "${CARRY:-0}" = 1 ] && [ -f "$RESULTS_FILE" ]; then
+  # a window then (or was never run in one: a file the setup's check wrote has only proofs). Only
+  # from a file this phone wrote: another one's may have come with a restored home folder.
+  [ -f "$RESULTS_FILE" ] && was=$(awk -F'\t' '$1 == "phone" { print $2; exit }' "$RESULTS_FILE")
+  if [ "${CARRY:-0}" = 1 ] && [ -n "$was" ] && [ "${was%%:*}" = "${BUILD%%:*}" ]; then
     while IFS= read -r line; do
       c=${line%%"$tab"*}
       tail_=$(printf '%s\n' "$line" | awk -F'\t' 'NF >= 8 { print $5 "\t" $6 "\t" $7 "\t" $8 "\t" $9 "\t" $10 }')
@@ -1384,6 +1386,8 @@ write_results() {
       w=${OLD_TAIL[$c]:-}; w=${w%%"$tab"*}
       if [ -z "${OLD_TAIL[$c]:-}" ] || [ "$w" = ok ]; then old="${old:+$old$'\n'}$line"; fi
     done < <(grep -a '^battery'"$tab" "$RESULTS_FILE" 2>/dev/null)
+    # Software did not finish in its window this time: what was compared there before still holds.
+    if [ "$windowed" = void ] && [ -n "${OLD_TAIL[software]:-}" ]; then windowed=no; fi
   fi
   {
     echo "# Written by x11-gpu-setup.sh on $(date '+%Y-%m-%d %H:%M'). Graphics chip: $GPU_NAME. Linux apps open in: ${ROUTE:-single-screen}."
@@ -1391,7 +1395,7 @@ write_results() {
       [ -n "${STATUSES[$c]:-}" ] || continue
       s=${STATUSES[$c]}; r=${RENDERERS[$c]:-}; r=${r//[$tab$cr]/ }
       printf '%s\t%s\t%s\t%s' "$c" "${s// /-}" "${SCORES[$c]:-0}" "$r"
-      if [ "${WINDOWED:-no}" != no ]; then
+      if [ "$windowed" != no ]; then
         s=${W_STATUS[$c]:-}; r=${W_RENDERER[$c]:-}; r=${r//[$tab$cr]/ }
         printf '\t%s\t%s\t%s' "${s// /-}" "${W_SCORE[$c]:-}" "$r"
         s=${X_STATUS[$c]:-}; r=${X_RENDERER[$c]:-}; r=${r//[$tab$cr]/ }

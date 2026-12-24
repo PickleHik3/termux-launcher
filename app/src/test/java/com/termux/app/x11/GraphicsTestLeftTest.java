@@ -30,6 +30,7 @@ public class GraphicsTestLeftTest {
         assertFalse("settings' row goes after any test", worth("Mali-G78", x11Only, false, Collections.emptySet()));
         assertTrue("a switch to Wayland asks for its windows", worth("Mali-G78", x11Only, true, Collections.emptySet()));
         assertFalse(worth("Mali-G78", windows, true, Collections.emptySet()));
+        assertFalse("nothing draws here, so no window can open", worth("Mali-G78", "software\tcrashed\t0\t\n", true, Collections.emptySet()));
     }
 
     @Test public void aPhoneADriverFrozeIsNotAskedToTryMore() {

@@ -182,7 +182,7 @@ public final class GraphicsGuard {
     public synchronized GraphicsEvidence evidence(@NonNull X11GpuProbe.Result gpu) {
         settle();
         State state = state();
-        if (!state.started) start(state, GraphicsEvidence.usedBefore(gpu));
+        if (!state.started) start(state, GraphicsEvidence.usedBefore(gpu, store.pick()));
         store.importResults(new File(X11GpuProfileStore.RESULTS_FILE_PATH));
         X11GpuProfileStore.Results results = store.results();
         if (results != null && !ofThisPhone(results, build)) results = null;

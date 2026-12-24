@@ -172,10 +172,10 @@ public final class X11GpuProfileStore {
             return new Results(timestamp, byProfile, batteryProven, build, refreshRate, run, versions);
         }
 
-        /** Whether the test ran, and in a window too when {@code windows}. */
+        /** Whether the test ran, and in a window too when {@code windows} (none opens where even software does not draw). */
         boolean triedWhere(boolean windows) {
             Score software = get(X11GpuProbe.Profile.SOFTWARE.id);
-            return software != null && (!windows || software.window != null);
+            return software != null && (!windows || software.window != null || software.outcome != Outcome.OK);
         }
 
         /** Whether this phone proved {@code profile} better for battery (the page marks it so). */

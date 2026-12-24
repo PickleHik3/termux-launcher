@@ -29,7 +29,7 @@ public final class GraphicsEvidence {
     @Nullable public final X11GpuProfileStore.Results results;
     /** Linux apps open in windows, so a driver must have worked in one too. */
     public final boolean windows;
-    /** The driver Automatic already used when the launcher began to ask for a test, or null. */
+    /** The driver Linux apps already used when the launcher began to ask for a test, or null. */
     @Nullable final String carried;
     /** When {@link #carried} was noted: only a test after it overrules it. */
     final long carriedAt;
@@ -162,11 +162,14 @@ public final class GraphicsEvidence {
     }
 
     /**
-     * What Automatic drew with before it asked for a test: the best-ranked installed driver, or
-     * null for software. Read once, on the first start after the update ({@link GraphicsGuard}).
+     * What Linux apps drew with before the launcher asked for a test: the {@code pick} made by hand,
+     * else what Automatic took then, the best-ranked installed driver; null for software. Read once,
+     * on the first start after the update ({@link GraphicsGuard}).
      */
     @Nullable
-    static String usedBefore(@NonNull X11GpuProbe.Result gpu) {
+    static String usedBefore(@NonNull X11GpuProbe.Result gpu, @NonNull String pick) {
+        X11GpuProbe.Profile picked = X11GpuProbe.Profile.of(pick);
+        if (picked != null) return picked == X11GpuProbe.Profile.SOFTWARE ? null : picked.id;
         if (gpu.knownFreeze) return null;
         for (X11GpuProbe.Recommendation r : gpu.ranked) {
             if (r.installed && r.profile != X11GpuProbe.Profile.SOFTWARE) return r.profile.id;

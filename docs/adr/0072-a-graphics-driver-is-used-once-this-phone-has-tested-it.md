@@ -21,8 +21,8 @@ someone's phone".
    until a test on that phone says otherwise.
 4. **A freeze is noticed.** The driver at work is on disk before an app or the test uses it. If the
    phone starts again without having shut down, that driver is blocked and the user is told. They may
-   still choose it; it is watched again. If it was the one in use, Linux apps go back to software and to
-   no other driver until a new test; if not, the one in use stays. A blocked Vulkan driver is also kept out of reach of apps
+   still choose it; it is watched again. Automatic keeps the driver it would have used, or
+   software when that is the one that froze, and moves to no other until a new test. A blocked Vulkan driver is also kept out of reach of apps
    that draw with something else, because GTK 4 takes any it finds.
 5. **The test is offered, never run unasked:** at the end of set-up, on a switch to Wayland Display and
    in Settings' Finish setting up row. It says first that a driver can freeze the phone.

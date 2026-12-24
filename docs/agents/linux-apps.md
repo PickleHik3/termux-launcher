@@ -203,7 +203,8 @@ way needs (the add-on too, under Wayland Display), tries it and keeps the winner
   notice and a card on the Graphics page say so. Results from before a freeze only say what was in
   use: Automatic keeps that driver, or software if it is the one that froze, and moves to no other. The drawer, Automatic, a per-app pick and the test
   all pass over a blocked driver until the user says "use anyway".
-- Not covered: a driver a user exports by hand in a shell, and a program started in a pane.
+- Not covered: a driver a user exports by hand in a shell, a program started in a pane, and what a sway
+  or labwc desktop draws with (it gets no graphics lines, only a blocked Vulkan driver kept away).
 - The test is offered (`GraphicsTestLeft`) in the guide's Graphics step, on a switch to Wayland
   Display that lacks no pieces, and in Settings' Finish setting up row.
 - The benchmark's test windows draw on the home screen: covered, they are not measured and that part

@@ -964,11 +964,19 @@ public final class X11LinuxAppRunner {
             return;
         }
         com.termux.app.sound.LauncherSound.get(context).onNeed();
-        String script = waylandDesktopScript(app, waylandDisplay);
-        Logger.logInfo(LOG_TAG, "Running " + app.id + " under Wayland Display as a Wayland desktop");
-        runAndWatch(app, script, false, "", java.util.Collections.emptyList(), null,
-            pid -> WaylandAppRunner.shared(context).processStarted(app.id, pid), null,
-            com.termux.app.wayland.LinuxAppTag.waylandDesktop(app.id));
+        EXECUTOR.execute(() -> {
+            // It picks no driver for its apps, so Mesa and GTK 4 take what they find: not one that froze the phone.
+            String noVulkanDriver = vulkanFroze(guard.froze().keySet()) ? X11GpuProbe.probe(context).noVulkanDriver : null;
+            String script = waylandDesktopScript(app, waylandDisplay, noVulkanDriver);
+            handler.post(() -> {
+                // A second tap meanwhile.
+                if (runningSession != null) return;
+                Logger.logInfo(LOG_TAG, "Running " + app.id + " under Wayland Display as a Wayland desktop");
+                runAndWatch(app, script, false, "", java.util.Collections.emptyList(), null,
+                    pid -> WaylandAppRunner.shared(context).processStarted(app.id, pid), null,
+                    com.termux.app.wayland.LinuxAppTag.waylandDesktop(app.id));
+            });
+        });
     }
 
     /**
@@ -976,14 +984,16 @@ public final class X11LinuxAppRunner {
      * ({@link RuntimeFolderProfile#prefixLaunchBlock}), the launcher's socket as
      * {@code WAYLAND_DISPLAY} (the desktop opens as its window and gives its own apps a socket of
      * its own), the pid written down with the session marker so {@link #stopSessionScript} can
-     * end it, and then the desktop's own command in place of the shell. Pure.
+     * end it, and then the desktop's own command in place of the shell. {@code noVulkanDriver}
+     * ({@link X11GpuProbe.Result#noVulkanDriver}) is exported too unless null. Pure.
      */
     @NonNull
     static String waylandDesktopScript(@NonNull LinuxAppCatalog.LinuxApp app,
-                                       @NonNull String waylandDisplay) {
+                                       @NonNull String waylandDisplay, @Nullable String noVulkanDriver) {
         return RuntimeFolderProfile.prefixLaunchBlock()
             + "export WAYLAND_DISPLAY=" + ProotDistro.singleQuote(waylandDisplay) + "\n"
             + wlrootsDefaults(app)
+            + (noVulkanDriver == null ? "" : exportLine(noVulkanDriver))
             + "cd \"$HOME\"\n"
             + "mkdir -p " + ProotDistro.singleQuote(TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH) + "\n"
             + "export " + SESSION_MARKER_VAR + "=$$\n"
@@ -1758,11 +1768,13 @@ public final class X11LinuxAppRunner {
     public static GpuChoice installedEnv(@NonNull X11GpuProbe.Result gpu, @NonNull String pick,
                                          boolean appInSoftware, @NonNull GraphicsEvidence evidence) {
         GpuChoice choice = choice(gpu, pick, appInSoftware, evidence);
-        boolean vulkanFroze = evidence.froze.contains(X11GpuProbe.Profile.TURNIP_ZINK.id)
-            || evidence.froze.contains(X11GpuProbe.Profile.VULKAN_WRAPPER.id);
-        if (!vulkanFroze || choice.profile == X11GpuProbe.Profile.TURNIP_ZINK
+        if (!vulkanFroze(evidence.froze) || choice.profile == X11GpuProbe.Profile.TURNIP_ZINK
             || choice.profile == X11GpuProbe.Profile.VULKAN_WRAPPER) return choice;
         return choice.without(gpu.noVulkanDriver);
+    }
+
+    private static boolean vulkanFroze(@NonNull java.util.Set<String> froze) {
+        return froze.contains(X11GpuProbe.Profile.TURNIP_ZINK.id) || froze.contains(X11GpuProbe.Profile.VULKAN_WRAPPER.id);
     }
 
     @NonNull

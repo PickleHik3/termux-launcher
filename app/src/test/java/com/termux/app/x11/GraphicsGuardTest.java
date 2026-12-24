@@ -148,6 +148,21 @@ public class GraphicsGuardTest {
         assertEquals("a driver installed later is not used untested", "software", automatic(start()));
     }
 
+    /** The better-ranked driver is installed too, but this phone never drew with it. */
+    @Test public void aHandPickedDriverThatFrozeThePhoneIsFollowedBySoftware() {
+        store.setPick("virgl");
+        start().evidence(phone(true));
+        start().begin(X11GpuProbe.Profile.VIRGL);
+        boot++;
+        assertEquals("software", automatic(start()));
+
+        setUp();
+        store.setPick("software");
+        start().evidence(phone(true));
+        store.setPick(X11GpuProfileStore.AUTO);
+        assertEquals("it drew in software", "software", automatic(start()));
+    }
+
     @Test public void anotherPhonesTestSaysNothingHere() {
         start().evidence(phone(false));
         String rows = "software\tok\t15\tx\nvirgl-angle\tok\t90\tx\n";

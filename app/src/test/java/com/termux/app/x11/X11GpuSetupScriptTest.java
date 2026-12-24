@@ -147,6 +147,10 @@ public class X11GpuSetupScriptTest {
 
     /** Runs the script's write_results over {@code earlier} (an earlier results file) with CARRY as given. */
     private static String writeResults(String earlier, int carry) throws Exception {
+        return writeResults(earlier + "phone\tacme/one/one:13/AB\t120\t1\n", carry, "WINDOWED=no");
+    }
+
+    private static String writeResults(String earlier, int carry, String windows) throws Exception {
         String s = script();
         int start = s.indexOf("write_results() {");
         int end = s.indexOf("\n}\n", start) + 3;
@@ -157,7 +161,7 @@ public class X11GpuSetupScriptTest {
         String body = "set -uo pipefail\n"
             + "declare -A STATUSES=([software]=ok [turnip-zink]=ok [virgl]=ok) SCORES=([software]=15 [turnip-zink]=192 [virgl]=180)"
             + " RENDERERS=([software]=llvmpipe [turnip-zink]=zink [virgl]=virgl)\n"
-            + "CANDIDATES=(turnip-zink virgl); LENT_PROVEN=; CARRY=" + carry + "; WINDOWED=no; GPU_NAME=test; ROUTE=windows\n"
+            + "CANDIDATES=(turnip-zink virgl); LENT_PROVEN=; CARRY=" + carry + "; BUILD=acme/one/one:14/CD; declare -A W_STATUS=() W_SCORE=() W_RENDERER=() X_STATUS=() X_SCORE=() X_RENDERER=(); " + windows + "; GPU_NAME=test; ROUTE=windows\n"
             + "OUT_DIR=" + dir.getAbsolutePath() + "; RESULTS_FILE=" + results.getAbsolutePath() + "\n"
             + "way_versions() { :; }\n" + s.substring(start, end) + "\nwrite_results\n";
         Files.write(sh.toPath(), body.getBytes(StandardCharsets.UTF_8));
@@ -181,6 +185,24 @@ public class X11GpuSetupScriptTest {
         String failed = writeResults(earlierRun("crashed"), 1);
         assertTrue(failed.contains("battery\tturnip-zink\tproven"));
         assertFalse("a way that failed in a window keeps no proof", failed.contains("battery\tvirgl"));
+    }
+
+    /** A new phone with the home folder of an old one: its first test must not pass on the old one's windows. */
+    @Test public void anInterruptedRunTakesNothingFromAnotherPhonesFile() throws Exception {
+        for (String phone : new String[]{"", "phone\tacme/two/two:14/CD\t120\t1\n"}) {
+            String kept = writeResults(earlierRun("ok") + phone, 1, "WINDOWED=no");
+            assertFalse(kept, kept.contains("\tok\t100\t") || kept.contains("battery\t"));
+            assertEquals("software", winner(kept));
+        }
+    }
+
+    @Test public void softwareFailingInItsWindowLeavesWhatWasComparedThereBefore() throws Exception {
+        String failed = "WINDOWED=void; W_STATUS[software]=timed-out; W_SCORE[software]=0";
+        String earlier = earlierRun("ok") + "phone\tacme/one/one:14/CD\t120\t1\n";
+        assertEquals("turnip-zink", winner(writeResults(earlier, 1, failed)));
+        String first = writeResults("", 1, failed);
+        assertTrue("with nothing before, it is what the run found: " + first, first.contains("software\tok\t15\tllvmpipe\ttimed-out\t0"));
+        assertEquals("software", winner(first));
     }
 
     @Test public void aRunWithNoWindowRowsKeepsTheProofsTheSetupsCheckWrote() throws Exception {
