@@ -4485,6 +4485,8 @@ public final class TerminalView extends View {
         mHeldGridSlackPx = -1;
         mTerminalSizeUpdatePending = false;
         mTerminalSizeUpdatesPaused = false;
+        // The resize the rows were travelling to is the one discarded.
+        endTravelDisplacement(false);
     }
 
     public void setSizeUpdateObserverForTests(SizeUpdateObserver observer) {

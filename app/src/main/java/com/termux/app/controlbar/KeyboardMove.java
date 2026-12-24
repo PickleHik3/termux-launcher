@@ -85,6 +85,17 @@ public final class KeyboardMove {
     }
 
     /**
+     * How far, 0 to 1, the panes have gone from where they stood to where the move takes them, while
+     * the keyboard {@code travelPx} tall stands {@code offsetPx} below its up rest ({@link
+     * #keyboardOffsetPx}): they go with it, so none waits for it or runs ahead.
+     */
+    public static float panesShare(boolean opening, float offsetPx, int travelPx) {
+        if (travelPx <= 0) return 1f;
+        float down = clamp01(offsetPx / travelPx);
+        return opening ? 1f - down : down;
+    }
+
+    /**
      * One move of the reveal, and where it stands at any time. Starting again from the middle starts
      * from the reveal drawn now, so a move turned round never jumps. Allocates nothing.
      */

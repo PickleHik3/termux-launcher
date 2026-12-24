@@ -1268,6 +1268,166 @@ public class TilingDesktopTest {
         idle();
     }
 
+    /** Where {@code frame} shows now: its top and bottom on the page, its drag box's while it has one. */
+    @NonNull private static float[] shownRows(@NonNull TilingDesktopView.PaneFrame frame) {
+        float top = frame.getTop() + frame.getTranslationY();
+        return new float[] {top, top + (frame.hasDragBox() ? frame.dragHeight() : frame.getHeight())};
+    }
+
+    /** {@code frame}'s laid-out heights from now on, in order. */
+    @NonNull private static List<Integer> heightsOf(@NonNull TilingDesktopView.PaneFrame frame) {
+        List<Integer> heights = new ArrayList<>();
+        frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot) heights.add(b - t);
+        });
+        return heights;
+    }
+
+    /**
+     * Pong, 2026-12-24: the panes jumped to their short size before the keyboard had risen, leaving
+     * an empty band under them, and stood tall again for a frame as it landed. They end on the
+     * keyboard's top all the way and are laid out once, as it lands.
+     */
+    @Test public void thePanesRideTheKeyboardUpAndAreLaidOutOnceAsItLands() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        float[] topDown = shownRows(top);
+        float[] bottomDown = shownRows(bottom);
+        List<Integer> heights = heightsOf(bottom);
+
+        // The keyboard is taller than the room it takes: the bar over it stands lower than before.
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 840);
+        desktop.keyboardMoveFrame(840f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        assertEquals("nothing moves before the keyboard does", bottomDown[1], shownRows(bottom)[1], 1f);
+        assertEquals(topDown[1], shownRows(top)[1], 1f);
+        desktop.keyboardMoveFrame(420f);
+        idle();
+        assertEquals("half way up with it", bottomDown[1] - 400f, shownRows(bottom)[1], 1f);
+        assertTrue("the pane above gives way too", shownRows(top)[1] < topDown[1] - 50f);
+        assertTrue("and nothing was laid out on the way", heights.isEmpty());
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int[] paneAt = new int[2];
+        int[] viewAt = new int[2];
+        bottom.getLocationInWindow(paneAt);
+        view.getLocationInWindow(viewAt);
+        assertTrue("nor cut on the way", view.cutBelowPx(1) >= paneAt[1] - viewAt[1] + bottom.dragHeight());
+
+        desktop.endKeyboardMove(true);
+        idle();
+        assertEquals("landed on the keyboard", bottomDown[1] - 800f, shownRows(bottom)[1], 1f);
+        assertFalse(bottom.hasDragBox());
+        assertEquals("laid out once", 1, heights.size());
+        assertTrue("cut at the shorter view again", view.cutBelowPx(1) <= view.getHeight());
+    }
+
+    /** The second time the room is known: the first frame drawn already has the panes on their way. */
+    @Test public void aKnownKeyboardHasThePanesOnTheirWayInItsFirstFrame() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        float down = shownRows(bottom)[1];
+        keyboardUp(desktop, up);
+        up[0] = false;
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 800);
+        desktop.keyboardMoveFrame(600f);
+        assertEquals("before any pass", down - 200f, shownRows(bottom)[1], 1f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        assertEquals("nor after it", down - 200f, shownRows(bottom)[1], 1f);
+        desktop.keyboardMoveFrame(0f);
+        desktop.endKeyboardMove(true);
+        idle();
+        assertEquals(down - 800f, shownRows(bottom)[1], 1f);
+        assertFalse(bottom.hasDragBox());
+    }
+
+    /** The same the other way: they grow as the keyboard falls, laid out once, as it starts. */
+    @Test public void thePanesRideTheKeyboardDown() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        float down = shownRows(bottom)[1];
+        keyboardUp(desktop, up);
+        float raised = shownRows(bottom)[1];
+        List<Integer> heights = heightsOf(bottom);
+
+        desktop.beginKeyboardMove(false, 800);
+        desktop.keyboardMoveFrame(0f);
+        idle();
+        assertEquals("nothing moves before the keyboard does", raised, shownRows(bottom)[1], 1f);
+        desktop.keyboardMoveFrame(200f);
+        assertEquals("nor waits for the room", raised + (down - raised) / 4f, shownRows(bottom)[1], 1f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("half way down with it", (raised + down) / 2f, shownRows(bottom)[1], 1f);
+
+        up[0] = false;
+        desktop.endKeyboardMove(false);
+        idle();
+        assertEquals(down, shownRows(bottom)[1], 1f);
+        assertFalse(bottom.hasDragBox());
+        assertEquals("laid out once", 1, heights.size());
+    }
+
+    /** A handle let go back where it came from puts every pane back, either way. */
+    @Test public void aKeyboardTurnedBackPutsThePanesBack() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        float[] down = shownRows(bottom);
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 800);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.keyboardMoveFrame(200f);
+        desktop.keyboardMoveFrame(800f);
+        up[0] = false;
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        desktop.endKeyboardMove(false);
+        idle();
+        assertArrayEquals("down again", down, shownRows(bottom), 1f);
+        assertFalse(bottom.hasDragBox());
+
+        keyboardUp(desktop, up);
+        float[] raised = shownRows(bottom);
+        desktop.beginKeyboardMove(false, 800);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        desktop.keyboardMoveFrame(400f);
+        desktop.keyboardMoveFrame(0f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        desktop.endKeyboardMove(true);
+        idle();
+        assertArrayEquals("up again", raised, shownRows(bottom), 1f);
+        assertFalse(bottom.hasDragBox());
+    }
+
     /**
      * Review 12-17, round 2: folding needs two panes, so a lone bare pane with Fold panes into tabs
      * on is only lifted clear of the keyboard, unshortened; it ends where the keyboard's room ends,

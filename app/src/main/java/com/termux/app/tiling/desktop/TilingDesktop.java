@@ -4873,7 +4873,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull
     private ShownLayout.Room shownRoom(@NonNull ScrollingLayoutPolicy.Viewport viewport) {
         return new ShownLayout.Room(mLook.keyboardMode(), mRoom.width(), viewport.width, viewport.height,
-            mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity, mLook.titleBarAtBottom(),
+            mRoom.height(), viewport.gap, mDensity, mLook.titleBarAtBottom(),
             mView.fullRoomWidth(), mView.fullRoomHeight(), mFoldReserve);
     }
 
@@ -5380,25 +5380,31 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * How much of the room the keyboard's move (#490) is taking before the room itself changes:
-     * while the launcher keyboard opens the panes are arranged for the room it lands on from the
-     * move's first frame, so panes that fold into tabs fold during the rise, not after it. 0 at
-     * rest and while it closes.
+     * The launcher keyboard begins to move ({@code controlbar/KeyboardMove}), {@code travelPx} tall.
+     * The view takes the room the keyboard lands on, or gives back, in the pass this move asks for,
+     * and the panes are arranged for it now where that room is known from the last time, so the
+     * first frame already has them on their way. They are shown on that way with the keyboard
+     * ({@link #keyboardMoveFrame}), each terminal resized once. Panes that fold into tabs fold at once.
      */
-    private float mKeyboardMoveRisePx;
-
-    /**
-     * The launcher keyboard begins to move ({@code controlbar/KeyboardMove}): opening, the panes are
-     * arranged now for the room {@code risePx} shorter that it lands on, the focused one resized
-     * once; closing ({@code risePx} 0) they keep what they have until the room gives it back.
-     */
-    public void beginKeyboardMove(float risePx, int travelPx) {
+    public void beginKeyboardMove(boolean opening, int travelPx) {
         mKeyboardMoveTravelPx = Math.max(0, travelPx);
-        float rise = Math.max(0f, risePx);
-        if (mKeyboardMoveRisePx == rise) return;
-        mKeyboardMoveRisePx = rise;
-        if (!mDestroyed) render();
+        mKeyboardMoveOpening = opening;
+        if (!mDestroyed && !mNavigating && !mView.isResizingGap()
+            && mLook.keyboardMode() == KeyboardFold.Mode.SHORTEN) {
+            TerminalPaneController panes = mHost.panes();
+            if (panes != null) panes.holdGridForRide();
+            mView.armKeyboardRide(currentLevel());
+        }
+        if (mDestroyed || mView.getHeight() <= 0) return;
+        float width = opening ? mKeyboardUpRoomWidth : mKeyboardDownRoomWidth;
+        float bottom = opening ? mKeyboardUpRoomBottom : keyboardDownRoomBottom();
+        int ahead = width == mRoom.width() ? Math.round(bottom - mRoom.bottom) : 0;
+        // Until the view has that room, a pass or more from now, or the move ends without it.
+        if (opening ? ahead < 0 : ahead > 0) renderForRoomAhead(ahead);
     }
+
+    /** Whether the running move opens the keyboard. */
+    private boolean mKeyboardMoveOpening;
 
     /** The keyboard's height the running move travels over, px; 0 at rest. */
     private int mKeyboardMoveTravelPx;
@@ -5411,13 +5417,23 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed) return;
         // Every pane's visible bottom, strips and slivers included, ends on the keyboard's top,
         // on every page, sliding or not: the pages' floor (SlideFloor), a clip in the view's
-        // coordinates, drawn, never a layout (KeyboardMove#keyboardTopPx over the held room).
+        // coordinates, drawn, never a layout. It goes from the one room's bottom to the other's, as
+        // the panes do (the bar over the keyboard may stand taller or lower than it did without it),
+        // with the air under them a bare window's ground fills.
         // With no keyboard-down room for this width (started with the keyboard up, a width change
         // while typing) the keyboard's top is not known: the floor stays at the view's bottom,
         // which never cuts a pane.
-        mView.setKeyboardMoveTop(mKeyboardDownRoomWidth != mRoom.width() ? Float.NaN
-            : com.termux.app.controlbar.KeyboardMove.keyboardTopPx(keyboardDownRoomBottom(),
-                mKeyboardMoveTravelPx, riseLeftPx));
+        float floor = Float.NaN;
+        if (mKeyboardDownRoomWidth == mRoom.width() && mKeyboardMoveTravelPx > 0) {
+            float down = keyboardDownRoomBottom();
+            float up = mKeyboardUpRoomWidth == mRoom.width() ? mKeyboardUpRoomBottom
+                : com.termux.app.controlbar.KeyboardMove.keyboardTopPx(down, mKeyboardMoveTravelPx, 0f);
+            floor = com.termux.app.controlbar.KeyboardMove.roomBottomPx(1f - riseLeftPx / mKeyboardMoveTravelPx,
+                down, up) + edgePx();
+        }
+        mView.setKeyboardMoveTop(floor);
+        mView.rideKeyboard(com.termux.app.controlbar.KeyboardMove.panesShare(mKeyboardMoveOpening,
+            riseLeftPx, mKeyboardMoveTravelPx));
     }
 
     /** The Dock covers its whole width from {@code coverPx} of the Workspaces' view on this frame ({@link SlideFloor#reachPx}). */
@@ -5430,16 +5446,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mView.dockCoverPx();
     }
 
-    /** The keyboard's move landed: the room the panes read is the room the view has again. */
-    public void endKeyboardMove() {
+    /**
+     * The keyboard's move landed, up ({@code open}) or down: the room the panes read is the room
+     * the view has again.
+     */
+    public void endKeyboardMove(boolean open) {
         if (mDestroyed) return;
         // The floor goes back to the rest's: the view's bottom with the keyboard up, none with it down.
         mView.setKeyboardMoveTop(Float.NaN);
         mView.setKeyboardTakesRoom(keyboardTakesRoom());
         mKeyboardMoveTravelPx = 0;
-        if (mKeyboardMoveRisePx == 0f) return;
-        mKeyboardMoveRisePx = 0f;
-        render();
+        mView.endKeyboardRide(open == mKeyboardMoveOpening);
+        TerminalPaneController panes = mHost.panes();
+        if (panes != null) panes.releaseGridForRide();
+        if (mRoomAheadPx != 0) mView.post(this::onRoomChanged);
     }
 
     /** The pane menu's Rename: asks for {@code paneId}'s name and gives it; an empty one takes its own title back. */
@@ -6222,6 +6242,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** The room's height and width the last time the keyboard was down; -1 before any. */
     private float mKeyboardDownRoomHeight = -1f;
     private float mKeyboardDownRoomWidth = -1f;
+    /** The room's bottom and width the last time the keyboard was up; -1 before any. */
+    private float mKeyboardUpRoomBottom = -1f;
+    private float mKeyboardUpRoomWidth = -1f;
     /** What of that height a search had given or taken, px. */
     private int mKeyboardDownSearchGrowthPx;
 
@@ -6253,11 +6276,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         int ahead = mView.getHeight() > 0 ? mRoomAheadPx + px - mSearchGrowthPx : 0;
         mSearchGrowthPx = px;
-        onRoomChanging();
-        mRoomAheadPx = ahead;
-        render();
+        renderForRoomAhead(ahead);
         // Behind the pass this render asked for; a room that did not change after all is given back.
         mView.post(this::onRoomChanged);
+    }
+
+    /**
+     * Lays the panes out now for the view {@code aheadPx} taller, as a coming pass will make it.
+     * The view's change of size ends it; the caller does where none may come.
+     */
+    private void renderForRoomAhead(int aheadPx) {
+        onRoomChanging();
+        mRoomAheadPx = aheadPx;
+        render();
     }
 
     /** How much taller the view will be after the pass under way than it is laid out now, px. */
@@ -6328,6 +6359,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mKeyboardDownSearchGrowthPx = mSearchGrowthPx;
         } else {
             laidHeight = keyboardDownRoomBottom() - mRoom.top;
+            if (laidHeight > mRoom.height()) {
+                mKeyboardUpRoomBottom = mRoom.bottom;
+                mKeyboardUpRoomWidth = mRoom.width();
+            }
         }
         // Portrait or landscape is the screen's: a Workspace the keyboard leaves wider than tall is
         // still a portrait one (its widths, the pane menu's presets).

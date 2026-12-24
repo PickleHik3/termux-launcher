@@ -3931,6 +3931,51 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mStripMoved = moved;
     }
 
+    /**
+     * The keyboard begins to move over page {@code level}: its frames ride the move from where they
+     * stand to where the renders from now on place them ({@link #rideKeyboard}). Not with reduced
+     * motion, nor under a full-screen pane.
+     */
+    void armKeyboardRide(int level) {
+        finishSlides();
+        Page page = mPages.get(level);
+        if (mMotionKind == StackMotion.Kind.FADE || page == null || page.mFullScreen || !page.isShown()) return;
+        mSlides.add(LandingSlide.ride(page, mSlideHost));
+        syncRideClip();
+    }
+
+    /**
+     * This view ends above the keyboard's landed top from the move's first frame, while the panes
+     * are still on their way there: as they ride, a page is cut at the keyboard's top as drawn
+     * ({@link #setKeyboardMoveTop}), not at this view's bottom.
+     */
+    private void syncRideClip() {
+        boolean riding = false;
+        for (Page page : mPages.values()) {
+            LandingSlide slide = slideOn(page);
+            boolean rides = slide != null && slide.rides();
+            page.setRiding(rides);
+            riding |= rides;
+        }
+        if (getClipChildren() == riding) setClipChildren(!riding);
+    }
+
+    /** The keyboard has gone {@code share}, 0 to 1, of the way its move takes: the frames as far along theirs. */
+    void rideKeyboard(float share) {
+        for (int i = 0; i < mSlides.size(); i++) {
+            if (mSlides.get(i).rides()) mSlides.get(i).rideTo(share);
+        }
+    }
+
+    /** The keyboard's move landed: where it was going ({@code there}), or back where it came from. */
+    void endKeyboardRide(boolean there) {
+        for (LandingSlide slide : new ArrayList<>(mSlides)) {
+            if (!slide.rides()) continue;
+            if (there) slide.finish();
+            else slide.turnBack();
+        }
+    }
+
     /** The armed split slides run: the render that placed their frames is done. */
     void startSplitSlides() {
         for (LandingSlide slide : new ArrayList<>(mSlides)) {
@@ -3965,6 +4010,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private void finishSlides() {
         for (LandingSlide slide : new ArrayList<>(mSlides)) slide.finish();
         mSlides.clear();
+        syncRideClip();
     }
 
     /** The slide on {@code page} that has not ended, or null. */
@@ -3979,6 +4025,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     @NonNull private final LandingSlide.Host mSlideHost = slide -> {
         mSlides.remove(slide);
+        syncRideClip();
         // The terminals size once, after the last slide has laid its frames out.
         Runnable after = mAfterSlides;
         if (mSlides.isEmpty() && after != null) {
@@ -4079,6 +4126,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (Float.compare(topPx, mKeyboardMoveTopPx) == 0) return;
         mKeyboardMoveTopPx = topPx;
         invalidate();
+    }
+
+    /** Where page {@code level}'s panes are cut now, px from this view's top. */
+    float cutBelowPx(int level) {
+        Page page = pageAt(level);
+        float end = page.mViewportClip.bottom + ((LayoutParams) page.mViewport.getLayoutParams()).topMargin;
+        if (getClipChildren()) end = Math.min(end, getHeight());
+        return Float.isNaN(mKeyboardMoveTopPx) ? end : Math.min(end, mKeyboardMoveTopPx);
     }
 
     /**
@@ -4280,11 +4335,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // bare window reaches past the strip's own bounds, to the bare room's edges, and no further.
             int airTop = fullScreen || bare ? 0 : Math.min(mAirTopPx, top);
             int airBottom = fullScreen || bare ? 0 : mAirBottomPx;
-            if (mViewportClip.left != 0 || mViewportClip.top != -airTop || mViewportClip.right != width
-                || mViewportClip.bottom != height + airBottom) {
-                mViewportClip.set(0, -airTop, width, height + airBottom);
-                mViewport.setClipBounds(mViewportClip);
-            }
+            mViewportEnd = height + airBottom;
+            clipViewport(-airTop, width);
             LayoutParams strip = (LayoutParams) mStrip.getLayoutParams();
             if (strip.leftMargin != stripLeft || strip.topMargin != stripTop) {
                 strip.leftMargin = stripLeft;
@@ -4302,6 +4354,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** The viewport's clip: the room, with the air over and under it ({@link #mAirTopPx}). */
         @NonNull private final Rect mViewportClip = new Rect(0, 0, -1, -1);
+        /** Where the viewport's drawing ends at rest, in its coordinates. */
+        private int mViewportEnd;
+        /** The panes ride the keyboard: on their way up they still reach below the room they go to. */
+        private boolean mRiding;
+
+        /** See {@link #syncRideClip}: riding, the viewport ends no higher than it did. */
+        private void setRiding(boolean riding) {
+            if (mRiding == riding) return;
+            mRiding = riding;
+            clipViewport(mViewportClip.top, mViewportClip.right);
+        }
+
+        private void clipViewport(int top, int width) {
+            int end = mRiding ? Math.max(mViewportClip.bottom, mViewportEnd) : mViewportEnd;
+            if (mViewportClip.left == 0 && mViewportClip.top == top && mViewportClip.right == width
+                && mViewportClip.bottom == end) return;
+            mViewportClip.set(0, top, width, end);
+            mViewport.setClipBounds(mViewportClip);
+        }
 
         /**
          * Bares {@code bare}'s panes ({@link PaneFrame#setBare}), reaching {@code reachPx} under the
@@ -4456,11 +4527,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             for (int i = 0; i < mWindowLefts.length; i++) mWindowLefts[i] = boxes.get(i).stop;
             mEdges = edges;
             mEdgeScaleY = edgeScaleY;
-            if (edgeScaleY == 1f) {
-                mShownEdges = edges;
+            showEdgesAt(slide != null && slide.rides() ? slide.edgeScaleNow() : edgeScaleY);
+        }
+
+        /** The handles between the panes stand where edges shortened by {@code scaleY} do. */
+        void showEdgesAt(float scaleY) {
+            if (scaleY == 1f) {
+                mShownEdges = mEdges;
             } else {
-                List<Windows.Edge> shown = new java.util.ArrayList<>(edges.size());
-                for (Windows.Edge edge : edges) shown.add(edge.scaledY(edgeScaleY));
+                List<Windows.Edge> shown = new java.util.ArrayList<>(mEdges.size());
+                for (Windows.Edge edge : mEdges) shown.add(edge.scaledY(scaleY));
                 mShownEdges = shown;
             }
             mStrip.invalidate();
@@ -6186,6 +6262,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (found != null) return found;
             }
             return null;
+        }
+
+        /** The terminal the frame shows, or null. */
+        @Nullable
+        com.termux.view.TerminalView terminal() {
+            return terminalIn(this, 0);
         }
 
         void place(@NonNull ScrollingLayoutPolicy.Placement placement) {

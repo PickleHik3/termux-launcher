@@ -887,6 +887,7 @@ public class TerminalPaneController {
         mGeometry = geometry;
         mRoomHoldHandler.removeCallbacks(mRoomHoldBackstop);
         mRoomHold = null;
+        mRideHold = null;
     }
 
     /**
@@ -909,6 +910,31 @@ public class TerminalPaneController {
         mRoomHold = null;
         GeometryScheduler geometry = mGeometry;
         if (geometry != null) geometry.settle(hold, false);
+    }
+
+    /** The tiled panes ride the keyboard ({@link #holdGridForRide}): each is moved by that alone. */
+    private boolean mPanesRide;
+    /** The grid's hold while the panes ride the keyboard, or null. */
+    @Nullable private GeometryScheduler.Transition mRideHold;
+
+    /**
+     * The panes ride the launcher keyboard's move, laid out for where it goes while they are still
+     * on their way: their grid keeps the size it has until {@link #releaseGridForRide}, however
+     * long a finger holds the keyboard part way.
+     */
+    public void holdGridForRide() {
+        mPanesRide = true;
+        GeometryScheduler geometry = mGeometry;
+        if (geometry != null && mRideHold == null)
+            mRideHold = geometry.begin(GeometryScheduler.Reason.LAYOUT, false, false);
+    }
+
+    /** The ride ended: the grid takes its one size after the layout that lands the panes. */
+    public void releaseGridForRide() {
+        mPanesRide = false;
+        GeometryScheduler.Transition hold = mRideHold;
+        mRideHold = null;
+        if (mGeometry != null) mGeometry.settle(hold, false);
     }
 
     /** Coalesce a host-surface animation into one final PTY resize. */
@@ -1632,6 +1658,9 @@ public class TerminalPaneController {
             View target = mSlot != null && isInSlot() ? mSlot.liftTarget() : null;
             if (mLifted != null && mLifted != target) putLiftBack();
             if (target == null) return;
+            // A tiled pane riding the keyboard ends above it. Lifted as well, for where it is still
+            // laid out, it stood half a screen too high for a frame (pong, 12-24).
+            if (mPanesRide && mSlot.tiled()) return;
             int lift = focused ? liftPx(target) : 0;
             if (lift == 0) {
                 // Only a lift of this float's own is undone: the grid moves its cells too.

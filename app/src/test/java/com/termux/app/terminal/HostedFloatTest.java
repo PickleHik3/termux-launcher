@@ -373,6 +373,15 @@ public class HostedFloatTest {
         assertEquals("the keyboard down: back where the grid put it", 0f,
             mCell.getTranslationY(), 0f);
 
+        // A Workspace's tiled pane rides the keyboard up by itself: a lift would throw it too high.
+        mSlot.tiled = true;
+        mController.holdGridForRide();
+        mController.setHomeFloatObstructions(page + 80, page + 880, page + 450);
+        assertEquals("riding: not lifted too", 0f, mCell.getTranslationY(), 0f);
+        mController.releaseGridForRide();
+        mController.setHomeFloatObstructions(page + 80, page + 880, -1);
+        mSlot.tiled = false;
+
         mController.setHomeFloatObstructions(page + 80, page + 880, page + 450);
         assertTrue(mCell.getTranslationY() < 0f);
         mController.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.TAPPED_BESIDE);
@@ -648,6 +657,8 @@ public class HostedFloatTest {
         final View cell;
         /** Its own screen effect; null for a slot that has none of its own. */
         @Nullable PaneRetroStyle effect;
+        /** A tile of a Workspace. */
+        boolean tiled;
 
         Slot(@NonNull FrameLayout paneFrame, @NonNull View cell) {
             this.paneFrame = paneFrame;
@@ -656,6 +667,7 @@ public class HostedFloatTest {
 
         @Override @NonNull public FrameLayout paneFrame() { return paneFrame; }
         @Override @NonNull public View liftTarget() { return cell; }
+        @Override public boolean tiled() { return tiled; }
         @Override @Nullable public PaneRetroStyle ownScreenEffect() { return effect; }
         @Override public float cornerRadiusPx() { return 24f; }
         @Override public int groundAlpha() { return 255; }

@@ -27046,8 +27046,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mKeyboardSwipeShown = shown;
         float translation = keyboardTravelTranslationPx(shown);
         mChromeTravelMoved = true;
-        if (mCrossing.holdsContent()) {
-        }
         // The stack's translation, all of it the keyboard's, and the cover under the hold, through
         // the crossing's adapter (Crossing#keyboardSwipe).
         mCrossing.keyboardSwipe(translation);
@@ -27240,14 +27238,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mKeyboardMoveByHand = false;
         mKeyboardMoveTravelPx = travelPx;
         // A Workspace's panes give way; Home's page has none, and the Workspace behind it stays.
-        mKeyboardMoveWindows = mTilingDesktop != null
-            && !mPages.isCommitted(com.termux.app.page.PageKind.HOME);
+        mKeyboardMoveWindows = mTilingDesktop != null && !homeInFrontNow();
         float from = opening ? 0f : 1f;
         mKeyboardMove.set(from);
-        // Opening, the windows are arranged for the room the keyboard lands on from the first
-        // frame: what folds into tabs folds during the rise. The room change is the travel's.
+        // The windows are arranged for the room the keyboard lands on from the first frame and shown
+        // on their way there with it; what folds into tabs folds at once. The room change is the travel's.
         if (mKeyboardMoveWindows)
-            mTilingDesktop.beginKeyboardMove(opening ? Math.max(0, -mKeyboardSwipeRoomChangePx) : 0f, travelPx);
+            mTilingDesktop.beginKeyboardMove(opening, travelPx);
         applyKeyboardMove(from);
         return true;
     }
@@ -27336,7 +27333,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
         }
-        if (mKeyboardMoveWindows && mTilingDesktop != null) mTilingDesktop.endKeyboardMove();
+        if (mKeyboardMoveWindows && mTilingDesktop != null) mTilingDesktop.endKeyboardMove(open);
         mKeyboardMoveWindows = false;
     }
 

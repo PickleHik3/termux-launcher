@@ -87,6 +87,24 @@ final class LandingSlide {
     /** Per frame held: what {@link TilingDesktopView.PaneFrame#setBare} takes at the end. */
     @NonNull private final Map<TilingDesktopView.PaneFrame, Runnable> mBareAtEnd = new HashMap<>();
 
+    /**
+     * The keyboard's move ({@code controlbar/KeyboardMove}) carries the frames, not a clock of this
+     * slide's own: {@link #rideTo} says how far, the finger's drag of the keyboard included, and
+     * {@link #finish} or {@link #turnBack} lands it. Each render on the way says again where the
+     * frames end.
+     */
+    private final boolean mRide;
+    /** A ride's terminals, per frame, null for a frame without one: their rows travel with the frame. */
+    @NonNull private final List<com.termux.view.TerminalView> mTexts = new ArrayList<>();
+    /** What a ride's gaps between panes were shortened by as it began. */
+    private final float mEdgeScaleFrom;
+
+    /** A ride on the keyboard's move over {@code page}; see {@link #mRide}. */
+    @NonNull
+    static LandingSlide ride(@NonNull TilingDesktopView.Page page, @NonNull Host host) {
+        return new LandingSlide(page, com.termux.app.tiling.TilingStack.NO_PANE, host, false, null, true);
+    }
+
     LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull Host host) {
         this(page, carried, host, false);
     }
@@ -101,6 +119,14 @@ final class LandingSlide {
      */
     LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull Host host, boolean split,
                  @Nullable Map<TilingDesktopView.PaneFrame, float[]> from) {
+        this(page, carried, host, split, from, false);
+    }
+
+    private LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull Host host, boolean split,
+                         @Nullable Map<TilingDesktopView.PaneFrame, float[]> from, boolean ride) {
+        mRide = ride;
+        mEdgeScaleFrom = page.edgeScaleY();
+        mEdgeScaleY = mEdgeScaleFrom;
         this.page = page;
         mCarried = carried;
         mHost = host;
@@ -183,9 +209,111 @@ final class LandingSlide {
         return new float[] {x, y, x, y};
     }
 
-    /** Whether the slide still records what the render places: armed and not yet started. */
+    /** Whether the slide still records what the render places: armed and not yet started, a ride to its end. */
     boolean recording() {
-        return !mStarted && !mEnded;
+        return (mRide || !mStarted) && !mEnded;
+    }
+
+    /** Whether the keyboard's move carries this slide ({@link #ride}). */
+    boolean rides() {
+        return mRide;
+    }
+
+    /** The keyboard has gone {@code share} (0 to 1) of its way: every frame stands as far along its own. */
+    void rideTo(float share) {
+        if (mEnded || share == mT) return;
+        mT = share;
+        for (int i = 0; i < mFrames.size(); i++) rideStep(i);
+        if (!mFrames.isEmpty()) page.showEdgesAt(edgeScaleNow());
+    }
+
+    /** What the gaps between the panes are shortened by where the ride stands. */
+    float edgeScaleNow() {
+        return mEdgeScaleFrom + (mEdgeScaleY - mEdgeScaleFrom) * mT;
+    }
+
+    private void rideStep(int at) {
+        float[] r = mRects.get(at);
+        step(mFrames.get(at), r, mT);
+        com.termux.view.TerminalView text = mTexts.get(at);
+        if (text != null) text.setTravelDisplacement(Math.round(r[7] - r[3]), mT);
+    }
+
+    /** The keyboard went back where it came from: so do the frames, laid out as they were. */
+    void turnBack() {
+        if (mEnded) return;
+        mEnded = true;
+        for (int i = 0; i < mFrames.size(); i++) {
+            float[] r = mRects.get(i);
+            mFrames.get(i).clearDragBox();
+            TilingDesktopView.placeAt(mFrames.get(i), r[0], r[1], r[0] + r[2], r[1] + r[3]);
+        }
+        settleTexts();
+        page.showEdgesAt(mEdgeScaleFrom);
+        mHost.slideEnded(this);
+    }
+
+    /**
+     * The rows stop travelling with the terminal's one resize, which lands them where they are
+     * drawn; one whose size did not change after all lets go here, behind that resize.
+     */
+    private void settleTexts() {
+        for (com.termux.view.TerminalView text : mTexts) {
+            if (text != null) text.post(() -> text.settleTravelDisplacement(false));
+        }
+    }
+
+    /**
+     * A ride's {@link #take}: a frame that grows is laid out at its end at once, under the held
+     * terminal grid, and shown at the size it had, so what comes into view is its own; one that
+     * shrinks is laid out as it lands. Either way each is laid out once.
+     */
+    private void takeRiding(@NonNull TilingDesktopView.PaneFrame frame,
+                            @NonNull ScrollingLayoutPolicy.Placement target, boolean created) {
+        ViewGroup.LayoutParams lp = frame.getLayoutParams();
+        int at = mFrames.indexOf(frame);
+        if (created || !(lp instanceof android.widget.FrameLayout.LayoutParams)) {
+            frame.place(target);
+            return;
+        }
+        android.widget.FrameLayout.LayoutParams params = (android.widget.FrameLayout.LayoutParams) lp;
+        float[] r;
+        if (at >= 0) {
+            r = mRects.get(at);
+        } else {
+            r = new float[12];
+            r[0] = params.leftMargin;
+            r[1] = params.topMargin;
+            r[2] = params.width;
+            r[3] = params.height;
+        }
+        // Whole pixels, as the layout takes them.
+        r[4] = Math.round(target.left);
+        r[5] = Math.round(target.top);
+        r[6] = Math.round(target.right) - r[4];
+        r[7] = Math.round(target.bottom) - r[5];
+        if (at < 0) {
+            if (r[0] == r[4] && r[1] == r[5] && r[2] == r[6] && r[3] == r[7]) {
+                frame.place(target);
+                return;
+            }
+            at = mFrames.size();
+            mFrames.add(frame);
+            mRects.add(r);
+            mTargets.add(target);
+            com.termux.view.TerminalView text = frame.terminal();
+            mTexts.add(text);
+            // Where the rows stand now, ahead of the layout below.
+            if (text != null) text.beginTravelDisplacement();
+        }
+        boolean grows = r[7] > r[3];
+        if (grows) frame.place(target);
+        mTargets.set(at, grows ? null : target);
+        r[8] = params.leftMargin;
+        r[9] = params.topMargin;
+        prepare(frame, r);
+        frame.setWindowBox(null, null);
+        rideStep(at);
     }
 
     boolean ended() {
@@ -204,6 +332,10 @@ final class LandingSlide {
      */
     void take(@NonNull TilingDesktopView.PaneFrame frame, long id, @NonNull ScrollingLayoutPolicy.Placement target,
               boolean created) {
+        if (mRide) {
+            takeRiding(frame, target, created);
+            return;
+        }
         int at = mFrames.indexOf(frame);
         if (at >= 0) {
             // Placed again by a later render before the start (the mode's exit): the newest target is the end.
@@ -274,6 +406,7 @@ final class LandingSlide {
         if (at < 0) return;
         ScrollingLayoutPolicy.Placement target = mTargets.get(at);
         mFrames.remove(at);
+        if (mRide) mTexts.remove(at);
         mTargets.remove(at);
         mRects.remove(at);
         if (frame == mCarriedFrame) mCarriedFrame = null;
@@ -358,7 +491,8 @@ final class LandingSlide {
             Runnable bare = mBareAtEnd.remove(frame);
             if (bare != null) bare.run();
         }
-        page.setHandlesShown(true);
+        if (mRide) settleTexts();
+        else page.setHandlesShown(true);
         List<Windows.Box> boxes = mBoxes;
         Map<Long, Windows.Box> clips = mClips;
         List<Windows.Edge> edges = mEdges;
