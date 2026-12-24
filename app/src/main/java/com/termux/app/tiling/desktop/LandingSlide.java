@@ -94,6 +94,8 @@ final class LandingSlide {
     @Nullable private ValueAnimator mAnimator;
     /** The carried pane's frame among {@link #mFrames}, once a render placed it. */
     @Nullable private TilingDesktopView.PaneFrame mCarriedFrame;
+    /** A split's frames that open from nothing: laid out as they will stand, so only their box moves. */
+    @NonNull private final List<TilingDesktopView.PaneFrame> mOpening = new ArrayList<>();
     /** The backstop's callback, kept so a normal end can take it off the page. */
     @NonNull private final Runnable mBackstop = this::finish;
     private boolean mStarted;
@@ -180,8 +182,11 @@ final class LandingSlide {
         }
         for (int i = 0; i < mLeaving.size(); i++) {
             float[] r = mLeavingRects.get(i);
+            float[] room = new float[2];
+            mLeaving.get(i).roomNow(room);
             into.put(mLeaving.get(i), new float[] {r[0] + (r[4] - r[0]) * mT, r[1] + (r[5] - r[1]) * mT,
-                r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT, 0f, 0f, 0f, 0f, 0f, 0f});
+                r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT, 0f, 0f, 0f, mLeaving.get(i).edgeOut(),
+                room[0], room[1]});
         }
     }
 
@@ -235,7 +240,7 @@ final class LandingSlide {
      * that opens has none to keep: it is laid out as it will stand.
      */
     boolean holdBare(@NonNull TilingDesktopView.PaneFrame frame, @NonNull EndLook look) {
-        if (!mSplit || mEnded || frame == mCarriedFrame || !mFrames.contains(frame)) return false;
+        if (!mSplit || mEnded || mOpening.contains(frame) || !mFrames.contains(frame)) return false;
         mBareAtEnd.put(frame, look);
         return true;
     }
@@ -277,6 +282,23 @@ final class LandingSlide {
     }
 
     /**
+     * {@code line}, where a pane at {@code place} opens or closes ({@link #openingFrom}), on the far edge of
+     * {@code room} instead of its own place's: with one pane maximised over several, each goes as far as the
+     * edge that pushes it, and none is run over on the way.
+     */
+    @NonNull
+    static float[] pushedTo(@NonNull float[] line, @NonNull float[] place, @NonNull float[] room) {
+        boolean flat = line[1] == line[3];
+        if (flat == (line[0] == line[2])) return line;
+        int low = flat ? 1 : 0;
+        float edge = line[low] == place[low] ? Math.min(place[low], room[low])
+            : Math.max(place[low + 2], room[low + 2]);
+        line[low] = edge;
+        line[low + 2] = edge;
+        return line;
+    }
+
+    /**
      * The frames of the panes this split's render took from the window, and the way of each, as
      * {@link #mRects}: they stay for the slide, closing as a split opens ({@link #openingFrom}).
      */
@@ -293,10 +315,33 @@ final class LandingSlide {
     }
 
     /**
+     * Pane {@code id} is shown again while its frame was on its way out: that frame, which turns back
+     * from where it stands; null when none of this slide's is its.
+     */
+    @Nullable
+    TilingDesktopView.PaneFrame comeBack(long id) {
+        if (!mSplit || !recording()) return null;
+        for (TilingDesktopView.PaneFrame frame : mLeaving) {
+            if (frame.mPaneId != id) continue;
+            mLeaving.remove(frame);
+            frame.stay();
+            return frame;
+        }
+        return null;
+    }
+
+    /** The frames on their way out. */
+    @NonNull
+    List<TilingDesktopView.PaneFrame> leaving() {
+        return mLeaving;
+    }
+
+    /**
      * Every pane that left goes to the edge away from the frame that takes its room, whose own edge
      * follows it there. One whose room no frame here takes is let go at once.
      */
     private void startLeaving() {
+        boolean several = mLeaving.size() > 1;
         for (int i = mLeaving.size() - 1; i >= 0; i--) {
             TilingDesktopView.PaneFrame frame = mLeaving.get(i);
             android.widget.FrameLayout.LayoutParams lp =
@@ -315,9 +360,9 @@ final class LandingSlide {
                 page.letGo(frame);
                 continue;
             }
-            float[] t = mRects.get(taker);
-            float[] to = openingFrom(new float[] {r[0], r[1], r[0] + r[2], r[1] + r[3]},
-                new float[] {t[0], t[1], t[0] + t[2], t[1] + t[3]});
+            float[] place = {r[0], r[1], r[0] + r[2], r[1] + r[3]};
+            float[] to = openingFrom(place, start(taker));
+            if (several) pushedTo(to, place, target(taker));
             r[4] = to[0];
             r[5] = to[1];
             r[6] = to[2] - to[0];
@@ -332,7 +377,7 @@ final class LandingSlide {
 
     /**
      * The frame that covers the most of the place given, where it starts ({@code from} 0) or ends
-     * (4, as {@link #mRects} holds them), {@code but} one; -1 when none covers any.
+     * (4, as {@link #mRects} holds them), {@code but} one; -1 when none covers any. One that opens starts nowhere.
      */
     private int mostOver(float left, float top, float right, float bottom, int from, int but) {
         int most = -1;
@@ -342,6 +387,7 @@ final class LandingSlide {
             float wide = Math.min(right, r[from] + r[from + 2]) - Math.max(left, r[from]);
             float high = Math.min(bottom, r[from + 1] + r[from + 3]) - Math.max(top, r[from + 1]);
             if (i == but || wide <= 0f || high <= 0f || wide * high <= area) continue;
+            if (from == 0 && mOpening.contains(mFrames.get(i))) continue;
             area = wide * high;
             most = i;
         }
@@ -502,8 +548,8 @@ final class LandingSlide {
 
     /**
      * The render places {@code frame} (pane {@code id}) at {@code target}; {@code created} when the
-     * frame is new, which stands at its place at once. A frame that keeps its place, or a new one
-     * that is not the carried pane, is placed as usual.
+     * frame is new, which stands at its place at once, or in a split opens there ({@link #open}). A frame
+     * that keeps its place is placed as usual.
      */
     void take(@NonNull TilingDesktopView.PaneFrame frame, long id, @NonNull ScrollingLayoutPolicy.Placement target,
               boolean created) {
@@ -526,7 +572,8 @@ final class LandingSlide {
         boolean carried = id == mCarried;
         if (created) frame.place(target);
         ViewGroup.LayoutParams lp = frame.getLayoutParams();
-        if (!(lp instanceof android.widget.FrameLayout.LayoutParams) || (created && !carried)) {
+        boolean opens = mSplit && (created || carried);
+        if (!(lp instanceof android.widget.FrameLayout.LayoutParams) || (created && !carried && !opens)) {
             if (!created) frame.place(target);
             return;
         }
@@ -560,7 +607,7 @@ final class LandingSlide {
         frame.roomNow(room);
         r[20] = r[22] = from == null ? room[0] : from[8];
         r[21] = r[23] = from == null ? room[1] : from[9];
-        if (!carried && Math.abs(r[0] - r[4]) < 0.5f && Math.abs(r[1] - r[5]) < 0.5f && Math.abs(r[2] - r[6]) < 0.5f
+        if (!carried && !opens && Math.abs(r[0] - r[4]) < 0.5f && Math.abs(r[1] - r[5]) < 0.5f && Math.abs(r[2] - r[6]) < 0.5f
             && Math.abs(r[3] - r[7]) < 0.5f) {
             frame.place(target);
             if (from != null) frame.restContent();
@@ -568,6 +615,7 @@ final class LandingSlide {
         }
         mFrames.add(frame);
         if (carried) mCarriedFrame = frame;
+        if (opens) mOpening.add(frame);
         mTargets.add(created ? null : target);
         mRects.add(r);
         prepare(frame, r);
@@ -595,6 +643,7 @@ final class LandingSlide {
         mTargets.remove(at);
         mRects.remove(at);
         if (frame == mCarriedFrame) mCarriedFrame = null;
+        mOpening.remove(frame);
         if (target != null) frame.place(target);
         else frame.clearDragBox();
         EndLook look = mBareAtEnd.remove(frame);
@@ -619,6 +668,7 @@ final class LandingSlide {
     void start(@Nullable float[] pill) {
         if (mEnded) return;
         startLeaving();
+        if (mSplit) open();
         mStarted = true;
         if (mFrames.isEmpty()) {
             finish();
@@ -626,8 +676,7 @@ final class LandingSlide {
         }
         TilingDesktopView.PaneFrame carried = mCarriedFrame;
         int at = carried == null ? -1 : mFrames.indexOf(carried);
-        if (mSplit && at >= 0) pill = openingFrom(target(at), target(splitFrom(at)));
-        if (pill != null && at >= 0) {
+        if (!mSplit && pill != null && at >= 0) {
             float[] r = mRects.get(at);
             r[0] = pill[0];
             r[1] = pill[1];
@@ -660,6 +709,33 @@ final class LandingSlide {
     }
 
     /**
+     * Every pane a split shows anew opens from the edge away from the one whose room it stands in
+     * ({@link #openingFrom}); one that stands in none's is at its place.
+     */
+    private void open() {
+        for (int i = mOpening.size() - 1; i >= 0; i--) {
+            TilingDesktopView.PaneFrame frame = mOpening.get(i);
+            int at = mFrames.indexOf(frame);
+            float[] place = target(at);
+            int stood = mostOver(place[0], place[1], place[2], place[3], 0, at);
+            boolean asked = frame == mCarriedFrame;
+            if (stood < 0 && !asked) {
+                release(frame);
+                continue;
+            }
+            float[] from = openingFrom(place, target(stood < 0 ? at : stood));
+            if (!asked) pushedTo(from, place, start(stood));
+            float[] r = mRects.get(at);
+            r[0] = from[0];
+            r[1] = from[1];
+            r[2] = from[2] - from[0];
+            r[3] = from[3] - from[1];
+            prepare(frame, r);
+            step(frame, r, 0f);
+        }
+    }
+
+    /**
      * Where frame {@code at}'s text goes in it on the way: to its place there once it is laid out at
      * its end, in the look it takes then. A shell's rows go where its one resize, at the end, puts
      * them: the last line stays in a pane that shrinks, and one that grows shows the lines above.
@@ -668,7 +744,7 @@ final class LandingSlide {
     private void aimText(int at) {
         TilingDesktopView.PaneFrame frame = mFrames.get(at);
         // A split's opened pane is laid out as it will stand.
-        if (mRide || mSplit && frame == mCarriedFrame) return;
+        if (mRide || mOpening.contains(frame)) return;
         float[] r = mRects.get(at);
         EndLook look = mBareAtEnd.get(frame);
         if (look != null) {
@@ -765,11 +841,11 @@ final class LandingSlide {
         return new float[] {r[4], r[5], r[4] + r[6], r[5] + r[7]};
     }
 
-    /** The frame the pane at {@code at} was split off: the one that stood where it ends; {@code at} when none did. */
-    private int splitFrom(int at) {
-        float[] place = target(at);
-        int stood = mostOver(place[0], place[1], place[2], place[3], 0, at);
-        return stood < 0 ? at : stood;
+    /** Frame {@code at}'s place at the start, as {@link #target}. */
+    @NonNull
+    private float[] start(int at) {
+        float[] r = mRects.get(at);
+        return new float[] {r[0], r[1], r[0] + r[2], r[1] + r[3]};
     }
 
     /**
@@ -808,7 +884,7 @@ final class LandingSlide {
         // The text goes with its frame, and what it keeps clear of there (a title bar, the top row
         // a bare pane reaches under, round corners) changes on the way: it lands where the layout
         // will have it.
-        if (mRide || mSplit && frame == mCarriedFrame) return;
+        if (mRide || mOpening.contains(frame)) return;
         frame.setContentShift(Math.round(r[10] + (r[15] - r[10]) * t), Math.round(r[11] + (r[12] - r[11]) * t));
         if (mSplit) {
             if (frame.setNearLine(r[13] + (r[14] - r[13]) * t)) page.barMoved();

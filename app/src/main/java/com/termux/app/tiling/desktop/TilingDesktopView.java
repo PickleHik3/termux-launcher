@@ -3899,6 +3899,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return false;
     }
 
+    /** The frames of panes off their page that are still sliding out of sight, into {@code out}. */
+    void leavingFrames(@NonNull List<PaneFrame> out) {
+        for (LandingSlide slide : mSlides) if (!slide.ended()) out.addAll(slide.leaving());
+    }
+
     /** Told when a frame held by a split's motion has taken its new look (bare or framed). */
     @Nullable private java.util.function.ObjLongConsumer<PaneFrame> mSplitLanded;
 
@@ -4708,6 +4713,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
                 if (!live.contains(placement.paneId)) continue;
                 PaneFrame frame = mFrames.remove(placement.paneId);
+                if (frame == null && slide != null) frame = slide.comeBack(placement.paneId);
                 boolean created = frame == null;
                 if (frame == null) {
                     frame = new PaneFrame(getContext(), placement.paneId, false);
@@ -6487,6 +6493,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
         }
 
+        /** Its pane is shown again after {@link #leaveBeside}. */
+        void stay() {
+            mLeaving = false;
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        }
+
         /** The terminal the frame shows, or null. */
         @Nullable
         com.termux.view.TerminalView terminal() {
@@ -6737,7 +6749,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /** The width the frame is shown at: its drag box's while a gap drags, else its own. */
-        private float shownWidth() {
+        float shownWidth() {
             return mDragWidth >= 0f ? mDragWidth : getWidth();
         }
 

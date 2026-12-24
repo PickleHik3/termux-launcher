@@ -62,7 +62,7 @@ final class PageShown {
     private boolean rearranged(@NonNull PageShown before) {
         Set<Long> now = front.keySet();
         Set<Long> then = before.front.keySet();
-        // Maximised, or with one pane over the others, the row behind is not what changes on screen.
+        // With one pane folded over the others, the row behind is not what changes on screen.
         if (then.isEmpty() || !panes.containsAll(now) || !before.panes.containsAll(then)) return false;
         // Another tab shown in a group's place is neither a pane more nor one less.
         if (now.size() != then.size()) return now.containsAll(then) || then.containsAll(now);

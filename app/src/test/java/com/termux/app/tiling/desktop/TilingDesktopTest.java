@@ -904,6 +904,78 @@ public class TilingDesktopTest {
         assertNull("gone once they have", closing.getParent());
     }
 
+    /** Emulator, 12-24: a pane was maximised, and back, in one frame, where a split and a close slide. */
+    @Test public void aMaximisedPanePushesTheOthersOutAndLetsThemBackIn() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        landSlides();
+        idle();
+        desktop.focusPane(1);
+        idle();
+        List<TilingDesktopView.PaneFrame> others = Arrays.asList(frame(desktop, 2), frame(desktop, 3));
+        int[] tile = bounds(frame(desktop, 1));
+        int[] second = bounds(frame(desktop, 2));
+
+        desktop.run(TilingInput.Command.MAXIMISE);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertApart(desktop, frame(desktop, 1), others);
+        for (long id : new long[] {2, 3})
+            assertNotNull("it shows its shell on the way", host.panes.hostedFloatFor(HostedOwner.workspacePane(id)));
+        landSlides();
+        idle();
+        for (TilingDesktopView.PaneFrame other : others) assertNull("out of sight", other.getParent());
+        assertNull("and parked", host.panes.hostedFloatFor(HostedOwner.workspacePane(2)));
+        assertTrue(bounds(frame(desktop, 1))[3] > tile[3]);
+
+        desktop.run(TilingInput.Command.MAXIMISE);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertApart(desktop, frame(desktop, 1), Arrays.asList(frame(desktop, 2), frame(desktop, 3)));
+        landSlides();
+        idle();
+        org.junit.Assert.assertArrayEquals(tile, bounds(frame(desktop, 1)));
+        org.junit.Assert.assertArrayEquals(second, bounds(frame(desktop, 2)));
+    }
+
+    /** Asked back mid-way it turns back from where it stands, in the frames it has. */
+    @Test public void aPaneMaximisedAndBackMidWayTurnsBack() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        desktop.focusPane(1);
+        idle();
+        TilingDesktopView.PaneFrame other = frame(desktop, 2);
+        desktop.run(TilingInput.Command.MAXIMISE);
+        holdAt(desktop, 0.5f);
+        float height = other.dragHeight();
+        assertTrue("half out", height > 1f && height < other.getHeight() - 1f);
+
+        desktop.run(TilingInput.Command.MAXIMISE);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertSame(other, frame(desktop, 2));
+        assertEquals("as it was", height, other.dragHeight(), 1f);
+        landSlides();
+        idle();
+        assertNotNull(other.getParent());
+        assertNotNull(host.panes.hostedFloatFor(HostedOwner.workspacePane(2)));
+    }
+
+    /** All along the one slide none of {@code others} is run over by {@code pane}, and each gets out of or into its way. */
+    private static void assertApart(TilingDesktop desktop, TilingDesktopView.PaneFrame pane,
+                                    List<TilingDesktopView.PaneFrame> others) {
+        for (float share : new float[] {0f, 0.2f, 0.5f, 0.8f}) {
+            holdAt(desktop, share);
+            // A frame that comes back is new: it has its place once this pass has laid it out.
+            idle();
+            float bottom = pane.getY() + pane.shownHeight();
+            for (TilingDesktopView.PaneFrame other : others) {
+                assertTrue("laid out", other.getHeight() > 0);
+                assertTrue(share + ": " + bottom + " over " + other.getY(), other.getY() >= bottom - 1f
+                    || other.getX() >= pane.getX() + pane.shownWidth() - 1f || other.shownHeight() < 1f || other.shownWidth() < 1f);
+            }
+        }
+    }
+
     /** Two closed one after the other: what is left of the first goes on closing beside the second. */
     @Test public void aClosingPaneGoesOnAsAnotherCloses() {
         host.motion = true;
