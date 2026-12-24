@@ -36,7 +36,6 @@
     <string name="home_layout_locked_refusal">Inicio está bloqueado. Mantén pulsado un hueco para desbloquearlo.</string>
     <string name="home_layout_locked_refusal_editing">Inicio está bloqueado. Desbloquéalo en Ajustes › Inicio.</string>
     <string name="home_actions_edit_widgets">Editar widgets</string>
-    <string name="assistant_page_added">Página del asistente añadida</string>
     <string name="tai_chats_category_title">Chats</string>
     <string name="tai_delete_all_chats_title">Eliminar todos los chats</string>
     <string name="tai_chats_none">No hay chats</string>

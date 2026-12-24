@@ -36,7 +36,6 @@
     <string name="home_layout_locked_refusal">O Início está travado. Toque em um ponto vazio e segure para destravar.</string>
     <string name="home_layout_locked_refusal_editing">O Início está travado. Destrave em Configurações › Início.</string>
     <string name="home_actions_edit_widgets">Editar widgets</string>
-    <string name="assistant_page_added">Página do Assistente adicionada</string>
     <string name="tai_chats_category_title">Chats</string>
     <string name="tai_delete_all_chats_title">Excluir todos os chats</string>
     <string name="tai_chats_none">Nenhum chat</string>

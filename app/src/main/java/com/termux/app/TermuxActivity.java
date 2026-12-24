@@ -22138,9 +22138,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void applyHomeSettings() {
         if (mWidgetPaneController == null) return;
-        mWidgetPaneController.setPageMotion(
-            com.termux.app.launcher.home.HomeSettings.pageTransition(this),
-            com.termux.app.AnimationSpeed.multiplier(this));
+        mWidgetPaneController.setPageMotion(com.termux.app.AnimationSpeed.multiplier(this));
         mWidgetPaneController.setIconStyle(com.termux.app.launcher.home.HomeSettings.iconStyle(this));
         mWidgetPaneController.setLayoutLocked(
             com.termux.app.launcher.home.HomeSettings.isLayoutLocked(this));

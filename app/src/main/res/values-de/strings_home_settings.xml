@@ -36,7 +36,6 @@
     <string name="home_layout_locked_refusal">Home ist gesperrt. Halte eine leere Stelle, um es zu entsperren.</string>
     <string name="home_layout_locked_refusal_editing">Home ist gesperrt. Entsperre es unter Einstellungen › Home.</string>
     <string name="home_actions_edit_widgets">Widgets bearbeiten</string>
-    <string name="assistant_page_added">Assistent-Seite hinzugefügt</string>
     <string name="tai_chats_category_title">Chats</string>
     <string name="tai_delete_all_chats_title">Alle Chats löschen</string>
     <string name="tai_chats_none">Keine Chats</string>
