@@ -2,6 +2,7 @@ package com.termux.app;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -22,6 +23,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import com.termux.R;
+import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -190,6 +192,29 @@ public class TrmxJoinedAzRowTest {
         band.layout(0, 0, 40, 300);
 
         assertNull("laid out: the wait is over", ReflectionHelpers.getField(screen, "mAzGroupedBand"));
+    }
+
+    /** Side letters on the wallpaper stay readable by an outline chosen on what is behind them. */
+    @Test
+    public void aSideColumnIsInkedOnceItStandsSomewhere() {
+        homeWithTheJoinedRow();
+        ReflectionHelpers.setField(screen, "mLastWallPage", PageKind.HOME);
+        DockLayoutStore docks = DockLayoutStore.shared(screen);
+        try {
+            docks.placeAz("left");
+            ReflectionHelpers.setField(screen, "mHomeArrangement", null);
+            ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
+            AzScrubRowView column = ReflectionHelpers.getField(screen, "mAzBarHostRowView");
+            assertNotNull(column);
+            layoutWindow();
+            idle();
+
+            assertTrue(column.getHeight() > 0);
+            assertNotEquals("measured where it stands", android.graphics.Color.TRANSPARENT,
+                column.glassBackdrop());
+        } finally {
+            docks.placeAz("bottom");
+        }
     }
 
     /**

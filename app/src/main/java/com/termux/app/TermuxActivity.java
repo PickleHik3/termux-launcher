@@ -1089,6 +1089,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The one rect {@code Band.AZ_STRIP} is measured with; see {@link #azStripRect}. */
     @NonNull private final Rect mAzGlassRect = new Rect();
     @NonNull private final int[] mAzGlassLocation = new int[2];
+    @NonNull private final int[] mAzGlassRootLocation = new int[2];
+    @NonNull private final Rect mAzLaidOutRect = new Rect();
     /** The edge the alphabets bar is standing on right now, as last applied from the place. */
     @NonNull private PlaceLayout.Edge mAzBarEdge = PlaceLayout.Edge.BOTTOM;
     /** The bar's own view in its host away from the dock, built the first time it is needed. */
@@ -12204,11 +12206,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             row.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             host.addView(row);
+            AzScrubRowView laidOut = row;
+            // After the layout pass, not inside it.
+            host.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                v.post(() -> reinkAzRowWhereItStands(laidOut)));
         }
         // Its host's thickness is the letter band plus this, so the letters keep the same band they
         // have on the dock and the rest of the bar is the strip of dead space beside them.
         row.setChinPaddingPx(AzBarHostGeometry.chinPx(getResources().getDisplayMetrics().density));
         return row;
+    }
+
+    /** The letters' ink is measured on what is behind them, so it is chosen again once {@code row} is laid out elsewhere. */
+    private void reinkAzRowWhereItStands(@NonNull AzScrubRowView row) {
+        if (row != mAzScrubRowView || !azStripRect(mAzLaidOutRect)
+            || mAzLaidOutRect.equals(mAzGlassRect)) return;
+        syncAzScrubLettersAndTint();
     }
 
     /**
@@ -12739,11 +12752,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean azStripRect(@NonNull Rect out) {
         View row = mAzScrubRowView;
         if (row == null || row.getWidth() <= 0 || row.getHeight() <= 0) return false;
-        row.getLocationOnScreen(mAzGlassLocation);
-        // The pull tab's letters are measured where they stand when out, not tucked past the edge.
-        int left = mAzGlassLocation[0] - Math.round(azEngineHostRowSlideX());
-        int top = mAzGlassLocation[1] - Math.round(azEngineHostRowSlideY());
-        out.set(left, top, left + row.getWidth(), top + row.getHeight());
+        // Where they stand laid out: the pull tab's when out, not tucked past the edge, and a side
+        // column's at rest, not where a swipe has carried it.
+        com.termux.app.chrome.GlassAnchor.layoutRectOnScreen(row, out, mAzGlassLocation,
+            mAzGlassRootLocation);
         return true;
     }
 
@@ -13025,7 +13037,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @Nullable
     private OnGlass.Resolution resolveAzGlass() {
-        if (!azStripRect(mAzGlassRect)) return null;
+        if (!azStripRect(mAzGlassRect)) {
+            mAzGlassRect.setEmpty();
+            return null;
+        }
         int[] candidates = resolveAzInkCandidates();
         // The strip draws no glass of its own — its background is transparent, see
         // applyAzScrubRowOverlayLayering — so a veil it asked for would be drawn by nobody.
