@@ -116,4 +116,18 @@ public class LinuxWindowsControllerTileTest {
         idle();
         assertFalse(screenOn);
     }
+
+    @Test
+    public void androidsTextReachesTheLinuxAppThatHasTheKeysAndNoOther() {
+        tile();
+        copy("before");
+        assertEquals("nothing is read for a window the user is not in", Collections.emptyList(), crossed);
+        controller.setPaneFocus(ID);
+        assertEquals(Collections.singletonList("before"), crossed);
+        copy("while in it");
+        assertEquals(Arrays.asList("before", "while in it"), crossed);
+        controller.setPaneFocus(0L);
+        copy("after");
+        assertEquals(Arrays.asList("before", "while in it"), crossed);
+    }
 }

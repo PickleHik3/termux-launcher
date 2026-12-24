@@ -1278,7 +1278,10 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         idle.forget(id);
         applyTextField(textFields.left(id, LinuxTextFieldPolicy.Cause.WINDOW_GONE));
         boolean wasFocused = focusedId == id;
-        if (wasFocused) focusedId = 0;
+        if (wasFocused) {
+            focusedId = 0;
+            clipboard.setInFront(false);
+        }
         if (boundId == id) boundId = 0;
         if (w.inRow) host.removeWindow(id);
         if (w.inPane) {
@@ -1323,6 +1326,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         windows.clear();
         icons.clear();
         focusedId = 0;
+        clipboard.setInFront(false);
         boundId = 0;
         host.removeAllWindows();
         rebuildChips();
@@ -2080,7 +2084,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     public void frontChanged(boolean isFront) {
         front = isFront;
         hideOverElsewhere();
-        clipboard.setInFront(isFront);
         Win w = shownWindow();
         if (w != null) setVisible(w, isFront);
         if (isFront && w != null) focus(focusTarget(w.id));
@@ -2695,6 +2698,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (id != 0) attention.clear((int) id);
         if (focusedId == id) return;
         focusedId = id;
+        clipboard.setInFront(id != 0);
         if (service == null) return;
         try {
             service.setFocus(id);
@@ -2912,6 +2916,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         int imeBottom = insets.getInsets(type).bottom;
         if (imeBottom <= 0) return 0;
         return layer.getRootView().getHeight() - imeBottom - layerTop;
+    }
+
+    /** The launcher's window has the focus again: text copied in another app meanwhile crosses now. */
+    public void onWindowFocusGained() {
+        clipboard.pushCurrent();
     }
 
     private void sendClipboardText(String text) {

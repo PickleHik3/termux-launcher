@@ -9,9 +9,10 @@ import com.termux.R;
 
 /**
  * Plain-text copy and paste between Android and the Linux windows. Android lets only the app in
- * front read its clipboard, so the text goes to the host only while the Linux windows screen
- * has focus: when it gains focus, when the host comes up, and whenever the clipboard changes
- * meanwhile. Text a Linux app copies is written to Android's clipboard at any time.
+ * front read its clipboard, and it says so when one does, so the text goes to the host only while
+ * a Linux window has the keys: when it takes them, when the launcher's window gets the focus back,
+ * and whenever the clipboard changes meanwhile. Text a Linux app copies is written to Android's
+ * clipboard at any time.
  */
 final class LinuxClipboardBridge implements ClipboardManager.OnPrimaryClipChangedListener {
 
@@ -34,7 +35,7 @@ final class LinuxClipboardBridge implements ClipboardManager.OnPrimaryClipChange
         return (ClipboardManager) mContext.getSystemService(Context.CLIPBOARD_SERVICE);
     }
 
-    /** The screen gained or lost focus. */
+    /** A Linux window took the keys, or no Linux window has them any more. */
     void setInFront(boolean inFront) {
         if (inFront == mInFront) return;
         ClipboardManager cm = manager();
@@ -53,7 +54,7 @@ final class LinuxClipboardBridge implements ClipboardManager.OnPrimaryClipChange
         pushCurrent();
     }
 
-    /** Sends Android's clipboard text to the host, when this screen is in front and it is new. */
+    /** Sends Android's clipboard text to the host, while a Linux window has the keys and it is new. */
     void pushCurrent() {
         if (!mInFront) return;
         String text = readText();

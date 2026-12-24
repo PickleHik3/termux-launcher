@@ -33459,6 +33459,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (hasFocus && mImeRestoreUntilMs != 0L) armImeRestoreGuard();
         if (hasFocus) {
             applyFullscreenMode();
+            if (mLinuxWindows != null) mLinuxWindows.onWindowFocusGained();
         }
         // A held leader's release may never arrive while another window has the keys.
         if (!hasFocus && mTrmxHintCard != null) mTrmxHintCard.reset();
