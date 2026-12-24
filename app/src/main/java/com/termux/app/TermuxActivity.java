@@ -14708,7 +14708,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPageLayoutsRevision = revision;
         // The letters in the bar's card are the bar's; only those on a side are the page's.
         PlaceLayout read = store.layout(orientation, home,
-            home && !homeAzJoinsBar() ? azSideEdge(azPlace()) : null);
+            home && !homeAzJoinsBar() ? azSideEdge(azPlace()) : null, !azShowMode().claimsBand());
         if (home) mHomePageLayout = read;
         else mOtherPageLayout = read;
         return read;

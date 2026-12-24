@@ -45,8 +45,6 @@ public class WindowSourceRulesTest {
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> launcher",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
-        "chrome <-> place",
-        // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> surfaces",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> terminal",

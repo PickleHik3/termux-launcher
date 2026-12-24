@@ -6,7 +6,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
-import com.termux.app.launcher.az.AzShowMode;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceLayout.Edge;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
@@ -100,14 +99,15 @@ public final class PlaceLayoutStore {
 
     /**
      * How a Home page ({@code home}) or any other page is laid out in {@code orientation}.
-     * {@code letters} is the side Home's letters stand on, null when they stand on none.
+     * {@code letters} is the side Home's letters stand on, null when they stand on none;
+     * {@code lettersInTab}, that a tab there brings them out.
      */
     @NonNull
     public PlaceLayout layout(@NonNull PlaceOrientation orientation, boolean home,
-                              @Nullable Edge letters) {
+                              @Nullable Edge letters, boolean lettersInTab) {
         return new PlaceLayout(orientation, home,
             mPreferences.getLayoutStyle() == LayoutStyle.FLOATING,
-            home ? letters : null, !AzShowMode.of(mStore).claimsBand(),
+            home ? letters : null, lettersInTab,
             KeyboardForm.worn(placeKeyboardForm(orientation)),
             home ? isHomeKeyboardAlwaysOn() : isKeyboardShown());
     }

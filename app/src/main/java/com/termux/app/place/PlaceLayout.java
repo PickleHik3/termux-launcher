@@ -123,7 +123,7 @@ public final class PlaceLayout {
     @Nullable public final Edge azEdge;
     /**
      * Whether they stand as a tab on the screen's edge that brings them out over the widgets while
-     * it is held, taking no room ({@link com.termux.app.launcher.az.AzShowMode}).
+     * it is held, taking no room.
      */
     public final boolean azTab;
     @NonNull public final KeyboardForm keyboardForm;

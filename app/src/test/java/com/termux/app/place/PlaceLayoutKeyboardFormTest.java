@@ -67,11 +67,11 @@ public class PlaceLayoutKeyboardFormTest {
     @Test
     public void aTypeChangeMovesTheRevisionAndTheLayout() {
         PlaceLayoutStore store = store();
-        PlaceLayout before = store.layout(P, false, null);
+        PlaceLayout before = store.layout(P, false, null, false);
         int revision = store.revision();
         store.setPlaceKeyboardForm(P, KeyboardForm.FLOATING);
         assertNotEquals(revision, store.revision());
-        assertNotEquals(before, store.layout(P, false, null));
+        assertNotEquals(before, store.layout(P, false, null, false));
     }
 
     // ------------------------------------------------------------------ one keyboard for every page
@@ -88,7 +88,7 @@ public class PlaceLayoutKeyboardFormTest {
     /** Every page wears {@code form}, the card reads it, and the keyboard room agrees. */
     private static void assertEveryPageWears(String why, PlaceLayoutStore store, KeyboardForm form) {
         for (PageKind page : PAGES) {
-            KeyboardForm worn = store.layout(P, page == PageKind.HOME, null).keyboardForm;
+            KeyboardForm worn = store.layout(P, page == PageKind.HOME, null, false).keyboardForm;
             assertEquals(why + " on " + page, form, worn);
             // The floating frame follows the form worn, and the room asks the frame.
             assertEquals(why + " room on " + page, form != KeyboardForm.FLOATING,

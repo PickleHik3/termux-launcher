@@ -65,34 +65,34 @@ public class PlaceLayoutStoreTest {
     public void onlyHomeStandsItsLetters() {
         PlaceLayoutStore store = store();
         launcher.setLayoutStyle(LayoutStyle.FLOATING);
-        PlaceLayout home = store.layout(LANDSCAPE, true, Edge.RIGHT);
+        PlaceLayout home = store.layout(LANDSCAPE, true, Edge.RIGHT, false);
         assertEquals(Edge.RIGHT, home.azEdge);
         assertTrue(home.azColumnShown());
         assertTrue(home.floating);
-        assertFalse(store.layout(LANDSCAPE, true, null).azColumnShown());
+        assertFalse(store.layout(LANDSCAPE, true, null, false).azColumnShown());
         assertFalse("a Workspace has no letters of its own",
-            store.layout(LANDSCAPE, false, Edge.RIGHT).azColumnShown());
+            store.layout(LANDSCAPE, false, Edge.RIGHT, false).azColumnShown());
     }
 
     /** Home's always-on keyboard is Home's; the palette's Keyboard on/off is every other page's. */
     @Test
     public void homesAlwaysOnAndTheKeyboardSwitchAreTwoThings() {
         PlaceLayoutStore store = store();
-        assertFalse(store.layout(PORTRAIT, true, null).keyboardShown);
-        assertTrue(store.layout(PORTRAIT, false, null).keyboardShown);
+        assertFalse(store.layout(PORTRAIT, true, null, false).keyboardShown);
+        assertTrue(store.layout(PORTRAIT, false, null, false).keyboardShown);
 
         store.setHomeKeyboardAlwaysOn(true);
         store.setHomeKeyboardRows(2);
-        assertTrue(store().layout(PORTRAIT, true, null).keyboardShown);
+        assertTrue(store().layout(PORTRAIT, true, null, false).keyboardShown);
         assertTrue("one value for both orientations",
-            store().layout(LANDSCAPE, true, null).keyboardShown);
+            store().layout(LANDSCAPE, true, null, false).keyboardShown);
         assertEquals(2, store().homeKeyboardRows());
         assertFalse("the keyboard switch is not touched", launcher.isKeyboardTurnedOff());
 
         store.setKeyboardShown(false);
         assertTrue(launcher.isKeyboardTurnedOff());
-        assertFalse(store.layout(PORTRAIT, false, null).keyboardShown);
-        assertTrue(store.layout(PORTRAIT, true, null).keyboardShown);
+        assertFalse(store.layout(PORTRAIT, false, null, false).keyboardShown);
+        assertTrue(store.layout(PORTRAIT, true, null, false).keyboardShown);
     }
 
     // ------------------------------------------------------------------ writes from elsewhere
