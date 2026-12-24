@@ -131,6 +131,21 @@ public class LinuxWindowsControllerTileTest {
         assertEquals(Arrays.asList("before", "while in it"), crossed);
     }
 
+    /** The host stops with its last window and forgets its clipboard. */
+    @Test
+    public void aHostThatStartsAgainIsToldTheSameTextAgain() throws Exception {
+        tile();
+        copy("kept");
+        controller.setPaneFocus(ID);
+        callback.onHostState(ILinuxWindows.STATE_STOPPED, "");
+        idle();
+        callback.onWindowCreated(ID, "Demo", "gtk3-demo", 1234, 0, 0L);
+        idle();
+        tile();
+        controller.setPaneFocus(ID);
+        assertEquals(Arrays.asList("kept", "kept"), crossed);
+    }
+
     @Test
     public void askingForAnOpenAppGoesToItsTile() {
         tile();

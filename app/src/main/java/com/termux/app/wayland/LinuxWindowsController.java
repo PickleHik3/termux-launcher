@@ -1326,7 +1326,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         windows.clear();
         icons.clear();
         focusedId = 0;
-        clipboard.setInFront(false);
+        clipboard.hostGone();
         boundId = 0;
         host.removeAllWindows();
         rebuildChips();

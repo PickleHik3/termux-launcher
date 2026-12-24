@@ -61,6 +61,12 @@ final class LinuxClipboardBridge implements ClipboardManager.OnPrimaryClipChange
         if (LinuxClipboardText.acceptable(text) && mCrossed.crossing(text)) mSink.send(text);
     }
 
+    /** The host is gone, and what it was told with it: the next one is told Android's text anew. */
+    void hostGone() {
+        setInFront(false);
+        mCrossed.forget();
+    }
+
     /** A Linux app copied this text. */
     void fromLinux(String text) {
         if (!LinuxClipboardText.acceptable(text) || !mCrossed.crossing(text)) return;
