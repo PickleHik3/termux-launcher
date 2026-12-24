@@ -124,8 +124,6 @@ public final class SheetsController {
         void setHomeActionsAnchor(float rawX, float rawY);
 
         // -------------------------------------------------------------- the palette and the drawer
-        /** The edge the pinned apps row lies on, where the drawer grows from. */
-        @NonNull com.termux.app.place.PlaceLayout.Edge appsEdge();
         /** The preferences; null until they have been read. */
         @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences();
 
@@ -922,8 +920,7 @@ public final class SheetsController {
 
     /** The app drawer, grown out of the pinned apps row wherever it lies, as the palette opens it. */
     public void openAppDrawerFromHome() {
-        com.termux.app.place.PlaceLayout.Edge edge = mHost.appsEdge();
-        getAppDrawerController().open(com.termux.app.launcher.drawer.AppDrawerPullGeometry.pullFor(edge));
+        getAppDrawerController().open();
     }
 
     /**

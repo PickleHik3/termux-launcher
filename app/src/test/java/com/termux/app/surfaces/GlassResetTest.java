@@ -8,7 +8,6 @@ import android.content.SharedPreferences;
 import android.os.Build;
 
 import com.termux.app.fragments.settings.termux.AppearanceSettingsStore;
-import com.termux.app.page.PageKind;
 import com.termux.app.place.Element;
 import com.termux.app.place.PlaceLayoutStore;
 import com.termux.app.place.PlaceOrientation;
@@ -65,12 +64,12 @@ public class GlassResetTest {
         AppearanceSettingsStore.putBoolean(context, GlassReset.KEY_DYNAMIC_COLOUR, true);
         // The user's layout and another kept setting.
         PlaceLayoutStore places = new PlaceLayoutStore(preferences);
-        places.setKindShows(PageKind.HOME, PlaceOrientation.PORTRAIT, Element.AZ, false);
+        places.setWidgetColumns(PlaceOrientation.PORTRAIT, 6);
         store.edit().putString("unrelated_kept", "kept").commit();
 
         GlassReset.reset(context, preferences, 1);
 
-        assertFalse(places.kindShows(PageKind.HOME, PlaceOrientation.PORTRAIT, Element.AZ));
+        assertEquals(6, places.widgetColumns(PlaceOrientation.PORTRAIT));
         assertEquals("kept", store.getString("unrelated_kept", null));
         assertEquals("default", preferences.getTerminalContrastLevel().value);
         assertFalse(AppearanceSettingsStore.getBoolean(context, GlassReset.KEY_DYNAMIC_COLOUR,

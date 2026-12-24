@@ -38,17 +38,12 @@ public class PlaceKeyboardTest {
     @Test
     public void homeComesBackAsItWasLeftAndIsAlwaysUpWhileAlwaysOn() {
         assertTrue("Home remembers its keyboard per visit",
-            PlaceKeyboard.keyboardOnEnter(HOME, true, false, false));
-        assertFalse(PlaceKeyboard.keyboardOnEnter(HOME, false, false, false));
-        assertTrue("minimal mode leaves Home's memory alone",
-            PlaceKeyboard.keyboardOnEnter(HOME, true, true, false));
-        assertTrue(PlaceKeyboard.keyboardOnEnter(HOME, false, false, true));
-        assertTrue("minimal mode is the Terminal's",
-            PlaceKeyboard.keyboardOnEnter(HOME, false, true, true));
-        // A window keeps its memory, and minimal mode still puts it away.
-        assertTrue(PlaceKeyboard.keyboardOnEnter(WINDOW, true, false, false));
-        assertFalse(PlaceKeyboard.keyboardOnEnter(WINDOW, true, true, true));
-        assertFalse(PlaceKeyboard.keyboardOnEnter(WINDOW, false, false, true));
+            PlaceKeyboard.keyboardOnEnter(HOME, true, false));
+        assertFalse(PlaceKeyboard.keyboardOnEnter(HOME, false, false));
+        assertTrue(PlaceKeyboard.keyboardOnEnter(HOME, false, true));
+        // A Workspace keeps its memory; Always on is Home's.
+        assertTrue(PlaceKeyboard.keyboardOnEnter(WINDOW, true, false));
+        assertFalse(PlaceKeyboard.keyboardOnEnter(WINDOW, false, true));
     }
 
     @Test

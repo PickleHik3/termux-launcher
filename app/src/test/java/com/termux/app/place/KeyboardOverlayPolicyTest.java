@@ -4,83 +4,34 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import android.app.Application;
-import android.content.Context;
-import android.content.SharedPreferences;
-import android.os.Build;
-
 import com.termux.app.page.PageKind;
-import com.termux.app.place.PlaceLayout.Edge;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
-import com.termux.app.place.PlaceLayout.KeyboardMode;
-import com.termux.app.place.PlaceLayout.RowPlacement;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
-import org.junit.Before;
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.robolectric.RobolectricTestRunner;
-import org.robolectric.RuntimeEnvironment;
-import org.robolectric.annotation.Config;
-import org.robolectric.annotation.ConscryptMode;
 
 /**
  * When a keyboard floats over the place it is opened on, and what that leaves the content — the two
  * questions the accessory stack asks before it decides where the content root ends.
  */
-@RunWith(RobolectricTestRunner.class)
-@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
-@ConscryptMode(ConscryptMode.Mode.OFF)
 public class KeyboardOverlayPolicyTest {
 
-    private TermuxAppSharedPreferences launcher;
-
-    @Before
-    public void setUp() {
-        Application app = RuntimeEnvironment.getApplication();
-        SharedPreferences prefs = app.getSharedPreferences("keyboard-overlay-policy-test",
-            Context.MODE_PRIVATE);
-        prefs.edit().clear().commit();
-        launcher = new TermuxAppSharedPreferences(app, prefs, null);
-    }
-
-    private PlaceLayoutStore store() {
-        return new PlaceLayoutStore(launcher);
-    }
-
-    private boolean overlays(PlaceLayoutStore store, PageKind place,
-                             PlaceOrientation orientation) {
-        return KeyboardOverlayPolicy.overlays(place, store.resolve(orientation));
-    }
-
-    private static PlaceLayout layout(KeyboardMode mode) {
-        return layout(mode, KeyboardForm.DOCKED);
-    }
-
-    private static PlaceLayout layout(KeyboardMode mode, KeyboardForm form) {
-        return new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM, mode, form, 4, 5);
+    private static PlaceLayout layout(KeyboardForm form) {
+        return new PlaceLayout(PlaceOrientation.PORTRAIT, false, false, null, false, form, true);
     }
 
     // ------------------------------------------------------------------ when it applies
 
     /** The widget grid is laid against fixed cells; a keyboard that took room would re-cut it. */
     @Test
-    public void aDockedKeyboardFloatsOverHomeAndNowhereElseWhateverIsStored() {
-        PlaceLayoutStore store = store();
-        for (KeyboardMode mode : KeyboardMode.values()) {
-            for (PlaceOrientation orientation : PlaceOrientation.values()) {
-                store.setKeyboardMode(orientation, mode);
-                for (PageKind place : PageKind.values()) {
-                    assertEquals(place + " " + mode + " " + orientation, place == PageKind.HOME,
-                        overlays(store, place, orientation));
-                }
-            }
-        }
+    public void aDockedKeyboardFloatsOverHomeAndNowhereElse() {
+        for (PageKind place : PageKind.values())
+            assertEquals(place.toString(), place == PageKind.HOME,
+                KeyboardOverlayPolicy.overlays(place, layout(KeyboardForm.DOCKED)));
     }
 
     @Test
     public void goingBetweenHomeAndATerminalChangesTheContentsRoom() {
-        PlaceLayout docked = layout(KeyboardMode.OVERLAY);
+        PlaceLayout docked = layout(KeyboardForm.DOCKED);
         assertTrue(KeyboardOverlayPolicy.changesBetween(PageKind.HOME, PageKind.TERMINAL, docked));
         assertTrue(KeyboardOverlayPolicy.changesBetween(PageKind.TERMINAL, PageKind.HOME, docked));
         assertFalse(KeyboardOverlayPolicy.changesBetween(PageKind.TERMINAL, PageKind.DISPLAY, docked));
@@ -91,32 +42,10 @@ public class KeyboardOverlayPolicyTest {
      * definition, on the terminal as much as anywhere else.
      */
     @Test
-    public void aFloatingTypeFloatsOnEveryPlaceWhateverTheModeSays() {
-        for (PageKind place : PageKind.values()) {
-            assertTrue(place + " resize", KeyboardOverlayPolicy.overlays(place,
-                layout(KeyboardMode.RESIZE, KeyboardForm.FLOATING)));
-            assertTrue(place + " overlay", KeyboardOverlayPolicy.overlays(place,
-                layout(KeyboardMode.OVERLAY, KeyboardForm.FLOATING)));
-        }
-        PlaceLayoutStore store = store();
-        for (PageKind place : PageKind.values()) {
-            for (PlaceOrientation orientation : PlaceOrientation.values()) {
-                store.setPlaceKeyboardForm(orientation, KeyboardForm.FLOATING);
-                assertTrue(place + " " + orientation, overlays(store, place, orientation));
-            }
-        }
-    }
-
-    /** Split is docked: it parts the rows, it does not lift off the bottom edge. */
-    @Test
-    public void aSplitTypeFloatsExactlyWhereADockedOneDoes() {
-        for (PageKind place : PageKind.values()) {
-            for (KeyboardMode mode : KeyboardMode.values()) {
-                assertEquals(place + " " + mode,
-                    KeyboardOverlayPolicy.overlays(place, layout(mode, KeyboardForm.DOCKED)),
-                    KeyboardOverlayPolicy.overlays(place, layout(mode, KeyboardForm.SPLIT)));
-            }
-        }
+    public void aFloatingTypeFloatsOnEveryPlace() {
+        for (PageKind place : PageKind.values())
+            assertTrue(place.toString(),
+                KeyboardOverlayPolicy.overlays(place, layout(KeyboardForm.FLOATING)));
     }
 
     // ------------------------------------------------------------------ what it leaves the content

@@ -71,10 +71,8 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
  * <p>Step 6 ({@code AppShelf} arbitration) drives the opening drag through:
  *
  * <ul>
- *   <li>{@link #beginDrag(float, AppDrawerGestureArbiter.Pull)} — the
- *       row's arbiter latched {@code DRAWER_DRAG}; pass the {@code ACTION_DOWN} point projected
- *       onto the pull's axis and the pull itself. Captures
- *       geometry and takes ownership of the stack.
+ *   <li>{@link #beginDrag(float)} — the drag is the drawer's; pass the {@code ACTION_DOWN} point
+ *       projected onto the pull's axis. Captures geometry and takes ownership of the stack.
  *   <li>{@link #updateDrag(float)} — every {@code ACTION_MOVE}, the same projected coordinate.
  *   <li>{@link #endDrag(float)} — {@code ACTION_UP}, with the release velocity in px/s, positive
  *       along the pull. Applies {@link AppDrawerCommitPolicy} and springs to the outcome.
@@ -567,22 +565,13 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * @param downPull the gesture's {@code ACTION_DOWN} point on the pull's own axis
      */
     public void beginDrag(float downPull) {
-        beginDrag(downPull, AppDrawerGestureArbiter.Pull.DOWN);
-    }
-
-    /**
-     * The same, told which way the pull runs ({@link AppDrawerPullGeometry}). Read once here and
-     * frozen for the life of the transition, like every other number the capture takes: a close
-     * drag continues the rectangle the open drag grew.
-     */
-    public void beginDrag(float downPull, @NonNull AppDrawerGestureArbiter.Pull pull) {
         if (!bindViews()) return;
         // Engaged means the plane is already on screen, so the only gesture that can reach this is
         // the plane's own — and the plane only claims downward drags.
         boolean closing = mEngaged || mOpen;
         // Cold start only: geometry captured mid-transition would bake the transforms already
         // applied to the bands into their captured tops.
-        if (!closing && !captureGeometry(pull)) return;
+        if (!closing && !captureGeometry()) return;
         mDirection = closing
             ? AppDrawerCommitPolicy.Direction.CLOSING
             : AppDrawerCommitPolicy.Direction.OPENING;
@@ -620,9 +609,9 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * hop. A close drag on the plane afterwards keeps that travel, so it follows too. Refused
      * while the plane is engaged, like any open.
      */
-    public void beginFollowDrag(float anchorPull, @NonNull AppDrawerGestureArbiter.Pull pull) {
+    public void beginFollowDrag(float anchorPull) {
         if (mEngaged || mOpen) return;
-        beginDrag(anchorPull, pull);
+        beginDrag(anchorPull);
         if (!mDragging || mDockRect == null || mOpenRect == null) return;
         mTravelPx = AppDrawerPullGeometry.followTravelPx(mDockRect.top, mOpenRect.top,
             dp(MIN_TRAVEL_DP), mTravelPx);
@@ -636,10 +625,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * Opens the plane without a finger, for a key or a tool: the cold-open half of
      * {@link #beginDrag} followed by a settle open. Does nothing when the plane is already up.
      */
-    public void open(@NonNull AppDrawerGestureArbiter.Pull pull) {
+    public void open() {
         if (!bindViews()) return;
         if (mEngaged || mOpen) return;
-        if (!captureGeometry(pull)) return;
+        if (!captureGeometry()) return;
         mDirection = AppDrawerCommitPolicy.Direction.OPENING;
         mProgress.reset(0f);
         prepareOverlay();
@@ -1804,7 +1793,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * @return false when the dock has not laid out yet, in which case the drag is refused rather
      *     than run against a zero rect.
      */
-    private boolean captureGeometry(@NonNull AppDrawerGestureArbiter.Pull pull) {
+    private boolean captureGeometry() {
         // Before anything is read: a keyboard still moving lands first (Host#settleKeyboardMotion).
         mHost.settleKeyboardMotion();
         FrameLayout host = mHostLayout;
@@ -1831,11 +1820,12 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
         mOpenRect = resolveOpenRect();
 
+        boolean rail = seedView.getHeight() > seedView.getWidth();
         mTravelPx = AppDrawerTransitionGeometry.resolveOpenTravelPx(
-            AppDrawerPullGeometry.travelSpanPx(pull, host.getWidth(), host.getHeight()),
+            AppDrawerPullGeometry.travelSpanPx(rail, host.getWidth(), host.getHeight()),
             dp(MIN_TRAVEL_DP), dp(MAX_TRAVEL_DP));
         mReleaseTravelPx = mTravelPx;
-        mLiftPx = AppDrawerPullGeometry.liftPxFor(pull, dp(DOCK_LIFT_DP));
+        mLiftPx = AppDrawerPullGeometry.liftPxFor(rail, dp(DOCK_LIFT_DP));
         mSlopPx = ViewConfiguration.get(mHost.context()).getScaledTouchSlop();
 
         // The A-Z scrub's three effect layers fade before the plane fills. The label

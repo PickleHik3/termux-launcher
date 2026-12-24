@@ -16,21 +16,19 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Keeps stragglers out (spec §7, §8): after ADR 0020 no code outside the store, its migration and
- * the document router builds a flat layout key, asks for a page layout or takes the retired dock
- * rule. A page wears its kind's layout through DressResolver.layoutOf and nothing else.
+ * Keeps stragglers out (spec §7, §8): after ADR 0020 no code outside the layout keys, the upgrade
+ * and the document router names a flat layout key. Everything else asks PlaceLayoutStore.
  */
 public class LayoutSourceRulesTest {
 
     private static final List<String> ALLOWED = Arrays.asList(
-        "place/PlaceLayoutStore.java", "place/LayoutsMigration.java",
+        "place/LayoutKeys.java", "place/PlaceLayoutUpgrade.java", "place/LayoutsMigration.java",
         "place/LayoutDocumentPrefs.java", "place/LayoutVariant.java",
         // Names registry ids "layout.<kind>.<field>" for launcherctl config; reads no stored key.
         "settings/LayoutSettingsAdapter.java");
 
     private static final Pattern RETIRED = Pattern.compile(
-        "\"layout\\.|\"place\\.dress\\.|\"place\\.page_layout|hasPageLayout\\(|setPageLayout\\("
-            + "|dropPageLayout\\(|dockLayoutOf\\(|LayoutVariant\\.page\\(|homePageDockDesign\\(");
+        "\"layout\\.|\"place\\.dress\\.|\"place\\.page_layout|LayoutVariant\\.page\\(");
 
     @Test
     public void noCodeOutsideTheStoreReadsTheRetiredLayoutShapes() throws IOException {

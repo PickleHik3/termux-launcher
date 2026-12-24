@@ -17,14 +17,6 @@ import org.junit.Test;
  */
 public class RestAnswersParityTest {
 
-    /** Today's answer, as the activity computed it: the five facts of wantsKeyboardOnEnter. */
-    private static boolean todayKeyboardOnEnter(PageKind kind, boolean restoredFloat,
-            boolean overview, boolean remembered, boolean minimal, boolean alwaysOn) {
-        if (overview) return false;
-        if (restoredFloat && kind == PageKind.HOME) return true;
-        return PlaceKeyboard.keyboardOnEnter(kind, remembered, minimal, alwaysOn);
-    }
-
     private static Rest staticRest(PageKind kind, Rest.Inputs in) {
         switch (kind) {
             case HOME: return HomeRest.of(in);
@@ -40,20 +32,17 @@ public class RestAnswersParityTest {
 
     @Test
     public void keyboardOnEnterFromTheRestIsTodaysAnswerForEveryKindAndEveryFact() {
-        // Facts the answer reads: restored float, overview, remembered, minimal, always on; and
-        // the ones it must ignore: in-app keyboard, Android keyboard, display running, mouse mode,
-        // float focused.
+        // Facts the answer reads: remembered and always on; and the ones it must ignore: in-app
+        // keyboard, Android keyboard, display running, mouse mode, float focused.
         for (PageKind kind : PageKind.values()) {
-            for (int bits = 0; bits < 1 << 10; bits++) {
+            for (int bits = 0; bits < 1 << 7; bits++) {
                 Rest.Inputs in = new Rest.Inputs.Builder()
-                    .floatAsksKeyboard(bit(bits, 0)).overviewPreviewing(bit(bits, 1))
-                    .keyboardRemembered(bit(bits, 2)).minimal(bit(bits, 3)).homeAlwaysOn(bit(bits, 4))
-                    .inAppKeyboard(bit(bits, 5)).androidKeyboard(bit(bits, 6))
-                    .displayRunning(bit(bits, 7)).mouseMode(bit(bits, 8)).floatFocused(bit(bits, 9))
+                    .keyboardRemembered(bit(bits, 0)).homeAlwaysOn(bit(bits, 1))
+                    .inAppKeyboard(bit(bits, 2)).androidKeyboard(bit(bits, 3))
+                    .displayRunning(bit(bits, 4)).mouseMode(bit(bits, 5)).floatFocused(bit(bits, 6))
                     .build();
                 assertEquals(kind + " " + in,
-                    todayKeyboardOnEnter(kind, bit(bits, 0), bit(bits, 1), bit(bits, 2),
-                        bit(bits, 3), bit(bits, 4)),
+                    PlaceKeyboard.keyboardOnEnter(kind, bit(bits, 0), bit(bits, 1)),
                     RestAnswers.keyboardOnEnter(kind, in, staticRest(kind, in)));
             }
         }

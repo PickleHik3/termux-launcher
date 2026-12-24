@@ -549,7 +549,7 @@ public final class HomeActionsSheet extends CoordinatorLayout {
         }
     }
 
-    /** The glyphs the drawer, the settings and the Layout editor already wear for these. */
+    /** The glyphs the drawer and the settings already wear for these. */
     @DrawableRes
     static int iconFor(@NonNull Item item) {
         switch (item) {

@@ -93,7 +93,7 @@ public final class WallRow {
     /**
      * The kind of page the wall opens on, known before anything is laid out: the half a
      * recreation saved ({@code savedHalf}, {@link #HALF_HOME} or {@link #HALF_TERMINAL}), else
-     * the page Start in names. Only the half matters to what the chrome wears (the Dress),
+     * the page Start in names. Only the half matters to what the chrome wears,
      * so a Terminal half is the window page whatever window comes back in front. A half this version
      * does not know opens Home.
      */

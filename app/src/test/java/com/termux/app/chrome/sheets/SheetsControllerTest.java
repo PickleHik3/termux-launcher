@@ -478,9 +478,6 @@ public class SheetsControllerTest {
         @Override public boolean isDefaultHomeApp() { return false; }
         @NonNull @Override public com.termux.app.wall.UseAs useAs() { return com.termux.app.wall.UseAs.TERMINAL; }
         @Override public void setHomeActionsAnchor(float rawX, float rawY) { }
-        @NonNull @Override public com.termux.app.place.PlaceLayout.Edge appsEdge() {
-            return com.termux.app.place.PlaceLayout.Edge.values()[0];
-        }
         @Nullable @Override public com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences() { return preferences; }
         @SuppressWarnings("ConstantConditions")
         @NonNull @Override public com.termux.app.chrome.WallpaperFrostPainter chromeFrost() { return null; }

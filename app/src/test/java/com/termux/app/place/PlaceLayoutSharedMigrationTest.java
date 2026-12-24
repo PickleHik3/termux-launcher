@@ -1,8 +1,8 @@
 package com.termux.app.place;
 
-import static com.termux.app.place.PlaceLayoutStoreTest.rowOf;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -11,10 +11,7 @@ import android.content.SharedPreferences;
 import android.os.Build;
 
 import com.termux.app.page.PageKind;
-import com.termux.app.place.PlaceLayout.Edge;
-import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.app.place.PlaceLayout.KeyboardMode;
-import com.termux.app.place.PlaceLayout.RowPlacement;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
@@ -60,6 +57,10 @@ public class PlaceLayoutSharedMigrationTest {
         return routed(new PlaceLayoutStore(launcher));
     }
 
+    private Object read(String key) {
+        return prefs.getAll().get(key);
+    }
+
     /** An install on version 5 whose three places were arranged three different ways. */
     private void seedThreeDifferentPlaces() {
         prefs.edit()
@@ -99,25 +100,22 @@ public class PlaceLayoutSharedMigrationTest {
         seedThreeDifferentPlaces();
         PlaceLayoutStore store = store();
 
-        PlaceLayout portrait = store.resolve(PlaceOrientation.PORTRAIT);
-        assertEquals(Edge.BOTTOM, portrait.slot(Element.STATUS).edge);
-        assertEquals(RowPlacement.RIGHT, rowOf(portrait, Element.APPS));
-        assertEquals(0, portrait.slot(Element.APPS).order);
-        assertTrue(portrait.slot(Element.AZ).hidden);
-        assertEquals("the display's floating type was the display's alone",
-            KeyboardForm.DOCKED, portrait.keyboardForm);
+        assertEquals("bottom", read("layout.home.portrait.status_edge"));
+        assertEquals("right", read("layout.portrait.apps_row"));
+        assertEquals(0, read("layout.portrait.apps_row_order"));
+        assertEquals(false, read("layout.portrait.az_row"));
+        assertNull("the display's floating type was the display's alone",
+            read("layout.portrait.keyboard_form"));
         assertEquals(1.3f, store.keyboardHeightScale(PlaceOrientation.PORTRAIT), 0.0001f);
         assertEquals(12, store.keyboardChinDp(PlaceOrientation.PORTRAIT));
 
-        PlaceLayout landscape = store.resolve(PlaceOrientation.LANDSCAPE);
         // The stored form; the keyboard itself wears the one form Home's layout holds.
-        assertEquals(KeyboardForm.SPLIT, store.keyboardForm(PlaceOrientation.LANDSCAPE));
+        assertEquals("split", read("layout.landscape.keyboard_form"));
         assertEquals(0.9f, store.dockHeightScale(PlaceOrientation.LANDSCAPE), 0.0001f);
         assertEquals(0.25f, store.floatingKeyboardX(PlaceOrientation.LANDSCAPE), 0.0001f);
         assertEquals(0.75f, store.floatingKeyboardY(PlaceOrientation.LANDSCAPE), 0.0001f);
         // Nothing the terminal never stored is pinned: it still answers with the default.
-        assertEquals(Edge.TOP, landscape.slot(Element.STATUS).edge);
-        assertFalse(prefs.contains("layout.landscape.status_bar"));
+        assertNull(read("layout.landscape.status_bar"));
     }
 
     @Test
@@ -144,7 +142,7 @@ public class PlaceLayoutSharedMigrationTest {
         assertFalse(prefs.contains("place.home.keyboard_on_enter"));
         assertFalse(prefs.contains("place.display.keyboard_on_enter"));
         assertFalse(prefs.contains("place.home.keyboard_open"));
-        assertEquals(PlaceLayoutStore.MIGRATION_VERSION, prefs.getInt("place.migrated", 0));
+        assertEquals(PlaceLayoutUpgrade.VERSION, prefs.getInt("place.migrated", 0));
     }
 
     @Test
@@ -165,15 +163,15 @@ public class PlaceLayoutSharedMigrationTest {
             .putInt(TERMUX_APP.KEY_TERMINAL_PANE_GAP, 3)
             .putInt(TERMUX_APP.KEY_WALLPAPER_BACKDROP_DIM, 10)
             // The terminal took a corner radius of its own; that is what it was showing.
-            .putInt(PlaceLayoutStore.legacyLookKey(PageKind.TERMINAL,
+            .putInt(PlaceLayoutUpgrade.legacyLookKey(PageKind.TERMINAL,
                 TERMUX_APP.KEY_TERMINAL_CORNER_RADIUS), 20)
             // Another place's overrides were never on the terminal, so the shared value stands.
-            .putInt(PlaceLayoutStore.legacyLookKey(PageKind.DISPLAY,
+            .putInt(PlaceLayoutUpgrade.legacyLookKey(PageKind.DISPLAY,
                 TERMUX_APP.KEY_TERMINAL_PANE_GAP), 5)
-            .putInt(PlaceLayoutStore.legacyLookKey(PageKind.HOME,
+            .putInt(PlaceLayoutUpgrade.legacyLookKey(PageKind.HOME,
                 TERMUX_APP.KEY_WALLPAPER_BACKDROP_DIM), 40)
             // A key the terminal alone had, with no shared value beside it.
-            .putString(PlaceLayoutStore.legacyLookKey(PageKind.TERMINAL,
+            .putString(PlaceLayoutUpgrade.legacyLookKey(PageKind.TERMINAL,
                 TERMUX_APP.KEY_APP_LAUNCHER_DOCK_STYLE), "rounded")
             .commit();
 
@@ -191,7 +189,7 @@ public class PlaceLayoutSharedMigrationTest {
     public void aSecondRunChangesNothing() {
         seedThreeDifferentPlaces();
         prefs.edit()
-            .putInt(PlaceLayoutStore.legacyLookKey(PageKind.TERMINAL,
+            .putInt(PlaceLayoutUpgrade.legacyLookKey(PageKind.TERMINAL,
                 TERMUX_APP.KEY_TERMINAL_CORNER_RADIUS), 20)
             .commit();
         PlaceLayoutStore first = store();
@@ -202,10 +200,10 @@ public class PlaceLayoutSharedMigrationTest {
 
         // And a choice made after the migration is not folded over by a later start, even with
         // a stray per-place key left in the file by something older.
-        first.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.LEFT);
-        prefs.edit().putString("place.terminal.portrait.apps_row", "right").commit();
-        assertEquals(RowPlacement.LEFT,
-            rowOf(store().resolve(PlaceOrientation.PORTRAIT), Element.APPS));
+        first.layoutPreferences().edit().putString("layout.portrait.apps_row", "left")
+            .putString("place.terminal.portrait.apps_row", "right").commit();
+        store();
+        assertEquals("left", read("layout.portrait.apps_row"));
     }
 
     @Test
@@ -220,8 +218,7 @@ public class PlaceLayoutSharedMigrationTest {
 
         PlaceLayoutStore store = store();
 
-        assertEquals(RowPlacement.RIGHT,
-            rowOf(store.resolve(PlaceOrientation.LANDSCAPE), Element.APPS));
+        assertEquals("right", read("layout.landscape.apps_row"));
         assertEquals(1.25f, store.keyboardHeightScale(PlaceOrientation.PORTRAIT), 0.0001f);
         for (String key : prefs.getAll().keySet())
             assertFalse(key, PER_PLACE_KEY.matcher(key).matches());

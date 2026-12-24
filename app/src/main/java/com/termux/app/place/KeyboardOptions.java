@@ -2,8 +2,6 @@ package com.termux.app.place;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.chrome.Dress;
-import com.termux.app.chrome.DressResolver;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
 
@@ -44,12 +42,6 @@ public final class KeyboardOptions {
             if (mStore.isHomeKeyboardAlwaysOn()) mStore.setHomeKeyboardAlwaysOn(false);
             return;
         }
-        PlaceLayoutStore layout = mStore.forVariant(dress().layout());
-        if (layout.isKeyboardShown()) layout.setKeyboardShown(false);
-    }
-
-    @NonNull
-    private Dress dress() {
-        return DressResolver.of(mStore).dressOf(mPage);
+        if (mStore.isKeyboardShown()) mStore.setKeyboardShown(false);
     }
 }

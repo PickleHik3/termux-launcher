@@ -100,8 +100,7 @@ public final class DisplayTouchpadPlacement {
 
     /**
      * The switch was pressed: this orientation's keyboard mode turns to the other one and is
-     * saved where the Layout editor reads it, so there is one value and two places to set it.
-     * Answers the mode now stored.
+     * saved. Answers the mode now stored.
      */
     @NonNull
     public static KeyboardMode switchKeyboardMode(@NonNull PlaceLayoutStore store,

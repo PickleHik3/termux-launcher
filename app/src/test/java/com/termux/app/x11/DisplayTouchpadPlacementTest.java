@@ -177,7 +177,7 @@ public class DisplayTouchpadPlacementTest {
     }
 
     /**
-     * The switch writes the one stored mode the Layout editor reads, for the orientation on
+     * The switch writes the one stored mode, for the orientation on
      * screen only, and a second tap puts it back.
      */
     @Test
@@ -190,8 +190,6 @@ public class DisplayTouchpadPlacementTest {
         assertEquals(KeyboardMode.OVERLAY,
             DisplayTouchpadPlacement.switchKeyboardMode(store, PlaceOrientation.PORTRAIT));
         assertEquals(KeyboardMode.OVERLAY, store.keyboardMode(PlaceOrientation.PORTRAIT));
-        assertEquals("what the Layout editor resolves", KeyboardMode.OVERLAY,
-            store.resolve(PlaceOrientation.PORTRAIT).keyboardMode);
         assertEquals("the other orientation keeps its own", KeyboardMode.RESIZE,
             store.keyboardMode(PlaceOrientation.LANDSCAPE));
 

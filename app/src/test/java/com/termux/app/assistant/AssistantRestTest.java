@@ -1,14 +1,10 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import com.termux.app.page.PageKind;
 import com.termux.app.page.Rest;
 import com.termux.app.place.PlaceKeyboard;
-import com.termux.app.wall.WallPages;
-import com.termux.shared.termux.settings.preferences.LookGrid;
 
 import org.junit.Test;
 
@@ -16,16 +12,15 @@ public class AssistantRestTest {
 
     @Test
     public void everyInputCombinationMatchesToday() {
-        for (int bits = 0; bits < 32; bits++) {
+        for (int bits = 0; bits < 8; bits++) {
             boolean remembered = (bits & 1) != 0;
-            boolean minimal = (bits & 2) != 0;
-            boolean alwaysOn = (bits & 4) != 0;
-            boolean previewing = (bits & 8) != 0;
-            boolean inApp = (bits & 16) != 0;
-            Rest rest = AssistantRest.of(new Rest.Inputs(remembered, minimal, alwaysOn, previewing, inApp));
+            boolean alwaysOn = (bits & 2) != 0;
+            boolean inApp = (bits & 4) != 0;
+            Rest rest = AssistantRest.of(new Rest.Inputs.Builder().keyboardRemembered(remembered)
+                .homeAlwaysOn(alwaysOn).inAppKeyboard(inApp).build());
             String at = "bits=" + bits;
-            boolean today = !previewing
-                && PlaceKeyboard.keyboardOnEnter(PageKind.ASSISTANT, remembered, minimal, alwaysOn);
+            boolean today =
+                PlaceKeyboard.keyboardOnEnter(PageKind.ASSISTANT, remembered, alwaysOn);
             assertEquals(at, today, rest.keyboardUp);
             assertEquals(at, !inApp, rest.systemIme);
             assertEquals(at, PageKind.ASSISTANT, rest.keys);

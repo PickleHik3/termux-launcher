@@ -5,10 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.chrome.DressResolver;
 import com.termux.app.page.PageKind;
-import com.termux.app.place.Element;
-import com.termux.app.place.PlaceLayoutStore;
 
 import org.junit.Test;
 
@@ -33,17 +30,6 @@ public class AssistantPlacePolicyTest {
         assertTrue(PaneWallPolicy.isHomePlace(PageKind.HOME));
         assertFalse(PaneWallPolicy.isHomePlace(PageKind.ASSISTANT));
         assertFalse(PaneWallPolicy.isHomePlace(PageKind.TERMINAL));
-    }
-
-    @Test
-    public void theAssistantPageWearsTheTerminalsDress() {
-        assertSame(PageKind.TERMINAL, DressResolver.dressKindOf(PageKind.ASSISTANT));
-        assertSame(PageKind.TERMINAL, DressResolver.dressKindOf(PageKind.DISPLAY));
-        for (Element element : Element.values()) {
-            assertEquals(element.name(),
-                PlaceLayoutStore.kindShowsByDefault(PageKind.TERMINAL, element),
-                PlaceLayoutStore.kindShowsByDefault(PageKind.ASSISTANT, element));
-        }
     }
 
     @Test

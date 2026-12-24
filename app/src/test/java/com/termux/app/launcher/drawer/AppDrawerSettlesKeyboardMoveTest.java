@@ -60,9 +60,7 @@ public class AppDrawerSettlesKeyboardMoveTest {
     }
 
     private boolean capture() {
-        return ReflectionHelpers.callInstanceMethod(controller, "captureGeometry",
-            ReflectionHelpers.ClassParameter.from(AppDrawerGestureArbiter.Pull.class,
-                AppDrawerGestureArbiter.Pull.DOWN));
+        return ReflectionHelpers.callInstanceMethod(controller, "captureGeometry");
     }
 
     /**

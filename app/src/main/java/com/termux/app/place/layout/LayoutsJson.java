@@ -33,7 +33,7 @@ import java.util.Map;
  *     dock_design             string   DockStyle storage value
  *     search_field            bool
  *     drawer_tile             bool
- *     drawer_tile_position    string   DrawerTilePolicy persisted value
+ *     drawer_tile_position    string   "start", "middle", "end" or a column number
  *     keyboard_shown          bool     the kind's keyboard rest (ADR 0018 §4; spec §9.2)
  *     keyboard_rows           int      rows shown at rest, 0 = all
  *     keyboard_open           bool     whether the keyboard was open when last left
@@ -165,10 +165,9 @@ public final class LayoutsJson {
 
     /**
      * The shipped document for {@code kind}: what a fresh install wears. Every field is absent
-     * and reads its default, the kind's visibility included
-     * ({@link PlaceLayoutStore#kindShowsByDefault}), so "holds a value" keeps meaning the user (or
-     * a migration) set one. The one exception is Home's status bar, which a new install's
-     * migration writes hidden ({@code PlaceLayoutStore#seedNewInstallHomeStatusHidden}).
+     * and reads its default, so "holds a value" keeps meaning the user (or a migration) set one. The
+     * one exception is Home's status bar, which a new install's first run writes hidden
+     * ({@code PlaceLayoutUpgrade#seedNewInstallHomeStatusHidden}).
      */
     @NonNull
     public static KindLayout shippedDefault(@NonNull LayoutKind kind) {
@@ -339,10 +338,16 @@ public final class LayoutsJson {
         return valueError(key, value);
     }
 
+    /** Whether the old Dock's Drawer tile could stand at {@code stored}: an anchor or a column. */
+    private static boolean isTilePosition(@NonNull String stored) {
+        String value = stored.trim().toLowerCase(java.util.Locale.ROOT);
+        return value.matches("[0-9]{1,4}|start|middle|end");
+    }
+
     /**
      * The closed sets and ranges a known field reads (the type is already right). Each set is
      * what the store's own reader accepts: {@code DockStyle.parse} (every id, legacy ones too),
-     * {@code DrawerTilePolicy.parsePlace}, {@code Edge.parse} (plus "hidden" for the rows'
+     * {@link #isTilePosition}, {@code Edge.parse} (plus "hidden" for the rows'
      * own key), {@code KeyboardMode.parse}, {@code KeyboardForm.parse}, {@code IconSize.forKey}.
      * A key this build does not know is not checked, so a newer document still loads.
      */
@@ -351,7 +356,7 @@ public final class LayoutsJson {
         // Held and ignored: the dock has one design (ADR 0057), so any stored id is fine.
         if (DOCK_DESIGN.equals(key)) return null;
         if (DRAWER_TILE_POSITION.equals(key)) {
-            if (com.termux.app.dock.DrawerTilePolicy.isPlaceValue((String) value)) return null;
+            if (isTilePosition((String) value)) return null;
             return badValue(key, value, "start, middle, end, or a column number");
         }
         if (IconSize.FIELD.equals(key)) {

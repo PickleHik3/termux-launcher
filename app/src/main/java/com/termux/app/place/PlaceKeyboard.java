@@ -5,10 +5,9 @@ import com.termux.app.page.PageKind;
 
 
 /**
- * Whether the keyboard comes up on a page of the wall, which is not dress (the glossary's
- * <b>Dress</b>): each half keeps its own rule. A window remembers whether its keyboard was up,
- * and minimal mode puts it away ({@link MinimalMode#keyboardOnEnter}). Home remembers too, and
- * is also up while <b>always on</b>, the Home layout's keyboard element shown, which also gives
+ * Whether the keyboard comes up on a page of the wall, each half by its own
+ * rule. A window remembers whether its keyboard was up.
+ * Home remembers too, and is also up while <b>always on</b>, which also gives
  * it rows of the widget grid.
  *
  * <p>Pure, so the answers are read and tested without a window.
@@ -19,14 +18,12 @@ public final class PlaceKeyboard {
 
     /**
      * Whether the keyboard comes up as the wall lands on the page. Home comes back as it was
-     * left, and always up while the Home layout's keyboard element is shown (always on); minimal
-     * mode is the Terminal's and leaves Home alone. A window comes back as it was left, unless
-     * minimal mode puts it away.
+     * left, and always up while its keyboard is always on. A window
+     * comes back as it was left.
      */
     public static boolean keyboardOnEnter(@NonNull PageKind page, boolean remembered,
-                                          boolean minimal, boolean alwaysOn) {
-        if (page == PageKind.HOME) return alwaysOn || remembered;
-        return MinimalMode.keyboardOnEnter(remembered, minimal);
+                                          boolean alwaysOn) {
+        return remembered || (page == PageKind.HOME && alwaysOn);
     }
 
     /**

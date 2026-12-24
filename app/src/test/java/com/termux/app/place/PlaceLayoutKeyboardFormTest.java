@@ -1,7 +1,6 @@
 package com.termux.app.place;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 
 import android.app.Application;
@@ -22,9 +21,8 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
 /**
- * The keyboard type: what every place resolves to before anything is written, that the cycle key's
- * arithmetic comes back round, and that a write is scoped to the one place and orientation the
- * user made it on.
+ * The keyboard's type: one for every page, kept per orientation, that the cycle key's arithmetic
+ * comes back round, and that edit mode's Revert puts it back.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -49,74 +47,50 @@ public class PlaceLayoutKeyboardFormTest {
     // ------------------------------------------------------------------ the value
 
     @Test
-    public void everyPlaceStartsDockedInBothOrientations() {
+    public void theKeyboardStartsDockedAndEachOrientationKeepsItsOwnType() {
         PlaceLayoutStore store = store();
-        for (PageKind place : PageKind.values()) {
-            for (PlaceOrientation orientation : PlaceOrientation.values()) {
-                assertEquals(place + " " + orientation, KeyboardForm.DOCKED,
-                    store.keyboardForm(orientation));
-                assertEquals(place + " " + orientation, KeyboardForm.DOCKED,
-                    store.resolve(orientation).keyboardForm);
-            }
-        }
+        for (PlaceOrientation orientation : PlaceOrientation.values())
+            assertEquals(KeyboardForm.DOCKED, store.placeKeyboardForm(orientation));
+        store.setPlaceKeyboardForm(PlaceOrientation.LANDSCAPE, KeyboardForm.FLOATING);
+        assertEquals(KeyboardForm.FLOATING, store().placeKeyboardForm(PlaceOrientation.LANDSCAPE));
+        assertEquals(KeyboardForm.DOCKED, store().placeKeyboardForm(PlaceOrientation.PORTRAIT));
     }
 
-    @Test
-    public void aWrittenTypeIsWhatThatOrientationReadsBack() {
-        PlaceLayoutStore store = store();
-        // The one keyboard's form lives in Home's layout, whichever page it is worn on.
-        store.setPlaceKeyboardForm(PlaceOrientation.LANDSCAPE,
-            KeyboardForm.FLOATING);
-
-        assertEquals(KeyboardForm.FLOATING,
-            store.resolve(PlaceOrientation.LANDSCAPE).keyboardForm);
-        // The other orientation is untouched.
-        assertEquals(KeyboardForm.DOCKED,
-            store.placeKeyboardForm(PlaceOrientation.PORTRAIT));
-    }
-
-    /** The key the value is under is a contract: a tool and the Layout page must find each other. */
+    /** The key the value is under is a contract with {@code launcherctl config}. */
     @Test
     public void theStoredKeyIsTheOneTheSpecNames() {
-        store().setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
-        assertEquals("split", prefs.getString("layout.portrait.keyboard_form", null));
+        store().setPlaceKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
+        assertEquals("split", prefs.getString("layout.home.portrait.keyboard_form", null));
     }
 
     /** A change to the type has to retire a held layout, or nothing re-runs its geometry. */
     @Test
-    public void aTypeChangeMovesTheRevisionAndTheResolvedValue() {
+    public void aTypeChangeMovesTheRevisionAndTheLayout() {
         PlaceLayoutStore store = store();
-        PlaceLayout before = store.resolve(PlaceOrientation.PORTRAIT);
+        PlaceLayout before = store.layout(P, false, null);
         int revision = store.revision();
-
-        store.setPlaceKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.FLOATING);
-
+        store.setPlaceKeyboardForm(P, KeyboardForm.FLOATING);
         assertNotEquals(revision, store.revision());
-        assertNotEquals(before, store.resolve(PlaceOrientation.PORTRAIT));
+        assertNotEquals(before, store.layout(P, false, null));
     }
 
-    // ------------------------------------------------------------------ under Trmx: one keyboard
+    // ------------------------------------------------------------------ one keyboard for every page
 
     private static final PlaceOrientation P = PlaceOrientation.PORTRAIT;
     /** Every page the keyboard is worn on: Home, a Workspace's terminal, the AI page. */
     private static final PageKind[] PAGES = {PageKind.HOME, PageKind.TERMINAL, PageKind.ASSISTANT};
-
-    private void setTrmx(boolean on) {
-        launcher.getSharedPreferences().edit().putBoolean(com.termux.shared.termux.settings
-            .preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DESKTOP, on).commit();
-    }
 
     /** The Keyboard card's own path: the keyboard's options on the page edit mode was opened over. */
     private static KeyboardOptions card(PlaceLayoutStore store, PageKind opened) {
         return new KeyboardOptions(store, opened, P);
     }
 
-    /** Every page resolves {@code form}, the card reads it, and the keyboard room agrees. */
+    /** Every page wears {@code form}, the card reads it, and the keyboard room agrees. */
     private static void assertEveryPageWears(String why, PlaceLayoutStore store, KeyboardForm form) {
         for (PageKind page : PAGES) {
-            KeyboardForm worn = store.resolve(P, page).keyboardForm;
+            KeyboardForm worn = store.layout(P, page == PageKind.HOME, null).keyboardForm;
             assertEquals(why + " on " + page, form, worn);
-            // The floating frame follows the resolved form, and the room asks the frame.
+            // The floating frame follows the form worn, and the room asks the frame.
             assertEquals(why + " room on " + page, form != KeyboardForm.FLOATING,
                 com.termux.app.tiling.KeyboardRoom.takesRoom(true,
                     worn == KeyboardForm.FLOATING, false));
@@ -125,13 +99,11 @@ public class PlaceLayoutKeyboardFormTest {
     }
 
     /**
-     * Under Trmx the form is the one keyboard's: the card writes it from Home, a Workspace's
-     * terminal or the AI page, and every page resolves it, the keyboard room with them. Fails
-     * where the card writes the opened page's layout and the wall reads Home's.
+     * The form is the one keyboard's: the card writes it from Home, a Workspace's terminal or the
+     * AI page, and every page wears it, the keyboard room with them.
      */
     @Test
-    public void underTrmxTheCardFromAnyPageWritesTheOneFormEveryPageWears() {
-        setTrmx(true);
+    public void theCardFromAnyPageWritesTheOneFormEveryPageWears() {
         PlaceLayoutStore store = store();
         for (PageKind opened : PAGES) {
             card(store, opened).setForm(KeyboardForm.FLOATING);
@@ -141,38 +113,9 @@ public class PlaceLayoutKeyboardFormTest {
         }
     }
 
-    /** The Home layout switch moves nothing: the one form is Home's document's either way. */
-    @Test
-    public void underTrmxTheHomeLayoutSwitchKeepsTheForm() {
-        setTrmx(true);
-        PlaceLayoutStore store = store();
-        card(store, PageKind.TERMINAL).setForm(KeyboardForm.FLOATING);
-        for (boolean on : new boolean[] {true, false, true}) {
-            store.setHomeLayout(on);
-            assertEquals(on, store.hasHomeLayout());
-            assertEveryPageWears("Home layout " + on, store, KeyboardForm.FLOATING);
-            assertEveryPageWears("Home layout " + on + ", fresh store", store(),
-                KeyboardForm.FLOATING);
-        }
-    }
-
-    /** The Home layout switch writes no form where Home had none: Docked is never written. */
-    @Test
-    public void underTrmxTurningTheHomeLayoutOnWritesNoFormKeyWhereHomeHadNone() {
-        setTrmx(true);
-        PlaceLayoutStore store = store();
-        store.setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
-        store.forVariant(LayoutVariant.HOME).setKeyboardForm(PlaceOrientation.LANDSCAPE,
-            KeyboardForm.FLOATING);
-        store.setHomeLayout(true);
-        assertEquals(KeyboardForm.FLOATING, store.forVariant(LayoutVariant.HOME)
-            .keyboardForm(PlaceOrientation.LANDSCAPE));
-        assertFalse(prefs.contains("layout.home.portrait.keyboard_form"));
-    }
-
     /** A Split stored before Trmx reads as Docked on the card, and Docked is then no change. */
     @Test
-    public void underTrmxAStoredSplitReadsAsDockedOnTheCard() {
+    public void aStoredSplitReadsAsDockedOnTheCard() {
         PlaceLayoutStore store = store();
         store.setPlaceKeyboardForm(P, KeyboardForm.SPLIT);
         KeyboardOptions card = card(store, PageKind.HOME);
@@ -183,8 +126,7 @@ public class PlaceLayoutKeyboardFormTest {
 
     /** Edit mode's Revert, after the card was used from a Workspace, writes the form back. */
     @Test
-    public void underTrmxEditModeRevertFromAWorkspacePutsTheFormBack() {
-        setTrmx(true);
+    public void editModeRevertFromAWorkspacePutsTheFormBack() {
         PlaceLayoutStore store = store();
         // The card's form as the launcher keys it: through the page in front.
         com.termux.app.editmode.EditSession.Keyed keyed =
@@ -210,22 +152,11 @@ public class PlaceLayoutKeyboardFormTest {
         assertEveryPageWears("reverted", store, KeyboardForm.DOCKED);
     }
 
-    /** Clearing a place's arrangement puts the type back with the rest of it. */
-    @Test
-    public void clearingThePlaceForgetsTheType() {
-        PlaceLayoutStore store = store();
-        store.setKeyboardForm(PlaceOrientation.PORTRAIT,
-            KeyboardForm.FLOATING);
-        store.clear(PlaceOrientation.PORTRAIT);
-        assertEquals(KeyboardForm.DOCKED,
-            store.keyboardForm(PlaceOrientation.PORTRAIT));
-    }
-
     @Test
     public void anUnreadableStoredValueReadsAsDocked() {
-        prefs.edit().putString("layout.portrait.keyboard_form", "sideways").commit();
-        assertEquals(KeyboardForm.DOCKED,
-            store().keyboardForm(PlaceOrientation.PORTRAIT));
+        store();
+        prefs.edit().putString("layout.home.portrait.keyboard_form", "sideways").commit();
+        assertEquals(KeyboardForm.DOCKED, store().placeKeyboardForm(PlaceOrientation.PORTRAIT));
     }
 
     // ------------------------------------------------------------------ the cycle
@@ -255,47 +186,6 @@ public class PlaceLayoutKeyboardFormTest {
         assertEquals(KeyboardForm.DOCKED, KeyboardForm.parse(null, KeyboardForm.DOCKED));
         assertEquals(KeyboardForm.DOCKED, KeyboardForm.parse("", KeyboardForm.DOCKED));
         assertEquals(KeyboardForm.DOCKED, KeyboardForm.parse("FLOATING", KeyboardForm.DOCKED));
-    }
-
-    // ------------------------------------------------------------------ remembered position
-
-    @Test
-    public void aRememberedPositionIsScopedToItsOrientation() {
-        PlaceLayoutStore store = store();
-        store.setFloatingKeyboardPosition(PlaceOrientation.LANDSCAPE,
-            0.25f, 0.75f);
-
-        assertEquals(0.25f,
-            store.floatingKeyboardX(PlaceOrientation.LANDSCAPE), 1e-6f);
-        assertEquals(0.75f,
-            store.floatingKeyboardY(PlaceOrientation.LANDSCAPE), 1e-6f);
-        assertEquals(PlaceLayoutStore.FLOAT_POSITION_UNSET,
-            store.floatingKeyboardX(PlaceOrientation.PORTRAIT), 0f);
-    }
-
-    /** A fraction from outside the frame is not a position; it forgets rather than clamping. */
-    @Test
-    public void anOutOfRangePositionIsForgotten() {
-        PlaceLayoutStore store = store();
-        store.setFloatingKeyboardPosition(PlaceOrientation.PORTRAIT,
-            0.5f, 0.5f);
-        store.setFloatingKeyboardPosition(PlaceOrientation.PORTRAIT,
-            -0.2f, 1.4f);
-
-        assertEquals(PlaceLayoutStore.FLOAT_POSITION_UNSET,
-            store.floatingKeyboardX(PlaceOrientation.PORTRAIT), 0f);
-        assertEquals(PlaceLayoutStore.FLOAT_POSITION_UNSET,
-            store.floatingKeyboardY(PlaceOrientation.PORTRAIT), 0f);
-    }
-
-    @Test
-    public void theEdgesOfTheFrameAreValidPositions() {
-        PlaceLayoutStore store = store();
-        store.setFloatingKeyboardPosition(PlaceOrientation.LANDSCAPE, 0f, 1f);
-        assertEquals(0f,
-            store.floatingKeyboardX(PlaceOrientation.LANDSCAPE), 0f);
-        assertEquals(1f,
-            store.floatingKeyboardY(PlaceOrientation.LANDSCAPE), 0f);
     }
 
     /** Reads and writes of layout keys go where the store keeps them now: the documents (ADR 0020). */
