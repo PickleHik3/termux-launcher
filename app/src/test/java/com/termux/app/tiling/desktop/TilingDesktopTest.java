@@ -1063,6 +1063,60 @@ public class TilingDesktopTest {
         assertEquals("the closed one has gone", 2, shownFrames(desktop).size());
     }
 
+    /** The two edges go together, with the keyboard up or down, framed or bare: no band of empty room opens between them. */
+    @Test public void noGapOpensBesideAMaximisedPaneThatCloses() {
+        for (boolean keyboard : new boolean[] {false, true}) for (boolean bare : new boolean[] {false, true}) {
+            host.motion = true;
+            TilingDesktop desktop = twoRows();
+            desktop.setPaneLook(bare ? bareLook(shorteningLook()) : shorteningLook());
+            if (keyboard) {
+                desktop.setKeyboardUp(() -> true);
+                keepTall(desktop.view(), desktop.view().getHeight() * 6 / 10);
+                desktop.onRoomChanged();
+            }
+            landSlides();
+            idle();
+            desktop.run(TilingInput.Command.MAXIMISE);
+            landSlides();
+            idle();
+            TilingDesktopView.PaneFrame closing = frame(desktop, desktop.frontFocusedPaneId());
+            desktop.run(TilingInput.Command.CLOSE);
+            assertNoneOver(desktop, 2);
+            TilingDesktopView.PaneFrame other = frame(desktop, desktop.frontFocusedPaneId());
+            for (float share : new float[] {0f, 0.2f, 0.5f, 0.8f, 1f}) {
+                holdAt(desktop, share);
+                float gap = closing.getY() - other.getY() - other.shownHeight();
+                assertTrue("keyboard " + keyboard + ", bare " + bare + ", " + share + ": " + gap, gap <= 40f);
+            }
+            landSlides();
+            idle();
+        }
+    }
+
+    /** The window beside a closed one comes into its place from the side it stood on. */
+    @Test public void theWindowBesideAClosedOneComesInFromItsSide() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        landSlides();
+        idle();
+        long first = desktop.frontFocusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        landSlides();
+        idle();
+        desktop.focusPane(first);
+        landSlides();
+        idle();
+        TilingDesktopView.PaneFrame closing = frame(desktop, first);
+        desktop.run(TilingInput.Command.CLOSE);
+        assertNoneOver(desktop, 2);
+        TilingDesktopView.PaneFrame other = frame(desktop, desktop.frontFocusedPaneId());
+        holdAt(desktop, 0.5f);
+        assertTrue("on its way, from the right", other.getX() > closing.getX() + 1f);
+        float gap = other.getX() - closing.getX() - closing.shownWidth();
+        assertTrue("edge to edge: " + gap, gap <= 40f);
+    }
+
     @Test public void aMaximisedPanePushesAnotherOneOut() {
         host.motion = true;
         TilingDesktop desktop = twoRows();
@@ -1105,6 +1159,13 @@ public class TilingDesktopTest {
             }
         }
         return frames;
+    }
+
+    /** The view at {@code height}, kept by the passes after it. */
+    private static void keepTall(View view, int height) {
+        view.getLayoutParams().height = height;
+        view.requestLayout();
+        idle();
     }
 
     /** One slide moves {@code count} frames, and all along it none is over another. */

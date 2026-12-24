@@ -4722,7 +4722,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             }
             Set<Long> panesNow = new HashSet<>();
             for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
-            PageShown now = new PageShown(panesNow, bareNow, state.first, layout, maxed, viewport);
+            PageShown now = new PageShown(panesNow, bareNow, state.first,
+                KeyboardFold.shortened(layout, viewport.height, room.visibleBottom), maxed, viewport);
             PageShown before = mPageShown.put(number, now);
             if (number == current && fullScreen == null && !leftFullScreen && Float.isNaN(slid)
                 && !mView.isResizingGap() && !mGapLetGo && before != null

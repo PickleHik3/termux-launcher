@@ -813,10 +813,10 @@ final class LandingSlide {
      */
     private void aimText(int at) {
         TilingDesktopView.PaneFrame frame = mFrames.get(at);
-        EndLook look = mBareAtEnd.get(frame);
-        // A split's opened pane is laid out as it will stand, but for a look it takes as it lands.
-        if (mRide || look == null && mOpening.contains(frame)) return;
+        // A split's opened pane is laid out as it will stand.
+        if (mRide || mOpening.contains(frame)) return;
         float[] r = mRects.get(at);
+        EndLook look = mBareAtEnd.get(frame);
         if (look != null) {
             r[13] = frame.nearLine();
             r[14] = look.bare() ? 1f : 0f;

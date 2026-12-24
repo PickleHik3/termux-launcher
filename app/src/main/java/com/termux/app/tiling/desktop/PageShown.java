@@ -22,11 +22,12 @@ final class PageShown {
     final int first;
     /** The panes of that window and where each is laid out. */
     @NonNull final Map<Long, ScrollingLayoutPolicy.Placement> front;
-    /** Every pane of the row and its place there, those behind a maximised one too. */
+    /** Every pane of the row and its place there, in the room as it shows, those behind a maximised one too. */
     @NonNull final Map<Long, ScrollingLayoutPolicy.Placement> row;
     /** The room they are laid out in. */
     @NonNull private final ScrollingLayoutPolicy.Viewport mRoom;
 
+    /** {@code row} stands in the room a keyboard leaves ({@link com.termux.app.tiling.KeyboardFold#shortened}). */
     PageShown(@NonNull Set<Long> panes, @NonNull Set<Long> bare, int first,
               @NonNull ScrollingLayoutPolicy.Layout row, @NonNull ScrollingLayoutPolicy.Layout layout,
               @NonNull ScrollingLayoutPolicy.Viewport room) {
@@ -81,7 +82,8 @@ final class PageShown {
 
     /**
      * The maximised pane that stood alone at {@code before} went, and the panes it hid, or one of
-     * them maximised in its turn, stand in its room.
+     * them maximised in its turn, stand in its room. So does the window that comes into the place of
+     * a window of one pane that closed.
      */
     boolean uncovers(@NonNull PageShown before) {
         if (before.first != first || before.front.size() != 1 || front.isEmpty()) return false;
