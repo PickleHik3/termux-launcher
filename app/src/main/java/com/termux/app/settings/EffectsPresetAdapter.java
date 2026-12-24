@@ -121,11 +121,9 @@ public final class EffectsPresetAdapter implements SettingAdapter {
         if (refusal != null) return refusal;
         String old = get(declaration);
         String now = word(value);
-        if (!old.equals(now)) {
-            if (declaration != LOW_MEMORY) mPresets.pick(levelOf(now));
-            else if (now.equals("true")) mPresets.pick(Level.LOW_MEMORY);
-            else mPresets.leaveLowMemory();
-        }
+        // Off also puts back what Low memory left behind once a switch was flipped since.
+        if (declaration == LOW_MEMORY && now.equals("false")) mPresets.leaveLowMemory();
+        else if (!old.equals(now)) mPresets.pick(declaration == LOW_MEMORY ? Level.LOW_MEMORY : levelOf(now));
         return new SettingsRegistry.Change(declaration, old, now);
     }
 

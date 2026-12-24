@@ -21,7 +21,8 @@ can choose is taken from them, on any phone, and an update never moves anyone's 
    default.
 4. **Low memory keeps a record** of each key it changed, with what it held and what it wrote. Leaving
    it restores the keys that still hold what it wrote; what was changed by hand since stays. The Look
-   goes back whole or not at all.
+   goes back whole or not at all. An older build's record lacks what it wrote, but that never varied, so a
+   change made by hand is still told apart; its Look counts as changed once another one is worn.
 5. **The first launch starts gently, and asks.** A phone with 8 GB or more and a strong GPU
    (`DeviceTier`) starts on Full. Any other starts on Balanced, with the choice on the last page.
    Nobody is started on Low memory.

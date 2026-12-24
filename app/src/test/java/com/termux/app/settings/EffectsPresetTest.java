@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.os.Build;
 
 import com.termux.app.chrome.SheetLook;
+import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxLooks;
 import com.termux.app.settings.EffectsPreset.Effect;
 import com.termux.app.settings.EffectsPreset.Level;
@@ -330,6 +331,32 @@ public class EffectsPresetTest {
         effects.pick(Level.FULL);
         assertEquals(Level.FULL, effects.level());
         assertEquals("crt", preferences.getTerminalRetroEffect());
+    }
+
+    @Test
+    public void whatWasChangedByHandOnAnOlderBuildsLowMemoryStaysWhenItIsLeft() {
+        onLowMemorySinceAnOlderBuild();
+        preferences.setTerminalRetroEffect("tft");
+
+        effects.pick(Level.BALANCED);
+
+        assertEquals("tft", preferences.getTerminalRetroEffect());
+        assertTrue("not touched since: back as it was", preferences.isTerminalCursorTrailEnabled());
+    }
+
+    @Test
+    public void anOlderBuildsLookGoesBackUnlessAnotherWasPutOnSince() {
+        for (boolean another : new boolean[] {false, true}) {
+            onLowMemorySinceAnOlderBuild();
+            preferences.setLowMemoryPresetSnapshot("{\"" + StoredTrmxLookStore.KEY_LOOK + "\":[\"t\",\""
+                + TrmxLooks.CLEAR + "\"]}");
+            SheetLook.trmxLook(preferences).pick(TrmxLooks.FROSTED, true);
+            if (another) SheetLook.trmxLook(preferences).pick("solid", true);
+
+            effects.pick(Level.BALANCED);
+
+            assertEquals(another ? "solid" : TrmxLooks.CLEAR, SheetLook.trmxLook(preferences).look());
+        }
     }
 
     private Map<String, Object> stored() {

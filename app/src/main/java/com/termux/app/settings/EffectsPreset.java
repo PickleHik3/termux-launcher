@@ -8,6 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.LiveBlurPolicy;
+import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.surfaces.SurfacePresets;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -133,7 +134,7 @@ public final class EffectsPreset {
 
     private boolean matches(@NonNull Level level) {
         boolean preset = mPrefs.isLowMemoryPresetEnabled();
-        // Low memory is more than its switches: it wears a Look, which its record shows it still does.
+        // The same switches without its record are the user's own: Low memory was not picked.
         if (level == Level.LOW_MEMORY && !preset && mPrefs.getLowMemoryPresetSnapshot().isEmpty()) return false;
         // Its own mark keeps the glass from following what moves (LiveBlurPolicy).
         if (level == Level.FULL && preset) return false;
@@ -312,9 +313,24 @@ public final class EffectsPreset {
         private static final String VERSION = "v";
         private static final String KEYS = "keys";
 
+        /**
+         * What every older build wrote, whose record says only what was there before: with it a change
+         * made by hand since is told apart. The rest is the Look's, which changed if its name did.
+         */
+        private static final Map<String, Object> OLDER_WROTE = new HashMap<>();
+        static {
+            OLDER_WROTE.put(SettingDeclarations.REDUCE_IDLE.key, true);
+            OLDER_WROTE.put(SettingDeclarations.WALLPAPER_PARALLAX.key, false);
+            OLDER_WROTE.put(SettingDeclarations.CURSOR_TRAIL.key, false);
+            OLDER_WROTE.put(SettingDeclarations.TERMINAL_EFFECT.key, TERMINAL_EFFECT_NONE);
+            OLDER_WROTE.put(TERMUX_APP.KEY_TERMINAL_BG_OPACITY, TERMINAL_OPACITY_PERCENT);
+            OLDER_WROTE.put(TERMUX_APP.KEY_WALLPAPER_ENABLED_TERMINAL_BACKGROUND_OPACITY, TERMINAL_OPACITY_PERCENT);
+            OLDER_WROTE.put(StoredTrmxLookStore.KEY_LOOK, LOW_MEMORY_LOOK);
+        }
+
         private static final class Held {
             @NonNull JSONArray before;
-            /** Null in an older build's record, which put everything back. */
+            /** Null where an older build's record does not tell: that key goes back as it did there. */
             @Nullable JSONArray written;
             /** Part of the Look: it goes back whole or not at all. */
             boolean look;
@@ -341,6 +357,9 @@ public final class EffectsPreset {
                     Held held;
                     if (older) {
                         held = new Held(keys.getJSONArray(key));
+                        Object wrote = OLDER_WROTE.get(key);
+                        if (wrote != null) held.written = encode(wrote);
+                        held.look = wrote == null || key.equals(StoredTrmxLookStore.KEY_LOOK);
                     } else {
                         JSONObject each = keys.getJSONObject(key);
                         held = new Held(each.getJSONArray("before"));
@@ -389,16 +408,11 @@ public final class EffectsPreset {
             }
         }
 
-        /**
-         * An older build's record did not say what it wrote. Low memory has just been set again, so
-         * what stands now is what it wrote, and what is not set beside the Look is the Look's.
-         */
+        /** Low memory has just been set again, so what an older build left unsaid is what stands now. */
         void complete(@NonNull Map<String, ?> now) {
             for (Map.Entry<String, Held> entry : mHeld.entrySet()) {
                 Held held = entry.getValue();
-                if (held.written != null) continue;
-                held.written = encode(now.get(entry.getKey()));
-                held.look = !isBesideLook(entry.getKey());
+                if (held.written == null) held.written = encode(now.get(entry.getKey()));
             }
         }
 
@@ -437,13 +451,6 @@ public final class EffectsPreset {
         private static boolean isOwnKey(@NonNull String key) {
             return TERMUX_APP.KEY_LOW_MEMORY_PRESET.equals(key)
                 || TERMUX_APP.KEY_LOW_MEMORY_PRESET_SNAPSHOT.equals(key);
-        }
-
-        /** What Low memory sets on top of the Look it wears. */
-        private static boolean isBesideLook(@NonNull String key) {
-            return storedKeys().contains(key) || TERMUX_APP.KEY_SURFACE_GLASS_MOTION.equals(key)
-                || TERMUX_APP.KEY_TERMINAL_BG_OPACITY.equals(key)
-                || TERMUX_APP.KEY_WALLPAPER_ENABLED_TERMINAL_BACKGROUND_OPACITY.equals(key);
         }
 
         /** A stored value as [type, value]; type "x" is a key that held nothing. */
