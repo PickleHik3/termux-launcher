@@ -46,7 +46,6 @@ public final class SettingsTree {
         KEYBOARD(R.string.settings_destination_keyboard_input, "keyboard_input"),
         NOTIFICATIONS(R.string.settings_destination_notifications, "notifications"),
         AI(R.string.settings_tai_service_title, "on_device_ai"),
-        PERFORMANCE(R.string.settings_destination_performance, "performance"),
         GENERAL(R.string.settings_section_general, "general");
 
         @StringRes public final int titleRes;
@@ -98,6 +97,8 @@ public final class SettingsTree {
     private static final Map<String, Screen> SCREENS = new LinkedHashMap<>();
     /** Old class names that now show another screen: the old name keeps resolving, to the new one. */
     private static final Map<String, String> ALIASES = new HashMap<>();
+    /** Trmx's System page, by name. */
+    private static final String SYSTEM = SETTINGS + "trmx.TrmxSettingsGroupFragment$SystemGroup";
 
     private static void section(Section section, String className, int titleRes, int xmlRes) {
         SCREENS.put(className, new Screen(className, null, titleRes, xmlRes, section, false, false));
@@ -219,8 +220,6 @@ public final class SettingsTree {
         page(ai, PAGES + "TaiModelCentreFragment", R.string.tai_model_centre_title, 0);
 
         // System
-        section(Section.PERFORMANCE, PAGES + "PerformancePreferencesFragment",
-            R.string.settings_destination_performance, R.xml.performance_preferences);
         String general = PAGES + "GeneralPreferencesFragment";
         section(Section.GENERAL, general, R.string.settings_section_general, R.xml.general_preferences);
         page(general, PAGES + "BackupRestorePreferencesFragment", R.string.settings_destination_backup_restore,
@@ -240,6 +239,8 @@ public final class SettingsTree {
         // The Speech model screen folded into Voice input; its Voice output rows became Read aloud.
         ALIASES.put(PAGES + "SpeechModelPreferencesFragment", voice);
         ALIASES.put(PAGES + "AppBehaviorPreferencesFragment", general);
+        // Battery & performance is a section of System; its rows are there or in edit mode.
+        ALIASES.put(PAGES + "PerformancePreferencesFragment", SYSTEM);
         ALIASES.put(PAGES + "LauncherDockPreferencesFragment", dock);
         // App search's rows moved onto the Dock & drawer page itself.
         ALIASES.put(PAGES + "LauncherSearchPreferencesFragment", dock);
@@ -331,8 +332,7 @@ public final class SettingsTree {
 
     /**
      * The Settings rows whose home is an Appearance editor card now (one home per setting). A link
-     * to one of them lands on the Appearance door, whose hit opens the editor. The Performance page
-     * keeps its copies of some of them, so a link that names it is left alone.
+     * to one of them lands on the Appearance door, whose hit opens the editor.
      */
     private static final java.util.Set<String> MOVED_TO_EDITOR = new java.util.HashSet<>(
         java.util.Arrays.asList(
@@ -351,7 +351,7 @@ public final class SettingsTree {
     @Nullable
     private static String pageForMovedRow(@NonNull String className, @NonNull String key) {
         String name = className.startsWith(PAGES) ? className.substring(PAGES.length()) : className;
-        if (MOVED_TO_EDITOR.contains(key) && !name.equals("PerformancePreferencesFragment")) return APPEARANCE;
+        if (MOVED_TO_EDITOR.contains(key)) return APPEARANCE;
         switch (name) {
             case "KeyboardPreferencesFragment":
                 if (VOICE_FINE_TUNING_KEYS.contains(key)) return "KeyboardVoiceDetailsPreferencesFragment";
@@ -373,8 +373,7 @@ public final class SettingsTree {
             case "GeneralPreferencesFragment":
             case "AppBehaviorPreferencesFragment":
                 if (key.equals("app_launcher_help")) return ABOUT;
-                return key.equals("lazy_mode") || key.equals("low_memory_preset")
-                    ? "PerformancePreferencesFragment" : null;
+                return key.equals("lazy_mode") || key.equals("low_memory_preset") ? SYSTEM : null;
             case "LauncherPreferencesFragment":
             case "LauncherDockPreferencesFragment":
                 if (key.equals("app_launcher_az_lock_method") || key.equals("app_launcher_az_double_tap_lock"))
@@ -420,7 +419,7 @@ public final class SettingsTree {
                     case "show_in_recents_when_not_default":
                         return "GeneralPreferencesFragment";
                     case "lazy_mode":
-                        return "PerformancePreferencesFragment";
+                        return SYSTEM;
                     default:
                         return null;
                 }

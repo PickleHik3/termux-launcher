@@ -26,6 +26,16 @@ public class DeviceTierTest {
     }
 
     @Test
+    public void aBudgetGpuIsNeverHighHoweverMuchRam() {
+        for (String modest : new String[] {"Adreno (TM) 619", "Adreno (TM) 702", "Mali-G57 MC2",
+            "Mali-T880", "PowerVR B-Series BXM-8-256"})
+            assertEquals(modest, DeviceTier.Tier.MID, DeviceTier.decide(8 * GIB, "", "", modest));
+        for (String strong : new String[] {"Adreno (TM) 642L", "Adreno (TM) 740", "Mali-G68 MC4", "Mali-G510",
+            "Mali-G715", "Immortalis-G720", "Xclipse 940", "PowerVR DXT-48-1536"})
+            assertEquals(strong, DeviceTier.Tier.HIGH, DeviceTier.decide(8 * GIB, "", "", strong));
+    }
+
+    @Test
     public void lowSocList() {
         assertEquals(DeviceTier.Tier.LOW, DeviceTier.decide(6 * GIB, "MT6765", "", null));
         assertEquals(DeviceTier.Tier.LOW, DeviceTier.decide(6 * GIB, "SM4350", "", null));

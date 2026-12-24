@@ -1,29 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_destination_performance">Batería y rendimiento</string>
-    <string name="settings_performance_presets_header">Modos</string>
     <string name="settings_performance_glass_header">Cristal</string>
     <string name="settings_performance_motion_header">Movimiento</string>
-    <string name="settings_performance_terminal_header">Terminal</string>
     <string name="settings_performance_glass_refraction_title">Refracción del cristal</string>
     <string name="settings_performance_glass_refraction_on">Los bordes del cristal curvan y reflejan la luz. Gasta más batería al deslizar.</string>
+    <string name="settings_performance_glass_refraction_on_other_wallpaper">El cristal queda esmerilado hasta que elijas un fondo de pantalla en el launcher.</string>
     <string name="settings_performance_glass_refraction_off">El cristal queda esmerilado, con bordes planos.</string>
     <string name="settings_performance_live_blur_title">Desenfoque en vivo</string>
     <string name="settings_performance_live_blur_on">El cristal desenfoca lo que tenga detrás, y los fondos de Vídeo y Shader se mueven. Gasta más batería y memoria.</string>
-    <string name="settings_performance_live_blur_on_low_memory">Los fondos de Vídeo y Shader se mueven. El cristal solo desenfoca el fondo de pantalla mientras el Modo de poca memoria está activado.</string>
+    <string name="settings_performance_live_blur_on_low_memory">Los fondos de Vídeo y Shader se mueven. Elige Completo arriba para que el cristal también desenfoque lo que se mueve.</string>
     <string name="settings_performance_live_blur_on_no_refraction">Los fondos de Vídeo y Shader se mueven. El cristal solo desenfoca el fondo de pantalla mientras la Refracción del cristal está desactivada.</string>
     <string name="settings_performance_live_blur_on_other_wallpaper">Los fondos de Vídeo y Shader se mueven. Para desenfocar lo que se mueve, el cristal necesita un fondo de pantalla elegido en el launcher.</string>
     <string name="settings_performance_live_blur_off">El cristal solo desenfoca el fondo de pantalla. Los fondos de Vídeo y Shader quedan quietos.</string>
-    <string name="settings_performance_parallax_on">El fondo de pantalla se desliza con tus páginas.</string>
-    <string name="settings_performance_parallax_off">El fondo de pantalla no se mueve. Deslizar es más fluido.</string>
-    <string name="settings_performance_cursor_trail_title">Estela del cursor</string>
-    <string name="settings_performance_cursor_trail_on">El cursor deja una estela corta al moverse.</string>
-    <string name="settings_performance_cursor_trail_off">El cursor se mueve sin estela.</string>
-    <string name="settings_performance_terminal_effect_summary">Ninguno es lo que menos gasta. Las demás opciones añaden un efecto de pantalla sobre la terminal.</string>
-    <string name="settings_performance_set_by_preset">Lo decide el Modo de poca memoria</string>
-    <string name="settings_performance_set_by_preset_value">Lo decide el Modo de poca memoria · %1$s</string>
-    <string name="settings_performance_off_while_idle">Desactivado mientras Reducir la actividad en reposo está activado</string>
-    <string name="settings_performance_needs_android_13">Necesita Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Necesita un fondo de pantalla elegido en el launcher</string>
-    <string name="settings_performance_needs_wallpaper">Necesita un fondo de pantalla</string>
+
+    <!-- The Effects presets: Settings › System and the first launch's last page. Three pills share a
+         row, so their names are short. -->
+    <string name="effects_title">Efectos</string>
+    <string name="effects_line">Ajusta a la vez los efectos del cristal, del fondo de pantalla y del terminal.</string>
+    <string name="effects_low_memory">Poca memoria</string>
+    <string name="effects_low_memory_line">Cristal esmerilado liso, sin los efectos más costosos.</string>
+    <string name="effects_balanced">Equilibrado</string>
+    <string name="effects_balanced_line">El cristal curva y refleja la luz. Los fondos de Vídeo y Shader quedan quietos.</string>
+    <string name="effects_balanced_line_no_glass">Todos los efectos que admite esta versión de Android.</string>
+    <string name="effects_full">Completo</string>
+    <string name="effects_full_line">El cristal desenfoca todo lo que se mueve detrás. Los fondos de Vídeo y Shader se mueven.</string>
+    <string name="effects_own_mix_line">Tu propia combinación de efectos.</string>
 </resources>

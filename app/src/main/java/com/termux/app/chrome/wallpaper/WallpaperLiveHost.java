@@ -797,7 +797,7 @@ public final class WallpaperLiveHost {
         notifyContentChanged();
     }
 
-    /** Shows the note on Video and Shader while Live blur is off. */
+    /** Shows the note on Video and Shader while Live blur is off, as its row in Settings reads. */
     private void syncLiveNote() {
         View note = mLiveNote;
         if (note == null) return;
@@ -808,7 +808,7 @@ public final class WallpaperLiveHost {
             // No store: the note stays as it was.
         }
         boolean show = mKind != WallpaperMotion.Kind.PHOTO && prefs != null
-            && !com.termux.app.chrome.LiveBlurSwitch.on(mContext, prefs);
+            && !com.termux.app.settings.EffectsPreset.of(mContext, prefs).isLiveBlurOn();
         int want = show ? View.VISIBLE : View.GONE;
         if (note.getVisibility() != want) note.setVisibility(want);
     }

@@ -10,7 +10,7 @@ import androidx.fragment.app.Fragment;
 
 import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.app.settings.InputMethodAdapter;
-import com.termux.app.settings.LowMemoryPresetAdapter;
+import com.termux.app.settings.EffectsPresetAdapter;
 import com.termux.app.settings.UseAsAdapter;
 import com.termux.shared.termux.settings.registry.InMemorySettingStore;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
@@ -37,12 +37,7 @@ public class TrmxSettingsTreeTest {
     /** The registry the device builds, as far as Trmx's rows reach: the declarations and adapters. */
     static SettingsRegistry registry(InMemorySettingStore store) {
         return new SettingsRegistry(which -> store, SettingDeclarations.ALL, Arrays.asList(
-            new LowMemoryPresetAdapter(new LowMemoryPresetAdapter.Preset() {
-                boolean on;
-                @Override public boolean isOn() { return on; }
-                @Override public void turnOn() { on = true; }
-                @Override public void turnOff() { on = false; }
-            }),
+            new EffectsPresetAdapter(new com.termux.app.settings.MemoryPresets()),
             new com.termux.app.settings.LiveBlurSettingAdapter(
                 new com.termux.app.settings.LiveBlurSettingAdapter.Memory(false)),
             new com.termux.app.settings.SearchPrefixSettingAdapter(store),
@@ -200,7 +195,7 @@ public class TrmxSettingsTreeTest {
         PAGES + "TerminalWindowsPreferencesFragment", PAGES + "TerminalPreferencesFragment",
         PAGES + "KeyboardTypingPreferencesFragment", PAGES + "EssentialNotificationRulesFragment",
         PAGES + "LauncherPreferencesFragment", PAGES + "StatusBarPreferencesFragment",
-        PAGES + "KeyboardPreferencesFragment", PAGES + "PerformancePreferencesFragment",
+        PAGES + "KeyboardPreferencesFragment",
         PAGES + "TermuxStylePreferencesFragment", PAGES + "NotificationsPreferencesFragment"));
 
     @Test

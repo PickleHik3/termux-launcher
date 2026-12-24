@@ -37,9 +37,6 @@
     <string name="settings_general_more_header">Backup, acesso e sobre</string>
     <string name="settings_general_home_app_header">App de início</string>
     <string name="settings_behavior_idle_title">Reduzir atividade ociosa</string>
-    <string name="settings_behavior_idle_summary">Economiza bateria quando você não está usando. As animações pausam, o status atualiza mais devagar e o vidro para de refratar.</string>
-    <string name="settings_behavior_low_memory_title">Pouca memória</string>
-    <string name="settings_behavior_low_memory_summary">O mais leve e suave. Vidro fosco simples e terminal opaco, sem rastro, efeitos, paralaxe nem movimento do vidro. Desligue para recuperar sua aparência.</string>
     <string name="settings_behavior_vibration_header">Vibração</string>
     <string name="settings_behavior_vibration_title">Permitir vibração</string>
     <string name="settings_behavior_vibration_summary">Controle geral. Desligue para tirar a vibração do launcher e do teclado</string>

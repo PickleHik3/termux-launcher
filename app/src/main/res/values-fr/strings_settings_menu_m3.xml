@@ -37,9 +37,6 @@
     <string name="settings_general_more_header">Sauvegarde, accès et à propos</string>
     <string name="settings_general_home_app_header">Appli d’accueil</string>
     <string name="settings_behavior_idle_title">Réduire l’activité au repos</string>
-    <string name="settings_behavior_idle_summary">Économise la batterie en votre absence. Les animations se figent, l’état se met à jour moins souvent et le verre cesse de réfracter.</string>
-    <string name="settings_behavior_low_memory_title">Mémoire réduite</string>
-    <string name="settings_behavior_low_memory_summary">Le plus fluide et léger. Verre givré simple et terminal opaque, sans traînée, effets, parallaxe ni mouvement du verre. Désactivez pour retrouver votre apparence.</string>
     <string name="settings_behavior_vibration_header">Vibration</string>
     <string name="settings_behavior_vibration_title">Autoriser les vibrations</string>
     <string name="settings_behavior_vibration_summary">Contrôle général. Désactivez pour couper les vibrations du lanceur et du clavier</string>

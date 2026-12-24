@@ -326,57 +326,114 @@ final class FlowRows {
     @NonNull
     private static View pills(@NonNull Context context, @NonNull CharSequence[] labels, int picked,
                               boolean everyTap, @NonNull OnPick onPick) {
-        LinearLayout strip = new LinearLayout(context);
-        strip.setOrientation(LinearLayout.HORIZONTAL);
-        TextView[] pills = new TextView[labels.length];
-        int[] current = {picked};
+        PillStrip strip = new PillStrip(context, labels, picked);
         for (int i = 0; i < labels.length; i++) {
-            TextView pill = SetupUi.text(context, 14f, false, SetupUi.onSurface(strip));
-            pill.setGravity(Gravity.CENTER);
-            pill.setSingleLine(true);
-            pill.setMinHeight(SetupUi.dp(context, 40));
-            int pad = SetupUi.dp(context, 14);
-            pill.setPadding(pad, 0, pad, 0);
-            pill.setClickable(true);
-            pill.setFocusable(true);
             final int index = i;
-            pill.setOnClickListener(view -> {
-                if (current[0] == index) return;
-                if (everyTap) {
-                    // An action, not a choice: nothing stays picked.
-                    onPick.onPick(index);
-                    return;
-                }
-                current[0] = index;
-                for (int j = 0; j < pills.length; j++)
-                    dressPill(pills[j], labels[j], j, pills.length, j == index);
+            strip.mPills[i].setOnClickListener(view -> {
+                if (strip.mPicked == index) return;
+                // An action, not a choice: nothing stays picked.
+                if (!everyTap) strip.pick(index);
                 onPick.onPick(index);
             });
-            pills[i] = pill;
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i > 0) params.leftMargin = SetupUi.dp(context, 2);
-            strip.addView(pill, params);
-            dressPill(pill, labels[i], i, labels.length, i == picked);
         }
         return strip;
     }
 
-    private static void dressPill(@NonNull TextView pill, @NonNull CharSequence label, int index,
-                                  int count, boolean picked) {
-        Context context = pill.getContext();
-        float outer = SetupUi.dp(context, 20), inner = SetupUi.dp(context, 6);
-        float left = index == 0 ? outer : inner, right = index == count - 1 ? outer : inner;
-        GradientDrawable shape = new GradientDrawable();
-        shape.setCornerRadii(new float[] {left, left, right, right, right, right, left, left});
-        int accent = SetupUi.accent(pill);
-        shape.setColor(picked ? ColorUtils.setAlphaComponent(accent, 56)
-            : ColorUtils.setAlphaComponent(SetupUi.onSurface(pill), 20));
-        pill.setBackground(shape);
-        pill.setText(picked ? "✓ " + label : label);
-        pill.setTextColor(picked ? accent : SetupUi.onSurface(pill));
-        pill.setSelected(picked);
+    /**
+     * The pills side by side, every name whole: where the picked one's tick does not fit it is left
+     * out, and where a name does not fit without it they stand under each other.
+     */
+    private static final class PillStrip extends LinearLayout {
+        @NonNull private final CharSequence[] mLabels;
+        @NonNull final TextView[] mPills;
+        int mPicked;
+        private boolean mTicks = true;
+
+        PillStrip(@NonNull Context context, @NonNull CharSequence[] labels, int picked) {
+            super(context);
+            mLabels = labels;
+            mPicked = picked;
+            mPills = new TextView[labels.length];
+            int side = SetupUi.dp(context, 14);
+            for (int i = 0; i < labels.length; i++) {
+                TextView pill = SetupUi.text(context, 14f, false, SetupUi.onSurface(this));
+                pill.setGravity(Gravity.CENTER);
+                pill.setSingleLine(true);
+                pill.setMinHeight(SetupUi.dp(context, 40));
+                pill.setPadding(side, 0, side, 0);
+                pill.setClickable(true);
+                pill.setFocusable(true);
+                mPills[i] = pill;
+                addView(pill);
+            }
+            arrange(HORIZONTAL);
+        }
+
+        void pick(int index) {
+            mPicked = index;
+            dress();
+        }
+
+        @Override
+        protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+            super.onSizeChanged(width, height, oldWidth, oldHeight);
+            if (width != oldWidth) post(this::fit);
+        }
+
+        private void fit() {
+            TextView first = mPills[0];
+            float room = (getWidth() - gap() * (mPills.length - 1f)) / mPills.length
+                - first.getPaddingLeft() - first.getPaddingRight();
+            float name = 0;
+            for (CharSequence label : mLabels)
+                name = Math.max(name, first.getPaint().measureText(label.toString()));
+            int orientation = name > room ? VERTICAL : HORIZONTAL;
+            boolean ticks = orientation == VERTICAL || name + first.getPaint().measureText(TICK) <= room;
+            if (orientation == getOrientation() && ticks == mTicks) return;
+            mTicks = ticks;
+            arrange(orientation);
+        }
+
+        private int gap() {
+            return SetupUi.dp(getContext(), 2);
+        }
+
+        private void arrange(int orientation) {
+            setOrientation(orientation);
+            boolean across = orientation == HORIZONTAL;
+            for (int i = 0; i < mPills.length; i++) {
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    across ? 0 : LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, across ? 1f : 0f);
+                if (i > 0 && across) params.leftMargin = gap();
+                else if (i > 0) params.topMargin = gap();
+                mPills[i].setLayoutParams(params);
+            }
+            dress();
+        }
+
+        private void dress() {
+            float outer = SetupUi.dp(getContext(), 20), inner = SetupUi.dp(getContext(), 6);
+            boolean across = getOrientation() == HORIZONTAL;
+            for (int i = 0; i < mPills.length; i++) {
+                TextView pill = mPills[i];
+                boolean picked = i == mPicked;
+                float start = i == 0 ? outer : inner, end = i == mPills.length - 1 ? outer : inner;
+                float topRight = across ? end : start, bottomLeft = across ? start : end;
+                GradientDrawable shape = new GradientDrawable();
+                shape.setCornerRadii(new float[] {start, start, topRight, topRight, end, end,
+                    bottomLeft, bottomLeft});
+                int accent = SetupUi.accent(pill);
+                shape.setColor(picked ? ColorUtils.setAlphaComponent(accent, 56)
+                    : ColorUtils.setAlphaComponent(SetupUi.onSurface(pill), 20));
+                pill.setBackground(shape);
+                pill.setText(picked && mTicks ? TICK + mLabels[i] : mLabels[i]);
+                pill.setTextColor(picked ? accent : SetupUi.onSurface(pill));
+                pill.setSelected(picked);
+            }
+        }
     }
+
+    private static final String TICK = "✓ ";
 
     /** A plain line of body text inside a row. */
     @NonNull

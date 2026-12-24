@@ -51,8 +51,6 @@
     <string name="setting_launcher_vibration_line">Donne un léger retour quand vous glissez sur le Dock et l’index d’applis.</string>
     <string name="setting_sound_line">Lit le son du terminal et des applis Linux.</string>
     <string name="setting_media_controls_line">Affiche ce qui est lu dans le terminal ou une appli Linux et permet de le contrôler depuis les notifications.</string>
-    <string name="setting_low_memory_name">Mémoire réduite</string>
-    <string name="setting_low_memory_line">Désactive les effets les plus coûteux et adopte un verre givré simple pour que le lanceur consomme moins.</string>
     <string name="setting_glass_refraction_line">Les surfaces en verre courbent la lumière et brillent comme du vrai verre.</string>
     <string name="setting_live_blur_line">Floute tout ce qui bouge derrière le verre, pas seulement le fond d’écran, et anime les fonds d’écran Vidéo et Shader.</string>
     <string name="setting_animation_speed_line">La vitesse des animations du lanceur, ou leur absence.</string>
