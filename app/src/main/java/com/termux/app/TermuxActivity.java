@@ -10709,6 +10709,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int azBarHostBandPx() {
         return AzBarHostGeometry.footprintPx(0, azBarColumnPadPx(), azBarThicknessPx());
     }
+
     /**
      * Stands Home's letters on the side they are set to, or hands them to the bar's card.
      *
@@ -11069,6 +11070,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The air a column of letters keeps on either side under Docked. */
     private static final float AZ_DOCKED_COLUMN_AIR_DP = 2f;
+
     private boolean isLauncherCatalogEnabled() {
         return isAzIndexEnabled();
     }
@@ -16371,6 +16373,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public float dockCornerRadiusPx(int shortSidePx) {
             return resolveDockCapsuleCornerRadiusPx(shortSidePx);
+        }
+
+        @Override public boolean dockIsRail() {
+            return mControlBar != null && mControlBar.form().isRail();
         }
 
         @Nullable @Override public com.termux.app.launcher.AppShelf appShelf() {
