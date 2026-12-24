@@ -391,6 +391,8 @@ public class WidgetAddReplaceUndoTest {
          * Home having no other: no step knows them, so one that comes back has no name.
          */
         final java.util.Set<String> lost = new java.util.HashSet<>();
+        /** Those of them that went with their last widget and have not stood since. */
+        final java.util.Set<String> went = new java.util.HashSet<>();
         /**
          * Home before each step Undo has, a Revert being one, by its entry in the journal. A Revert
          * lets go of steps that cancel out: Home before those made after one is not told then.
@@ -516,7 +518,7 @@ public class WidgetAddReplaceUndoTest {
                 // A page that went with its last widget comes back only with the widgets' steps, let go here.
                 else if (!kept && before.containsKey(step)) {
                     java.util.List<String[]> home = new java.util.ArrayList<>(before.get(step));
-                    home.removeIf(page -> page[1].equals("[]") && lost.contains(page[0]));
+                    home.removeIf(page -> page[1].equals("[]") && went.contains(page[0]));
                     before.put(step, home);
                 }
             }
@@ -594,7 +596,7 @@ public class WidgetAddReplaceUndoTest {
                     tell("bin " + id);
                     gone.add(id);
                     f.widgets.removeWidget(id);
-                    for (int page : ids) if (f.repository.indexOfPage(page) < 0) lost.add(String.valueOf(f.names.get(page)));
+                    went(ids);
                     f.renderAndLayout();
                     return;
                 }
@@ -615,9 +617,7 @@ public class WidgetAddReplaceUndoTest {
                     same(was);
                     return;
             }
-            for (int id : ids) {
-                if (widgetsMoved && f.repository.indexOfPage(id) < 0) lost.add(String.valueOf(f.names.get(id)));
-            }
+            if (widgetsMoved) went(ids);
             told.append(" -> ").append(text(home()));
             java.util.List<Object> steps = steps();
             before.put(steps.get(steps.size() - 1), was);
@@ -625,7 +625,7 @@ public class WidgetAddReplaceUndoTest {
             // Drawing trims a page left blank.
             java.util.List<Integer> drawn = f.repository.pageIds();
             f.renderAndLayout();
-            for (int id : drawn) if (f.repository.indexOfPage(id) < 0) lost.add(String.valueOf(f.names.get(id)));
+            went(drawn);
         }
 
         /** One widget to page {@code to}, as a drag leaves it: a step, and an emptied page gone. */
@@ -666,7 +666,17 @@ public class WidgetAddReplaceUndoTest {
             return id.length == 0 ? method.invoke(f.controller) : method.invoke(f.controller, id[0]);
         }
 
+        /** Those of {@code pages} that stand no more went with their last widget. */
+        void went(java.util.List<Integer> pages) {
+            for (int id : pages) {
+                if (f.repository.indexOfPage(id) >= 0) continue;
+                lost.add(String.valueOf(f.names.get(id)));
+                went.add(String.valueOf(f.names.get(id)));
+            }
+        }
+
         void tell(String what) {
+            for (String[] page : home()) went.remove(String.valueOf(page[0]));
             told.append("\n").append(what);
         }
 

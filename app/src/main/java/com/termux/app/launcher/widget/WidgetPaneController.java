@@ -3036,7 +3036,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             }
             repository.setPages(repository.pageCount(), own);
             // The blank page Home had for want of another goes once a step has put one back.
-            if (repository.trimEmptyPageIds().isEmpty()) return;
+            if (repository.pageCount() < 2 || repository.trimEmptyPageIds().isEmpty()) return;
             clampCurrentPage();
             render();
         }
