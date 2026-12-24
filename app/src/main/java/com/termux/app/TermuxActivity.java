@@ -18474,7 +18474,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean ensureInAppTypingKeyboard() {
         if (!isInAppKeyboardEnabled() || mInAppKeyboard == null) return false;
-        if (!mInAppKeyboard.isVisible()) {
+        if (!mInAppKeyboard.isHeadingUp()) {
             mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
                 .ShowReason.TEXT_ENTRY);
         } else {
@@ -24819,6 +24819,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * brought up to date. A display window in front hands the row to the window on its left.
      */
     private void tearDownEmbeddedDisplayWindow(boolean wasInFront) {
+        boolean typedOver = mTouchpad.areKeysForTyping();
         // Whoever owns typing now — an open palette or sheet keeps its claim — not nobody.
         restoreInAppKeyboardTypingClaim();
         mDisplayKeys.hideDisplaySystemKeyboard();
@@ -24831,6 +24832,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Mouse mode's touchpad goes with the display, and the keyboard raised for it.
         mTouchpad.syncDisplayTouchpad();
         mTouchpad.lowerDisplayFrameKeyboard();
+        // A search or sheet still open over it keeps keys to type on.
+        if (typedOver) ensureInAppTypingKeyboard();
         mDisplayUpOnRow = false;
         onWallPlacesChanged();
         // The window on its left took its place in front without the wall moving: the place
@@ -25118,7 +25121,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * touchpad rather than taking the frame the two share away.
      */
     private void hideKeyboardByHand() {
-        if (mTouchpad.applyDisplayFrameKeyboard(false)) return;
+        if (mTouchpad.putKeysDownByHand()) return;
         if (mInAppKeyboard == null) return;
         // Over the open drawer the drawer's reveal holds the keyboard on screen inside a stack
         // frozen with it up: the drawer slides it out and then puts it down for real

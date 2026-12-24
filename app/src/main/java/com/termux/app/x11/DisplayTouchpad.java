@@ -50,6 +50,8 @@ public final class DisplayTouchpad {
     private boolean mDisplayTouchpadWaited;
     /** The keys stand in front of the pad for a layer of the launcher's to be typed into. */
     private boolean mKeysForTyping;
+    /** The pad comes back after that typing, unless a field of the display's took the focus since. */
+    private boolean mPadAfterTyping;
     /** Set while the frame the touchpad stands in is being raised or lowered for the pad's sake. */
     private boolean mRaisingDisplayFrameKeyboard;
 
@@ -90,10 +92,29 @@ public final class DisplayTouchpad {
         return true;
     }
 
+    /**
+     * The launcher's keys put down by hand, whichever keyboard the display itself is typed with:
+     * the pad comes back where the frame is its own. False when they are the caller's to hide.
+     */
+    public boolean putKeysDownByHand() {
+        TermuxInAppKeyboard keyboard = mHost.inAppKeyboard();
+        boolean touchpadFrame = isDisplayTouchpadFrame();
+        boolean keysUp = keyboard != null && keyboard.isVisible()
+            && (!touchpadFrame || mHost.frameContent().isKeyboardContent());
+        if (!keysUp) return applyDisplayFrameKeyboard(false);
+        if (!touchpadFrame) return false;
+        applyDisplayFrameDecision(mHost.frameContent().onKeyboardIntent(false));
+        return true;
+    }
+
     /** The text-focus policy's own show and hide, which swap the frame's content in mouse mode. */
     public boolean applyDisplayFrameTextFocus(boolean focused) {
         if (mDisplayKeys.applyDisplaySystemKeyboard(focused)) return true;
         if (!isDisplayTouchpadFrame()) return false;
+        if (mKeysForTyping) {
+            mPadAfterTyping = !focused;
+            return true;
+        }
         applyDisplayFrameDecision(mHost.frameContent().onTextFocus(focused));
         return true;
     }
@@ -109,15 +130,21 @@ public final class DisplayTouchpad {
         if (!isDisplayTouchpadFrame() || mHost.frameContent().isKeyboardContent()
                 || mHost.inAppKeyboard().yieldsToHardwareKeyboard()) return false;
         mKeysForTyping = true;
+        mPadAfterTyping = true;
         applyDisplayFrameDecision(mHost.frameContent().onTextFocus(true));
         return true;
+    }
+
+    /** Whether the keys stand in front of the pad for a layer of the launcher's to be typed into. */
+    public boolean areKeysForTyping() {
+        return mKeysForTyping;
     }
 
     /** The keys belong to the display again: the pad that made way for typing comes back. */
     public void typingEnded() {
         if (!mKeysForTyping) return;
         mKeysForTyping = false;
-        if (isDisplayTouchpadFrame())
+        if (mPadAfterTyping && isDisplayTouchpadFrame())
             applyDisplayFrameDecision(mHost.frameContent().onTextFocus(false));
     }
 
