@@ -330,8 +330,8 @@ public final class SettingsRegistry {
     }
 
     /**
-     * What a settings file is built from: {@link #exported} with {@code follow} in place of the
-     * value for each surface setting that follows Global, so an apply leaves it following.
+     * What a settings file is built from: each setting, with {@code follow} in place of the value
+     * for each surface setting that follows Global, so an apply leaves it following.
      */
     @NonNull
     public List<Entry> exportedForFile() {
