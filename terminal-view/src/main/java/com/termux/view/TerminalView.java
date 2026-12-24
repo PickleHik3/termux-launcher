@@ -4040,7 +4040,8 @@ public final class TerminalView extends View {
     private void placeLanded(int heightPx) {
         if (!canPredictResize(heightPx, heightPx)) return;
         int rows = rowsForHeight(heightPx);
-        int shift = mEmulator.predictRowsOnlyResizeShift(rows);
+        // Scrolled back the rows stay, as rowsMovePx has it: the resize goes to the last line.
+        int shift = mTopRow != 0 ? 0 : mEmulator.predictRowsOnlyResizeShift(rows);
         // From the held grid's own place, whatever inset and slack it kept.
         mTravelAnchorOffsetPx = getVerticalContentOffset();
         mTravelHeadroomChangePx = verticalContentOffsetPx(gridHeightPx(heightPx), mTextTopInsetPx,

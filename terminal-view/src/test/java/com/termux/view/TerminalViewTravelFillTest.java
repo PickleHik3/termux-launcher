@@ -126,6 +126,19 @@ public class TerminalViewTravelFillTest {
         assertEquals("wherever it is laid out next", 3 * line(), mView.getTravelDisplacementPx(), 1f);
     }
 
+    /** Scrolled back the slide keeps the rows where they are, and the resize goes to the last line. */
+    @Test
+    public void aHeldGridScrolledBackLandsWhereItStood() {
+        printLines(60);
+        mView.setTopRow(-10);
+        mView.setTerminalSizeUpdatesPaused(true);
+        mView.landHeldGrid();
+        mView.layout(0, 0, 1080, mView.getHeight() + 5 * line());
+        assertTrue("no row further: " + mView.getTravelDisplacementPx(),
+            Math.abs(mView.getTravelDisplacementPx()) < line());
+        assertEquals("no lines above", 0, mView.currentTravelFillRows());
+    }
+
     @Test
     public void aGridNobodyHoldsTravelsNowhereAsItLands() {
         printLines(60);
