@@ -695,6 +695,27 @@ public class WidgetAddReplaceUndoTest {
         assertEquals(f.pages.homePageNow(first), (int) f.repository.pageIdAt(0));
     }
 
+    /** The page added after the Revert stayed when it was taken back, Home having no other; now it has. */
+    @Test public void undoOfARevertTakesThePageThatStoodInSince() {
+        Fixture f = new Fixture();
+        int binned = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        f.renderAndLayout();
+        f.open();
+        f.pages.attach(f.journal);
+        f.addPage("Before");
+        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
+        f.widgets.removeWidget(binned);
+        f.renderAndLayout();
+        f.addPage("Since");
+        f.renderAndLayout();
+        assertTrue("the page since", f.journal.undo());
+
+        assertTrue("the Revert", f.journal.undo());
+        f.renderAndLayout();
+
+        assertEquals("[Before]", f.pageNames());
+    }
+
     /** Taking the page's first widget off trims the blank page, and Home's last page would not go. */
     @Test public void aRemovedPageGoesThoughOnlyABlankOneIsLeft() {
         Fixture f = new Fixture();

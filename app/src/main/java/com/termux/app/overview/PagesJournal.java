@@ -107,7 +107,7 @@ public final class PagesJournal implements EditJournal.Domain {
         @NonNull java.util.List<Step> covers = java.util.Collections.emptyList();
         /** Under a Revert that took this step back: there is nothing of it to take now. */
         boolean taken;
-        /** {@link PagesJournal#mStandIn} when a Home page was removed. */
+        /** {@link PagesJournal#mStandIn} when a Home page was removed, or before a Revert. */
         int standIn = -1;
 
         Step(Kind kind, int id, long key, int was, @Nullable Object kept) {
@@ -405,12 +405,14 @@ public final class PagesJournal implements EditJournal.Domain {
             case REVERT: {
                 // One that could not be made again has nothing to take back.
                 java.util.Set<Step> left = new java.util.HashSet<>();
+                int stood = mStandIn;
                 mPutIn = -1;
                 for (int i = step.undone.size() - 1; i >= 0; i--) {
                     if (!makeAgain(step.undone.get(i))) left.add(step.undone.get(i).step);
                 }
                 dropPutIn();
                 for (Step covered : step.covers) covered.taken = left.contains(covered);
+                dropSince(stood, step.standIn);
                 return true;
             }
             default:
@@ -518,6 +520,14 @@ public final class PagesJournal implements EditJournal.Domain {
         mBlankBack = -1;
     }
 
+    /** The stand-in {@code stood} goes, Home having another page again, unless it was {@code before} the Revert too. */
+    private void dropSince(int stood, int before) {
+        int id = stood < 0 ? -1 : idNow(stood);
+        int now = id < 0 || before >= 0 && idNow(before) == id || takesBack(id) ? -1 : mOps.homePageIndex(id);
+        if (now < 0 || mOps.homePageCount() < 2 || !mOps.removeEmptyHomePage(now)) return;
+        if (mStandIn >= 0 && idNow(mStandIn) == id) mStandIn = before;
+    }
+
     /** The stand-in that goes as {@code step}'s removed page is put back, by wall id: none when it stood then too. */
     private int standInFor(@NonNull Step step) {
         int id = mStandIn < 0 ? -1 : idNow(mStandIn);
@@ -553,12 +563,14 @@ public final class PagesJournal implements EditJournal.Domain {
     @Override public boolean revertAsStep() {
         java.util.List<Undone> undone = new java.util.ArrayList<>();
         java.util.List<Step> covers = new java.util.ArrayList<>();
+        int standIn = mStandIn;
         boolean all = takeStanding(undone, covers);
         if (covers.isEmpty()) return all;
         // What went back is a step of its own, those that refused still stand.
         Step revert = new Step(Kind.REVERT, -1, 0, 0, null);
         revert.undone = undone;
         revert.covers = covers;
+        revert.standIn = standIn;
         record(revert);
         return all;
     }
