@@ -42,6 +42,8 @@ final class SixelReader {
 
     /** Lets go of the picture; what is read until the next {@link #begin} is thrown away. */
     void drop() {
+        // The client holds a whole screen of the app, and the reader lives as long as the terminal.
+        mClient = null;
         mSixel = null;
         mCommand = 0;
         mPhase = 0;
