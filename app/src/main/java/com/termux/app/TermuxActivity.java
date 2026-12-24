@@ -25489,11 +25489,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarReadingDetail);
             }
-            // A write to the Reading row's settings turns the slot on or off, or changes its reading.
+            // A write to the Reading row's settings turns the slot on or off.
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                     .KEY_TRMX_BAR_READING.equals(key)
-                || com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-                    .KEY_TRMX_BAR_READING_KIND.equals(key)
                 || com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                     .KEY_TRMX_BAR_STATUS_PLACE.equals(key)) {
                 mArrangementAutosaveHandler.post(() -> {
@@ -25993,10 +25991,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         /** The slot stands always: the readings placed in the Dock or the top row are the ones that run. */
         @Override public boolean shown() {
             return true;
-        }
-
-        @Override public void remember(@NonNull com.termux.app.controlbar.ReadingKind kind) {
-            if (mPreferences != null) mPreferences.setTrmxBarReadingKind(kind.key());
         }
 
         @Override public boolean fahrenheit() {

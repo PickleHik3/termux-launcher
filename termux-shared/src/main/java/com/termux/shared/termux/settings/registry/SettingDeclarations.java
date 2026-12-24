@@ -681,20 +681,6 @@ public final class SettingDeclarations {
         .saidAs("show the battery on the bar", "hide the reading on the bar").notOffered();
 
     /**
-     * The reading the slot shows, as a tap on it chose last (#428). The slot's own tap writes it;
-     * not offered by the Assistant, as {@link #BAR_READING} is not.
-     */
-    @NonNull
-    public static final SettingDeclaration BAR_READING_KIND = SettingDeclaration.choice(
-        "bar.reading_kind", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TRMX_BAR_READING_KIND,
-        Arrays.asList("cpu", "ram", "battery", "weather", "media"),
-        Arrays.asList("cpu", "ram", "battery", "weather", "media"),
-        "battery", false, SettingRefresh.RESTYLE).described("Reading shown",
-        "Which reading stands at the end of the bar's top row.")
-        .saidAs("show the weather on the bar", "show the memory on the bar").notOffered();
-
-    /**
      * How the dock's indicators read (#493): the glyphs alone, or each with its percentage where
      * the dock has the room. The Dock card's Indicators row writes it.
      */
@@ -1051,7 +1037,7 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, LINUX_APPS_ALONE, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
-            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_RAIL_SIZE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_STATUS_PLACE, DOCK_HINTS, DOCK_NAMES, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
+            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_RAIL_SIZE, BAR_READING, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_STATUS_PLACE, DOCK_HINTS, DOCK_NAMES, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_LOCK_LAYOUT, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_FRAME_SINGLE_PANE, WINDOWS_FRAME_SINGLE_DISPLAY, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,

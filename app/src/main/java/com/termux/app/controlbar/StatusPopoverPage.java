@@ -189,14 +189,11 @@ public final class StatusPopoverPage {
 
     /**
      * The tab the popover opens on: the glyph tapped (what is playing, while it plays), else the
-     * reading the status group shows when it has a tab, else the first.
+     * battery, the one that is always there.
      */
     @NonNull
-    public static ReadingKind openingTab(@Nullable ReadingKind tapped, @NonNull ReadingKind shown,
-                                         boolean media) {
-        if (tapped != null && hasTab(tapped, media)) return tapped;
-        if (hasTab(shown, media)) return shown;
-        return TABS[0];
+    public static ReadingKind openingTab(@Nullable ReadingKind tapped, boolean media) {
+        return tapped != null && hasTab(tapped, media) ? tapped : ReadingKind.BATTERY;
     }
 
     /** The tab to stay on once the row changes: {@code current}, or the first when it has gone. */

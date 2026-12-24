@@ -1648,13 +1648,6 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_TRMX_BAR_READING = true;
 
         /**
-         * The reading the slot shows (#428), as a tap on it chose last: cpu, ram, battery
-         * (the default), weather or media.
-         */
-        public static final String KEY_TRMX_BAR_READING_KIND = "terl_bar_reading_kind";
-        public static final String DEFAULT_VALUE_TRMX_BAR_READING_KIND = "battery";
-
-        /**
          * How the dock's indicators read (#493): "glyphs", the filled glyphs alone (the default,
          * today's look), or "values", each glyph with its percentage beside it where the dock has
          * the room; where it has not, the glyphs stand alone.
