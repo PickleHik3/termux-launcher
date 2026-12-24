@@ -5930,7 +5930,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     // Home's numbered segments show only with more than one Home page.
                     int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     // A Workspace's window pips are round, as tall as the Home pages' track (#486).
-                    float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
+                    // Down the rail a Home page's cell is as long as a pip's: its number's width runs across.
+                    float cell = rows.home && !vertical ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
                     mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom);
                     break;
                 case TOOLS:
@@ -6415,7 +6416,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             drawEmptyMarksNote(canvas);
         }
         if (rows.home) {
-            mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, now,
+            mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, now,
                 mPillChrome, mPillLitInk);
             // Home's thumb is travelling: the next frame draws it further; at rest nothing is asked.
             if (mPillThumb.movingAt(now)) postInvalidateOnAnimation();

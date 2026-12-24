@@ -994,6 +994,43 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("mark held 1 cell"), heard);
     }
 
+    /** The rail's picture with Home's page {@code front} of three in front. */
+    private android.graphics.Bitmap homeRailPicture(int front) {
+        view.setForm(ControlBarForm.RAIL);
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, front)));
+        int width = Math.round(view.railDp(false));
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, width, 400);
+        android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(width, 400,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        view.draw(new android.graphics.Canvas(picture));
+        return picture;
+    }
+
+    /** Turned sideways, the pages were drawn as a row across the Dock's icons, away from the cells that take the tap. */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void downTheRailHomesPagesAreDrawnInTheCellsThatTakeTheTap() {
+        android.graphics.Bitmap first = homeRailPicture(0);
+        android.graphics.Bitmap last = homeRailPicture(2);
+        android.graphics.Rect one = view.markCell(0);
+        android.graphics.Rect three = view.markCell(2);
+        assertTrue("the pages run down the rail", three.top >= one.bottom && three.left == one.left);
+        int inOne = 0;
+        int inThree = 0;
+        // Only the page in front differs: every pixel that changed is one of those two pages'.
+        for (int y = 0; y < first.getHeight(); y++) {
+            for (int x = 0; x < first.getWidth(); x++) {
+                if (first.getPixel(x, y) == last.getPixel(x, y)) continue;
+                if (one.contains(x, y)) inOne++;
+                else if (three.contains(x, y)) inThree++;
+                else org.junit.Assert.fail("page drawn at " + x + "," + y + ", outside " + one + " and " + three);
+            }
+        }
+        assertTrue("page 1 is drawn in its cell", inOne > 0);
+        assertTrue("page 3 is drawn in its cell", inThree > 0);
+    }
+
     @Test public void foldingBackToTwoRowsBringsTheMarksBack() {
         view.setForm(ControlBarForm.ONE_ROW);
         view.setForm(ControlBarForm.TWO_ROWS);

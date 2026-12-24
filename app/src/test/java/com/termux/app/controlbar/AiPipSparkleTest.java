@@ -58,7 +58,7 @@ public class AiPipSparkleTest {
         float gap = DENSITY * ControlBarView.MARK_GAP_DP;
         MarkStrip strip = new MarkStrip(rows.marks.size(), cell, gap, 1000f);
 
-        drawer.drawMarks(new Canvas(), rows, strip, 0f, 0f, 36f * DENSITY, 0L, true, 1f);
+        drawer.drawMarks(new Canvas(), rows, strip, 0f, 0f, 36f * DENSITY, false, 0L, true, 1f);
 
         assertEquals("the sparkle is drawn once", 1, spark.draws);
         assertEquals("centred in the first, ordinary cell", cell / 2f, (spark.left + spark.right) / 2f, 1f);
