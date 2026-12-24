@@ -86,7 +86,7 @@ final class DockClockArt {
      * of digits. The Dock gives the face a box of this shape so it scales as one piece.
      */
     float widthOverHeight() {
-        return mFace == ClockFace.ANALOG ? 1f : DIGITS_WIDTH_OVER_HEIGHT;
+        return mFace.isDial() ? 1f : DIGITS_WIDTH_OVER_HEIGHT;
     }
 
     /** A written face's box: wide enough for "12:34" at the height its digits stand. */

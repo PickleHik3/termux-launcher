@@ -40,7 +40,7 @@ a line that says what it is for:
 
 | Widget | What it does |
 |---|---|
-| **Clock** | Keep time on one of eight faces, the same ones as the Dock's Clock (Analog, Numerals, Slab, Flip, LCD, LED matrix, Tape, Minimal). The date from 2 × 1 and the next alarm from 2 × 2; at 4 × 1 and 4 × 2 up to two more cities or time zones, with how far they are from you at 4 × 2. |
+| **Clock** | Keep time on one of nine faces: Analog, Bauhaus, Numerals, Slab, Flip, LCD, LED matrix, Tape or Minimal. The date from 2 × 1 and the next alarm from 2 × 2; at 4 × 1 and 4 × 2 up to two more cities or time zones, with how far they are from you at 4 × 2. |
 | **Glance** | Glance at the date and the weather now, then the one thing that matters most: the next event, an alarm or a low battery. Drawn Bare, at 2 × 1 and 4 × 1 only. |
 | **Device** | Watch the battery first: charge and charging state, then time to full or the drain rate, storage, memory and temperature, and at 4 × 2 the last 24 hours of battery. |
 | **Calendar** | See the day, the week or the month, and what is next. The date at 1 × 1, your next event at 2 × 1, this week at 4 × 1. At 2 × 2 it shows today's **Events**, the **Month**, the month as **Dots** (bigger on days with events) or today's **Date**; at 4 × 2 it shows **Five weeks** from this one, an **Almanac** page or your **Day**. |
