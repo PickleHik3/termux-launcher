@@ -19961,6 +19961,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @NonNull @Override public View root() { return bare ? liveHost.root() : shell.root(); }
                 @Override public void onShown() { picker.onShown(); liveHost.onShown(); }
                 @Override public void onHidden() { picker.onHidden(); }
+                @Override public void onLeaving() { liveHost.onLeaving(); }
                 @Override public void release() {
                     if (mLiveWallpaperPage == picker) {
                         mLiveWallpaperPage = null;

@@ -107,6 +107,7 @@ public class WallpaperPickerSurfaceTest {
         assertFalse("Discard leaves", picker.isOpen());
         assertNull("and applies nothing", host.page.applied);
         assertEquals(1, host.closes);
+        assertTrue("told only once what was tried is undone", host.undoneWhenTold);
         assertFalse("a Back with no picker is someone else's", picker.onBack());
     }
 
@@ -210,6 +211,7 @@ public class WallpaperPickerSurfaceTest {
     private final class FakePage implements PickerPage {
         final View root = new View(activity);
         boolean pending;
+        boolean undone;
         boolean released;
         int levels;
         String side = "PHOTO";
@@ -220,6 +222,7 @@ public class WallpaperPickerSurfaceTest {
         @NonNull @Override public View root() { return root; }
         @Override public void onShown() { }
         @Override public void onHidden() { }
+        @Override public void onLeaving() { undone = true; }
         @Override public void release() { released = true; }
         @Override public void whenReady(@NonNull Runnable ready) { if (host.ready) ready.run(); }
         @Override public boolean hasPendingChanges() { return pending; }
@@ -243,6 +246,7 @@ public class WallpaperPickerSurfaceTest {
         /** The build answers only on {@link #answer}. */
         boolean hold;
         int closes;
+        boolean undoneWhenTold;
         FakePage page;
         PickerNavigator navigator;
         private Consumer<PickerPage> mReady;
@@ -250,7 +254,10 @@ public class WallpaperPickerSurfaceTest {
         @NonNull @Override public Context context() { return activity; }
         @Override public ViewGroup content() { return activity.findViewById(android.R.id.content); }
         @Override public void holdPaneWall(boolean held) { }
-        @Override public void onClosed() { closes++; }
+        @Override public void onClosed() {
+            closes++;
+            undoneWhenTold = page != null && page.undone;
+        }
 
         @Override public void build(@NonNull PickerNavigator to, @NonNull Consumer<PickerPage> built) {
             navigator = to;

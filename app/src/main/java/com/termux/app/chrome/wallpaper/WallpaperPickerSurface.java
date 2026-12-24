@@ -337,6 +337,9 @@ public final class WallpaperPickerSurface {
             && !ReducedMotion.isEnabled(mHost.context());
         restoreIcons(view);
         final boolean applying = letGo();
+        // Before onClosed: whoever opened the picker reads the wallpaper in use then.
+        if (page != null && !applying)
+            page.onLeaving();
         Runnable takeOff = () -> {
             if (page != null) {
                 page.onHidden();

@@ -737,9 +737,16 @@ public final class WallpaperLiveHost {
         IO.execute(() -> VideoStaging.drop(visit));
     }
 
+    /** The visit ends with this page still drawing: its tries are undone unless Done set them. */
+    @MainThread
+    public void onLeaving() {
+        if (mSupported && !mCommitted && !mReleased) revertPreview();
+    }
+
     public void release() {
         Logger.logInfo(LOG_TAG, "release (supported " + mSupported + ", committed " + mCommitted
             + ", released " + mReleased + ")");
+        // Again after onLeaving: an import may have finished on the way down.
         if (mSupported && !mCommitted && !mReleased) revertPreview();
         else if (!mCommitted) ScenePreview.clear(this);
         mReleased = true;
