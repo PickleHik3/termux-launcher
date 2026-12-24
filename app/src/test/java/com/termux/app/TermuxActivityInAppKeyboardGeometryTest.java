@@ -904,6 +904,51 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         return ReflectionHelpers.getField(mActivity, "mPaneWallController");
     }
 
+    /**
+     * A light/dark switch builds the window again with the keyboard up, and the keyboard's top was read
+     * before the first layout, at the screen's top: every pane opened from then on was lifted clear of
+     * it, over the pane above.
+     */
+    @Test
+    public void theKeyboardsTopIsReadOnceTheWindowIsLaidOut() {
+        prepareActivity(true);
+        ReflectionHelpers.callInstanceMethod(mActivity, "initializeInAppKeyboard",
+            ReflectionHelpers.ClassParameter.from(Bundle.class, null));
+        mController = ReflectionHelpers.getField(mActivity, "mInAppKeyboard");
+        com.termux.app.terminal.TerminalPaneController panes = new com.termux.app.terminal.TerminalPaneController(
+            ReflectionHelpers.createNullProxy(com.termux.app.terminal.TerminalPaneController.Host.class),
+            mActivity.findViewById(R.id.terminal_pane_host), mActivity.getLayoutInflater());
+        panes.setHomeFloatLayer(new com.termux.app.terminal.HomeFloatLayer(mActivity));
+        ReflectionHelpers.setField(mActivity, "mPaneController", panes);
+        ReflectionHelpers.setField(mActivity, "mHomeFloatKeyboardShown", true);
+        ReflectionHelpers.setField(mActivity, "mLastWallPage", com.termux.app.page.PageKind.HOME);
+        // The window on a screen, its stack new in it: attached, and without a place yet.
+        View built = mActivity.findViewById(R.id.docked_keyboard_host);
+        ViewGroup window = (ViewGroup) built.getParent();
+        int at = window.indexOfChild(built);
+        window.removeView(built);
+        View fresh = mActivity.getLayoutInflater().inflate(R.layout.activity_termux, null)
+            .findViewById(R.id.docked_keyboard_host);
+        ((ViewGroup) fresh.getParent()).removeView(fresh);
+        fresh.setVisibility(View.VISIBLE);
+        window.addView(fresh, at, built.getLayoutParams());
+        Robolectric.buildActivity(android.app.Activity.class).setup().get()
+            .setContentView(mActivity.getWindow().getDecorView());
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "syncHomeFloatObstructions");
+        assertEquals("nothing to read yet", -1, keyboardTopOf(panes));
+
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        int[] stack = new int[2];
+        fresh.getLocationOnScreen(stack);
+        assertTrue("read off the stack where it stands: " + keyboardTopOf(panes) + " from " + stack[1],
+            keyboardTopOf(panes) >= stack[1] && stack[1] > 0);
+    }
+
+    private static int keyboardTopOf(com.termux.app.terminal.TerminalPaneController panes) {
+        return ReflectionHelpers.getField(panes, "mHomeKeyboardTopOnScreenPx");
+    }
+
     private TermuxAppSharedPreferences prepareActivity(boolean keyboardEnabled) {
         mActivity = Robolectric.buildActivity(TermuxActivity.class).get();
         mActivity.setContentView(R.layout.activity_termux);

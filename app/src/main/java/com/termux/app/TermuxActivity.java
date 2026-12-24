@@ -22336,6 +22336,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private final int[] mHomeImeTopScratch = new int[2];
 
+    /** {@link #syncHomeFloatObstructions} put off to the stack's first layout, or null. */
+    @Nullable private androidx.core.view.OneShotPreDrawListener mObstructionsWait;
+
     /**
      * Tells the float layer what covers it, in screen pixels: the status bar (or the system bar)
      * above, the dock below, and the keyboard with the dock riding on it while it is up. The
@@ -22350,6 +22353,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View stack = findViewById(R.id.docked_keyboard_host);
         View root = findViewById(R.id.activity_termux_root_view);
         if (stack == null || root == null) return;
+        // A window just built, as a light/dark switch builds it, comes here before its first layout: a
+        // keyboard read off a stack with no place yet stands at the screen's top.
+        if (!stack.isLaidOut()) {
+            if (mObstructionsWait != null) mObstructionsWait.removeListener();
+            mObstructionsWait = androidx.core.view.OneShotPreDrawListener.add(stack, () -> {
+                mObstructionsWait = null;
+                if (stack.isLaidOut()) syncHomeFloatObstructions();
+            });
+            return;
+        }
         int[] at = new int[2];
         stack.getLocationOnScreen(at);
         // A root margin written since the last layout moves the stack by as much on the next one,
