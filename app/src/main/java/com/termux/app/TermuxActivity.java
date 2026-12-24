@@ -15546,6 +15546,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final Runnable mLayoutsRelayout = () -> {
         mLayoutsRelayoutPosted.set(false);
         if (isFinishing() || isDestroyed()) return;
+        syncPlaceLayout();
         applyKeyboardGeometry(true);
         mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
     };
