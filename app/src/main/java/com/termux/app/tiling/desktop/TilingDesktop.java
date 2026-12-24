@@ -335,6 +335,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private TilingStack mStack;
     /** Shell pane id to the handle of its shell. */
     @NonNull private final Map<Long, String> mShells = new HashMap<>();
+    /** The folder each shell was last read to be in, for its tab: an ended shell has none to read. */
+    @NonNull private final Map<Long, String> mShellFolders = new HashMap<>();
     /** Whether the store holds the mark that programs are starting. */
     private boolean mRestoreGuardArmed;
     @NonNull private final Runnable mRestoreSettled = this::restoreSettled;
@@ -4363,6 +4365,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     private void closePane(long id, @Nullable TerminalPaneController.Window hosted) {
         mShells.remove(id);
+        mShellFolders.remove(id);
         mPictures.drop(id);
         TilingPane pane = mStack.pane(id);
         if (pane != null && pane.kind() != PaneKind.SHELL) letContentGo(pane);
@@ -5333,6 +5336,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         TerminalSession shell = shellOf(pane.id());
         String cwd = shell != null ? shell.getCwd() : pane.workingDirectory();
+        // Not started yet it opens with the name it will have, and ended it keeps the one it had.
+        if (shell != null && cwd != null) mShellFolders.put(pane.id(), cwd);
+        else if (shell != null) cwd = shell.getPid() == 0 ? shell.getStartDirectory() : mShellFolders.get(pane.id());
         int group = shell == null ? -1 : shell.getForegroundProcessGroup();
         boolean running = shell != null && group > 0 && group != shell.getPid();
         String label = TabLabels.label(running, shell == null ? null : shell.getTitle(),

@@ -1079,6 +1079,24 @@ public class TilingDesktopTest {
         }
     }
 
+    /** A shell's tab says its folder from before it starts, and keeps it as its pane goes: an ended one has none to ask. */
+    @Test public void anEndedShellKeepsItsTabsName() throws Exception {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long pane = desktop.frontFocusedPaneId();
+        TerminalSession shell = host.live.get(host.created.get(host.created.size() - 1).mHandle);
+        assertEquals("the folder it will start in", "/", desktop.foldTabName(pane));
+        java.lang.reflect.Field pid = TerminalSession.class.getDeclaredField("mShellPid");
+        pid.setAccessible(true);
+        // This test's own process stands in for the shell's: it has a folder to ask for.
+        pid.setInt(shell, Integer.parseInt(new java.io.File("/proc/self").getCanonicalFile().getName()));
+        String said = desktop.foldTabName(pane);
+        assertTrue("its folder: " + said, said.length() > 1 && said.startsWith("/"));
+        pid.setInt(shell, -1);
+        assertEquals(said, desktop.foldTabName(pane));
+    }
+
     /** A window that splits takes its title off the row's line to its own top edge, one way with its text. */
     @Test public void aTitleUnderTheRowLeavesWithItsPane() {
         host.motion = true;
