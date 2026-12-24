@@ -58,6 +58,20 @@ public class SetupStateTest {
         assertEquals(AnimationSpeed.NORMAL, AnimationSpeed.get(RuntimeEnvironment.getApplication()));
     }
 
+    /** Only the GPU tells this phone from a strong one, and a page built again must not wait for it. */
+    @Test
+    public void aRunTakenUpAgainKnowsThePhoneAtOnce() {
+        phoneWithRam(8);
+        SetupState again = new SetupState(RuntimeEnvironment.getApplication(), false);
+        assertFalse(again.asksEffects());
+        FlowPicks underWay = new FlowPicks();
+        underWay.tier = DeviceTier.Tier.MID;
+
+        again.setPicks(underWay);
+
+        assertTrue(again.asksEffects());
+    }
+
     /** Leaving it later gives back everything setup took, and keeps the picked Look. */
     @Test
     public void lowMemoryPickedInSetupKeepsThePickedLookWhenItIsLeft() {

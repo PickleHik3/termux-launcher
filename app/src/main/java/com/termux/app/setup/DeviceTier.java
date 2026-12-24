@@ -49,7 +49,7 @@ final class DeviceTier {
     private static final Pattern EXYNOS = Pattern.compile("exynos\\s*-?(\\d{3,4})");
 
     private static final Pattern ADRENO = Pattern.compile("adreno\\D*(\\d{3})");
-    private static final Pattern MODEST_MALI = Pattern.compile("mali-(t\\d|g31|g51|g52|g57)");
+    private static final Pattern MODEST_MALI = Pattern.compile("mali-(t\\d|g(31|51|52|57)(?!\\d))");
 
     private DeviceTier() {}
 

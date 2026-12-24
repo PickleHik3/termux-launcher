@@ -111,8 +111,10 @@ final class SetupState {
 
     /** Takes the picks of a run already under way in this process ({@link FlowResume}). */
     void setPicks(@NonNull FlowPicks picks) {
+        if (picks.tier == null) picks.tier = mPicks.tier;
         mPicks = picks;
         if (picks.useAs != null) mUseAs = picks.useAs;
+        if (picks.tier != null) mTier = picks.tier;
     }
 
     /** Whether there is a terminal to use now. */
@@ -183,7 +185,10 @@ final class SetupState {
             } catch (RuntimeException e) {
                 return;
             }
-            new Handler(Looper.getMainLooper()).post(() -> mTier = tier);
+            new Handler(Looper.getMainLooper()).post(() -> {
+                mTier = tier;
+                mPicks.tier = tier;
+            });
         }, "setup-device-tier");
         thread.setDaemon(true);
         thread.start();

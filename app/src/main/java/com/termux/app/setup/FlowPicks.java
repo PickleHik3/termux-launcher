@@ -74,6 +74,8 @@ final class FlowPicks {
     boolean wallpaperOffered;
     /** A double tap on Home turns the screen off; null while nobody chose. */
     @Nullable Boolean doubleTapSleep;
+    /** What the phone was found to be once its GPU was named; null until then. */
+    @Nullable DeviceTier.Tier tier;
     /** The effects to start on; null while nobody chose ({@link SetupState#effects}). */
     @Nullable EffectsPreset.Level effects;
     /** The card has set its starting picks; a card built again keeps what the person chose. */
