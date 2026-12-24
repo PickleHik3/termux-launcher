@@ -214,9 +214,12 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         return mOpen;
     }
 
-    /** As {@link #resumeRun}, at once, for a run whose own pages are up and not the wallpaper picker. */
+    /**
+     * As {@link #resumeRun}, at once, for a run whose own pages are the next thing on the screen:
+     * the wallpaper picker comes back by itself, unless its Done was already pressed.
+     */
     public void resumePage() {
-        if (!FlowResume.isPicking())
+        if (!FlowResume.isPicking() || !mHost.isWallpaperPickerOpen())
             resumeRun();
     }
 

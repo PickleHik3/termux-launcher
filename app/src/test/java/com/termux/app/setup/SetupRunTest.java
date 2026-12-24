@@ -34,6 +34,7 @@ import java.time.Duration;
 public class SetupRunTest {
 
     private TermuxAppSharedPreferences mPrefs;
+    private boolean mPickerOpen;
 
     @Before
     public void finishedBefore() {
@@ -162,6 +163,23 @@ public class SetupRunTest {
         assertTrue(shows(activity, "3 / 5"));
     }
 
+    /** Setting the wallpaper changes the colours, which can start a new activity under the picker. */
+    @Test
+    public void aRunRebuiltUnderThePickerShowsItsPageUnlessThePickerComesBack() {
+        controller(activity()).open(true);
+        FlowResume.picking(true);
+
+        mPickerOpen = true;
+        SetupWizardController waits = controller(activity());
+        waits.resumePage();
+        assertFalse("the picker is the first frame", waits.isOpen());
+
+        mPickerOpen = false;
+        SetupWizardController run = controller(activity());
+        run.resumePage();
+        assertTrue("Done was pressed: the page is the first frame", run.isActive());
+    }
+
     @Test
     public void aDoubleTapAnswersOnePage() {
         Activity activity = activity();
@@ -212,6 +230,7 @@ public class SetupRunTest {
                     case "terminalSetup": return terminal;
                     case "wallpaper": return wallpaper;
                     case "preferences": return mPrefs;
+                    case "isWallpaperPickerOpen": return mPickerOpen;
                     default: return method.getReturnType() == boolean.class ? false : null;
                 }
             }));
