@@ -16556,17 +16556,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             resumeSetupWizardAfterPicker();
             return;
         }
+        // Rebuilt during the framing with the first launch's picker handed on: its reopen (posted
+        // at the resume that follows this result) builds the page with the photo.
+        if (mPickerHandover.pending() != null && !mPicker.isOpen()) {
+            mPickerRestore = restore;
+            return;
+        }
         // The picker is edit mode's Wallpaper card, carried over a rebuild: the card's
         // picker takes the photo as its pick when it is built (the carried visit reopens first).
         if (photo != null) {
             mWaitingPhoto = restore;
             openEditModeWallpaper(null);
-            return;
-        }
-        // Rebuilt during the framing with the first launch's picker handed on: its reopen (posted
-        // at the resume that follows this result) builds the page with the photo.
-        if (mPickerHandover.pending() != null && !mPicker.isOpen()) {
-            mPickerRestore = restore;
             return;
         }
         // Posted by the opener: results arrive while the activity is still coming back to the front.
