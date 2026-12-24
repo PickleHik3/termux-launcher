@@ -44,8 +44,13 @@ public class TipCardViewTest {
         card.close();
         bar.setTranslationY(450f);
         card.show(Tip.BUTTON_HOLD, bar);
+        assertEquals("as the bar rides with a keyboard", atRest, bottomMargin(card));
 
-        assertEquals(atRest, bottomMargin(card));
+        card.close();
+        host.setScaleX(0.5f);
+        host.setScaleY(0.5f);
+        card.show(Tip.BUTTON_HOLD, bar);
+        assertEquals("in edit mode's miniature", atRest, bottomMargin(card));
     }
 
     /** A frame of words with no glass under them flashed as a hint came. */

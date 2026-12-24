@@ -12347,6 +12347,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // on every way in and out, once it is open or gone.
             View root = mTermuxActivityRootView;
             if (root != null) root.post(mTrackpadSheetSync);
+            cardsMakeWay();
         }
 
         @Override public void previewKeyboard(boolean shown) {
@@ -15857,11 +15858,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mSheets.setCommandPaletteInterceptorActive(active);
             // Without the launcher's keyboard no claim is made: the cursor is told here.
             syncTrackpadSheet();
+            cardsMakeWay();
         }
 
         @Override public void onPaletteSettledShut() {
             // The palette's host stays visible through its close: the cursor comes back once it hides.
             syncTrackpadSheet();
+            cardsMakeWay();
         }
 
         @Override public void closeAppDrawerImmediate() {
@@ -25803,6 +25806,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         bar.view().post(() -> { if (mFirstRunTips != null) mFirstRunTips.refresh(); });
     }
 
+    /** The hint and setup's status over Home's Dock leave search and edit mode the room, and come back after. */
+    private void cardsMakeWay() {
+        if (mControlBar == null) return;
+        mControlBar.view().post(mTipsRefresh);
+        if (mSetupCard != null) mSetupCard.placeSoon();
+    }
+
     /** What setup still has going (#529); made the first time there is something to say. */
     @Nullable private com.termux.app.setup.progress.SetupStatusCard mSetupCard;
     private final Runnable mSetupChanged = this::showSetupStatus;
@@ -25831,7 +25841,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @NonNull @Override public View bar() { return bar.view(); }
                     @Override public boolean homeInFront() { return bar.homeInFront(); }
                     @Override public boolean away() {
-                        return bar.isFullScreen() || aiPagePlace().inFront();
+                        return bar.isFullScreen() || aiPagePlace().inFront()
+                            || bar.homeInFront() && mSheets.isCommandPaletteOpen();
                     }
                     @Override public boolean topRoom(@NonNull Rect out) {
                         return bar.topBarRoom(out, mSetupCard == null ? null : mSetupCard::placeSoon);
