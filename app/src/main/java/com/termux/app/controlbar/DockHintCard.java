@@ -33,6 +33,9 @@ import com.termux.app.window.WindowLayers;
  * comes and again at a tap; that runs nothing the button does. The finger that raised it is still the Dock's, so the Dock hands its moves here: on the
  * row (or anywhere on the card, when the row holds the button) the row lights. Lifted elsewhere,
  * the card stays a while for a tap; a press outside it takes it down.
+ *
+ * <p>A screen reader asks for the same card with no finger on the Dock ({@code gone} given): it is
+ * read out, stays until its row, Back or a press outside takes it down, and then says so.
  */
 final class DockHintCard {
 
@@ -45,6 +48,8 @@ final class DockHintCard {
     static final long STAY_MS = 4000L;
     private static final float WIDTH_DP = 264f;
     private static final float PAD_DP = 14f;
+    /** Room over and under the words inside a screen reader's outline. */
+    private static final float AIR_DP = 4f;
     private static final float ROW_DP = 44f;
     private static final float GAP_DP = 10f;
     private static final float EDGE_DP = 12f;
@@ -66,6 +71,8 @@ final class DockHintCard {
     private boolean mOnPictures;
     /** The finger has held the button from here: its lift takes the card down. */
     private boolean mHeld;
+    /** Told once a card that was asked for is down; null for a finger's. */
+    @Nullable private Runnable mGone;
 
     DockHintCard(@NonNull View owner, @NonNull Listener listener) {
         mOwner = owner;
@@ -90,9 +97,10 @@ final class DockHintCard {
 
     /**
      * Shows {@code hint} clear of {@code cell} (on screen): over it, under it for a bar at the top of
-     * the screen, beside it down a rail. False when it could not be shown.
+     * the screen, beside it down a rail. {@code gone}: a screen reader asked, and this runs once the
+     * card is down; null for a finger's. False when it could not be shown.
      */
-    boolean show(@NonNull DockHintText hint, @NonNull Rect cell, boolean rail) {
+    boolean show(@NonNull DockHintText hint, @NonNull Rect cell, boolean rail, @Nullable Runnable gone) {
         dismiss();
         if (!mOwner.isAttachedToWindow()) return false;
         Context context = mOwner.getContext();
@@ -106,19 +114,34 @@ final class DockHintCard {
         int edge = Math.round(EDGE_DP * density);
         int gap = Math.round(GAP_DP * density);
         int pad = Math.round(PAD_DP * density);
+        int air = Math.round(AIR_DP * density);
 
         LinearLayout body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(0, pad, 0, pad / 2);
+        body.setPadding(0, pad - air, 0, pad / 2);
         DockPreviewView pictures = hint.preview == null ? null : new DockPreviewView(context, hint.preview);
+        // One node for the words, so that a screen reader's outline goes round all that it reads.
+        LinearLayout said = new LinearLayout(context);
+        said.setOrientation(LinearLayout.VERTICAL);
+        said.setPadding(0, air, 0, air);
+        said.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        body.addView(said);
         TextView title = words(context, hint.title, M3.onSurface(context), 15f, true, pad);
-        body.addView(title);
-        if (hint.line.length() > 0) body.addView(words(context, hint.line, M3.onSurfaceVariant(context), 13f, false, pad));
-        if (hint.up != null) body.addView(words(context, hint.up, M3.onSurfaceVariant(context), 13f, false, pad));
+        title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        said.addView(title);
+        StringBuilder spoken = new StringBuilder(hint.title);
+        for (CharSequence line : new CharSequence[] {hint.line, hint.up}) {
+            if (line == null || line.length() == 0) continue;
+            TextView words = words(context, line, M3.onSurfaceVariant(context), 13f, false, pad);
+            words.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            spoken.append(". ").append(line);
+            said.addView(words);
+        }
+        said.setContentDescription(spoken);
         if (pictures != null) {
             LinearLayout.LayoutParams picturesParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            picturesParams.setMargins(pad, pad, pad, 0);
+            picturesParams.setMargins(pad, pad - air, pad, 0);
             body.addView(pictures, picturesParams);
             pictures.setOnClickListener(v -> replay());
         }
@@ -131,7 +154,7 @@ final class DockHintCard {
         if (!hint.holds || hint.locks) row.setOnClickListener(v -> choose());
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, Math.round(ROW_DP * density));
-        rowParams.setMargins(pad / 2, pad / 2, pad / 2, 0);
+        rowParams.setMargins(pad / 2, pad / 2 - (pictures == null ? air : 0), pad / 2, 0);
         body.addView(row, rowParams);
 
         Rect over = new Rect(cell);
@@ -153,6 +176,7 @@ final class DockHintCard {
             // A short screen with the keyboard up: the words alone, clear of the finger.
             body.removeView(pictures);
             title.setPaddingRelative(pad, 0, pad, 0);
+            rowParams.topMargin -= air;
             pictures = null;
             replay = null;
             measure(body, widest, false);
@@ -176,8 +200,11 @@ final class DockHintCard {
         PopupWindow popup = layered ? new LayerPopupWindow(mOwner, slab, width, height)
             : new PopupWindow(slab, width, height, false);
         if (layered) popup.setBackgroundDrawable(null);
-        // Never focusable: the keyboard and the terminal under it keep what they have.
-        popup.setFocusable(false);
+        // Not focusable under a finger: the keyboard and the terminal under it keep what they have.
+        // Asked for, it takes Back, and gives the focus back as it goes.
+        popup.setFocusable(gone != null);
+        if (gone != null) androidx.core.view.ViewCompat.setAccessibilityPaneTitle(slab, hint.title);
+        row.setFocusable(gone != null);
         popup.setOutsideTouchable(true);
         popup.setOnDismissListener(() -> {
             if (mPopup == popup) forget();
@@ -190,9 +217,12 @@ final class DockHintCard {
         mPictures = pictures;
         mOnPictures = false;
         mHeld = false;
+        mGone = gone;
         int[] at = place(width, height, over, viewport, edge, gap, rail);
         popup.showAtLocation(mOwner, Gravity.TOP | Gravity.LEFT, at[0], at[1]);
-        slab.announceForAccessibility(hint.title + ". " + hint.line);
+        if (gone == null) slab.announceForAccessibility(spoken);
+        else said.post(() -> said.performAccessibilityAction(
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
         if (pictures != null) pictures.play();
         return true;
     }
@@ -231,7 +261,7 @@ final class DockHintCard {
         if (!isShowing() || pictures == null) return;
         pictures.play();
         mOwner.removeCallbacks(mExpire);
-        mOwner.postDelayed(mExpire, stayMs());
+        if (mGone == null) mOwner.postDelayed(mExpire, stayMs());
     }
 
     /**
@@ -314,7 +344,9 @@ final class DockHintCard {
 
     private void choose() {
         DockHintText hint = mHint;
-        dismiss();
+        // Edit Dock takes the screen reader with it.
+        if (hint != null && !hint.locks) leave();
+        else dismiss();
         if (hint != null) mListener.onRow(hint);
     }
 
@@ -322,6 +354,12 @@ final class DockHintCard {
         PopupWindow popup = mPopup;
         forget();
         if (popup != null && popup.isShowing()) popup.dismiss();
+    }
+
+    /** Down, for something else the screen reader went on to: it is not taken back to the button. */
+    void leave() {
+        mGone = null;
+        dismiss();
     }
 
     private void forget() {
@@ -333,6 +371,9 @@ final class DockHintCard {
         mPictures = null;
         mOnPictures = false;
         mHeld = false;
+        Runnable gone = mGone;
+        mGone = null;
+        if (gone != null) mOwner.post(gone);
     }
 
     @NonNull

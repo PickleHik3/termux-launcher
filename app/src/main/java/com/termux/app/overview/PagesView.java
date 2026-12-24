@@ -76,7 +76,6 @@ final class PagesView extends FrameLayout {
     @Nullable private PagesModel mModel;
     private boolean mOneRow;
     private boolean mHomeAdd = true;
-    private int mBuiltWidth = -1;
 
     PagesView(@NonNull Context context, @NonNull EditSurfaceLook.Dresser dresser,
               @NonNull Listener listener) {
@@ -123,15 +122,7 @@ final class PagesView extends FrameLayout {
         mModel = model;
         mHomeAdd = homeAdd;
         mOneRow = PagesModel.oneRow(axis);
-        mBuiltWidth = -1;
-        if (getWidth() > 0) rebuild();
-        else requestLayout();
-    }
-
-    @Override
-    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        super.onSizeChanged(w, h, oldw, oldh);
-        if (mModel != null && w > 0 && w != mBuiltWidth) rebuild();
+        rebuild();
     }
 
     private int dp(float value) {
@@ -141,28 +132,24 @@ final class PagesView extends FrameLayout {
     private void rebuild() {
         PagesModel model = mModel;
         if (model == null) return;
-        mBuiltWidth = getWidth();
         mSheet.removeAllViews();
         mCards.clear();
         Context context = getContext();
-        int inner = Math.max(0, getWidth() - 2 * dp(SHEET_PAD_DP) * 2);
         if (mOneRow) {
-            int cells = model.homePages().size() + model.workspaces().size() + (mHomeAdd ? 1 : 0) + 1;
-            int width = cardWidth(inner, cells, 1);
             WrapRow row = new WrapRow(context);
-            addGroup(row, model, model.homePages(), mHomeAdd, true, width);
+            addGroup(row, model, model.homePages(), mHomeAdd, true);
             addDivider(row);
-            addGroup(row, model, model.workspaces(), true, false, width);
+            addGroup(row, model, model.workspaces(), true, false);
             mSheet.addView(row);
         } else {
-            addSection(model, model.homePages(), mHomeAdd, true, inner, R.string.overview_stack_home);
-            addSection(model, model.workspaces(), true, false, inner, R.string.pages_view_workspaces);
+            addSection(model, model.homePages(), mHomeAdd, true, R.string.overview_stack_home);
+            addSection(model, model.workspaces(), true, false, R.string.pages_view_workspaces);
         }
         mDresser.sync(mSheet);
     }
 
     private void addSection(@NonNull PagesModel model, @NonNull List<PagesModel.Item> items, boolean add,
-                            boolean home, int inner, int heading) {
+                            boolean home, int heading) {
         Context context = getContext();
         if (!home || mSheet.getChildCount() > 0) {
             // A gap between the sections, not a rule.
@@ -170,24 +157,23 @@ final class PagesView extends FrameLayout {
         }
         mSheet.addView(label(context, heading));
         WrapRow row = new WrapRow(context);
-        int cells = items.size() + (add ? 1 : 0);
-        addGroup(row, model, items, add, home, cardWidth(inner, cells, 0));
+        addGroup(row, model, items, add, home);
         mSheet.addView(row);
     }
 
     private void addGroup(@NonNull WrapRow row, @NonNull PagesModel model,
-                          @NonNull List<PagesModel.Item> items, boolean add, boolean home, int width) {
+                          @NonNull List<PagesModel.Item> items, boolean add, boolean home) {
         Context context = getContext();
         List<View> views = new ArrayList<>(items.size());
         for (PagesModel.Item item : items) {
-            View card = buildCard(context, model, item, width);
-            row.addView(card, cell(width));
+            View card = buildCard(context, model, item);
+            row.addView(card, cell(WrapRow.SHARE));
             views.add(card);
         }
         mCards.add(views);
         if (add) {
             View plus = buildAdd(context, home);
-            row.addView(plus, cell(width));
+            row.addView(plus, cell(WrapRow.SHARE));
         }
     }
 
@@ -201,13 +187,6 @@ final class PagesView extends FrameLayout {
 
     private void addDivider(@NonNull WrapRow row) {
         row.addView(new View(getContext()), cell(0));
-    }
-
-    /** One card's width: the cells share the row, within the least and the most a card can be. */
-    private int cardWidth(int inner, int cells, int extraGaps) {
-        int gaps = (cells + extraGaps) * dp(GAP_DP);
-        int share = cells > 0 ? (inner - gaps) / cells : dp(CARD_MAX_DP);
-        return Math.max(dp(CARD_MIN_DP), Math.min(dp(CARD_MAX_DP), share));
     }
 
     @NonNull
@@ -237,7 +216,7 @@ final class PagesView extends FrameLayout {
 
     @NonNull
     private View buildCard(@NonNull Context context, @NonNull PagesModel model,
-                           @NonNull PagesModel.Item item, int width) {
+                           @NonNull PagesModel.Item item) {
         FrameLayout card = new FrameLayout(context);
         float radius = dp(CARD_RADIUS_DP);
         card.setBackground(EditSurfaceLook.raisedPill(context, false, radius));
@@ -505,14 +484,33 @@ final class PagesView extends FrameLayout {
     }
 
     /**
-     * A row of cards that goes on to the next line when the next card would pass its width; each
-     * child keeps the size its {@link MarginLayoutParams} ask, its end and bottom margins the gaps.
+     * A row of cards that goes on to the next line when the next card would pass its width. A
+     * {@link #SHARE} child takes an even share of the row, within the least and the most a card can
+     * be; the others keep the width they ask. The end and bottom margins are the gaps.
      */
     static final class WrapRow extends ViewGroup {
+        /** A cell's width: its share of the row. */
+        static final int SHARE = LayoutParams.MATCH_PARENT;
+
         private int mLines;
 
         WrapRow(@NonNull Context context) {
             super(context);
+        }
+
+        /** What each {@link #SHARE} child gets of {@code available}. */
+        private int share(int available) {
+            int cells = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                MarginLayoutParams p = (MarginLayoutParams) getChildAt(i).getLayoutParams();
+                available -= p.getMarginStart() + p.getMarginEnd();
+                if (p.width == SHARE) cells++;
+                else available -= p.width;
+            }
+            float density = getResources().getDisplayMetrics().density;
+            int most = Math.round(CARD_MAX_DP * density);
+            int share = cells > 0 ? available / cells : most;
+            return Math.max(Math.round(CARD_MIN_DP * density), Math.min(most, share));
         }
 
         /** How many lines the last layout took. */
@@ -525,6 +523,7 @@ final class PagesView extends FrameLayout {
             int mode = MeasureSpec.getMode(widthMeasureSpec);
             int available = mode == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE
                 : MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
+            int share = share(available);
             int x = 0;
             int y = 0;
             int lineHeight = 0;
@@ -533,11 +532,12 @@ final class PagesView extends FrameLayout {
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
                 MarginLayoutParams p = (MarginLayoutParams) child.getLayoutParams();
-                child.measure(MeasureSpec.makeMeasureSpec(p.width, MeasureSpec.EXACTLY),
+                int width = p.width == SHARE ? share : p.width;
+                child.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(p.height, MeasureSpec.EXACTLY));
-                int w = p.width + p.getMarginStart() + p.getMarginEnd();
+                int w = width + p.getMarginStart() + p.getMarginEnd();
                 int h = p.height + p.topMargin + p.bottomMargin;
-                if (x > 0 && x + p.width + p.getMarginStart() > available) {
+                if (x > 0 && x + width + p.getMarginStart() > available) {
                     y += lineHeight;
                     x = 0;
                     lineHeight = 0;
@@ -548,9 +548,9 @@ final class PagesView extends FrameLayout {
                 widest = Math.max(widest, x);
             }
             mLines = lines;
-            int width = mode == MeasureSpec.EXACTLY ? MeasureSpec.getSize(widthMeasureSpec)
+            int across = mode == MeasureSpec.EXACTLY ? MeasureSpec.getSize(widthMeasureSpec)
                 : Math.min(widest, available) + getPaddingLeft() + getPaddingRight();
-            setMeasuredDimension(width, y + lineHeight + getPaddingTop() + getPaddingBottom());
+            setMeasuredDimension(across, y + lineHeight + getPaddingTop() + getPaddingBottom());
         }
 
         @Override
@@ -563,16 +563,17 @@ final class PagesView extends FrameLayout {
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
                 MarginLayoutParams p = (MarginLayoutParams) child.getLayoutParams();
-                int w = p.width + p.getMarginStart() + p.getMarginEnd();
-                if (x > 0 && x + p.width + p.getMarginStart() > available) {
+                int width = child.getMeasuredWidth();
+                int w = width + p.getMarginStart() + p.getMarginEnd();
+                if (x > 0 && x + width + p.getMarginStart() > available) {
                     y += lineHeight;
                     x = 0;
                     lineHeight = 0;
                 }
                 int start = x + p.getMarginStart();
-                int left = rtl ? r - l - getPaddingRight() - start - p.width : getPaddingLeft() + start;
+                int left = rtl ? r - l - getPaddingRight() - start - width : getPaddingLeft() + start;
                 int top = y + p.topMargin;
-                child.layout(left, top, left + p.width, top + p.height);
+                child.layout(left, top, left + width, top + p.height);
                 x += w;
                 lineHeight = Math.max(lineHeight, p.height + p.topMargin + p.bottomMargin);
             }

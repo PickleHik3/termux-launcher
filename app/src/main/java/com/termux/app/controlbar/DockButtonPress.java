@@ -40,29 +40,20 @@ final class DockButtonPress {
      */
     DockButtonPress(@NonNull DockButton button, boolean usable, boolean hints) {
         mButton = button;
-        mUsable = usable && button.tap().kind() != DockAct.Kind.TEXT_FIELD;
+        mUsable = usable && DockHold.of(button) != DockHold.NONE;
         mPolicy = new ExtraKeyPressPolicy(kindOf(button, mUsable), mUsable && button.up() != null, !hints);
         mPolicy.down();
     }
 
-    /**
-     * How the strip's machine treats {@code button}: a modifier locks on a hold, a key the strip
-     * repeats (the arrows, Backspace, Delete, Page Up and Down) repeats, anything else is plain.
-     */
+    /** How the strip's machine treats {@code button}, by its kind; one that has nothing to act on is dead. */
     @NonNull
     static ExtraKeyPressPolicy.Kind kindOf(@NonNull DockButton button, boolean usable) {
         if (!usable) return ExtraKeyPressPolicy.Kind.DEAD;
-        DockAct tap = button.tap();
-        switch (tap.kind()) {
-            case MODIFIER:
-                return ExtraKeyPressPolicy.Kind.MODIFIER;
-            case KEY:
-                return DockKeys.isCombination(tap.value()) ? ExtraKeyPressPolicy.Kind.PLAIN
-                    : ExtraKeyPressPolicy.kindOf(DockKeys.name(tap.value()), true);
-            case TEXT_FIELD:
-                return ExtraKeyPressPolicy.Kind.DEAD;
-            default:
-                return ExtraKeyPressPolicy.Kind.PLAIN;
+        switch (DockHold.of(button)) {
+            case LOCKS: return ExtraKeyPressPolicy.Kind.MODIFIER;
+            case REPEATS: return ExtraKeyPressPolicy.Kind.REPEAT;
+            case EXPLAINS: return ExtraKeyPressPolicy.Kind.PLAIN;
+            default: return ExtraKeyPressPolicy.Kind.DEAD;
         }
     }
 
@@ -80,12 +71,6 @@ final class DockButtonPress {
             case HOLD_TO_HOST: return Fire.HINT;
             default: return Fire.NONE;
         }
-    }
-
-    /** Whether holding {@code button} does something of its own: a modifier locks, an arrow and its like repeat. */
-    static boolean holds(@NonNull DockButton button) {
-        ExtraKeyPressPolicy.Kind kind = kindOf(button, true);
-        return kind == ExtraKeyPressPolicy.Kind.MODIFIER || kind == ExtraKeyPressPolicy.Kind.REPEAT;
     }
 
     /** The finger reached the hint: the button is held now, until the lift. */

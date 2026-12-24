@@ -77,6 +77,8 @@ to turn pages.
   what the button does. Tap them, or **Play again**, to watch once more.
 - **Hold Ctrl, Alt, an arrow or another key that can be held**, then slide up onto the card: Ctrl and
   its like stay on until you tap them again, and an arrow repeats until you lift.
+- **With a screen reader**, a button's long press reads out what it does and keeps the card open until you
+  close it. On Ctrl and its like the long press is **Lock**, and **See what it does** is among the actions.
 - **Settings → Gestures → Button hints** turns the cards off. Holding a key then holds the key itself,
   as in Termux.
 - A button that switches something is lit while it is on, and says what it did at the top of the screen.

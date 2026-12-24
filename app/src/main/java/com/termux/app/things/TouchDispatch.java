@@ -28,8 +28,8 @@ import androidx.annotation.Nullable;
  * <li>A second finger before the gesture moved anything, on a thing that does not scale, watches
  * for a <b>pinch in</b> (the fingers closing to {@link #PINCH_IN_RATIO} of their start apart), the
  * pages view's door.</li>
- * <li>A press on no thing is not claimed ({@link #down} false): it belongs to the screen under edit
- * mode, which still turns pages; its taps reach edit mode as taps on empty space.</li>
+ * <li>A press on no thing is not claimed ({@link #down} false): let go where it began it is a tap on
+ * the surface there, and anything else is nothing.</li>
  * </ul>
  */
 public final class TouchDispatch {
@@ -46,11 +46,6 @@ public final class TouchDispatch {
 
         /** Selects {@code thing} alone. */
         void select(@NonNull ThingRegistry.Hit hit);
-
-        /** A tap on {@code thing}: a press let go where it began, before any hold. Selects it, unless the target reads a tap as more. */
-        default void tap(@NonNull ThingRegistry.Hit hit) {
-            select(hit);
-        }
 
         /** Adds {@code thing} to the selection. */
         void add(@NonNull ThingRegistry.Hit hit);
@@ -282,7 +277,7 @@ public final class TouchDispatch {
         if (hit == null) return;
         switch (state) {
             case PRESSED:
-                if (!canceled) mTarget.tap(hit);
+                if (!canceled) mTarget.select(hit);
                 return;
             case HELD:
                 if (canceled) return;

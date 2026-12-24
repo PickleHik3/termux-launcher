@@ -12,8 +12,7 @@ import com.termux.app.place.BottomInsetFrameLayout;
  * Edit mode's miniature: the live shell drawn scaled about its top centre with rounded corners
  * ({@link BottomInsetFrameLayout#setContentTransform}), and the {@link MiniatureMapper} that
  * matches it. No picture of the desktop is kept: the live views draw under the transform, and
- * while it is shown they get no press that does not travel ({@link
- * BottomInsetFrameLayout.MiniaturePresses}). Only the transform animates (between the sheet's two
+ * while it is shown they get no touch ({@link BottomInsetFrameLayout.MiniatureTap}). Only the transform animates (between the sheet's two
  * heights); {@link #restore} puts the shell back at full size at once and is safe from any state.
  */
 final class Miniature {
@@ -31,7 +30,7 @@ final class Miniature {
 
     @Nullable private final BottomInsetFrameLayout mShell;
     @NonNull private final Glide mGlide;
-    @NonNull private final BottomInsetFrameLayout.MiniaturePresses mPresses;
+    @NonNull private final BottomInsetFrameLayout.MiniatureTap mTap;
     @NonNull private final MiniatureMapper mMapper = new MiniatureMapper();
     @Nullable private ValueAnimator mMove;
     @Nullable private MiniatureGeometry.Pose mFrom;
@@ -44,10 +43,10 @@ final class Miniature {
     private boolean mShown;
 
     Miniature(@Nullable BottomInsetFrameLayout shell, @NonNull Glide glide,
-              @NonNull BottomInsetFrameLayout.MiniaturePresses presses) {
+              @NonNull BottomInsetFrameLayout.MiniatureTap tap) {
         mShell = shell;
         mGlide = glide;
-        mPresses = presses;
+        mTap = tap;
     }
 
     @NonNull
@@ -149,7 +148,7 @@ final class Miniature {
         float translationX = from.translationX + (to.translationX - from.translationX) * t;
         float translationY = from.translationY + (to.translationY - from.translationY) * t;
         mShown = true;
-        shell.setMiniaturePresses(mPresses);
+        shell.setMiniatureTap(mTap);
         shell.setContentTransform(scale, to.pivotX, to.pivotY, translationX, translationY, to.radiusPx);
         mMapper.set(scale, mShellX + to.pivotX, mShellY + to.pivotY, translationX, translationY);
         mGlide.frame(from, to, t);
@@ -168,7 +167,7 @@ final class Miniature {
         if (move != null) move.cancel();
         mMapper.reset();
         if (mShell != null) {
-            mShell.setMiniaturePresses(null);
+            mShell.setMiniatureTap(null);
             mShell.clearContentTransform();
         }
     }

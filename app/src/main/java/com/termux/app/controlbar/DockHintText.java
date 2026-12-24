@@ -17,8 +17,8 @@ import java.util.Locale;
 
 /**
  * The words of a held Dock button's hint: what the button does in one line, what a swipe up on it
- * does, and the row at its foot. Holding a button that can be held (a modifier, a repeating key)
- * is that row; any other button offers Edit Dock there.
+ * does, and the row at its foot, which goes by the button's kind ({@link DockHold}): keep a modifier
+ * on, repeat a key, or for any other button Edit Dock.
  */
 final class DockHintText {
 
@@ -27,9 +27,9 @@ final class DockHintText {
     /** What a swipe up on the button does; null when it has no second key. */
     @Nullable final CharSequence up;
     @NonNull final CharSequence row;
-    /** The row holds the button; else it opens the Dock's editor. */
+    /** The finger that raised the card holds the button by sliding onto it; else the row takes a tap. */
     final boolean holds;
-    /** The row's hold locks a modifier rather than repeating a key. */
+    /** The row keeps a modifier on. */
     final boolean locks;
     /** What it does in pictures; null when the words say enough. */
     @Nullable final DockPreview preview;
@@ -48,17 +48,19 @@ final class DockHintText {
     /**
      * The hint of {@code button}, called {@code title} and its second key {@code up};
      * {@code usable} false while it has nothing to act on, which the line then says;
+     * {@code asked}: a screen reader asked, and no finger is there to slide;
      * {@code preview} what the button would do now, or null.
      */
     @NonNull
     static DockHintText of(@NonNull Context context, @NonNull DockButton button, @NonNull CharSequence title,
-                           @Nullable CharSequence up, boolean usable, @Nullable DockPreview preview) {
-        boolean holds = usable && DockButtonPress.holds(button);
-        boolean locks = button.tap().kind() == DockAct.Kind.MODIFIER;
+                           @Nullable CharSequence up, boolean usable, boolean asked, @Nullable DockPreview preview) {
+        DockHold kind = DockHold.of(button);
+        boolean locks = usable && kind == DockHold.LOCKS;
+        boolean holds = !asked && (locks || (usable && kind == DockHold.REPEATS));
         CharSequence line = !usable ? context.getString(R.string.dock_hint_no_target)
             : preview != null && preview.line != 0 ? context.getString(preview.line) : line(context, button.tap());
-        CharSequence row = context.getString(!holds ? R.string.dock_hint_edit
-            : locks ? R.string.dock_hint_lock : R.string.dock_hint_repeat);
+        CharSequence row = context.getString(locks ? (asked ? R.string.dock_hint_keep_on : R.string.dock_hint_lock)
+            : holds ? R.string.dock_hint_repeat : R.string.dock_hint_edit);
         return new DockHintText(title, line,
             up == null || up.length() == 0 ? null : context.getString(R.string.dock_hint_up, up), row, holds, locks,
             !usable || preview == null || preview.pictures.isEmpty() ? null : preview);

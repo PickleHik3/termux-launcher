@@ -836,6 +836,7 @@ public final class ControlBarLayout {
         mSyncPosted = false;
         // What this pass lays out for: ride() posts the next pass only when going down flips.
         mGoingDownSeen = keyboardGoingDown();
+        if (mGoingDownSeen) mBar.onKeyboardLeaving();
         if (!(mBar.view().getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
         ControlBarForm before = mBar.form();
         ControlBarForm form = formNow();

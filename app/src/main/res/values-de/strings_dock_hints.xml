@@ -8,6 +8,8 @@
     <string name="dock_hint_no_target">Funktioniert, wenn ein Terminal oder eine Linux-App vorn ist.</string>
     <string name="dock_hint_up">Nach oben wischen für %1$s.</string>
     <string name="dock_hint_lock">Hierher ziehen, um es anzulassen</string>
+    <string name="dock_hint_keep_on">Eingeschaltet lassen</string>
+    <string name="dock_hint_see">Zeigen, was die Taste tut</string>
     <string name="dock_hint_repeat">Hierher ziehen, um zu wiederholen</string>
     <string name="dock_hint_edit">Dock bearbeiten</string>
     <string name="dock_hint_locked">%1$s bleibt an</string>

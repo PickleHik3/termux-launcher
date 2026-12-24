@@ -8,6 +8,8 @@
     <string name="dock_hint_no_target">Работает, когда на переднем плане терминал или приложение Linux.</string>
     <string name="dock_hint_up">Проведите вверх: %1$s.</string>
     <string name="dock_hint_lock">Проведите сюда, чтобы оставить включённой</string>
+    <string name="dock_hint_keep_on">Оставить включённой</string>
+    <string name="dock_hint_see">Узнать, что делает кнопка</string>
     <string name="dock_hint_repeat">Проведите сюда, чтобы повторять</string>
     <string name="dock_hint_edit">Изменить Dock</string>
     <string name="dock_hint_locked">Клавиша %1$s остаётся включённой</string>
