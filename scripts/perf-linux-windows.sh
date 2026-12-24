@@ -759,8 +759,9 @@ fi
 #                                   for turnip-zink; :164-173 forClient: absolute WAYLAND_DISPLAY, DISPLAY=:n
 #   X11LinuxAppRunner.java:1673-1676 script(): DISPLAY, the runtime-folder default
 #                                   (RuntimeFolderProfile.java:83-87), TOUCH_ENV MOZ_USE_XINPUT2=1 (:44)
-#   MesaWaylandOverlay.java:60-100,150-153  the patched Mesa is used only when lib/libEGL_mesa.so.0 and
-#                                   MESA_VERSION exist and the installed mesa's upstream version equals it
+#   MesaWaylandOverlay.resolveVersion  the patched Mesa is used only when lib/libEGL_mesa.so.0 and
+#                                   MESA_VERSION exist and mesa is installed: any version when the overlay
+#                                   carries lib/libgallium-<its version>.so, else the same upstream version
 #   X11GpuProbe.java:373-388, :361-370  the turnip-zink and software profile lines
 # The profile's own lines come from `launcherctl x11 gpu --env` (X11GpuProbe.java:192) and are never
 # enough alone. The route then forces the toolkit backend (the app itself says GDK_BACKEND=wayland,x11).
@@ -808,7 +809,7 @@ client_script() { # route profile display tmp cmd
       '    m=$(ls -d "$PREFIX"/var/lib/pacman/local/mesa-[0-9]* 2>/dev/null | head -1); m=${m##*/mesa-}' \
       '    [ -n "$m" ] || m=$(awk "/^Package: mesa\$/ { f = 1; next } f && /^Version:/ { print \$2; exit } /^\$/ { f = 0 }" "$PREFIX/var/lib/dpkg/status" 2>/dev/null)' \
       '    m=${m#*:}; m=${m%-*}' \
-      '    if [ -n "$m" ] && [ "$m" = "$ov" ]; then OV=overlay-used; else OV="overlay-mismatch(mesa=$m overlay=$ov)"; fi' \
+      '    if [ -n "$m" ] && { [ "$m" = "$ov" ] || [ -f "$O/lib/libgallium-$ov.so" ]; }; then OV=overlay-used; else OV="overlay-mismatch(mesa=$m overlay=$ov)"; fi' \
       '  fi'
     if [ "$MESA_OVERLAY" = 1 ]; then
       # shellcheck disable=SC2016
