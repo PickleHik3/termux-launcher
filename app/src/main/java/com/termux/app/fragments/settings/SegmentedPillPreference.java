@@ -189,6 +189,7 @@ public final class SegmentedPillPreference extends Preference {
     @Override
     public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
         super.onBindViewHolder(holder);
+        SettingsLayoutUtils.keepTitleColor(holder);
         View trackView = holder.findViewById(R.id.segmented_pill_track);
         MaterialButton[] buttons = findButtons(holder);
         if (!(trackView instanceof MaterialButtonToggleGroup) || buttons == null) return;

@@ -158,6 +158,7 @@ public class SliderPreference extends Preference {
     @Override
     public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
         super.onBindViewHolder(holder);
+        SettingsLayoutUtils.keepTitleColor(holder);
         View sliderView = holder.findViewById(R.id.seekbar);
         TextView readout = (TextView) holder.findViewById(R.id.seekbar_value);
         if (!(sliderView instanceof Slider)) return;

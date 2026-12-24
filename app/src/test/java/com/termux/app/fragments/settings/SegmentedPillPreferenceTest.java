@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.preference.PreferenceManager;
 import androidx.preference.PreferenceScreen;
@@ -62,6 +63,22 @@ public class SegmentedPillPreferenceTest {
         assertTrue(found instanceof SegmentedPillPreference);
         SegmentedPillPreference pill = (SegmentedPillPreference) found;
         assertEquals(3, pill.segmentCount());
+    }
+
+    /** Android writes the title of a row that is not tapped itself in the summary's paler colour. */
+    @Test
+    public void thePillsTitleIsAsDarkAsEveryOtherRowsTitle() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Context context = new ContextThemeWrapper(activity, R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        SegmentedPillPreference pill = new SegmentedPillPreference(context);
+        pill.setTitle("Effects");
+        pill.setSummary("What it does");
+        pill.setSegments(new String[]{"a", "b"}, new CharSequence[]{"A", "B"});
+        View row = LayoutInflater.from(context).inflate(R.layout.preference_segmented_pill,
+            new FrameLayout(activity), false);
+        int laidOut = row.<TextView>findViewById(android.R.id.title).getCurrentTextColor();
+        pill.onBindViewHolder(PreferenceViewHolder.createInstanceForTests(row));
+        assertEquals(laidOut, row.<TextView>findViewById(android.R.id.title).getCurrentTextColor());
     }
 
     @Test
