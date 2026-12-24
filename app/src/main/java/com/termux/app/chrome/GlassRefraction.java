@@ -1799,8 +1799,12 @@ public final class GlassRefraction {
             Thread worker = new Thread(() -> {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
                 try {
-                    while (sWholes.size() < READY) sWholes.add(new RuntimeShader(source()));
-                    while (sParts.size() < READY) sParts.add(new Parts());
+                    // The wholes, which every program takes, are looked at again after each part made.
+                    while (true) {
+                        if (sWholes.size() < READY) sWholes.add(new RuntimeShader(source()));
+                        else if (sParts.size() < READY) sParts.add(new Parts());
+                        else break;
+                    }
                 } catch (Throwable t) {
                     // The caller that finds none ready compiles its own, and says what is wrong.
                     Logger.logStackTraceWithMessage("GlassRefraction", "No glass shader made ahead", t);
