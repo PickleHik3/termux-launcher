@@ -338,6 +338,35 @@ public class ControlBarFullScreenTest {
         }
     }
 
+    /** Home has no top row: the Workspace's flashed over its clock as the Dock came back, and faded out. */
+    @Test public void homeFromFullScreenDoesNotShowTheWorkspacesTopRow() {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        root.addView(layer);
+        root.addView(bar.view());
+        bar.attachTopBar(layer);
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP,
+            false, false));
+        org.robolectric.shadows.ShadowLooper main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        main.idleFor(java.time.Duration.ofSeconds(1));
+        assertEquals("a Workspace has one", View.VISIBLE, bar.topBarView().getVisibility());
+        enterFullScreen();
+        main.idleFor(java.time.Duration.ofSeconds(1));
+        assertFalse("not in full screen", bar.topBarView().getVisibility() == View.VISIBLE);
+
+        front = Place.home(0);
+        fullScreen = false;
+        bar.onFrontChanged();
+        assertFalse("nor on Home", bar.topBarView().getVisibility() == View.VISIBLE);
+
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        assertEquals("back on the Workspace", View.VISIBLE, bar.topBarView().getVisibility());
+    }
+
     /** The numbers went blank in the first frame of the row's fade, for all of its way out. */
     @Test public void theReadingsStayUntilTheirRowHasGone() {
         android.widget.FrameLayout root = new android.widget.FrameLayout(activity);

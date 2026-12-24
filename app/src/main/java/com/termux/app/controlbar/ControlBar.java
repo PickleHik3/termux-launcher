@@ -2891,6 +2891,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mSearchShown && mSearchFront != null) mSearchFront.run();
         boolean wasFull = mFull.fullScreen();
         boolean wasNavigating = mNavigatingSeen;
+        mFrontSettling = true;
         setFullScreen(mDesktop.frontFullScreen());
         mNavigatingSeen = mDesktop.isNavigating();
         mTrackpadSeen = mDesktop.isTrackpadOn();
@@ -2922,6 +2923,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (stationsMoved) mView.placesChanged();
             // Focus moved between a terminal and a Linux app: the layout in front may change.
             syncButtonRows();
+            frontSettled();
             // Full screen or navigation mode came or went: their hints may come or go (round 3).
             if (mWatch != null && (wasFull != mFull.fullScreen() || wasNavigating != mNavigatingSeen)) {
                 mWatch.onFrontChanged();
@@ -2944,6 +2946,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         final ControlBarRows shown = rows;
         mFeed.rows.set(shown);
         syncButtonRows();
+        frontSettled();
         if (homeChanged) {
             syncAzRow();
             showForState();
@@ -2953,6 +2956,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // Home in front: no window's title line. Placed once the new rows are set, so a row about
         // to be laid out again is read after its layout (placeTitleLine).
         if (frontKindChanged) placeTitleLine();
+    }
+
+    /** The front changes: whether it has a top row is only known once its layout is read. */
+    private boolean mFrontSettling;
+
+    private void frontSettled() {
+        mFrontSettling = false;
+        syncStatusOnScreen();
     }
 
     /** Runs work once the apps' catalogue has loaded (at once, later, when it already has). */
@@ -3706,8 +3717,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void syncStatusOnScreen() {
         // On its way down for full screen it has gone already: the top bar goes with it, not after it.
         boolean dockShown = mView.getVisibility() == View.VISIBLE && !mGoingDown;
-        // Aside for a search the Dock is only out of the way: the top bar stays.
-        mFeed.topShown.set(TopStatusBar.shown(mFrontTopHeld, dockShown
+        // Aside for a search the Dock is only out of the way: the top bar stays. Home from full screen
+        // brings the Dock back, and not the Workspace's top bar with it.
+        if (!mFrontSettling) mFeed.topShown.set(TopStatusBar.shown(mFrontTopHeld, dockShown
             || mHiddenForSearch && !mUnderSheet && mView.getVisibility() == View.INVISIBLE));
         // The readings sample only while a bar that holds one is drawn, on its way out too.
         boolean onScreen = (mDockReadings && mView.getVisibility() == View.VISIBLE)
