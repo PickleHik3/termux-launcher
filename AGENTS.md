@@ -130,9 +130,10 @@ Raise these if you think they are wrong; don't silently undo them.
   worktree, `../wt-merge-check` (never work there), and the main checkout moves only to a merge that
   passed. Never merge there by hand. A push also carries earlier merges still waiting there;
   `--no-push` is only for a merge the developer asked to hold.
-- Don't wait for the developer's go-ahead to merge a branch whose review found nothing to fix, above
+- Don't wait for the developer's go-ahead to merge a branch whose review left nothing to fix, above
   all when it also passed its check on an emulator. Merge it (the script pushes too) and say so
-  afterwards. Ask first only when a finding or a failed check is still open.
+  afterwards, with the minor findings left as they are in one line each. Ask first only when a P0 or P1
+  finding or a failed check is still open.
 - Conventional-commit subjects, one concern per commit. A commit that changes what users of a
   released build see ends with a `Notes:` trailer (its release-notes line). One that makes an
   unreleased commit's line untrue ends with `Notes-drop: <that commit>`.
