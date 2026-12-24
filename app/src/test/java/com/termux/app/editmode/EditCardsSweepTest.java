@@ -136,7 +136,10 @@ public class EditCardsSweepTest extends SweepBase {
             View last = ((ViewGroup) controls).getChildAt(((ViewGroup) controls).getChildCount() - 1);
             if (!(last instanceof TextView) || !last.isClickable()) continue;
             rows++;
-            int air = group.getWidth() - group.getPaddingRight() - controls.getLeft() - last.getRight();
+            // What is seen: a dot is drawn smaller than the touch target it stands in.
+            android.graphics.Rect inside = new android.graphics.Rect();
+            if (last.getBackground() != null) last.getBackground().getPadding(inside);
+            int air = group.getWidth() - group.getPaddingRight() - controls.getLeft() - last.getRight() + inside.right;
             if (air != 0) short_.add(where + " / " + labelOf(group) + " / " + labelOf(last) + ": " + air + " px");
         }
         return rows;

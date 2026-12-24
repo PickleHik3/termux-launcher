@@ -2198,6 +2198,17 @@ public final class EditModeController {
         return dot;
     }
 
+    /**
+     * {@code face}, {@code sizeDp} wide, centred on a dot. The dot stands at the end of its touch
+     * target, not in its middle, so a row's last one ends in line with the rows around it.
+     */
+    @NonNull
+    private android.graphics.drawable.Drawable inDot(@NonNull android.graphics.drawable.Drawable face, int sizeDp) {
+        int end = (dp(DOT_DP) - dp(sizeDp)) / 2;
+        int above = (dp(TOUCH_DP) - dp(sizeDp)) / 2;
+        return new android.graphics.drawable.InsetDrawable(face, dp(TOUCH_DP) - dp(sizeDp) - end, above, end, above);
+    }
+
     /** A dot's face: its colour, ringed in the accent while it is the one in force. */
     private void showDot(@NonNull TextView dot, int colour, boolean chosen, int accent) {
         Object shown = dot.getTag();
@@ -2208,11 +2219,10 @@ public final class EditModeController {
         GradientDrawable face = new GradientDrawable();
         face.setShape(GradientDrawable.OVAL);
         face.setColor(colour);
-        int inset = (dp(TOUCH_DP) - dp(DOT_DP)) / 2;
         if (chosen) face.setStroke(dp(2), accent);
         else face.setStroke(dp(1), withAlpha(MaterialColors.getColor(dot.getContext(),
             com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF), 0x40));
-        dot.setBackground(new android.graphics.drawable.InsetDrawable(face, inset));
+        dot.setBackground(inDot(face, DOT_DP));
         ChoiceMenu.chipShown(dot);
     }
 
@@ -6218,8 +6228,7 @@ public final class EditModeController {
         if (icon != null) {
             icon = icon.mutate();
             icon.setTint(pencil);
-            int inset = (dp(TOUCH_DP) - dp(14)) / 2;
-            mRimCustomDot.setForeground(new android.graphics.drawable.InsetDrawable(icon, inset));
+            mRimCustomDot.setForeground(inDot(icon, 14));
         }
     }
 
