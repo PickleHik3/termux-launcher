@@ -71,13 +71,32 @@ public class PageRowScrollTest {
         assertFalse(row.movingAt(5200L));
     }
 
-    @Test public void aNumberDimsOnlyAtAnEndWithMorePastIt() {
-        // First of its row, nothing before it: whole.
-        assertEquals(1f, PageRowScroll.shown(14f, 0f, 150f, 0f, 180f, 22f), EPS);
-        // In the same place with numbers past it: dimmed, still read; gone with its middle on the edge.
-        float near = PageRowScroll.shown(14f, 0f, 150f, 60f, 120f, 22f);
-        assertTrue("" + near, near > 0.4f && near < 0.8f);
-        assertEquals(0f, PageRowScroll.shown(0f, 0f, 150f, 60f, 120f, 22f), EPS);
-        assertEquals("the ones between", 1f, PageRowScroll.shown(44f, 0f, 150f, 60f, 120f, 22f), EPS);
+    /** Moved for a number in view, the row put the next one under a finger exploring by touch, and ran away. */
+    @Test public void aNumberShownInViewLeavesTheRowAndAnotherMovesItOnlyAsFarAsItTakes() {
+        PageRowScroll row = row();
+        row.hold(2f * PITCH);
+        for (int inView = 2; inView <= 6; inView++) {
+            row.show(inView, row.at(0f, 0L));
+            assertEquals("number " + inView, 2f * PITCH, row.at(0f, 0L), EPS);
+        }
+        row.show(7, row.at(0f, 0L));
+        assertEquals("last in view", 3f * PITCH, row.at(0f, 0L), EPS);
+        row.show(1, row.at(0f, 0L));
+        assertEquals("first in view", PITCH, row.at(0f, 0L), EPS);
+    }
+
+    /** With a fixed fade, wide cells (large text) showed no sign of the numbers past them. */
+    @Test public void aNumberDimsOnlyAtAnEndWithMorePastItHoweverLongItsCell() {
+        for (float cell : new float[] {28f, 44f, 70f}) {
+            float fade = PageRowScroll.fadePx(cell);
+            float end = 4f * cell;
+            // First of its row, nothing before it: whole.
+            assertEquals(1f, PageRowScroll.shown(cell / 2f, 0f, end, 0f, 180f, fade), EPS);
+            // In the same place with numbers past it: dimmed, still read; gone with its middle on the edge.
+            float near = PageRowScroll.shown(cell / 2f, 0f, end, cell, 120f, fade);
+            assertTrue("cell " + cell + ": " + near, near > 0.4f && near < 0.8f);
+            assertEquals(0f, PageRowScroll.shown(0f, 0f, end, cell, 120f, fade), EPS);
+            assertEquals("the ones between", 1f, PageRowScroll.shown(1.5f * cell, 0f, end, cell, 120f, fade), EPS);
+        }
     }
 }

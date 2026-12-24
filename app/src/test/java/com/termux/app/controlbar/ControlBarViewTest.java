@@ -1100,9 +1100,65 @@ public class ControlBarViewTest {
         org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS / 2,
             java.util.concurrent.TimeUnit.MILLISECONDS);
         assertTrue("left where the finger put them", view.markCell(0).left < first.left);
+        // A touch that came to nothing in the meantime does not leave them there for good.
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, third.exactCenterX(), third.exactCenterY(), 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_CANCEL, third.exactCenterX(), third.exactCenterY(), 0));
         org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS,
             java.util.concurrent.TimeUnit.MILLISECONDS);
         assertEquals(first, view.markCell(0));
+    }
+
+    @Test public void aPageNumberAScreenReaderReachesComesIntoViewAndGoesBackOnceItLeaves() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        twelvePages(0, false);
+        org.robolectric.shadows.ShadowAccessibilityManager reader = org.robolectric.Shadows.shadowOf(
+            (android.view.accessibility.AccessibilityManager) activity.getSystemService(
+                android.content.Context.ACCESSIBILITY_SERVICE));
+        reader.setEnabled(true);
+        reader.setTouchExplorationEnabled(true);
+        android.graphics.Rect first = view.markCell(0);
+        view.getAccessibilityNodeProvider().performAction(9,
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+        assertTrue("page 10 in view", pagesShown().contains(new android.graphics.RectF(view.markCell(9))));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS * 2,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertTrue("while it is read", pagesShown().contains(new android.graphics.RectF(view.markCell(9))));
+        view.getAccessibilityNodeProvider().performAction(9,
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS, null);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS * 2,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(first, view.markCell(0));
+    }
+
+    @Test public void aSecondFingerLeftOnTheDockDoesNotTakeThePagesAlong() {
+        twelvePages(0, false);
+        android.graphics.Rect first = view.markCell(0);
+        android.graphics.Rect third = view.markCell(2);
+        float y = third.exactCenterY();
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, third.exactCenterX(), y, 0));
+        view.onTouchEvent(fingers(t, t + 10, MotionEvent.ACTION_POINTER_DOWN | 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT,
+            new int[] {0, 1}, new float[] {third.exactCenterX(), 380f}, y));
+        view.onTouchEvent(fingers(t, t + 20, MotionEvent.ACTION_POINTER_UP,
+            new int[] {0, 1}, new float[] {third.exactCenterX(), 380f}, y));
+        view.onTouchEvent(fingers(t, t + 30, MotionEvent.ACTION_MOVE, new int[] {1}, new float[] {300f}, y));
+        assertEquals(first, view.markCell(0));
+        view.onTouchEvent(fingers(t, t + 40, MotionEvent.ACTION_CANCEL, new int[] {1}, new float[] {300f}, y));
+    }
+
+    /** An event of the fingers {@code ids}, each at its {@code xs}, all at {@code y}. */
+    private static MotionEvent fingers(long down, long at, int action, int[] ids, float[] xs, float y) {
+        MotionEvent.PointerProperties[] who = new MotionEvent.PointerProperties[ids.length];
+        MotionEvent.PointerCoords[] where = new MotionEvent.PointerCoords[ids.length];
+        for (int i = 0; i < ids.length; i++) {
+            who[i] = new MotionEvent.PointerProperties();
+            who[i].id = ids[i];
+            where[i] = new MotionEvent.PointerCoords();
+            where[i].x = xs[i];
+            where[i].y = y;
+        }
+        return MotionEvent.obtain(down, at, action, ids.length, who, where, 0, 0, 1f, 1f, 0, 0, 0, 0);
     }
 
     @Test public void foldingBackToTwoRowsBringsTheMarksBack() {

@@ -131,7 +131,7 @@ final class PagePill {
             setRect(rail, mOrigin + strip.cellStart(i), top, mOrigin + strip.cellEnd(i), top + height);
             float cover = chrome ? thumb.coverAt(i, now) : (i == thumb.lit() ? litInk : 0f);
             // A number dims before an end with more past it; under the thumb it only leaves with it.
-            float idleShown = shown(strip.cellCentre(i), PageRowScroll.FADE_DP * mKit.density);
+            float idleShown = shown(strip.cellCentre(i), PageRowScroll.fadePx(strip.cellWidth()));
             float shown = idleShown + (shown(strip.cellCentre(i), strip.cellWidth() / 2f) - idleShown) * cover;
             if (shown <= 0f) continue;
             int ink = PillThumb.blend(idle, onAccent, cover);

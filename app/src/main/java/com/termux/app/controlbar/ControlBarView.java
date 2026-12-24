@@ -1350,6 +1350,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Whether the finger on the numbers scrolls them, so its lift taps none; where it last was along them. */
     private boolean mPagesDragged;
     private float mPagesDragAt;
+    /** The finger that has the numbers: another on the Dock does not move them. */
+    private int mPagesPointer;
     private boolean mPagesRail;
     @Nullable private android.view.VelocityTracker mPagesVelocity;
 
@@ -1389,9 +1391,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** A finger landed on numbers that scroll: one that catches them gliding stops them and is no tap. */
     private void beginPagesDrag(@NonNull MotionEvent event) {
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
-        removeCallbacks(mPagesReturn);
         mPagesDragged = mPageScroll.glidingAt(now);
         if (mPagesDragged) mPageScroll.hold(stripScrollPx(now));
+        mPagesPointer = event.getPointerId(0);
         mPagesDragAt = mStripRail ? event.getY() : event.getX();
         if (mPagesVelocity == null) mPagesVelocity = android.view.VelocityTracker.obtain();
         else mPagesVelocity.clear();
@@ -1401,7 +1403,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** It moved: past the slop the numbers go along with it. */
     private void dragPages(@NonNull MotionEvent event) {
         if (mPagesVelocity != null) mPagesVelocity.addMovement(event);
-        float at = mStripRail ? event.getY() : event.getX();
+        int finger = event.findPointerIndex(mPagesPointer);
+        if (finger < 0) return;
+        float at = mStripRail ? event.getY(finger) : event.getX(finger);
         float moved = at - mPagesDragAt;
         if (!mPagesDragged) {
             if (Math.abs(moved) <= mTouchSlop) return;
@@ -1424,7 +1428,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             ViewConfiguration touch = ViewConfiguration.get(getContext());
             mPagesVelocity.addMovement(event);
             mPagesVelocity.computeCurrentVelocity(1000, touch.getScaledMaximumFlingVelocity());
-            speed = mStripRail ? mPagesVelocity.getYVelocity() : mPagesVelocity.getXVelocity();
+            speed = mStripRail ? mPagesVelocity.getYVelocity(mPagesPointer) : mPagesVelocity.getXVelocity(mPagesPointer);
             if (Math.abs(speed) < touch.getScaledMinimumFlingVelocity()) speed = 0f;
         }
         endPagesDrag(speed);
@@ -1435,8 +1439,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mPagesDragged) {
             mPageScroll.release(-speed, android.view.animation.AnimationUtils.currentAnimationTimeMillis());
             invalidateMarks(true);
-            removeCallbacks(mPagesReturn);
-            postDelayed(mPagesReturn, PAGES_RETURN_MS);
+            returnPagesLater();
         }
         mPagesDragged = false;
         if (mPagesVelocity == null) return;
@@ -1447,19 +1450,51 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** How long numbers a finger scrolled stay there untouched: the page in front may be out of view, ms. */
     static final long PAGES_RETURN_MS = 5000L;
 
-    /** Brings the numbers back to the page in front. */
-    @NonNull private final Runnable mPagesReturn = () -> {
+    @NonNull private final Runnable mPagesReturn = this::returnPages;
+
+    private void returnPagesLater() {
+        removeCallbacks(mPagesReturn);
+        postDelayed(mPagesReturn, PAGES_RETURN_MS);
+    }
+
+    /** Brings the numbers back to the page in front, but not from under a finger or a screen reader. */
+    private void returnPages() {
+        if (mTouch == TOUCH_MARKS) {
+            returnPagesLater();
+            return;
+        }
+        // Its leaving the number starts the wait again.
+        if (scrollingPageNumber(mAccess.getAccessibilityFocusedVirtualViewId())) return;
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         mPageScroll.follow(stripScrollPx(now), now, thumbFades() ? 0L : thumbMs(false));
         invalidateMarks(true);
-    };
+    }
 
-    /** A screen reader stands on page number {@code index}: it comes into view, and stays while it is read. */
-    private void showPageNumber(int index) {
-        if (!mPageScroll.scrolls() || index < 0 || index >= mStrip.count()) return;
-        removeCallbacks(mPagesReturn);
-        mPageScroll.show(index);
-        invalidateMarks(true);
+    /** Whether node {@code id} is one of Home's page numbers while they scroll. */
+    private boolean scrollingPageNumber(int id) {
+        return mPageScroll.scrolls() && id >= 0 && id < mStrip.count();
+    }
+
+    /** A screen reader came to page number {@code id}, which comes into view, or left it. */
+    private void onPageNumberRead(int id, boolean reached) {
+        if (!scrollingPageNumber(id)) return;
+        if (reached) {
+            mPageScroll.show(id, stripScrollPx());
+            invalidateMarks(true);
+        } else {
+            returnPagesLater();
+        }
+    }
+
+    /** Where the numbers stood when a screen reader was last told their places, px. */
+    private int mPagesTold;
+
+    /** Numbers that came to rest somewhere else have new places for a screen reader. */
+    private void tellPagesMoved(float scrollPx) {
+        int at = Math.round(scrollPx);
+        if (at == mPagesTold) return;
+        mPagesTold = at;
+        post(mAccess::invalidateRoot);
     }
 
     /** The finger let go: the new place or window takes the highlight on; where none came, it goes back. */
@@ -6540,10 +6575,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             drawEmptyMarksNote(canvas);
         }
         if (rows.home) {
-            mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripRoom, stripScrollPx(now), mStripBandFrom,
+            float scroll = stripScrollPx(now);
+            mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripRoom, scroll, mStripBandFrom,
                 mStripBandTo, mStripRail, now, mPillChrome, mPillLitInk);
             // Home's thumb or its row is travelling: the next frame draws it further; at rest nothing is asked.
             if (mPillThumb.movingAt(now) || mPageScroll.movingAt(now)) postInvalidateOnAnimation();
+            else if (!mPagesDragged && !mPillThumb.leaning()) tellPagesMoved(scroll);
         } else {
             mPips.draw(canvas, rows, mStrip, mPipFirst, mStripStart, mStripBandFrom, mStripBandTo, mStripRail,
                 mCarried, mPillChrome, mPillLitInk, mWindowThumb.slotAt(now));
@@ -7118,6 +7155,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     int tap = markOfStrip(mSlide.up());
                     if (tap >= 0) mListener.onMark(tap);
                     else if (swipe != 0) stepMark(swipe);
+                    endPagesDrag(0f);
                 } else if (touch == TOUCH_TOOL && index < mToolOrder.size() && !mSearchHeld) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     mListener.onTool(this, mToolOrder.get(index));
@@ -9010,7 +9048,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
         @Override
         protected void onPopulateEventForVirtualView(int id, @NonNull AccessibilityEvent event) {
-            if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) showPageNumber(id);
+            int type = event.getEventType();
+            if (type == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) onPageNumberRead(id, true);
+            else if (type == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED) onPageNumberRead(id, false);
         }
 
         @Override

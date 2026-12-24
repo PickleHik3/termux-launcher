@@ -16,8 +16,8 @@ final class PageRowScroll {
 
     /** How fast a row let go slows: what is left to go falls to a third every this many ms. */
     static final float GLIDE_MS = 150f;
-    /** How far in from an end with more numbers past it a number shows whole, dp: the last one in view is dimmed. */
-    static final float FADE_DP = 22f;
+    /** How far in from an end with more numbers past it a number shows whole, in cells: the last one in view is dimmed. */
+    private static final float FADE_CELLS = 0.7f;
     /** Nearer than this is there, px. */
     private static final float STILL_PX = 0.5f;
 
@@ -87,9 +87,11 @@ final class PageRowScroll {
         mShort = 0f;
     }
 
-    /** Holds the row with number {@code index} in view. */
-    void show(int index) {
-        hold(around(index));
+    /** Holds the row, standing at {@code fromPx}, with number {@code index} whole in view: one that is leaves it where it stands. */
+    void show(int index, float fromPx) {
+        if (mPitch <= 0f) return;
+        int first = Math.round(fromPx / mPitch);
+        hold(Math.max(index - mShown + 1, Math.min(index, first)) * mPitch);
     }
 
     /** The finger holding it moved it {@code px} on; past an end it stays there. */
@@ -119,6 +121,11 @@ final class PageRowScroll {
     void follow() {
         mHeld = false;
         mBackMs = 0L;
+    }
+
+    /** The fade ({@link #shown}) for numbers in cells {@code cellPx} long. */
+    static float fadePx(float cellPx) {
+        return cellPx * FADE_CELLS;
     }
 
     /**
