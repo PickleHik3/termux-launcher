@@ -150,4 +150,20 @@ public class CommandPaletteBarRoomTest {
         assertEquals("a top row tucked under the status bar changes nothing", 60f,
             CommandPaletteBarRoom.roomTopPx(60f, 40f), 0.001f);
     }
+
+    /** Pong, 12-24: the card stood in the air as the keyboard left, then dropped in one frame. */
+    @Test
+    public void anOpenCardGoesDownWithTheKeyboardItOpenedAheadOf() {
+        CommandPaletteBarRoom.KeysUnder keys = new CommandPaletteBarRoom.KeysUnder();
+        keys.opening();
+        assertEquals("not raised yet", 0f, keys.aheadPx(0f, false, false), 0f);
+        assertEquals("opens for where the keyboard ends", 600f, keys.aheadPx(600f, true, false), 0f);
+        assertEquals("open before the keyboard is up", 200f, keys.aheadPx(200f, true, true), 0f);
+        assertEquals(0f, keys.aheadPx(0f, true, true), 0f);
+        assertEquals("the keyboard leaves: with it", 0f, keys.aheadPx(200f, true, true), 0f);
+
+        keys.opening();
+        assertEquals("opened with no keyboard", 0f, keys.aheadPx(600f, false, true), 0f);
+        assertEquals("one raised later is stood on as it comes", 0f, keys.aheadPx(300f, true, true), 0f);
+    }
 }

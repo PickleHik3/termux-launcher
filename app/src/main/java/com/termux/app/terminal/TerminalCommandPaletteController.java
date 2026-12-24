@@ -558,6 +558,7 @@ public final class TerminalCommandPaletteController
         mCaptureConflict = null;
         mFocus = 0;
         mOpen = true;
+        mKeysUnder.opening();
         startGlance();
         mPickQuery = null;
         mPickKey = null;
@@ -970,16 +971,32 @@ public final class TerminalCommandPaletteController
         }
     }
 
-    /** Stands the card's glass view on {@link #mCardGlassBounds}; laid out only when they moved. */
+    /**
+     * Stands the card's glass view on {@link #mCardGlassBounds}: laid out for a new size, only moved
+     * for a new place. The Dock rides the keyboard after the frame's layout, so a glass laid out for
+     * each place came a frame late and left the card's last row bare (pong, 12-24).
+     */
     private void placeCardGlass() {
         View view = mCardGlassView;
         if (view == null) return;
+        int left = Math.round(mCardGlassBounds.left);
+        int top = Math.round(mCardGlassBounds.top);
+        int width = Math.max(1, Math.round(mCardGlassBounds.width()));
+        int height = Math.max(1, Math.round(mCardGlassBounds.height()));
+        if (view.getWidth() == width && view.getHeight() == height && !view.isLayoutRequested()) {
+            view.setTranslationX(left - view.getLeft());
+            view.setTranslationY(top - view.getTop());
+            // It shows what is behind where it stands now.
+            view.invalidate();
+            return;
+        }
         android.widget.FrameLayout.LayoutParams params =
             (android.widget.FrameLayout.LayoutParams) view.getLayoutParams();
-        params.leftMargin = Math.round(mCardGlassBounds.left);
-        params.topMargin = Math.round(mCardGlassBounds.top);
-        params.width = Math.max(1, Math.round(mCardGlassBounds.width()));
-        params.height = Math.max(1, Math.round(mCardGlassBounds.height()));
+        // Beside where it was moved to: put back to 0 now, it would jump until the layout has run.
+        params.leftMargin = left - Math.round(view.getTranslationX());
+        params.topMargin = top - Math.round(view.getTranslationY());
+        params.width = width;
+        params.height = height;
         view.setLayoutParams(params);
     }
 
@@ -989,6 +1006,8 @@ public final class TerminalCommandPaletteController
         if (view == null || view.getVisibility() == View.GONE) return;
         view.setBackground(null);
         view.setVisibility(View.GONE);
+        view.setTranslationX(0f);
+        view.setTranslationY(0f);
         mCardGlassBounds.setEmpty();
         if (mCardGlassSource != null) mCardGlassSource.releaseCardGlass(view);
     }
@@ -1092,6 +1111,9 @@ public final class TerminalCommandPaletteController
         return Float.isNaN(mBarRoomTop) ? Float.MAX_VALUE : Math.max(0f, mAnchorY - mBarRoomTop);
     }
 
+    /** Whether the keys are read as they settle or as they are drawn. */
+    @NonNull private final CommandPaletteBarRoom.KeysUnder mKeysUnder = new CommandPaletteBarRoom.KeysUnder();
+
     /**
      * What the bar's placement was last read from ({@link #readBarRoom}): the room's top and
      * bottom, the bar's left, top and right, the keys' top and the place's rows' top, in host
@@ -1120,13 +1142,14 @@ public final class TerminalCommandPaletteController
         float keysTop = Float.NaN;
         // With no bar shown the dock stands over the page's foot: the glass stays above it too.
         boolean noBar = Float.isNaN(barTop);
-        // The keys are read where the stack settles (the Home gesture raises the keyboard and the
-        // palette is placed while it still slides in).
+        // While the card opens the keys are read where the stack settles (the Home gesture raises
+        // the keyboard and the palette is placed while it still slides in).
         View stack = mPaletteHost.findView(R.id.accessory_stack_container);
         com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard keyboardNow =
             mPaletteHost.inAppKeyboard();
-        float stackTravel = stack == null ? 0f : mPaletteHost.stackKeyboardTravelPx();
         boolean keyboardUp = keyboardNow != null && keyboardNow.isVisible();
+        float stackTravel = stack == null ? 0f : mKeysUnder.aheadPx(mPaletteHost.stackKeyboardTravelPx(),
+            keyboardUp, mOpen && Math.abs(mProgress.value - 1f) < 0.002f);
         for (int id : BAR_ROOM_KEYS) {
             if (id == R.id.accessory_stack_container && !noBar) continue;
             View keys = mPaletteHost.findView(id);
@@ -1208,10 +1231,12 @@ public final class TerminalCommandPaletteController
 
     /**
      * The control bar moved (laid out again, or riding the stack): an open palette from the bar
-     * checks where it stands once the window's pass is over ({@link #checkPlaceFromBar}).
+     * checks where it stands once the window's pass is over ({@link #checkPlaceFromBar}). Riding a
+     * keyboard the open card stands on, it is moved on the same frame: nothing is being laid out.
      */
     public void onBarMoved() {
-        askPlaceCheck();
+        if (mOpen && mView != null && mKeysUnder.followed() && !mHost.isInLayout()) checkPlaceFromBar();
+        else askPlaceCheck();
     }
 
     /** Books {@link #checkPlaceFromBar} after this pass, once, while the palette from the bar is open. */

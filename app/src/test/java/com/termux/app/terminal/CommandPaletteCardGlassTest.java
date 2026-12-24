@@ -1,6 +1,7 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -133,6 +134,37 @@ public class CommandPaletteCardGlassTest {
         }
         assertEquals(View.INVISIBLE, f.glass.getVisibility());
         assertTrue("faint when it goes: " + alpha, alpha < 0.15f);
+    }
+
+    /**
+     * The Dock rides down with the keyboard under an open card, told as each frame is about to be
+     * drawn: the card's glass is where the card is on that frame, with no layout to wait for.
+     */
+    @Test
+    public void theGlassGoesDownWithTheCardOnTheSameFrame() {
+        Fixture f = new Fixture();
+        f.trmx.material = new CommandPaletteTrmxHost.Material(0xFF202020, 20, 0, 26f);
+        View stack = new View(f.host.context());
+        stack.setId(R.id.accessory_stack_container);
+        ((FrameLayout) f.host.viewRoot).addView(stack, new FrameLayout.LayoutParams(0, 0));
+        f.trmx.bar.offset(0, -200);
+        f.palette.toggle();
+        long t = 1_000_000_000L;
+        for (int i = 0; i < 90; i++) f.palette.doFrame(t += 11_000_000L);
+        // The keyboard has come to its rest: from here the card goes where the Dock goes.
+        f.palette.onBarMoved();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        android.graphics.RectF card = ReflectionHelpers.getField(f.palette, "mFrame");
+        float bottom = card.bottom;
+        int height = f.cardGlass.getHeight();
+        assertEquals("over the Dock", Math.round(card.height()), height);
+        for (int step = 1; step <= 3; step++) {
+            f.trmx.bar.offset(0, 40);
+            f.palette.onBarMoved();
+            assertEquals("the card goes with the Dock", bottom + 40f * step, card.bottom, 0.5f);
+            assertEquals("and its glass with it", card.bottom, f.cardGlass.getY() + height, 1f);
+            assertFalse("without a layout", f.cardGlass.isLayoutRequested());
+        }
     }
 
     /** A host with a bar on screen and a glass to give, recording what it lets go. */
