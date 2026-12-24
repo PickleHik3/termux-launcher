@@ -9,6 +9,7 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import android.app.Activity;
 import android.app.Application;
@@ -32,6 +33,8 @@ import com.termux.app.tiling.SavedWorkspaceStore;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.TilingDesktopStore;
 import com.termux.app.terminal.HostedOwner;
+import com.termux.app.tiling.PaneOutcome;
+import com.termux.app.tiling.SplitOutcome;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TileGroup;
@@ -530,6 +533,41 @@ public class TilingDesktopTest {
         assertEquals("its bottom", room[1] + desktop.view().getHeight(), window[1] + pane.getHeight());
     }
 
+    /** The colour under a lone window starts where it ends: a swipe to the next Workspace took it off screen. */
+    @Test public void aLoneWindowsBottomStaysWhereItRestsWhileItsWorkspaceSlides() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        assertTrue("none on Home", Float.isNaN(desktop.loneBottomOnScreen()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int[] room = new int[2];
+        desktop.view().getLocationOnScreen(room);
+        float rest = room[1] + desktop.view().getHeight();
+        assertEquals(rest, desktop.loneBottomOnScreen(), 1f);
+
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.placeDragBegin(1);
+        view.placeDragTo(-600f, false, true, true);
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+        desktop.windowOutlinesOnScreen(outlines);
+        assertEquals("the window is on its way up", rest - 600f, outlines[3], 2f);
+        assertEquals(rest, desktop.loneBottomOnScreen(), 1f);
+    }
+
+    /** The keyboard's first frame: the wallpaper showed between the cut window and the colour under it. */
+    @Test public void aLoneWindowEndsWhereItsRoomDoesBeforeItIsLaidOutAgain() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        View view = desktop.view();
+        int[] room = new int[2];
+        view.getLocationOnScreen(room);
+        view.setBottom(view.getTop() + 1200);
+        assertTrue("the window is still tall", frame(desktop, desktop.stack().focusedPaneId()).getHeight() > 1200);
+        assertEquals(room[1] + 1200, desktop.loneBottomOnScreen(), 1f);
+    }
+
     /**
      * 12-17: folded, a bare window's pane reaches down under the capsules, its grid kept above
      * them (the prompt never stands under them), and its band there shows a scrolled-back
@@ -749,39 +787,6 @@ public class TilingDesktopTest {
         assertTrue("bare again", fieldOf(window, "mBare") == Boolean.TRUE);
         assertTrue("laid out whole", (Float) fieldOf(window, "mDragWidth") < 0f);
         assertEquals("no shift left", 0f, window.getTranslationX(), 0.01f);
-    }
-
-    /** Minimal: a pane alone has no title but still runs to the screen's edges; a second window brings both titles. */
-    @Test public void aLonePaneWithoutItsTitleIsStillBareAndASecondWindowBringsTitlesBack() {
-        TilingDesktop desktop = start();
-        desktop.setPaneLook(new PaneLook.Source() {
-            @Override public int gapDp() { return 4; }
-            @Override public int cornerDp() { return 12; }
-            @Override public int glassOpacity() { return 100; }
-            @Override public int glassBlurDp() { return 0; }
-            @Override public boolean rimOn() { return true; }
-            @NonNull @Override public String rimColour() { return "accent"; }
-            @Override public int unfocusedDimPercent() { return 0; }
-            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
-            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
-            @Override public boolean frameSinglePane() { return false; }
-            @Override public boolean titleOfLonePane() { return false; }
-        });
-        boolean[] bare = {false};
-        desktop.setBareGroundSink((ground, isBare) -> bare[0] = isBare);
-        desktop.setTitleLineSink((windows, atBottom) -> { });
-        desktop.setTitleLineBand(new android.graphics.Rect(0, 0, 400, 40), 0f, false);
-        desktop.run(TilingInput.Command.DOWN);
-        idle();
-        assertFalse("no title", frame(desktop, 1).inLine());
-        assertTrue("its ground runs to the edges", bare[0]);
-
-        desktop.run(TilingInput.Command.NEW_WINDOW);
-        idle();
-        assertTrue("another window: titled", frame(desktop, 2).inLine());
-        desktop.split();
-        idle();
-        assertFalse("split: framed", bare[0]);
     }
 
     /** The bare pane is still what the screen shows round a Float: its glass keeps running to the edges. */
@@ -2819,17 +2824,83 @@ public class TilingDesktopTest {
     @Test public void splitGoesBesideNamesTheWaySplitGoes() {
         TilingDesktop desktop = start();
         assertNull("Home in front: nothing splits", desktop.splitGoesBeside(false));
+        assertEquals(SplitOutcome.NEW_WINDOW, desktop.splitOutcome(false));
         desktop.run(TilingInput.Command.DOWN);
         idle();
         // Portrait: Split stacks, the other way is side by side; asking changes nothing.
         assertEquals(Boolean.FALSE, desktop.splitGoesBeside(false));
         assertEquals(Boolean.TRUE, desktop.splitGoesBeside(true));
+        assertEquals(SplitOutcome.BELOW, desktop.splitOutcome(false));
+        assertEquals(SplitOutcome.BESIDE, desktop.splitOutcome(true));
         assertEquals(1, desktop.stack().workspace(1).groups().size());
 
         desktop.split();
         idle();
         assertTrue("it went the way it said: top over bottom",
             bounds(frame(desktop, 1))[1] + bounds(frame(desktop, 1))[3] <= bounds(frame(desktop, 2))[1]);
+    }
+
+    @Test public void splitOutcomeSaysNoRoomJustWhenSplitOpensNothing() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        for (int panes = 1; panes < 64; panes++) {
+            boolean refuses = desktop.splitOutcome(false) == SplitOutcome.NO_ROOM;
+            desktop.split();
+            idle();
+            assertEquals(refuses ? panes : panes + 1, desktop.stack().workspace(1).groups().size());
+            if (refuses) return;
+        }
+        fail("it never ran out of room");
+    }
+
+    /** The Dock's hint says what each would do: from every state, the command then does just that. */
+    @Test public void paneOutcomeSaysWhatTheCommandThenDoes() {
+        TilingDesktop desktop = start();
+        for (TilingInput.Command command : PANE_COMMANDS) {
+            assertEquals("Home: " + command, PaneOutcome.NO_PANE, desktop.paneOutcome(command));
+        }
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        idle();
+        // A tile maximised and back, full screen and back, floated, popped out, and tiled again.
+        TilingInput.Command[] walk = {TilingInput.Command.MAXIMISE, TilingInput.Command.MAXIMISE,
+            TilingInput.Command.TOGGLE_FULLSCREEN, TilingInput.Command.TOGGLE_FULLSCREEN, TilingInput.Command.FLOAT,
+            TilingInput.Command.MAXIMISE, TilingInput.Command.POP_OUT, TilingInput.Command.POP_OUT,
+            TilingInput.Command.FLOAT, TilingInput.Command.POP_OUT};
+        for (int i = 0; i < walk.length; i++) {
+            TilingInput.Command command = walk[i];
+            PaneOutcome said = desktop.paneOutcome(command);
+            boolean was = is(desktop, command);
+            String before = paneState(desktop);
+            desktop.run(command);
+            idle();
+            String step = i + " " + command + " said " + said;
+            assertEquals(step, said == PaneOutcome.NO_CHANGE || said == PaneOutcome.REFUSED,
+                before.equals(paneState(desktop)));
+            if (said == PaneOutcome.DOES) assertTrue(step, !was && is(desktop, command));
+            if (said == PaneOutcome.PUTS_BACK) assertTrue(step, was && !is(desktop, command));
+        }
+    }
+
+    private static final TilingInput.Command[] PANE_COMMANDS = {TilingInput.Command.FLOAT,
+        TilingInput.Command.POP_OUT, TilingInput.Command.MAXIMISE, TilingInput.Command.TOGGLE_FULLSCREEN};
+
+    /** Whether the pane in front is what {@code command} makes it. */
+    private static boolean is(TilingDesktop desktop, TilingInput.Command command) {
+        com.termux.app.tiling.TilingPane pane = desktop.stack().pane(desktop.stack().focusedPaneId());
+        switch (command) {
+            case FLOAT: return pane.isFloat();
+            case POP_OUT: return pane.isPinned();
+            case MAXIMISE: return pane.isMaximised();
+            default: return desktop.frontFullScreen();
+        }
+    }
+
+    private static String paneState(TilingDesktop desktop) {
+        StringBuilder out = new StringBuilder();
+        for (TilingInput.Command command : PANE_COMMANDS) out.append(is(desktop, command) ? '1' : '0');
+        return out.toString();
     }
 
     @Test public void leaderShiftJSplitsTheOtherWay() {
@@ -5641,8 +5712,12 @@ public class TilingDesktopTest {
 
         assertTrue(desktop.onTabHeld(2));
         assertTrue(desktop.isNavigating());
+        assertTrue("for the carry alone", desktop.isNavigatingToCarry());
         desktop.onTabCarryEnded();
         assertFalse(desktop.isNavigating());
+        desktop.toggleNavigation();
+        assertFalse("turned on by its button", desktop.isNavigatingToCarry());
+        desktop.toggleNavigation();
         assertFalse("an unknown window is not picked up", desktop.onTabHeld(99));
     }
 

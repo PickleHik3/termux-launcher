@@ -44,7 +44,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Frame a single Display | `windows.frame_single_display` | false, true | false | Show the border and title bar when a window holds one Linux app or the Display. |
 | Rim | `windows.rim` | false, true | true | A line round the window that has the keys. |
 | Border colour | `windows.rim_colour` | primary, secondary, tertiary | primary | The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode. |
-| Dim other windows | `windows.unfocused_dim` | 0 to 60 | 0 | How much the windows you are not typing in are darkened, in percent. |
+| Dim other panes | `windows.unfocused_dim` | 0 to 60 | 0 | How much the panes you are not typing in are darkened, in percent. |
 | Fold panes into tabs | `windows.keyboard` | false, true | false | Shows one pane at a time, full size, with the others as pills above the Dock. |
 | Workspaces | `workspaces.place` | below, beside | below | Whether Workspaces stand below Home's pages, or beside them on one sideways row. |
 | Allow vibration | `system.vibration` | false, true | true | Lets the launcher and its keyboard vibrate. Off silences both. |

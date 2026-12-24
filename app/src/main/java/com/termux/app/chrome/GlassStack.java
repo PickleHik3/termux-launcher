@@ -373,6 +373,7 @@ public final class GlassStack {
             backdrop.setRefraction(spec.look, density, spec.cornerRadiusPx, spec.seams);
             programEdge = probe.drawsEdge(backdrop);
             layers.add(backdrop);
+            backdrop.setGround(null);
             // The page's ground over the frame and under the tint (#283), drawn where the stack's
             // view stands; the frame covers the ground strip otherwise.
             if (spec.ground) {
@@ -384,6 +385,7 @@ public final class GlassStack {
                 // only, where the frame already holds the window's picture.
                 ground.setFrameBends(programEdge ? spec.frameBlurDp() : -1);
                 ground.setChrome(spec.chromeGround);
+                backdrop.setGround(ground);
                 layers.add(ground);
             }
         }

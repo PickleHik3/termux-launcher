@@ -15,11 +15,6 @@ A **Look** is the glass every surface wears: the Dock, the keyboard, windows, sh
 widgets. On edit mode's Global card, swipe through the Looks one at a time, full size on the live
 desktop:
 
-- **Minimal**: opaque, with less around the terminal. Away from Home the Dock and the top row leave out
-  the readings, the pinned apps and the letters, and a single terminal has no frame, title or window
-  marks. The place chip, Search, the keyboard and the rest of your buttons stay. Titles and marks come
-  back with a second window, and everything comes back with another Look. Where the screen is wide
-  enough for two windows side by side, a single terminal keeps its frame and title.
 - **Clear**: clear glass with a visible edge.
 - **Frosted**: a blurred face.
 - **Tinted**: glass mixed with the accent colour.
@@ -58,8 +53,8 @@ Why glass works this way: [ADR 0033](../adr/0033-glass-is-a-physical-material.md
 <!-- asked: how do I give the dock its own blur | my dock keeps following the global look | set dock blur only -->
 
 The Dock, the keyboard and windows may each hold their own **Opacity** and **Blur** instead of
-following Global; set them on that thing's card in edit mode. A hollow ring by the row means it
-follows Global, a filled dot that the value is its own; tap the dot for **Follow Global**. Sheets,
+following Global; set them on that thing's card in edit mode. A link by the row means it follows
+Global, a broken link that the value is its own; tap the broken link for **Follow Global**. Sheets,
 menus and Home widgets always wear the Look.
 
 **Wallpaper tint**, on the Workspace card, shades the wallpaper between and around windows only.
@@ -104,7 +99,7 @@ Fonts are on [Terminal fonts](Terminal_Fonts.md).
 <!-- asked: terminal effects make the text blurry | make the scanlines weaker | make the CRT screen flat | where did the CRT effect go -->
 
 On the Workspace card's **Look** tab, under the panes' own glass (**Opacity**, **Blur**,
-**Border colour**, **Wallpaper tint** and **Dim other windows**). Each effect is shown on a small
+**Border colour**, **Wallpaper tint** and **Dim other panes**). Each effect is shown on a small
 terminal; tap one to use it.
 
 - **Screen effect**: **None**, **CRT**, **CRT (green)**, **CRT (amber)**, **CRT (Material colours)**,
@@ -122,10 +117,9 @@ A terminal or Linux app alone in its window fills the screen with no border or t
 it both, turn on, on the Workspace card:
 
 - **Frame a single terminal**, on the **Shape** tab, for terminals;
-- **Frame a single Display**, on the **Display** tab, for Linux apps and the X11 Display.
+- **Frame a single Display**, on the same tab, for Linux apps and the X11 Display.
 
-The **Minimal** Look leaves a single window without a border either way, and a Linux app in the
-Display place always has one.
+A Linux app in the Display place always has them.
 
 ## Icon pack
 <!-- asked: how do I install a new icon pack | all my icons turned grey | change icon pack -->

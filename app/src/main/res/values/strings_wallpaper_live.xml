@@ -7,6 +7,8 @@
     <string name="wallpaper_kind_shader">Shader</string>
     <string name="wallpaper_kind_label">Wallpaper kind</string>
     <string name="wallpaper_moving_needs_live_blur">Moving wallpapers play with Live blur on, in Settings › System › Glass.</string>
+    <string name="wallpaper_live_blur_why">Moving wallpapers play only while this is on.</string>
+    <string name="wallpaper_live_blur_off">Off</string>
 
     <string name="shader_gallery_heading">Gallery</string>
     <string name="shader_gallery_offline">The gallery can\'t be reached right now</string>

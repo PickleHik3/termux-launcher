@@ -2976,10 +2976,10 @@
     <string name="help_topic_appearance_title">Режим правки</string>
     <string name="help_topic_appearance_summary">Режим правки меняет вид лаунчера прямо на экране.</string>
     <string name="help_topic_appearance_action">Удерживайте пустое место на главном экране, нажмите «Изменить», затем то, что хотите поменять.</string>
-    <string name="help_topic_appearance_step1">На карточке «Общее» выберите «Простой», «Чистый», «Матовый», «Цветной», «Плотный», «Призма» или «Своё».</string>
+    <string name="help_topic_appearance_step1">На карточке «Общее» выберите «Чистый», «Матовый», «Цветной», «Плотный», «Призма» или «Своё».</string>
     <string name="help_topic_appearance_step2">Под каждым Look есть «Непрозрачность», «Размытие» и «Оттенок».</string>
     <string name="help_topic_appearance_back">«Отменить» убирает одно изменение, «Откатить» — все, а «Готово» их сохраняет.</string>
-    <string name="help_topic_appearance_aliases">режим правки, изменить, оформление, внешний вид, look, простой, минимальный, прозрачный, матовый, тонированный, сплошной, призма, своё, стекло, размытие, цвета, редактор, настроить</string>
+    <string name="help_topic_appearance_aliases">режим правки, изменить, оформление, внешний вид, look, прозрачный, матовый, тонированный, сплошной, призма, своё, стекло, размытие, цвета, редактор, настроить</string>
     <string name="help_topic_themes_title">Цвета, шрифты и обои</string>
     <string name="help_topic_themes_summary">Подберите цвета, обои и шрифты лаунчера под себя.</string>
     <string name="help_topic_themes_action">Цвета, обои и значки — в режиме правки; шрифты терминала — в разделе «Настройки», «Workspace», «Шрифты терминала».</string>
@@ -3118,7 +3118,7 @@
     <string name="help_term_keyboard_swipe_title">Ручка клавиатуры</string>
     <string name="help_term_keyboard_swipe_definition">Нажмите или потяните ручку над клавиатурой, чтобы убрать её; потяните вверх выглядывающий край, чтобы вернуть.</string>
     <string name="help_term_look_title">Look</string>
-    <string name="help_term_look_definition">Как выглядит стекло: «Простой», «Чистый», «Матовый», «Цветной», «Плотный», «Призма» или «Своё».</string>
+    <string name="help_term_look_definition">Как выглядит стекло: «Чистый», «Матовый», «Цветной», «Плотный», «Призма» или «Своё».</string>
     <string name="help_term_style_title">Закреплённый или плавающий</string>
     <string name="help_term_style_definition">Закреплённый Dock прижат к бокам и низу экрана; плавающий — карточка с отступом вокруг.</string>
     <string name="help_term_dictation_title">Диктовка</string>

@@ -156,6 +156,16 @@ On pong (2026-12-17 spike): about 120 presents/s with no skipped frame, four buf
 Workspace switch. A host-created child of a launcher `SurfaceView`'s surface works across
 processes (`ASurfaceControl_createFromWindow`).
 
+## The keyboard's colours over a window
+
+The launcher's keyboard takes its colours from the Linux window it types into (the developer,
+2026-12-23), and on Wayland Display only. The launcher cannot read the window itself: on its own
+layer its `TextureView` holds an old picture. So the host draws the window small (64 px on its
+longer side) and hands the pixels over (`ILinuxWindows.followPicture`): one picture as a window
+takes the focus, then, while the keyboard is up, one after a change, once the window drew nothing
+more for 0.4 s (XFCE shows a black frame as it resizes), at most one a second and only when it
+differs. With the keyboard down or the window still, nothing is read.
+
 ## Set up Linux apps: display and graphics check
 
 The guide's Install step shows Wayland Display (recommended; shown as chosen until a choice is stored,

@@ -2941,10 +2941,10 @@
     <string name="help_topic_appearance_title">Modo de edición</string>
     <string name="help_topic_appearance_summary">El modo de edición cambia el aspecto del launcher sobre la propia pantalla.</string>
     <string name="help_topic_appearance_action">Mantén pulsado un hueco de Inicio, toca Editar y luego toca lo que quieras cambiar.</string>
-    <string name="help_topic_appearance_step1">En Global, toca Mínimo, Nítido, Esmerilado, Tintado, Sólido, Prisma o Personalizado.</string>
+    <string name="help_topic_appearance_step1">En Global, toca Nítido, Esmerilado, Tintado, Sólido, Prisma o Personalizado.</string>
     <string name="help_topic_appearance_step2">Opacidad, Desenfoque y Tinte están debajo de cada Look.</string>
     <string name="help_topic_appearance_back">Deshacer quita un cambio, Revertir los quita todos y Listo los conserva.</string>
-    <string name="help_topic_appearance_aliases">modo de edición, editar, apariencia, look, mínimo, nítido, transparente, esmerilado, tintado, sólido, prisma, personalizado, cristal, desenfoque, colores, editor, personalizar</string>
+    <string name="help_topic_appearance_aliases">modo de edición, editar, apariencia, look, nítido, transparente, esmerilado, tintado, sólido, prisma, personalizado, cristal, desenfoque, colores, editor, personalizar</string>
     <string name="help_topic_themes_title">Colores, fuentes y fondo de pantalla</string>
     <string name="help_topic_themes_summary">Haz tuyos los colores, el fondo de pantalla y las fuentes del launcher.</string>
     <string name="help_topic_themes_action">Los colores, el fondo y los iconos están en el modo de edición; las fuentes de la terminal, en Ajustes, Workspace, Fuentes de la terminal.</string>
@@ -3083,7 +3083,7 @@
     <string name="help_term_keyboard_swipe_title">Tirador del teclado</string>
     <string name="help_term_keyboard_swipe_definition">Toca o arrastra el tirador de arriba del teclado para guardarlo; tira del borde que asoma para recuperarlo.</string>
     <string name="help_term_look_title">Look</string>
-    <string name="help_term_look_definition">El aspecto del cristal: Mínimo, Nítido, Esmerilado, Tintado, Sólido, Prisma o tu propio Personalizado.</string>
+    <string name="help_term_look_definition">El aspecto del cristal: Nítido, Esmerilado, Tintado, Sólido, Prisma o tu propio Personalizado.</string>
     <string name="help_term_style_title">Acoplado o flotante</string>
     <string name="help_term_style_definition">Acoplado lleva el Dock hasta los lados y el borde inferior; Flotante lo convierte en una tarjeta con aire alrededor.</string>
     <string name="help_term_dictation_title">Dictado</string>

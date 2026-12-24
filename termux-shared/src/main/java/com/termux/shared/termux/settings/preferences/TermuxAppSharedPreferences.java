@@ -1481,6 +1481,19 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             done == null || done.isEmpty() ? null : done, false);
     }
 
+    /** The Dock buttons' cues already shown, as stored; null when none ({@code KEY_TRMX_DOCK_CUES_SHOWN}). */
+    @Nullable
+    public String getTrmxDockCuesShown() {
+        return SharedPreferenceUtils.getString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CUES_SHOWN, null, true);
+    }
+
+    /** Stores the Dock buttons' cues shown; null brings them all back. */
+    public void setTrmxDockCuesShown(@Nullable String shown) {
+        SharedPreferenceUtils.setString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CUES_SHOWN, shown, false);
+    }
+
     /** Remembers the reading the slot shows ({@link #getTrmxBarReadingKind}). */
     public void setTrmxBarReadingKind(@NonNull String kind) {
         SharedPreferenceUtils.setString(mSharedPreferences,

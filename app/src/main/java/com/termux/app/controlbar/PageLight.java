@@ -17,6 +17,9 @@ final class PageLight {
     static final double GREY_CHROMA = 8d;
     static final double TONE_DARK = 84d;
     static final double TONE_LIGHT = 48d;
+    /** The darkest accent that reads on a dark bar, and the lightest on a light one. */
+    static final double READS_ON_DARK = 60d;
+    static final double READS_ON_LIGHT = 55d;
 
     private PageLight() {
     }
@@ -28,5 +31,16 @@ final class PageLight {
         double chroma = source.getChroma() < GREY_CHROMA ? source.getChroma()
             : Math.max(CHROMA_MIN, source.getChroma());
         return Hct.from(source.getHue(), chroma, dark ? TONE_DARK : TONE_LIGHT).toInt();
+    }
+
+    /**
+     * What a lit tool or key is drawn in: {@code accent} where it reads, else the light. The bar's
+     * ink follows what lies under its glass and the accent the theme, so a light theme's accent
+     * can stand on a dark bar.
+     */
+    @ColorInt
+    static int legible(@ColorInt int accent, boolean dark) {
+        double tone = Hct.fromInt(accent).getTone();
+        return (dark ? tone >= READS_ON_DARK : tone <= READS_ON_LIGHT) ? accent : of(accent, dark);
     }
 }

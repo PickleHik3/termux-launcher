@@ -15,13 +15,33 @@
     <!-- Said over a modifier key that now stays on; %1$s is Ctrl, Alt, Shift or Fn. -->
     <string name="dock_hint_locked">%1$s stays on</string>
     <string name="dock_hint_tool_keyboard">Shows or hides the keyboard.</string>
-    <string name="dock_hint_tool_split">Opens a new window beside this one.</string>
     <string name="dock_hint_tool_new_terminal">Opens a new terminal.</string>
     <string name="dock_hint_tool_window_menu">Shows what you can do with the window in front.</string>
     <string name="dock_hint_tool_trackpad">Turns the screen into a trackpad with a mouse pointer.</string>
     <string name="dock_hint_tool_navigation">Drag to move around your windows. Flick the button to go to the next one.</string>
     <string name="dock_hint_tool_search">Finds apps, windows and actions. Slide up to pick an app by its first letter.</string>
     <string name="dock_hint_tool_drawer">Shows all your apps.</string>
+    <!-- Split pane, by the way it would go now; the last one while there is no room for either half. -->
+    <string name="dock_hint_split_beside">Opens a new terminal beside this pane.</string>
+    <string name="dock_hint_split_below">Opens a new terminal below this pane.</string>
+    <string name="dock_hint_split_no_room">This pane is too small to split.</string>
+    <string name="dock_hint_new_window">Opens a new terminal in a window of its own.</string>
+    <!-- Fit panes and Auto tile are switches: the line says what they do while on. -->
+    <string name="dock_hint_fit">Keeps every pane inside the window when you resize one.</string>
+    <string name="dock_hint_auto_tile">Opens new panes in this window while there is room.</string>
+    <string name="dock_hint_float">Lifts the pane out of the layout, to move and size as you like.</string>
+    <string name="dock_hint_pop_out">Floats the pane and keeps it in view on every Workspace.</string>
+    <string name="dock_hint_maximise">Fills the window with this pane.</string>
+    <string name="dock_hint_full_screen">Fills the screen with this pane and puts the Dock away.</string>
+    <!-- The same four buttons when the pane in front is that already, or cannot be. -->
+    <string name="dock_hint_float_back">Puts the pane back in the layout.</string>
+    <string name="dock_hint_popped_out_already">This pane is already on every Workspace.</string>
+    <string name="dock_hint_cannot_float">This pane cannot float.</string>
+    <string name="dock_hint_maximise_back">Puts the pane back to its own size.</string>
+    <string name="dock_hint_full_screen_back">Leaves full screen.</string>
+    <string name="dock_hint_maximise_floating">A floating pane cannot be maximised.</string>
+    <!-- A button on the hint's card: plays its moving picture once more. -->
+    <string name="dock_hint_replay">Play again</string>
     <!-- Keys named in a hint, where the button itself shows a symbol or a short form. -->
     <string name="dock_key_left">Left arrow</string>
     <string name="dock_key_right">Right arrow</string>

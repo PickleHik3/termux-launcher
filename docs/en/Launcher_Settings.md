@@ -108,7 +108,7 @@ assistant**. See [On-device AI](On_Device_AI.md).
   and **Changed settings**.
 - **Setup progress** shows what is still being set up, and **Run setup again** asks the first
   launch's questions over.
-- **Tips** brings back the hint cards on Home.
+- **Tips** brings back the hint cards on Home and the pictures on the Dock's buttons.
 - **Restart launcher**, under **Diagnostics**, reloads the launcher's screens; terminal sessions keep
   running.
 

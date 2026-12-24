@@ -14,6 +14,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 
 import com.termux.app.window.WindowLayer;
+import com.termux.app.window.WindowLayers;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -77,6 +78,19 @@ public class WidgetPickerSheetsLayerTest {
         View frame = pickerFrame();
         assertEquals(PANE_TOP, frame.getPaddingTop());
         assertEquals(HEIGHT, frame.getBottom());
+    }
+
+    /** The layer's count hides the Workspace Trackpad's pointer, so a closed card must not be in it. */
+    @Test public void theCardCountsAsUpOnlyWhileItIsOpen() {
+        pickerFrame();
+        assertEquals("closed, its frame stays in the layer and shows nothing", 0, WindowLayers.showing(sheets));
+        pane.picker().open();
+        assertEquals(1, WindowLayers.showing(sheets));
+        pane.picker().closeImmediate();
+        assertEquals(0, WindowLayers.showing(sheets));
+        // A view that draws itself has no children to go by.
+        sheets.addView(new View(activity));
+        assertEquals(1, WindowLayers.showing(sheets));
     }
 
     /** A window that comes again (the activity made anew) gets the card in its own sheets layer. */

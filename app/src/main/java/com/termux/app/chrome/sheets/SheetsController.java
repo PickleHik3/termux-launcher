@@ -109,6 +109,11 @@ public final class SheetsController {
         /** The wallpaper door a row may open, made ready on arm and let go when the sheet is gone. */
         void prepareWallpaperDoor();
         void releasePreparedWallpaper();
+        /**
+         * An actions sheet has come up or has gone. It stays in its layer and only hides, so whoever
+         * asks what is up there hears it here.
+         */
+        void onActionsSheetChanged();
         /** Facts the terminal's rows are chosen by. */
         boolean shouldUseWallpaperPassthroughMode();
         boolean isTerminalStylingAvailable();
@@ -881,6 +886,7 @@ public final class SheetsController {
                     }
                     @Override public void onSheetGone() {
                         mHost.releasePreparedWallpaper();
+                        mHost.onActionsSheetChanged();
                     }
                 });
             mTerminalActionsSheet.setBottomBandPx(mBottomBandPx);
@@ -896,6 +902,7 @@ public final class SheetsController {
                 currentSession.getPid()),
             row -> mHost.handleTerminalAction(
                 (com.termux.app.launcher.home.TerminalActionsSheet.Action) row.token));
+        mHost.onActionsSheetChanged();
         return true;
     }
 
@@ -917,6 +924,7 @@ public final class SheetsController {
                     }
                     @Override public void onSheetGone() {
                         mHost.releasePreparedWallpaper();
+                        mHost.onActionsSheetChanged();
                     }
                     @Override public void onLayoutLockChanged(boolean locked) {
                         com.termux.app.launcher.home.HomeSettings.setLayoutLocked(
@@ -941,6 +949,7 @@ public final class SheetsController {
         mHomeActionsSheet.open(locked -> com.termux.app.launcher.home.HomeActionsSheetPolicy.itemsFor(
                 defaultHome, hasPages, pageEmpty, pageCount, locked),
             com.termux.app.launcher.home.HomeSettings.isLayoutLocked(activity));
+        mHost.onActionsSheetChanged();
     }
 
     // ================================================================== the Home palette

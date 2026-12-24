@@ -1,6 +1,7 @@
 package juloo.keyboard2;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -87,6 +88,30 @@ public class Keyboard2ViewMeasurementTest
     Config landscapeConfig = new Config(landscape.getResources(), new NoOpHandler());
     assertEquals(44f * density, landscapeConfig.rowHeightPx, 0.001f);
     assertEquals(0.40f, landscapeConfig.maxKeyboardHeightFraction, 0.0001f);
+  }
+
+  @Test
+  public void newColoursReachTheCapsAtTheSizeTheyWereMeasuredAt() throws Exception
+  {
+    Context context = RuntimeEnvironment.getApplication();
+    Config.Builder builder = new Config.Builder(context.getResources(), new NoOpHandler());
+    builder.rowHeightPx = 50f;
+    Keyboard2View view = new Keyboard2View(context, builder.build(), palette());
+    view.setKeyboard(KeyboardData.load_string_exn(
+        "<keyboard bottom_row='false'><row><key c='1'/></row></keyboard>"));
+    view.measure(
+        View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.AT_MOST));
+    view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
+    float radius = view.getKeyCapRadiusPx();
+
+    int teal = 0xFF2C5F72;
+    view.setPaletteColors(new Theme.Palette(teal, teal, teal, teal, teal, teal, teal, teal, teal,
+        teal, teal, false, 0f, 0f, 1f));
+
+    assertEquals(teal, view.getKeyCapColor());
+    assertEquals(radius, view.getKeyCapRadiusPx(), 0f);
+    assertFalse("colours alone ask for no layout", view.isLayoutRequested());
   }
 
   private static Theme.Palette palette()

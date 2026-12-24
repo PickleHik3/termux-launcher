@@ -3026,9 +3026,11 @@ public final class ChromeInk {
     private int dimUnder(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
         // The band's glass blur: around a bare window, a blurrier frost lays none of its tint.
         int blur = groundBlurDp(band);
-        return showsChromeGround(band, mSurfaces.keyboardIsChromeHole(),
-            mSurfaces.dockIsChromeHole())
-            ? mSurfaces.chromeGroundUnder(rootRect, blur) : mSurfaces.groundUnder(rootRect, blur);
+        boolean chrome = showsChromeGround(band, mSurfaces.keyboardIsChromeHole(),
+            mSurfaces.dockIsChromeHole());
+        if (band == GlassBackdropCache.Band.KEYBOARD)
+            return mSurfaces.keyboardGroundUnder(rootRect, blur, chrome);
+        return chrome ? mSurfaces.chromeGroundUnder(rootRect, blur) : mSurfaces.groundUnder(rootRect, blur);
     }
 
     /**

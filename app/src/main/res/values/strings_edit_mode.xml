@@ -75,7 +75,6 @@
     <string name="edit_mode_grain">Grain</string>
     <string name="edit_mode_grain_stop">%1$d</string>
     <string name="edit_mode_look_prism">Prism</string>
-    <string name="edit_mode_look_minimal">Minimal</string>
     <string name="edit_mode_all_settings">All settings</string>
     <string name="edit_mode_readable_glass">Thicker glass behind text</string>
     <string name="edit_mode_android_high_contrast">High contrast text is on in Android settings, so text keeps the most contrast and thicker glass.</string>
@@ -189,7 +188,7 @@
     <string name="edit_mode_rim_field_error">Type a colour code, like #3366FF</string>
     <string name="edit_mode_rim_apply">Apply</string>
     <string name="edit_mode_font_default">Default</string>
-    <string name="edit_mode_gap">Padding</string>
+    <string name="edit_mode_gap">Gap between panes</string>
     <string name="edit_mode_title_bar">Title bar position</string>
     <string name="edit_mode_title_bar_top">Top</string>
     <string name="edit_mode_title_bar_bottom">Bottom</string>
@@ -197,12 +196,12 @@
     <string name="edit_mode_frame_single_terminal">Frame a single terminal</string>
     <string name="edit_mode_frame_single_display">Frame a single Display</string>
     <!-- Under the Workspace card's rows a window of one pane wears none of (rim, tint, dim, corners, padding). -->
-    <string name="edit_mode_split_windows_only">Shows on split windows.</string>
+    <string name="edit_mode_framed_windows_only">Shows on panes with a frame.</string>
     <string name="edit_mode_workspaces_place">Workspaces</string>
     <string name="edit_mode_fold_tabs">Fold panes into tabs</string>
     <string name="edit_mode_workspaces_below">Below Home</string>
     <string name="edit_mode_workspaces_beside">Beside Home</string>
-    <string name="edit_mode_unfocused_dim">Dim other windows</string>
+    <string name="edit_mode_unfocused_dim">Dim other panes</string>
     <string name="edit_mode_font">Font</string>
     <string name="edit_mode_contrast">Contrast</string>
     <string name="edit_mode_cursor_trail">Cursor trail</string>
@@ -233,7 +232,6 @@
     <string name="edit_mode_key_spacing">Key spacing</string>
     <string name="edit_mode_key_corners">Key corners</string>
     <string name="edit_mode_keyboard_form">Form</string>
-    <string name="edit_mode_keyboard_size">Size</string>
     <string name="edit_mode_extra_keys">Extra keys</string>
     <string name="edit_mode_edit_keys">Edit keys</string>
     <string name="edit_mode_keyboard_style">Keyboard style</string>

@@ -214,10 +214,10 @@ public class EditModeStripTest {
     }
 
     /**
-     * Review P3-6, the cards' rule (glyphs, not text): the Keyboard card's Keyboard style is a
-     * glyph button that is the action, named for TalkBack, with no caption line.
+     * The Keyboard card's Keyboard style is a row with a chevron, as every way to another page is,
+     * and all of it takes the tap (2026-12-23).
      */
-    @Test public void theKeyboardCardsStyleLinkIsAGlyphAndTheExtraKeysSwitchIsGone() {
+    @Test public void theKeyboardCardsStyleRowOpensThePageAndTheExtraKeysSwitchIsGone() {
         controller.open(Card.KEYBOARD);
         idle();
         TextView appearance = find(layer, label(com.termux.R.string.edit_mode_tab_appearance));
@@ -225,7 +225,7 @@ public class EditModeStripTest {
         appearance.performClick();
         idle();
         View style = described(layer, label(com.termux.R.string.edit_mode_keyboard_style));
-        assertTrue("Keyboard style is a glyph", style instanceof android.widget.ImageButton);
+        assertTrue("the whole row is the action", style.isClickable() && style.getWidth() > layer.getWidth() * 3 / 4);
         assertNull("no text action", chip("Open"));
         // The strip's switch and its pencil are gone: its keys are Dock buttons now.
         assertNull(described(layer, label(com.termux.R.string.edit_mode_extra_keys)));
@@ -467,8 +467,8 @@ public class EditModeStripTest {
     @Test public void aRowWithNoRegistryIdOffersNothing() {
         controller.open(Card.WINDOWS);
         idle();
-        TextView padding = labelled(layer, "Padding");
-        assertNotNull("the Workspace card has the windows' own Padding row", padding);
+        TextView padding = labelled(layer, "Gap between panes");
+        assertNotNull("the Workspace card has the windows' own Gap row", padding);
         TextView terminal = find(layer, label(com.termux.R.string.edit_mode_tab_text));
         assertNotNull(terminal);
         terminal.performClick();

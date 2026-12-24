@@ -73,11 +73,15 @@ to turn pages.
 <!-- asked: what do the dock buttons do | how do I lock ctrl on the dock | turn off the dock hints | names under the dock icons -->
 
 - **Hold a button** to see what it does. On most buttons the card also opens **Edit Dock**.
+- The card for **Fit panes**, **Auto tile**, **Split pane** and buttons like them has small pictures of
+  what the button does. Tap them, or **Play again**, to watch once more.
 - **Hold Ctrl, Alt, an arrow or another key that can be held**, then slide up onto the card: Ctrl and
   its like stay on until you tap them again, and an arrow repeats until you lift.
 - **Settings → Gestures → Button hints** turns the cards off. Holding a key then holds the key itself,
   as in Termux.
 - A button that switches something is lit while it is on, and says what it did at the top of the screen.
+  The first time you turn on **Fit panes**, **Auto tile**, **Navigation** or **Trackpad**, the button also
+  plays a short picture of what changed. **Settings → System → Tips** brings these back.
 - **Settings → Keyboard & input → Button names** shows a small name under each icon.
 
 ## Moving with the Dock

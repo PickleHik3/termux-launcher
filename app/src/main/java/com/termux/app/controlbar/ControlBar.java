@@ -15,7 +15,6 @@ import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
-import com.termux.app.controlbar.dock.MinimalDock;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -66,10 +65,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         long frontFocusedPaneId();
 
-        /** How many panes the Workspace right after Home holds, whichever place is in front. */
-        default int nextWorkspacePanes() {
-            return 0;
-        }
 
         /** The windows of the Workspace in front, as its miniatures draw them; empty on Home. */
         @NonNull default List<com.termux.app.tiling.Windows.Shape> frontWindows() {
@@ -182,6 +177,27 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** Turns the Workspace in front's Fit panes on or off; false when nothing changed. */
         default boolean setFrontFitPanes(boolean on) {
+            return false;
+        }
+
+        /** Who the Workspace in front is, across renumbering; 0 on Home. */
+        default long frontUid() {
+            return Math.max(0, front().workspaceNumber());
+        }
+
+        /** What Split ({@code otherWay}: Split the other way) would do now. */
+        @NonNull default com.termux.app.tiling.SplitOutcome splitOutcome(boolean otherWay) {
+            return com.termux.app.tiling.SplitOutcome.BESIDE;
+        }
+
+        /** What Float, Pop out, Maximise or Full screen would do now to the pane in front. */
+        @NonNull default com.termux.app.tiling.PaneOutcome paneOutcome(
+            @NonNull com.termux.app.tiling.TilingInput.Command command) {
+            return com.termux.app.tiling.PaneOutcome.DOES;
+        }
+
+        /** Whether navigation mode is on only while a pane is carried by its tab. */
+        default boolean isNavigatingToCarry() {
             return false;
         }
 
@@ -359,7 +375,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             @NonNull @Override public Place front() { return desktop.front(); }
             @NonNull @Override public List<TilingPane> frontPanes() { return desktop.frontPanes(); }
-            @Override public int nextWorkspacePanes() { return desktop.nextWorkspacePanes(); }
             @Nullable @Override public TilingPane frontMainPane() { return desktop.frontMainPane(); }
             @Override public long frontFocusedPaneId() { return desktop.frontFocusedPaneId(); }
             @Nullable @Override public String frontName() { return desktop.frontName(); }
@@ -418,6 +433,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 int number = desktop.front().workspaceNumber();
                 return number >= 1 && desktop.setFitPanes(number, on);
             }
+            @Override public long frontUid() { return desktop.frontUid(); }
+            @NonNull @Override public com.termux.app.tiling.SplitOutcome splitOutcome(boolean otherWay) {
+                return desktop.splitOutcome(otherWay);
+            }
+            @NonNull @Override public com.termux.app.tiling.PaneOutcome paneOutcome(
+                @NonNull com.termux.app.tiling.TilingInput.Command command) {
+                return desktop.paneOutcome(command);
+            }
+            @Override public boolean isNavigatingToCarry() { return desktop.isNavigatingToCarry(); }
             @Override public void saveFront() { saveFront.run(); }
             @Override public boolean isNavigating() { return desktop.isNavigating(); }
             @Override public boolean isTrackpadOn() { return desktop.isTrackpadOn(); }
@@ -752,8 +776,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // An item's room follows the screen's width: a rotation or a fold re-reads which sources its form needs.
         mView.setOnConfiguration(this::syncStatusItems);
         mFolderBar = mView;
-        mFeed = new DockFeed(() -> new DockFeed.Inks(mHost.ink(), mHost.accent()),
-            () -> mTintSource.getAsInt(), this::keysHaveTarget, this::litTools);
+        mTopInkSource = host::ink;
+        mFeed = new DockFeed(() -> new DockFeed.Inks(mHost.ink(), mTopInkSource.getAsInt(), mHost.accent()),
+            () -> new DockFeed.Tints(mTintSource.getAsInt(), mTopTintSource.getAsInt()),
+            this::keysHaveTarget, this::litTools, this::modes);
         mFeed.add(mView);
         // A Linux app's window mark wears the app's own icon, as its pane's tab does.
         mFeed.paneIcons.set(mDesktop::paneIcon);
@@ -1732,21 +1758,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncButtonRows();
     }
 
-    /** Minimal is worn: a Workspace's layouts are drawn as {@link MinimalDock} says. */
-    private boolean mMinimal;
-    /** The Workspace last in front held one pane at most; before one was, the Workspace Home leads to. */
-    private boolean mAlone;
-    /** A Workspace has been in front, so {@link #mAlone} is its own answer. */
-    private boolean mAloneSeen;
-
-    /** Whether the Minimal Look is worn; the layouts themselves stay as they are stored. */
-    public void setMinimal(boolean minimal) {
-        if (mMinimal == minimal) return;
-        mMinimal = minimal;
-        syncButtonRows();
-        syncAzRow();
-    }
-
     /** A keyboard is up (the launcher's or the phone's own), or none is: which rows show. */
     public void setTyping(boolean typing) {
         mView.setTyping(typing);
@@ -2120,14 +2131,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void syncStage() {
         DockLayoutKind kind = mStageKind;
         if (kind == null) return;
-        DockLayout staged = mStagePreview != null ? mStagePreview : storedLayout(kind);
+        DockLayout staged = mStagePreview != null ? mStagePreview : dockLayout(kind);
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME);
         // A steady layout stands keyboard-down: the rows it shows at rest, at their stored indices
         // (the editor's spots name the stored rows, so the miniature is not built from atRest()).
         boolean typing = mStageTyping && (staged == null || !staged.steady());
         DockButtonRows rows = stagedRows(staged, typing, place);
         // The Dock stands still under a carry: a row does not shrink because its tallest item is held.
-        if (mStagePreview != null) rows.takeHeights(stagedRows(storedLayout(kind), typing, place));
+        if (mStagePreview != null) rows.takeHeights(stagedRows(dockLayout(kind), typing, place));
         mView.setStaged(true, stageRows(kind));
         mView.setPinnedLook(staged == null ? PinnedLook.DEFAULT : staged.look());
         syncFrequentApps(false);
@@ -2295,16 +2306,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (kind == mDockKind) mView.setDockPage(sDockPages[kind.ordinal()]);
     }
 
-    /** {@code kind}'s layout as the Dock draws it, or null while there is none to read. */
     @Nullable
-    public DockLayout dockLayout(@NonNull DockLayoutKind kind) {
-        DockLayout stored = storedLayout(kind);
-        return stored == null || !mMinimal || kind == DockLayoutKind.HOME ? stored
-            : MinimalDock.of(stored, mAlone);
-    }
-
-    @Nullable
-    private DockLayout storedLayout(@NonNull DockLayoutKind kind) {
+    private DockLayout dockLayout(@NonNull DockLayoutKind kind) {
         DockLayouts layouts = mDockLayouts;
         try {
             return layouts == null ? null : layouts.of(kind);
@@ -2667,6 +2670,33 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return lit;
     }
 
+    /** The modes the Dock's buttons turn on and off, as the desktop has them now. */
+    @NonNull private DockModes modes() {
+        long place = mDesktop.frontUid();
+        return new DockModes(place, place == 0L ? null : mDesktop.frontFitPanes(),
+            place == 0L ? null : mDesktop.frontAutoTile(), mNavigatingSeen, mTrackpadSeen);
+    }
+
+    /** Where the cues already shown are kept; null: none plays. */
+    @Nullable private DockCue.Store mCueStore;
+
+    /** Lets a mode's button show, the first time, what turning it that way does. */
+    public void setCueStore(@Nullable DockCue.Store store) {
+        mCueStore = store;
+    }
+
+    @Override
+    public boolean onCue(@NonNull DockCue cue) {
+        // A pane carried by its tab turns the mode on for the carry: the button's cue waits for the button's use.
+        if (cue == DockCue.NAVIGATION && mDesktop.isNavigatingToCarry()) return false;
+        return mCueStore != null && cue.take(mCueStore);
+    }
+
+    @Override
+    public boolean joinsBeside() {
+        return mDesktop.splitOutcome(false) != com.termux.app.tiling.SplitOutcome.BELOW;
+    }
+
     /** A Linux app's icon resolved or changed: the window marks wear what the desktop now answers. */
     public void paneIconsChanged() {
         mFeed.each(ControlBarView::paneIconsChanged);
@@ -2695,15 +2725,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mNavigatingSeen = mDesktop.isNavigating();
         mTrackpadSeen = mDesktop.isTrackpadOn();
         mFeed.litTools.refresh();
+        mFeed.modes.refresh();
         ControlBarFront front = front();
         syncPills(front);
-        // On Home the last Workspace's answer stands; before any was in front, the next one's.
-        if (!front.home) {
-            mAlone = front.panes.size() <= 1;
-            mAloneSeen = true;
-        } else if (!mAloneSeen) {
-            mAlone = mDesktop.nextWorkspacePanes() <= 1;
-        }
         ControlBarRows rows = ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
         // Full screen: the pane's menu (with Leave full screen) first, whatever the form keeps.
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);
@@ -2965,7 +2989,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         java.util.Map<DockLayoutKind, List<LauncherAppEntry>> ranked = new java.util.EnumMap<>(DockLayoutKind.class);
         if (mFrequentHost == null) return ranked;
         for (DockLayoutKind kind : DockLayoutKind.values()) {
-            DockLayout layout = storedLayout(kind);
+            DockLayout layout = dockLayout(kind);
             if (layout == null) continue;
             boolean holds = false;
             for (com.termux.app.controlbar.dock.DockRow row : layout.rows()) {
@@ -3025,7 +3049,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mTintSource = source;
     }
 
+    /**
+     * The same for the bar's row at the top of the screen, with its ink: what lies under the Dock
+     * alone does not reach it. The Dock's own until set.
+     */
+    public void setTopRowSources(@NonNull java.util.function.IntSupplier ink,
+                                 @NonNull java.util.function.IntSupplier tint) {
+        mTopInkSource = ink;
+        mTopTintSource = tint;
+    }
+
     @NonNull private java.util.function.IntSupplier mTintSource = () -> 0;
+    @NonNull private java.util.function.IntSupplier mTopInkSource;
+    @NonNull private java.util.function.IntSupplier mTopTintSource = () -> mTintSource.getAsInt();
 
     /** A crossing's frame: the ink {@code ink}, blended between the two pages' (ADR 0029 section 8). */
     public void showInk(int ink) {
@@ -4976,7 +5012,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         cell.offset(at[0], at[1]);
         com.termux.app.controlbar.dock.DockAct up = button.up();
         DockHintText words = DockHintText.of(from.getContext(), button, from.nameOf(button.tap()),
-            up == null ? null : from.nameOf(up), usable);
+            up == null ? null : from.nameOf(up), usable,
+            DockPreview.of(button.tap(), modes(), mDesktop::splitOutcome, mDesktop::paneOutcome, joinsBeside()));
         if (!mHintCard.show(words, cell, isRail(from))) return false;
         mHintButton = button;
         mHintFrom = from;

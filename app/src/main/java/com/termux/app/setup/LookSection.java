@@ -109,10 +109,9 @@ final class LookSection implements SetupSection {
         mPreview = preview;
         page.addView(preview, WelcomeSection.preview(context));
 
-        TextView minimal = SetupUi.text(context, 13f, false, SetupUi.onSurfaceVariant(page));
         TextView replaces = SetupUi.text(context, 13f, false, SetupUi.onSurfaceVariant(page));
         Map<String, LinearLayout> cells = new LinkedHashMap<>();
-        // Two rows of three: each picture large enough to tell one Look from the next.
+        // Three to a row: each picture large enough to tell one Look from the next.
         LinearLayout row = null;
         for (String id : ids) {
             if (row == null || row.getChildCount() == 3) {
@@ -142,7 +141,6 @@ final class LookSection implements SetupSection {
                 mShown = id;
                 for (Map.Entry<String, LinearLayout> entry : cells.entrySet())
                     dress(entry.getValue(), entry.getKey().equals(id));
-                minimal.setVisibility(TrmxLooks.MINIMAL.equals(id) ? View.VISIBLE : View.GONE);
                 replaces.setVisibility(state.newHome() ? View.GONE : View.VISIBLE);
                 syncWallpaperOffer();
                 preview.refresh();
@@ -154,9 +152,12 @@ final class LookSection implements SetupSection {
             if (row.getChildCount() > 0) params.setMarginStart(SetupUi.dp(context, 8));
             row.addView(cell, params);
         }
-        minimal.setText(R.string.first_launch_look_minimal_line);
-        minimal.setVisibility(TrmxLooks.MINIMAL.equals(mShown) ? View.VISIBLE : View.GONE);
-        page.addView(minimal, SetupUi.matchWrap(SetupUi.dp(context, 10)));
+        // A last row that is not full keeps its Looks the size of the others.
+        while (row != null && row.getChildCount() < 3) {
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, 0, 1f);
+            params.setMarginStart(SetupUi.dp(context, 8));
+            row.addView(new android.widget.Space(context), params);
+        }
         // Said once it is true: only a pick replaces a look someone made.
         replaces.setText(R.string.first_launch_look_line_updater);
         replaces.setVisibility(!state.newHome() && picks.lookId != null ? View.VISIBLE : View.GONE);
@@ -358,7 +359,7 @@ final class LookSection implements SetupSection {
                 if (!TrmxLookStore.CUSTOM.equals(id)) shipped.add(id);
         }
         if (shipped.isEmpty()) shipped.add(TrmxLooks.CLEAR);
-        return TrmxLooks.listed(shipped);
+        return shipped;
     }
 
     @NonNull
@@ -369,7 +370,6 @@ final class LookSection implements SetupSection {
             case TrmxLooks.TINTED: return context.getString(R.string.termux_surface_preset_stock);
             case TrmxLooks.SOLID: return context.getString(R.string.termux_surface_preset_solid);
             case TrmxLooks.PRISM: return context.getString(R.string.edit_mode_look_prism);
-            case TrmxLooks.MINIMAL: return context.getString(R.string.edit_mode_look_minimal);
             default: return id;
         }
     }

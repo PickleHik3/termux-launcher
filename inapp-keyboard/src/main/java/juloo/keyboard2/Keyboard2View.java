@@ -1500,13 +1500,17 @@ public class Keyboard2View extends View
 
   /**
    * Local addition (see UPSTREAM.md, "Palette blend"): {@link #setPalette} for a palette that
-   * differs from the current one in colours alone. No layout is requested; only the keys repaint.
+   * differs from the current one in colours alone. No layout is requested; only the keys repaint,
+   * caps and legends, at the size they were measured at.
    */
   public void setPaletteColors(Theme.Palette palette)
   {
     requireMainThread();
     _theme = new Theme(getContext(), Objects.requireNonNull(palette, "palette"));
     applyTheme();
+    if (_tc != null)
+      _tc = new Theme.Computed(_theme, _config, _keyWidth, _keyboard, _tc.row_height,
+          _keyMarginScale, _keyCornerRadiusOverridePx, _keyOpacity);
     invalidate();
   }
 
