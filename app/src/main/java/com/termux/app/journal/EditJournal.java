@@ -79,6 +79,10 @@ public final class EditJournal {
             return false;
         }
 
+        /** One Undo is over, every part of its step, whichever domains it was. */
+        default void undone() {
+        }
+
         /** The journal let go of the step {@code token}: drop it. */
         void forget(long token);
 
@@ -315,6 +319,7 @@ public final class EditJournal {
             mEntries.remove(partner);
             partner = partner.partner;
         }
+        for (Domain d : new ArrayList<>(mDomains)) d.undone();
         return true;
     }
 

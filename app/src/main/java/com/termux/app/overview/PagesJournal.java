@@ -171,8 +171,6 @@ public final class PagesJournal implements EditJournal.Domain {
     private int mStandIn = -1;
     /** The blank page {@link #makeAgain} added in this Undo of a Revert, so Home keeps one; -1 for none. */
     private int mPutIn = -1;
-    /** The last page that came back without being the user's own empty one ({@link #homePageCameBack}); -1 for none. */
-    private int mBlankBack = -1;
     /** The last Revert stopped at an added Home page, which goes only once nothing stands on it. */
     private boolean mHeldByContents;
     @Nullable private EditJournal mJournal;
@@ -199,7 +197,6 @@ public final class PagesJournal implements EditJournal.Domain {
         mSteps.clear();
         mPutBack.clear();
         mStandIn = -1;
-        mBlankBack = -1;
         mPending.clear();
         // Edit mode leaving for a rebuild detaches after parking: the parked steps stay for the
         // rebuilt window's attach, which takes them or lets them go.
@@ -508,16 +505,12 @@ public final class PagesJournal implements EditJournal.Domain {
     /**
      * The blank page the Undo of a Revert put in goes when a later part of it gave Home another page;
      * still Home's only one, it is the stand-in, whatever that later part made of {@link #mStandIn}.
-     * So is a blank page the widgets brought back, once no other is left beside it.
      */
     private void dropPutIn() {
         int now = mPutIn < 0 ? -1 : mOps.homePageIndex(mPutIn);
-        int back = mBlankBack < 0 ? -1 : mOps.homePageIndex(idNow(mBlankBack));
         if (now >= 0 && mOps.homePageCount() == 1) mStandIn = mPutIn;
         else if (now >= 0 && mOps.removeEmptyHomePage(now) && mStandIn == mPutIn) mStandIn = -1;
-        else if (back >= 0 && mOps.homePageCount() == 1 && mOps.homePageContents(back) <= 0) mStandIn = mBlankBack;
         mPutIn = -1;
-        mBlankBack = -1;
     }
 
     /** The stand-in {@code stood} goes, Home having another page again, unless it was {@code before} the Revert too. */
@@ -647,15 +640,9 @@ public final class PagesJournal implements EditJournal.Domain {
         return false;
     }
 
-    /**
-     * Home page {@code id} went with the last widget on it, and stands as {@code now} with its widgets
-     * back. {@code waits}: should it be empty, it is not the user's own; it only waits for this
-     * history's turn.
-     */
-    public void homePageCameBack(int id, int now, boolean waits) {
-        if (mJournal == null) return;
-        standsAs(id, now);
-        if (waits) mBlankBack = now;
+    /** Home page {@code id} went with the last widget on it, and stands as {@code now} with its widgets back. */
+    public void homePageCameBack(int id, int now) {
+        if (mJournal != null) standsAs(id, now);
     }
 
     /** The wall id of the Home page once known as {@code id}: one put back has a new one. */

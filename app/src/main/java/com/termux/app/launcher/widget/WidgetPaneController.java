@@ -2474,6 +2474,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             render();
             return false;
         }
+        releaseLoneWaitingPage();
         int viewing = repository.indexOfPage(viewingId);
         // The page on screen keeps its place; when it was the one removed, the page now in its place.
         currentPage = viewing >= 0 ? viewing : viewingWas;
@@ -2546,6 +2547,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (!batch.isEmpty() && !repository.putRecords(batch)) return false;
         render();
         return true;
+    }
+
+    /** Whether the drag under way made a page for what it carries, empty until it lands. */
+    private boolean dragMadePage() {
+        return carry != null && carry.turn.createdPage >= 0 || appDrop != null && appDrop.turn.createdPage >= 0;
     }
 
     /** Takes away every empty page ({@link LauncherWidgetRepository#trimEmptyPages}). */
@@ -2795,8 +2801,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @Override public void onWidgetRepositoryChanged(@NonNull LauncherWidgetHostController.AddResult result) {
         // A widget arrived or left: a page with nothing on it goes with it. A carry that has made
         // a page for the widget in the air keeps it until the carry ends, which trims it then.
-        if ((carry == null || carry.turn.createdPage < 0)
-            && (appDrop == null || appDrop.turn.createdPage < 0)) trimPages();
+        if (!dragMadePage()) trimPages();
         clampCurrentPage();
         render();
         if (result == LauncherWidgetHostController.AddResult.REMOVE_FAILED) {
@@ -3020,6 +3025,22 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return undoEditSession();
         }
 
+        @Override public void undone() {
+            if (dragMadePage()) return;
+            LauncherWidgetRepository repository = widgets.repository();
+            com.termux.app.overview.PagesJournal visit = host.visitPages();
+            // An added page that stood in for none is the user's own again with its step.
+            java.util.Set<Integer> own = new java.util.HashSet<>(repository.freshPages());
+            for (int page = 0; visit != null && page < repository.pageCount(); page++) {
+                if (repository.recordsOnPage(page).isEmpty() && visit.takesBack(repository.pageIdAt(page))) own.add(page);
+            }
+            repository.setPages(repository.pageCount(), own);
+            // The blank page Home had for want of another goes once a step has put one back.
+            if (repository.trimEmptyPageIds().isEmpty()) return;
+            clampCurrentPage();
+            render();
+        }
+
         @Override public boolean revertAsStep() {
             if (!sessionOpen() || editSnapshot == null) return true;
             EditSnapshot before = layoutNow();
@@ -3078,6 +3099,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         int made = turn.createdPage;
         if (made < 0 || made >= now.pageIds.size()) return now;
         return new EditSnapshot(now.records, now.pageIds.subList(0, made), now.freshPages);
+    }
+
+    /**
+     * A waiting page that is Home's only one is no more counted as the user's own: Home keeps its
+     * last page anyway, and the next one to come takes the blank one's place.
+     */
+    private void releaseLoneWaitingPage() {
+        LauncherWidgetRepository repository = widgets.repository();
+        if (repository.pageCount() == 1 && waitingPages.contains(repository.pageIdAt(0))) setFresh(0, false);
     }
 
     /** A move or resize begins: remember the layout it starts from. */
@@ -3459,8 +3489,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             for (int page : fresh) if (page < stand.size()) waitingPages.add(stand.get(page));
         }
         for (int i = 0; restored && visit != null && i < pages.size() && i < stand.size(); i++) {
-            if (standing.contains(pages.get(i))) continue;
-            visit.homePageCameBack(pages.get(i), stand.get(i), waitingPages.contains(stand.get(i)));
+            if (!standing.contains(pages.get(i))) visit.homePageCameBack(pages.get(i), stand.get(i));
         }
         if (restored) {
             if (edit != null && remove.contains(edit.appWidgetId)) exitEditMode();
@@ -3476,6 +3505,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // A widget binned during the session does not come back, so the page it was the last thing
         // on does not either: the restored count is trimmed to what the layout now holds.
         trimPages();
+        releaseLoneWaitingPage();
         clampCurrentPage();
         render();
         return restored;
@@ -4734,8 +4764,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     private void dropApps(@NonNull java.util.function.Predicate<com.termux.app.launcher.model.AppRef> gone) {
         if (widgets.repository().removeApps(gone) <= 0) return;
-        if ((carry == null || carry.turn.createdPage < 0)
-            && (appDrop == null || appDrop.turn.createdPage < 0)) trimPages();
+        if (!dragMadePage()) trimPages();
         clampCurrentPage();
         render();
     }

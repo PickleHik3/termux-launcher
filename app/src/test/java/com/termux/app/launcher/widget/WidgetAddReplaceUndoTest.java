@@ -738,6 +738,56 @@ public class WidgetAddReplaceUndoTest {
         assertEquals(f.pages.homePageNow(first), (int) f.repository.pageIdAt(0));
     }
 
+    /** As above, with a widget step before the page went: the blank page is Home's only one again a part later. */
+    @Test public void undoPastARevertLeavesNoBlankPageAfterAWidgetStepEither() {
+        Fixture f = new Fixture();
+        f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        assertTrue(f.repository.addPage() >= 0);
+        int binned = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 1);
+        assertTrue(f.repository.addFreshPage() >= 0);
+        f.renderAndLayout();
+        f.open();
+        f.pages.attach(f.journal);
+        int first = f.repository.pageIdAt(0);
+        f.controller.setCurrentPage(2);
+        assertNotNull(f.target().place(builtin(), null));
+        int placed = f.repository.recordsOnPage(2).get(0).appWidgetId;
+        f.removePage(0);
+        f.widgets.removeWidget(placed);
+        f.widgets.removeWidget(binned);
+        f.renderAndLayout();
+        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
+
+        assertTrue("the Revert", f.journal.undo());
+        assertTrue("the removal", f.journal.undo());
+        f.renderAndLayout();
+
+        assertEquals(1, f.repository.pageCount());
+        assertEquals(f.pages.homePageNow(first), (int) f.repository.pageIdAt(0));
+    }
+
+    /** The added page was Home's only one once the Revert took it back, and is one of the user's own again. */
+    @Test public void undoOfARevertLeavesAnAddedPageTheUsersOwn() {
+        Fixture f = new Fixture();
+        int binned = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        f.renderAndLayout();
+        f.open();
+        f.pages.attach(f.journal);
+        // With a widget step taken back the Revert asks the widgets too, who put Home's pages back as they opened.
+        assertNotNull(f.target().place(builtin(), null));
+        assertTrue(f.journal.undo());
+        f.addPage("One");
+        f.widgets.removeWidget(binned);
+        f.renderAndLayout();
+        f.addPage("Two");
+        assertEquals(EditJournal.RevertResult.DONE, f.journal.revertAsStep());
+
+        assertTrue(f.journal.undo());
+        f.renderAndLayout();
+
+        assertEquals("[One, Two]", f.pageNames());
+    }
+
     /** The page an app was carried onto was made by the carry, and goes with the app. */
     @Test public void undoOfAnAppCarriedOntoANewPageTakesThePageToo() {
         Fixture f = new Fixture();
