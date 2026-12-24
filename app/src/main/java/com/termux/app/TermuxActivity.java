@@ -1019,6 +1019,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull private final Rect mAzLaidOutRect = new Rect();
     /** The edge the alphabets bar is standing on right now, as last applied from the place. */
     @NonNull private PlaceLayout.Edge mAzBarEdge = PlaceLayout.Edge.BOTTOM;
+    /** The edge the letters in use stand on: Home's side, the Dock's bottom, or its rail's side. */
+    @NonNull private PlaceLayout.Edge mAzScrubEdge = PlaceLayout.Edge.BOTTOM;
     /** The bar's own view in its host away from the dock, built the first time it is needed. */
     @Nullable private AzScrubRowView mAzBarHostRowView;
     /**
@@ -10379,7 +10381,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public PlaceLayout.Edge barEdge() {
-            return mAzBarEdge;
+            return mAzScrubEdge;
         }
 
         @Nullable @Override public com.termux.app.launcher.AppShelf appShelf() {
@@ -10617,8 +10619,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // the fan opens away from it.
         boolean column = mControlBarLayout != null ? mControlBarLayout.azItemRunsDownColumn()
             : com.termux.app.controlbar.ControlBarForm.azItemRunsDownColumn(isLandscapeOrientation(), false, false);
-        if (joined && !wantHost && !tabShown && column) {
-            edge = com.termux.app.controlbar.ControlBarPlacement.RailSide.fromPreference(
+        PlaceLayout.Edge joinedEdge = !column ? PlaceLayout.Edge.BOTTOM
+            : com.termux.app.controlbar.ControlBarPlacement.RailSide.fromPreference(
                 mPreferences == null ? null : mPreferences.getTrmxBarRailSide())
                 == com.termux.app.controlbar.ControlBarPlacement.RailSide.LEFT
                 ? PlaceLayout.Edge.LEFT : PlaceLayout.Edge.RIGHT;
@@ -10638,9 +10640,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         host.setVisibility(wantHost ? View.VISIBLE : View.GONE);
         syncAzTabLayer(tabShown, edge);
 
-        AzScrubRowView next = tabShown ? mAzTabRowView
-            : wantHost ? mAzBarHostRowView
-            : joined ? mAzJoinedRowView : null;
+        com.termux.app.launcher.az.AzRowInUse row =
+            com.termux.app.launcher.az.AzRowInUse.of(joined, tabShown, wantHost);
+        AzScrubRowView next = row == com.termux.app.launcher.az.AzRowInUse.DOCK ? mAzJoinedRowView
+            : row == com.termux.app.launcher.az.AzRowInUse.PULL_TAB ? mAzTabRowView
+            : row == com.termux.app.launcher.az.AzRowInUse.SIDE_COLUMN ? mAzBarHostRowView : null;
+        mAzScrubEdge = row == com.termux.app.launcher.az.AzRowInUse.DOCK ? joinedEdge : edge;
         if (next != null) {
             if (next != mAzScrubRowView) {
                 // The scrub follows the bar rather than being wired to each of them: one gesture,
@@ -10653,15 +10658,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mAzScrubRowView = next;
                 next.setScrubCallback(azEngine().scrubCallback());
                 next.setLetterChosenListener(azEngine()::openFirstAppOf);
-                next.setBarEdge(edge);
+                next.setBarEdge(mAzScrubEdge);
+                noteAzGlassUnder();
                 syncAzScrubLettersAndTint();
             } else {
-                next.setBarEdge(edge);
+                next.setBarEdge(mAzScrubEdge);
             }
             // Which face of the bar the matches are on, so the drag that picks one of them is
             // measured towards the band it is picking from.
             next.setPreviewTrackOutward(false);
-            next.setRestingAlpha(tabShown ? 1f : azShowMode().restingAlpha());
+            next.setRestingAlpha(next == mAzTabRowView ? 1f : azShowMode().restingAlpha());
         }
         // A host that has just appeared needs its material now; one that was already up gets it
         // on the render pass, so an insets dispatch does not build a fresh drawable for nothing.
@@ -11308,15 +11314,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * re-synced only when their face moved; the extra keys re-chosen only when their ink changed.
      */
     private void syncDockGlassInks(float dockOpacity) {
-        if (mChrome == null) return;
+        mAzDockOpacity = dockOpacity;
+        if (noteAzGlassUnder()) syncAzScrubLettersAndTint();
+    }
+
+    /** The dock's opacity on its last glaze, which letters in the Dock stand on. */
+    private float mAzDockOpacity;
+
+    /** Notes the glass the letters in use stand on; whether it moved, so their ink is to be read again. */
+    private boolean noteAzGlassUnder() {
+        if (mChrome == null) return false;
         // The pull tab keeps a floor under the dock's opacity (refreshAzTabGlass); letters in the
-        // Dock wear the Dock's own.
-        float azOpacity = mAzScrubRowView != null && mAzScrubRowView == mAzTabRowView
-            ? Math.max(dockOpacity, AzTabPolicy.MIN_GLASS_OPACITY) : dockOpacity;
-        // Beside Home there is no glass under the letters: the wallpaper is the face.
-        if (azLettersOnWallpaper()) azOpacity = 0f;
-        if (mChrome.glass().noteDockGlassUnder(GlassBackdropCache.Band.AZ_STRIP, azOpacity))
-            syncAzScrubLettersAndTint();
+        // Dock wear the Dock's own. Beside Home there is no glass under the letters: the wallpaper
+        // is the face.
+        float opacity = azLettersOnWallpaper() ? 0f
+            : mAzScrubRowView != null && mAzScrubRowView == mAzTabRowView
+            ? Math.max(mAzDockOpacity, AzTabPolicy.MIN_GLASS_OPACITY) : mAzDockOpacity;
+        return mChrome.glass().noteDockGlassUnder(GlassBackdropCache.Band.AZ_STRIP, opacity);
     }
 
     // ------------------------------------------------------------------ legibility corrections
