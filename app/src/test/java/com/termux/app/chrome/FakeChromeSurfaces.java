@@ -39,10 +39,9 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     @NonNull final Rect frameRect = new Rect(0, 0, 100, 200);
     int systemWallpaperId = 3;
     boolean managedSource;
-    boolean blurHealthy = true;
     /** Fancier Glass as the Activity would answer it; null is the default mode. */
     @Nullable GlassRefraction.Look look;
-    @NonNull ChromeSpec spec = new ChromeSpec(true, false, 0, true, true, false, 1f, 12);
+    @NonNull ChromeSpec spec = new ChromeSpec(false, 0, true, 1f, 12);
 
     /**
      * The chrome the apply itself asks for, which is how the Activity's apply behaves: it re-cuts
@@ -248,11 +247,6 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
         return wallpaperHint;
     }
 
-    @Override
-    public int outlineColor() {
-        return 0xFF808080;
-    }
-
     @NonNull
     @Override
     public Rect wallpaperFrameRect() {
@@ -308,11 +302,6 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     }
 
     @Override
-    public boolean isActivityVisible() {
-        return visible;
-    }
-
-    @Override
     public boolean wallpaperPassthroughEnabled() {
         return passthrough;
     }
@@ -351,11 +340,6 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     @Override
     public void updateTerminalGlassFrost() {
         terminalGlassFrostUpdates++;
-    }
-
-    @Override
-    public boolean isBlurHealthy(@NonNull ChromeSpec spec) {
-        return blurHealthy;
     }
 
     @Override

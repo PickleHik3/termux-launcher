@@ -5,14 +5,14 @@ import androidx.annotation.Nullable;
 
 /**
  * Where the control bar stands (#424, #427), pure, the one owner of its bottom number: the bar sits
- * on the accessory stack (the keyboard, when it is up), and on Android's navigation (the gesture
+ * on the keyboard's container (the keyboard, when it is up), and on Android's navigation (the gesture
  * area, or the three buttons) wherever the stack does not already reach over it. The tiling
  * desktop's Workspaces end above the bar (beside the rail) by layout, so they read this number only
  * through the bar.
  *
- * <p>The stack's drawn top is the stack's own number: the stack stays laid out as tall as the
- * keyboard-up stack while the keyboard is down, and its one writer translates it down
- * ({@code StackScene#keyboardTranslationPx}, written as the container's translation). The bar is laid
+ * <p>The container's drawn top is its own number: it stays laid out as tall as with the keyboard
+ * up while the keyboard is down, and its one writer translates it down
+ * ({@code KeyboardScene#keyboardTranslationPx}, written as the container's translation). The bar is laid
  * out at the rest's answer ({@link #settledBottomPx}) and, on every frame the stack is drawn, moved
  * by {@link #rideTyPx} from that same translation, so it rides on the keyboard with no lag and
  * nothing is laid out while the keyboard moves.
@@ -378,10 +378,10 @@ public final class ControlBarPlacement {
     }
 
     /**
-     * The bar's bottom margin over the accessory stack's top.
+     * The bar's bottom margin over the keyboard container's top.
      *
      * @param navigationPx how far Android's navigation reaches up from the screen's bottom
-     * @param stackPx the accessory stack's height under the bar (0 when it is gone)
+     * @param stackPx the keyboard container's height under the bar (0 when it is gone)
      * @param gapPx the bar's own air below it
      */
     public static int bottomGapPx(int navigationPx, int stackPx, int gapPx) {
@@ -395,22 +395,6 @@ public final class ControlBarPlacement {
      */
     public static int topInsetPx(int navigationPx, int stackPx, int gapPx, int heightPx) {
         return Math.max(0, stackPx) + bottomGapPx(navigationPx, stackPx, gapPx) + Math.max(0, heightPx);
-    }
-
-    /**
-     * How far a stack {@code heightPx} tall keeps room above what it draws: the top of its highest
-     * shown content, the rows over the keyboard ({@code rowsTopPx}) or the keyboard's column
-     * ({@code keyboardTopPx}), each in the stack's own coordinates as drawn
-     * ({@link StackDrawnTop}) and negative when not shown, held inside the stack. Rows drawn at or
-     * below the keyboard's top are under it (Home's keyboard cover), so the bar stands on the
-     * keyboard and never on their room. 0 when nothing is shown, so the bar stands on the stack's
-     * top. Read on every frame the bar rides: it allocates nothing.
-     */
-    public static int emptyTopPx(int heightPx, int rowsTopPx, int keyboardTopPx) {
-        int top = rowsTopPx < 0 ? keyboardTopPx
-            : keyboardTopPx < 0 ? rowsTopPx : Math.min(rowsTopPx, keyboardTopPx);
-        if (top < 0) return 0;
-        return Math.min(Math.max(0, heightPx), top);
     }
 
     /**

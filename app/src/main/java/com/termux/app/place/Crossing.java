@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.MotionLog;
-import com.termux.app.dock.DockLayout;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceChromeTravel.Frame;
 import com.termux.app.terminal.GeometryScheduler;
@@ -21,7 +20,6 @@ import com.termux.app.wall.PageRef;
  *       taken at {@link #begin}, so every reader asks {@link #arrangement} or
  *       {@link #heldArrangement} and no one reads a changing layout mid-slide; a store that moved
  *       under the slide is the landing's to apply ({@link Landing#storeMoved});</li>
- *   <li>both halves' docks at rest, worked out once at {@link #begin};</li>
  *   <li>the hold the slide keeps on the content: the room it was committed with, the band the
  *       chrome's live edge rises through, the keyboard and the content pre-rolled for it, the
  *       grid's paused resize, and the travel cover the pane controller applies to the window in
@@ -30,8 +28,7 @@ import com.termux.app.wall.PageRef;
  * </ul>
  *
  * <p>A frame is two calls, in the order the activity applies them: {@link #frame} for the seam's
- * answers and the dock's dress, and {@link #stack} once the frame's pre-rolls and the seam's layout
- * pass have run (the stack's sink and its translation). A reversal, or a window chip tapped mid-slide,
+ * answers, and {@link #keyboard} once the seam's layout pass has run (the keyboard's travel). A reversal, or a window chip tapped mid-slide,
  * needs nothing of its own: the rests stay, so no measurement jumps. {@link #land} clears everything the crossing held in one step; the stack's
  * dress, which the page's commit still reads, goes at {@link #end}.
  *
@@ -41,30 +38,21 @@ import com.termux.app.wall.PageRef;
  */
 public final class Crossing {
 
-    /** The accessory stack: drawn at a translation, its rows sunk. */
+    /** The docked keyboard, which travels with the wall. */
     public interface Stack {
-        /** The stack drawn {@code dockPx} lower, of which {@code keyboardPx} is the keyboard's. */
-        void translate(float dockPx, float keyboardPx);
-        /** The rows' sink into the keyboard's top edge (0 puts every layer back). */
-        void sink(float px);
+        /** The keyboard's container drawn {@code px} below its layout. */
+        void translate(float px);
 
         /**
-         * The crossing's two ends by side and the wall's progress between them (0 the side it
-         * began on, 1 the side it arrives on): each side's lane of rows slides with its page.
+         * The crossing's two ends by side, the wall's progress between them (0 the side it began on,
+         * 1 the side it arrives on) and the way the leaving page slides out
+         * ({@link KeyboardRide#LEAVES_LEFT} or {@link KeyboardRide#LEAVES_RIGHT}): a keyboard one end
+         * has up rides with that end's page.
          */
-        default void sides(boolean fromHome, boolean toHome, float progress) {}
+        void sides(boolean fromHome, boolean toHome, float progress, int leavesDirection);
 
-        /**
-         * {@link #sides(boolean, boolean, float)} with the way the leaving page slides out
-         * ({@link KeyboardColumn#LEAVES_LEFT} or {@link KeyboardColumn#LEAVES_RIGHT}, the wall's
-         * direction), which a Home to Home crossing has no side to tell (#307).
-         */
-        default void sides(boolean fromHome, boolean toHome, float progress, int leavesDirection) {
-            sides(fromHome, toHome, progress);
-        }
-
-        /** The crossing is over: the lanes stand at the front side's rest again. */
-        default void endSides() {}
+        /** The crossing is over: the page in front is drawn at its rest. */
+        void endSides();
     }
 
     /** The travel cover, which the pane controller holds and applies to the window in front. */
@@ -109,8 +97,6 @@ public final class Crossing {
     }
 
     @NonNull private final Stack mStack;
-    /** The scene's travel for this frame, reused by every frame ({@link #stack}). */
-    private final StackScene.Motion mMotion = new StackScene.Motion();
     @NonNull private final Cover mCover;
     @NonNull private final Keyboard mKeyboard;
 
@@ -121,8 +107,6 @@ public final class Crossing {
     /** The ends as the crossing began: the committed page's, and the other's it first reached. */
     @Nullable private SeamCrossing.Endpoint mHere;
     @Nullable private SeamCrossing.Endpoint mThere;
-    @Nullable private DockLayout mHereRest;
-    @Nullable private DockLayout mThereRest;
     private int mRevision;
     /** The committed half standing the seam's layout, made once per layout the seam stands. */
     @Nullable private ResolvedArrangement mStanding;
@@ -157,18 +141,14 @@ public final class Crossing {
 
     /**
      * The crossing begins on the first frame that reaches {@code there}: both ends' arrangements
-     * ({@link SeamCrossing.Endpoint#arrangement}, which a crossing's ends must carry) and their
-     * docks at rest are held from here to the landing. Called again for a frame that reaches
-     * another page of the other half, the seam reads the ends again and everything else stays as
-     * it is held (the rests passed are then not read: {@link #heldRest} answers them).
+     * ({@link SeamCrossing.Endpoint#arrangement}, which a crossing's ends must carry) are held
+     * from here to the landing. Called again for a frame that reaches another page of the other
+     * half, the seam reads the ends again and everything else stays as it is held.
      *
-     * @param hereRest  the committed end's dock at rest, as Dock geometry answers it
-     * @param thereRest the other end's dock at rest
-     * @param revision  the store revision the arrangements were resolved at
+     * @param revision the store revision the arrangements were resolved at
      */
     public void begin(@NonNull SeamCrossing.Endpoint here, @NonNull SeamCrossing.Endpoint there,
-                      @NonNull SeamCrossing.Stage stage, @NonNull DockLayout hereRest,
-                      @NonNull DockLayout thereRest, int revision) {
+                      @NonNull SeamCrossing.Stage stage, int revision) {
         boolean begins = !crossing();
         if (begins && (here.arrangement == null || there.arrangement == null))
             throw new IllegalArgumentException("a crossing's ends carry their arrangements");
@@ -181,8 +161,6 @@ public final class Crossing {
         mCommitted = here.page.kind;
         mHere = here;
         mThere = there;
-        mHereRest = hereRest;
-        mThereRest = thereRest;
         mRevision = revision;
     }
 
@@ -212,31 +190,21 @@ public final class Crossing {
             // The wall moves toward the arriving side, so the leaving page slides the other way.
             mStack.sides(here.page.isHome(), there.page.isHome(),
                 SeamTravel.otherEndFraction(wallFrame, here.page),
-                KeyboardColumn.leavesDirectionOf(wallFrame.towardSide));
+                KeyboardRide.leavesDirectionOf(wallFrame.towardSide));
         }
         return answers;
     }
 
     /**
-     * The stack for this frame, once its pre-rolls and the seam's layout pass have run: the rows
-     * sink into the keyboard as the seam answered, and the stack is drawn at its translation,
-     * which is returned (the cover reads it, {@link #coverAt}).
+     * The keyboard for this frame, once the seam's layout pass has run: drawn below its layout by
+     * what the seam's reveal hides of it, which is returned (the cover reads it, {@link #coverAt}).
      *
-     * @param dockReveal how much of the dock rows the stack stands shows (the seam's)
-     * @param keyboardPx the keyboard's height as the stack lays it out, 0 while it is down
-     * @param dockPx     everything the stack lays out above the keyboard and the margin under it
-     * @param rowsPx     the dock's rows alone above the keyboard
+     * @param keyboardPx the keyboard's height as its container lays it out, 0 while none is there
      */
-    public float stack(@NonNull SeamCrossing.Answers seam, float dockReveal, int keyboardPx,
-                       int dockPx, int rowsPx) {
-        // The travel and the rows' sink are the stack scene's (StackScene#travel).
-        StackScene.Motion motion = mMotion;
-        StackScene.travel(seam.rowsSink(keyboardPx), seam.keyboardReveal(),
-            dockReveal, keyboardPx, dockPx, rowsPx, motion);
-        mStack.sink(motion.rowsSinkPx);
-        float translation = motion.dockTravelPx;
-        mStack.translate(translation, motion.keyboardSharePx);
-        return translation;
+    public float keyboard(@NonNull SeamCrossing.Answers seam, int keyboardPx) {
+        float travel = KeyboardScene.keyboardTranslationPx(seam.keyboardReveal(), keyboardPx);
+        mStack.translate(travel);
+        return travel;
     }
 
     /**
@@ -245,7 +213,7 @@ public final class Crossing {
      * cover for it under the hold.
      */
     public void keyboardSwipe(float translationPx) {
-        mStack.translate(translationPx, translationPx);
+        mStack.translate(translationPx);
         coverAt(translationPx);
     }
 
@@ -301,13 +269,6 @@ public final class Crossing {
         SeamCrossing.Endpoint here = mHere;
         if (mCommitted == null || here == null || here.page.kind != kind) return null;
         return here.page;
-    }
-
-    /** {@code page}'s dock at rest as the crossing worked it out; null while none runs. */
-    @Nullable
-    public DockLayout heldRest(@NonNull PageRef page) {
-        SeamCrossing.Endpoint end = heldEnd(page);
-        return end == null ? null : end == mHere ? mHereRest : mThereRest;
     }
 
     /**
@@ -451,12 +412,9 @@ public final class Crossing {
         Landing landing = releaseInto(mLanding);
         landing.storeMoved = mCommitted != null && revision != mRevision;
         landing.seam = mSeam.land(landed.kind);
-        mStack.sink(0f);
         mCommitted = null;
         mHere = null;
         mThere = null;
-        mHereRest = null;
-        mThereRest = null;
         mRevision = 0;
         mStanding = null;
         mStandingFrom = null;
@@ -496,7 +454,7 @@ public final class Crossing {
         mRoomChangePx = 0;
         // The grid's hold is handed to the settle, which ends it after its layout.
         mGridHold = null;
-        mStack.translate(0f, 0f);
+        mStack.translate(0f);
         mStack.endSides();
         mCoverPx = 0;
         if (covered) mCover.cover(0);
@@ -517,8 +475,8 @@ public final class Crossing {
             && !mKeyboardPreRolled && mKeyboardPlace == null && !mContentPreRolled
             && mGridHold == null && mRoomArriving == null && mRoomChangePx == 0 && mCoverPx == 0
             && mCommitted == null && mHere == null && mThere == null
-            && mHereRest == null && mThereRest == null && mRevision == 0
-            && mSeam.layout() == null && mSeam.other() == null && mSeam.stackDressPage() == null;
+            && mRevision == 0
+            && mSeam.layout() == null && mSeam.other() == null && mSeam.keyboardDressPage() == null;
     }
 
     private static float clamp01(float value) {

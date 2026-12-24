@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.place.StackScene;
+import com.termux.app.place.KeyboardScene;
 
 import org.junit.Test;
 
@@ -75,7 +75,7 @@ public class KeyboardMoveTest {
         int keyboardPx = 812;
         for (int i = 0; i <= 100; i++) {
             float reveal = i / 100f;
-            assertEquals(StackScene.keyboardTranslationPx(reveal, keyboardPx),
+            assertEquals(KeyboardScene.keyboardTranslationPx(reveal, keyboardPx),
                 KeyboardMove.keyboardOffsetPx(reveal, keyboardPx), EPS);
         }
     }

@@ -2159,7 +2159,6 @@
     <string name="palette_home_open_terminal_hint">Ein Terminal, das über dieser Seite schwebt</string>
     <string name="palette_home_go_to_terminal">Zum Terminal</string>
     <string name="palette_home_go_to_terminal_hint">Zu deinen Fenstern wechseln</string>
-    <string name="dock_prompt_line_hint">Apps, Befehle, Einstellungen suchen</string>
     <string name="dock_drawer_tile">Alle Apps</string>
     <string name="dock_command_palette_tile">Befehlspalette</string>
     <string name="dock_float_terminal_tile">Neues schwebendes Terminal</string>

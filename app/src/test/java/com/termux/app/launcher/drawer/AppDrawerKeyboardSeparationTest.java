@@ -59,10 +59,8 @@ public class AppDrawerKeyboardSeparationTest {
         ReflectionHelpers.setField(controller, "mHostLayout", root);
         ReflectionHelpers.setField(controller, "mDockRect", new Frame(0f, 1560f, WIDTH, 1720f));
         ReflectionHelpers.setField(controller, "mHasBands", true);
-        ReflectionHelpers.setField(controller, "mExtraKeysBand",
-            new AppDrawerAccessoryChoreography.Band(KEYBOARD_TOP, 0f));
         ReflectionHelpers.setField(controller, "mKeyboardBand",
-            new AppDrawerAccessoryChoreography.Band(KEYBOARD_TOP, 620f));
+            new AppDrawerKeyboardChoreography.Band(KEYBOARD_TOP, 620f));
         ReflectionHelpers.setField(controller, "mCapturedGapPx", 0f);
         ReflectionHelpers.setField(controller, "mOpenRadiusPx", 40f);
         ReflectionHelpers.setField(controller, "mSeedRadiusPx", 40f);

@@ -90,7 +90,7 @@ import java.util.Map;
  * cannot stack. That is also the gesture's currency: a release that reached far enough, or was
  * thrown hard enough, arms the next pull, and only an armed pull closes.
  *
- * <p>Nothing on any path here may touch the accessory stack — no {@code setTerminalToolbarHeight},
+ * <p>Nothing on any path here may touch the keyboard's container — no {@code applyKeyboardGeometry},
  * no {@code applyAccessoryGeometryIfNeeded}, no {@code requestAccessoryGeometrySync}. That geometry
  * is deliberately frozen for the life of the transition, and the visible cost of thawing it is a
  * dock that jumps on close.
@@ -4106,7 +4106,7 @@ public final class AppDrawerContentView extends FrameLayout
     private void kick() {
         if (mFrameScheduled) return;
         mFrameScheduled = true;
-        // A re-post from inside doFrame keeps the frame clock (see DockPlankController.kick).
+        // A re-post from inside doFrame keeps the frame clock (see PanePlank.kick).
         if (!mInFrame) mLastFrameTimeNanos = 0L;
         Choreographer.getInstance().postFrameCallback(this);
     }

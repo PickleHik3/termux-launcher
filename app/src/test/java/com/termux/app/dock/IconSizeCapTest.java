@@ -20,77 +20,50 @@ public class IconSizeCapTest {
 
     private static final float GRID_EDGE_DP = 16f;
     private static final int GRID_COLUMNS = 4;
-    private static final Collection<DockStyle> TRAY = EnumSet.of(DockStyle.GLASS_TRAY);
 
-    private static IconSize cap(Collection<DockStyle> designs, int count, int widthDp) {
-        return cap(designs, count, widthDp, false);
-    }
-
-    private static IconSize cap(Collection<DockStyle> designs, int count, int widthDp,
-                                boolean floating) {
-        return IconSizeCap.largestFitting(designs, count, widthDp, GRID_EDGE_DP, GRID_COLUMNS,
-            floating);
+    private static IconSize cap(int count, int widthDp, boolean floating) {
+        return IconSizeCap.largestFitting(count, widthDp, GRID_EDGE_DP, GRID_COLUMNS, floating);
     }
 
     @Test
-    public void theCapPerStepWidthAndCountOnTheGlassTrayFloating() {
+    public void theCapPerStepWidthAndCountFloating() {
         // 412 dp, the developer's phone, Floating: XL fits 5, L fits 6, M fits 7, 8 only at S.
-        assertEquals(IconSize.XL, cap(TRAY, 4, 412, true));
-        assertEquals(IconSize.XL, cap(TRAY, 5, 412, true));
-        assertEquals(IconSize.L, cap(TRAY, 6, 412, true));
-        assertEquals(IconSize.M, cap(TRAY, 7, 412, true));
-        assertEquals(IconSize.S, cap(TRAY, 8, 412, true));
+        assertEquals(IconSize.XL, cap(4, 412, true));
+        assertEquals(IconSize.XL, cap(5, 412, true));
+        assertEquals(IconSize.L, cap(6, 412, true));
+        assertEquals(IconSize.M, cap(7, 412, true));
+        assertEquals(IconSize.S, cap(8, 412, true));
         // 360 dp: L fits 5, 6 only at M, 7 only at S.
-        assertEquals(IconSize.L, cap(TRAY, 5, 360, true));
-        assertEquals(IconSize.M, cap(TRAY, 6, 360, true));
-        assertEquals(IconSize.S, cap(TRAY, 7, 360, true));
-    }
-
-    @Test
-    public void aStepFitsOnlyWhereEveryShownDesignFitsItInTheStyleWorn() {
-        java.util.Set<DockStyle> both = EnumSet.of(DockStyle.GLASS_TRAY);
-        for (boolean floating : new boolean[] {false, true}) {
-            for (IconSize step : IconSize.values()) {
-                for (int count = 4; count <= 8; count++) {
-                    boolean all = true;
-                    for (DockStyle design : both) {
-                        all &= IconSizeCap.fits(design, floating, step, count, 412,
-                            GRID_EDGE_DP, GRID_COLUMNS);
-                    }
-                    assertEquals(step + " " + count + " floating=" + floating, all,
-                        IconSizeCap.fits(both, step, count, 412, GRID_EDGE_DP, GRID_COLUMNS,
-                            floating));
-                }
-            }
-        }
-        assertTrue(IconSizeCap.fits(TRAY, IconSize.XL, 0, 412, GRID_EDGE_DP, GRID_COLUMNS, false));
-        assertFalse(IconSizeCap.fits(TRAY, IconSize.XL, 7, 412, GRID_EDGE_DP, GRID_COLUMNS, false));
+        assertEquals(IconSize.L, cap(5, 360, true));
+        assertEquals(IconSize.M, cap(6, 360, true));
+        assertEquals(IconSize.S, cap(7, 360, true));
     }
 
     @Test
     public void anEighthPinDropsTheDrawnStepAndUnpinningBringsTheChoiceBack() {
         IconSize chosen = IconSize.M;
-        assertEquals(IconSize.M, IconSizeCap.effective(chosen, cap(TRAY, 7, 412)));
-        assertEquals(IconSize.S, IconSizeCap.effective(chosen, cap(TRAY, 8, 412)));
-        assertEquals(IconSize.M, IconSizeCap.effective(chosen, cap(TRAY, 7, 412)));
+        assertEquals(IconSize.M, IconSizeCap.effective(chosen, cap(7, 412, false)));
+        assertEquals(IconSize.S, IconSizeCap.effective(chosen, cap(8, 412, false)));
+        assertEquals(IconSize.M, IconSizeCap.effective(chosen, cap(7, 412, false)));
         // A smaller choice is never raised by a roomier cap.
-        assertEquals(IconSize.S, IconSizeCap.effective(IconSize.S, cap(TRAY, 4, 412)));
+        assertEquals(IconSize.S, IconSizeCap.effective(IconSize.S, cap(4, 412, false)));
     }
 
     @Test
     public void theMostThatFitShrinksAsTheIconsGrowAndAgreesWithTheCap() {
-        int small = IconSizeCap.mostFitting(TRAY, com.termux.app.place.layout.IconSize.S, 10, 412,
+        int small = IconSizeCap.mostFitting(IconSize.S, 10, 412,
             GRID_EDGE_DP, GRID_COLUMNS, false);
-        int large = IconSizeCap.mostFitting(TRAY, com.termux.app.place.layout.IconSize.XL, 10,
+        int large = IconSizeCap.mostFitting(IconSize.XL, 10,
             412, GRID_EDGE_DP, GRID_COLUMNS, false);
-        org.junit.Assert.assertTrue(small + " at S, " + large + " at XL", small >= large);
-        org.junit.Assert.assertTrue(large > 0);
+        assertTrue(small + " at S, " + large + " at XL", small >= large);
+        assertTrue(large > 0);
+        assertTrue("no pins always fit", IconSizeCap.fits(IconSize.XL, 0, 412, GRID_EDGE_DP, GRID_COLUMNS, false));
         // The most that fit at a step fits it; one more is the cap's step down.
-        org.junit.Assert.assertTrue(IconSizeCap.fits(TRAY, com.termux.app.place.layout.IconSize.XL,
+        assertTrue(IconSizeCap.fits(IconSize.XL,
             large, 412, GRID_EDGE_DP, GRID_COLUMNS, false));
         if (large < 10)
-            org.junit.Assert.assertFalse(IconSizeCap.fits(TRAY,
-                com.termux.app.place.layout.IconSize.XL, large + 1, 412, GRID_EDGE_DP,
+            assertFalse(IconSizeCap.fits(
+                IconSize.XL, large + 1, 412, GRID_EDGE_DP,
                 GRID_COLUMNS, false));
     }
 

@@ -102,12 +102,4 @@ public class PlaneFrostGroundTest {
         assertTrue(chrome.frost().applyTerminalSheet(frost));
         assertEquals(TINT >>> 24, overlayAlphaAt(frost));
     }
-
-    @Test
-    public void theOffDockPlanksFrostWearsTheGround() {
-        ImageView frost = frost();
-        assertTrue(chrome.frost().applyOffDockSheet(frost,
-            SurfaceDirtyLedger.FrostRect.OFF_DOCK_PLANK, 20f));
-        assertEquals(TINT >>> 24, overlayAlphaAt(frost));
-    }
 }

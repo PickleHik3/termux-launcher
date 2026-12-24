@@ -49,9 +49,7 @@ import java.util.Arrays;
  * edge keeps the frost.
  * Dispersion refracts red and blue at their own index, so the bent picture splits evenly round
  * the outline in step with how far it is bent there, the way a prism fans out white light (the
- * Edge slider). A
- * pressed extra key adds a lens that magnifies toward the key's centre and eases to nothing at its
- * pill rim, and a finger resting on the glass ({@link Program#setTouch}) lights the rim nearest
+ * Edge slider). A finger resting on the glass ({@link Program#setTouch}) lights the rim nearest
  * it, scatters a faint glow under it and draws the picture very slightly toward it.</p>
  * <p>Clear's face terms, each a Look field that is 0, and skipped, for every other Look. Face
  * clarity ({@code uFaceClarity}) shows the clearer picture through the face by that share, where
@@ -731,16 +729,6 @@ public final class GlassRefraction {
         "uniform float4 uAzBead;\n" +
         "uniform float4 uAzLift;\n" +
         "const float kAzLiftReach = " + 2.5 + ";\n" +
-        // Active extra-key "lens": a rounded-rect that MAGNIFIES (bends) the backdrop strongest from
-        // the middle and eases to nothing at its rim, so a pressed key reads as a thick glass pill
-        // refracting the wallpaper that shows through the transparent key cell. uLensActive carries
-        // the 0..1 fade intensity.
-        "uniform float uLensActive;\n" +
-        "uniform float2 uLensCenter;\n" +
-        "uniform float2 uLensHalf;\n" +
-        "uniform float uLensRadius;\n" +
-        "uniform float uLensStrength;\n" +
-        "uniform float uLensFeather;\n" +
         // The concave lens (Look.concave): x 1 to draw it, 0 for every other surface, which then
         // draws exactly as before; y the deepest its band reaches, px. setLook in Java.
         "uniform float2 uConcave;\n" +
@@ -763,8 +751,6 @@ public final class GlassRefraction {
         "const float kConcaveLipSlope = " + GlassRefraction.CONCAVE_LIP_MAX_SLOPE + ";\n" +
         // uDisp at Edge 100%: Look.MAX_DISPERSION_SHARE in Java.
         "const float kDispFull = " + Look.MAX_DISPERSION_SHARE + ";\n" +
-        // The pressed key's added glow at its centre; KEY_GLOW in Java.
-        "const float kKeyGlow = 0.15;\n" +
         // The power of the lean the light beneath is seen by; UnderLight.LEAN_POWER in Java.
         "const float kUnderPow = " + UnderLight.LEAN_POWER + ";\n" +
         // The lamp's radiance against the ground it replaces; UnderLight.LAMP_RADIANCE in Java.
@@ -1091,23 +1077,6 @@ public final class GlassRefraction {
         "        touchG = (1.0 - smoothstep(0.0, max(uTouchRadius, 1.0), length(tp))) * uTouchActive;\n" +
         "        sampleCoord = sampleCoord - tp * (uTouchLens * touchG);\n" +
         "    }\n" +
-        // Per-key lens: magnify the backdrop toward the key centre, fading out to the pill rim.
-        "    float lensGlow = 0.0;\n" +
-        "    if (uLensActive > 0.001) {\n" +
-        "        float2 lp = fragCoord - uLensCenter;\n" +
-        "        float ld = -sdRoundRect(lp, uLensHalf, uLensRadius);\n" +
-        "        if (ld > 0.0) {\n" +
-        "            float2 ln = float2(lp.x / max(uLensHalf.x, 1.0), lp.y / max(uLensHalf.y, 1.0));\n" +
-        "            float rr = clamp(length(ln), 0.0, 1.0);\n" +
-        "            float kFull = mix(1.0 - uLensStrength, 1.0, smoothstep(0.5, 1.0, rr));\n" +
-        "            float k = mix(1.0, kFull, uLensActive);\n" +
-        "            float fade = smoothstep(0.0, max(uLensFeather, 1.0), ld) * uLensActive;\n" +
-        "            float2 lensCoord = uLensCenter + lp * k;\n" +
-        "            float2 lensBent = lensCoord - nb * shiftG;\n" +
-        "            sampleCoord = mix(sampleCoord, lensBent, fade);\n" +
-        "            lensGlow = fade * (1.0 - rr);\n" +
-        "        }\n" +
-        "    }\n" +
         // The lens zone's share of the sharp picture: a steep bevel shows what is behind it bent
         // and unblurred (de Rousiers et al. 2011), so the share follows how much the slab bends
         // here (steepK): whole across the steep outer part, easing to nothing as the zone
@@ -1282,7 +1251,7 @@ public final class GlassRefraction {
         // The pressed key's glow and the faint scatter under a finger stay small additive light.
         // Left unmultiplied on purpose: over a transparent key cell the alpha is near 0, and the
         // glow must still show as added light there.
-        "    col.rgb = col.rgb + half3(lensGlow * kKeyGlow + 0.045 * touchG * touchG);\n" +
+        "    col.rgb = col.rgb + half3(0.045 * touchG * touchG);\n" +
         // A bead's outline is its own: a pixel wide, anti-aliased, nothing outside it.
         "    if (beads) {\n" +
         "        col = col * half(clamp(inside + 0.5, 0.0, 1.0));\n" +
@@ -1379,9 +1348,6 @@ public final class GlassRefraction {
     static final float LUMA_R = 0.2126f;
     static final float LUMA_G = 0.7152f;
     static final float LUMA_B = 0.0722f;
-
-    /** The program's {@code kKeyGlow}: the white a pressed key adds at its centre. */
-    static final float KEY_GLOW = 0.15f;
 
     /** AGSL's {@code smoothstep}. */
     static float smoothstep(float edge0, float edge1, float x) {
@@ -1654,10 +1620,6 @@ public final class GlassRefraction {
         out[1] = dim * Look.FACE_LIFT * (1f - luma);
     }
 
-    /** The key lens's own strength and feather, which no knob reaches: the press reads the same in both modes. */
-    private static final float LENS_STRENGTH = 0.20f;
-    private static final float LENS_FEATHER_DP = 10f;
-
     /**
      * How far the picture is drawn toward a resting finger, as a share of the distance to it at
      * the touch's centre: a shallow lens, a few px at most on a phone, so the glass answers the
@@ -1807,8 +1769,6 @@ public final class GlassRefraction {
         private boolean mLocalWritten;
         private float mLeft = Float.NaN, mTop, mRight, mBottom, mRadius;
         @Nullable private Look mLook;
-        private boolean mLensOn;
-        private float mLensCx, mLensCy, mLensHx, mLensHy, mLensRadius, mLensIntensity;
         /** Whether {@code sharp} has a shader bound: only then may the program read it. */
         private boolean mSharpBound;
         private float mSharpEdgeWritten = Float.NaN;
@@ -1857,8 +1817,6 @@ public final class GlassRefraction {
             mU.set("uLensShare", GlassMaterial.EDGE_WIDTH_DEFAULT / 100f);
             // Until a frame is bound (setInput) content is the surface's own picture.
             mU.set("uEnvHold", 1f);
-            mU.set("uLensStrength", LENS_STRENGTH);
-            mU.set("uLensFeather", density * LENS_FEATHER_DP);
             mU.set("uTouchLens", TOUCH_LENS);
             mU.set("uColourOn", 0f);
             mU.set("uUnder", 0f, 0f, 0f, 0f);
@@ -1868,8 +1826,6 @@ public final class GlassRefraction {
             mU.set("uCurveBox", 0f, 0f, 1f, 1f);
             mU.set("uCurve", 0f, 0f);
             setLook(Look.DEFAULT);
-            mLensOn = true; // so the clear below is a write, not a skip
-            clearLens();
             mTouchOn = true;
             clearTouch();
             clearPose();
@@ -2368,39 +2324,6 @@ public final class GlassRefraction {
         /** The rest pose: the rest look, which is every surface at rest. */
         public void clearPose() {
             setPose(0f, 0f, 1f);
-        }
-
-        /**
-         * The pressed extra key's lens, in the surface's own coordinates: a stadium pill at
-         * {@code (cx, cy)} with half extents {@code (hx, hy)}, held at {@code intensity} (0..1).
-         */
-        public void setLens(float cx, float cy, float hx, float hy, float cornerRadiusPx, float intensity) {
-            hx = Math.max(1f, hx);
-            hy = Math.max(1f, hy);
-            if (mLensOn && mLensCx == cx && mLensCy == cy && mLensHx == hx && mLensHy == hy
-                && mLensRadius == cornerRadiusPx && mLensIntensity == intensity) return;
-            mLensOn = true;
-            mLensCx = cx;
-            mLensCy = cy;
-            mLensHx = hx;
-            mLensHy = hy;
-            mLensRadius = cornerRadiusPx;
-            mLensIntensity = intensity;
-            mU.set("uLensActive", intensity);
-            mU.set("uLensCenter", cx, cy);
-            mU.set("uLensHalf", hx, hy);
-            mU.set("uLensRadius", cornerRadiusPx);
-        }
-
-        /** No lens: the rim and the bend alone, which is every surface but a dock under a pressed key. */
-        public void clearLens() {
-            if (!mLensOn) return;
-            mLensOn = false;
-            mLensIntensity = 0f;
-            mU.set("uLensActive", 0f);
-            mU.set("uLensCenter", 0f, 0f);
-            mU.set("uLensHalf", 1f, 1f);
-            mU.set("uLensRadius", 0f);
         }
 
         /** The uniforms written to the compiled shader. */

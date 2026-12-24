@@ -11,7 +11,6 @@ import android.view.ViewGroup;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
-import com.termux.app.dock.TestDockLayouts;
 import com.termux.app.launcher.drawer.AppDrawerTransitionGeometry.Frame;
 
 import org.junit.Before;
@@ -64,8 +63,6 @@ public class AppDrawerEdgeToEdgeTest {
         mHost = new FakeAppDrawerHost(activity, null);
         mHost.viewRoot = mRoot;
         mHost.sheetsBandPx = NAV_INSET_PX;
-        mHost.dockLayout = TestDockLayouts.defaultStyle(
-            activity.getResources().getDisplayMetrics().density, DOCK_INSET_PX);
         mController = new AppDrawerController(mHost);
         assertTrue((Boolean) ReflectionHelpers.callInstanceMethod(mController, "bindViews"));
         ReflectionHelpers.setField(mController, "mOpenRadiusPx", OPEN_RADIUS_PX);
@@ -195,11 +192,6 @@ public class AppDrawerEdgeToEdgeTest {
             ClassParameter.from(Frame.class, openRect));
         assertNotNull(rect);
         return rect;
-    }
-
-    private void applyStatusBand(float progress) {
-        ReflectionHelpers.callInstanceMethod(mController, "applyStatusBand",
-            ClassParameter.from(float.class, progress));
     }
 
     private void applyFrame(float progress) {

@@ -2189,7 +2189,6 @@
     <string name="palette_home_open_terminal_hint">Una terminal flotando sobre esta página</string>
     <string name="palette_home_go_to_terminal">Ir a Terminal</string>
     <string name="palette_home_go_to_terminal_hint">Pasa a tus ventanas</string>
-    <string name="dock_prompt_line_hint">Busca apps, comandos, ajustes</string>
     <string name="dock_drawer_tile">Todas las apps</string>
     <string name="dock_command_palette_tile">Paleta de comandos</string>
     <string name="dock_float_terminal_tile">Nueva terminal flotante</string>

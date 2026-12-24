@@ -56,9 +56,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     void showTerminalModeHint(@Nullable TerminalModeHintCard.Mode mode);
 
-    /** Asks the flush dock to re-measure after anything that changes terminal geometry. */
-    void requestFlushDockGeometryUpdate();
-
     // --- Settings ---
 
     TermuxAppSharedPreferences preferences();

@@ -16,7 +16,6 @@ import com.termux.app.chrome.GlassInk;
 import com.termux.app.chrome.OnGlass;
 import com.termux.app.chrome.PageMarkInk;
 import com.termux.app.chrome.WallpaperInk;
-import com.termux.app.launcher.paging.PageTickStripView;
 import com.termux.app.launcher.widget.HomeLabelInk;
 
 import org.junit.Test;

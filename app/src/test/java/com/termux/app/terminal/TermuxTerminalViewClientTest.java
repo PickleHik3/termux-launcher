@@ -151,7 +151,6 @@ public class TermuxTerminalViewClientTest {
         client(host).applyGlobalFontSize();
 
         assertTrue(host.called("refreshPaneFontSizes"));
-        assertEquals(1, host.flushDockRequests);
     }
 
     @Test
@@ -174,7 +173,6 @@ public class TermuxTerminalViewClientTest {
 
         assertEquals(1.0f, client.onScale(1.4f), 0.0001f);
         assertEquals(expected, host.paneFontSize);
-        assertTrue(host.flushDockRequests > 0);
     }
 
     @Test

@@ -38,7 +38,7 @@ public enum FrameStep {
     /**
      * The bottom stack's writer: the container's translation and clip, the rows' and the glass
      * slab's sink and cut, the keyboard's clip, the bands under it and the plank's tilt, written
-     * from the stack's scene after the chrome commit has written the stack's structure. Its owned
+     * from the keyboard's scene after the chrome commit has written its structure. Its owned
      * properties are on the guards.
      */
     STACK,

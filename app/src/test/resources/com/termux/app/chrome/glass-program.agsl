@@ -39,12 +39,6 @@ uniform float4 uBeadCap;
 uniform float4 uAzBead;
 uniform float4 uAzLift;
 const float kAzLiftReach = 2.5;
-uniform float uLensActive;
-uniform float2 uLensCenter;
-uniform float2 uLensHalf;
-uniform float uLensRadius;
-uniform float uLensStrength;
-uniform float uLensFeather;
 uniform float2 uConcave;
 uniform float uColourOn;
 uniform float3 uColourR;
@@ -55,7 +49,6 @@ const float kConcaveBandShare = 0.4;
 const float kConcavePullShare = 0.2;
 const float kConcaveLipSlope = 0.5;
 const float kDispFull = 0.08;
-const float kKeyGlow = 0.15;
 const float kUnderPow = 3.0;
 const float kUnderRadiance = 1.0;
 const float kFrameMarginPx = 2.0;
@@ -305,22 +298,6 @@ half4 main(float2 fragCoord) {
         touchG = (1.0 - smoothstep(0.0, max(uTouchRadius, 1.0), length(tp))) * uTouchActive;
         sampleCoord = sampleCoord - tp * (uTouchLens * touchG);
     }
-    float lensGlow = 0.0;
-    if (uLensActive > 0.001) {
-        float2 lp = fragCoord - uLensCenter;
-        float ld = -sdRoundRect(lp, uLensHalf, uLensRadius);
-        if (ld > 0.0) {
-            float2 ln = float2(lp.x / max(uLensHalf.x, 1.0), lp.y / max(uLensHalf.y, 1.0));
-            float rr = clamp(length(ln), 0.0, 1.0);
-            float kFull = mix(1.0 - uLensStrength, 1.0, smoothstep(0.5, 1.0, rr));
-            float k = mix(1.0, kFull, uLensActive);
-            float fade = smoothstep(0.0, max(uLensFeather, 1.0), ld) * uLensActive;
-            float2 lensCoord = uLensCenter + lp * k;
-            float2 lensBent = lensCoord - nb * shiftG;
-            sampleCoord = mix(sampleCoord, lensBent, fade);
-            lensGlow = fade * (1.0 - rr);
-        }
-    }
     float clarityK = steepK * uSharpEdge;
     if (faceMix > 0.0) {
         clarityK = mix(clarityK, 1.0, faceMix);
@@ -443,7 +420,7 @@ half4 main(float2 fragCoord) {
         lin = min(lin, float3(1.0));
         col.rgb = half3(float3(fromLinearSrgb(half3(lin))) * ca);
     }
-    col.rgb = col.rgb + half3(lensGlow * kKeyGlow + 0.045 * touchG * touchG);
+    col.rgb = col.rgb + half3(0.045 * touchG * touchG);
     if (beads) {
         col = col * half(clamp(inside + 0.5, 0.0, 1.0));
     }

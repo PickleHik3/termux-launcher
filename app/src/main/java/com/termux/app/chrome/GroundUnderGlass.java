@@ -208,13 +208,6 @@ public final class GroundUnderGlass extends Drawable {
         redraw();
     }
 
-    /** The glass's picture already holds the strip (a Live recording): draw nothing more. */
-    public void setCarried(boolean carried) {
-        if (carried == mCarried) return;
-        mCarried = carried;
-        redraw();
-    }
-
     /**
      * Whether this ground covers the glass's own frame whole ({@link GroundStripView#belowHides}):
      * the frame is not drawn then, or it would show through as a thin line along round corners.

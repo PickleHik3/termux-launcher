@@ -97,8 +97,6 @@ public final class SheetsController {
 
         /** Re-applies the accessory geometry the drawer's freeze held back, if any is owed. */
         void flushPendingAccessoryGeometry();
-        /** The dock's Search field gives way to the open palette, or comes back. */
-        void setPromptFieldUnderPalette(boolean under);
         /** The one owner of the in-app keyboard's interceptor slot, given what is open now. */
         void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer);
 
@@ -459,7 +457,7 @@ public final class SheetsController {
      * Summons the system IME for the drawer's search, with <b>no focus change</b>.
      *
      * <p>The obvious call here would be {@code beginExternalTextInput()}, and it is exactly wrong:
-     * it runs {@code requestAccessoryGeometrySync()}, and the accessory stack's geometry is frozen
+     * it runs {@code requestAccessoryGeometrySync()}, and the keyboard container's geometry is frozen
      * for the life of the drawer transition. Thawing it mid-reveal relayouts the stack under an open
      * plane and the dock visibly jumps on close. Focus stays on the terminal view, which keeps
      * owning the input connection; the committed text reaches the drawer through
@@ -597,7 +595,7 @@ public final class SheetsController {
     }
 
     /**
-     * True while the app drawer plane owns the accessory stack's transforms — open, or mid open/
+     * True while the app drawer plane owns the keyboard container's transforms — open, or mid open/
      * close drag. Every accessory-geometry seam gates on this: while the plane is engaged the stack
      * must not relayout, because that runs the flush-padding solver and a terminal resize (SIGWINCH)
      * per frame.
@@ -673,8 +671,6 @@ public final class SheetsController {
      * </ul>
      */
     public void setCommandPaletteInterceptorActive(boolean active) {
-        // The Search field is not a second search box under the open palette.
-        mHost.setPromptFieldUnderPalette(active);
         if (mHost.inAppKeyboard() == null)
             return;
         mHost.applyInAppKeyboardTypingClaim(active, isTerminalSheetOpen(), isAppDrawerOpen());
@@ -957,8 +953,7 @@ public final class SheetsController {
     /** The app drawer, grown out of the pinned apps row wherever it lies, as the palette opens it. */
     public void openAppDrawerFromHome() {
         com.termux.app.place.PlaceLayout.Edge edge = mHost.appsEdge();
-        getAppDrawerController().open(com.termux.app.launcher.drawer.AppDrawerPullGeometry.pullFor(edge),
-            com.termux.app.launcher.drawer.AppDrawerPullGeometry.seedFor(edge));
+        getAppDrawerController().open(com.termux.app.launcher.drawer.AppDrawerPullGeometry.pullFor(edge));
     }
 
     /**

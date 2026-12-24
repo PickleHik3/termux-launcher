@@ -90,27 +90,29 @@ public final class PlaceKeyboard {
         return keyboardUp && pageHoldsTerminal;
     }
 
-    /**
-     * A Home page's keyboard as a crossing end carries it ({@code StackEnd.PAGE_KEYBOARD_UP} or
-     * {@code PAGE_KEYBOARD_DOWN}).
-     */
+    /** An end of a crossing whose keyboard is its side's rest. */
+    public static final int PAGE_REST = 0;
+    /** An end whose own page has its keyboard up, whatever its side's rest says. */
+    public static final int PAGE_UP = 1;
+    /** An end whose own page has its keyboard down. */
+    public static final int PAGE_DOWN = 2;
+
+    /** A page's own keyboard as a crossing end carries it. */
     public static int pageKeyboard(boolean up) {
-        return up ? StackEnd.PAGE_KEYBOARD_UP : StackEnd.PAGE_KEYBOARD_DOWN;
+        return up ? PAGE_UP : PAGE_DOWN;
     }
 
     /**
-     * The keyboard the window end of a crossing from Home carries ({@code StackEnd#pageKeyboard}).
-     * Every window page shares that end, laid out at the Terminal's rest, so a crossing toward
-     * another window page (the Assistant, a display, a Linux window) whose own rest has the keyboard
-     * the other way carries that page's keyboard instead. {@code arrivingRestKeyboardUp} is the
-     * arriving page's rest, the one answer the travel's reveal ends on and the landing applies, so
-     * the keyboard travels in only where the landing raises it. Every other crossing, and an end
-     * whose cards already agree, reads its cards ({@code StackEnd.PAGE_KEYBOARD_REST}).
+     * The keyboard the far end of a crossing from Home carries. Every page that is not Home's shares
+     * that end, at the Terminal's rest, so a crossing toward one whose own rest has the keyboard the
+     * other way carries that page's keyboard instead. {@code arrivingRestKeyboardUp} is the arriving
+     * page's rest, the one answer the travel's reveal ends on and the landing applies, so the
+     * keyboard travels in only where the landing raises it. Every other crossing, and an end whose
+     * rest already agrees, reads its rest.
      */
-    public static int windowEndKeyboard(boolean fromHome, boolean toHome, boolean cardsKeyboardUp,
+    public static int windowEndKeyboard(boolean fromHome, boolean toHome, boolean windowRestUp,
                                         boolean arrivingRestKeyboardUp) {
-        if (!fromHome || toHome || cardsKeyboardUp == arrivingRestKeyboardUp)
-            return StackEnd.PAGE_KEYBOARD_REST;
+        if (!fromHome || toHome || windowRestUp == arrivingRestKeyboardUp) return PAGE_REST;
         return pageKeyboard(arrivingRestKeyboardUp);
     }
 

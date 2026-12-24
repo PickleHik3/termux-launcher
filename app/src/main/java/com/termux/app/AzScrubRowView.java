@@ -243,20 +243,6 @@ public final class AzScrubRowView extends AppCompatTextView {
         return barEdge.isOnSide();
     }
 
-    /**
-     * Air over the letters, as padding on the side away from the rim the bar stands on: the dock's
-     * row wears it when no apps row stands above it, so the letters are not hard under the glass's
-     * top edge. Like the chin it stays inside the bar and takes a touch like the rest.
-     */
-    public void setCrownPaddingPx(int paddingPx) {
-        int crown = Math.max(0, paddingPx);
-        if (crown == crownPaddingPx)
-            return;
-        crownPaddingPx = crown;
-        applyEdgePadding();
-        invalidate();
-    }
-
     /** The 1dp of air the letters keep, plus the chin and the crown, on the bar's two sides. */
     private void applyEdgePadding() {
         int air = dp(1);
@@ -950,7 +936,6 @@ public final class AzScrubRowView extends AppCompatTextView {
                 if (interactionMode == InteractionMode.WAVE_TRACK) {
                     lockedInlineLetter = null;
                 }
-                com.termux.app.window.WindowLayers.raiseWithin(this);
                 invalidate();
                 long now = event.getEventTime();
                 boolean isDoubleTap = (now - lastTapUpTimeMs) <= doubleTapTimeoutMs
@@ -1104,11 +1089,6 @@ public final class AzScrubRowView extends AppCompatTextView {
         }
         interactionRenderActive = active;
         setLayerType(active ? LAYER_TYPE_NONE : LAYER_TYPE_HARDWARE, null);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            float z = dp(active ? 46 : 24);
-            setElevation(z);
-            setTranslationZ(z);
-        }
     }
 
     private char pickLetter(float alongPx, boolean applyHysteresis) {

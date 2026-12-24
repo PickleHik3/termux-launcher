@@ -130,74 +130,11 @@ public final class GlassSurfaceFactory {
         return mSurfaces.dockTintPercent();
     }
 
-    /**
-     * Builds the Material-tinted glass surface: an opaque neutral base with a faint top-down sheen
-     * layered on top. The earlier corner-to-corner (TL->BR) accent wash read as a "digital"
-     * left-light / right-dark gradient; a real glass pane catches ambient light from above, so this
-     * uses a gentle, low-contrast top sheen (cool accent at the very top easing to clear well before
-     * the bottom) with extra stops for a smooth, bandless falloff. Kept subtle so the blurred
-     * wallpaper behind it carries the glass read rather than a synthetic gradient. The host clips
-     * this to the dock's rounded outline; the view's own alpha carries the configured opacity.
-     */
-    @NonNull
-    public Drawable dockSurface(float barAlpha) {
-        return dockSurface(barAlpha, 0f, 1f);
-    }
-
-    /**
-     * Builds the dock/keyboard glass tint. The vertical light model — thin cool sheen at the top, a
-     * faint accent edge, a clear see-through middle, then a soft dark "foot" at the bottom that
-     * suggests the slab's thickness — normally spans the full surface height ({@code sliceStart=0},
-     * {@code sliceEnd=1}).
-     *
-     * <p>When the keyboard is shown, the glass is split across two stacked surfaces (the keyboard
-     * host, then the shorter under-pill nav strip below it). Rendering the full model on each would
-     * put a dark foot at the keyboard's own bottom AND another at the strip's bottom — a dark band
-     * mid-slab and an over-tinted strip. Instead both surfaces render adjacent slices of ONE model
-     * spanning keyboard+strip: the keyboard uses {@code [0, f]} and the strip {@code [f, 1]}, so the
-     * single foot lands under the pill exactly as it does for the keyboard-off dock (which draws one
-     * gradient over dock+nav). This keeps the two states looking identical.</p>
-     */
-    @NonNull
-    public Drawable dockSurface(float barAlpha, float sliceStart, float sliceEnd) {
-        return dockSurface(barAlpha, sliceStart, sliceEnd, true);
-    }
-
-    /**
-     * @param withFoot when false the dark bottom "foot" of the light model is dropped. The default
-     *     dock stack (in-content dock/keyboard + under-pill nav strip) sets this false so the strip
-     *     is not darker than the dock body — the foot would otherwise land under the pill and read as
-     *     a darker nav band. The floating capsule veil / controls bar keep the foot for slab depth.
-     */
-    @NonNull
-    public Drawable dockSurface(float barAlpha, float sliceStart, float sliceEnd, boolean withFoot) {
-        return dockSurface(barAlpha, sliceStart, sliceEnd, withFoot, dockTintStrength());
-    }
-
-    /**
-     * The dock's glass wearing {@code tintStrengthPercent} of the tint: for a surface that is the
-     * dock's material but belongs to another slot's Tint control.
-     */
-    @NonNull
-    public Drawable dockSurface(float barAlpha, float sliceStart, float sliceEnd, boolean withFoot,
-                                int tintStrengthPercent) {
-        return surface(barAlpha, sliceStart, sliceEnd, withFoot, mSurfaces.dockGrainPercent(),
-            tintStrengthPercent);
-    }
-
     /** The dock's material: {@code grain} given, the tint the dock's. */
     @NonNull
     public Drawable surface(float barAlpha, float sliceStart, float sliceEnd, boolean withFoot,
                             int grain) {
         return surface(barAlpha, sliceStart, sliceEnd, withFoot, grain, 0f, false);
-    }
-
-    /** A surface wearing {@code tintStrengthPercent} of the tint: the keyboard's strip. */
-    @NonNull
-    public Drawable surface(float barAlpha, float sliceStart, float sliceEnd, boolean withFoot,
-                            int grain, int tintStrengthPercent) {
-        return surface(barAlpha, sliceStart, sliceEnd, withFoot, grain, 0f,
-            ChromeEdgeRule.NONE, null, null, tintStrengthPercent);
     }
 
     @NonNull
@@ -385,42 +322,6 @@ public final class GlassSurfaceFactory {
     }
 
     /**
-     * The dock's outline with nothing drawn: what its host wears in place of
-     * {@link #rimUnderGlass} while the dock's program draws its edge, so the capsule still clips to
-     * the shape the rim's outline gave it.
-     */
-    @NonNull
-    public Drawable outlineOnly(float cornerRadiusPx) {
-        return new OutlineOnlyDrawable(Math.max(0f, cornerRadiusPx));
-    }
-
-    /**
-     * Draws nothing and answers {@link GradientRimDrawable}'s outline, the same round rect at
-     * full alpha, so a view clipping to its background's outline clips exactly as it did.
-     */
-    private static final class OutlineOnlyDrawable extends Drawable {
-        private final float mRadiusPx;
-
-        OutlineOnlyDrawable(float radiusPx) {
-            mRadiusPx = radiusPx;
-        }
-
-        @Override public void draw(@NonNull android.graphics.Canvas canvas) {}
-
-        @Override public void getOutline(@NonNull android.graphics.Outline outline) {
-            outline.setRoundRect(getBounds(), mRadiusPx);
-        }
-
-        @Override public void setAlpha(int alpha) {}
-
-        @Override public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) {}
-
-        @Override public int getOpacity() {
-            return android.graphics.PixelFormat.TRANSPARENT;
-        }
-    }
-
-    /**
      * The rim every surface wears over its glass, under every look: the dock's gradient as the dock
      * shows it (white 0.10 at the top-left to 0.01), so the keyboard, status bar, panes and cards
      * read like the dock. Every such rim goes through here.
@@ -439,23 +340,6 @@ public final class GlassSurfaceFactory {
     @Nullable
     public Drawable rimDrawable(float cornerRadiusPx, int strokeEdges) {
         return alongEdges(rimDrawable(cornerRadiusPx), cornerRadiusPx, strokeEdges);
-    }
-
-    /**
-     * The dock's rim, which is its host's background and so draws under the dock's blurred
-     * backdrop: the full gradient, which the backdrop softens to what {@link #rimDrawable(float)}
-     * draws over glass. Its outline is the capsule the dock clips to.
-     */
-    @NonNull
-    public Drawable rimUnderGlass(float cornerRadiusPx) {
-        return new GradientRimDrawable(cornerRadiusPx, Math.max(1, Math.round(mSurfaces.dpToPx(1))),
-            GlassTokens.RIM_START, GlassTokens.RIM_END);
-    }
-
-    /** {@link #rimUnderGlass(float)} along {@code strokeEdges} only, as {@link #rimDrawable(float, int)}. */
-    @Nullable
-    public Drawable rimUnderGlass(float cornerRadiusPx, int strokeEdges) {
-        return alongEdges(rimUnderGlass(cornerRadiusPx), cornerRadiusPx, strokeEdges);
     }
 
     @Nullable

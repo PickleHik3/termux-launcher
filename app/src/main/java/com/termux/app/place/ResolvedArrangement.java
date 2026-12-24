@@ -1,6 +1,5 @@
 package com.termux.app.place;
 
-import com.termux.app.chrome.DressResolver;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -36,15 +35,11 @@ public final class ResolvedArrangement {
     /** Home's dock forced to a side bar for a phone in landscape ({@link SideBarDock}). */
     private boolean mSideBarDock;
 
-    private final boolean mAppsShown;
     @NonNull private final Edge mAppsEdge;
-    private final boolean mAppsRowShown;
     private final boolean mAzRowShown;
     private final boolean mAzIndexShown;
     private final boolean mAzTabShown;
     @NonNull private final Edge mAzBarEdge;
-    private final boolean mAzRowOnDock;
-    private final boolean mDockShown;
 
     private ResolvedArrangement(@NonNull PlaceLayout layout, @NonNull LayoutStyle style,
                                 @NonNull DockStyle design, boolean searchField,
@@ -58,15 +53,11 @@ public final class ResolvedArrangement {
         mOrientation = orientation;
         mVariant = variant;
         mPage = page;
-        mAppsShown = PlaceChromePolicy.appsShown(layout);
         mAppsEdge = PlaceChromePolicy.appsEdge(layout);
-        mAppsRowShown = PlaceChromePolicy.appsRowShown(layout);
         mAzRowShown = PlaceChromePolicy.azRowShown(layout);
         mAzIndexShown = PlaceChromePolicy.azIndexShown(layout);
         mAzTabShown = PlaceChromePolicy.azTabShown(layout);
         mAzBarEdge = PlaceChromePolicy.azBarEdge(layout);
-        mAzRowOnDock = PlaceChromePolicy.azRowOnDock(layout);
-        mDockShown = PlaceChromePolicy.dockShown(layout);
     }
 
     /**
@@ -82,22 +73,6 @@ public final class ResolvedArrangement {
         ResolvedArrangement out = new ResolvedArrangement(moved, mStyle, mDesign, mSearchField,
             mDrawerTile, mOrientation, mVariant, mPage);
         out.mSideBarDock = !apps.hidden;
-        return out;
-    }
-
-    /** Whether Home's dock stands as a side bar here ({@link #asSideBarDock}). */
-    public boolean sideBarDock() {
-        return mSideBarDock;
-    }
-
-    /** {@code other} carrying this one's side bar, for a reader that remade it. */
-    @NonNull
-    public ResolvedArrangement keepingSideBar(@NonNull ResolvedArrangement other) {
-        if (!mSideBarDock || other.mSideBarDock) return other;
-        ResolvedArrangement out = new ResolvedArrangement(other.mLayout, other.mStyle,
-            other.mDesign, other.mSearchField, other.mDrawerTile, other.mOrientation,
-            other.mVariant, other.mPage);
-        out.mSideBarDock = true;
         return out;
     }
 
@@ -229,28 +204,8 @@ public final class ResolvedArrangement {
         return mStyle == LayoutStyle.FLOATING;
     }
 
-    /** The Dock design the half draws, as built ({@link DockStyle#effectiveStyle}). */
-    @NonNull
-    public DockStyle design() {
-        return mDesign;
-    }
-
-    public boolean searchField() {
-        return mSearchField;
-    }
-
     public boolean drawerTile() {
         return mDrawerTile;
-    }
-
-    @NonNull
-    public PlaceOrientation orientation() {
-        return mOrientation;
-    }
-
-    @NonNull
-    public LayoutVariant variant() {
-        return mVariant;
     }
 
     /** The page it is resolved for. */
@@ -266,17 +221,9 @@ public final class ResolvedArrangement {
 
     // ---- Where every Element stands (PlaceChromePolicy, asked once) ----
 
-    public boolean appsShown() {
-        return mAppsShown;
-    }
-
     @NonNull
     public Edge appsEdge() {
         return mAppsEdge;
-    }
-
-    public boolean appsRowShown() {
-        return mAppsRowShown;
     }
 
     public boolean azTabShown() {
@@ -294,14 +241,6 @@ public final class ResolvedArrangement {
     @NonNull
     public Edge azBarEdge() {
         return mAzBarEdge;
-    }
-
-    public boolean azRowOnDock() {
-        return mAzRowOnDock;
-    }
-
-    public boolean dockShown() {
-        return mDockShown;
     }
 
     // ---- Its shape ----

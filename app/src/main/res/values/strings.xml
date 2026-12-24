@@ -2710,8 +2710,6 @@
     <string name="palette_home_open_terminal_hint">A terminal floating over this page</string>
     <string name="palette_home_go_to_terminal">Go to Terminal</string>
     <string name="palette_home_go_to_terminal_hint">Slide over to your windows</string>
-    <!-- The dock's Search field. -->
-    <string name="dock_prompt_line_hint">Search apps, commands, settings</string>
     <string name="dock_run_strip_attention">%1$s, needs attention</string>
     <!-- The Drawer tile (#97), spoken: it opens the app drawer; hold to move it. -->
     <string name="dock_drawer_tile">All apps</string>

@@ -12,7 +12,7 @@ import com.termux.app.place.PlaceLayout.Edge;
  * <p>The drawer has one gesture and one animation, and both are the pinned apps row's: the row is
  * the surface the pull starts on and the rectangle the plane grows out of. Standing that row on
  * another edge therefore turns both, and this is the one place that turn is decided — the row's
- * touch half ({@code AppShelf}, {@link DockRailScrollView}) and the plane's geometry half
+ * touch half ({@code AppShelf}) and the plane's geometry half
  * ({@code AppDrawerController}) read the same two answers.
  *
  * <p>Three of the four edges pull <em>towards the middle of the screen</em>: a left rail opens with
@@ -21,16 +21,6 @@ import com.termux.app.place.PlaceLayout.Edge;
  * is docked to, and that is the gesture every install already has in its thumbs.
  */
 public final class AppDrawerPullGeometry {
-
-    /** The view the plane's seed rectangle is taken from for a given edge. */
-    public enum Seed {
-        /** The dock's own glass: the pinned apps are the bottom row standing on it. */
-        DOCK,
-        /** The shared plank a row lying down off the dock stands on. */
-        PLANK,
-        /** The rail's scrolling host on a side. */
-        RAIL
-    }
 
     /**
      * A following plane has no dock hop: the hop rises and falls with p, and on top of the
@@ -49,18 +39,6 @@ public final class AppDrawerPullGeometry {
             case TOP:
             case BOTTOM:
             default: return Pull.DOWN;
-        }
-    }
-
-    /** The rectangle the plane grows out of, and shrinks back into, for that same edge. */
-    @NonNull
-    public static Seed seedFor(@NonNull Edge appsEdge) {
-        switch (appsEdge) {
-            case LEFT:
-            case RIGHT: return Seed.RAIL;
-            case TOP: return Seed.PLANK;
-            case BOTTOM:
-            default: return Seed.DOCK;
         }
     }
 

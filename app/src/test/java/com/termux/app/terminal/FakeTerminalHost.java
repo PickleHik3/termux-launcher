@@ -258,10 +258,6 @@ class FakeTerminalHost implements TerminalHost {
         modeHint = mode;
     }
 
-    @Override public void requestFlushDockGeometryUpdate() {
-        flushDockRequests++;
-    }
-
     // --- Settings ---
 
     @Override public TermuxAppSharedPreferences preferences() {

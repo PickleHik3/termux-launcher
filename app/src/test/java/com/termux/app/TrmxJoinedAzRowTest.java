@@ -60,8 +60,7 @@ import java.util.concurrent.TimeUnit;
  * hides the stack's index for it, and they must still be filled and scrub; on a side the grouped
  * column waits for its band's layout with no re-post.
  *
- * <p>Built as {@link AzStandaloneStripEmptyPinnedTest} builds its screen: the real layout, store
- * and edge stacks in a window. The control bar itself needs the tiling desktop; what the letters
+ * <p>The screen is the real layout and store in a window. The control bar itself needs the tiling desktop; what the letters
  * need of it is the row it lends them ({@code mAzJoinedRowView}), stood here in the window.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -162,6 +161,12 @@ public class TrmxJoinedAzRowTest {
         assertNotNull(fx);
         assertEquals("the layer that draws the strip is not on screen",
             View.VISIBLE, fx.getVisibility());
+
+        dispatchOn(screen.getWindow().getDecorView(), MotionEvent.ACTION_UP,
+            at[0] + joined.getWidth() * along, at[1] + joined.getHeight() * 0.5f);
+        idle();
+        assertNull("the band outlived the finger", ReflectionHelpers.getField(screen.azEngine(), "mAzStrip"));
+        assertEquals("the layer is still on screen after the lift", View.GONE, fx.getVisibility());
     }
 
     /** Review P2: a side column whose band has no height waits for its layout, posting nothing. */
@@ -213,8 +218,6 @@ public class TrmxJoinedAzRowTest {
             for (PlaceOrientation orientation : PlaceOrientation.values())
                 for (Element element : Element.values())
                     store.setSlot(orientation, element, layout.slot(element));
-        screen.applyEdgeStacks(layout);
-        screen.applyDockLayout(screen.dockLayoutFor(layout));
 
         AzScrubRowView joined = new AzScrubRowView(screen);
         ViewGroup content = screen.findViewById(android.R.id.content);

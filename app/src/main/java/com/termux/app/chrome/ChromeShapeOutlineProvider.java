@@ -71,11 +71,6 @@ public final class ChromeShapeOutlineProvider extends ViewOutlineProvider {
         return mClip == null ? 0f : mClip.radius;
     }
 
-    /** Whether any corner of the view is cut at all. */
-    public boolean clipsCorners() {
-        return mClip != null && mClip.radius > 0f;
-    }
-
     @Override
     public void getOutline(@NonNull View view, @NonNull Outline outline) {
         LiveChromeShape.Clip clip = mClip;

@@ -58,27 +58,9 @@ public enum Element {
 
     /**
      * Where this element stands in an edge's stack before anyone has re-ordered it — 0 outermost,
-     * against the screen edge. These are the stacks the launcher has always drawn, verified
-     * against the views themselves rather than chosen:
-     *
-     * <ul>
-     *   <li><b>Top:</b> the status bar, then the alphabets bar — the order the top
-     *       {@code EdgeStackView} holds {@code terminal_window_bar_host} and
-     *       {@code place_az_bar_host} in.</li>
-     *   <li><b>Bottom:</b> the alphabets row, the pinned apps, then the status bar. That was the
-     *       {@code layout_above} chain {@code activity_termux.xml} drew before the dock's rows
-     *       stood in {@code accessory_row_stack}; a bottom status bar stands in the bottom
-     *       {@code EdgeStackView}, which is above the whole dock.</li>
-     *   <li><b>Left and right:</b> the status bar, the apps rail, then the alphabets bar. A
-     *       column's lead-in says which: the status column starts at the cutout (the stack's own
-     *       cutout padding), then the rail and the alphabets bar as the next bands of that
-     *       stack.</li>
-     * </ul>
-     *
-     * <p>The two side stacks were the one place the shipped launcher did not really stack: a
-     * status column and a rail on the same edge shared one column lengthwise instead of standing
-     * beside each other. They stack now, which is the change the Layout-freedom work was for; see
-     * {@link EdgeStackPolicy#contentInsets}.
+     * against the screen edge: the status bar, the letters, then the pinned apps on the top; the
+     * status bar, the apps, then the letters on a side; the letters, the apps, then the status bar
+     * along the bottom.
      */
     public int defaultOrder(@NonNull Edge edge) {
         switch (edge) {

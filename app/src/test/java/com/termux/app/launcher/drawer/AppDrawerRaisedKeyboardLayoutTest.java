@@ -35,15 +35,15 @@ import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.util.ReflectionHelpers;
 
 /**
- * The built-in keyboard the drawer's search raises is laid out whole. The accessory stack is
+ * The built-in keyboard the drawer's search raises is laid out whole. The keyboard's container is
  * frozen at the pull with the keyboard down; a keyboard raised inside that stack was measured
  * against its height and lost its bottom rows (three rows of four, a wallpaper strip under them).
- * The drawer now asks the host for one stack pass at the raise, and measures the bands, the
- * list's room and the dock it will close onto from the layout that pass books.
+ * The drawer now asks the host for one pass at the raise, and measures the bands and the list's
+ * room from the layout that pass books.
  *
- * <p>The tree is the activity's stack in miniature, attached to a real window so the traversal
- * and its pre-draw are the platform's: a bottom-aligned stack of fixed height over the
- * navigation inset, the dock above the keyboard column, the keyboard at the column's top.
+ * <p>The tree is the activity's in miniature, attached to a real window so the traversal and its
+ * pre-draw are the platform's: a bottom-aligned stack of fixed height over the navigation inset,
+ * the Dock above the keyboard.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class,
@@ -83,7 +83,7 @@ public class AppDrawerRaisedKeyboardLayoutTest {
             ViewGroup.LayoutParams.MATCH_PARENT));
 
         stack = new RelativeLayout(activity);
-        stack.setId(R.id.accessory_stack_container);
+        stack.setId(R.id.docked_keyboard_host);
         stack.setClipChildren(false);
         RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, STACK_KEYBOARD_DOWN);
@@ -92,7 +92,7 @@ public class AppDrawerRaisedKeyboardLayoutTest {
         window.addView(stack, stackParams);
 
         LinearLayout column = new LinearLayout(activity);
-        column.setId(R.id.accessory_keyboard_column);
+        column.setId(View.generateViewId());
         column.setOrientation(LinearLayout.VERTICAL);
         RelativeLayout.LayoutParams columnParams = new RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -110,10 +110,10 @@ public class AppDrawerRaisedKeyboardLayoutTest {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         dock = new View(activity);
-        dock.setId(R.id.accessory_surface_host);
+        dock.setId(R.id.control_bar);
         RelativeLayout.LayoutParams dockParams = new RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        dockParams.addRule(RelativeLayout.ABOVE, R.id.accessory_keyboard_column);
+        dockParams.addRule(RelativeLayout.ABOVE, column.getId());
         stack.addView(dock, dockParams);
 
         activity.setContentView(root);
@@ -137,7 +137,6 @@ public class AppDrawerRaisedKeyboardLayoutTest {
         ReflectionHelpers.setField(controller, "mContent", content);
         ReflectionHelpers.setField(controller, "mOpenRect", new Frame(0f, 0f, width, height));
         ReflectionHelpers.setField(controller, "mDockRect", frameOf(dock));
-        ReflectionHelpers.setField(controller, "mAccessorySurface", dock);
         ReflectionHelpers.setField(controller, "mHostLayout", root);
         // Engaged since the pull, as beginDrag leaves it; the keyboard was down then.
         ReflectionHelpers.setField(controller, "mEngaged", true);
@@ -160,32 +159,6 @@ public class AppDrawerRaisedKeyboardLayoutTest {
             height - list.bottom >= keyboard.getHeight());
         assertEquals("the list ends where the keyboard's band starts, less the gap",
             topOf(keyboard) - capturedGapPx(), list.bottom, 0.5f);
-    }
-
-    @Test public void theCloseLandsOnTheDockAboveTheKeyboardOnceFullyOpen() {
-        host.stackLayoutForRaisedKeyboard = this::stackPassForShownKeyboard;
-        Frame pullDock = frameOf(dock);
-        setProgress(1f);
-
-        settleOpenAndDraw();
-
-        Frame dockRect = ReflectionHelpers.getField(controller, "mDockRect");
-        assertEquals(topOf(keyboard) - DOCK, dockRect.top, 0.5f);
-        assertEquals(topOf(keyboard), dockRect.bottom, 0.5f);
-        assertTrue(dockRect.top < pullDock.top);
-    }
-
-    @Test public void aStillOpeningPlaneKeepsItsSeedUntilFullyOpen() {
-        host.stackLayoutForRaisedKeyboard = this::stackPassForShownKeyboard;
-        Frame pullDock = frameOf(dock);
-        setProgress(0.4f);
-
-        settleOpenAndDraw();
-
-        Frame dockRect = ReflectionHelpers.getField(controller, "mDockRect");
-        assertEquals("a seed swapped mid-open would jump the plane", pullDock.top, dockRect.top,
-            0f);
-        assertNotNull(ReflectionHelpers.getField(controller, "mRaisedKeyboardDockRect"));
     }
 
     @Test public void aListThatFitsNeverArmsTheScrollAway() {
@@ -217,11 +190,6 @@ public class AppDrawerRaisedKeyboardLayoutTest {
 
     private static void frame() {
         shadowOf(Looper.getMainLooper()).idle();
-    }
-
-    private void setProgress(float value) {
-        Object progress = ReflectionHelpers.getField(controller, "mProgress");
-        ReflectionHelpers.setField(progress, "value", value);
     }
 
     /** In the drawer host's coordinates, which is the root's, as the controller measures. */

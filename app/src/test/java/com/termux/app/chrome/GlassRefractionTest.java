@@ -169,7 +169,6 @@ public class GlassRefractionTest {
         String[] written = {
             "uFrameScale", "uFrameOffset", "uLocalX", "uLocalY", "uLocalW", "uRectMin", "uRectMax",
             "uRadius", "uDepth", "uDisp", "uDensity",
-            "uLensActive", "uLensCenter", "uLensHalf", "uLensRadius", "uLensStrength", "uLensFeather",
             "uSharpEdge", "uFaceClarity", "uTouchActive", "uTouch", "uTouchRadius",
             "uTouchLens", "uPose", "uPoseLight", "uPoseHalf", "uGlint", "uSoftRim", "uShelf",
             "uBead", "uBeadXA", "uBeadXB", "uBeadXC", "uBeadCap", "uConcave", "uShine", "uEnvHold",
@@ -192,6 +191,8 @@ public class GlassRefractionTest {
             "liveShadeShare", "kBoldLobeDp", "boldS", "rimSplit", "kRimSplitDp", "kSharpClarity",
             "kGlintDisp", "kMaxDisp",
             // The narrow ring and its band, pull and caps (#317: the slab's lens took its place).
+            // The bulge under a held key, and its glow.
+            "uLensActive", "lensGlow", "kKeyGlow",
             "uBand", "uStrength", "edgeProfile", "kDecay", "softProfile", "kSoftPull",
             "kSplitWeight", "sBand", "sStrength", "softB", "softS", "pull"}) {
             assertFalse(gone + " is gone", Pattern.compile("\\b" + gone + "\\b").matcher(GlassRefraction.AGSL).find());
@@ -819,15 +820,6 @@ public class GlassRefractionTest {
         assertTrue(zone > 0 && soft > zone);
         assertTrue(agsl.contains(
             "        w = beads ? min(max(sSoft, w), kBeadBandShare * cr) : max(w, sSoft);\n"));
-    }
-
-    @Test
-    public void thePressedKeyGlowIsItsOwnConstant() {
-        assertTrue(GlassRefraction.AGSL.contains("const float kKeyGlow = 0.15;"));
-        assertEquals(0.15f, GlassRefraction.KEY_GLOW, 0f);
-        // Additive and unmultiplied, so it shows over a transparent key cell.
-        assertTrue(GlassRefraction.AGSL.contains(
-            "col.rgb = col.rgb + half3(lensGlow * kKeyGlow + 0.045 * touchG * touchG);"));
     }
 
     @Test

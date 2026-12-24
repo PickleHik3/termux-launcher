@@ -14,12 +14,10 @@ import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.termux.ai.TaiReadAloud;
 import com.termux.app.notice.AppNotice;
-import com.termux.app.notice.AppNoticeItem;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.R;
 import com.termux.app.TypedSearchListener;
@@ -160,7 +158,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         if (view != null)
             view.setTextSize(
                 mHost.preferences().getFontSize());
-        mHost.requestFlushDockGeometryUpdate();
         if (view != null) {
             view.setKeepScreenOn(mHost.preferences().shouldKeepScreenOn());
             applyCursorTrailPolicy(view);
@@ -294,7 +291,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      */
     @Override
     public void onEmulatorSet() {
-        mHost.requestFlushDockGeometryUpdate();
         mHost.onPaneResized();
         if (!mTerminalCursorBlinkerStateAlreadySet) {
             // Start terminal cursor blinking if enabled
@@ -1157,7 +1153,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             view.setTextSize(
                 mHost.preferences().getFontSize());
         }
-        mHost.requestFlushDockGeometryUpdate();
     }
 
     public void changeFontSize(boolean increase) {
@@ -1183,7 +1178,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 if (view != null) view.setTextSize(size);
             }
         }
-        mHost.requestFlushDockGeometryUpdate();
     }
 
     /**
@@ -1195,7 +1189,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             mHost.preferences();
         int compact = FontCompactPolicy.compactSize(prefs.getStoredCompactFontSize(),
             prefs.getFontSize(), prefs.getMinFontSize(), prefs.getMaxFontSize());
-        if (mHost.toggleActivePaneCompact(compact)) mHost.requestFlushDockGeometryUpdate();
+        mHost.toggleActivePaneCompact(compact);
     }
 
     /**

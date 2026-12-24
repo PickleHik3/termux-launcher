@@ -1,7 +1,6 @@
 package com.termux.app.launcher.widget;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -271,24 +270,12 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
     public void setReducedMotion(boolean value) { }
     public boolean isOpen() { return open; }
 
-    /**
-     * The band at the bottom the dock stands over: the sheet and its scrim end above it, as the
-     * widget grid does, so the dock never covers the last app group. The padding clips the sheet
-     * (clipToPadding) and the bottom-sheet behaviour measures its travel from what is left.
-     */
-    public void setDockReservePx(int px) {
-        int wanted = Math.max(0, px);
-        if (getPaddingBottom() == wanted) return;
-        setPadding(getPaddingLeft(), getPaddingTop(), getPaddingRight(), wanted);
-        applyListBottomFromWindow();
-    }
-
     private int listBaseBottom;
     private int listNavBottom;
 
     /**
      * The list's extra bottom padding: the navigation bar's height less the room between the
-     * list's foot and the window's bottom (the Dock band, or a keyboard the sheet ends above).
+     * list's foot and the window's bottom (a keyboard the sheet ends above).
      */
     static int listExtraBottomPx(int navigationPx, int roomBelowPx) {
         return Math.max(0, Math.max(0, navigationPx) - Math.max(0, roomBelowPx));

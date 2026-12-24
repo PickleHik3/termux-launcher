@@ -12,7 +12,6 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import android.view.Choreographer;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
@@ -98,7 +97,7 @@ public final class TerminalCommandPaletteController
          * How far the bottom stack is still drawn below its settled place by the keyboard's
          * reveal alone (the reveal's share, not the system IME's lift); 0 when settled.
          */
-        default float stackKeyboardTravelPx() {
+        default float dockedKeyboardTravelPx() {
             return 0f;
         }
 
@@ -728,10 +727,9 @@ public final class TerminalCommandPaletteController
         // the square band applyFrame() already documents fighting.
         mView.setOutlineProvider(null);
         mView.setElevation(dp(1f));
-        // On Home the glass stands above the dock and the keyboard, so it follows them when the
-        // stack settles or changes height under an open palette (a keyboard laid out late, a
-        // rotation, the dock's rows coming or going).
-        View stack = mPaletteHost.findView(R.id.accessory_stack_container);
+        // On Home the glass stands above the keyboard, so it follows it when it settles or changes
+        // height under an open palette (a keyboard laid out late, a rotation).
+        View stack = mPaletteHost.findView(R.id.docked_keyboard_host);
         if (stack != null) stack.addOnLayoutChangeListener(
             (v, l, t, r, b, ol, ot, or, ob) -> onStackLayoutChanged(t != ot || b != ob));
         // From the bar the glass stays above the keys, which can be laid out late inside the stack.
@@ -746,7 +744,7 @@ public final class TerminalCommandPaletteController
     private void kick() {
         if (mFrameScheduled) return;
         mFrameScheduled = true;
-        // A re-post from inside doFrame keeps the frame clock (see DockPlankController.kick).
+        // A re-post from inside doFrame keeps the frame clock (see PanePlank.kick).
         if (!mInFrame) {
             mLastFrameTimeNanos = 0L;
             // General › Animation speed, read once per run of the springs.
@@ -1103,13 +1101,13 @@ public final class TerminalCommandPaletteController
         boolean noBar = Float.isNaN(barTop);
         // The keys are read where the stack settles (the Home gesture raises the keyboard and the
         // palette is placed while it still slides in).
-        View stack = mPaletteHost.findView(R.id.accessory_stack_container);
+        View stack = mPaletteHost.findView(R.id.docked_keyboard_host);
         com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard keyboardNow =
             mPaletteHost.inAppKeyboard();
-        float stackTravel = stack == null ? 0f : mPaletteHost.stackKeyboardTravelPx();
+        float stackTravel = stack == null ? 0f : mPaletteHost.dockedKeyboardTravelPx();
         boolean keyboardUp = keyboardNow != null && keyboardNow.isVisible();
         for (int id : BAR_ROOM_KEYS) {
-            if (id == R.id.accessory_stack_container && !noBar) continue;
+            if (id == R.id.docked_keyboard_host && !noBar) continue;
             View keys = mPaletteHost.findView(id);
             if (keys == null || !keys.isShown() || keys.getHeight() <= 0) continue;
             keys.getLocationOnScreen(mLocation);
@@ -1157,10 +1155,10 @@ public final class TerminalCommandPaletteController
      * settle, mid-slide they would seem to.
      */
     private float floatingKeysTopOnScreen() {
-        View stack = mPaletteHost.findView(R.id.accessory_stack_container);
+        View stack = mPaletteHost.findView(R.id.docked_keyboard_host);
         float top = Float.NaN;
         for (int id : BAR_ROOM_KEYS) {
-            if (id == R.id.accessory_stack_container) continue;
+            if (id == R.id.docked_keyboard_host) continue;
             View keys = mPaletteHost.findView(id);
             if (keys == null || !keys.isShown() || keys.getHeight() <= 0 || isInside(keys, stack)) continue;
             keys.getLocationOnScreen(mKeysAt);
@@ -1183,9 +1181,9 @@ public final class TerminalCommandPaletteController
         return false;
     }
 
-    /** The keys the glass stays above; the dock's stack only while no bar is shown. */
+    /** The keys the glass stays above; the docked keyboard's container only while no Dock is shown. */
     private static final int[] BAR_ROOM_KEYS = {R.id.inapp_keyboard_container,
-        R.id.accessory_stack_container};
+        R.id.docked_keyboard_host};
 
     /**
      * The control bar moved (laid out again, or riding the stack): an open palette from the bar
@@ -1254,7 +1252,7 @@ public final class TerminalCommandPaletteController
     private float[] passThroughRects() {
         List<View> views = new ArrayList<>(4);
         views.add(mPaletteHost.findView(R.id.inapp_keyboard_container));
-        views.add(mPaletteHost.findView(R.id.accessory_stack_container));
+        views.add(mPaletteHost.findView(R.id.docked_keyboard_host));
         View floatingHost = mPaletteHost.findView(R.id.floating_keyboard_host);
         if (floatingHost instanceof ViewGroup && floatingHost.isShown()) {
             ViewGroup group = (ViewGroup) floatingHost;

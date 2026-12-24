@@ -23,7 +23,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.dock.SideRowViews;
 import com.termux.app.AzScrubRowView;
 import com.termux.app.fragments.settings.MiniatureDragPolicy;
 import com.termux.app.haptics.Haptics;
@@ -105,14 +104,6 @@ public final class SurfaceLongPress {
 
         /** The in-app keyboard as the popup meets it; null where there is none. */
         @Nullable Keyboard keyboard();
-
-        /**
-         * How far below the stack container's top its rows start: the lane slack, laid out for the
-         * other side's taller rows and empty on this one. A hold there is on the page, not the dock.
-         */
-        default int dockFrameTopSlackPx() {
-            return 0;
-        }
     }
 
     /**
@@ -139,15 +130,7 @@ public final class SurfaceLongPress {
 
     /** The surfaces each target is made of, in the route's priority order. */
     private static final int[] KEYBOARD_IDS = {R.id.inapp_keyboard_container};
-    // The rows, found through the side that owns them (SideRowViews).
-    private static final int[] AZ_IDS = {
-        SideRowViews.id(Element.AZ, SideRowViews.Part.EDGE_HOST),
-        SideRowViews.id(Element.AZ, SideRowViews.Part.ROW)};
-    private static final int[] APPS_IDS = {
-        SideRowViews.id(Element.APPS, SideRowViews.Part.BOTTOM_HOST),
-        SideRowViews.id(Element.APPS, SideRowViews.Part.EDGE_HOST)};
-    private static final int[] DOCK_FRAME_IDS = {R.id.accessory_stack_container,
-        R.id.place_off_dock_plank_host};
+    private static final int[] AZ_IDS = {R.id.place_az_bar_host};
 
     private static final float OUTLINE_STROKE_DP = 2f;
     private static final float OUTLINE_RADIUS_DP = 12f;
@@ -280,8 +263,6 @@ public final class SurfaceLongPress {
         List<Zone> zones = new ArrayList<>(8);
         addZones(zones, Target.KEYBOARD, null, KEYBOARD_IDS);
         addZones(zones, Target.DOCK, Element.AZ, AZ_IDS);
-        addZones(zones, Target.DOCK, Element.APPS, APPS_IDS);
-        addZones(zones, Target.DOCK, null, DOCK_FRAME_IDS);
         return zones;
     }
 
@@ -294,8 +275,6 @@ public final class SurfaceLongPress {
                 && view.getParent() instanceof FloatingKeyboardFrame)
                 view = (View) view.getParent();
             Box box = boxOf(view);
-            if (box != null && id == R.id.accessory_stack_container)
-                box = box.belowTop(mHost.dockFrameTopSlackPx());
             if (box == null || box.isEmpty()) continue;
             Zone zone = new Zone(target, bar, box);
             mZoneViews.put(zone, view);

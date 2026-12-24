@@ -61,8 +61,6 @@ public final class WallpaperFrostPainter {
         mLedger.clearFrostRect(SurfaceDirtyLedger.FrostRect.COMMAND_PALETTE);
         mLedger.clearFrostRect(SurfaceDirtyLedger.FrostRect.TERMINAL_SHEET);
         mLedger.clearFrostRect(SurfaceDirtyLedger.FrostRect.APP_DRAWER);
-        mLedger.clearFrostRect(SurfaceDirtyLedger.FrostRect.OFF_DOCK_PLANK);
-        mLedger.clearFrostRect(SurfaceDirtyLedger.FrostRect.AZ_BAR_HOST);
     }
 
     /**
@@ -138,100 +136,11 @@ public final class WallpaperFrostPainter {
     /** The ground {@link #groundedSlot} laid on each frost, told the frost's Blur as it is dressed. */
     @NonNull private final java.util.Map<View, GroundUnderGlass> mGrounds = new java.util.WeakHashMap<>();
 
-    /**
-     * Wallpaper frost for a sheet a bar lies on off the dock: the shared plank a lying-down row
-     * stands on ({@link SurfaceDirtyLedger.FrostRect#OFF_DOCK_PLANK}), or the alphabets bar's own
-     * capsule on another edge ({@link SurfaceDirtyLedger.FrostRect#AZ_BAR_HOST}). Both are the
-     * dock's glass carried to another edge, so both follow the dock's own blur radius, as the
-     * drawer plane does, and share one radius entry. The frost fills the sheet and the sheet's
-     * outline clips it; the rim follows that outline's radius on all four sides, since a sheet
-     * off the dock stands clear of every edge and meets no other glass.
-     *
-     * <p>Returns true when the frost was installed; false leaves the sheet its wash alone.</p>
-     */
-    public boolean applyOffDockSheet(@NonNull ImageView frost,
-                                     @NonNull SurfaceDirtyLedger.FrostRect rectKey,
-                                     float cornerRadiusPx) {
-        return applyOffDockSheet(frost, rectKey, cornerRadiusPx, 0);
-    }
-
-    /**
-     * @param seams the sheet's edges that take no rim ({@link ChromeEdgeRule#seams}): none for a
-     *     sheet standing clear, the screen's sides for a docked one flush with them
-     */
-    public boolean applyOffDockSheet(@NonNull ImageView frost,
-                                     @NonNull SurfaceDirtyLedger.FrostRect rectKey,
-                                     float cornerRadiusPx, int seams) {
-        followMoves(frost);
-        return applyFrost(groundedSlot(frost, "off-dock-sheet"), glassOf(frost, null),
-            mSurfaces.effectiveDockBlurRadiusDp(), rectKey, SurfaceDirtyLedger.FrostRadius.OFF_DOCK, cornerRadiusPx, seams);
-    }
-
-    /**
-     * Takes an off-dock sheet's frost down, ledger and all, so the pass that dresses it again finds
-     * it missing and rebuilds it. Used while the joined Docked frame's glass is the sheet instead.
-     */
-    public void hideOffDockSheet(@NonNull ImageView frost,
-                                 @NonNull SurfaceDirtyLedger.FrostRect rectKey) {
-        hide(new ImageSlot(frost, mGrounds.get(frost)), rectKey);
-    }
-
-    /** The frosts {@link #followMoves} already watches. */
-    @NonNull private final java.util.Set<View> mFollowed =
-        java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
-
-    /**
-     * Redraws {@code frost} after any layout that moved it on screen. A sheet off the dock is
-     * carried by the edge stacks around it — a column
-     * growing under the keyboard — and a view whose ancestor moved is not redrawn on its own, so
-     * the frame would stay aimed at where it was. One location read per layout pass, none per
-     * frame at rest.
-     */
-    private void followMoves(@NonNull ImageView frost) {
-        if (!mFollowed.add(frost)) return;
-        final int[] last = new int[2];
-        final int[] now = new int[2];
-        frost.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
-            if (frost.getVisibility() != View.VISIBLE || frost.getDrawable() == null) return;
-            frost.getLocationOnScreen(now);
-            if (now[0] == last[0] && now[1] == last[1]) return;
-            last[0] = now[0];
-            last[1] = now[1];
-            frost.invalidate();
-        });
-    }
-
     /** The plane a full-pane frost fills: the view named, or the frost's own parent. */
     @Nullable
     private static View glassOf(@NonNull ImageView frost, @Nullable View named) {
         if (named != null) return named;
         return frost.getParent() instanceof View ? (View) frost.getParent() : null;
-    }
-
-    /**
-     * Shows the shared frame on {@code frost} for {@code boundsView}'s screen rect; false hides the
-     * frost. The same for a bar and a plane: the drawable aims itself, so all this decides is
-     * whether there is a frame to show and whether the surface has moved since the last pass.
-     *
-     * <p>A miss while a fresh blur is in flight — a radius the editor just settled on, a source the
-     * cache is still re-capturing — is not a reason to go tint-only: whatever frost is already on
-     * screen is a closer match than nothing, so it stays right where it is until the next pass has
-     * a frame to replace it with. It goes only when the frame it was captured for no longer
-     * describes the screen (a rotation), where a stale frame would show as a shifted picture.</p>
-     *
-     * <p>Fancier Glass is restated on every pass, whether or not the frame moved: the look is one
-     * compare on the drawable, and a knob the editor just turned reaches the frost on the very
-     * pass it asks for rather than waiting for a frame change.</p>
-     *
-     * @param cornerRadiusPx the rounded rect the rim follows: the surface's own corner
-     * @param seams          edges another glass surface continues past; see {@link GlassRefraction#rimRect}
-     */
-    private boolean applyFrost(@NonNull Slot frost, @Nullable View boundsView, int blurRadiusDp,
-                               @NonNull SurfaceDirtyLedger.FrostRect rectKey,
-                               @NonNull SurfaceDirtyLedger.FrostRadius radiusKey,
-                               float cornerRadiusPx, int seams) {
-        return applyFrost(frost, boundsView, blurRadiusDp, rectKey, radiusKey, cornerRadiusPx, seams,
-            false, false);
     }
 
     /**

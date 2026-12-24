@@ -75,7 +75,6 @@ public class GlassProgramGoldenTest {
         program.setClarityInput(frame, 2f, 2f);
         program.setFrameSize(270f, 600f);
         program.setTouch(10f, 10f, 40f, 1f);
-        program.setLens(50f, 50f, 20f, 10f, 10f, 1f);
         program.setPose(0.1f, 0.1f, 1.02f);
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("uniform (\\w+) (\\w+);").matcher(GlassRefraction.AGSL);
         int seen = 0;

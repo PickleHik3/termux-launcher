@@ -22,14 +22,9 @@ import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.util.ReflectionHelpers;
 
 /**
- * The close of a drawer whose search raised the built-in keyboard: the dock comes down to its
- * keyboard-down rest with the plane and the keyboard slides out, instead of both holding at the
- * raised layout until the close finishes and the stack is laid out again.
- *
- * <p>Reproduction (pong, Floating, Home, before the fix): on a slow drag-close the dock stayed at
- * y ~ 1530 with the keyboard's band under it through the whole close, then dropped to its rest at
- * y ~ 2180 in one frame when the close completed. Before the fix the dock's translation here was
- * only the lift, so its top ended the close at 1530, and the keyboard kept its raised place.
+ * The close of a drawer whose search raised the built-in keyboard: the plane comes down onto the
+ * Dock's keyboard-down rest and the keyboard slides out with it, instead of holding at the raised
+ * layout until the close finishes.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -38,8 +33,6 @@ public class AppDrawerKeyboardLoweringTest {
 
     private static final int WIDTH = 1080;
     private static final int HEIGHT = 2412;
-    /** The dock above the raised keyboard, where the stack's layout puts it during the drawer. */
-    private static final Frame RAISED_DOCK = new Frame(24f, 1530f, WIDTH - 24f, 1680f);
     /** The dock at the pull, keyboard down: where it rests once the close has finished. */
     private static final Frame REST_DOCK = new Frame(24f, 2180f, WIDTH - 24f, 2330f);
     private static final float KEYBOARD_TOP = 1600f;
@@ -51,7 +44,6 @@ public class AppDrawerKeyboardLoweringTest {
     private FakeAppDrawerHost host;
     private AppDrawerController controller;
     private AppDrawerPlaneView plane;
-    private View dock;
     private View keyboard;
 
     @Before public void setUp() {
@@ -64,20 +56,14 @@ public class AppDrawerKeyboardLoweringTest {
         host.viewRoot = root;
         controller = new AppDrawerController(host);
         plane = new AppDrawerPlaneView(activity);
-        dock = new View(activity);
         keyboard = new View(activity);
         ReflectionHelpers.setField(controller, "mPlane", plane);
         ReflectionHelpers.setField(controller, "mHostLayout", root);
-        // The stack was laid out for the raised keyboard and the plane took that rect at p = 1.
-        ReflectionHelpers.setField(controller, "mDockRect", RAISED_DOCK);
-        ReflectionHelpers.setField(controller, "mPullDockRect", REST_DOCK);
-        ReflectionHelpers.setField(controller, "mDockLiftGroup", new View[] {dock});
+        ReflectionHelpers.setField(controller, "mDockRect", REST_DOCK);
         ReflectionHelpers.setField(controller, "mKeyboardView", keyboard);
         ReflectionHelpers.setField(controller, "mHasBands", true);
-        ReflectionHelpers.setField(controller, "mExtraKeysBand",
-            new AppDrawerAccessoryChoreography.Band(KEYBOARD_TOP, 0f));
         ReflectionHelpers.setField(controller, "mKeyboardBand",
-            new AppDrawerAccessoryChoreography.Band(KEYBOARD_TOP, KEYBOARD_HEIGHT));
+            new AppDrawerKeyboardChoreography.Band(KEYBOARD_TOP, KEYBOARD_HEIGHT));
         ReflectionHelpers.setField(controller, "mCapturedGapPx", 0f);
         ReflectionHelpers.setField(controller, "mOpenRadiusPx", 40f);
         ReflectionHelpers.setField(controller, "mSeedRadiusPx", 40f);
@@ -88,20 +74,20 @@ public class AppDrawerKeyboardLoweringTest {
         reveal(1f);
     }
 
-    @Test public void floatingDockComesDownWithTheCloseAndTheKeyboardLeaves() {
+    @Test public void floatingClosesOntoTheDocksRestAndTheKeyboardLeaves() {
         floating();
         host.closeLowersKeyboard = true;
         startClose();
-        assertDockAndKeyboardLeaveTogether();
+        assertPlaneLandsAndKeyboardLeaves();
     }
 
-    @Test public void dockedDockComesDownWithTheCloseAndTheKeyboardLeaves() {
+    @Test public void dockedClosesOntoTheDocksRestAndTheKeyboardLeaves() {
         docked();
         host.closeLowersKeyboard = true;
         startClose();
         // Docked's plane stays the card to the end: its top lands on the dock's, its bottom on the
         // card's keyboard-down rest (no full-width sheet shrinking into the dock).
-        assertDockAndKeyboardLeaveTogether(HEIGHT - 21f);
+        assertPlaneLandsAndKeyboardLeaves(HEIGHT - 21f);
     }
 
     /**
@@ -162,23 +148,22 @@ public class AppDrawerKeyboardLoweringTest {
     }
 
     /** A Back or fling close: the drawer is no longer open and the reveal is on its way down. */
-    @Test public void aSettlingCloseLandsTheDockAtRestToo() {
+    @Test public void aSettlingCloseLandsThereToo() {
         floating();
         host.closeLowersKeyboard = true;
         ReflectionHelpers.setField(controller, "mDragging", false);
         ReflectionHelpers.setField(controller, "mEngaged", true);
         controller.close(true);
         assertTrue((boolean) ReflectionHelpers.getField(controller, "mLowering"));
-        assertDockAndKeyboardLeaveTogether();
+        assertPlaneLandsAndKeyboardLeaves();
     }
 
-    /** A keyboard that was up before the drawer, or one the user took over, stays: so does the dock. */
-    @Test public void aKeyboardThatStaysKeepsTheDockWhereItIs() {
+    /** A keyboard that was up before the drawer, or one the user took over, stays. */
+    @Test public void aKeyboardThatStaysStandsStill() {
         floating();
         host.closeLowersKeyboard = false;
         startClose();
         for (float p : CLOSE) applyFrame(p);
-        assertEquals(RAISED_DOCK.top, dockTop(), 1e-3f);
         assertEquals(0f, keyboard.getTranslationY(), 1e-3f);
         assertEquals(1f, keyboard.getAlpha(), 1e-6f);
     }
@@ -201,8 +186,6 @@ public class AppDrawerKeyboardLoweringTest {
         assertEquals(1f, AppDrawerKeyboardLowering.loweredFraction(
             AppDrawerController.GLASS_FADE_END), 0f);
         assertEquals(1f, AppDrawerKeyboardLowering.loweredFraction(0f), 0f);
-        assertEquals(650f, AppDrawerKeyboardLowering.offsetPx(1530f, 2180f, 0f), 0f);
-        assertEquals(0f, AppDrawerKeyboardLowering.offsetPx(1530f, 2180f, 1f), 0f);
         assertEquals(812f, AppDrawerKeyboardLowering.keyboardExitPx(1600f, 2412f, 0.05f), 0f);
         assertEquals(0f, AppDrawerKeyboardLowering.reveal(1f, 0.05f), 0f);
         assertEquals(1f, AppDrawerKeyboardLowering.reveal(1f, 1f), 0f);
@@ -210,35 +193,23 @@ public class AppDrawerKeyboardLoweringTest {
 
     // ------------------------------------------------------------------ helpers
 
-    private void assertDockAndKeyboardLeaveTogether() {
-        assertDockAndKeyboardLeaveTogether(REST_DOCK.bottom);
+    private void assertPlaneLandsAndKeyboardLeaves() {
+        assertPlaneLandsAndKeyboardLeaves(REST_DOCK.bottom);
     }
 
-    private void assertDockAndKeyboardLeaveTogether(float planeBottomAtRest) {
-        float previousDockTop = -Float.MAX_VALUE;
+    private void assertPlaneLandsAndKeyboardLeaves(float planeBottomAtRest) {
         for (float p : CLOSE) {
             applyFrame(p);
-            float top = dockTop();
-            // Only the lift's small hop may raise it, and only near the top of the close.
-            float allowance = p > 0.5f ? LIFT_PX : 0f;
-            assertTrue("p=" + p + " dock " + top + " after " + previousDockTop,
-                top >= previousDockTop - allowance - 1e-3f);
-            previousDockTop = top;
             if (p < AppDrawerController.GLASS_FADE_END) {
                 // Not left at its raised place under a faded plane: gone past the bottom edge.
                 assertTrue("p=" + p, KEYBOARD_TOP + keyboard.getTranslationY() >= HEIGHT);
                 assertEquals("p=" + p, 0f, keyboard.getAlpha(), 1e-6f);
             }
         }
-        // At rest, exactly where the keyboard-down layout puts the dock: nothing left to jump.
-        assertEquals(REST_DOCK.top, dockTop(), 1e-3f);
+        // At rest, exactly where the keyboard-down layout puts the Dock: nothing left to jump.
         Frame frame = plane.getFrame();
         assertEquals(REST_DOCK.top, frame.top, 1e-3f);
         assertEquals(planeBottomAtRest, frame.bottom, 1e-3f);
-    }
-
-    private float dockTop() {
-        return RAISED_DOCK.top + dock.getTranslationY();
     }
 
     private void startClose() {

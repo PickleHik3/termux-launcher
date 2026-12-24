@@ -19,8 +19,6 @@ import com.termux.R;
 import com.termux.app.chrome.ChromeRenderer;
 import com.termux.app.chrome.DressResolver;
 import com.termux.app.chrome.TestChromeRenderers;
-import com.termux.app.dock.DockGeometry;
-import com.termux.app.dock.DockLayout;
 import com.termux.app.dock.DockLayoutPolicy;
 import com.termux.app.dock.DockStyle;
 import com.termux.app.page.PageKind;
@@ -63,7 +61,6 @@ public class CrossingControllerTest {
 
     private static final int WIDTH = 1080;
     private static final int REVISION = 7;
-    private static final float DENSITY = 2.625f;
     private static final WallShape SHAPE = WallShape.of(LayoutStyle.DOCKED, 12, 8);
 
     /** A window with the pinned apps and the extra keys along the bottom. */
@@ -113,19 +110,21 @@ public class CrossingControllerTest {
     // ---- The adapter, recorded ----
 
     private static final class Moves implements Crossing.Stack, Crossing.Cover, Crossing.Keyboard {
-        float dockPx = Float.NaN, keyboardPx = Float.NaN, sinkPx = Float.NaN;
+        float keyboardPx = Float.NaN;
         int coverPx = -1;
         int folds, covers;
         final List<PageKind> preRolls = new ArrayList<>();
         /** Every write the adapter took, so a frame that moves nothing can be told. */
         int writes;
 
-        @Override public void translate(float dock, float keyboard) {
-            dockPx = dock;
-            keyboardPx = keyboard;
+        @Override public void translate(float px) {
+            keyboardPx = px;
             writes++;
         }
-        @Override public void sink(float px) { sinkPx = px; writes++; }
+        @Override public void sides(boolean fromHome, boolean toHome, float progress, int leaves) {
+            writes++;
+        }
+        @Override public void endSides() { writes++; }
         @Override public void cover(int px) { coverPx = px; covers++; writes++; }
         @Override public void preRoll(@NonNull PageKind target) {
             preRolls.add(target);
@@ -154,7 +153,6 @@ public class CrossingControllerTest {
         // it up.
         int keyboardDownLaidOutPx;
         final java.util.Set<PageKind> keyboardUpPlaces = new java.util.HashSet<>();
-        View stack;
         // Home's pager.
         boolean homeHome;
         float shiftFraction;
@@ -190,18 +188,6 @@ public class CrossingControllerTest {
                 : TERMINAL_ARRANGED;
         }
 
-        DockGeometry.Snapshot snapshot() {
-            DockGeometry.Half homeHalf = DockGeometry.Half.builder(
-                homeHome ? arrangementOfId(homeIds.get(0)) : HOME_ARRANGED).build();
-            DockGeometry.Half terminal = DockGeometry.Half.builder(TERMINAL_ARRANGED).build();
-            return DockGeometry.Snapshot.builder(homeHalf, terminal)
-                .density(DENSITY)
-                .widthPx(Math.round(411 * DENSITY))
-                .baseToolbarHeightPx(DockLayoutPolicy.baseToolbarHeightPx(DENSITY))
-                .pinnedSlotCount(7)
-                .build();
-        }
-
         /** What the activity's settle does to the Crossing. */
         void settle(PageKind page, PageRef landed) {
             landedOn.add(landed);
@@ -218,8 +204,6 @@ public class CrossingControllerTest {
                 effects.add(name);
             }
             switch (name) {
-                case "hotView":
-                    return a[0].equals(R.id.accessory_stack_container) ? stack : null;
                 case "context": return app;
                 case "preferences": return prefs;
                 case "chrome": return chrome;
@@ -257,14 +241,7 @@ public class CrossingControllerTest {
                         return p.id == homeIds.get(0) ? LayoutVariant.HOME : LayoutVariant.NORMAL;
                     return dresses.dressOf(p.kind).layout();
                 }
-                case "stackDressPage": return wallCtl.currentPage();
-                case "dockSnapshot": return snapshot();
-                case "dockHalf":
-                    return DockGeometry.Half.builder(a[0] instanceof PageRef
-                        && ((PageRef) a[0]).id >= 0 ? arrangementOfId(((PageRef) a[0]).id)
-                        : ((PageRef) a[0]).isHome() ? HOME_ARRANGED : TERMINAL_ARRANGED).build();
-                case "dockTravelTranslationPx":
-                    return Float.isNaN(moves.dockPx) ? 0f : moves.dockPx;
+                case "keyboardDressPage": return wallCtl.currentPage();
                 case "chromeRestOf": return restOfPlace((PageKind) a[0]);
                 case "chromeRestStates":
                     return (PlaceChromeTravel.States) place -> restOfPlace(place);
@@ -340,12 +317,6 @@ public class CrossingControllerTest {
         moves = new Moves();
         crossing = new Crossing(moves, moves, moves);
         host = new FakeHost();
-        // The stack the travel reads its height from: 200 px of rows over a 20 px margin.
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 200);
-        lp.bottomMargin = 20;
-        host.stack = new View(activity);
-        host.stack.setLayoutParams(lp);
         controller = new CrossingController(crossing, host.proxy);
         host.pageInFront = homeIds.get(0);
         // The wall starts on the Terminal; Home is where these gestures begin.
@@ -371,11 +342,6 @@ public class CrossingControllerTest {
 
     private static PageRef ref(PageKind page) {
         return PageRef.of(page);
-    }
-
-    /** The two ends' dock rows, in px, of the rest the row is dressed to. */
-    private int restRowsPx(DockLayout rest) {
-        return rest.combinedHeight();
     }
 
     private void goTo(PageKind page) {
@@ -411,19 +377,10 @@ public class CrossingControllerTest {
         assertTrue("the crossing began", crossing.crossing());
         assertEquals(to, crossing.seam().other());
         assertEquals(1, host.count("flushLandingRestyle"));
-        assertTrue("the two halves' docks differ", restRowsPx(CrossingTest.restOf(from))
-            != restRowsPx(CrossingTest.restOf(to)));
-
-        // A few frames: the stack's sink only goes one way.
-        float lastTranslation = moves.dockPx;
         for (float f = 0.1f; f <= 0.91f; f += 0.1f) {
             drag(sign * f * WIDTH);
             assertTrue(crossing.crossing());
             assertEquals(1, host.count("flushLandingRestyle"));
-            // The stack is only ever taken down or faded out on the way, never back up.
-            assertTrue("stack translation grows or holds at " + f + ": " + lastTranslation
-                + " -> " + moves.dockPx, moves.dockPx >= lastTranslation - 0.001f);
-            lastTranslation = moves.dockPx;
         }
         drag(sign * WIDTH);
 
@@ -435,7 +392,7 @@ public class CrossingControllerTest {
         host.settle(to, ref(to));
         assertFalse(crossing.crossing());
         assertTrue("nothing of the crossing is held", crossing.idle());
-        assertEquals(0f, moves.dockPx, 0f);
+        assertEquals(0f, moves.keyboardPx, 0f);
 
         // The rest frame after it writes nothing.
         int effects = host.effects.size();
@@ -529,27 +486,24 @@ public class CrossingControllerTest {
         float offset = wall.offsetPx();
 
         int layouts = host.count("syncPlaceLayout");
-        int restyles = host.count("restyleDockSurface");
         int preRollKeyboard = host.count("preRollTravelKeyboard");
         int begins = host.count("beginTravelHold") + host.count("flushLandingRestyle");
         int geometry = host.count("geometryRequestNow");
         int writes = moves.writes;
-        float dock = moves.dockPx, sink = moves.sinkPx;
+        float keyboard = moves.keyboardPx;
 
         controller.syncChromeTravel(offset);
 
         assertEquals(layouts, host.count("syncPlaceLayout"));
-        assertEquals(restyles, host.count("restyleDockSurface"));
         assertEquals(preRollKeyboard, host.count("preRollTravelKeyboard"));
         assertEquals(begins, host.count("beginTravelHold") + host.count("flushLandingRestyle"));
         assertEquals("no geometry pass requested again", geometry,
             host.count("geometryRequestNow"));
         assertTrue(moves.preRolls.isEmpty());
         // Observed: the repeat is not skipped. The crossing's answers are written again, to the
-        // same values: the stack's translation and sink. Nothing is laid out and nothing is begun.
-        assertTrue("the adapter is written again, to the same values", moves.writes > writes);
-        assertEquals(dock, moves.dockPx, 0f);
-        assertEquals(sink, moves.sinkPx, 0f);
+        // same value. Nothing is laid out and nothing is begun.
+        assertTrue("the adapter is written again, to the same value", moves.writes > writes);
+        assertEquals(keyboard, moves.keyboardPx, 0f);
     }
 
     // ---- 4. Home to Home ----
