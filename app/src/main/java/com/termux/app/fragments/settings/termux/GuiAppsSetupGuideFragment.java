@@ -99,6 +99,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     @Nullable private MaterialButton mBack;
     @Nullable private MaterialButton mNext;
     @Nullable private TextView mGraphicsSummary;
+    @Nullable private MaterialButton mGraphicsOpen;
     /** Where the graphics add-on's card goes on the last step, once it is known to be of use; -1 when there is none to add. */
     private int mAddonAt = -1;
     /** What the Install step was drawn for; a run that moves on redraws it. */
@@ -357,6 +358,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         mBody.removeAllViews();
         mProgress.removeAllViews();
         mGraphicsSummary = null;
+        mGraphicsOpen = null;
         mInstall = null;
         List<Step> steps = steps();
         if (steps.isEmpty()) {
@@ -747,6 +749,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         MaterialButton open = new MaterialButton(context, null,
             com.google.android.material.R.attr.materialButtonOutlinedStyle);
         open.setText(R.string.settings_gui_apps_graphics_open);
+        mGraphicsOpen = open;
         open.setOnClickListener(v -> {
             Activity activity = getActivity();
             if (activity instanceof SettingsActivity) {
@@ -999,11 +1002,17 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             // A benchmark finished in the terminal since the guide opened is news here too.
             com.termux.app.x11.GraphicsGuard guard = com.termux.app.x11.GraphicsGuard.get(app);
             com.termux.app.x11.GraphicsEvidence evidence = guard.evidence(result);
-            String summary = GraphicsAccelerationFragment.rowSummary(app, result, new X11GpuProfileStore(app).pick(), evidence);
+            // Nothing tested here yet: the step offers the test, which finds what suits this phone.
+            boolean test = com.termux.app.x11.GraphicsTestLeft.offerInGuide(app, result, evidence);
+            String summary = test ? app.getString(R.string.finish_setup_graphics_test_message)
+                : GraphicsAccelerationFragment.rowSummary(app, result, new X11GpuProfileStore(app).pick(), evidence);
             X11GpuProbe.Profile driver = guard.addOnDriver();
             mHandler.post(() -> {
                 if (!isAdded() || mGraphicsSummary == null) return;
                 mGraphicsSummary.setText(summary);
+                if (mGraphicsOpen != null) {
+                    mGraphicsOpen.setText(test ? R.string.finish_setup_graphics_test : R.string.settings_gui_apps_graphics_open);
+                }
                 if (driver != null && mAddonAt >= 0
                     && com.termux.app.wayland.GraphicsAddonRow.shows(com.termux.app.wayland.WaylandSupport.available(),
                         com.termux.app.wayland.LinuxDisplayBackend.current(app), mEdition)) {

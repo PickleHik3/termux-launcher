@@ -64,7 +64,8 @@ public final class LinuxAppPartsLeft {
     }
 
     /**
-     * Looks again off the main thread, then runs {@code done} on it. {@code graphicsComing}: the graphics pieces install by themselves, so
+     * Looks again off the main thread, for the graphics test too ({@link GraphicsTestLeft}), then
+     * runs {@code done} on it. {@code graphicsComing}: the graphics pieces install by themselves, so
      * they are not the user's to finish.
      */
     @MainThread
@@ -73,6 +74,7 @@ public final class LinuxAppPartsLeft {
         Thread thread = new Thread(() -> {
             try {
                 find(app, graphicsComing);
+                GraphicsTestLeft.find(app);
             } catch (RuntimeException e) {
                 // The last answer stands.
                 Logger.logWarn(LOG_TAG, "Could not look for what Linux apps lack: " + e);
