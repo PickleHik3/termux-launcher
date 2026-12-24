@@ -250,6 +250,7 @@ public class TermuxApplication extends Application {
             // emptiness and replaces wholesale. The two installers below write only under ~/.termux
             // and run once per process, mostly on the installer thread.
             TermuxShellEnvironment.writeEnvironmentToFile(this);
+            installerExecutor().execute(() -> TermuxInstaller.refreshRepathTool(context));
             TermuxShellIntegrationInstaller.ensureInstalled(this);
             TermuxLauncherConfigInstaller.ensureInstalled(this);
         }

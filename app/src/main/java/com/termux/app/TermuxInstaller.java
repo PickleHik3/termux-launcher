@@ -75,7 +75,6 @@ final class TermuxInstaller {
 
     /** The application id every stock Termux package is built for; ours is exactly as long. */
     private static final String STOCK_PACKAGE = "com.termux";
-    private static final String REPATH_DIR = "libexec/tl-repath";
 
     private static final String BOOTSTRAP_SECOND_STAGE_OLD_PATH = "etc/termux/bootstrap/termux-bootstrap-second-stage.sh";
     private static final String BOOTSTRAP_SECOND_STAGE_NEW_PATH = "etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh";
@@ -531,33 +530,39 @@ final class TermuxInstaller {
 
     /**
      * Rewrites the stock package's paths in the extracted bootstrap, and puts the same rewriting in
-     * front of dpkg-deb, so that every later install and upgrade goes through it too. The diversion
-     * keeps an upgrade of dpkg from writing its own dpkg-deb back over ours.
+     * front of dpkg-deb, so that every later install and upgrade goes through it too.
      */
     private static void moveToThisPackage(Activity activity) throws Exception {
-        File dir = new File(TERMUX_STAGING_PREFIX_DIR_PATH, REPATH_DIR);
-        if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException("mkdir " + dir);
-        File tool = new File(dir, "tl-repath");
-        copyAsset(activity, "repath/" + Build.SUPPORTED_ABIS[0] + "/tl-repath", tool);
-        runCommand(tool.getPath(), "--tree", TERMUX_STAGING_PREFIX_DIR_PATH);
+        byte[] tool = bundledRepathTool(activity);
+        runCommand(RepathTool.place(TERMUX_STAGING_PREFIX_DIR, tool).getPath(), "--tree", TERMUX_STAGING_PREFIX_DIR_PATH);
+        RepathTool.divert(TERMUX_STAGING_PREFIX_DIR, TERMUX_PREFIX_DIR_PATH, tool, installStamp(activity));
+    }
 
-        File dpkgDeb = new File(TERMUX_STAGING_PREFIX_DIR_PATH, "bin/dpkg-deb");
-        if (!dpkgDeb.renameTo(new File(dpkgDeb.getPath() + ".distrib"))) throw new IOException("divert dpkg-deb");
-        copyAsset(activity, "repath/" + Build.SUPPORTED_ABIS[0] + "/tl-repath", dpkgDeb);
-        String diverted = TERMUX_PREFIX_DIR_PATH + "/bin/dpkg-deb";
-        try (FileOutputStream out = new FileOutputStream(new File(TERMUX_STAGING_PREFIX_DIR_PATH, "var/lib/dpkg/diversions"), true)) {
-            out.write((diverted + "\n" + diverted + ".distrib\n:\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    /**
+     * After an app update, gives the installed prefix this app's tl-repath. Belongs to the process
+     * start, which every update causes: a start with no terminal open never asks for the bootstrap.
+     */
+    static void refreshRepathTool(android.content.Context context) {
+        try {
+            if (RepathTool.refresh(TERMUX_PREFIX_DIR, installStamp(context), () -> bundledRepathTool(context)))
+                Logger.logInfo(LOG_TAG, "Updated tl-repath in the prefix");
+        } catch (Exception e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Updating tl-repath in the prefix", e);
         }
     }
 
-    private static void copyAsset(Activity activity, String asset, File target) throws Exception {
-        try (InputStream in = activity.getAssets().open(asset); FileOutputStream out = new FileOutputStream(target)) {
+    private static String installStamp(android.content.Context context) throws Exception {
+        return Long.toString(context.getPackageManager().getPackageInfo(context.getPackageName(), 0).lastUpdateTime);
+    }
+
+    private static byte[] bundledRepathTool(android.content.Context context) throws IOException {
+        try (InputStream in = context.getAssets().open("repath/" + Build.SUPPORTED_ABIS[0] + "/tl-repath");
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
             byte[] buffer = new byte[65536];
             int read;
             while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+            return out.toByteArray();
         }
-        //noinspection OctalInteger
-        Os.chmod(target.getAbsolutePath(), 0700);
     }
 
     private static void runCommand(String... command) throws Exception {
