@@ -1496,7 +1496,7 @@ public final class EditModeController {
 
         SheetTouchFrame overlay = new SheetTouchFrame(context);
         // Takes no touch of its own: the touch owner inside it claims presses on things, and the
-        // desktop under it still moves for everything else. A drag up or down that starts on the
+        // miniature under it hears a tap as its surface picked. A drag up or down that starts on the
         // sheet's card raises or lowers the sheet, as a bottom sheet does (SheetDrag).
         overlay.setSheet(mSheetDrags);
         overlay.setClickable(false);

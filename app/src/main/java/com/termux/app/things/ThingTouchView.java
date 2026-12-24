@@ -12,9 +12,8 @@ import androidx.annotation.Nullable;
 /**
  * Edit mode's one touch owner: a bare view filling edit mode's overlay in the editor layer, under
  * its cards and bar. Every touch that reaches edit mode's overlay comes here first; a press on a
- * thing a provider answers for is claimed and read by {@link TouchDispatch}, and anything else is
- * left to the screen below (pages turn, windows scroll; their taps reach edit mode through its host
- * as taps on empty space). It draws nothing and holds no state between gestures, so it can never
+ * thing a provider answers for is claimed and read by {@link TouchDispatch}, and anything else falls
+ * to the miniature below, which hears a tap as its surface picked and gives the desktop nothing. It draws nothing and holds no state between gestures, so it can never
  * leave the screen unanswering: a press it does not claim is not its own, and Back always leaves.
  *
  * <p>While a view below it takes the gestures ({@link #setTwoFingerTarget}, the wallpaper's crop),
