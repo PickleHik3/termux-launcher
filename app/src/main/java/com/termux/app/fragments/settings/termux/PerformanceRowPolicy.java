@@ -1,7 +1,9 @@
 package com.termux.app.fragments.settings.termux;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
 
+import com.termux.R;
 import com.termux.app.chrome.FancierGlassPolicy;
 
 /**
@@ -12,33 +14,41 @@ import com.termux.app.chrome.FancierGlassPolicy;
  * writing its switch. Only then what the phone or the wallpaper lacks. Pure: facts in, one reason
  * out, so the order is testable without a screen.
  */
-final class PerformanceRowPolicy {
+public final class PerformanceRowPolicy {
 
     /** What the row says under its title when it cannot be flipped; {@link #NONE} when it can. */
-    enum Reason {
-        NONE,
-        SET_BY_LOW_MEMORY_PRESET,
-        OFF_WHILE_IDLE_REDUCED,
-        NEEDS_ANDROID_13,
-        NEEDS_PICKED_WALLPAPER,
-        NEEDS_GLASS_REFRACTION,
-        NEEDS_WALLPAPER;
+    public enum Reason {
+        NONE(0),
+        SET_BY_LOW_MEMORY_PRESET(R.string.settings_performance_set_by_preset),
+        OFF_WHILE_LOW_MEMORY(R.string.settings_performance_off_while_low_memory),
+        OFF_WHILE_IDLE_REDUCED(R.string.settings_performance_off_while_idle),
+        NEEDS_ANDROID_13(R.string.settings_performance_needs_android_13),
+        NEEDS_PICKED_WALLPAPER(R.string.settings_performance_needs_picked_wallpaper),
+        NEEDS_GLASS_REFRACTION(R.string.settings_performance_needs_refraction),
+        NEEDS_WALLPAPER(R.string.settings_performance_needs_wallpaper);
+
+        /** The reason in words; 0 for {@link #NONE}. */
+        @StringRes final int textRes;
+
+        Reason(@StringRes int textRes) {
+            this.textRes = textRes;
+        }
 
         boolean enabled() {
             return this == NONE;
         }
 
         /**
-         * The row reads as off whatever is stored. Only idle reduction does this: the glass really
-         * is off then, and the stored choice comes back with the glass when it ends.
+         * The row reads as off whatever is stored, because its effect is off; the stored choice
+         * comes back when the reason ends. A value the preset wrote is the stored one.
          */
         boolean shownOff() {
-            return this == OFF_WHILE_IDLE_REDUCED;
+            return this != NONE && this != SET_BY_LOW_MEMORY_PRESET;
         }
     }
 
     /** What the page reads once per refresh. */
-    static final class Facts {
+    public static final class Facts {
         final int sdkInt;
         final boolean idleReduced;
         final boolean lowMemoryPreset;
@@ -60,19 +70,20 @@ final class PerformanceRowPolicy {
     private PerformanceRowPolicy() {}
 
     @NonNull
-    static Reason glassRefraction(@NonNull Facts facts) {
+    public static Reason glassRefraction(@NonNull Facts facts) {
         if (facts.idleReduced) return Reason.OFF_WHILE_IDLE_REDUCED;
         return glassUnavailable(facts);
     }
 
     /**
      * Live blur feeds the Glass refraction program, so it is greyed for Glass refraction's own
-     * reasons and while Glass refraction is off; the Low-memory preset keeps it off at runtime.
+     * reasons and while Glass refraction is off. The Low-memory preset keeps it off at runtime
+     * and comes first: Reduce idle activity goes off with it, never the other way round.
      */
     @NonNull
-    static Reason liveBlur(@NonNull Facts facts) {
+    public static Reason liveBlur(@NonNull Facts facts) {
+        if (facts.lowMemoryPreset) return Reason.OFF_WHILE_LOW_MEMORY;
         if (facts.idleReduced) return Reason.OFF_WHILE_IDLE_REDUCED;
-        if (facts.lowMemoryPreset) return Reason.SET_BY_LOW_MEMORY_PRESET;
         Reason glass = glassUnavailable(facts);
         if (glass != Reason.NONE) return glass;
         return facts.glassRefractionOn ? Reason.NONE : Reason.NEEDS_GLASS_REFRACTION;

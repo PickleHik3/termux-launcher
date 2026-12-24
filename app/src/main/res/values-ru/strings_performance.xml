@@ -20,8 +20,9 @@
     <string name="settings_performance_set_by_preset">Задано режимом «Мало памяти»</string>
     <string name="settings_performance_set_by_preset_value">Задано режимом «Мало памяти» · %1$s</string>
     <string name="settings_performance_off_while_idle">Выключено, пока действует «Снижать активность в простое»</string>
+    <string name="settings_performance_off_while_low_memory">Выключено, пока действует «Мало памяти»</string>
     <string name="settings_performance_needs_android_13">Нужен Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Нужны обои, выбранные в разделе «Оформление»</string>
+    <string name="settings_performance_needs_picked_wallpaper">Нужны обои, заданные в лаунчере</string>
     <string name="settings_performance_needs_refraction">Нужно «Преломление стекла»</string>
     <string name="settings_performance_needs_wallpaper">Нужны обои</string>
 </resources>

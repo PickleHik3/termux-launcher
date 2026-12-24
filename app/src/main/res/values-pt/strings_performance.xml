@@ -20,8 +20,9 @@
     <string name="settings_performance_set_by_preset">Definido por Pouca memória</string>
     <string name="settings_performance_set_by_preset_value">Definido por Pouca memória · %1$s</string>
     <string name="settings_performance_off_while_idle">Desligado enquanto Reduzir atividade ociosa está ligado</string>
+    <string name="settings_performance_off_while_low_memory">Desligado enquanto Pouca memória está ligado</string>
     <string name="settings_performance_needs_android_13">Precisa do Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Precisa de um papel de parede escolhido em Aparência</string>
+    <string name="settings_performance_needs_picked_wallpaper">Precisa de um papel de parede definido no launcher</string>
     <string name="settings_performance_needs_refraction">Precisa da Refração do vidro</string>
     <string name="settings_performance_needs_wallpaper">Precisa de um papel de parede</string>
 </resources>

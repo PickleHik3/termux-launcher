@@ -45,7 +45,12 @@ Under **Settings → System**, in **Glass** and **Battery & performance**:
   the wallpaper, and swipes get smoother on a weaker phone.
 - **Live blur** blurs whatever moves behind glass, not just the wallpaper, and lets Video and
   Shader wallpapers play. It costs battery and memory.
-- **Low memory preset** switches off the costliest effects and wears plain frosted glass.
+- **Low memory preset** switches off the costliest effects and wears plain frosted glass. A phone
+  with little memory or a weak processor starts with it on; turn it off to get every effect back.
+
+The two glass switches are there from Android 13. While one can do nothing, it is greyed and says
+why: **Low memory preset** or **Reduce idle activity** is on, or the wallpaper was not set through
+the launcher.
 
 Why glass works this way: [ADR 0033](../adr/0033-glass-is-a-physical-material.md).
 

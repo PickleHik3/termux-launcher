@@ -65,6 +65,8 @@ public final class TrmxSettings {
             case X11_SERVER: return com.termux.app.x11.X11ServerSupport.isAvailable(context);
             case WAYLAND: return com.termux.BuildConfig.WAYLAND_DISPLAY;
             case TERMINAL_ENGINE: return com.termux.terminal.TerminalEngine.isAvailable();
+            case GLASS_EFFECTS:
+                return com.termux.app.chrome.FancierGlassPolicy.offered(android.os.Build.VERSION.SDK_INT);
             default: return true;
         }
     }

@@ -38,8 +38,14 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
 
     /** The values the page was built with; a resume rebuilds it only when one moved. */
     @Nullable private String mBuiltWith;
-    /** While shown: Use Trmx (Home: rebuild) or the display Linux apps open in (Workspace: the set-up row). */
+    /**
+     * While shown: Use Trmx (Home: rebuild), the display Linux apps open in (Workspace: the set-up
+     * row), or what the glass switches answer to (System).
+     */
     @Nullable private android.content.SharedPreferences.OnSharedPreferenceChangeListener mPrefListener;
+    private final Runnable mRefreshGlassRows = () -> {
+        if (isAdded()) TrmxGlassRows.refresh(this);
+    };
     /** Set up Linux apps on Workspace: what the display Linux apps open in still lacks. */
     @NonNull private final com.termux.app.fragments.settings.termux.GuiAppsSetupRow mSetupRow =
         new com.termux.app.fragments.settings.termux.GuiAppsSetupRow(this);
@@ -103,9 +109,14 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
             };
         } else if (group() == TrmxSettingsTree.Group.SYSTEM) {
             mPrefListener = (changed, key) -> {
-                if (!TERMUX_APP.KEY_USE_AS.equals(key)) return;
                 View view = getView();
-                if (view != null) view.post(this::offerAnotherHomeApp);
+                if (view == null || key == null) return;
+                if (TERMUX_APP.KEY_USE_AS.equals(key)) view.post(this::offerAnotherHomeApp);
+                if (TrmxGlassRows.answersTo(key)) {
+                    // The preset writes several keys at once: one pass shows them all.
+                    view.removeCallbacks(mRefreshGlassRows);
+                    view.post(mRefreshGlassRows);
+                }
             };
         } else {
             return;
@@ -140,6 +151,8 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         else if (hasHomeRows()) HomeGesturesRows.bind(this);
         // An install may have run, or the display changed, while the page was away.
         refreshSetupRow();
+        // The wallpaper may have changed too.
+        if (group() == TrmxSettingsTree.Group.SYSTEM) TrmxGlassRows.refresh(this);
         if (group() == TrmxSettingsTree.Group.WORKSPACE) {
             com.termux.app.fragments.settings.termux.LauncherSoundRows.updateStatus(this);
         }
@@ -187,6 +200,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         askForNotificationAccess(screen, context);
         store.bind(screen);
         setPreferenceScreen(screen);
+        if (group() == TrmxSettingsTree.Group.SYSTEM) TrmxGlassRows.refresh(this);
         if (group() == TrmxSettingsTree.Group.WORKSPACE) {
             com.termux.app.fragments.settings.termux.LauncherSoundRows.bind(this,
                 SettingDeclarations.SOUND.id, SettingDeclarations.MEDIA_CONTROLS.id);

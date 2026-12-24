@@ -51,7 +51,9 @@ public final class TrmxSettingsTree {
         /** A build with the Wayland host: the display server row. */
         WAYLAND,
         /** A phone that can load libghostty: Terminal core. */
-        TERMINAL_ENGINE
+        TERMINAL_ENGINE,
+        /** An Android that can draw the glass effects: System's Glass rows. */
+        GLASS_EFFECTS
     }
 
     /** The groups, in the order the root lists them. */
@@ -409,8 +411,9 @@ public final class TrmxSettingsTree {
         heading(R.string.trmx_settings_heading_battery);
         row(SettingDeclarations.REDUCE_IDLE.id);
         row(LowMemoryPresetAdapter.ID);
-        // Each glass and motion switch says what it gives on and gives up off (TrmxSwitchSummaries).
-        heading(R.string.settings_performance_glass_header);
+        // Each glass switch says what it gives on and gives up off (TrmxSwitchSummaries), or why it
+        // cannot do anything now (TrmxGlassRows).
+        heading(R.string.settings_performance_glass_header, Need.GLASS_EFFECTS);
         row(SettingDeclarations.GLASS_REFRACTION.id);
         row(com.termux.app.settings.LiveBlurSettingAdapter.ID);
         heading(R.string.settings_performance_motion_header);

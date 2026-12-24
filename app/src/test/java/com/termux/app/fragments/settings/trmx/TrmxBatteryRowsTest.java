@@ -1,12 +1,15 @@
 package com.termux.app.fragments.settings.trmx;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Intent;
 import android.os.Build;
+import android.os.Looper;
 
 import androidx.fragment.app.Fragment;
 import androidx.preference.Preference;
@@ -19,6 +22,9 @@ import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.settings.LiveBlurSettingAdapter;
+import com.termux.app.settings.LowMemoryPresetAdapter;
+import com.termux.app.theme.WallpaperColorSource;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 
 import org.junit.Test;
@@ -34,8 +40,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * System's glass and motion switches each say what they give when on and what they give up when
- * off, under the Glass and Motion headings; and setup can be opened again from there.
+ * System's glass switches each say what they give when on and what they give up when off, or why
+ * they can do nothing now; and setup can be opened again from there.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -47,7 +53,7 @@ public class TrmxBatteryRowsTest {
         Intent intent = new Intent(app, SettingsActivity.class).putExtra(
             SettingsActivity.EXTRA_INITIAL_FRAGMENT, TrmxSettingsGroupFragment.SystemGroup.class.getName());
         SettingsActivity activity = Robolectric.buildActivity(SettingsActivity.class, intent)
-            .create().start().resume().get();
+            .create().start().resume().visible().get();
         activity.getSupportFragmentManager().executePendingTransactions();
         Fragment page = activity.getSupportFragmentManager().findFragmentById(R.id.settings);
         assertTrue(String.valueOf(page), page instanceof TrmxSettingsGroupFragment.SystemGroup);
@@ -64,12 +70,84 @@ public class TrmxBatteryRowsTest {
     }
 
     @Test
-    public void eachGlassAndMotionSwitchSaysWhatItGivesAndGivesUp() {
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void eachGlassSwitchSaysWhatItGivesAndGivesUp() throws Exception {
+        aWallpaperSetInTheLauncher();
         PreferenceScreen screen = system();
         says(screen, SettingDeclarations.GLASS_REFRACTION.id, R.string.settings_performance_glass_header,
             R.string.settings_performance_glass_refraction_on, R.string.settings_performance_glass_refraction_off);
         says(screen, LiveBlurSettingAdapter.ID, R.string.settings_performance_glass_header,
             R.string.settings_performance_live_blur_on, R.string.settings_performance_live_blur_off);
+    }
+
+    /** Flipped on this very page: the switches the preset overrules go grey, off, and say so. */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void aGlassSwitchTheLowMemoryPresetOverrulesSaysSoAndComesBackAfterIt() throws Exception {
+        aWallpaperSetInTheLauncher();
+        TermuxAppSharedPreferences prefs = prefs();
+        prefs.setLiveBlurEnabled(true);
+        PreferenceScreen screen = system();
+        SwitchPreferenceCompat preset = screen.findPreference(LowMemoryPresetAdapter.ID);
+        SwitchPreferenceCompat idle = screen.findPreference(SettingDeclarations.REDUCE_IDLE.id);
+
+        preset.performClick();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertTrue("the preset turned it on", idle.isChecked());
+        offBecause(screen, LiveBlurSettingAdapter.ID, R.string.settings_performance_off_while_low_memory);
+        offBecause(screen, SettingDeclarations.GLASS_REFRACTION.id, R.string.settings_performance_off_while_idle);
+        assertTrue("the choice itself is kept", prefs().isLiveBlurEnabled());
+        assertTrue("the choice itself is kept", prefs().isFancierGlassEnabled());
+
+        preset.performClick();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertFalse(idle.isChecked());
+        for (String key : new String[] {LiveBlurSettingAdapter.ID, SettingDeclarations.GLASS_REFRACTION.id}) {
+            SwitchPreferenceCompat row = screen.findPreference(key);
+            assertTrue(key, row.isEnabled() && row.isChecked());
+        }
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void withAnotherWallpaperTheGlassSwitchesAskForOneSetInTheLauncher() {
+        PreferenceScreen screen = system();
+        offBecause(screen, SettingDeclarations.GLASS_REFRACTION.id,
+            R.string.settings_performance_needs_picked_wallpaper);
+        offBecause(screen, LiveBlurSettingAdapter.ID, R.string.settings_performance_needs_picked_wallpaper);
+    }
+
+    /** Below Android 13 neither can ever do anything: no rows, and no empty heading. */
+    @Test
+    public void anAndroidThatCannotDrawTheGlassHasNoGlassRows() {
+        PreferenceScreen screen = system();
+        assertNull(screen.findPreference(SettingDeclarations.GLASS_REFRACTION.id));
+        assertNull(screen.findPreference(LiveBlurSettingAdapter.ID));
+        assertNull(screen.findPreference("terl_heading_" + R.string.settings_performance_glass_header));
+    }
+
+    private static void offBecause(PreferenceScreen screen, String key, int why) {
+        SwitchPreferenceCompat row = screen.findPreference(key);
+        assertFalse(key + " is greyed", row.isEnabled());
+        assertFalse(key + " reads as off", row.isChecked());
+        assertEquals(key, RuntimeEnvironment.getApplication().getString(why), String.valueOf(row.getSummaryOff()));
+    }
+
+    private static TermuxAppSharedPreferences prefs() {
+        return TermuxAppSharedPreferences.build(RuntimeEnvironment.getApplication());
+    }
+
+    private static void aWallpaperSetInTheLauncher() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        java.io.File exact = com.termux.app.chrome.WallpaperPictureReader.managedWallpaperExactFile(app);
+        exact.getParentFile().mkdirs();
+        java.nio.file.Files.write(exact.toPath(), new byte[] {1});
+        prefs().setWallpaperAppOnly(true);
+        // One no colour is taken from: the page keeps Android's, and Robolectric can load no others.
+        prefs().setWallpaperAppOnlySeed(WallpaperColorSource.NO_SEED,
+            WallpaperColorSource.pictureStamp(exact.lastModified(), exact.length()));
     }
 
     /** Lost once when Settings was rebuilt, then added back twice: one row, and it opens setup. */

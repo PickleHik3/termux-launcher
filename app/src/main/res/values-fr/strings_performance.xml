@@ -20,8 +20,9 @@
     <string name="settings_performance_set_by_preset">Défini par Mémoire réduite</string>
     <string name="settings_performance_set_by_preset_value">Défini par Mémoire réduite · %1$s</string>
     <string name="settings_performance_off_while_idle">Désactivé tant que Réduire l’activité au repos est activé</string>
+    <string name="settings_performance_off_while_low_memory">Désactivé tant que Mémoire réduite est activé</string>
     <string name="settings_performance_needs_android_13">Nécessite Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Demande un fond d’écran choisi dans Apparence</string>
+    <string name="settings_performance_needs_picked_wallpaper">Demande un fond d’écran défini dans le lanceur</string>
     <string name="settings_performance_needs_refraction">Nécessite Réfraction du verre</string>
     <string name="settings_performance_needs_wallpaper">Demande un fond d’écran</string>
 </resources>

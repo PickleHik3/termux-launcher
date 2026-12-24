@@ -20,8 +20,9 @@
     <string name="settings_performance_set_by_preset">Durch „Wenig Speicher“ festgelegt</string>
     <string name="settings_performance_set_by_preset_value">Durch „Wenig Speicher“ festgelegt · %1$s</string>
     <string name="settings_performance_off_while_idle">Aus, solange „Aktivität im Leerlauf verringern“ an ist</string>
+    <string name="settings_performance_off_while_low_memory">Aus, solange „Wenig Speicher“ an ist</string>
     <string name="settings_performance_needs_android_13">Braucht Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Braucht ein unter „Darstellung“ gewähltes Hintergrundbild</string>
+    <string name="settings_performance_needs_picked_wallpaper">Braucht ein im Launcher festgelegtes Hintergrundbild</string>
     <string name="settings_performance_needs_refraction">Braucht „Lichtbrechung im Glas“</string>
     <string name="settings_performance_needs_wallpaper">Braucht ein Hintergrundbild</string>
 </resources>

@@ -13,8 +13,8 @@ import java.util.Map;
 
 /**
  * The switches whose line says what they give when on and what they give up when off, read by
- * {@link TrmxSettingRows} when it builds a switch: Battery &amp; performance's glass and motion
- * rows, where a person decides what to trade for battery. Any other switch shows its setting's
+ * {@link TrmxSettingRows} when it builds a switch: Battery &amp; performance's glass rows,
+ * where a person decides what to trade for battery. Any other switch shows its setting's
  * one-line description in both states.
  */
 final class TrmxSwitchSummaries {

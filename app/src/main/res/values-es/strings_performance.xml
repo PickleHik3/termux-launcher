@@ -20,8 +20,9 @@
     <string name="settings_performance_set_by_preset">Lo decide el Modo de poca memoria</string>
     <string name="settings_performance_set_by_preset_value">Lo decide el Modo de poca memoria · %1$s</string>
     <string name="settings_performance_off_while_idle">Desactivado mientras Reducir la actividad en reposo está activado</string>
+    <string name="settings_performance_off_while_low_memory">Desactivado mientras el Modo de poca memoria está activado</string>
     <string name="settings_performance_needs_android_13">Necesita Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Necesita un fondo de pantalla elegido en Apariencia</string>
+    <string name="settings_performance_needs_picked_wallpaper">Necesita un fondo de pantalla elegido en el launcher</string>
     <string name="settings_performance_needs_refraction">Necesita Refracción del cristal</string>
     <string name="settings_performance_needs_wallpaper">Necesita un fondo de pantalla</string>
 </resources>

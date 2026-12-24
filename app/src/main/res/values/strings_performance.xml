@@ -28,8 +28,9 @@
     <!-- A list row shows its value only here: the choice the preset wrote, by name. -->
     <string name="settings_performance_set_by_preset_value">Set by Low-memory preset · %1$s</string>
     <string name="settings_performance_off_while_idle">Off while Reduce idle activity is on</string>
+    <string name="settings_performance_off_while_low_memory">Off while Low memory preset is on</string>
     <string name="settings_performance_needs_android_13">Needs Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Needs a wallpaper picked in Appearance</string>
+    <string name="settings_performance_needs_picked_wallpaper">Needs a wallpaper set in the launcher</string>
     <string name="settings_performance_needs_refraction">Needs Glass refraction</string>
     <string name="settings_performance_needs_wallpaper">Needs a wallpaper</string>
 </resources>

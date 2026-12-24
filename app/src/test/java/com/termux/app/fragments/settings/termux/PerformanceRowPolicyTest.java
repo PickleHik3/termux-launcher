@@ -69,7 +69,7 @@ public class PerformanceRowPolicyTest {
     public void belowAndroid13TheGlassNeedsAndroid13BeforeAWallpaper() {
         Facts facts = new Facts(S, false, false, false, false, true);
         assertEquals(Reason.NEEDS_ANDROID_13, PerformanceRowPolicy.glassRefraction(facts));
-        assertFalse(Reason.NEEDS_ANDROID_13.shownOff());
+        assertTrue("the glass is off, whatever is stored", Reason.NEEDS_ANDROID_13.shownOff());
     }
 
     @Test
@@ -109,7 +109,10 @@ public class PerformanceRowPolicyTest {
     public void liveBlurIsOffWhileIdleIsReducedAndUnderThePreset() {
         assertEquals(Reason.OFF_WHILE_IDLE_REDUCED,
             PerformanceRowPolicy.liveBlur(new Facts(T, true, false, true, true, true)));
-        assertEquals(Reason.SET_BY_LOW_MEMORY_PRESET,
+        assertEquals(Reason.OFF_WHILE_LOW_MEMORY,
             PerformanceRowPolicy.liveBlur(new Facts(T, false, true, true, true, true)));
+        assertEquals("the preset turned idle reduction on, so it is the one to turn off",
+            Reason.OFF_WHILE_LOW_MEMORY,
+            PerformanceRowPolicy.liveBlur(new Facts(T, true, true, true, true, true)));
     }
 }
